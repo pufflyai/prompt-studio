@@ -3,29 +3,30 @@ import type { AssetReference } from "pst-api-contracts";
 import { initialRecordRevision, nativeTextAssetKey } from "pst-sync/records";
 import type { StorageGroup } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { createSharedArtifactMount } from "./artifact-mount";
+import type { ArtifactStorage as Storage } from "./artifact-storage";
 import { absentFile, type createFileProjectionIO, type FileIdentity, sameFile } from "./file-io";
 import { createFileReconciliationScope } from "./file-reconciliation-scope";
 import type { FileProjection, fileProjection } from "./file-state";
 import { type createFileTree, type FileNode, fileRecordId } from "./file-tree";
 import { createNativeArtifactProjection, createPendingNativeFiles } from "./native-artifact-projection";
-
-type Storage = Awaited<ReturnType<ExtensionsRouteDeps["extensionStorageService"]["open"]>>;
 export const createFileReconciler = (input: {
   owner: { workbenchId: string; extensionId: string };
   roots: string[];
   tree: ReturnType<typeof createFileTree>;
   local: Pick<ReturnType<typeof createSharedArtifactMount>, "list" | "listDirs">;
   io: ReturnType<typeof createFileProjectionIO>;
-  assets: ExtensionsRouteDeps["assetTransferService"];
+  assets: Pick<ExtensionsRouteDeps["assetTransferService"], "stage">;
   projection: ReturnType<typeof fileProjection>;
   open: () => Promise<Storage>;
   signal?: AbortSignal;
   assertWritable?: () => Promise<void>;
-  storageService: ExtensionsRouteDeps["extensionStorageService"];
+  storageService?: LegacyStorage;
 }) => {
   const { tree, io } = input;
-  const native = createNativeArtifactProjection(input);
+  const native =
+    input.storageService && createNativeArtifactProjection({ ...input, storageService: input.storageService });
   const scope = createFileReconciliationScope(input);
   const { included } = scope;
   const identity = (entry: FileProjection[string] | undefined) => ({
@@ -89,11 +90,11 @@ export const createFileReconciler = (input: {
       const live = canonical.live.get(path);
       if (!found) return !live;
       if (live?.node.kind !== found.kind) return false;
-      return found.kind === "directory" || live.record.asset?.sha256 === found.hash;
+      return found.kind === "directory" || (live.record.document?.hash ?? live.record.asset?.sha256) === found.hash;
     };
     const captureNative = async (path: string, found: Awaited<ReturnType<typeof io.source>>) => {
       const entry = canonical.all.get(path);
-      if (!entry || !observesNative(entry.record, found, state[path])) return false;
+      if (!native || !entry || !observesNative(entry.record, found, state[path])) return false;
       await pending.run(path, () => native.observe(path, entry.record, found));
       if (canonical.live.has(path)) nodes.set(path, entry.node);
       return true;
@@ -129,19 +130,30 @@ export const createFileReconciler = (input: {
     target: FileIdentity,
     asset: AssetReference | null | undefined,
     expected: FileIdentity,
+    content?: Blob,
   ) => {
     if (sameFile(expected, target)) return sameFile((await io.source(path)) ?? absentFile, expected);
-    return io.install(path, target, asset, expected);
+    return io.install(path, target, asset, expected, content);
   };
   const projectFile = async (
     path: string,
     entry: { record: Awaited<ReturnType<Storage["records"]["read"]>>; node: FileNode } | undefined,
     expected: FileIdentity,
   ) => {
-    if (entry && nativeTextAssetKey(entry.record)) return native.project(path, entry.record, expected);
-    const hash = entry?.node.kind === "file" ? (entry.record.asset?.sha256 ?? null) : null;
+    if (native && entry && nativeTextAssetKey(entry.record)) return native.project(path, entry.record, expected);
+    const document = entry?.record.document;
+    const hash = entry?.node.kind === "file" ? (document?.hash ?? entry.record.asset?.sha256 ?? null) : null;
     const target = { kind: entry?.node.kind ?? null, hash };
-    return { hash, complete: await materialize(path, target, entry?.record.asset, expected) };
+    return {
+      hash,
+      complete: await materialize(
+        path,
+        target,
+        entry?.record.asset,
+        expected,
+        document ? new Blob([document.text]) : undefined,
+      ),
+    };
   };
   const project = async (storage: Storage, state: FileProjection, captured: Awaited<ReturnType<typeof capture>>) => {
     const treeView = tree.active(await scope.records(storage, captured.address));

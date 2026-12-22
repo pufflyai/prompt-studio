@@ -34,3 +34,37 @@ test("an admitted writer cannot open a new command stream after project admissio
   await admitted;
   await work.drain("project");
 });
+
+test("resource cleanup attempts every owner and joins them before returning failures", async () => {
+  const work = createProjectWork();
+  const failure = new Error("owner failed");
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  work.own("project", () => {
+    throw failure;
+  });
+  work.own("project", async () => {
+    entered.resolve();
+    await release.promise;
+  });
+  let settled = false;
+  const closing = work.closeResources("project").then(
+    () => {
+      settled = true;
+      return undefined;
+    },
+    (error) => {
+      settled = true;
+      return error;
+    },
+  );
+  try {
+    expect(await Promise.race([entered.promise.then(() => "entered"), closing.then(() => "closed")])).toBe("entered");
+    expect(settled).toBe(false);
+    release.resolve();
+    expect(await closing).toBe(failure);
+  } finally {
+    release.resolve();
+    await closing;
+  }
+});

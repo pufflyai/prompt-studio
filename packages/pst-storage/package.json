@@ -4,6 +4,7 @@
   "type": "module",
   "main": "./src/index.ts",
   "exports": {
+    "./testing": "./src/testing/index.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

@@ -18,7 +18,7 @@ export const workloadSource = (file: string) =>
   file.startsWith("packages/storage-scale-fixture/") ||
   file.startsWith("packages/workbench-fixture/") ||
   /scripts\/dev\/(seed-planner-stress|planner-stress-data)\.ts$/.test(file) ||
-  /packages\/pst-db\/src\/services\/extension-storage\/(critical-store\.p3\.bench|database-scale-fixture)\.ts$/.test(
+  /packages\/(pst-db|pstdio-legacy-import)\/src\/services\/extension-storage\/(critical-store\.(p3\.bench|benchmark-source)|database-scale-fixture)\.ts$/.test(
     file,
   ) ||
   file === "packages/e2e/src/local-workspace-registry.ts" ||

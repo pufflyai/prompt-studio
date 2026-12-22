@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { fireExtensionEvent } from "./extension-event-runtime";
@@ -20,7 +20,7 @@ test.each([
       publisher: "pstdio",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -110,7 +110,7 @@ test("historical guests receive intrinsic automation notices without declared re
       publisher: "pstdio",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(root, "extension.ts"), "export default {};");

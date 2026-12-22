@@ -110,6 +110,31 @@ test("a reset device recovers remote-only old numbers once then follows the core
     const reconnected = await start(app);
     await reconnected.synchronize();
     expect(relay.requests(legacyId).reads).toBe(reads);
+    const heads = new Map<string, number>();
+    const bridge = await createResourceNumberSync({
+      owner,
+      space,
+      service: app.deps.extensionResourceSequencesService,
+      relay: (id) => ({
+        ...relay.relay(id),
+        bridge: {
+          upgraded: () => true,
+          freeze: async () => {},
+          complete: async (head) => {
+            heads.set(id, head);
+          },
+        },
+      }),
+      quarantine: () => async () => {
+        throw new Error("Bad legacy data");
+      },
+    });
+    await bridge.synchronize();
+    expect(heads.get(legacyId)).toBe(1);
+    expect(relay.requests(legacyId).writes).toBe(writes);
+    expect((await app.deps.extensionResourceSequencesService.identity({ ...input, id: next.id }))?.shorthand).toBe(
+      "IT-8",
+    );
   } finally {
     old.close();
     await reset.close();

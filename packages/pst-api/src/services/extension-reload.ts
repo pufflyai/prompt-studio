@@ -1,4 +1,5 @@
 import { dirname } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import {
   acceptPreparedRevision,
@@ -23,6 +24,7 @@ import type { createExtensionSourceMutations } from "./extension-source-mutation
 type JsonRecord = Record<string, unknown>;
 
 type ReloadDeps = {
+  extensionApiMode?: ExtensionApiMode;
   mutateSource?: ReturnType<typeof createExtensionSourceMutations>;
   authorizeChange?: (sourceId: string) => Promise<void>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
@@ -83,7 +85,10 @@ const restoreFailedReload = async (
   previous: PreparedExtensionRevision | null,
   adopted?: PreparedExtensionRevision,
 ) => {
-  if (adopted && (await readAcceptedRevision(existing.source_path))?.id === adopted.id) {
+  if (
+    adopted &&
+    (await readAcceptedRevision(existing.source_path, deps.extensionApiMode ?? legacyExtensionApi))?.id === adopted.id
+  ) {
     if (previous)
       await acceptPreparedRevision(existing.source_path, previous, { expectedState: preparedRevisionState(adopted) });
     else await runExtensionPreparation("runtime.forget", { sourcePath: existing.source_path });
@@ -166,18 +171,21 @@ export const reconcileRestoredSource = async (
 };
 
 const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSource) => {
+  const extensionApiMode = deps.extensionApiMode ?? legacyExtensionApi;
   const hash = deps.hashExtension ?? hashExtensionSourceAsync;
   const check = deps.checkExtension ?? checkCandidateSource;
-  const previous = await readAcceptedRevision(existing.source_path);
+  const previous = await readAcceptedRevision(existing.source_path, extensionApiMode);
   let pending: InstalledSource | undefined;
   let adopted: PreparedExtensionRevision | undefined;
   let nextSourceHash: string | null = null;
 
   try {
     nextSourceHash = await hash(existing.source_path);
-    const result = await check(existing.source_path, dirname(existing.source_path));
+    const result = await check(existing.source_path, dirname(existing.source_path), {
+      extensionApiMode: extensionApiMode,
+    });
     if (!result.loaded || hasBlockingErrors(result.check)) throw validationError(result.check.diagnostics);
-    const loadKey = await inspectExtensionLoadKey(existing.source_path);
+    const loadKey = await inspectExtensionLoadKey(existing.source_path, extensionApiMode);
 
     const nextRevision = crypto.randomUUID();
     const updated = await deps.installedExtensionSourcesService.updateRegistration(existing.id, {

@@ -2,11 +2,21 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { assetReferenceSchema, assetTransferSchema } from "pst-api-contracts";
 import { AssetIntegrityError } from "pst-storage";
-import { AssetTransferError } from "../../services/asset-transfer-service";
+import { AssetTransferError, type createAssetTransferService } from "../../services/asset-transfer-service";
 import type { AppBindings } from "../../types";
-import type { RouteDeps } from "../deps";
 
-type AssetsRouteDeps = Pick<RouteDeps, "assetTransferService" | "extensionService">;
+interface AssetsRouteDeps {
+  assetTransferService: Pick<
+    ReturnType<typeof createAssetTransferService>,
+    "begin" | "get" | "append" | "complete" | "cancel" | "read"
+  >;
+  extensionService: {
+    getProjectExtensionInstance(
+      projectId: string,
+      instanceId: string,
+    ): Promise<{ installedSource: { extension_id: string } } | null>;
+  };
+}
 const ownerParams = z.strictObject({ projectId: z.string().min(1), extensionInstanceId: z.string().min(1) });
 const transferParams = ownerParams.extend({ operationId: z.string().min(1) });
 const base = "/projects/{projectId}/extensions/{extensionInstanceId}";

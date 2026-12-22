@@ -1,10 +1,7 @@
-import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect } from "bun:test";
 import type { SessionMessage } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -12,8 +9,7 @@ import {
 } from "../../harnesses/test-harness-registry";
 import { persistSessionMessages } from "../session-messages";
 
-test("a history the harness cannot pair keeps the saved conversation and resumes after it", async () => {
-  const root = await mkdtemp(join(tmpdir(), "unpaired-history-"));
+testWithApp("a history the harness cannot pair keeps the saved conversation and resumes after it", async (open) => {
   const user: SessionMessage = { id: "user", role: "user", parts: [{ type: "text", text: "First" }] };
   const saved: SessionMessage[] = [
     user,
@@ -30,7 +26,7 @@ test("a history the harness cannot pair keeps the saved conversation and resumes
       },
     },
   });
-  const handle = await createTestApp({ storageRoot: root, harnessRegistry: createTestHarnessRegistry([record]) });
+  const handle = await open({ harnessRegistry: createTestHarnessRegistry([record]) });
   try {
     const project = await handle.deps.projectService.create({ name: "Unpaired history" });
     const session = await handle.deps.sessionService.create({
@@ -58,6 +54,5 @@ test("a history the harness cannot pair keeps the saved conversation and resumes
     }
   } finally {
     await handle.close();
-    await rm(root, { recursive: true, force: true });
   }
 });

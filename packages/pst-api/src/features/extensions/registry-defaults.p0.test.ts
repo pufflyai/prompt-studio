@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { stopExtensionPreparation } from "pst-extensions";
 import { type EmbeddedRegistrySeed, packExtensionSource, starterExtensionIds } from "pst-extensions/distribution";
 import { createRegistryExtensionSource } from "../../services/registry-extension-source";
@@ -24,7 +24,7 @@ test("registry bootstrap retains a distinct initial tool for every publisher", a
         name,
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     await Bun.write(join(path, "extension.ts"), "export default {};");
@@ -84,7 +84,7 @@ test("cold startup verifies all four bundled starters even with a different offl
           name,
           version: "1.0.0",
           main: "extension.ts",
-          engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
           pstdio: { scope: id === "pstdio.home" ? "repo" : "user" },
         }),
       );

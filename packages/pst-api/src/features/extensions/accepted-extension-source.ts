@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { type PreparedExtensionRevision, readAcceptedRevision } from "pst-extensions";
 import type { LoadedExtension } from "./extension-runtime";
 
@@ -23,12 +24,14 @@ export const loadAcceptedExtensionSource = async (
     accepted: PreparedExtensionRevision | null,
     markAccepting: (revision: PreparedExtensionRevision) => void,
   ) => Promise<LoadedExtension>,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ): Promise<LoadedExtension> => {
   let path = sourcePath;
   try {
     path = realpathSync(sourcePath);
   } catch {}
-  const accepted = await readAcceptedRevision(sourcePath);
+  path = JSON.stringify([path, extensionApiMode.apiVersion]);
+  const accepted = await readAcceptedRevision(sourcePath, extensionApiMode);
   const key = revisionKey(accepted);
   const cached = loadedByPath.get(path);
   if (key && cached?.key === key) {
@@ -44,14 +47,14 @@ export const loadAcceptedExtensionSource = async (
     await admission.promise;
     // Admission can publish the marker before its successful result reaches this cache.
     // Re-read it after joining: a different revision may also have been accepted meanwhile.
-    return loadAcceptedExtensionSource(sourcePath, load);
+    return loadAcceptedExtensionSource(sourcePath, load, extensionApiMode);
   }
   const acceptance = { key: null as string | null };
   const loading = load(accepted, (revision) => {
     acceptance.key = revisionKey(revision);
   })
     .then(async (loaded) => {
-      const actual = revisionKey(await readAcceptedRevision(sourcePath));
+      const actual = revisionKey(await readAcceptedRevision(sourcePath, extensionApiMode));
       const loadedKey = loaded.preparedRevision ? revisionKey(loaded.preparedRevision) : key;
       const replaced = actual !== null && actual !== loadedKey;
       if (
@@ -68,11 +71,11 @@ export const loadAcceptedExtensionSource = async (
       if (pending.size === 0 && loadingByPath.get(path) === pending) loadingByPath.delete(path);
     })
     .then(
-      ({ loaded, replaced }) => (replaced ? loadAcceptedExtensionSource(sourcePath, load) : loaded),
+      ({ loaded, replaced }) => (replaced ? loadAcceptedExtensionSource(sourcePath, load, extensionApiMode) : loaded),
       async (error) => {
-        const current = revisionKey(await readAcceptedRevision(sourcePath));
+        const current = revisionKey(await readAcceptedRevision(sourcePath, extensionApiMode));
         // Release the old load before joining a newer revision. A replacement may appear during a failed import or CAS.
-        if (current && current !== key) return loadAcceptedExtensionSource(sourcePath, load);
+        if (current && current !== key) return loadAcceptedExtensionSource(sourcePath, load, extensionApiMode);
         throw error;
       },
     );

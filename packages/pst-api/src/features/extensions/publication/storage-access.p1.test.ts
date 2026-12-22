@@ -9,7 +9,7 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createStorageApi } from "../command-environment/storage";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
-import { openPublishedCatalog } from "./catalog";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "../test-utils/open-legacy-publication-catalog";
 import { documentPeer } from "./document-peer.fixture";
 import { createPublicationStorageAccess } from "./storage-access";
 

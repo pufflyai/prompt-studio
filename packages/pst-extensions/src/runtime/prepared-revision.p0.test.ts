@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { acquireFileMutationLock } from "pst-paths";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
@@ -80,6 +81,24 @@ test("a host upgrade can replace incompatible acceptance while guarding compatib
   expect((await readAcceptedRevision(source))?.id).toBe(concurrent.id);
 });
 
+test("switching storage APIs on one host replaces only incompatible accepted revisions", async () => {
+  const source = fixture();
+  const manifest = join(source, "package.json");
+  const pkg = await Bun.file(manifest).json();
+  pkg.engines.pstdio = `^${legacyExtensionApi.apiVersion} || ^${recordsExtensionApi.apiVersion}`;
+  writeFileSync(manifest, JSON.stringify(pkg));
+  const previous = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
+  const current = await prepareExtensionRevision(source, { extensionApiMode: recordsExtensionApi });
+  expect(previous.id).not.toBe(current.id);
+  await acceptPreparedRevision(source, previous);
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(previous.id);
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
+  await acceptPreparedRevision(source, current, { expectedId: null, expectedState: null });
+  expect((await readAcceptedRevision(source, recordsExtensionApi))?.id).toBe(current.id);
+  expect(await readAcceptedRevision(source, legacyExtensionApi)).toBeNull();
+  await acceptPreparedRevision(source, previous, { expectedId: null, expectedState: null });
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(previous.id);
+});
 test("a host rebuild preserves install provenance of the same preparation inputs", async () => {
   const source = fixture();
   const prepared = await prepareExtensionRevision(source);

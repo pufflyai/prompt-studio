@@ -1,9 +1,9 @@
-import { expect, spyOn, test } from "bun:test";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { expect, spyOn } from "bun:test";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { testWithApp } from "../../test-utils/test-with-app";
 
-test("HTTP links host resources with project scope and preserves links in sync snapshots", async () => {
-  const app = await createTestApp();
+testWithApp("HTTP links host resources with project scope and preserves links in sync snapshots", async (open) => {
+  const app = await open();
   try {
     const project = await app.deps.projectService.create({ name: "Links" });
     const other = await app.deps.projectService.create({ name: "Other" });
@@ -25,17 +25,23 @@ test("HTTP links host resources with project scope and preserves links in sync s
     await request("add", { resource: source, anchors: [target] });
     expect((await request("query", { resource: target, direction: "incoming" })).items).toHaveLength(1);
     await request("add", { resource: target, anchors: [source] });
-    expect(
-      (
-        await request("related", {
-          resources: [source],
-          direction: "both",
-          kind: "workspace",
-          owner: "pstdio",
-          limit: 1,
-        })
-      ).items,
-    ).toHaveLength(1);
+    const related = await request("related", {
+      resources: [source],
+      direction: "both",
+      kind: "workspace",
+      owner: "pstdio",
+      limit: 1,
+    });
+    if (app.deps.extensionApiMode.storage === "records") {
+      // Shared project queries exclude private workspace history, even for reciprocal links.
+      expect(related.items).toEqual([]);
+      const page = await app.deps.workspaceService.query(project.id, {
+        anchors: [{ ...source, projectId: project.id, extensionId: "pstdio" }],
+      });
+      expect(page.rows.map((row) => row.id)).toEqual([second.id]);
+    } else {
+      expect(related.items).toHaveLength(1);
+    }
     const state = await app.deps.syncService.getFullState();
     expect(state.workspaces).toContainEqual(
       expect.objectContaining({ id: first.id, anchors_json: [expect.objectContaining(target)] }),
@@ -52,8 +58,8 @@ test("HTTP links host resources with project scope and preserves links in sync s
   }
 });
 
-test("canonical link pages use a terminal null and retain the deprecated cursor shape", async () => {
-  const handle = await createTestApp();
+testWithApp("canonical link pages use a terminal null and retain the deprecated cursor shape", async (open) => {
+  const handle = await open();
   try {
     const project = await handle.deps.projectService.create({ name: "Link pages" });
     const workspace = await handle.deps.workspaceService.createStandalone({ project_id: project.id });
@@ -74,9 +80,9 @@ test("canonical link pages use a terminal null and retain the deprecated cursor 
   }
 });
 
-test("reverse anchor changes notify personal history of both host endpoints", async () => {
-  const handle = await createTestApp();
-  let stop: (() => Promise<void>) | undefined;
+testWithApp("reverse anchor changes notify personal history of both host endpoints", async (open) => {
+  const handle = await open();
+  let stop: (() => void | Promise<void>) | undefined;
   try {
     const project = await handle.deps.projectService.create({ name: "Remote link updates" });
     const workspace = await handle.deps.workspaceService.createStandalone({ project_id: project.id });
@@ -87,17 +93,25 @@ test("reverse anchor changes notify personal history of both host endpoints", as
     });
     const { watchPersonalHistory } = await import("../../services/relay/personal-watches");
     const changed: (string | undefined)[] = [];
-    stop = watchPersonalHistory({
-      deps: handle.deps,
-      owner: { workbenchId: project.id, extensionId: "private" },
-      announcing: () => false,
-      ownsSession: () => true,
-      preview() {},
-      indexChanged: (id) => {
-        changed.push(id);
-      },
-      conversationChanged() {},
-    });
+    stop =
+      handle.deps.extensionApiMode.storage === "records"
+        ? handle.deps.eventBus.subscribe((event) => {
+            if (event.op !== "set") return;
+            const row = event.data as { id?: string };
+            if (event.table === "workspaces" && row.id === workspace.id) changed.push(undefined);
+            if (event.table === "sessions" && row.id === session.id) changed.push(session.id);
+          })
+        : watchPersonalHistory({
+            deps: handle.deps,
+            owner: { workbenchId: project.id, extensionId: "private" },
+            announcing: () => false,
+            ownsSession: () => true,
+            preview() {},
+            indexChanged: (id) => {
+              changed.push(id);
+            },
+            conversationChanged() {},
+          });
     const resource = { type: "project", id: project.id, extensionId: "pstdio" };
     const anchors = [
       { type: "workspace", id: workspace.id, extensionId: "pstdio" },
@@ -113,6 +127,22 @@ test("reverse anchor changes notify personal history of both host endpoints", as
       expect(response.status).toBe(200);
       expect(changed).toContain(undefined);
       expect(changed).toContain(session.id);
+      if (handle.deps.extensionApiMode.storage === "records") {
+        const anchor = { ...resource, projectId: project.id };
+        const page = await handle.deps.workspaceService.query(project.id, { anchors: [anchor] });
+        expect(page.rows.map((row) => row.id)).toEqual(operation === "add" ? [workspace.id] : []);
+        const query = new URLSearchParams({
+          includeWorkspaceAnchors: "true",
+          anchorType: anchor.type,
+          anchorId: anchor.id,
+          anchorExtensionId: anchor.extensionId,
+          anchorProjectId: anchor.projectId,
+        });
+        const sessions = await handle.app.request(`/v1/projects/${project.id}/sessions?${query}`);
+        expect(sessions.status).toBe(200);
+        const result = await sessions.json();
+        expect(result.items.map((row: { id: string }) => row.id)).toEqual(operation === "add" ? [session.id] : []);
+      }
     }
   } finally {
     await stop?.();
@@ -120,8 +150,8 @@ test("reverse anchor changes notify personal history of both host endpoints", as
   }
 });
 
-test("an endpoint refresh failure preserves the committed link outcome", async () => {
-  const handle = await createTestApp();
+testWithApp("an endpoint refresh failure preserves the committed link outcome", async (open) => {
+  const handle = await open();
   const originalGet = handle.deps.workspaceService.get;
   let failRefresh = false;
   let emitted = false;

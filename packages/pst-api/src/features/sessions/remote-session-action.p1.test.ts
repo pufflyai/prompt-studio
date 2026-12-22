@@ -1,22 +1,19 @@
-import { expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, spyOn } from "bun:test";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { DeviceCommand, HarnessExit } from "pst-api-contracts";
 import { jsonSchema } from "pst-sync-contracts";
-import { nativeAccountFile } from "../../services/account/native-account";
-import { createNativeStore } from "../../services/account/native-store";
-import { createPersonalHistoryStore } from "../../services/personal-history/store";
 import { withDeviceCommandAttachments } from "../../services/relay/device-command-attachments";
 import { createDeviceCommandExecutor } from "../../services/relay/device-command-executor";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import type { EndpointApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
+import { remoteHistory, testRemoteSession } from "./remote-session.fixture";
 import { inertSessionChannelHooks } from "./session-store.test-utils";
 
 const verifyUncertainSubmissionCleanup = async (input: {
-  source: Awaited<ReturnType<typeof createTestApp>>;
-  target: Awaited<ReturnType<typeof createTestApp>>;
+  source: EndpointApp;
+  target: EndpointApp;
   execute: ReturnType<typeof createDeviceCommandExecutor>;
   projectId: string;
   workspaceId: string;
@@ -87,26 +84,14 @@ const verifyUncertainSubmissionCleanup = async (input: {
   expect(await target.deps.fileService.get(unrelatedId)).toBeNull();
 };
 
-test("the normal session API sends follow-ups, question answers, approvals and interrupts to their owning device", async () => {
-  const root = await mkdtemp(join(tmpdir(), "remote-session-actions-"));
-  const source = await createTestApp({ storageRoot: join(root, "source") });
-  const target = await createTestApp({
-    harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("remote")]),
-  });
-  try {
+testRemoteSession(
+  "the normal session API sends follow-ups, question answers, approvals and interrupts to their owning device",
+  async (hosts) => {
+    const { root, source, target } = hosts;
     const project = await target.deps.projectService.create({ name: "Shared" });
     await source.deps.projectService.create({ id: project.id, name: project.name });
-    const { environmentId: sourceId } = await source.deps.environmentService.get();
-    const { environmentId: targetId } = await target.deps.environmentService.get();
-    const login = {
-      accountId: "owner",
-      deviceId: sourceId,
-      token: "fixture-device-credential",
-      managerOrigin: "https://127.0.0.1:1",
-      relayOrigin: "https://127.0.0.1:1",
-    };
-    await createNativeStore(nativeAccountFile(":memory:", join(root, "source"))).save(login);
-    await source.deps.personalHistoryService.refreshIdentity();
+    const history = await remoteHistory(hosts, project.id, "Desktop");
+    const { targetId } = history;
     const session = await target.deps.sessionService.create({
       project_id: project.id,
       title: "Remote",
@@ -129,17 +114,7 @@ test("the normal session API sends follow-ups, question answers, approvals and i
       },
       entry,
     );
-    const history = createPersonalHistoryStore({
-      ...login,
-      projectId: project.id,
-      documents: source.deps.extensionStorageService.documents,
-      files: source.deps.personalHistoryService.logs,
-      index: source.deps.extensionStorageService.personalHistoryIndex,
-      logs: source.deps.extensionStorageService.logs,
-    });
-    await history.writeRecords("sessions", { id: targetId, ownerId: login.accountId, name: "Desktop" }, [
-      { ...session, workspace_id: null },
-    ]);
+    await history.session(session);
     const folder = join(root, "target-files");
     await mkdir(folder);
     await Bun.write(join(folder, "note.md"), "Only the target device has this file.");
@@ -148,7 +123,7 @@ test("the normal session API sends follow-ups, question answers, approvals and i
       name: "Remote files",
       root_path: folder,
     });
-    await history.writeRecords("workspaces", { id: targetId, ownerId: login.accountId, name: "Desktop" }, [workspace]);
+    await history.workspace(workspace);
     const execute = createDeviceCommandExecutor(target.deps, project.id);
     source.deps.accountService.start(
       async () => {},
@@ -271,9 +246,6 @@ test("the normal session API sends follow-ups, question answers, approvals and i
     expect(file.status).toBe(200);
     expect(await file.json()).toMatchObject({ content: "Only the target device has this file.", editable: false });
     expect((await source.app.request(`/v1/workspaces/${workspace.id}/file?path=../outside`)).status).toBe(400);
-  } finally {
-    await source.close();
-    await target.close();
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  },
+  () => createTestHarnessRegistry([createTestHarnessRecord("remote")]),
+);

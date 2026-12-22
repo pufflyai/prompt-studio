@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { sessionQueuedMessagesResponseSchema } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";
@@ -29,23 +30,24 @@ export const getQueuedMessagesHandler =
   (deps: SessionsRouteDeps): AppRouteHandler<typeof getQueuedMessagesRoute> =>
   async (c) => {
     const { id } = c.req.valid("param");
-    const session = await deps.sessionService.get(id);
+    const signal = c.req.raw.signal;
+    const read = createReadBoundary(signal);
+    const session = await read(() => deps.sessionService.get(id));
     if (!session) {
       const forwarded = await remoteSessionAction(
         getQueuedMessagesRoute,
         deps,
         id,
         { type: "session.queuedMessages", id },
-        c.req.raw.signal,
+        signal,
       );
       if (forwarded instanceof Response && forwarded.ok) return forwarded;
-      const shared = await deps.personalHistoryService.queuedMessages(id);
+      const shared = await read(() => deps.personalHistoryService.queuedMessages(id, undefined, { signal }));
       if (shared) return c.json(shared, 200);
       return c.json({ error: `Session not found: ${id}` }, 404);
     }
-    const queue = await pendingQueuedRequests(deps, id);
-    const messages = session.project_id
-      ? await queuedMessagesFromRequests(deps, session.project_id, id, queue.requests)
-      : [];
+    const queue = await read(() => pendingQueuedRequests(deps, id));
+    const projectId = session.project_id;
+    const messages = projectId ? await read(() => queuedMessagesFromRequests(deps, projectId, id, queue.requests)) : [];
     return c.json({ messages, queue }, 200);
   };

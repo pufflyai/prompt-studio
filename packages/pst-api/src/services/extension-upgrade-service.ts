@@ -1,4 +1,6 @@
 import { resolve } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+
 import type { ExtensionRelease } from "../app-config";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
 import { ExtensionUpgradeNeedsReviewError, mergedReleaseBase } from "../features/extensions/extension-upgrade-baseline";
@@ -41,6 +43,7 @@ type WorkspaceService = {
 };
 
 export type ExtensionUpgradeServiceDeps = {
+  extensionApiMode?: ExtensionApiMode;
   extensionService: ExtensionService;
   home?: string;
   installPackMembers?: PackMemberInstaller;
@@ -77,9 +80,11 @@ const extensionUpgradeDestination = async (
 };
 
 export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps) => {
-  const install = deps.installExtensionSource ?? installExtensionSourceDefault;
+  const extensionApiMode = deps.extensionApiMode ?? legacyExtensionApi;
+  const selectedInstall = deps.installExtensionSource ?? installExtensionSourceDefault;
+  const install = (input: InstallExtensionSourceInput) => selectedInstall({ ...input, extensionApiMode });
   const registry = createRegistryExtensionSource(deps);
-  const catalog = async () => loadRegistryCatalog(requireExtensionRegistry(deps.release));
+  const catalog = async () => loadRegistryCatalog(requireExtensionRegistry(deps.release), extensionApiMode);
   const separateLocalProvider = (projectId: string, current: UpgradeInstance) =>
     findLocalProvider(deps.extensionService, projectId, current);
   const publishedAlternative = createPublishedExtensionAlternative(catalog);
@@ -161,6 +166,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   };
 
   return {
+    extensionApiMode,
     canUpgrade,
     getCatalog: catalog,
     enabled: true,

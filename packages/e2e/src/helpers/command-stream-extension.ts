@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { installBuiltSdk } from "./installed-sdk";
 
 /** Real SDK and extension modules exercise both the packaged and browser paths. */
@@ -15,7 +15,7 @@ export const writeCommandStreamExtension = (root: string) => {
       version: "1.0.0",
       type: "module",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(

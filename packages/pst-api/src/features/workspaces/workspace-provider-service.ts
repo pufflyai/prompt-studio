@@ -10,7 +10,7 @@ import {
   rootProviderId,
   worktreeProviderId,
 } from "./workspace-provider-identity";
-import { resolveWorkspaceParams } from "./workspace-provider-params";
+import { InvalidWorkspaceParamsError, resolveWorkspaceParams } from "./workspace-provider-params";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
 import { assertWorkspaceShorthand } from "./workspace-shorthand";
 
@@ -41,9 +41,16 @@ export const pendingBackgroundTools = (previous: Record<string, unknown>) => ({
   restrictedDiscoveryPending: true,
 });
 
+const existingRoot = (home: WorkspaceRecord | null | undefined, id?: string) => {
+  if (id) throw new InvalidWorkspaceParamsError("A root workspace cannot use a caller-chosen ID.");
+  if (!home) throw new WorkspaceSourceNotFoundError("The project has no default workspace.");
+  return home;
+};
+
 export const createProviderBackedWorkspace = async (
   deps: WorkspacesRouteDeps,
   input: {
+    id?: string;
     projectId: string;
     shorthandBase?: string;
     name?: string;
@@ -65,10 +72,7 @@ export const createProviderBackedWorkspace = async (
     signal: input.signal,
   });
   const home = await deps.workspaceService.getDefault(input.projectId);
-  if (providerId === rootProviderId && !input.isDefault) {
-    if (home) return home;
-    throw new WorkspaceSourceNotFoundError("The project has no default workspace.");
-  }
+  if (providerId === rootProviderId && !input.isDefault) return existingRoot(home, input.id);
   let sourcePath: string | null = null;
   if (providerId === rootProviderId) sourcePath = await canonicalFolder(params.path);
   const storedParams =
@@ -83,6 +87,7 @@ export const createProviderBackedWorkspace = async (
       : params;
   const operationId = crypto.randomUUID();
   const createInput = {
+    id: input.id,
     project_id: input.projectId,
     anchors: input.anchors,
     name: input.name,

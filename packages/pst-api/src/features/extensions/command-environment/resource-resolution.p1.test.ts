@@ -1,15 +1,15 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { testWithApp } from "../../../test-utils/test-with-app";
+import { seedLinkedItems } from "./resource-items.fixture";
 import { createResourcesApi } from "./resources";
 
-test("resource batches use enabled owners, preserve identity, and resolve host workspaces", async () => {
+testWithApp("resource batches use enabled owners, preserve identity, and resolve host workspaces", async (open) => {
   const root = mkdtempSync(join(tmpdir(), "resource-resolution-"));
-  const app = await createTestApp();
+  const app = await open();
   try {
     const project = await app.deps.projectService.create({ name: "Resources" });
     const sourcePath = join(root, "notes");
@@ -19,14 +19,17 @@ test("resource batches use enabled owners, preserve identity, and resolve host w
       publisher: "example",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${app.deps.extensionApiMode.apiVersion}` },
     };
     writeFileSync(join(sourcePath, "package.json"), JSON.stringify(manifest));
     writeFileSync(
       join(sourcePath, "extension.ts"),
       `export default {
+      ${app.deps.extensionApiMode.storage === "records" ? "storage:{kinds:{calls:{}}}," : ""}
       commands: [{ id: "resolve", title: "Resolve", ref: {kind:"command",id:"resolve"}, async run(ctx, params) {
-        await ctx.storage.collection("calls").put("last", {count:params.resources.length});
+        const value={count:params.resources.length};
+        if(ctx.storage.collection) await ctx.storage.collection("calls").put("last",value);
+        else await ctx.storage.records.commit({operationId:crypto.randomUUID(), edits:[{kind:"calls",id:"last",replace:value}]});
         return params.resources.filter(r => r.id !== "missing").map(r => ({
           resource: {...r, label:"Current " + r.id, icon:"file-text", metadata:{batchSize:params.resources.length}, ...(r.id === "spoof" ? {extensionId:"other.owner"} : {})},
           target: {kind:"page",page:{kind:"page",id:r.id === "no-destination" ? "missing" : "notes"},resource:r}
@@ -59,6 +62,7 @@ test("resource batches use enabled owners, preserve identity, and resolve host w
       project_id: project.id,
       name: "Current workspace",
     });
+    await seedLinkedItems(app, project.id, "example.notes", "note", ["one", "two"]);
     await api.addAnchors(ref("one"), [ref("two", "draft")]);
     const catalogReads = mock(app.deps.extensionRuntimeCatalog.get);
     const reader = createResourcesApi(
@@ -113,44 +117,47 @@ test("resource batches use enabled owners, preserve identity, and resolve host w
   }
 });
 
-test("published historical resource resolver declarations and outputs expose canonical owned refs", async () => {
-  const root = mkdtempSync(join(tmpdir(), "resource-rename-"));
-  const app = await createTestApp();
-  try {
-    const project = await app.deps.projectService.create({ name: "Resources" });
-    const manifest = {
-      name: "pstdio-notes",
-      publisher: "pstdio",
-      version: "1.0.0",
-      main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-    };
-    writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
-    writeFileSync(
-      join(root, "extension.ts"),
-      `export default {
+testWithApp(
+  "published historical resource resolver declarations and outputs expose canonical owned refs",
+  async (open) => {
+    const root = mkdtempSync(join(tmpdir(), "resource-rename-"));
+    const app = await open();
+    try {
+      const project = await app.deps.projectService.create({ name: "Resources" });
+      const manifest = {
+        name: "pstdio-notes",
+        publisher: "pstdio",
+        version: "1.0.0",
+        main: "extension.ts",
+        engines: { pstdio: `^${app.deps.extensionApiMode.apiVersion}` },
+      };
+      writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
+      writeFileSync(
+        join(root, "extension.ts"),
+        `export default {
       commands:[{ id:"resolve",ref:{kind:"command",id:"resolve"},title:"Resolve",run:async(ctx,p)=>p.resources.map(r=>({resource:{...r,extensionId:"pstdio.pstdio-notes",label:"Retained"}})) }],
       resourceKinds:[{id:"note",ref:{kind:"resource-kind",id:"note"},resolveMany:{kind:"command",extensionId:"pstdio.pstdio-notes",id:"resolve"}}]
     }`,
-    );
-    await app.deps.extensionService.enableInstalledSourceForProject({
-      projectId: project.id,
-      sourcePath: root,
-      sourceKind: "local_path",
-      name: "pstdio-notes",
-      installName: "pstdio-notes",
-      extensionId: "pstdio.pstdio-notes",
-      displayName: "Notes",
-      manifest,
-    });
-    const api = createResourcesApi(app.deps, { projectId: project.id, extensionId: "example.caller" });
-    expect(
-      await api.resolveMany([
-        { extensionId: "pstdio.pstdio-notes", projectId: project.id, type: "note", id: "stable" },
-      ]),
-    ).toMatchObject([{ resource: { extensionId: "pstdio.notes", id: "stable", label: "Retained" } }]);
-  } finally {
-    await app.close();
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+      );
+      await app.deps.extensionService.enableInstalledSourceForProject({
+        projectId: project.id,
+        sourcePath: root,
+        sourceKind: "local_path",
+        name: "pstdio-notes",
+        installName: "pstdio-notes",
+        extensionId: "pstdio.pstdio-notes",
+        displayName: "Notes",
+        manifest,
+      });
+      const api = createResourcesApi(app.deps, { projectId: project.id, extensionId: "example.caller" });
+      expect(
+        await api.resolveMany([
+          { extensionId: "pstdio.pstdio-notes", projectId: project.id, type: "note", id: "stable" },
+        ]),
+      ).toMatchObject([{ resource: { extensionId: "pstdio.notes", id: "stable", label: "Retained" } }]);
+    } finally {
+      await app.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);

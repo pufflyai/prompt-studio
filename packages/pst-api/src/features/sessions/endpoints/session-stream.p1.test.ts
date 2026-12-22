@@ -1,15 +1,12 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
+import type { openTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStreamConnection } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { inertSessionChannelHooks } from "../session-store.test-utils";
 
 type Envelope = { subscription_id: string; data: { path?: string; value?: Array<{ id: string }> } };
 
-const startSession = async (
-  handle: Awaited<ReturnType<typeof createTestApp>>,
-  projectId: string,
-  messageId: string,
-) => {
+const startSession = async (handle: Awaited<ReturnType<typeof openTestApp>>, projectId: string, messageId: string) => {
   const session = await handle.deps.sessionService.create({ project_id: projectId, title: messageId, agent: "test" });
   const entry = handle.deps.sessionService.store.create(session.id, inertSessionChannelHooks);
   const conversation = await entry.conversationReady;
@@ -21,8 +18,8 @@ const startSession = async (
   return { session, conversation };
 };
 
-test("one session stream carries the events of several sessions", async () => {
-  const handle = await createTestApp();
+testWithApp("one session stream carries the events of several sessions", async (openApp) => {
+  const handle = await openApp();
   const project = await handle.deps.projectService.create({ name: "Shared session stream" });
   const first = await startSession(handle, project.id, "first-message");
   const second = await startSession(handle, project.id, "second-message");
@@ -57,8 +54,8 @@ test("one session stream carries the events of several sessions", async () => {
   }
 });
 
-test("subscribing on a closed session stream is rejected", async () => {
-  const handle = await createTestApp();
+testWithApp("subscribing on a closed session stream is rejected", async (openApp) => {
+  const handle = await openApp();
   try {
     const response = await handle.app.request("/v1/session-stream/closed-stream/subscriptions", {
       method: "POST",

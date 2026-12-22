@@ -1,5 +1,6 @@
 import type { RouteConfig } from "@hono/zod-openapi";
 import type { DeviceCommand } from "pst-api-contracts";
+import { createReadBoundary } from "pst-extensions";
 import { deviceCommandResponse } from "../account/device-command-response";
 import type { SessionsRouteDeps } from "./deps";
 
@@ -10,16 +11,12 @@ export const remoteSessionAction = async <R extends RouteConfig>(
   command: DeviceCommand,
   signal: AbortSignal,
 ) => {
-  const session = await deps.personalHistoryService.getSession(id);
+  const read = createReadBoundary(signal);
+  const session = await read(() => deps.personalHistoryService.getSession(id, undefined, { signal }));
   if (!session?.project_id) return undefined;
-  return deviceCommandResponse(
-    route,
-    deps.accountService,
-    session.project_id,
-    session.device.id,
-    command,
-    signal,
-    session.device,
+  const projectId = session.project_id;
+  return read(() =>
+    deviceCommandResponse(route, deps.accountService, projectId, session.device.id, command, signal, session.device),
   );
 };
 

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { createDb, createExtensionStorageDBService, projects } from "pst-db";
+import { createSyncSpace } from "pst-sync/encryption";
+import { numberRelayFixture } from "../relay/resource-number-sync.fixture";
 import { transferPersonalIndex } from "./index-transfer.fixture";
 import { createPersonalHistoryStore, legacyPersonalHistoryOwner } from "./store";
 
@@ -36,6 +38,25 @@ test("personal index rows are durable device-log deltas rather than CRDT index c
       writer: "device",
     });
     const before = (await stream.pending(100)).length;
+    const space = await createSyncSpace({
+      projectId: input.projectId,
+      spaceOwner: input.accountId,
+      keys: [{ generation: 1, secret: "A".repeat(43) }],
+    });
+    const relays = numberRelayFixture();
+    const heads: number[] = [];
+    await history.synchronizeIndex(device.id, true, space, (id) => ({
+      ...relays.relay(id),
+      bridge: {
+        upgraded: () => true,
+        freeze: async () => {},
+        complete: async (head) => {
+          heads.push(head);
+        },
+      },
+    }));
+    expect(heads).toEqual([0]);
+    expect((await stream.pending(100)).length).toBe(before);
     await history.writeRecords("sessions", device, [{ id: "one", title: "Private title" }]);
     expect((await stream.pending(100)).length).toBe(before);
   } finally {

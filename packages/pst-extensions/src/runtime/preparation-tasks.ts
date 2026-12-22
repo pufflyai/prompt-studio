@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { fingerprintExtensionSource, hashExtensionSource } from "../authoring/hash-extension-source";
 import { discoverExtensionPackages } from "./discovery";
 import type { ExtensionApiProvider } from "./package-manifest";
@@ -10,8 +11,11 @@ import { publishAcceptedWebviews } from "./publish-accepted-webviews";
 export const runtimePreparationTasks = {
   "runtime.publish-webviews": publishAcceptedWebviews,
   "runtime.maintain": () => maintainPreparedCache(),
-  "runtime.prepare": (input: { sourcePath: string; apiProvider?: ExtensionApiProvider }) =>
-    prepareRevision(input.sourcePath, input.apiProvider),
+  "runtime.prepare": (input: {
+    sourcePath: string;
+    apiProvider?: ExtensionApiProvider;
+    extensionApiMode?: ExtensionApiMode;
+  }) => prepareRevision(input.sourcePath, input.apiProvider, input.extensionApiMode),
   "runtime.accept": (input: {
     sourcePath: string;
     revision: PreparedExtensionRevision;
@@ -19,7 +23,8 @@ export const runtimePreparationTasks = {
     expectedState?: string | null;
   }) => acceptRevision(input.sourcePath, input.revision, input.expectedId, input.expectedState),
   "runtime.forget": (input: { sourcePath: string }) => rmSync(acceptedRevisionPath(input.sourcePath), { force: true }),
-  "runtime.key": (input: { sourcePath: string }) => inspectRevisionLoadKeyAsync(input.sourcePath),
+  "runtime.key": (input: { sourcePath: string; extensionApiMode?: ExtensionApiMode }) =>
+    inspectRevisionLoadKeyAsync(input.sourcePath, input.extensionApiMode),
   "source.hash": (input: { sourcePath: string }) => hashExtensionSource(input.sourcePath),
   "source.fingerprint": (input: { sourcePaths: string[] }) => input.sourcePaths.map(fingerprintExtensionSource),
   "source.discover": (input: { root: string }) => discoverExtensionPackages(input.root),

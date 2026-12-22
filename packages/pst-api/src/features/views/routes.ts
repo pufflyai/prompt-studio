@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { SavedViewError } from "@pstdio/sdk/extensions";
 import {
   boardSummarySchema,
   boardViewCreateSchema,
@@ -126,12 +127,15 @@ const queryOrphans = createRoute({
   },
 });
 
-export const createBoardViewsRoutes = (deps: BoardViewsDeps) => {
+export type BoardViewsApi = ReturnType<typeof createBoardViewsService>;
+
+export const createBoardViewsRoutes = (deps: BoardViewsDeps | { boardViewsApi: BoardViewsApi }) => {
   const routes = new OpenAPIHono<AppBindings>();
-  const service = createBoardViewsService(deps);
+  const service = "boardViewsApi" in deps ? deps.boardViewsApi : createBoardViewsService(deps);
   routes.onError((error, c) => {
     if (error instanceof ProjectNotFoundError) return c.json({ error: "Project not found" }, 404);
     if (error instanceof BoardViewError) return c.json({ error: error.message }, error.status);
+    if (error instanceof SavedViewError) return c.json({ error: error.message }, error.status);
     throw error;
   });
   routes.openapi(queryBoards, async (c) =>

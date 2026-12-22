@@ -985,7 +985,9 @@ The dashboard previews the change in navigation, tabs, and breadcrumbs while the
 | `ctx.sessions.archive(sessionId)` | Archives the session and records its activity. |
 | `ctx.sessions.delete(sessionId)` | Deletes an inactive session. Active or queued work must be stopped first. Workspace files and native history are kept. |
 | `ctx.sessions.updateStatus(sessionId, status)` | Uses the host's status transition service. Use `stop` to cancel execution. |
-| `ctx.sessions.listActivity(sessionId, input?)` | Returns `{ items, nextCursor }`; accepts `eventType`, `from`, `to`, `cursor`, and `limit`. |
+| `ctx.sessions.listActivity(sessionId, input?)` | Legacy hosts only. Returns a page of session events. |
+| `ctx.sessions.actions?.record({ kind, summary })` | The Records host adds a private note to the verified session request. It supplies the session, request and extension IDs and rejects unverified calls. |
+| `ctx.sessions.actions?.recent(sessionId)` | Reads the 50 newest action summaries from the local session log for this project. Match both `extensionId` and `requestId` before displaying a command’s actions. |
 | `ctx.sessions.removeQueuedFollowUp(sessionId, queuePosition, expectedRevision?)` | Removes a pending request; rejects a stale revision or a request being consumed. |
 | `ctx.sessions.moveQueuedFollowUp(sessionId, queuePosition, input)` | Moves a request `up` or `down`, optionally by `steps`, with `expectedRevision` and `expectedOrder` guards. Returns its new `queuePosition`. |
 | `ctx.sessions.getDraftHarnessCommands({ harness, workspaceId? })` | Discovers native commands before creating a session. `harness` uses `{ harnessId, model?, params? }`. |

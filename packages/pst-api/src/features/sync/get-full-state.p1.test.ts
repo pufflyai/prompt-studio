@@ -1,50 +1,33 @@
-import { describe, expect, onTestFinished, test } from "bun:test";
-import type { DbClient } from "pst-db";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
-import { getFullState, SYNCED_TABLES } from "./get-full-state";
-
-let db: DbClient;
-
-const setup = async () => {
-  const result = await createDb({ path: ":memory:" });
-  onTestFinished(result.close);
-  db = result.db;
-};
+import { describe, expect } from "bun:test";
+import { eq } from "drizzle-orm";
+import { projects as sqliteProjects } from "pst-db/sqlite";
+import { testProjectServices } from "../../services/project-services.test-fixture";
+import { SYNCED_TABLES } from "./synced-tables";
 
 describe("getFullState", () => {
-  test("returns empty arrays for fresh database", async () => {
-    await setup();
-    const state = await getFullState(db);
+  testProjectServices("returns empty arrays for fresh database", async ({ syncService }) => {
+    const state = await syncService.getFullState();
 
     for (const table of SYNCED_TABLES) {
       expect(state[table]).toHaveLength(0);
     }
   });
 
-  test("returns inserted data", async () => {
-    await setup();
-
-    const projectsService = createProjectsDBService(db);
+  testProjectServices("returns inserted data", async ({ store, syncService }) => {
+    const projectsService = store.projects;
 
     await projectsService.create({ name: "test-project" });
 
-    const state = await getFullState(db);
+    const state = await syncService.getFullState();
 
     expect(state.projects).toHaveLength(1);
     expect((state.projects[0] as Record<string, unknown>).name).toBe("test-project");
   });
 
-  test("includes extension source and instance rows", async () => {
-    await setup();
-
-    const projectsService = createProjectsDBService(db);
-    const sourcesService = createInstalledExtensionSourcesDBService(db);
-    const instancesService = createExtensionInstancesDBService(db);
+  testProjectServices("includes extension source and instance rows", async ({ store, syncService }) => {
+    const projectsService = store.projects;
+    const sourcesService = store.sources;
+    const instancesService = store.instances;
 
     const project = await projectsService.create({ name: "extension-full-state-test" });
     const source = await sourcesService.register({
@@ -61,20 +44,26 @@ describe("getFullState", () => {
       scope_type: "project",
     });
 
-    const state = await getFullState(db);
+    const state = await syncService.getFullState();
 
     expect(state.installed_extension_sources).toContainEqual(expect.objectContaining({ id: source.id }));
     expect(state.extension_instances).toContainEqual(expect.objectContaining({ id: instance.id }));
   });
 
-  test("excludes soft-deleted rows", async () => {
-    await setup();
-
-    const projectsService = createProjectsDBService(db);
+  testProjectServices("excludes soft-deleted rows", async ({ store, syncService }) => {
+    const projectsService = store.projects;
     const project = await projectsService.create({ name: "soft-delete-test" });
 
-    await projectsService.remove(project.id);
-    const state = await getFullState(db);
+    // The full SQLite app normally removes files and rows together. Exercise
+    // the soft-deleted metadata that earlier homes may still contain.
+    if ("sqliteDb" in store)
+      store.sqliteDb
+        .update(sqliteProjects)
+        .set({ deleted_at: new Date().toISOString() })
+        .where(eq(sqliteProjects.id, project.id))
+        .run();
+    else await projectsService.remove(project.id);
+    const state = await syncService.getFullState();
     const syncedProjects = state.projects as { id: string }[];
 
     expect(syncedProjects.find((item) => item.id === project.id)).toBeUndefined();

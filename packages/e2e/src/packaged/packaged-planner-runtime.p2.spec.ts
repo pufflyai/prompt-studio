@@ -18,6 +18,7 @@ import { logTestPhase } from "../scripts/log-test-phase";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { type Browser, chromium, expect, type FrameLocator, type Page, test } from "../scripts/playwright-test";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
+import { preparePackagedExtensionSource } from "./packaged-extension-source";
 import { buildBinary, runPackagedAsync } from "./packaged-helpers";
 import {
   ACTIVE_CONFLICTS,
@@ -26,7 +27,6 @@ import {
   plannerCommands,
   seedTrackProject,
 } from "./packaged-planner-runtime-fixture";
-import { preparePlannerSource } from "./packaged-planner-source";
 import {
   type RuntimeDescriptor,
   runtimeAuthorization,
@@ -218,17 +218,22 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
       runtimeOutput.push(String(chunk));
       if (runtimeOutput.length > 100) runtimeOutput.shift();
     });
-    const host = { baseUrl: started.baseUrl, descriptor: started.descriptor, home };
+    const host = started;
     phase("runtime ready");
     const conflicting = await createProject(host, "conflicting-track");
     const valid = await createProject(host, "valid-track");
 
     phase("install start");
-    // Planner uses SDK and UI APIs that may not be on npm yet, so install it with the workspace builds.
     await installPlanner(
       host,
       conflicting.folder,
-      await preparePlannerSource(join(home, "fixtures", "current-planner")),
+      await preparePackagedExtensionSource(
+        join(home, "fixtures", "current-planner"),
+        join(import.meta.dirname, "../../../../extensions/pstdio-planner"),
+        {
+          dependencies: process.env.E2E_SQLITE === "1" ? "candidate" : "declared",
+        },
+      ),
     );
     await enablePlanner(host, valid.id);
     phase("install complete; seed start");

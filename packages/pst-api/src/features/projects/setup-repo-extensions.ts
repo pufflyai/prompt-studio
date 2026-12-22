@@ -39,7 +39,10 @@ const pendingRepoDefaults = async (deps: ProjectsRouteDeps, projectId: string, w
     async recover(rootPath: string, skipped: string[], defaults: Map<string, string>) {
       for (const { name, path, id, hash, revision } of receipts) {
         if (!skipped.includes(name) || path !== join(rootPath, ".pstdio", "extensions", name)) continue;
-        if ((await readAcceptedRevision(path))?.id === revision && (await hashExtensionSourceAsync(path)) === hash)
+        if (
+          (await readAcceptedRevision(path, deps.extensionApiMode))?.id === revision &&
+          (await hashExtensionSourceAsync(path)) === hash
+        )
           defaults.set(name, id);
       }
     },
@@ -63,6 +66,7 @@ export const setupRepoExtensions = async (
   const pending = restricted ? await pendingRepoDefaults(deps, projectId, workspaceId) : undefined;
   const { skipped } = await traceSetupPhase("project.repo_extensions", context, () =>
     installRepoDefaultExtensions({
+      extensionApiMode: deps.extensionApiMode,
       defaultExtensions: defaults.defaultExtensions,
       repoPath: rootPath,
       releaseRef: deps.extensionUpgradeService?.releaseRef,
@@ -90,6 +94,7 @@ export const setupRepoExtensions = async (
   }
   await traceSetupPhase("project.repo_sync", context, () =>
     syncRepoExtensionsForProject({
+      extensionApiMode: deps.extensionApiMode,
       extensionService: deps.extensionService,
       installedExtensionSourcesService: deps.installedExtensionSourcesService,
       projectId,

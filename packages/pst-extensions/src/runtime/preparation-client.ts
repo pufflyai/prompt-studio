@@ -7,6 +7,9 @@ import { extensionUpgradeConcurrency } from "./upgrade-concurrency";
 
 export { PreparationUnavailableError } from "./preparation-error";
 export { extensionUpgradeConcurrency };
+export class PreparationStoppedError extends PreparationUnavailableError {
+  override readonly name = "AbortError";
+}
 
 import {
   activePreparationPriority,
@@ -221,7 +224,7 @@ export const createPreparationClient = (
     },
     run: <T>(task: string, input: unknown, options: PreparationOptions = {}): Promise<T> => {
       if (!isMainThread) throw new Error("Preparation workers must execute nested preparation directly.");
-      if (stopping) return Promise.reject(new PreparationUnavailableError("Extension preparation is stopping."));
+      if (stopping) return Promise.reject(new PreparationStoppedError("Extension preparation is stopping."));
       if (options.signal?.aborted) return Promise.reject(options.signal.reason);
       const home = options.home ?? resolvePstHome();
       homes.set(home, { home, env: { ...process.env } });
@@ -262,7 +265,7 @@ export const createPreparationClient = (
       idleRetirements.clear();
       if (backgroundPump) clearTimeout(backgroundPump);
       backgroundPump = undefined;
-      const error = new PreparationUnavailableError("Extension preparation stopped.");
+      const error = new PreparationStoppedError("Extension preparation stopped.");
       for (const job of jobs.values()) settle(job, error);
       queued.length = 0;
       // Publish stopping before retirement callbacks can admit more work.

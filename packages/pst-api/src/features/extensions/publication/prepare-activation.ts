@@ -4,7 +4,7 @@ import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { Asset } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolvePstHome } from "../install-extension-source";
-import { type Publication, publishedOwner } from "./catalog";
+import { openPublishedAssets, type Publication } from "./catalog";
 import { preparePublishedExtension } from "./prepare";
 import { publishedRevisionOf, publishedSourceBaseline, sourceMatchesPublication } from "./source";
 
@@ -33,7 +33,8 @@ export const preparePublicationActivation = async (
 ) => {
   publication = { ...publication, extensionId: canonicalExtensionId(publication.extensionId) };
   if (asset.sha256 !== publication.revision) throw new Error("Published revision does not match its package");
-  await deps.assetTransferService.verifyComplete(publishedOwner(projectId), [asset], signal);
+  const assets = await openPublishedAssets(deps, projectId, signal);
+  await assets.verifyComplete([asset]);
   const previous = selectPublicationSource(
     (await deps.extensionService.listProjectExtensionInstances(projectId)).filter(
       ({ installedSource }) => installedSource.extension_id === publication.extensionId,
@@ -97,10 +98,9 @@ export const preparePublicationActivation = async (
       status: privateSource ? "local-override" : "active",
     };
   }
-  const bytes = await new Response(
-    await deps.assetTransferService.read(publishedOwner(projectId), asset, signal),
-  ).blob();
+  const bytes = await new Response(await assets.read(asset)).blob();
   const prepared = await preparePublishedExtension({
+    extensionApiMode: deps.extensionApiMode,
     bytes,
     root: join(resolvePstHome({ env: process.env }), "cache", "published-extensions"),
     extensionId: publication.extensionId,

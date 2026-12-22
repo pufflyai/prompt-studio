@@ -58,6 +58,7 @@ export const listProjectExtensionInventory = async (
       const linked = parseLinkedFolderRef(installedSource.source_ref);
       return {
         ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
+          extensionApiMode: deps.extensionApiMode,
           canUpgrade:
             !restriction?.sourceRestriction &&
             (pendingActivation({ instance, installedSource }) ||

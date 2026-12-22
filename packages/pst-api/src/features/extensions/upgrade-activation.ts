@@ -1,4 +1,4 @@
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { z } from "zod";
 import { apiLogger } from "../../lib/logger";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
@@ -40,7 +40,7 @@ export const extensionSourceKey = (source: Source) =>
 
 const parseRecord = (record: unknown) => activationRecord.safeParse(record).data;
 
-const isPending = (current: Instance, record?: ActivationRecord) => {
+const isPending = (current: Instance, extensionApiMode: ExtensionApiMode, record?: ActivationRecord) => {
   if (!current.instance.enabled || !record || refreshing.has(record.operation)) return false;
   const installed = current.installedSource;
   const source = extensionSourceKey(installed);
@@ -50,7 +50,7 @@ const isPending = (current: Instance, record?: ActivationRecord) => {
   if (
     installed.source_kind !== "git" ||
     !parseExtensionSourceRef(installed.source_ref) ||
-    !compatibilityError(installed)
+    !compatibilityError(installed, { extensionApiMode })
   )
     return true;
   return record.source !== extensionSourceKey({ ...installed, source_hash: null });
@@ -59,7 +59,7 @@ const isPending = (current: Instance, record?: ActivationRecord) => {
 export const pendingUpgradeActivation = async (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {
   const stored = await deps.preferencesDBService.get(keyFor(projectId, current.instance.id));
   const pending = parseRecord(stored?.value);
-  return isPending(current, pending) ? pending : undefined;
+  return isPending(current, deps.extensionApiMode, pending) ? pending : undefined;
 };
 
 export const listPendingUpgradeActivations = async (deps: ExtensionsRouteDeps, projectId: string) => {
@@ -69,7 +69,7 @@ export const listPendingUpgradeActivations = async (deps: ExtensionsRouteDeps, p
       .filter(({ key }) => key.startsWith(keyPrefix))
       .map(({ key, value }) => [key.slice(keyPrefix.length), parseRecord(value)] as const),
   );
-  return (instance: Instance) => isPending(instance, pending.get(instance.instance.id));
+  return (instance: Instance) => isPending(instance, deps.extensionApiMode, pending.get(instance.instance.id));
 };
 
 const writeRecord = (deps: ExtensionsRouteDeps, projectId: string, instanceId: string, value: ActivationRecord) =>

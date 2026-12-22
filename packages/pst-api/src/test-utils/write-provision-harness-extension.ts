@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 // Mirrors the bundled harness extensions: a harness plus a `workspace.provision` hook that
 // syncs the project skill catalog into the agent dir. Lets app-level tests exercise the real
@@ -8,6 +8,7 @@ import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 export const writeProvisionHarnessExtension = (
   root: string,
   options: { installName: string; localId: string; skillsDir: string },
+  mode: ExtensionApiMode = legacyExtensionApi,
 ) => {
   const sourcePath = join(root, options.installName);
   mkdirSync(sourcePath, { recursive: true });
@@ -19,7 +20,7 @@ export const writeProvisionHarnessExtension = (
       displayName: options.installName,
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${mode.apiVersion}` },
       type: "module",
     }),
   );

@@ -2,11 +2,11 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { StorageOwner } from "pst-sync";
 import { editProjectedText } from "pst-sync/text";
 import * as Y from "yjs";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { createNativeFileCopy } from "./file-copy";
 
 const writes = new AsyncLocalStorage<{
-  storage: ExtensionsRouteDeps["extensionStorageService"];
+  storage: LegacyStorage;
   owner: StorageOwner;
   documentKey: string;
   projectionKey: string;

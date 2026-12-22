@@ -5,11 +5,11 @@ import {
   readOrderedIndexReference,
 } from "pst-sync/relay";
 import type { Json } from "pst-sync-contracts";
-import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { readPersonalIndexDelta } from "./index-entry";
 
 type Nodes = ReturnType<typeof createEncryptedManifestNodes>;
-type Index = RouteDeps["extensionStorageService"]["personalHistoryIndex"];
+type Index = LegacyStorage["personalHistoryIndex"];
 type Owner = Parameters<Index["sourcePosition"]>[0];
 export const writeIndexProjection = async (nodes: Nodes, index: Index, owner: Owner, writerId: string) => {
   let after: { kind: string; deviceId: string; id: string } | undefined;

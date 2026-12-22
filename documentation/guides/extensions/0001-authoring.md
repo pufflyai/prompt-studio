@@ -7,46 +7,35 @@ Build a Bookmarks tool with a native table, saved filters, and matching `pst` co
 
 The finished tool saves links, marks them read, filters unread links, and deletes links. People use it from a table in the workbench. Agents use the same commands through `pst`. Each project keeps its own bookmarks.
 
-Every code block on this page is a complete file from the [maintained Bookmarks example](../../../infra/local/extensions/bookmarks/extension.ts). Prompt Studio's checks compare these blocks with that example, and its source uses the SDK version below.
+The annotated files come from the [Bookmarks example](../../../infra/local/extensions/bookmarks/extension.ts). The documentation checks compare each file with the example.
 
 ## Versions this guide uses
 
-| Part | Version | How to check |
-| --- | --- | --- |
-| Prompt Studio (`pst`) | 0.43.1 | `pst --version` |
-| Extension API | 0.1.6 | `pst extensions check`, run in a linked project without a path, prints `Extension API: 0.1.6` |
-| `@pstdio/sdk` | 0.43.1 | The `package.json` below pins it |
-
-The extension API is the contract between your extension and Prompt Studio. It has its own version, separate from the app and the SDK package. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
-
-These steps are tested with exactly these versions. If `pst --version` prints another version, read [Release differences](#release-differences) first.
+This example targets the **unreleased SQLite pilot** with extension API 0.7.0. Use Bun 1.4.4 and build the CLI and SDK from the same checkout. The released app uses a different storage API. See [Release differences](#release-differences).
 
 ## Before you start
 
-You need:
-
-- **Bun 1.4.4 or newer.** The steps use it to install packages, check types, and run tests. If you only have the desktop app, write `BUN_BE_BUN=1 pst` instead of `bun`. For example, `bun install` becomes `BUN_BE_BUN=1 pst install`.
-- **The `pst` command.** The desktop app includes it. Without the app, run `bun add --global pstdio@0.43.1`. That package starts `pst` through Node.js, so Node.js must also be on your `PATH`. See [Install Prompt Studio](../getting-started/0001-install.md).
-
-Check them:
+Use a new shell in the root of the pilot checkout. The following commands build the CLI, put it on the path as `pst` for this shell and give it a disposable home. The example runs without default extensions. Keep the same shell for the rest of the guide.
 
 ```sh
 bun --version
+bun install --frozen-lockfile
+bun run --cwd packages/sdk build
+bun run --cwd scripts build:host
+export PSTDIO_SOURCE="$PWD"
+export PSTDIO_HOME="$(mktemp -d)"
+export PSTDIO_EXPERIMENTAL_SQLITE=1
+export PSTDIO_DEFAULT_EXTENSIONS='[]'
+pst() { "$PSTDIO_SOURCE/dist/pstdio" "$@"; }
 pst --version
 ```
 
-Each command prints a version number. If `pst` prints `env: node: No such file or directory`, install Node.js or use the desktop app's `pst`.
-
-PSX packages and local folder installs work without Git. Git workspaces and GitHub installs require Git on the host. Your project folder does not need to be a Git repository.
-
-This guide uses two folders. Keep them separate:
+These shell commands target macOS and Linux. Keep existing projects and your regular home separate from the [pilot](../../../packages/pst-db/README.md). Use two new folders for this tutorial.
 
 | Folder | What it holds |
 | --- | --- |
 | `~/bookmarks` | The extension source. You edit files here. |
 | `~/my-tools` | A linked project. You install and use the extension here. |
-
-On Windows, use full paths such as `C:\Users\you\bookmarks` wherever this page writes `~/`.
 
 ## 1. Create a linked project
 
@@ -58,7 +47,7 @@ cd ~/my-tools
 pst projects create
 ```
 
-It prints `Opened project "my-tools" (<project-id>) at <path>`. The folder now has `.pstdio/config.json`, which links it to the project. The first project also downloads the default extensions, so it can take a little longer.
+The command opens the folder as a project and writes its link to `.pstdio/config.json`.
 
 If you already have a project, you can use its folder instead of `~/my-tools`. See [Open a project](../getting-started/0002-open-a-project.md) for the dashboard steps.
 
@@ -84,7 +73,7 @@ Create `package.json`:
   "type": "module",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.1.6 || ^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0"
+    "pstdio": "^0.7.0"
   },
   "scripts": {
     "lint": "bun check"
@@ -103,8 +92,8 @@ Create `package.json`:
 - `publisher` and `name` form the extension ID, here `acme.bookmarks`. You can use your own publisher name; then also change `extensionId` in `src/bookmarks.ts` in step 3. Each part starts with a lowercase letter and contains only lowercase letters, numbers, and dashes.
 - `main` is the entry file.
 - `icon` names the icon shown in Extensions.
-- `engines.pstdio` lists the extension API versions this extension works with. `^0.1.6` accepts 0.1.6 and later 0.1 releases. `^0.2.0`, `^0.3.0`, `^0.4.0`, `^0.5.0`, and `^0.6.0` accept the next five breaking API releases. Claim a version only after you run the extension on it.
-- `@pstdio/sdk` is pinned to the SDK release that matches your Prompt Studio version.
+- `engines.pstdio` selects compatible host API versions. The range `^0.7.0` accepts releases in the 0.7 series.
+- The example retains its published SDK pin until the new SDK ships. The pinned release lacks the pilot APIs. Replace it with the packaged SDK below before installing dependencies.
 
 Create `tsconfig.json`, so the type checker knows the files and Bun's types:
 
@@ -124,20 +113,23 @@ Create `tsconfig.json`, so the type checker knows the files and Bun's types:
 }
 ```
 
-Install the packages and print the API version of the installed SDK:
+Pack the candidate SDK inside the example folder. The installed extension will have its own dependencies even when the checkout is closed.
 
 ```sh
-bun install
+(cd "$PSTDIO_SOURCE/packages/sdk/.publish" && bun pm pack --filename "$HOME/bookmarks/sdk.tgz")
+bun -e 'const p=await Bun.file("package.json").json();p.dependencies["@pstdio/sdk"]="file:./sdk.tgz";await Bun.write("package.json",JSON.stringify(p,null,2))'
+bun install --ignore-scripts
 bun -e 'console.log((await import("@pstdio/sdk/extensions")).EXTENSION_API_VERSION)'
 ```
 
-The second command prints `0.1.6`. If it prints another version, the SDK does not match the Prompt Studio in the table above.
+The last command should print `0.7.0`.
 
 ## 3. Store bookmarks
 
 Create `src/bookmarks.ts`. It holds the bookmark type, the change event, and access to saved bookmarks:
 
 ```ts file=src/bookmarks.ts
+import { projectCollectionItemId } from "@pstdio/sdk/data";
 import { type ExtensionStorageApi, eventRef } from "@pstdio/sdk/extensions";
 
 export type Bookmark = { id: string; title: string; url: string; read: boolean };
@@ -145,21 +137,64 @@ export type Bookmark = { id: string; title: string; url: string; read: boolean }
 // The extension ID is "<publisher>.<name>" from package.json.
 export const bookmarksChanged = eventRef<{ ids: string[] }>({ extensionId: "acme.bookmarks", id: "changed" });
 
-export const bookmarkStore = (storage: ExtensionStorageApi) => storage.collection<Bookmark>("bookmarks");
+const kind = "bookmarks";
+// Keep the address of bookmarks created by older releases.
+const address = (storage: ExtensionStorageApi, id: string) =>
+  projectCollectionItemId(storage.records.projectId, kind, id);
 
-export async function setRead(storage: ExtensionStorageApi, id: string, read: boolean) {
-  const store = bookmarkStore(storage);
-  const bookmark = await store.get(id);
-  if (!bookmark) throw new Error(`Bookmark not found: ${id}`);
-  const updated = { ...bookmark, read };
-  // update() only replaces an existing item. Unlike put(), it never brings back a deleted bookmark.
-  await store.update(id, updated);
-  return updated;
+export async function saveBookmark(storage: ExtensionStorageApi, bookmark: Bookmark) {
+  const id = address(storage, bookmark.id);
+  const result = await storage.records.commit({
+    operationId: crypto.randomUUID(),
+    localGuards: [{ id, at: null }],
+    edits: [{ kind, id, replace: { value: bookmark } }],
+  });
+  if (result.state === "refused") throw new Error("Could not save this bookmark.");
+}
+
+export async function allBookmarks(storage: ExtensionStorageApi) {
+  const bookmarks: Bookmark[] = [];
+  let after: string | undefined;
+  do {
+    const page = await storage.records.query({ kind, limit: 100, after });
+    for (const row of page.rows) bookmarks.push(row.value.value as Bookmark);
+    after = page.next ?? undefined;
+  } while (after);
+  return bookmarks;
+}
+
+export async function setRead(storage: ExtensionStorageApi, id: string, action: boolean | "toggle") {
+  const row = await storage.records.get(address(storage, id));
+  if (row?.kind !== kind) throw new Error(`Bookmark not found: ${id}`);
+  const bookmark = row.value.value as Bookmark;
+  const read = action === "toggle" ? !bookmark.read : action;
+  const result = await storage.records.commit({
+    operationId: crypto.randomUUID(),
+    observed: row.at,
+    conditional: true,
+    edits: [{ kind, id: row.id, set: { "/value/read": read } }],
+  });
+  if (result.state === "refused") throw new Error("This bookmark changed. Refresh and try again.");
+  return { ...bookmark, read };
+}
+
+export async function removeBookmarks(storage: ExtensionStorageApi, ids: string[]) {
+  const keys = [...new Set(ids)].map((id) => address(storage, id));
+  for (let start = 0; start < keys.length; start += 100) {
+    const rows = await storage.records.getMany(keys.slice(start, start + 100));
+    const edits = rows.flatMap((row) => (row?.kind === kind ? [{ kind, id: row.id, delete: true as const }] : []));
+    if (!edits.length) continue;
+    const result = await storage.records.commit({ operationId: crypto.randomUUID(), edits });
+    if (result.state === "refused") throw new Error("Refresh the bookmark list and try again.");
+  }
 }
 ```
 
 - `ctx.storage` is storage that Prompt Studio keeps for this extension in the current project. Another project gets its own empty storage.
-- `collection("bookmarks")` is a named set of items. `put(id, value)` creates or replaces an item. `update(id, value)` only replaces an item that still exists, and throws if it was deleted. Use `update` when a missing item means something went wrong.
+- `records.query` returns a page of records. Pass its `next` cursor as `after` until the last page.
+- `records.commit` saves edits together. The read toggle uses the position returned by `get` so a stale edit cannot bring back a deleted bookmark.
+- The extension declares the title and URL as text fields. See [file storage and record addresses](../../references/sdk/0004-storage.md).
+
 - `bookmarksChanged` is the event that tells open views to read the bookmarks again. Its `extensionId` must equal `<publisher>.<name>` from `package.json`.
 
 ## 4. Add commands
@@ -168,7 +203,7 @@ Create `src/commands.ts`. Each command is one operation that the workbench and `
 
 ```ts file=src/commands.ts
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { type Bookmark, bookmarkStore, bookmarksChanged, setRead } from "./bookmarks";
+import { allBookmarks, type Bookmark, bookmarksChanged, removeBookmarks, saveBookmark, setRead } from "./bookmarks";
 
 export const bookmarkParams = {
   title: params.text({ label: "Title", required: true }),
@@ -185,7 +220,7 @@ export const addBookmark = defineCommand({
   async run(ctx, { title, url }) {
     const bookmark: Bookmark = { id: crypto.randomUUID(), title, url, read: false };
     // Save first, then announce the change, so a refreshing view reads the new data.
-    await bookmarkStore(ctx.storage).put(bookmark.id, bookmark);
+    await saveBookmark(ctx.storage, bookmark);
     await ctx.events.emit(bookmarksChanged, { ids: [bookmark.id] });
     return bookmark;
   },
@@ -200,8 +235,7 @@ export const listBookmarks = defineCommand({
     unread: params.boolean({ label: "Only unread" }),
   },
   async run(ctx, { unread }) {
-    // list() returns a plain array of the stored values.
-    const bookmarks = await bookmarkStore(ctx.storage).list();
+    const bookmarks = await allBookmarks(ctx.storage);
     return unread ? bookmarks.filter((bookmark) => !bookmark.read) : bookmarks;
   },
 });
@@ -216,9 +250,7 @@ export const toggleRead = defineCommand({
     rowId: params.text({ label: "Bookmark ID", required: true }),
   },
   async run(ctx, { rowId }) {
-    const bookmark = await bookmarkStore(ctx.storage).get(rowId);
-    if (!bookmark) throw new Error(`Bookmark not found: ${rowId}`);
-    const updated = await setRead(ctx.storage, rowId, !bookmark.read);
+    const updated = await setRead(ctx.storage, rowId, "toggle");
     await ctx.events.emit(bookmarksChanged, { ids: [rowId] });
     return updated;
   },
@@ -234,19 +266,18 @@ export const deleteBookmarks = defineCommand({
     rowIds: params.list({ label: "Bookmark IDs", required: true }),
   },
   async run(ctx, { rowIds }) {
-    const store = bookmarkStore(ctx.storage);
-    for (const id of rowIds) await store.delete(id);
+    await removeBookmarks(ctx.storage, rowIds);
     await ctx.events.emit(bookmarksChanged, { ids: rowIds });
     return { deleted: rowIds };
   },
 });
 ```
 
-- `cli: true` adds the command to `pst`, as `pst bookmarks <id>`. You do not write a separate command-line program.
+- `cli: true` adds the command to `pst`, as `pst acme.bookmarks <id>`. You do not write a separate command-line program.
 - `params` declares typed inputs. The dashboard builds forms from them, and `pst` turns them into flags. Names become kebab-case flags: `rowId` becomes `--row-id`. A boolean such as `unread` is `--unread`. A list such as `rowIds` repeats its flag.
 - `palette` adds **Add bookmark** to the command palette.
 - Each command saves its change first and emits `bookmarksChanged` after. If the event came first, a view could refresh before the new data is saved.
-- `list()` returns a plain array of the stored values. It has no wrapper object, and items have no ID unless you store one. That is why each bookmark keeps its own `id`.
+- `allBookmarks` returns the values across all pages. The bookmark ID identifies the same row in the table and on the command line.
 - Return the saved state, such as the new bookmark with its ID. A caller can then use the ID in the next command.
 
 ## 5. Add the table
@@ -255,7 +286,7 @@ Create `src/view.ts`. It shows the bookmarks in a native table and adds a sideba
 
 ```ts file=src/view.ts
 import { defineNavigationItem, definePage, defineView, workbenchModes } from "@pstdio/sdk/extensions";
-import { bookmarkStore, bookmarksChanged, setRead } from "./bookmarks";
+import { allBookmarks, bookmarksChanged, setRead } from "./bookmarks";
 import { addBookmark, bookmarkParams, deleteBookmarks, toggleRead } from "./commands";
 
 export const bookmarkTable = defineView({
@@ -269,6 +300,7 @@ export const bookmarkTable = defineView({
       { id: "url", label: "URL" },
       { id: "read", label: "Read", type: "boolean" },
     ],
+    views: { kind: "view" },
     defaultViews: [
       { id: "all", title: "All" },
       {
@@ -300,7 +332,7 @@ export const bookmarkTable = defineView({
       await ctx.events.emit(bookmarksChanged, { ids: [row.id] });
     },
     async query(ctx) {
-      const bookmarks = await bookmarkStore(ctx.storage).list();
+      const bookmarks = await allBookmarks(ctx.storage);
       return {
         rows: bookmarks.map(({ id, title, url, read }) => ({ id, values: { title, url, read } })),
       };
@@ -330,7 +362,7 @@ export const bookmarksNavigation = defineNavigationItem({
 - `query` reads the bookmarks and returns one row for each. The table applies filters and sorting to the rows you return.
 - `refreshEvents` runs `query` again after `bookmarksChanged`. A change made through `pst` appears in an open table without a reload.
 - `defaultViews` creates the **All** and **Unread** tabs. **Unread** filters on the `read` column, which `type: "boolean"` marks as true or false. The tabs are saved with the project the first time the table opens, and people can change them later.
-- The toolbar action runs the `add` command. Its `input` opens a form with the same fields as `pst bookmarks add`.
+- The toolbar action runs the `add` command. Its `input` opens a form with the same fields as `pst acme.bookmarks add`.
 - The page gives the table its own address in the project. The navigation item adds **Bookmarks** to the project sidebar.
 
 Each kind of table action passes different inputs:
@@ -346,11 +378,12 @@ Row and selection actions run a command, so name its parameters `rowId` and `row
 Create `extension.ts`. It lists everything the extension adds:
 
 ```ts file=extension.ts
-import { defineExtension } from "@pstdio/sdk/extensions";
+import { defineExtension, savedViewsKind } from "@pstdio/sdk/extensions";
 import { addBookmark, deleteBookmarks, listBookmarks, toggleRead } from "./src/commands";
 import { bookmarksNavigation, bookmarksPage, bookmarkTable } from "./src/view";
 
 export default defineExtension({
+  storage: { kinds: { bookmarks: { text: ["/value/title", "/value/url"] }, view: savedViewsKind } },
   commands: [addBookmark, listBookmarks, toggleRead, deleteBookmarks],
   views: [bookmarkTable],
   pages: [bookmarksPage],
@@ -375,20 +408,18 @@ cd ~/my-tools
 pst extensions add ~/bookmarks
 ```
 
-The output starts with:
+Look for the installed extension in the output.
 
 ```txt
 Installed extension:
   Id: acme.bookmarks
   Name: bookmarks
   Version: 0.1.0
-  Source: <home>/.pstdio/extensions/bookmarks
+  Source: <PSTDIO_HOME>/extensions/bookmarks
   Project: enabled for <project-id>
 ```
 
-In the release after 0.43.x, `pst extensions add .` also works from inside a linked project. On 0.43.1, always give the full path.
-
-`pst` copies the source into Prompt Studio's extension folder, installs its dependencies, checks it, and turns it on for this project. The copy at the `Source:` path, under `<home>/.pstdio/extensions/`, is not your source. Edit `~/bookmarks`, then install again.
+`pst` copies the source into Prompt Studio's extension folder, installs its dependencies, checks it, and turns it on for this project. The copy at the `Source:` path, under `<PSTDIO_HOME>/extensions/`, is not your source. Edit `~/bookmarks`, then install again.
 
 If something goes wrong:
 
@@ -409,9 +440,9 @@ It checks and reloads the extension each time you save a file. Stop it with Ctrl
 Run these commands in `~/my-tools`:
 
 ```sh
-pst bookmarks --help
-pst bookmarks add --title "Prompt Studio" --url https://prompt.studio
-pst bookmarks list
+pst acme.bookmarks --help
+pst acme.bookmarks add --title "Prompt Studio" --url https://prompt.studio
+pst acme.bookmarks list
 ```
 
 `--help` lists `add`, `delete`, `list`, and `toggle-read`. `add` prints the new bookmark as JSON, with `"read":false` and its `id`. `list` prints an array that contains it.
@@ -419,22 +450,22 @@ pst bookmarks list
 Use the ID from `add` with the other commands. Replace `<id>` with that value:
 
 ```sh
-pst bookmarks toggle-read --row-id <id>
-pst bookmarks list --unread
-pst bookmarks add --title "Extension docs" --url https://prompt.studio/docs/
+pst acme.bookmarks toggle-read --row-id <id>
+pst acme.bookmarks list --unread
+pst acme.bookmarks add --title "Extension docs" --url https://prompt.studio/docs/
 ```
 
 `toggle-read` prints the bookmark with `"read":true`. `list --unread` no longer shows it.
 
 - A missing flag fails before the command runs, for example `Missing required option: --url`.
 - A failed command prints the error and exits with code 1. Toggling a deleted bookmark prints `error: Bookmark not found: <id>`.
-- `Unknown arguments: bookmarks` means `pst` does not see the extension in this folder. Run the command in `~/my-tools`, or run `pst extensions add ~/bookmarks --force` there.
+- `Unknown arguments: acme.bookmarks` means `pst` does not see the extension in this folder. Run the command in `~/my-tools`, or run `pst extensions add ~/bookmarks --force` there.
 
 Add `--json` to print the full response, which agents and scripts can check. Read `outcome.value` only when `outcome.ok` is true. See [Make actions CLI-ready](0007-cli-ready-actions.md).
 
 ## 8. Use it in the workbench
 
-Open the dashboard. Run `pst` in `~/my-tools`, or open the desktop app, then choose **my-tools**. Choose **Bookmarks** in the sidebar.
+Open the dashboard. Run `pst` in `~/my-tools` from the pilot shell, then choose **my-tools**. Choose **Bookmarks** in the sidebar.
 
 The table shows the bookmarks you added from the command line. Then try each action:
 
@@ -444,7 +475,7 @@ The table shows the bookmarks you added from the command line. Then try each act
 4. Double-click an unread row. It is marked read.
 5. Select one or more rows with their checkboxes and choose **Delete**. The rows disappear.
 
-Run `pst bookmarks list` again. It shows the changes you made in the table. With the table open, run `pst bookmarks add --title "From the terminal" --url https://example.com`. The row appears without a reload.
+Run `pst acme.bookmarks list` again. It shows the changes you made in the table. With the table open, run `pst acme.bookmarks add --title "From the terminal" --url https://example.com`. The row appears without a reload.
 
 If **Bookmarks** is missing from the sidebar, the extension is not on in this project. Run `pst extensions add ~/bookmarks --force` in `~/my-tools`, then reload the page.
 
@@ -456,10 +487,10 @@ Restart Prompt Studio and read them again:
 
 ```sh
 pst close
-pst bookmarks list
+pst acme.bookmarks list
 ```
 
-`pst close` prints `Runtime stopped.` The next command starts Prompt Studio again and prints the same bookmarks.
+The next command starts Prompt Studio again and prints the same bookmarks.
 
 Create a second project and look at its bookmarks:
 
@@ -467,10 +498,9 @@ Create a second project and look at its bookmarks:
 mkdir -p ~/other-tools
 cd ~/other-tools
 pst projects create
-pst bookmarks list
 ```
 
-A project you create after an install starts with every installed extension turned on, so you do not install Bookmarks again. In a project that existed before the install, turn Bookmarks on in **Extensions**. The last command prints `[]`. The second project has its own storage, so the bookmarks from `~/my-tools` do not appear. A bookmark added here does not appear in `~/my-tools`. In the dashboard, switch projects with the arrow next to the project name.
+Open **Extensions** in **other-tools** and enable **Bookmarks**. The pilot starts with an empty default extension list. Run `pst acme.bookmarks list` in `~/other-tools`. It should print `[]`. Return to `~/my-tools` and check that the original bookmarks are still there.
 
 ## 10. Check the extension
 
@@ -488,10 +518,7 @@ Exercise the installed commands through the CLI and workbench. Demo extensions d
 
 ## Release differences
 
-This page is tested with Prompt Studio 0.43.1. The `main` branch already contains the next breaking extension API, 0.2.0, which ships in the release after 0.43.x. See [Versions in current releases](../../references/extensions/0014-api-versioning.md#versions-in-current-releases).
-
-- API 0.2.0 adds `ctx.storage.records`, which saves a group of related changes at once and refuses writes based on stale data, and `ctx.storage.assets`. Prompt Studio 0.43.1 does not have them.
-- This guide saves bookmarks with `storage.collection`, which is the right choice on 0.43.1. API 0.2.0 marks `collection` as deprecated in favor of `storage.records`. The legacy API remains available through API 0.6. The example declares each compatible range in `engines.pstdio` above. API 0.3 refuses storage records over 256 KiB; a bookmark is far smaller. Move to `storage.records` when you no longer need to support 0.43.1. See [Save related records](../sdk/0003-storage.md).
+The 0.43.1 version of the tutorial used `storage.collection`. API 0.7.0 uses `storage.records` and explicit record kinds. The example preserves the old project and collection addresses for the importer. The pilot only opens new homes. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
 When your Prompt Studio updates, run `pst extensions check`. If it reports `extension_manifest_unsupported_api_version`, follow the repair it prints.
 

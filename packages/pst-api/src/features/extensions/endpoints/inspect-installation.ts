@@ -53,7 +53,7 @@ export const inspectGitHubHandler =
     const { projectId } = c.req.valid("param");
     try {
       await requireInstallAccess(deps, projectId, c.req.raw.signal);
-      return c.json(await inspectGitHub(c.req.valid("json"), c.req.raw.signal), 200);
+      return c.json(await inspectGitHub(c.req.valid("json"), c.req.raw.signal, deps.extensionApiMode), 200);
     } catch (error) {
       const result = await extensionInstallFailure(error);
       if (result) return c.json(result.body, result.status);

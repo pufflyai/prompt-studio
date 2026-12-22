@@ -52,7 +52,7 @@ export const createCiTestPlan = (
     add(
       `package-${row.shard}`,
       select(
-        row.packages.filter((owner) => !["pst-api", "pst-db"].includes(owner)),
+        row.packages.filter((owner) => !["pst-api", "pst-db", "pstdio-legacy-import"].includes(owner)),
         "P0",
         "bun",
       ),

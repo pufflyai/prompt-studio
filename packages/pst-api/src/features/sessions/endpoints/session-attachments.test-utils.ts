@@ -1,7 +1,4 @@
 import { expect, mock } from "bun:test";
-import { rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type {
   HarnessExit,
   HarnessResumeInput,
@@ -9,8 +6,8 @@ import type {
   HarnessStartInput,
   SessionMessage,
 } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import type { EndpointApp, OpenTestApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -18,8 +15,6 @@ import {
 } from "../../harnesses/test-harness-registry";
 
 export const FAKE_ID = testHarnessId("fake");
-
-const tempRoots: string[] = [];
 
 type HarnessOptions = {
   deferExit?: boolean;
@@ -170,18 +165,11 @@ const createAttachmentHarness = (options: HarnessOptions = {}) => {
   };
 };
 
-export const createIsolatedApp = async (harnessOptions?: Parameters<typeof createAttachmentHarness>[0]) => {
-  const tempRoot = join(tmpdir(), `pstdio-session-attachments-test-${crypto.randomUUID()}`);
-  tempRoots.push(tempRoot);
+export const createIsolatedApp = async (open: OpenTestApp, harnessOptions?: HarnessOptions) => {
   const harness = createAttachmentHarness(harnessOptions);
-  const appHandle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: harness.registry,
-  });
+  const appHandle = await open({ harnessRegistry: harness.registry });
   return { ...appHandle, harness };
 };
-
 export const createProject = async (app: Awaited<ReturnType<typeof createIsolatedApp>>["app"], name: string) => {
   const res = await app.request("/v1/projects", {
     method: "POST",
@@ -210,7 +198,7 @@ export const uploadAttachment = async (
 };
 
 export const waitForSessionStatus = async (
-  handle: Pick<Awaited<ReturnType<typeof createTestApp>>, "app" | "eventBus">,
+  handle: Pick<EndpointApp, "app" | "eventBus">,
   sessionId: string,
   status: string,
 ) => {
@@ -235,13 +223,5 @@ export const waitForSessionStatus = async (
   }
 };
 
-export const waitForCompleted = async (
-  handle: Pick<Awaited<ReturnType<typeof createTestApp>>, "app" | "eventBus">,
-  sessionId: string,
-) => waitForSessionStatus(handle, sessionId, "completed");
-
-export const cleanupSessionAttachmentTestRoots = () => {
-  for (const tempRoot of tempRoots) {
-    rmSync(tempRoot, { recursive: true, force: true });
-  }
-};
+export const waitForCompleted = async (handle: Pick<EndpointApp, "app" | "eventBus">, sessionId: string) =>
+  waitForSessionStatus(handle, sessionId, "completed");

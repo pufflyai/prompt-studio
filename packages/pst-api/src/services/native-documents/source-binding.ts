@@ -13,7 +13,11 @@ import { hasTextSourceImport, importTextSource, readTextDocumentSeed } from "pst
 import { resolveWorkspaceFilesPath } from "../../features/extensions/command-environment/workspace-files";
 import { WorkspaceTargetUnavailableError } from "../../features/extensions/command-environment/workspace-target";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 import { ProjectFolderMissingError } from "../../features/projects/project-folder-missing";
+import { resolveArtifactField } from "./../records-native/artifact-source";
+import { resolveBlobField } from "./../records-native/blob-source";
+import { resolveRecordField } from "../records-native/source";
 import { fileRecordId } from "../shared-files/file-tree";
 import { workspaceFileObservationKey } from "../shared-files/observed-file-mount";
 import { withStorageObservation } from "../shared-files/storage-observation";
@@ -94,16 +98,33 @@ export const resolveNativeSource = async (
   deps: ExtensionsRouteDeps,
   owner: StorageOwner,
   source: NativeDocumentSource,
+  observation?: { content: string; versions: Record<string, string> },
 ) => {
   const address = await resolveNativeDeclaration(deps, owner, source);
+  if (deps.extensionApiMode?.storage === "records" && source.kind === "artifact" && address.recordId)
+    return resolveArtifactField(deps, owner, source, address.recordId, address.documentKey, observation?.content);
+  if (deps.extensionApiMode?.storage === "records" && source.kind === "blob")
+    return resolveBlobField(deps, owner, address.documentKey, source.id, observation?.content);
+  if (deps.extensionApiMode?.storage === "records" && address.recordId && "field" in address && address.field)
+    return resolveRecordField(
+      deps.recordsService,
+      owner,
+      {
+        ...address,
+        recordId: address.recordId,
+        field: address.field,
+      },
+      observation,
+    );
   if (address.recordId === undefined)
     return { ...address, backingRecordId: null, lifetime: "initial", generation: undefined };
-  const resolved: { documentKey: string; lifetime: string; generation?: string } =
-    await deps.extensionStorageService.resolveNativeRecordAddress(owner, {
-      recordId: address.recordId,
-      documentKey: address.documentKey,
-      ...("field" in address && address.field ? { field: address.field } : {}),
-    });
+  const resolved: { documentKey: string; lifetime: string; generation?: string } = await legacyStorage(
+    deps,
+  ).resolveNativeRecordAddress(owner, {
+    recordId: address.recordId,
+    documentKey: address.documentKey,
+    ...("field" in address && address.field ? { field: address.field } : {}),
+  });
   return { ...address, ...resolved, backingRecordId: address.recordId, sourceKey: address.documentKey };
 };
 
@@ -116,7 +137,8 @@ export const resolveNativeLoadedSource = async (
     versions: Record<string, string>;
   },
 ) => {
-  const address = await resolveNativeSource(deps, input.owner, input.source);
+  const address = await resolveNativeSource(deps, input.owner, input.source, input);
+  if ("fileStorageVersions" in address) return { ...address, copy: undefined };
   let copy: { projectionKey: string; content: string } | undefined;
   if (input.source.kind === "workspace") {
     const root = await workspaceRoot(deps, input.owner.workbenchId, input.source.workspaceId);
@@ -145,7 +167,7 @@ export const resolveNativeLoadedSource = async (
   const fileStorageVersions =
     address.recordId === undefined
       ? input.versions
-      : await validateLoadedRecordSource(deps.extensionStorageService, {
+      : await validateLoadedRecordSource(legacyStorage(deps), {
           ...address,
           recordId: address.recordId,
           owner: input.owner,
@@ -175,7 +197,7 @@ export const initializeNativeSource = async (
   if (!source) throw new Error("This view has no declared text source");
   const address = await resolveNativeSource(deps, loaded.owner, source);
   if (address.documentKey !== loaded.documentKey) throw new Error("The view changed its declared text source");
-  const text = deps.extensionStorageService.openNativeTextDocument({
+  const text = legacyStorage(deps).openNativeTextDocument({
     owner: loaded.owner,
     fileId: address.documentKey,
   });
@@ -185,7 +207,7 @@ export const initializeNativeSource = async (
       else await importTextSource(document, address.documentKey, loaded.content.content ?? "");
     });
   } else if (address.recordId !== undefined) {
-    const storage = await deps.extensionStorageService.open({ owner: loaded.owner });
+    const storage = await legacyStorage(deps).open({ owner: loaded.owner });
     const observed = await withStorageObservation(loaded.fileStorageVersions, () =>
       storage.records.bindText({ ...address, recordId: address.recordId, content: loaded.content.content ?? "" }),
     );

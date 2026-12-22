@@ -9,6 +9,12 @@ export type WatchOperation =
 export type WatchRequest = { id: number } & WatchOperation;
 export type WatchReply = { id: number; error?: string } | { event: PreparationEvent };
 
+export class ExtensionWatchStopped extends DOMException {
+  constructor() {
+    super("Extension watch process stopped.", "AbortError");
+  }
+}
+
 const watchCommand = () =>
   isPackagedRuntime()
     ? [process.execPath, "extension-watch-worker"]
@@ -22,8 +28,8 @@ export const createExtensionWatchProcess = (command = watchCommand()) => {
   const listeners = new Set<(event: PreparationEvent) => void>();
   const pending = new Map<number, ReturnType<typeof Promise.withResolvers<void>>>();
 
-  const rejectPending = (message: string) => {
-    for (const reply of pending.values()) reply.reject(new Error(message));
+  const rejectPending = (reason: Error) => {
+    for (const reply of pending.values()) reply.reject(reason);
     pending.clear();
   };
 
@@ -48,7 +54,7 @@ export const createExtensionWatchProcess = (command = watchCommand()) => {
     void launched.exited.then(() => {
       if (child !== launched) return;
       child = undefined;
-      rejectPending("Extension watch process exited.");
+      rejectPending(new Error("Extension watch process exited."));
       clearTimeout(restart);
       restart = setTimeout(() => {
         for (const listener of listeners) listener({ kind: "worker-lost" });
@@ -59,7 +65,7 @@ export const createExtensionWatchProcess = (command = watchCommand()) => {
   };
 
   const run = async (request: WatchOperation, signal?: AbortSignal) => {
-    if (stopped) throw new Error("Extension watch process is stopping.");
+    if (stopped) throw new ExtensionWatchStopped();
     signal?.throwIfAborted();
     if (!child && request.task === "watch.dispose") return;
     const target = child ?? start();
@@ -89,7 +95,7 @@ export const createExtensionWatchProcess = (command = watchCommand()) => {
         const target = child;
         child = undefined;
         listeners.clear();
-        rejectPending("Extension watch process stopped.");
+        rejectPending(new ExtensionWatchStopped());
         if (!target) return;
         // Even close can wait on the native FSEvents lock. The child has no app state to flush.
         target.kill("SIGKILL");

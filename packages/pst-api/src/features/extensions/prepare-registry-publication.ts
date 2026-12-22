@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contributionPreviewRows } from "pst-api-contracts";
+import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { type ExtensionDiagnostic, loadExtensionPackage, normalizeExtensionSources } from "pst-extensions";
 import { packageSha256, readContributionPreview } from "pst-extensions/distribution";
 import { installExtensionSource } from "./install-extension-source";
@@ -12,12 +13,17 @@ import { assembleReleaseExtensionMetadata } from "./workbench-metadata-assembly"
 export const prepareRegistryPublication = async (
   source: string,
   output: string,
-  options = { runtime: true, preview: true },
+  options: { runtime: boolean; preview: boolean; extensionApiMode?: ExtensionApiMode } = {
+    runtime: true,
+    preview: true,
+  },
 ) => {
+  const extensionApiMode = options.extensionApiMode ?? recordsExtensionApi;
   const stage = await mkdtemp(join(tmpdir(), "pstdio-publish-prepare-"));
   try {
     await mkdir(output, { recursive: true });
     const installed = await installExtensionSource({
+      extensionApiMode,
       source,
       repoPath: stage,
       env: { ...process.env, PSTDIO_HOME: join(stage, "home") },
@@ -36,6 +42,7 @@ export const prepareRegistryPublication = async (
       const loaded = await loadExtensionPackage({ path: installed.targetPath }, diagnostics, {
         preparedRevision: installed.preparedRevision,
         definitionOnly: true,
+        extensionApiMode,
       });
       const runtime = normalizeExtensionSources(loaded ? [loaded] : [], diagnostics, { isolatedSource: true });
       if (!loaded || runtime.diagnostics.some((item) => item.severity === "error"))

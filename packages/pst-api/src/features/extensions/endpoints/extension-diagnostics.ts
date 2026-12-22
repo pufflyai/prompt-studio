@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { extensionDiagnosticsResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
+import { addRootContributionDiagnostics } from "../contribution-diagnostics-view";
 import type { ExtensionsRouteDeps } from "../deps";
 import { checkExtensionRoots } from "../extension-runtime";
 import { resolvePstHome } from "../install-extension-source";
@@ -32,7 +33,12 @@ export const extensionDiagnosticsRoute = createRoute({
   },
 });
 export const extensionDiagnosticsHandler =
-  (deps: ExtensionsRouteDeps): AppRouteHandler<typeof extensionDiagnosticsRoute> =>
+  (
+    deps: Pick<ExtensionsRouteDeps, "extensionApiMode" | "extensionRuntimeCatalog"> & {
+      extensionService: Pick<ExtensionsRouteDeps["extensionService"], "listProjectExtensionInstances">;
+      workspaceService: Pick<ExtensionsRouteDeps["workspaceService"], "getDefault">;
+    },
+  ): AppRouteHandler<typeof extensionDiagnosticsRoute> =>
   async (c) => {
     const { projectId } = c.req.valid("param");
     const { scope } = c.req.valid("query");
@@ -45,13 +51,14 @@ export const extensionDiagnosticsHandler =
     if (scope !== "user" && projectFolder) paths.push(join(projectFolder, ".pstdio", "extensions"));
     // A scoped check cannot evaluate packages in the other root. Defer those references to a full check.
     const checks = await checkExtensionRoots(paths, {
+      extensionApiMode: deps.extensionApiMode,
       projectFolder: projectFolder ?? undefined,
       isolatedSource: Boolean(scope && projectFolder),
     });
     const roots = checks.map((check, index) => ({
       scope: scope ?? (index === 0 ? ("user" as const) : ("repo" as const)),
       path: check.extensionsRoot,
-      check,
+      check: addRootContributionDiagnostics(deps.extensionRuntimeCatalog, projectId, check),
     }));
     const records = await deps.extensionService.listProjectExtensionInstances(projectId);
     const selected = records
@@ -63,9 +70,14 @@ export const extensionDiagnosticsHandler =
     const installed = (
       await Promise.all(
         selected.map(async ({ instance, installedSource }) => {
-          const { extensionId, sourcePath, lastError } = toProjectExtensionInstance(instance, installedSource);
+          const { extensionId, sourcePath, lastError } = toProjectExtensionInstance(
+            instance,
+            installedSource,
+            undefined,
+            { extensionApiMode: deps.extensionApiMode },
+          );
           const failures = instanceErrors(lastError);
-          const issue = instance.enabled ? await installedSourceIssue(sourcePath) : undefined;
+          const issue = instance.enabled ? await installedSourceIssue(sourcePath, deps.extensionApiMode) : undefined;
           if (issue) failures.push(issue);
           return failures.map((failure) => ({ extensionId, sourcePath, ...failure }));
         }),

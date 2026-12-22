@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { SessionMessage } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -15,7 +15,7 @@ const history: SessionMessage[] = [
   { id: "answer", role: "assistant", parts: [{ type: "text", text: "Blue it is" }] },
 ];
 
-test("fork preserves history and settings while follow-ups use a separate native conversation", async () => {
+testWithApp("fork preserves history and settings while follow-ups use a separate native conversation", async (open) => {
   const fullHistory: SessionMessage[] = [
     ...history,
     { id: "later-question", role: "user", parts: [{ type: "text", text: "Remember red too" }] },
@@ -58,7 +58,7 @@ test("fork preserves history and settings while follow-ups use a separate native
       },
     },
   });
-  const handle = await createTestApp({ harnessRegistry: createTestHarnessRegistry([harness]) });
+  const handle = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
   try {
     const projectResponse = await handle.app.request("/v1/projects", {
       method: "POST",
@@ -128,7 +128,7 @@ test("fork preserves history and settings while follow-ups use a separate native
   }
 });
 
-test("forks an earlier reply without stopping the source run or consuming pending work", async () => {
+testWithApp("forks an earlier reply without stopping the source run or consuming pending work", async (open) => {
   const native = new Map([["original", structuredClone(history)]]);
   let stopped = false;
   const running = Promise.withResolvers<{ status: "completed" }>();
@@ -146,7 +146,7 @@ test("forks an earlier reply without stopping the source run or consuming pendin
       getMessages: (_ctx, input) => native.get(input.agentSessionId)!,
     },
   });
-  const handle = await createTestApp({ harnessRegistry: createTestHarnessRegistry([harness]) });
+  const handle = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
   try {
     const project = await handle.deps.projectService.create({ name: "Running fork" });
     const workspace = await handle.deps.workspaceService.createStandalone({
@@ -221,8 +221,8 @@ test("forks an earlier reply without stopping the source run or consuming pendin
   }
 });
 
-test("fork rejects missing sessions and work that has not settled", async () => {
-  const handle = await createTestApp();
+testWithApp("fork rejects missing sessions and work that has not settled", async (open) => {
+  const handle = await open();
   try {
     expect((await handle.app.request("/v1/sessions/missing/fork", { method: "POST" })).status).toBe(404);
     const project = await handle.deps.projectService.create({ name: "Busy fork" });
@@ -244,60 +244,59 @@ test("fork rejects missing sessions and work that has not settled", async () => 
   }
 });
 
-test.each([
-  "native copying",
-  "checkpoint persistence",
-])("a workspace removed during %s cannot receive a new fork", async (phase) => {
-  const copying = Promise.withResolvers<void>();
-  const copied = Promise.withResolvers<void>();
-  const harness = createTestHarnessRecord("fork", {
-    provider: {
-      fork: async () => {
-        if (phase === "native copying") {
-          copying.resolve();
-          await copied.promise;
-        }
-        return { agentSessionId: "new-native" };
+for (const phase of ["native copying", "checkpoint persistence"]) {
+  testWithApp(`a workspace removed during ${phase} cannot receive a new fork`, async (open) => {
+    const copying = Promise.withResolvers<void>();
+    const copied = Promise.withResolvers<void>();
+    const harness = createTestHarnessRecord("fork", {
+      provider: {
+        fork: async () => {
+          if (phase === "native copying") {
+            copying.resolve();
+            await copied.promise;
+          }
+          return { agentSessionId: "new-native" };
+        },
       },
-    },
+    });
+    const handle = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
+    if (phase === "checkpoint persistence") {
+      const upload = handle.deps.fileService.upload;
+      handle.deps.fileService.upload = async (input) => {
+        copying.resolve();
+        await copied.promise;
+        return upload(input);
+      };
+    }
+    try {
+      const project = await handle.deps.projectService.create({ name: "Removed workspace" });
+      const workspace = await handle.deps.workspaceService.createStandalone({
+        project_id: project.id,
+        name: "Worktree",
+        branch: "experiment",
+        root_path: "/tmp/fork-workspace",
+      });
+      const source = await handle.deps.sessionService.create({
+        project_id: project.id,
+        title: "Source",
+        agent: testHarnessId("fork"),
+        status: "completed",
+      });
+      await handle.deps.sessionService.update(source.id, { agent_session_id: "original" });
+      await handle.deps.workspaceSessionService.link(workspace.id, source.id);
+      const pending = forkSession(handle.deps, source.id);
+      const outcome = pending.then(
+        () => "created",
+        (error: { status?: number }) => error.status,
+      );
+      await copying.promise;
+      await handle.deps.workspaceService.softDelete(workspace.id);
+      copied.resolve();
+      expect(await outcome).toBe(409);
+      expect(await handle.deps.sessionService.list(project.id)).toHaveLength(1);
+    } finally {
+      copied.resolve();
+      await handle.close();
+    }
   });
-  const handle = await createTestApp({ harnessRegistry: createTestHarnessRegistry([harness]) });
-  if (phase === "checkpoint persistence") {
-    const upload = handle.deps.fileService.upload;
-    handle.deps.fileService.upload = async (input) => {
-      copying.resolve();
-      await copied.promise;
-      return upload(input);
-    };
-  }
-  try {
-    const project = await handle.deps.projectService.create({ name: "Removed workspace" });
-    const workspace = await handle.deps.workspaceService.createStandalone({
-      project_id: project.id,
-      name: "Worktree",
-      branch: "experiment",
-      root_path: "/tmp/fork-workspace",
-    });
-    const source = await handle.deps.sessionService.create({
-      project_id: project.id,
-      title: "Source",
-      agent: testHarnessId("fork"),
-      status: "completed",
-    });
-    await handle.deps.sessionService.update(source.id, { agent_session_id: "original" });
-    await handle.deps.workspaceSessionService.link(workspace.id, source.id);
-    const pending = forkSession(handle.deps, source.id);
-    const outcome = pending.then(
-      () => "created",
-      (error: { status?: number }) => error.status,
-    );
-    await copying.promise;
-    await handle.deps.workspaceService.softDelete(workspace.id);
-    copied.resolve();
-    expect(await outcome).toBe(409);
-    expect(await handle.deps.sessionService.list(project.id)).toHaveLength(1);
-  } finally {
-    copied.resolve();
-    await handle.close();
-  }
-});
+}

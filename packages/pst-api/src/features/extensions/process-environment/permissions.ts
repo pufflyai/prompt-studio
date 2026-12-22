@@ -1,3 +1,4 @@
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import {
   approvalIdentity,
   type CheckedSource,
@@ -80,6 +81,7 @@ const grantHint = (extensionId: string) =>
   `Enter credentials in the extension’s settings, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
 
 interface SourceChecks {
+  extensionApiMode?: ExtensionApiMode;
   releaseRegistry?: string;
   findSource: (
     projectId: string,
@@ -91,7 +93,8 @@ interface SourceChecks {
 const sourceChecks = (input: SourceChecks) => {
   const findSource = async (projectId: string, extensionId: string, enabledOnly?: boolean) => {
     const source = await input.findSource(projectId, extensionId, enabledOnly);
-    if (source) return { ...source, origin: await verifiedOrigin(source, input.releaseRegistry) };
+    if (source)
+      return { ...source, origin: await verifiedOrigin(source, input.releaseRegistry, input.extensionApiMode) };
   };
 
   const requireSource = async (projectId: string, extensionId: string) => {

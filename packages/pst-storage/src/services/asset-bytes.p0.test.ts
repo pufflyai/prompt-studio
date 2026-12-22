@@ -127,6 +127,36 @@ test("upload bytes reach local storage before the next source chunk is requested
   expect(progressBeforeSecondChunk).toBe(first.byteLength);
 });
 
+test("internal download prefixes survive public cancellation and publish verified bytes only to their bound owner", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pstdio-assets-"));
+  roots.push(root);
+  const internal = {
+    ...scope,
+    extensionId: JSON.stringify(["records-internal", "cipher-transfer", scope.extensionId]),
+  };
+  const operation = "same-guessed-operation";
+  const asset = reference("download");
+  const first = createAssetBytesStorage(root);
+  await first.append(internal, operation, 0, stream("down"));
+  await first.append(scope, operation, 0, stream("public"));
+  await first.removeTransfer(scope, operation);
+  const reopened = createAssetBytesStorage(root);
+  expect(await reopened.progress(internal, operation)).toBe(4);
+  expect(await reopened.progress(scope, operation)).toBe(0);
+  await reopened.append(internal, operation, 4, stream("load"));
+  await expect(reopened.publishFrom(internal, operation, scope, asset, AbortSignal.abort())).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(await reopened.progress(internal, operation)).toBe(8);
+  await expect(reopened.publishFrom(internal, operation, { ...scope, workbenchId: "another" }, asset)).rejects.toThrow(
+    "project",
+  );
+  expect(await reopened.publishFrom(internal, operation, scope, asset)).toEqual(asset);
+  expect(await new Response(await reopened.open(scope, asset)).text()).toBe("download");
+  expect(await reopened.progress(internal, operation)).toBe(0);
+  await expect(reopened.open(internal, asset)).rejects.toThrow();
+});
+
 test("asset collection and owner cleanup require ordinary storage ancestors", async () => {
   const temp = await mkdtemp(join(tmpdir(), "pstdio-asset-paths-"));
   roots.push(temp);

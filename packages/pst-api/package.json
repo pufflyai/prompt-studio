@@ -17,6 +17,7 @@
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
     "test": "bun ../../scripts/test.ts --scope pst-api",
+    "test:interrupt-upgrade": "bun src/services/legacy-import/switch.fixture.ts --packaged",
     "test:coverage": "bun src/test-utils/run-api-tests.ts --coverage"
   },
   "dependencies": {
@@ -39,10 +40,12 @@
     "pst-wt": "workspace:*",
     "yjs": "^13.6.29",
     "zod": "^4.3.6",
-    "pst-diagnostics": "workspace:*"
+    "pst-diagnostics": "workspace:*",
+    "pstdio-records": "workspace:*",
+    "pstdio-records-sync": "workspace:*"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.4.6",
+    "pst-relay": "workspace:*",
     "@types/bun": "1.4.4",
     "@types/cmd-shim": "5.0.2",
     "cmd-shim": "7.0.0",

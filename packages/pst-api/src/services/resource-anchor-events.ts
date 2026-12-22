@@ -1,5 +1,5 @@
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 
@@ -54,7 +54,7 @@ export const refreshResourceAnchorEndpoints = async (
   const sources = new Map(
     items
       .flatMap(({ source, target }) => [source, target])
-      .filter((ref) => ref.extensionId === "pstdio")
+      .filter((ref) => ref.extensionId === "pstdio" && !ref.device)
       .map((ref) => [JSON.stringify([ref.type, ref.id]), ref]),
   );
   for (const source of sources.values()) {

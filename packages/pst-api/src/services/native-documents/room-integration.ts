@@ -1,8 +1,8 @@
 import type { StorageOwner } from "pst-sync";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 
 export const integrateNativeRoom = async (
-  storage: ExtensionsRouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   owner: StorageOwner,
   roomId: string,
   integratedRevision?: number,

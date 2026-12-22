@@ -1,3 +1,4 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import type { ExtensionInstallations } from "../../services/extension-installations";
 import type { createExtensionService } from "../../services/extension-service";
@@ -11,8 +12,11 @@ import { compatibilityError } from "./project-extension-instance";
 import { isRetiredExtension } from "./retired-extensions";
 import { matchesInstalledRelease } from "./verified-install-origin";
 
-const assertCompatibleCatalogSource = (source: Parameters<typeof compatibilityError>[0]) => {
-  const incompatible = compatibilityError(source);
+const assertCompatibleCatalogSource = (
+  source: Parameters<typeof compatibilityError>[0],
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
+  const incompatible = compatibilityError(source, { extensionApiMode });
   if (incompatible) throw new Error(incompatible.message);
 };
 
@@ -32,7 +36,9 @@ export const createSingleCatalogInstaller =
     extensionService: ReturnType<typeof createExtensionService>;
     afterInstall?: (id: string, projectId: string) => Promise<void>;
     installedExtensionSourcesService: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "list">;
-    extensionUpgradeService: Pick<ReturnType<typeof createExtensionUpgradeService>, "installSource" | "registry">;
+    extensionUpgradeService: Pick<ReturnType<typeof createExtensionUpgradeService>, "installSource" | "registry"> & {
+      extensionApiMode?: ExtensionApiMode;
+    };
   }) =>
   async (installName: string, signal: AbortSignal, projectId: string, directSelection = false) => {
     const extensionId = installName;
@@ -69,7 +75,7 @@ export const createSingleCatalogInstaller =
           ...toExtensionEnableInput(source),
         });
       });
-      assertCompatibleCatalogSource(installed);
+      assertCompatibleCatalogSource(installed, input.extensionUpgradeService.extensionApiMode);
       selected =
         (await input.extensionService.attachRegisteredSourceForProject({
           projectId,
@@ -77,7 +83,7 @@ export const createSingleCatalogInstaller =
         })) ?? undefined;
     }
     if (!selected) throw new Error(`Catalog extension is unavailable: ${installName}`);
-    assertCompatibleCatalogSource(selected.installedSource);
+    assertCompatibleCatalogSource(selected.installedSource, input.extensionUpgradeService.extensionApiMode);
     signal.throwIfAborted();
     if (!selected.instance.enabled) await input.extensionService.setProjectExtensionEnabled(selected.instance.id, true);
     await input.afterInstall?.(selected.installedSource.extension_id, projectId);

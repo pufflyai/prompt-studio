@@ -1,3 +1,6 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { deriveTextWriterId, type EditorSignature, recordTextRoot } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { textEditingError } from "./text-editing-codec";
 import type { TextEditingDraft } from "./text-editing-types";
@@ -5,6 +8,7 @@ import type { TextEditingDraft } from "./text-editing-types";
 /** Preserve the original causal history until a frozen authored delta is acknowledged. */
 export const createTextEditingDraft = (input: {
   state: Uint8Array;
+  family?: EditorSignature;
   commit: (source: Uint8Array, update: Uint8Array, memberId: string, admitted: () => void) => Promise<void>;
   finished: () => void;
   cancelled?: () => void;
@@ -14,6 +18,10 @@ export const createTextEditingDraft = (input: {
   const original = Y.encodeStateAsUpdate(document);
   const vector = Y.encodeStateVector(document);
   const memberId = crypto.randomUUID();
+  if (input.family)
+    document.clientID = deriveTextWriterId(input.family, memberId, (value) =>
+      bytesToHex(sha256(new TextEncoder().encode(value))),
+    );
   let changed = false;
   let frozen = false;
   let done = false;
@@ -31,7 +39,7 @@ export const createTextEditingDraft = (input: {
     document.destroy();
   };
   const draft: TextEditingDraft = {
-    text: document.getText("content"),
+    text: document.getText(input.family ? recordTextRoot(document.share) : "content"),
     commit() {
       if (done) return Promise.resolve();
       if (work) return work;

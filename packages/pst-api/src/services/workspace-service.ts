@@ -1,8 +1,10 @@
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { createWorkspacesDBService } from "pst-db";
+import type { createSqliteWorkspacesAppService } from "pst-db/sqlite";
 import type { EventBus } from "../features/sync/event-bus";
 import { catalogProviderId } from "../features/workspaces/workspace-provider-identity";
 import { apiLogger } from "../lib/logger";
+import { createWithChosenId } from "./creation-id";
 import {
   publishCreatedResourceAnchors,
   publishResourceAnchorChanges,
@@ -20,7 +22,7 @@ type WorkspaceRecord = NonNullable<Awaited<ReturnType<ReturnType<typeof createWo
 
 export type WorkspaceServiceDeps = {
   sessionsDb: { get: (id: string) => Promise<{ id: string } | null> };
-  workspacesDb: ReturnType<typeof createWorkspacesDBService>;
+  workspacesDb: ReturnType<typeof createWorkspacesDBService> | ReturnType<typeof createSqliteWorkspacesAppService>;
   eventBus: EventBus;
   maintenancePath?: string;
   withLocalRoot?: <T>(root: string | null | undefined, bind: () => Promise<T>) => Promise<T>;
@@ -53,30 +55,32 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   };
 
   // --- reads (pass-through) ---
-  const get = async (...args: Parameters<typeof raw.get>) => canonicalWorkspace(await raw.get(...args));
-  const getByShorthand = async (...args: Parameters<typeof raw.getByShorthand>) =>
-    canonicalWorkspace(await raw.getByShorthand(...args));
-  const getDefault = async (...args: Parameters<typeof raw.getDefault>) =>
-    canonicalWorkspace(await raw.getDefault(...args));
-  const list = async (...args: Parameters<typeof raw.list>) => (await raw.list(...args)).map(canonicalWorkspace);
-  const query = async (...args: Parameters<typeof raw.query>) => {
-    const page = await raw.query(...args);
+  const get = async (id: string, options: { includeIncomingAnchors?: boolean } = {}) =>
+    canonicalWorkspace(await raw.get(id, options));
+  const getByShorthand = async (projectId: string, shorthand: string) =>
+    canonicalWorkspace(await raw.getByShorthand(projectId, shorthand));
+  const getDefault = async (projectId: string) => canonicalWorkspace(await raw.getDefault(projectId));
+  const list = async (projectId: string) => (await raw.list(projectId)).map(canonicalWorkspace);
+  const query = async (projectId: string, input: WorkspaceQuery = {}) => {
+    const page = await raw.query(projectId, input);
     return { ...page, rows: page.rows.map(canonicalWorkspace) };
   };
-  const listForProviderReconciliation = async (...args: Parameters<typeof raw.listForProviderReconciliation>) =>
-    (await raw.listForProviderReconciliation(...args)).map(canonicalWorkspace);
+  const listForProviderReconciliation = async (projectId: string, options: { includeIncomingAnchors?: boolean } = {}) =>
+    (await raw.listForProviderReconciliation(projectId, options)).map(canonicalWorkspace);
 
   // --- mutations (orchestrated) ---
   const create = async (input: Parameters<typeof raw.create>[0]) => {
     const workspace = canonicalWorkspace(
-      await bindLocalRoot(input.root_path, () =>
-        raw.create(
-          input,
-          (row) =>
-            deps.validateCreatedAnchors?.(
-              { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-              input.anchors ?? [],
-            ) ?? Promise.resolve(),
+      await createWithChosenId(input.id, raw.get, () =>
+        bindLocalRoot(input.root_path, () =>
+          raw.create(
+            input,
+            (row) =>
+              deps.validateCreatedAnchors?.(
+                { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+                input.anchors ?? [],
+              ) ?? Promise.resolve(),
+          ),
         ),
       ),
     );
@@ -88,14 +92,16 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
 
   const createStandalone = async (input: Parameters<typeof raw.createStandalone>[0]) => {
     const workspace = canonicalWorkspace(
-      await bindLocalRoot(input.root_path, () =>
-        raw.createStandalone(
-          input,
-          (row) =>
-            deps.validateCreatedAnchors?.(
-              { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-              input.anchors ?? [],
-            ) ?? Promise.resolve(),
+      await createWithChosenId(input.id, raw.get, () =>
+        bindLocalRoot(input.root_path, () =>
+          raw.createStandalone(
+            input,
+            (row) =>
+              deps.validateCreatedAnchors?.(
+                { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+                input.anchors ?? [],
+              ) ?? Promise.resolve(),
+          ),
         ),
       ),
     );
@@ -179,7 +185,7 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
     getDefault,
     attachInitialProvider: async (id: string, input: Parameters<typeof raw.attachInitialProvider>[1]) =>
       emitOrLog("set", id, await bindLocalRoot(input.root_path, () => raw.attachInitialProvider(id, input))),
-    findByPath: async (...args: Parameters<typeof raw.findByPath>) => canonicalWorkspace(await raw.findByPath(...args)),
+    findByPath: async (rootPath: string) => canonicalWorkspace(await raw.findByPath(rootPath)),
     list,
     query,
     listForProviderReconciliation,
@@ -209,3 +215,5 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
     rename,
   };
 };
+
+import type { WorkspaceQuery } from "pst-api-contracts";

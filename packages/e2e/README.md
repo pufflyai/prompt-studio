@@ -2,6 +2,14 @@
 
 Run the dashboard suite with `bun run --cwd packages/e2e test:ui`.
 
+For the experimental SQLite host, set `E2E_SQLITE=1`. The runner creates a separate
+`sqlite-home` below the isolated test directory. For example, the panel fixture
+uses the Records API and requires the SQLite host.
+
+```sh
+CI_PRIORITY=P2 E2E_SQLITE=1 bun run --cwd packages/e2e test:ui -- src/ui/page-panel-views.p2.spec.ts
+```
+
 `src/ui-server.ts` owns the dashboard suite's origin. Playwright derives its server binding,
 health check, browser URL, and terminal allowlist from that value. The runner supplies the
 free port through `E2E_API_PORT`.

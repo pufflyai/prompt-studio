@@ -74,7 +74,7 @@ const currentRoom = async (
   member: TextMember,
   request: OpenRequest,
 ) => {
-  if (!member.room || request.sourceState || request.pendingUpdate) return;
+  if (!member.room || request.recordResume || request.sourceState || request.pendingUpdate) return;
   const snapshot = await deps.documents.snapshot(roomAddress(connection, member));
   requireCurrentMember(connection, member);
   if (snapshot.seedId === snapshot.sourceSeedId)
@@ -105,6 +105,8 @@ const reopen = async (
       generation: grant.generation,
     },
     generation: request.generation,
+    recordResume: request.recordResume,
+    recordDraft: request.recordDraft && { ...request.recordDraft, draftUUID: request.memberId },
     sourceState: request.sourceState ? Buffer.from(request.sourceState, "base64") : undefined,
     pendingUpdate: request.pendingUpdate ? Buffer.from(request.pendingUpdate, "base64") : undefined,
   });
@@ -136,22 +138,42 @@ export const openTextMember = (
     requireCurrentMember(connection, member);
     await validateTextPresentation(deps, connection);
     requireCurrentMember(connection, member);
+    if (
+      request.recordDraft &&
+      (!deps.documents.recordFields || !request.recordResume || !request.sourceState || !request.pendingUpdate)
+    )
+      throw textFailure("missing_history", "A Records draft needs its original editor and text");
     const grant = await memberGrant(deps, connection, member, request);
     if (request.sourceIdentity && request.sourceIdentity !== textSourceIdentity(connection, grant))
       throw textFailure("source_retired", "This source lifetime has changed since the session opened");
     // A fresh room admits the selected grant against the current owner, lifetime,
     // presentation and editable flag before it returns a snapshot.
-    if ("grant" in request.input && !member.room && !request.sourceState && !request.pendingUpdate) {
+    if (
+      "grant" in request.input &&
+      !member.room &&
+      !request.recordResume &&
+      !request.sourceState &&
+      !request.pendingUpdate
+    ) {
       await validateTextPresentation(deps, connection);
       requireTextGrant(connection, grant);
       return reopen(deps, connection, member, grant, request);
     }
     const loaded = await validateTextGrant(deps, connection, grant);
     requireCurrentMember(connection, member);
-    await validateRecovery(request);
+    if (!deps.documents.recordFields) await validateRecovery(request);
     requireCurrentMember(connection, member);
     const identity = createHash("sha256")
-      .update(JSON.stringify([grant.token, request.generation, request.sourceState, request.pendingUpdate]))
+      .update(
+        JSON.stringify([
+          grant.token,
+          request.generation,
+          request.recordResume,
+          request.recordDraft,
+          request.sourceState,
+          request.pendingUpdate,
+        ]),
+      )
       .digest("hex");
     if (request.pendingUpdate && member.replay?.identity === identity)
       return {

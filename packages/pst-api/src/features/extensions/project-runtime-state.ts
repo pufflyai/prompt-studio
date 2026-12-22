@@ -1,5 +1,10 @@
-import type { ProjectExtensionRuntimeSnapshot, RuntimeInvalidationReason } from "./project-extension-runtime-snapshot";
+import {
+  ExtensionRuntimeProjectMissingError,
+  type ProjectExtensionRuntimeSnapshot,
+  type RuntimeInvalidationReason,
+} from "./project-extension-runtime-snapshot";
 import { createProjectRuntimeExecutions } from "./project-runtime-execution";
+import type { RuntimeRecordAdmission } from "./project-runtime-record-source";
 
 export type ProjectState = {
   /** Bumped on every invalidation; a read waits for a snapshot loaded at its starting revision or later. */
@@ -17,6 +22,7 @@ export type ProjectState = {
   invalidatedAt: number;
   /** An invalidation arrived while a load was pending, so the next load waits for quiet. */
   invalidatedDuringLoad: boolean;
+  wakeReload?: () => void;
   current: ProjectExtensionRuntimeSnapshot | null;
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
@@ -29,6 +35,8 @@ export type ProjectState = {
   sampledHealth: Map<string, string | undefined>;
   loadCount: number;
   indexesUntrusted: boolean;
+  lifetime: AbortController;
+  recordModels: RuntimeRecordAdmission;
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
@@ -50,6 +58,8 @@ const createProjectState = (): ProjectState => ({
   sampledHealth: new Map(),
   loadCount: 0,
   indexesUntrusted: false,
+  lifetime: new AbortController(),
+  recordModels: {},
   executions: createProjectRuntimeExecutions(),
 });
 
@@ -83,13 +93,28 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
 const RUNTIME_RELOAD_QUIET_MS = 250;
 const RUNTIME_RELOAD_MAX_WAIT_MS = 2_000;
 
+// A caller that just finished a known batch can release the delay for this
+// project. The ordinary revision checks still discard any load already in flight.
+export const flushPendingReload = (state: ProjectState | undefined) => {
+  if (!state) return;
+  state.invalidatedDuringLoad = false;
+  state.wakeReload?.();
+};
+
 export const waitForQuietInvalidations = async (state: ProjectState) => {
   if (state.current && state.invalidatedDuringLoad) {
     const deadline = performance.now() + RUNTIME_RELOAD_MAX_WAIT_MS;
-    for (;;) {
+    while (state.invalidatedDuringLoad) {
       const wait = Math.min(state.invalidatedAt + RUNTIME_RELOAD_QUIET_MS, deadline) - performance.now();
       if (wait <= 0) break;
-      await Bun.sleep(wait);
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, wait);
+        state.wakeReload = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      state.wakeReload = undefined;
     }
   }
   // The load starts at the newest revision, so it covers every invalidation that arrived so far.
@@ -106,6 +131,7 @@ export const invalidateProjectRuntime = (
   markDirty(state, reason);
   if (reason === "project_deleted") {
     // Drop the publication immediately. Admitted calls own their remaining leases.
+    state.lifetime.abort(new ExtensionRuntimeProjectMissingError(projectId));
     state.current = null;
     state.executions.replaceBackends();
     states.delete(projectId);
@@ -122,4 +148,6 @@ export const projectRuntimeState = (states: Map<string, ProjectState>, projectId
 };
 
 export const readReadyRuntimeSnapshot = (state: ProjectState | undefined) =>
-  state && !state.indexesUntrusted && state.loadedRevision === state.revision ? state.current : null;
+  state && !state.lifetime.signal.aborted && !state.indexesUntrusted && state.loadedRevision === state.revision
+    ? state.current
+    : null;

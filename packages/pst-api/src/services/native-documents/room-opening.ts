@@ -1,3 +1,4 @@
+import { NativeDocumentRoomError } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import type { createNativeFileProjector } from "./file-projection";
 import type { createNativeRoomSnapshot, Room } from "./room-snapshot";
@@ -14,6 +15,8 @@ export const createNativeRoomOpener = (deps: {
 }) => {
   const storage = deps.source.storage;
   return async (input: NativeRoomOpenInput) => {
+    if (input.recordResume !== undefined)
+      throw new NativeDocumentRoomError("missing_history", "This host cannot resume a Records editor");
     // Legacy callers supply only the presentation target. Resolve its authority
     // before admitting them to the same source queue used by public sessions.
     const source = input.expectedSource ?? (await deps.source.access(input));

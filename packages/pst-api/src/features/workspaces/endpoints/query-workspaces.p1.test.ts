@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { createWorkspacesApi } from "../../extensions/command-environment/workspaces";
 
-test("workspace queries page within a project and keep canonical fields", async () => {
-  const { app, deps, close } = await createTestApp();
+testWithApp("workspace queries page within a project and keep canonical fields", async (openApp) => {
+  const { app, deps, close } = await openApp();
   try {
     const project = await deps.projectService.create({ name: "Workspace pages" });
     const other = await deps.projectService.create({ name: "Other project" });
@@ -38,8 +38,8 @@ test("workspace queries page within a project and keep canonical fields", async 
   }
 });
 
-test("SDK workspace queries scope both link directions before pagination", async () => {
-  const { app, deps, close } = await createTestApp();
+testWithApp("SDK workspace queries scope both link directions before pagination", async (openApp) => {
+  const { app, deps, close } = await openApp();
   try {
     const project = await deps.projectService.create({ name: "Scoped workspaces" });
     const selected = { type: "project", id: project.id, extensionId: "pstdio", projectId: project.id };

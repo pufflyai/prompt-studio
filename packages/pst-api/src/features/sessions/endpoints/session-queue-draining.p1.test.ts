@@ -1,10 +1,8 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, mock, test } from "bun:test";
 import type { HarnessExit, HarnessSession } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp, testProjectHome } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -29,24 +27,16 @@ const createRegistry = () =>
     }),
   ]);
 
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let tempRoot: string;
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-session-queue-draining-test-"));
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createRegistry(),
-  });
-});
-
-afterAll(async () => {
-  await handle.close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("POST /v1/sessions queue draining", () => {
+describeProjectApp("POST /v1/sessions queue draining", (setup) => {
+  let handle: EndpointApp;
+  let tempRoot: string;
+  setup(
+    (app, root) => {
+      handle = app;
+      tempRoot = root;
+    },
+    () => ({ harnessRegistry: createRegistry() }),
+  );
   test("resumes question responses for awaiting input sessions without queueing", async () => {
     const projectRes = await handle.app.request("/v1/projects", {
       method: "POST",
@@ -168,15 +158,13 @@ describe("POST /v1/sessions queue draining", () => {
 });
 
 describe("POST /v1/sessions isolated queue draining", () => {
-  test("serializes concurrent follow-ups against the global concurrency limit", async () => {
-    const isolatedTempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-concurrent-followup-queue-test-"));
-    const isolated = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(isolatedTempRoot, "storage"),
+  testProjectHome("serializes concurrent follow-ups against the global concurrency limit", async ({ open, root }) => {
+    const isolated = await open({
       harnessRegistry: createRegistry(),
     });
 
     try {
+      await isolated.startupSettled;
       const projectRes = await isolated.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -196,13 +184,13 @@ describe("POST /v1/sessions isolated queue draining", () => {
         project_id: project.id,
         title: "First concurrent follow-up",
         agent: FAKE_ID,
-        cwd: isolatedTempRoot,
+        cwd: root,
       });
       const second = await isolated.deps.sessionService.create({
         project_id: project.id,
         title: "Second concurrent follow-up",
         agent: FAKE_ID,
-        cwd: isolatedTempRoot,
+        cwd: root,
       });
       await isolated.deps.sessionService.transitionStatus(first.id, "completed");
       await isolated.deps.sessionService.transitionStatus(second.id, "completed");
@@ -226,24 +214,21 @@ describe("POST /v1/sessions isolated queue draining", () => {
       expect(entries[0]?.request_kind).toBe("follow_up");
     } finally {
       await isolated.close();
-      rmSync(isolatedTempRoot, { recursive: true, force: true });
     }
   });
 
-  test("starts the next queued session when capacity opens", async () => {
+  testProjectHome("starts the next queued session when capacity opens", async ({ open }) => {
     const firstStarted = Promise.withResolvers<void>();
     startSession.mockImplementationOnce(() => {
       firstStarted.resolve();
       return pendingSession();
     });
-    const isolatedTempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-drain-session-queue-test-"));
-    const isolated = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(isolatedTempRoot, "storage"),
+    const isolated = await open({
       harnessRegistry: createRegistry(),
     });
 
     try {
+      await isolated.startupSettled;
       const projectRes = await isolated.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -292,7 +277,6 @@ describe("POST /v1/sessions isolated queue draining", () => {
       expect(await isolated.deps.sessionQueueEntriesService.listPending()).toEqual([]);
     } finally {
       await isolated.close();
-      rmSync(isolatedTempRoot, { recursive: true, force: true });
     }
   });
 });

@@ -6,7 +6,7 @@ import { apiLogger } from "../../lib/logger";
 import type { createSyncService } from "../../services/sync-service";
 import type { AppBindings } from "../../types";
 import type { EventBus, SyncEvent } from "./event-bus";
-import { SYNCED_TABLES } from "./get-full-state";
+import { SYNCED_TABLES } from "./synced-tables";
 
 interface StreamDeps {
   eventBus: EventBus;
@@ -39,7 +39,17 @@ type QueuedEvent = {
 export const streamHandler = (deps: StreamDeps, limits = SYNC_STREAM_LIMITS, heartbeatMs = 8_000) => {
   return (c: Context<AppBindings>) => {
     const sinceParam = c.req.query("since");
-    const since = sinceParam ? Number(sinceParam) : null;
+    const requested = sinceParam ? Number(sinceParam) : null;
+    const streamId = c.req.query("streamId");
+    const sameStream = streamId === undefined || streamId === deps.eventBus.streamId;
+    const since =
+      sameStream &&
+      requested !== null &&
+      Number.isSafeInteger(requested) &&
+      requested >= 0 &&
+      requested <= deps.eventBus.seq
+        ? requested
+        : null;
 
     return streamSSE(c, async (stream) => {
       const queue: QueuedEvent[] = [];
@@ -81,7 +91,10 @@ export const streamHandler = (deps: StreamDeps, limits = SYNC_STREAM_LIMITS, hea
         // A snapshot covers rows, but reconnect must still replay any older notices we have not sent.
         const firstNotice = queue.find((event) => event.notice && event.seq > replayedSeq);
         const resumeSeq = firstNotice ? Math.min(seq, firstNotice.seq - 1) : seq;
-        await write({ data: JSON.stringify({ tables, seq: resumeSeq }), event: "init" }, resumeSeq);
+        await write(
+          { data: JSON.stringify({ tables, seq: resumeSeq, streamId: deps.eventBus.streamId }), event: "init" },
+          resumeSeq,
+        );
       };
 
       const hasPending = () => resnapshot || queue.length > 0;

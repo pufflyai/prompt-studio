@@ -18,13 +18,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pst-sync-contracts": [],
   "pstdio-records": ["pst-sync-contracts"],
   "pstdio-records-sync": ["pstdio-records", "pst-sync", "pst-sync-contracts", "pst-relay"],
-  "storage-scale-fixture": [],
-  "pst-sync": ["pst-sync-contracts", "storage-scale-fixture"],
-  "pst-file-types": [],
-  "pst-theme": [],
-  "pst-paths": [],
-  "pst-logging": ["pst-paths"],
-  "pst-db": [
+  "pstdio-legacy-import": [
     "@pstdio/sdk",
     "pst-diagnostics",
     "pst-api-contracts",
@@ -34,10 +28,26 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-benchmarks",
     "storage-scale-fixture",
   ],
+  "storage-scale-fixture": [],
+  "pst-sync": ["pst-sync-contracts", "storage-scale-fixture"],
+  "pst-file-types": [],
+  "pst-theme": [],
+  "pst-paths": [],
+  "pst-logging": ["pst-paths"],
+  "pst-db": ["pstdio-legacy-import", "pst-api-contracts", "pst-benchmarks", "storage-scale-fixture"],
   "pst-wt": ["pst-file-types"],
   "pst-storage": ["pst-paths", "pst-sync-contracts"],
-  "@pstdio/sdk": ["pst-api-contracts", "pst-sync", "pst-sync-contracts"],
-  "pst-extensions": ["@pstdio/sdk", "pst-api-contracts", "pst-diagnostics", "pst-paths", "pst-theme"],
+  "@pstdio/sdk": ["pst-api-contracts", "pst-sync", "pst-sync-contracts", "pstdio-records"],
+  "pst-extensions": [
+    "@pstdio/sdk",
+    "pst-sync-contracts",
+    "pst-api-contracts",
+    "pst-diagnostics",
+    "pst-paths",
+    "pst-theme",
+    "pstdio-records",
+    "pstdio-legacy-import",
+  ],
   "pst-api-runtime-host": ["pst-api-contracts", "pst-extensions"],
   // pst-api also declares the extensions and fixtures its tests install from source,
   // so changing one marks pst-api as affected.
@@ -47,6 +57,9 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "workspaces",
     "pst-sync",
     "pst-sync-contracts",
+    "pstdio-records",
+    "pstdio-records-sync",
+    "pst-relay",
     "@pstdio/sdk",
     "pst-api-contracts",
     "pst-api-runtime-host",
@@ -73,7 +86,15 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-paths",
   ],
   "@pstdio/ui": ["@pstdio/canvas", "@pstdio/sdk", "pst-api-contracts", "pst-file-types", "pst-theme"],
-  "pst-dashboard": ["@pstdio/canvas", "@pstdio/sdk", "@pstdio/ui", "pst-api-contracts", "pst-extensions", "pst-sync"],
+  "pst-dashboard": [
+    "@pstdio/canvas",
+    "@pstdio/sdk",
+    "@pstdio/ui",
+    "pst-api-contracts",
+    "pst-extensions",
+    "pst-sync",
+    "pstdio-legacy-import",
+  ],
   // e2e also declares the extensions it installs at runtime and the dashboard it serves,
   // so changing one marks e2e as affected.
   e2e: [
@@ -114,6 +135,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-benchmarks",
     "storage-scale-fixture",
     "pst-scripts",
+    "pstdio-legacy-import",
   ],
   "canvas-tests": ["@pstdio/ui", "pst-dashboard", "pst-scripts"],
   "pst-scripts": ["channels", "channel-slack", "@pstdio/sdk", "pst-api-contracts", "pst-extensions", "pst-benchmarks"],
@@ -172,9 +194,14 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   "pst-account-manager": 3,
   // Root, records, text, relay, encryption, presence and append-only logs.
   "pst-sync": 7,
+  // ADR0177: supported facade, SQLite core/provider, and legacy fixture entry.
+  "pst-db": 4,
+  // Legacy runtime, fixtures, frozen workload adapter, engine assets, and private memory test helpers.
+  "pstdio-legacy-import": 5,
   // ADR0147 adds the pure compiled input inspector alongside app and runtime routes.
   "pst-api": 4,
-  "pst-api-contracts": 7,
+  // Contracts, private selected-version host types, and shared runtime-neutral test helpers.
+  "pst-api-contracts": 8,
   // Engine plus browser-safe position, query-shape and local-observation modules.
   "pstdio-records": 4,
   // ADR0147 owns six preparation transport, worker, cache and pure revision-input modules.
@@ -183,8 +210,10 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
 
 // These edges support test infrastructure, never packaged runtime imports.
 export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
+  "pstdio-legacy-import": ["@pstdio/sdk"],
+  "pst-api": ["pst-scripts", "pst-relay"],
+  "pst-extensions": ["pstdio-legacy-import"],
+  "pst-dashboard": ["pstdio-legacy-import"],
   "pst-scripts": ["channels", "channel-slack", "@pstdio/sdk"],
-  "pst-db": ["@pstdio/sdk"],
-  "pst-api": ["pst-scripts"],
   "@pstdio/desktop": ["pstdio-terminal"],
 };

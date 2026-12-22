@@ -151,17 +151,18 @@ second upload:
 const contents = await ctx.storage.files.getBytes(params.fileId);
 ```
 
-The command storage API names the same scopes with runtime objects, not the webview
-`{ type, id }` shape:
+Commands use the same group as the webview. Pass it to both uploads and lists.
+Omit it for project files.
 
-| Webview scope | Matching command storage |
-| --- | --- |
-| Omitted or `{ type: "project" }` | `ctx.storage.files` |
-| `{ type: "resource", id: resource.id }` | `ctx.storage.scope({ type: "resource", resource }).files`, where `resource` is the full `{ type, id, ... }` resource reference. |
-| `{ type: "import", id: importId }` | `ctx.storage.scope({ type: "import", id: importId }).files` |
+```ts
+const scope = { type: "resource", id: resource.id };
+const attachment = await ctx.storage.files.put({ name, data }, scope);
+const attachments = await ctx.storage.files.list(scope);
+```
 
-Resource scopes use a full resource reference. Extension-defined command scopes
-require an id. The upload limit is 25 MiB. The
+A group such as `{ type: "import", id: importId }` also works. A file keeps its
+group when updated. Groups organize files within one extension and project.
+Reads, updates and deletes address a file by its ID within that owner. The
 returned `ExtensionBlobRef` contains `id`, `name`, `mimeType`, `size`, `hash`, `url`,
 `createdAt`, and `updatedAt`.
 
@@ -427,6 +428,87 @@ Package asset paths must be relative and stay inside the package.
 Command and hook handlers can read other packaged files through `ctx.packageFiles`. This API is read-only and scoped to the installed package root. Files omitted from an installed copy by `.gitignore` are unavailable at runtime.
 
 Set `pstdio.projectFiles.tracked` in the package manifest to control the allocated `ctx.extensionFiles` repo mount. From 0.46 it is rooted at `.pstdio/extension-storage/<publisher>.<name>/`, the same folder as the extension's artifact mounts. In 0.44 and 0.45 it is rooted at `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. 0.46 does not move or read that folder. In 0.43.x it is rooted at `.pstdio/ext/<publisher>.<name>/`. Publishers with the same package name keep separate files and ignore rules. Unless `tracked` is true, the host adds an ignore entry for the extension's full-ID folder on the first `ctx.extensionFiles` write, which also covers its artifact mounts. A write through an artifact mount alone does not add this entry.
+
+## Project record IDs (0.7, unreleased)
+
+The host binds `ctx.storage.records` to a project. A helper that receives only
+`records` can use `records.projectId` to look up imported data. Import
+`projectRecordId` and `projectCollectionItemId` from `@pstdio/sdk/data`.
+Use `projectRecordId(records.projectId, key)` for project keys and
+`projectCollectionItemId(records.projectId, collection, itemId)` for items that
+still have a collection address. A collection moved to a key prefix before the
+upgrade uses the project key at its destination.
+
+To join on an imported item ID, declare a string field with `role: "key"` and
+`derive: { kind: "itemKey", codec: "project-collection-v1", prefix: "reviews" }`.
+Here `reviews` is the collection name. The host checks the full storage address,
+including its owner and project. A copied ID inside the record does not affect the join.
+
+For titles, arrays, and objects that a list needs only for visible rows, declare
+`role: "projection"` on the local field and its file-valued dependencies. The host
+reads these values after selecting a page. Filters and sorting still build indexes
+for fields they use.
+
+Use `records.migrate(version, run)` for a versioned upgrade. If older records can
+arrive later through sync, check `await records.canMigrate()` before converting them.
+A private override can read the original records while the published extension
+handles the upgrade.
+
+Before removing a record’s files, check `await records.deletion(id)`. A result of
+`"deleted"` confirms the permanent deletion. Wait for confirmation when the
+result is `"pending"`. A live or unknown ID returns `undefined`. A missing
+result from `records.get(id)` alone cannot distinguish these cases.
+
+## Records tests (0.7, unreleased)
+
+To test offline edits, import `createMemoryRecordDevices` from
+`@pstdio/sdk/testing/bun` and pass the same declarations as for `createMemoryRecords`.
+The two storage APIs in `pair.devices` have independent SQLite databases.
+`await pair.merge()` delivers pending saves in device order. It simulates ordered
+delivery only. File transfers require separate tests. Call `await pair.close()`
+in a `finally` block.
+
+Bun tests can use the production Records engine without a running host. Import the
+fixture from the Bun-only testing entry and declare the same kinds and indexes as
+the extension:
+
+```ts
+import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+
+const fixture = createMemoryRecords({
+  kinds: { task: { indexes: [{ equality: ["status"], orderBy: ["title"] }] } },
+  projectId: "project-1",
+  ownerId: "example.tasks",
+  runId: "test-run",
+});
+try {
+  await fixture.records.commit({
+    operationId: "create-task",
+    edits: [{
+      id: fixture.records.ids.derive(0),
+      kind: "task",
+      replace: { title: "First task", status: "open" },
+    }],
+  });
+  const page = await fixture.records.query({
+    kind: "task", where: { status: "open" }, orderBy: "title", limit: 20,
+  });
+  // Assert the command's resulting records in page.rows.
+} finally {
+  await fixture.close();
+}
+```
+
+Each fixture owns an independent in-memory SQLite database and a `Replica` using
+`LocalOrderer`. Conditional writes, tombstones, text, indexed windows, retries and
+outcomes use the real engine. `fixture.storage` supplies the records, asset and file
+capabilities for `makeCommandContext` from `@pstdio/sdk/testing`. Without a
+`resources` input, resource queries see an empty project and writes fail. Supply
+the resource service when testing resource changes. Host permissions, readable
+number allocation and relay behavior belong in their owning integration tests.
+
+The default `@pstdio/sdk/testing` entry accepts supplied capabilities and builds for
+browsers. Keep the Bun-only entry in test code.
 
 ## Artifact mounts and storage
 

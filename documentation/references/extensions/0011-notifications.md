@@ -8,7 +8,8 @@ The dashboard's notification center starts off. Users enable it in **Flags → N
 
 | Surface | API | Use it for |
 | --- | --- | --- |
-| Activity | `ctx.activity.record(...)` | Durable history of what happened. |
+| Activity | `ctx.activity.publish(...)` | Shared changes to a resource. |
+| Session actions | `ctx.sessions.actions?.record(...)` | Private notes for a verified session request on the Records host. |
 | System notice | `notification.show` | App-wide information available from the status bar. |
 | Notifications | `ctx.notify.action(...)` | Durable pending work the user or an agent still needs to resolve. |
 

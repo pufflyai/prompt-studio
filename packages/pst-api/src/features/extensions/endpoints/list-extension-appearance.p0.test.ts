@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createProjectExtensionRuntimeCatalog } from "../project-extension-runtime-catalog";
 import { createExtensionRoutes } from "../routes";
 
@@ -54,7 +54,7 @@ describe("list extension appearance", () => {
         displayName: "Lab",
         publisher: "pstdio",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
@@ -121,7 +121,7 @@ describe("list extension appearance", () => {
         displayName: "Lab",
         publisher: "pstdio",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(

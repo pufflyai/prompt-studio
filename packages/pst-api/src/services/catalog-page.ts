@@ -1,5 +1,5 @@
 import type { PageQuery } from "pst-api-contracts";
-import { pageBoundary, pageLimit, queryPage } from "pst-db";
+import { pageBoundary, pageLimit, queryPage } from "pst-api-contracts";
 /** Catalog metadata already belongs to the in-memory registry; hydrate only this page. */
 export const catalogPage = <T extends { id: string }>(catalog: readonly T[], scope: string, input: PageQuery = {}) => {
   const boundary = pageBoundary(input.cursor, scope);

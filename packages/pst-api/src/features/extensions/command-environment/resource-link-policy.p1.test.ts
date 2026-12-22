@@ -1,15 +1,15 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { testWithApp } from "../../../test-utils/test-with-app";
+import { seedLinkedItems } from "./resource-items.fixture";
 import { createResourcesApi } from "./resources";
 
-test("resource links use the enabled owner after replacing an extension source", async () => {
+testWithApp("resource links use the enabled owner after replacing an extension source", async (open) => {
   const root = mkdtempSync(join(tmpdir(), "resource-owner-"));
-  const app = await createTestApp();
+  const app = await open();
   try {
     const project = await app.deps.projectService.create({ name: "Resource owner" });
     const install = async (folder: string) => {
@@ -20,7 +20,7 @@ test("resource links use the enabled owner after replacing an extension source",
         publisher: "example",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${app.deps.extensionApiMode.apiVersion}` },
       };
       writeFileSync(join(sourcePath, "package.json"), JSON.stringify(manifest));
       writeFileSync(
@@ -44,6 +44,7 @@ test("resource links use the enabled owner after replacing an extension source",
     expect(records.find(({ instance }) => instance.id === original.instance.id)?.instance.enabled).toBe(false);
     expect(records.find(({ instance }) => instance.id === replacement.instance.id)?.instance.enabled).toBe(true);
     const api = createResourcesApi(app.deps, { projectId: project.id, extensionId: "example.notes" });
+    await seedLinkedItems(app, project.id, "example.notes", "item", ["source", "target"]);
     const source = { type: "item", id: "source" };
     await api.addAnchors(source, [{ type: "item", id: "target", role: "context" }]);
     expect((await api.listAnchors({ resource: source })).items).toHaveLength(1);
@@ -53,8 +54,8 @@ test("resource links use the enabled owner after replacing an extension source",
   }
 });
 
-test("resource links name an undeclared kind instead of calling its owner ambiguous", async () => {
-  const app = await createTestApp();
+testWithApp("resource links name an undeclared kind instead of calling its owner ambiguous", async (open) => {
+  const app = await open();
   try {
     const project = await app.deps.projectService.create({ name: "Undeclared kind" });
     const api = createResourcesApi(app.deps, { projectId: project.id, extensionId: "example.caller" });

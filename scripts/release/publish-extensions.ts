@@ -1,6 +1,5 @@
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import {
   createRegistryClient,
   inspectExtensionReleaseBundle,
@@ -14,7 +13,7 @@ import { buildRegistryReleaseArtifacts } from "../build/release-runtime-artifact
 import { releasedApiBaselines } from "../verify/extension-api-baselines";
 import { verifyPublishedExtension } from "../verify/verify-published-extensions";
 import { currentCatalogMetadata, extensionReleaseTargets } from "./extension-release-targets";
-import { extensionRuntimeHost, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
+import { extensionRuntimeHost, releaseExtensionApi, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 type ExtensionTarget = Awaited<ReturnType<typeof extensionReleaseTargets>>[number];
 
@@ -59,7 +58,7 @@ const prepareExtension = async (
     if (scoped) throw new Error(`${release} was withdrawn.`);
     return;
   }
-  const host = releaseBundleHost();
+  const host = releaseBundleHost(releaseExtensionApi);
   const runtime = !existing?.bundles?.some((bundle) => bundle.host === host && bundle.sourceSha256 === existing.sha256);
   const preview = preparePreview && !existing?.preview;
   const metadata = !currentCatalogMetadata(existing, manifest);
@@ -83,6 +82,7 @@ const prepareExtension = async (
           root,
           { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 },
           { runtime, preview },
+          releaseExtensionApi,
         )
       : { runtime: undefined, preview: undefined };
   const destination = join(output, release);
@@ -183,7 +183,7 @@ const verifyPublishedSelection = async (root: string, registry: string, output: 
   const client = createRegistryClient(registry);
   const targets = await requiredExtensionRuntimeHosts(root);
   for (const { id, version, sha256 } of await readSelection(output, ids)) {
-    const release = await client.exact(id, version, EXTENSION_API_VERSION);
+    const release = await client.exact(id, version, releaseExtensionApi.apiVersion);
     if (release.sha256 !== sha256) throw new Error(`${id}@${version} published a different archive.`);
     await client.downloadSource(release);
     if (!(await client.preview(release))) throw new Error(`${id}@${version} is missing its contribution preview.`);
@@ -207,8 +207,10 @@ if (import.meta.main) {
   if (mode === "prepare") {
     if (token) throw new Error("Release preparation must run without a publishing credential.");
     const target = process.env.PSTDIO_RELEASE_EXTENSION_TARGET;
-    if (target && extensionRuntimeHost(target) !== releaseBundleHost())
-      throw new Error(`Release target ${target} does not match the running Bun host ${releaseBundleHost()}.`);
+    if (target && extensionRuntimeHost(target) !== releaseBundleHost(releaseExtensionApi))
+      throw new Error(
+        `Release target ${target} does not match the running Bun host ${releaseBundleHost(releaseExtensionApi)}.`,
+      );
     await prepare(root, registry, destination, ids, target);
   } else if (mode === "publish" && token) {
     await publish(registry, token, destination, ids);

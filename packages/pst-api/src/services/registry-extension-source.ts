@@ -1,5 +1,4 @@
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { canonicalExtensionId, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createRegistryClient, parseRegistrySourceRef } from "pst-extensions/distribution";
 import { bundledStarter } from "../features/extensions/extension-bootstrap";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
@@ -15,8 +14,9 @@ export interface RegistryUpgradeSource {
   version?: string | null;
 }
 export const createRegistryExtensionSource = (
-  deps: Pick<ExtensionUpgradeServiceDeps, "release" | "prefetchRegistryRelease">,
+  deps: Pick<ExtensionUpgradeServiceDeps, "release" | "prefetchRegistryRelease" | "extensionApiMode">,
 ) => {
+  const extensionApiMode = deps.extensionApiMode ?? legacyExtensionApi;
   const registryFor = (source: RegistryUpgradeSource) => {
     if (source.source_kind !== "registry" || !source.extension_id || isRetiredExtension(source.extension_id)) return;
     const recorded = parseRegistrySourceRef(source.source_ref);
@@ -30,8 +30,8 @@ export const createRegistryExtensionSource = (
     // A public build can supply the initial files to a private host. Never
     // contact the build registry or switch the recorded publisher implicitly.
     const configured = requireExtensionRegistry(deps.release);
-    if (target.registry !== configured && bundledStarter(target.id)?.url === target.registry) return;
-    const release = await createRegistryClient(target.registry).latest(target.id, EXTENSION_API_VERSION);
+    if (target.registry !== configured && bundledStarter(target.id, extensionApiMode)?.url === target.registry) return;
+    const release = await createRegistryClient(target.registry).latest(target.id, extensionApiMode.apiVersion);
     if (Bun.semver.order(release.version, target.version) <= 0)
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
     return { url: target.registry, id: target.id, release };
@@ -42,7 +42,7 @@ export const createRegistryExtensionSource = (
       try {
         const target = await upgradeTarget(source);
         if (!target) return false;
-        deps.prefetchRegistryRelease?.(target);
+        deps.prefetchRegistryRelease?.({ ...target, extensionApiMode });
         return true;
       } catch {
         return false;

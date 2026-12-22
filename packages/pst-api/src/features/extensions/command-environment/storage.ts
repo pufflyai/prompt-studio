@@ -1,6 +1,7 @@
 import { createStorageId, createStorageMigration } from "pst-api-contracts";
 import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pst-extensions";
 import { apiLogger } from "../../../lib/logger";
+import { legacyStorage } from "../../legacy-storage";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createPublicationStorageAccess, guardPublicationStorage } from "../publication/storage-access";
 import { createExtensionAssetsApi } from "./assets";
@@ -69,7 +70,7 @@ export const createStorageApi = (
       let closed = Boolean(input.signal?.aborted || options?.signal?.aborted);
       const stop = closed
         ? () => {}
-        : deps.extensionStorageService.watch((event) => {
+        : legacyStorage(deps).watch((event) => {
             if (closed || event.workbenchId !== input.projectId || event.extensionId !== input.extensionId) return;
             if (options?.recordIds && event.recordIds && !event.recordIds.some((id) => options.recordIds?.includes(id)))
               return;
@@ -96,7 +97,7 @@ export const createStorageApi = (
     },
     canMigrate: async () => true,
     migrate: (version, run) =>
-      deps.extensionStorageService.migrate(scope, version, async (previous) => {
+      legacyStorage(deps).migrate(scope, version, async (previous) => {
         input.signal?.throwIfAborted();
         let running = true;
         try {
@@ -104,7 +105,7 @@ export const createStorageApi = (
             ...createStorageMigration([input.extensionId, input.projectId, scope.scope_type, scope.scope_id, version]),
             moveCollection: (name, options) => {
               if (!running) throw new Error("moveCollection is only valid while its migration runs");
-              return deps.extensionStorageService.moveCollection(
+              return legacyStorage(deps).moveCollection(
                 { ...scope, collection: name },
                 options.keyPrefix,
                 input.signal,
@@ -139,39 +140,35 @@ export const createStorageApi = (
       return createStorageApi(deps, resolveStorageScopeInput(input, nextScope));
     },
     async get(key) {
-      const row = await read(() => deps.extensionStorageService.getKv(scope, key));
+      const row = await read(() => legacyStorage(deps).getKv(scope, key));
       return row?.value_json as never;
     },
     async set(key, value) {
       // A retired or cancelled command keeps running, but it may no longer change storage.
       input.signal?.throwIfAborted();
-      await deps.extensionStorageService.setKv({ ...scope, key, value_json: value, project_id: input.projectId });
+      await legacyStorage(deps).setKv({ ...scope, key, value_json: value, project_id: input.projectId });
     },
     async delete(key) {
       input.signal?.throwIfAborted();
-      await deps.extensionStorageService.deleteKv(scope, key);
+      await legacyStorage(deps).deleteKv(scope, key);
     },
     collection(name) {
       return {
         async read(id) {
-          const row = await read(() =>
-            deps.extensionStorageService.readCollectionItem({ ...scope, collection: name }, id),
-          );
+          const row = await read(() => legacyStorage(deps).readCollectionItem({ ...scope, collection: name }, id));
           return row ? { value: row.value_json as never, revision: row.revision } : undefined;
         },
         async get(id) {
-          const row = await read(() =>
-            deps.extensionStorageService.getCollectionItem({ ...scope, collection: name }, id),
-          );
+          const row = await read(() => legacyStorage(deps).getCollectionItem({ ...scope, collection: name }, id));
           return row?.value_json as never;
         },
         async list() {
-          const rows = await read(() => deps.extensionStorageService.listCollection({ ...scope, collection: name }));
+          const rows = await read(() => legacyStorage(deps).listCollection({ ...scope, collection: name }));
           return rows.map((row) => row.value_json) as never;
         },
         async put(id, value) {
           input.signal?.throwIfAborted();
-          await deps.extensionStorageService.setCollectionItem({
+          await legacyStorage(deps).setCollectionItem({
             ...scope,
             collection: name,
             item_id: id,
@@ -181,7 +178,7 @@ export const createStorageApi = (
         },
         async update(id, value) {
           input.signal?.throwIfAborted();
-          const updated = await deps.extensionStorageService.updateCollectionItem({
+          const updated = await legacyStorage(deps).updateCollectionItem({
             ...scope,
             collection: name,
             item_id: id,
@@ -191,7 +188,7 @@ export const createStorageApi = (
         },
         async updateIfUnchanged(id, revision, value) {
           input.signal?.throwIfAborted();
-          return deps.extensionStorageService.updateCollectionItemIfUnchanged({
+          return legacyStorage(deps).updateCollectionItemIfUnchanged({
             ...scope,
             collection: name,
             item_id: id,
@@ -201,7 +198,7 @@ export const createStorageApi = (
         },
         async createIfAbsent(id, value) {
           input.signal?.throwIfAborted();
-          return deps.extensionStorageService.createCollectionItemIfAbsent({
+          return legacyStorage(deps).createCollectionItemIfAbsent({
             ...scope,
             collection: name,
             item_id: id,
@@ -211,7 +208,7 @@ export const createStorageApi = (
         },
         async deleteIfValue(id, value) {
           input.signal?.throwIfAborted();
-          return deps.extensionStorageService.deleteCollectionItemIfValue({ ...scope, collection: name }, id, value);
+          return legacyStorage(deps).deleteCollectionItemIfValue({ ...scope, collection: name }, id, value);
         },
         async create(value) {
           const id = crypto.randomUUID();
@@ -220,7 +217,7 @@ export const createStorageApi = (
         },
         async delete(id) {
           input.signal?.throwIfAborted();
-          await deps.extensionStorageService.deleteCollectionItem({ ...scope, collection: name }, id);
+          await legacyStorage(deps).deleteCollectionItem({ ...scope, collection: name }, id);
         },
         attachments(itemId) {
           return createExtensionBlobsApi(deps, {

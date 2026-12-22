@@ -388,7 +388,16 @@ lifetimes tied to the call or extension.
 The host watches each worker from outside:
 - A worker whose event loop does not answer for 60 seconds is stopped, for example one stuck in an
   endless loop. Time the host itself was blocked does not count.
-- A worker that uses more than 2 GiB of memory is also stopped.
+- The host stops a worker above 2 GiB of resident memory. It checks memory on load and on
+  heartbeat replies. When native process readings are available, the host also samples the worker
+  every 500 ms, even if its event loop is blocked.
+- The same samples track CPU time. The worker can use 500 ms of CPU per second plus a burst of
+  6 seconds of CPU time. Using less restores the burst allowance. Using one full core continuously
+  exhausts it in about 12 seconds, even if the worker keeps answering heartbeats.
+
+These checks cover the worker process. They do not measure separate child processes or prevent
+spikes between samples. If native readings are unavailable, heartbeat and reported memory checks
+continue.
 
 A worker may have 4,096 regular calls to the host in flight. Further regular calls fail with
 `extension_overloaded` until some finish. Cleanup calls such as closing a stream or stopping a process

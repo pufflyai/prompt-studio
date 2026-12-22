@@ -1,8 +1,10 @@
 import { projectInfoDocumentId } from "pst-sync/records";
 import type { LiveConnection } from "pst-sync/relay";
+import { ProjectUpgradedError } from "pst-sync/relay";
 import { resourceActivityOwnerId } from "../../features/activity/resource-activity-store";
 import { seenOwnerId } from "../../features/activity/resource-seen";
 import { publishedExtensionsId } from "../../features/extensions/publication/catalog";
+import { legacyStorage } from "../../features/legacy-storage";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "../account/native-account";
 import { signedInIdentity } from "../account/native-store";
@@ -14,10 +16,13 @@ import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
 import { createRelayExtensionConnections, type ExtensionConnection } from "./extension-connections";
 import { retireFolderCopies } from "./folder-copy-retirement";
+import { legacyBridge } from "./legacy-bridge";
+import { legacyProjectInfo } from "./legacy-project-info";
 import { startRelayPersonalHistory } from "./personal";
 import { projectOwnerProgress, readOwnerStatus } from "./project-owner-progress";
 import { createProjectSyncRetry } from "./project-sync-retry";
 import { startPublishedExtensions } from "./publications";
+import { startRecordsRelayRuntime } from "./records-runtime";
 import { createStorageChangeAnnouncer } from "./storage-changes";
 import { createWorkbenchConnections } from "./workbench-connections";
 import { type createWorkbenchAccess, createWorkbenchUpdates } from "./workbench-updates";
@@ -57,7 +62,7 @@ const watchRuntimeChanges = (deps: RelayDeps, refresh: () => Promise<void>) =>
 
 // `denied` runs when the manager rejects a device credential, for example after another device removed this one.
 // `statusChanged` runs when a project's sync status may have changed. Read `status` to get the new value.
-interface RelayRuntimeInput {
+export interface RelayRuntimeInput {
   deps: RelayDeps;
   denied?: () => void;
   statusChanged?: (workbenchId: string) => void;
@@ -65,6 +70,7 @@ interface RelayRuntimeInput {
 
 const createWorkbenchStatus =
   (input: {
+    workbenches: Map<string, RelayWorkbench>;
     readOwners: ReturnType<typeof createRelayExtensionConnections>["readOwners"];
     toolSetup(id: string): ReturnType<ReturnType<typeof startPublishedExtensions>["toolSetup"]>;
     live: Map<string, LiveConnection>;
@@ -85,6 +91,16 @@ const createWorkbenchStatus =
       [...known.values()],
     );
     if (awaitingWriter && progress.state === "synced") progress.state = "waiting-to-sync";
+    const config = input.workbenches.get(id);
+    if (config && legacyBridge(config).upgraded()) {
+      progress.state = "needs-attention";
+      progress.offlineReady = false;
+      const core = progress.sources[0];
+      if (core) {
+        core.error = new ProjectUpgradedError().message;
+        core.canRetry = false;
+      }
+    }
     const toolSetup = input.toolSetup(id);
     return { ...progress, ...(toolSetup && { toolSetup }) };
   };
@@ -113,6 +129,7 @@ const createSeenConnections = (
   );
 
 export const startRelayRuntime = async (input: RelayRuntimeInput) => {
+  if (input.deps.extensionApiMode.storage === "records") return startRecordsRelayRuntime(input);
   const workbenches = new Map<string, RelayWorkbench>();
   const access = new Map<string, ReturnType<typeof createWorkbenchAccess>>();
   const controller = new AbortController();
@@ -193,6 +210,15 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const reconcile = async () => {
     for (const [workbenchId, config] of [...workbenches]) {
       if (!isCurrent(config)) continue;
+      legacyBridge(config).onUpgrade(() => {
+        if (!isCurrent(config)) return;
+        statusChanged(workbenchId);
+        for (const owner of [coreDocuments, publications, automations, activity, seen, folderCopies])
+          owner.get(workbenchId)?.wake();
+        void personal.get(workbenchId)?.retry();
+        for (const connection of connections.values())
+          if (connection.owner.workbenchId === workbenchId) connection.wake();
+      });
       for (const owners of lifecycleOwners) owners.ensure(config);
       await extensions
         .download(config, (owners) => scheduleActivation(config, owners))
@@ -215,7 +241,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       })();
     return running;
   };
-  const stopStorage = deps.extensionStorageService.watch((owner, origin) => {
+  const stopStorage = legacyStorage(deps).watch((owner, origin) => {
     const documentId = owner.documentId;
     const config = workbenches.get(owner.workbenchId);
     if (!config) return;
@@ -239,7 +265,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const stopCatalog = deps.extensionRuntimeCatalog.subscribeInvalidation(() => void refresh());
   const stopNativeSources = watchNativeSources(deps, connections);
   const stopEvents = watchRuntimeChanges(deps, refresh);
-  const stopInventory = deps.projectInfoService.watchChanges((event) => {
+  const stopInventory = legacyProjectInfo(deps).watchChanges((event) => {
     if (event.documentId === projectInfoDocumentId && workbenches.has(event.workbenchId)) void refresh();
   });
   const updates = createWorkbenchUpdates({
@@ -254,6 +280,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     statusChanged,
     refresh,
     denied: input.denied,
+    beforeUpdate: () => deps.personalHistoryService.refreshIdentity(),
   });
   await refresh();
   return {
@@ -264,6 +291,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       extensions: connections,
     }),
     status: createWorkbenchStatus({
+      workbenches,
       readOwners: extensions.readOwners,
       toolSetup: (id) => publications.get(id)?.toolSetup(),
       live,
@@ -300,6 +328,9 @@ export const connectAppRelay = async <T extends { deps: RelayDeps; close: () => 
   },
 ) => {
   const close = async (relay?: Awaited<ReturnType<typeof startRelayRuntime>>) => {
+    // Stop launches synchronously. Relay and account shutdown can yield to
+    // pending dispatches before the runtime drains the session queue.
+    app.deps.sessionQueueLifecycle.beginHostShutdown();
     try {
       await relay?.close();
     } finally {

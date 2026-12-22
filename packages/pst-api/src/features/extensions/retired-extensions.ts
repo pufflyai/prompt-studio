@@ -4,7 +4,7 @@ import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 // Removing a tool from one pack doesn't retire it from the catalog.
 const retired = new Set(["pstdio.reports"]);
 const removedMembers = new Map([
-  ["pstdio.code", new Set([...retired, "pstdio.artifacts", "pstdio.pstdio-skill-browser"])],
+  ["pstdio.code", new Set([...retired, "pstdio.artifacts", "pstdio.skill-browser"])],
   ["pstdio.planning", retired],
 ]);
 

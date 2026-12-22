@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { SessionMessage } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { initializeConversation } from "./initialize-conversation";
 import { checkpointConversation } from "./session-checkpoint";
 import { getSessionHistory } from "./session-history";
@@ -9,8 +9,8 @@ import { inertSessionChannelHooks } from "./session-store.test-utils";
 
 const turn = (id: string): SessionMessage => ({ id, role: "user", parts: [{ type: "text", text: id }] });
 
-test("resume drains an older checkpoint before saving the replacement conversation", async () => {
-  const handle = await createTestApp();
+testWithApp("resume drains an older checkpoint before saving the replacement conversation", async (open) => {
+  const handle = await open();
   try {
     const project = await handle.deps.projectService.create({ name: "Checkpoint handoff" });
     const session = await handle.deps.sessionService.create({ project_id: project.id, title: "Resume", agent: "test" });
@@ -56,8 +56,8 @@ test("resume drains an older checkpoint before saving the replacement conversati
   }
 });
 
-test("a failed handoff restores readable closed history and retries its checkpoint on resume", async () => {
-  const handle = await createTestApp();
+testWithApp("a failed handoff restores readable closed history and retries its checkpoint on resume", async (open) => {
+  const handle = await open();
   try {
     const project = await handle.deps.projectService.create({ name: "Checkpoint retry" });
     const session = await handle.deps.sessionService.create({ project_id: project.id, title: "Retry", agent: "test" });
@@ -97,67 +97,70 @@ test("a failed handoff restores readable closed history and retries its checkpoi
   }
 });
 
-test("an idle background reply is durable before its position and leaves the conversation open", async () => {
-  const handle = await createTestApp();
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  try {
-    const project = await handle.deps.projectService.create({ name: "Idle durability" });
-    const session = await handle.deps.sessionService.create({ project_id: project.id, title: "Idle", agent: "test" });
-    const deps = {
-      ...handle.deps,
-      fileService: {
-        ...handle.deps.fileService,
-        upload: async (...args: Parameters<typeof handle.deps.fileService.upload>) => {
-          entered.resolve();
-          await release.promise;
-          return handle.deps.fileService.upload(...args);
+testWithApp(
+  "an idle background reply is durable before its position and leaves the conversation open",
+  async (open) => {
+    const handle = await open();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    try {
+      const project = await handle.deps.projectService.create({ name: "Idle durability" });
+      const session = await handle.deps.sessionService.create({ project_id: project.id, title: "Idle", agent: "test" });
+      const deps = {
+        ...handle.deps,
+        fileService: {
+          ...handle.deps.fileService,
+          upload: async (...args: Parameters<typeof handle.deps.fileService.upload>) => {
+            entered.resolve();
+            await release.promise;
+            return handle.deps.fileService.upload(...args);
+          },
         },
-      },
-    };
-    const entry = initializeConversation(session.id, deps, async () => {});
-    const conversation = await entry.conversationReady;
-    const reply: SessionMessage = {
-      id: "reply",
-      role: "assistant",
-      parts: [{ type: "text", text: "Complete background answer" }],
-    };
-    conversation.push({ op: "replace", path: "/messages", value: [reply] });
-    entry.turns.idle({ backgroundTasks: [] });
-    entry.turns.idle({ backgroundTasks: [] });
-    const question = entry.questionService.ask({
-      id: "question",
-      toolUseId: "question",
-      questions: [{ question: "Choose?" }],
-    });
-    void question.catch(() => undefined);
-    const started = await Promise.race([entered.promise.then(() => true), Bun.sleep(1000).then(() => false)]);
-    expect(started).toBe(true);
-    expect((await deps.sessionService.get(session.id))?.change_positions).toBeNull();
-    release.resolve();
-    await entry.contentPublications;
-    const saved = await deps.sessionService.get(session.id);
-    expect(saved?.change_positions?.input).toMatchObject({ id: "question", position: 2 });
-    expect(saved?.change_positions?.reply).toMatchObject({ id: "reply", position: 1 });
-    const file = await deps.fileService.get(saved!.session_file_id!);
-    expect(await Bun.file(file!.storage_path).json()).toEqual([reply]);
-    expect(conversation.closed).toBe(false);
-    const finalReply = { ...reply, id: "newer", parts: [{ type: "text" as const, text: "Final reply after idle" }] };
-    conversation.push({ op: "add", path: "/messages/1", value: finalReply });
-    await checkpointConversation(session.id, entry, deps, true);
-    expect((await deps.sessionService.get(session.id))?.change_positions?.reply).toMatchObject({
-      id: "newer",
-      position: 3,
-    });
-    expect(await Bun.file(file!.storage_path).json()).toEqual([reply, finalReply]);
-  } finally {
-    release.resolve();
-    await handle.close();
-  }
-});
+      };
+      const entry = initializeConversation(session.id, deps, async () => {});
+      const conversation = await entry.conversationReady;
+      const reply: SessionMessage = {
+        id: "reply",
+        role: "assistant",
+        parts: [{ type: "text", text: "Complete background answer" }],
+      };
+      conversation.push({ op: "replace", path: "/messages", value: [reply] });
+      entry.turns.idle({ backgroundTasks: [] });
+      entry.turns.idle({ backgroundTasks: [] });
+      const question = entry.questionService.ask({
+        id: "question",
+        toolUseId: "question",
+        questions: [{ question: "Choose?" }],
+      });
+      void question.catch(() => undefined);
+      const started = await Promise.race([entered.promise.then(() => true), Bun.sleep(1000).then(() => false)]);
+      expect(started).toBe(true);
+      expect((await deps.sessionService.get(session.id))?.change_positions).toBeNull();
+      release.resolve();
+      await entry.contentPublications;
+      const saved = await deps.sessionService.get(session.id);
+      expect(saved?.change_positions?.input).toMatchObject({ id: "question", position: 2 });
+      expect(saved?.change_positions?.reply).toMatchObject({ id: "reply", position: 1 });
+      const file = await deps.fileService.get(saved!.session_file_id!);
+      expect(await Bun.file(file!.storage_path).json()).toEqual([reply]);
+      expect(conversation.closed).toBe(false);
+      const finalReply = { ...reply, id: "newer", parts: [{ type: "text" as const, text: "Final reply after idle" }] };
+      conversation.push({ op: "add", path: "/messages/1", value: finalReply });
+      await checkpointConversation(session.id, entry, deps, true);
+      expect((await deps.sessionService.get(session.id))?.change_positions?.reply).toMatchObject({
+        id: "newer",
+        position: 3,
+      });
+      expect(await Bun.file(file!.storage_path).json()).toEqual([reply, finalReply]);
+    } finally {
+      release.resolve();
+      await handle.close();
+    }
+  },
+);
 
-test("a failed optional position write recovers and cannot block a later question", async () => {
-  const handle = await createTestApp();
+testWithApp("a failed optional position write recovers and cannot block a later question", async (open) => {
+  const handle = await open();
   let failUpload = true;
   let failInput = true;
   try {
@@ -222,8 +225,8 @@ test("a failed optional position write recovers and cannot block a later questio
   }
 });
 
-test("final checkpoint drains a question admitted while an older idle save was held", async () => {
-  const handle = await createTestApp();
+testWithApp("final checkpoint drains a question admitted while an older idle save was held", async (open) => {
+  const handle = await open();
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const inputEntered = Promise.withResolvers<void>();

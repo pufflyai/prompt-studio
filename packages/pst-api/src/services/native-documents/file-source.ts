@@ -9,6 +9,7 @@ import { canonicalRuntimeId, createReadBoundary } from "pst-extensions";
 import { StorageRevisionChangedError } from "pst-sync";
 import { z } from "zod";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 import { withNativeFileWrite } from "./file-write-context";
 import { resolveNativeLoadedSource } from "./source-binding";
 import { executeNativeDocumentCommand } from "./source-command";
@@ -153,7 +154,7 @@ export const saveNativeMarkdownFile = async (
   if ("textDocument" in input) {
     const project = () => projectTextSource(deps, input);
     const result = input.projection
-      ? await withNativeFileWrite({ ...input.projection, storage: deps.extensionStorageService }, project)
+      ? await withNativeFileWrite({ ...input.projection, storage: legacyStorage(deps) }, project)
       : await project();
     return { fileStorageVersions: result.fileStorageVersions };
   }
@@ -178,7 +179,7 @@ export const saveNativeMarkdownFile = async (
       },
     });
   const result = input.projection
-    ? await withNativeFileWrite({ ...input.projection, storage: deps.extensionStorageService }, execute)
+    ? await withNativeFileWrite({ ...input.projection, storage: legacyStorage(deps) }, execute)
     : await execute();
   if (!result.outcome.ok) {
     if (result.outcome.error?.name === "StorageRevisionChangedError") throw new StorageRevisionChangedError();

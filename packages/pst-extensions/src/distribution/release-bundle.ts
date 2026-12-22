@@ -27,7 +27,7 @@ const bundleManifestSchema = z.object({
 });
 type BundleManifest = z.infer<typeof bundleManifestSchema>;
 
-export { releaseBundleHost };
+export { compatibleReleaseHost, releaseBundleHost };
 
 export const releaseBundleEntry = "runtime.mjs";
 export const releaseBundleViews = "webviews";
@@ -114,12 +114,13 @@ const deduplicateViews = (files: Record<string, Uint8Array>) => {
 export const packExtensionReleaseBundle = async (
   input: Omit<BundleManifest, "format" | "host" | "assets">,
   files: Record<string, Uint8Array>,
+  extensionApiMode?: import("pst-api-contracts/extension-host").ExtensionApiMode,
 ) => {
   const { archive, assets } = deduplicateViews(files);
   const manifest: BundleManifest = {
     ...input,
     format: 1,
-    host: releaseBundleHost(),
+    host: releaseBundleHost(extensionApiMode),
     ...(Object.keys(assets).length ? { assets } : {}),
   };
   const bytes = await createPackageArchive({
@@ -141,9 +142,11 @@ export const unpackExtensionReleaseBundle = async (
   descriptor: ExtensionReleaseBundle,
   extension: { id: string; version: string; sha256: string },
   destination: string,
+  extensionApiMode?: import("pst-api-contracts/extension-host").ExtensionApiMode,
 ) => {
   extensionReleaseBundleSchema.parse(descriptor);
-  if (!compatibleReleaseHost(descriptor.host)) throw new Error("Extension runtime bundle is for a different host.");
+  if (!compatibleReleaseHost(descriptor.host, releaseBundleHost(extensionApiMode)))
+    throw new Error("Extension runtime bundle is for a different host.");
   const { files, manifest } = await readReleaseBundle(bytes, descriptor);
   if (
     manifest.extensionId !== extension.id ||

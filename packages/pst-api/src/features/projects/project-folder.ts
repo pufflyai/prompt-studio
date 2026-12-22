@@ -114,7 +114,9 @@ const configureProjectTools = async (
     } = workspace.provider_params_json;
     await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });
   }
-  deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
+  // All default and repository choices are now known. File restore and
+  // provisioning need the final catalog before they can proceed.
+  deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" }, { flushPendingReload: true });
   options.onSetupAvailable?.();
   const restoreFiles = () =>
     traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));

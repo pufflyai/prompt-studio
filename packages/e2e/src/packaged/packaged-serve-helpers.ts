@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { stopChildProcess } from "../scripts/child-process";
 import { registerPendingTestProcess } from "../scripts/pending-test-processes";
 import { waitForProcessReady } from "../scripts/process-readiness";
-import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
+import { PACKAGED_BINARY_PATH, sqliteTestHostEnabled } from "./packaged-helpers";
 import { stagePackagedPackageCache } from "./packaged-package-cache";
 
 export type RuntimeDescriptor = {
@@ -123,7 +123,10 @@ export const startPackagedServe = async (
 ) => {
   signal?.throwIfAborted();
   stagePackagedPackageCache(tempRoot);
-  const descriptorPath = join(tempRoot, "runtime.json");
+  // Keep the pilot database separate from the runner's shared package cache and fixture files.
+  const pilot = sqliteTestHostEnabled() && !env.PSTDIO_EXPERIMENTAL_SQLITE && !env.PSTDIO_HOME;
+  const home = env.PSTDIO_HOME ?? (pilot ? join(tempRoot, "sqlite-home") : tempRoot);
+  const descriptorPath = join(home, "runtime.json");
   const {
     PSTDIO_EXTENSION_SOURCE_ROOT: _sourceRoot,
     PSTDIO_EXTENSION_RELEASE_REF: _releaseRef,
@@ -138,10 +141,11 @@ export const startPackagedServe = async (
       env: {
         ...runtimeEnv,
         HOME: tempRoot,
-        PSTDIO_HOME: tempRoot,
-        PSTDIO_DB_PATH: join(tempRoot, "db.sqlite"),
+        PSTDIO_HOME: home,
+        ...(pilot ? { PSTDIO_EXPERIMENTAL_SQLITE: "1", PSTDIO_ACCOUNT_FILE: join(home, "native-account.json") } : {}),
+        PSTDIO_DB_PATH: join(home, pilot ? "pstdio.db" : "db.sqlite"),
         PSTDIO_DEFAULT_EXTENSIONS: "[]",
-        PSTDIO_STORAGE_PATH: join(tempRoot, "storage"),
+        PSTDIO_STORAGE_PATH: join(home, "storage"),
         // Retain setup/shutdown phases after the fixture removes its disposable home.
         PSTDIO_LOG_PATH: join(
           import.meta.dirname,
@@ -167,7 +171,7 @@ export const startPackagedServe = async (
     const descriptor = await waitForPackagedReady(descriptorPath, child, observe);
     child.stdout!.resume();
     child.stderr!.resume();
-    return { child, baseUrl: descriptor.origin, descriptor };
+    return { child, baseUrl: descriptor.origin, descriptor, home };
   } catch (error) {
     await stopProcess(child);
     throw error;

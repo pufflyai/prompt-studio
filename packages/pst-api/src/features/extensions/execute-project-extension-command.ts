@@ -169,6 +169,7 @@ const executeCommand = async (
     body: CommandExecuteBody;
     authority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
     signal?: AbortSignal;
+    runId?: string;
     authoritySignal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
     expectedRuntime?: ExtensionRuntime;
@@ -229,6 +230,7 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        runId: input.runId,
         invocationAuthority: authority,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:

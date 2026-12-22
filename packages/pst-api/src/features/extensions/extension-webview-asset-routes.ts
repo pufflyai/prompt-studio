@@ -29,6 +29,8 @@ type WebviewAssetRouteDeps = Pick<
   | "webviewCacheRoot"
   | "extensionStorageService"
   | "assetTransferService"
+  | "extensionApiMode"
+  | "publishedExtensionCatalog"
 > &
   ExtensionWebviewRouteDeps;
 

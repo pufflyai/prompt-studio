@@ -46,7 +46,7 @@ export const createFileProjectionIO = (input: {
   packageRoot: string;
   roots: string[];
   owner: AssetOwner;
-  assets: ReturnType<typeof createAssetTransferService>;
+  assets: Pick<ReturnType<typeof createAssetTransferService>, "read">;
   signal?: AbortSignal;
   beforeWrite?: () => Promise<unknown>;
   onWrite?: ArtifactMountWriteObserver;

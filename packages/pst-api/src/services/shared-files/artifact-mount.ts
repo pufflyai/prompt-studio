@@ -1,5 +1,5 @@
 import { dirname, join, posix, resolve } from "node:path";
-import { historicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
 import type { ArtifactMount } from "pst-api-contracts/extension-kernel";
 import {
   type ArtifactMountWriteObserver,
@@ -13,16 +13,25 @@ import type { StorageGroup } from "pst-sync-contracts";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { PublicationUpdateRequiredError } from "../../features/extensions/publication/types";
+import { legacyStorage } from "../../features/legacy-storage";
 import { assertArtifactBoundary, canLookupArtifactPath } from "./artifact-path";
+import { type ArtifactStorage, openRecordArtifacts } from "./artifact-storage";
 import { artifactTreeReader } from "./artifact-tree-reader";
 import { createFileProjectionIO, sameFile } from "./file-io";
 import { createFileReconciler } from "./file-reconciliation";
 import { artifactProjectionKey, fileProjection, serializeFiles } from "./file-state";
 import { createFileTree, type FileNode, fileRecordId, within } from "./file-tree";
+import { recordFileProjection } from "./record-file-projection";
 import { withoutStorageObservation } from "./storage-observation";
 
-type FileDeps = Pick<ExtensionsRouteDeps, "extensionStorageService" | "assetTransferService">;
-type ArtifactStorage = Awaited<ReturnType<FileDeps["extensionStorageService"]["open"]>>;
+type FileDeps = Partial<
+  Pick<ExtensionsRouteDeps, "extensionApiMode" | "recordsService" | "recordProjections" | "extensionStorageService">
+> & {
+  assetTransferService: Pick<
+    ExtensionsRouteDeps["assetTransferService"],
+    "read" | "verifyComplete" | "get" | "receive" | "stage"
+  >;
+};
 const missing = (path: string) => Object.assign(new Error(`Artifact not found: ${path}`), { code: "ENOENT" });
 
 const canReconcile = async (assertWritable?: () => Promise<void>) => {
@@ -58,6 +67,42 @@ const matchesImport = async (key: string, paths: string[], unchanged: (path: str
     () => false,
   ));
 
+const readUtf8 = async (source: Promise<Blob | ReadableStream<Uint8Array>>) =>
+  new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await new Response(await source).arrayBuffer());
+
+const mountBackend = (
+  deps: FileDeps,
+  owner: { workbenchId: string; extensionId: string },
+  key: string,
+  root: string,
+  signal?: AbortSignal,
+) => {
+  if (deps.extensionApiMode?.storage === "records") {
+    const { recordsService, recordProjections } = deps;
+    if (!recordsService || !recordProjections) throw new Error("Missing Records artifact services");
+    const scope = { projectId: owner.workbenchId, ownerId: canonicalExtensionId(owner.extensionId), signal };
+    return {
+      backend: undefined,
+      projection: recordFileProjection(recordProjections, scope, root, signal),
+      open: () =>
+        openRecordArtifacts(recordsService, scope, async (asset) =>
+          new Response(await deps.assetTransferService.read(owner, asset, signal)).arrayBuffer(),
+        ),
+    };
+  }
+  const backend = legacyStorage(deps);
+  return {
+    backend,
+    projection: fileProjection(key, backend.fileProjections),
+    open: () => backend.open({ owner, assets: createRecordAssets(deps.assetTransferService, owner, signal) }),
+  };
+};
+
+const readPathEntries = ({ records }: ArtifactStorage, paths: string[]) => {
+  const ids = paths.map(fileRecordId);
+  return records.readMany ? records.readMany(ids) : Promise.all(ids.map((id) => records.read(id)));
+};
+
 const createImportCheck = (input: {
   assertBoundary: (path: string) => Promise<void>;
   prefix: string;
@@ -75,14 +120,14 @@ const createImportCheck = (input: {
     const paths = [...tree.ancestors(path), path];
     const storage = await open();
     const state = await projection.read(paths);
-    const records = [];
-    for (const current of paths) {
+    if (paths.some((current) => !state[current]?.node)) return;
+    const records = await readPathEntries(storage, paths);
+    for (const [index, current] of paths.entries()) {
       const previous = state[current];
       // A reported directory can have different children even when its kind matches.
       if (!previous?.node || (source === "watch" && current === path && previous.node.kind === "directory")) return;
-      const record = await storage.records.read(fileRecordId(current));
+      const record = records[index];
       if (!record.exists || record.deleted || record.revision !== previous.revision) return;
-      records.push(record);
       const disk = await io.source(current);
       if (!disk || !sameFile(disk, { kind: previous.node.kind, hash: previous.hash })) return;
     }
@@ -114,11 +159,9 @@ export const createSharedArtifactMount = (
   const assertBoundary = (path: string) => assertArtifactBoundary(boundary, path);
   const packageRoot = root.slice(0, -prefix.length - 1);
   const key = artifactProjectionKey(owner, input.repoRoot);
-  const projection = fileProjection(key, deps.extensionStorageService.fileProjections);
+  const { backend, projection, open } = mountBackend(deps, owner, key, packageRoot, input.signal);
   const assets = deps.assetTransferService;
   const fullPath = (path: string) => posix.join(prefix, normalizeMountRelativePath(path));
-  const open = () =>
-    deps.extensionStorageService.open({ owner, assets: createRecordAssets(assets, owner, input.signal) });
   const io = createFileProjectionIO({
     ...input,
     root: packageRoot,
@@ -133,7 +176,7 @@ export const createSharedArtifactMount = (
   });
   const reconcile = createFileReconciler({
     owner,
-    storageService: deps.extensionStorageService,
+    storageService: backend,
     roots,
     tree,
     local: createFileMount(packageRoot, input.signal),
@@ -145,9 +188,7 @@ export const createSharedArtifactMount = (
     assertWritable: input.assertWritable,
   });
   const pointTree = async (storage: ArtifactStorage, target: string) =>
-    tree.active(
-      await Promise.all([...tree.ancestors(target), target].map((path) => storage.records.read(fileRecordId(path)))),
-    );
+    tree.active(await readPathEntries(storage, [...tree.ancestors(target), target]));
   const pointFile = async (storage: ArtifactStorage, target: string) => {
     await assertBoundary(posix.relative(prefix, target));
     const entry = (await pointTree(storage, target)).live.get(target);
@@ -204,7 +245,7 @@ export const createSharedArtifactMount = (
           ...(!existing && { deleted: false }),
         });
       }
-      if (nativeTextAssetKey(before)) {
+      if (storage.records.writeTextAsset && nativeTextAssetKey(before)) {
         await input.assertWritable?.();
         await storage.records.writeTextAsset({
           recordId: before.recordId,
@@ -236,9 +277,9 @@ export const createSharedArtifactMount = (
       const entry = await readPoint(fullPath(path));
       await assertBoundary(path);
       if (entry?.node.kind !== "file" || !entry.record.asset) throw missing(path);
+      if (entry.record.document) return new Blob([entry.record.document.text]);
       const key = nativeTextAssetKey(entry.record);
-      if (key)
-        return new Blob([await deps.extensionStorageService.openNativeTextDocument({ owner, fileId: key }).read()]);
+      if (backend && key) return new Blob([await backend.openNativeTextDocument({ owner, fileId: key }).read()]);
       return assets.read(owner, entry.record.asset, input.signal);
     });
   const api: ArtifactMount = {
@@ -248,10 +289,7 @@ export const createSharedArtifactMount = (
         const entry = await readPoint(target);
         return target === prefix || !!entry;
       }),
-    readText: async (path) =>
-      new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-        await new Response(await read(path)).arrayBuffer(),
-      ),
+    readText: async (path) => readUtf8(read(path)),
     readBytes: async (path) => new Uint8Array(await new Response(await read(path)).arrayBuffer()),
     writeText: (path, value) => write(path, new Blob([value], { type: "text/plain" }), false),
     updateText: (path, value) => write(path, new Blob([value], { type: "text/plain" }), true),
@@ -298,13 +336,16 @@ export const createSharedArtifactMount = (
         )
           return;
         const entry = await pointFile(await openArtifactStorage(mountStorage, target), target);
-        return entry && { path: name, size: entry.record.asset?.byteLength, updatedAt: entry.node.updatedAt };
+        if (!entry) return;
+        const size = entry.record.document?.byteLength ?? entry.record.asset?.byteLength;
+        return { path: name, size, updatedAt: entry.node.updatedAt };
       });
     },
     refresh: () => run(async () => {}),
     matchesImport: (paths: string[]) => matchesImport(key, paths.map(fullPath), (path) => unchanged(path, "watch")),
     async refreshText(documentKey: string) {
-      const copies = await deps.extensionStorageService.nativeFileProjections.copies({ owner, documentKey });
+      if (!backend) return;
+      const copies = await backend.nativeFileProjections.copies({ owner, documentKey });
       for (const copy of copies) {
         if (!copy.startsWith('["artifact-file",')) continue;
         const [, savedRoot, path] = JSON.parse(copy) as [string, string, string];

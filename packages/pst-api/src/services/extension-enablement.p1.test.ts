@@ -1,133 +1,100 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect } from "bun:test";
 import { join } from "node:path";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionStorageDBService,
-  createExtensionUserDataDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-} from "pst-db";
-import { EventBus } from "../features/sync/event-bus";
 import { createExtensionEnablement } from "./extension-enablement";
 import { createExtensionService } from "./extension-service";
-import { createProjectService } from "./project-service";
-import { createSyncService } from "./sync-service";
+import { testExtensionServices } from "./extension-services.test-fixture";
 
-let root: string;
-let close: (() => Promise<void>) | undefined;
-const previous = { home: process.env.PSTDIO_HOME };
+testExtensionServices(
+  "the last provider selection wins when two copies are enabled concurrently",
+  async (deps, root) => {
+    const { extensionInstancesService: instances, installedExtensionSourcesService: sources, projectService } = deps;
+    const extensionService = createExtensionService(deps);
+    const previous = process.env.PSTDIO_HOME;
+    try {
+      process.env.PSTDIO_HOME = join(root, "home");
+      const project = await projectService.create({ name: "Claims" });
+      const register = (installName: string, sourcePath: string) =>
+        extensionService.registerInstalledSource({
+          displayName: "Tools",
+          extensionId: "pstdio.tools",
+          installName,
+          manifest: {},
+          name: "tools",
+          sourcePath,
+        });
+      const createInstance = (source: { id: string }) =>
+        instances.create({
+          installed_extension_id: source.id,
+          scope_id: project.id,
+          scope_type: "project",
+          enabled: false,
+        });
 
-beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "extension-enablement-"));
-  process.env.PSTDIO_HOME = join(root, "home");
-});
+      const optional = await createInstance(await register("tools-copy", join(root, "repo", "tools")));
+      // Hold the optional claim after its policy check, so the required provider registers in between.
+      const optionalChecked = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const enablement = createExtensionEnablement({
+        extensionInstancesService: {
+          ...instances,
+          claimProjectExtensionProvider: async (input) => {
+            if (input.instanceId === optional.id) {
+              optionalChecked.resolve();
+              await release.promise;
+            }
+            return instances.claimProjectExtensionProvider(input);
+          },
+        },
+        installedExtensionSourcesService: sources,
+        emitExtensionInstance: () => {},
+        onDefaultAdopted: async () => {},
+      });
 
-afterEach(async () => {
-  await close?.();
-  if (previous.home === undefined) delete process.env.PSTDIO_HOME;
-  else process.env.PSTDIO_HOME = previous.home;
-  rmSync(root, { recursive: true, force: true });
-});
+      const optionalClaim = enablement.setProjectExtensionEnabled(optional.id, true);
+      await optionalChecked.promise;
+      const required = await createInstance(await register("tools", join(root, "home", "extensions", "tools")));
+      const requiredClaim = enablement.setProjectExtensionEnabled(required.id, true);
+      await Promise.race([requiredClaim, Bun.sleep(100)]);
+      release.resolve();
+      await Promise.all([optionalClaim, requiredClaim]);
 
-test("the last provider selection wins when two copies are enabled concurrently", async () => {
-  const database = await createDb({ path: ":memory:" });
-  close = database.close;
-  const instances = createExtensionInstancesDBService(database.db);
-  const sources = createInstalledExtensionSourcesDBService(database.db);
-  const projectService = createProjectService({
-    syncService: createSyncService({ db: database.db }),
-    eventBus: new EventBus(),
-    projectsDBService: createProjectsDBService(database.db),
-  });
-  const extensionService = createExtensionService({
-    extensionInstancesService: instances,
-    installedExtensionSourcesService: sources,
-    extensionUserDataService: createExtensionUserDataDBService(database.db),
-    recovery: createExtensionStorageDBService(database.db).recovery,
-    projectService,
-  });
-  const project = await projectService.create({ name: "Claims" });
-  const register = (installName: string, sourcePath: string) =>
-    extensionService.registerInstalledSource({
-      displayName: "Tools",
-      extensionId: "pstdio.tools",
-      installName,
-      manifest: {},
-      name: "tools",
-      sourcePath,
+      expect((await instances.get(required.id))?.enabled).toBe(true);
+      expect((await instances.get(optional.id))?.enabled).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.PSTDIO_HOME;
+      else process.env.PSTDIO_HOME = previous;
+    }
+  },
+);
+
+testExtensionServices(
+  "a saved disable skips default adoption before resource-prefix validation",
+  async ({ extensionInstancesService: instances, installedExtensionSourcesService: sources, projectService }, root) => {
+    const project = await projectService.create({ name: "Explicit choice" });
+    const source = await sources.register({
+      install_name: "optional-tool",
+      extension_id: "example.optional-tool",
+      display_name: "Optional tool",
+      source_kind: "local_path",
+      source_path: join(root, "optional-tool"),
     });
-  const createInstance = (source: { id: string }) =>
-    instances.create({
+    const instance = await instances.create({
       installed_extension_id: source.id,
       scope_id: project.id,
       scope_type: "project",
       enabled: false,
     });
-
-  const optional = await createInstance(await register("tools-copy", join(root, "repo", "tools")));
-  // Hold the optional claim after its policy check, so the required provider registers in between.
-  const optionalChecked = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const enablement = createExtensionEnablement({
-    extensionInstancesService: {
-      ...instances,
-      claimProjectExtensionProvider: async (input) => {
-        if (input.instanceId === optional.id) {
-          optionalChecked.resolve();
-          await release.promise;
-        }
-        return instances.claimProjectExtensionProvider(input);
+    const enablement = createExtensionEnablement({
+      extensionInstancesService: instances,
+      installedExtensionSourcesService: sources,
+      emitExtensionInstance: () => {},
+      onDefaultAdopted: async () => {},
+      validateResourcePrefixes: async () => {
+        throw new Error("The user enabled another tool with this prefix");
       },
-    },
-    installedExtensionSourcesService: sources,
-    emitExtensionInstance: () => {},
-    onDefaultAdopted: async () => {},
-  });
-
-  const optionalClaim = enablement.setProjectExtensionEnabled(optional.id, true);
-  await optionalChecked.promise;
-  const required = await createInstance(await register("tools", join(root, "home", "extensions", "tools")));
-  const requiredClaim = enablement.setProjectExtensionEnabled(required.id, true);
-  await Promise.race([requiredClaim, Bun.sleep(100)]);
-  release.resolve();
-  await Promise.all([optionalClaim, requiredClaim]);
-
-  expect((await instances.get(required.id))?.enabled).toBe(true);
-  expect((await instances.get(optional.id))?.enabled).toBe(false);
-});
-
-test("a saved disable skips default adoption before resource-prefix validation", async () => {
-  const database = await createDb({ path: ":memory:" });
-  close = database.close;
-  const instances = createExtensionInstancesDBService(database.db);
-  const sources = createInstalledExtensionSourcesDBService(database.db);
-  const project = await createProjectsDBService(database.db).create({ name: "Explicit choice" });
-  const source = await sources.register({
-    install_name: "optional-tool",
-    extension_id: "example.optional-tool",
-    display_name: "Optional tool",
-    source_kind: "local_path",
-    source_path: join(root, "optional-tool"),
-  });
-  const instance = await instances.create({
-    installed_extension_id: source.id,
-    scope_id: project.id,
-    scope_type: "project",
-    enabled: false,
-  });
-  const enablement = createExtensionEnablement({
-    extensionInstancesService: instances,
-    installedExtensionSourcesService: sources,
-    emitExtensionInstance: () => {},
-    onDefaultAdopted: async () => {},
-    validateResourcePrefixes: async () => {
-      throw new Error("The user enabled another tool with this prefix");
-    },
-  });
-  await enablement.setProjectExtensionEnabled(instance.id, false);
-  expect(await enablement.adoptDefaultSourceForProject(project.id, source.id)).toBeNull();
-  expect((await instances.get(instance.id))?.enabled).toBe(false);
-});
+    });
+    await enablement.setProjectExtensionEnabled(instance.id, false);
+    expect(await enablement.adoptDefaultSourceForProject(project.id, source.id)).toBeNull();
+    expect((await instances.get(instance.id))?.enabled).toBe(false);
+  },
+);

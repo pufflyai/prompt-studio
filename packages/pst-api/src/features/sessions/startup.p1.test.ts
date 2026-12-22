@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +11,9 @@ import {
   startBackendWorker,
 } from "pst-extensions";
 import { createSessionService } from "../../services/session-service";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { openSessionStream } from "../../test-utils/session-stream";
+import { testEndpoint, testWithApp } from "../../test-utils/test-with-app";
 import type { AppBindings } from "../../types";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { checkpointFileService, createTrackedSessionStore } from "./session-store.test-utils";
@@ -21,10 +21,6 @@ import { resolveOrphanedSessions } from "./startup";
 
 const FAKE_ID = testHarnessId("fake");
 const OPENCODE_ID = testHarnessId("opencode");
-
-let app: OpenAPIHono<AppBindings>;
-let close: () => Promise<void>;
-let tempRoot: string;
 
 // Mirrors the canonical fake harness: pushes a user + assistant message then completes shortly after.
 const createFakeProvider = () => {
@@ -74,7 +70,7 @@ const createFakeProvider = () => {
   };
 };
 
-const waitForSessionStatus = async (sessionId: string, expectedStatus: string) => {
+const waitForSessionStatus = async (app: OpenAPIHono<AppBindings>, sessionId: string, expectedStatus: string) => {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const res = await app.request(`/v1/sessions/${sessionId}`);
     const body = await res.json();
@@ -84,151 +80,148 @@ const waitForSessionStatus = async (sessionId: string, expectedStatus: string) =
   throw new Error(`Session ${sessionId} did not reach status ${expectedStatus}`);
 };
 
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-startup-test-"));
-
-  ({ app, close } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("fake", { provider: createFakeProvider() })]),
-  }));
-});
-
-afterAll(async () => {
-  await close();
-  rmSync(tempRoot, { recursive: true, force: true });
+const fakeHarness = () => ({
+  harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("fake", { provider: createFakeProvider() })]),
 });
 
 describe("resolveOrphanedSessions (via createApp startup)", () => {
-  test("stream waits for an active owner without rewriting the stored status", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Startup Sweep Project" })),
-    });
-    const project = await projectRes.json();
+  testEndpoint(
+    "stream waits for an active owner without rewriting the stored status",
+    async ({ app }) => {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Startup Sweep Project" })),
+      });
+      const project = await projectRes.json();
 
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Will become stale",
-        prompt: "hello",
-        agent: FAKE_ID,
-      }),
-    });
-    const session = await createRes.json();
-    await waitForSessionStatus(session.id, "completed");
-
-    // Force back to in_progress (simulates server restart losing the session handle)
-    await app.request(`/v1/sessions/${session.id}/status`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status: "in_progress" }),
-    });
-
-    const streamRes = await openSessionStream(app, session.id);
-    const reader = streamRes.body!.getReader();
-    const decoder = new TextDecoder();
-    let body = "";
-    try {
-      while (!body.includes("event: ready")) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        body += decoder.decode(chunk.value, { stream: true });
-      }
-      // The stream keeps waiting for an owner instead of ending the stale run.
-      const next = await Promise.race([reader.read(), Bun.sleep(1_200).then(() => null)]);
-      expect(next).toBeNull();
-      const stored = await app.request(`/v1/sessions/${session.id}`);
-      expect((await stored.json()).status).toBe("in_progress");
-    } finally {
-      await reader.cancel();
-    }
-  });
-});
-
-describe("resolveOrphanedSessions abort", () => {
-  test("stops resolving sessions when signal is aborted", async () => {
-    // Create a project and multiple stale sessions
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Abort Test Project" })),
-    });
-    const project = await projectRes.json();
-
-    const sessionIds: string[] = [];
-    for (let i = 0; i < 3; i++) {
       const createRes = await app.request("/v1/sessions", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           project_id: project.id,
-          title: `stale-${i}`,
+          title: "Will become stale",
           prompt: "hello",
           agent: FAKE_ID,
         }),
       });
       const session = await createRes.json();
-      await waitForSessionStatus(session.id, "completed");
+      await waitForSessionStatus(app, session.id, "completed");
 
-      // Force back to in_progress
+      // Force back to in_progress (simulates server restart losing the session handle)
       await app.request(`/v1/sessions/${session.id}/status`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ status: "in_progress" }),
       });
-      sessionIds.push(session.id);
-    }
 
-    // Abort immediately
-    const controller = new AbortController();
-    controller.abort();
+      const streamRes = await openSessionStream(app, session.id);
+      const reader = streamRes.body!.getReader();
+      const decoder = new TextDecoder();
+      let body = "";
+      try {
+        while (!body.includes("event: ready")) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          body += decoder.decode(chunk.value, { stream: true });
+        }
+        // The stream keeps waiting for an owner instead of ending the stale run.
+        const next = await Promise.race([reader.read(), Bun.sleep(1_200).then(() => null)]);
+        expect(next).toBeNull();
+        const stored = await app.request(`/v1/sessions/${session.id}`);
+        expect((await stored.json()).status).toBe("in_progress");
+      } finally {
+        await reader.cancel();
+      }
+    },
+    fakeHarness,
+  );
+});
 
-    const deps = {
-      repoService: {},
-      harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("fake")]),
-      eventBus: { emit: () => {} },
-      fileService: checkpointFileService,
-      workspaceSessionService: { getWorkspaceBySessionId: async () => null },
-      sessionQueueEntriesService: {
-        recordSubmissionMessages: async () => {},
-        listDispatchStarted: async () => [],
-        remove: async () => {},
-      },
-      sessionService: {
-        store: { get: () => undefined },
-        listActive: async () => {
-          const results = [];
-          for (const id of sessionIds) {
-            const res = await app.request(`/v1/sessions/${id}`);
-            results.push(await res.json());
-          }
-          return results;
+describe("resolveOrphanedSessions abort", () => {
+  testEndpoint(
+    "stops resolving sessions when signal is aborted",
+    async ({ app }) => {
+      // Create a project and multiple stale sessions
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Abort Test Project" })),
+      });
+      const project = await projectRes.json();
+
+      const sessionIds: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const createRes = await app.request("/v1/sessions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            project_id: project.id,
+            title: `stale-${i}`,
+            prompt: "hello",
+            agent: FAKE_ID,
+          }),
+        });
+        const session = await createRes.json();
+        await waitForSessionStatus(app, session.id, "completed");
+
+        // Force back to in_progress
+        await app.request(`/v1/sessions/${session.id}/status`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ status: "in_progress" }),
+        });
+        sessionIds.push(session.id);
+      }
+
+      // Abort immediately
+      const controller = new AbortController();
+      controller.abort();
+
+      const deps = {
+        repoService: {},
+        harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("fake")]),
+        eventBus: { emit: () => {} },
+        fileService: checkpointFileService,
+        workspaceSessionService: { getWorkspaceBySessionId: async () => null },
+        sessionQueueEntriesService: {
+          recordSubmissionMessages: async () => {},
+          listDispatchStarted: async () => [],
+          remove: async () => {},
         },
-        transitionStatus: async (id: string, status: string) => {
-          const res = await app.request(`/v1/sessions/${id}/status`, {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ status }),
-          });
-          return await res.json();
+        sessionService: {
+          store: { get: () => undefined },
+          listActive: async () => {
+            const results = [];
+            for (const id of sessionIds) {
+              const res = await app.request(`/v1/sessions/${id}`);
+              results.push(await res.json());
+            }
+            return results;
+          },
+          transitionStatus: async (id: string, status: string) => {
+            const res = await app.request(`/v1/sessions/${id}/status`, {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ status }),
+            });
+            return await res.json();
+          },
         },
-      },
-      db: {},
-    } as unknown as Parameters<typeof resolveOrphanedSessions>[0];
+        db: {},
+      } as unknown as Parameters<typeof resolveOrphanedSessions>[0];
 
-    await resolveOrphanedSessions(deps, controller.signal);
+      await resolveOrphanedSessions(deps, controller.signal);
 
-    // All sessions should still be in_progress (none resolved)
-    for (const id of sessionIds) {
-      const res = await app.request(`/v1/sessions/${id}`);
-      const body = await res.json();
-      expect(body.status).toBe("in_progress");
-    }
-  });
+      // All sessions should still be in_progress (none resolved)
+      for (const id of sessionIds) {
+        const res = await app.request(`/v1/sessions/${id}`);
+        const body = await res.json();
+        expect(body.status).toBe("in_progress");
+      }
+    },
+    fakeHarness,
+  );
 });
 
 describe("resolveOrphanedSessions resolution", () => {
@@ -539,8 +532,8 @@ describe("resolveOrphanedSessions reattach failures", () => {
 });
 
 describe("resolveOrphanedSessions waiting sessions", () => {
-  test("sweeps a session left waiting on a question", async () => {
-    const handle = await createTestApp({ harnessRegistry: createTestHarnessRegistry([]) });
+  testWithApp("sweeps a session left waiting on a question", async (open) => {
+    const handle = await open({ harnessRegistry: createTestHarnessRegistry([]) });
     try {
       const project = await handle.deps.projectService.create({ name: "Waiting orphan" });
       const session = await handle.deps.sessionService.create({

@@ -1,7 +1,12 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { extensionIdentityRenames, matchesExtensionInstallName } from "pst-api-contracts/extension-host";
+import {
+  type ExtensionApiMode,
+  extensionIdentityRenames,
+  legacyExtensionApi,
+  matchesExtensionInstallName,
+} from "pst-api-contracts/extension-host";
 import { readPackageManifestMetadata } from "pst-extensions";
 import { starterExtensionIds, workspaceStarters } from "pst-extensions/distribution";
 import { isPackagedRuntime } from "pst-paths";
@@ -17,15 +22,20 @@ import { installedIdentityPath } from "./installed-identity-path";
 
 const entryRef = (entry: DefaultExtensionEntry) => (typeof entry === "string" ? undefined : entry.ref);
 
-export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string): InstallExtensionSourceInput => {
+export const toInstallInput = (
+  entry: DefaultExtensionEntry,
+  releaseRef?: string,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+): InstallExtensionSourceInput => {
   const source = sourceFor(entry);
   const local = isLocalExtensionSource(source);
   const ref = entryRef(entry);
   if (typeof entry === "string") {
-    return { source: entry, ref, hostReleaseRef: releaseRef };
+    return { source: entry, ref, hostReleaseRef: releaseRef, extensionApiMode };
   }
   return {
     source: entry.source,
+    extensionApiMode,
     installName: entry.installName,
     ref,
     hostReleaseRef: local ? undefined : releaseRef,
@@ -112,6 +122,7 @@ const prepareDefaultCheckouts = async (
   entries: DefaultExtensionEntry[],
   input: {
     prepareSharedCheckout?: typeof createSharedNamedSourceCheckout;
+    extensionApiMode?: ExtensionApiMode;
     releaseRef?: string;
     signal?: AbortSignal;
   },
@@ -134,6 +145,7 @@ const prepareDefaultCheckouts = async (
         prepareShared(names, {
           ...(ref ? { ref } : {}),
           hostReleaseRef: input.releaseRef,
+          extensionApiMode: input.extensionApiMode,
           initial: true,
           ...(input.signal ? { signal: input.signal } : {}),
         }),
@@ -159,6 +171,7 @@ export const withResolvedDefaultEntries = async <T>(
     forceSourceDefaults?: boolean;
     onEntryFailure?: (failure: { entry: DefaultExtensionEntry; error: unknown; source: string }) => void;
     prepareSharedCheckout?: typeof createSharedNamedSourceCheckout;
+    extensionApiMode?: ExtensionApiMode;
     releaseRef?: string;
     signal?: AbortSignal;
     sourceMode?: boolean;

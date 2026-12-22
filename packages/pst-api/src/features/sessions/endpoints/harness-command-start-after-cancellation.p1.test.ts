@@ -1,18 +1,18 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("a new control cannot start after cancellation claims its owner", async () => {
+testWithApp("a new control cannot start after cancellation claims its owner", async (openApp) => {
   const turnDone = Promise.withResolvers<import("pst-api-contracts").HarnessExit>();
   const stopping = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   let invoked = 0;
-  const app = await createTestApp({
+  const app = await openApp({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("stopping-control", {
         provider: {

@@ -1,15 +1,15 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("idle native controls preserve their replies and read the existing conversation", async () => {
+testWithApp("idle native controls preserve their replies and read the existing conversation", async (openApp) => {
   const sizes: number[] = [];
-  const app = await createTestApp({
+  const app = await openApp({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("idle-control", {
         provider: {
@@ -65,14 +65,14 @@ test("idle native controls preserve their replies and read the existing conversa
   }
 });
 
-test("started commands receive real approval and question answers", async () => {
+testWithApp("started commands receive real approval and question answers", async (openApp) => {
   const asking = Promise.withResolvers<void>();
   const approving = Promise.withResolvers<void>();
   const complete = Promise.withResolvers<void>();
   const received: Array<import("pst-api-contracts").ApprovalResponse | import("pst-api-contracts").QuestionResponse> =
     [];
   let resumes = 0;
-  const app = await createTestApp({
+  const app = await openApp({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("channels", {
         provider: {

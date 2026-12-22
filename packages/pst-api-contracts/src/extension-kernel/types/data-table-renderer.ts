@@ -6,6 +6,7 @@ import type { RendererCallback } from "./context";
 import type { JsonValue, Struct } from "./json";
 import type { RendererContributionBase } from "./renderer-base";
 import type { RendererContext, ResourceRef } from "./resources";
+import type { SavedViewStorageDeclaration } from "./saved-views";
 import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export type DataTableRendererResourceRef = ResourceRef;
@@ -159,6 +160,8 @@ export interface DataTableRendererSelectionAction<TParams extends Struct = Struc
 export type DataTableRendererRowActivationHandler = RendererCallback<{ row: DataTableRendererRow }, void>;
 
 export interface DataTableRendererContribution extends RendererContributionBase {
+  /** Persist saved views as this extension's records. */
+  views?: SavedViewStorageDeclaration;
   /** Opt in to bounded provider-owned filtering, sorting, search and paging. */
   queryMode?: "paged" | "static";
   /** Required for static providers: an explicit maximum, at most 500 rows. */

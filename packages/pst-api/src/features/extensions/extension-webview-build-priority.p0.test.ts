@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createPreparationScope,
   readAcceptedRevision,
@@ -132,9 +133,9 @@ test("native-only source adoption records an empty completed frontend set", asyn
   });
   try {
     await loadExtensionSource(sourcePath, { accepted: true });
-    expect((await readAcceptedRevision(sourcePath))?.webviews).toBeUndefined();
+    expect((await readAcceptedRevision(sourcePath, legacyExtensionApi))?.webviews).toBeUndefined();
     await manager.adopt(sourcePath);
-    expect((await readAcceptedRevision(sourcePath))?.webviews).toEqual({});
+    expect((await readAcceptedRevision(sourcePath, legacyExtensionApi))?.webviews).toEqual({});
     manager.dispose();
     // A fresh manager must use the durable completion without loading source again.
     const fresh = createExtensionWebviewBuildManager({
@@ -208,8 +209,8 @@ test("a native-only adopted graph needs no mutable runtime inspection for fronte
       "refreshed",
     );
     expect(errors).toEqual([]);
-    expect((await readAcceptedRevision(sourcePath))?.id).toBe(loaded.preparedRevision!.id);
-    expect((await readAcceptedRevision(sourcePath))?.webviews).toEqual({});
+    expect((await readAcceptedRevision(sourcePath, legacyExtensionApi))?.id).toBe(loaded.preparedRevision!.id);
+    expect((await readAcceptedRevision(sourcePath, legacyExtensionApi))?.webviews).toEqual({});
   } finally {
     release.resolve();
     await Promise.allSettled([blocked, refresh]);

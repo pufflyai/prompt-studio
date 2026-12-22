@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import { readAcceptedRevision, retainExtensionPreparation, stopUnownedExtensionPreparation } from "pst-extensions";
+import { PreparationStoppedError } from "pst-extensions/preparation-client";
 import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
@@ -14,7 +16,7 @@ import { runExtensionPreparation } from "./extension-preparation";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
 import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "./extension-runtime";
 import { type CreateExtensionSourceWatcherInput, createExtensionSourceWatcher } from "./extension-source-watcher";
-import { createExtensionWatchProcess } from "./extension-watch-process";
+import { createExtensionWatchProcess, ExtensionWatchStopped } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { createHoistedDependencyWatcher } from "./hoisted-dependency-watcher";
 import { EXTENSION_INSTALLING_MARKER, resolvePstHome } from "./install-extension-source";
@@ -32,7 +34,8 @@ export const selectExistingSources = <T extends { source_path: string }>(
   exists: (path: string) => boolean = existsSync,
 ) => rows.filter((row) => exists(row.source_path) && !exists(join(row.source_path, EXTENSION_INSTALLING_MARKER)));
 
-export const createInstalledExtensionRuntime = (input: {
+interface InstalledExtensionRuntimeInput {
+  extensionApiMode?: ExtensionApiMode;
   whenQuiet?: (run: () => void) => () => void;
   createRootWatcher?: typeof createExtensionRootWatcher;
   createSourceWatcher?: typeof createExtensionSourceWatcher;
@@ -46,33 +49,51 @@ export const createInstalledExtensionRuntime = (input: {
   provisionWorkspacesUsingSource: (sourcePath: string) => Promise<void>;
   workspaceService: ReturnType<typeof createWorkspaceService>;
   webviewBuilds: boolean;
-}) => {
+}
+
+const createInstalledPreparationOwner = () => {
   const releasePreparation = retainExtensionPreparation();
   const watchProcess = process.platform === "darwin" ? createExtensionWatchProcess() : undefined;
+  let stopping = false;
+  const reportFailure = (event: string, message: string) => (err: unknown) => {
+    if (stopping && (err instanceof PreparationStoppedError || err instanceof ExtensionWatchStopped)) return;
+    apiLogger.error({ err, event }, message);
+  };
+  const reportError = reportFailure("extensions.webview_build.error", "Extension webview build manager failed");
   const stopPreparation = async () => {
+    stopping = true;
     await Promise.all([releasePreparation(), watchProcess?.stop()]);
   };
-  const userHome = resolvePstHome({ env: process.env });
-  const userExtensionsRoot = join(userHome, "extensions");
-  const createRootWatcher = input.createRootWatcher ?? createExtensionRootWatcher;
-  const createSourceWatcher = input.createSourceWatcher ?? createExtensionSourceWatcher;
-  const createWebviewBuildManager = input.createWebviewBuildManager ?? createExtensionWebviewBuildManager;
-  const reportError = (err: unknown) =>
-    apiLogger.error({ err, event: "extensions.webview_build.error" }, "Extension webview build manager failed");
-  // Forward reference to refresh(): a repo root sync that marks sources missing must reconcile the
-  // source watcher and webview builds, which are only wired together once all processes exist below.
-  let triggerRuntimeRefresh: () => Promise<void> = async () => {};
-  const userExtensionRootRegistration = {
+  return { watchProcess, stopPreparation, reportError, reportFailure, stopping: () => stopping };
+};
+
+const userRoot = (input: InstalledExtensionRuntimeInput, userHome: string, userExtensionsRoot: string) => {
+  const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
+  return {
     path: userExtensionsRoot,
     ownerRoot: userHome,
     sync: () =>
       syncInstalledExtensionsForProjects({
+        extensionApiMode,
         extensionService: input.extensionService,
         extensionsRoot: userExtensionsRoot,
         projectService: input.projectService,
       }),
   };
-
+};
+export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntimeInput) => {
+  const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
+  const { watchProcess, stopPreparation, reportError, reportFailure, stopping } = createInstalledPreparationOwner();
+  let disposing = false;
+  const userHome = resolvePstHome({ env: process.env });
+  const userExtensionsRoot = join(userHome, "extensions");
+  const createRootWatcher = input.createRootWatcher ?? createExtensionRootWatcher;
+  const createSourceWatcher = input.createSourceWatcher ?? createExtensionSourceWatcher;
+  const createWebviewBuildManager = input.createWebviewBuildManager ?? createExtensionWebviewBuildManager;
+  // Forward reference to refresh(): a repo root sync that marks sources missing must reconcile the
+  // source watcher and webview builds, which are only wired together once all processes exist below.
+  let triggerRuntimeRefresh: () => Promise<void> = async () => {};
+  const userExtensionRootRegistration = userRoot(input, userHome, userExtensionsRoot);
   const listRepoExtensionRootRegistrations = async () => {
     const roots = await listRepoExtensionRoots({
       projectService: input.projectService,
@@ -89,6 +110,7 @@ export const createInstalledExtensionRuntime = (input: {
           const workspace = await input.workspaceService.getDefault(project.projectId);
           if (readyRepoExtensionFolder(workspace) !== project.repoPath) continue;
           const result = await syncRepoExtensionsForProject({
+            extensionApiMode,
             extensionService: input.extensionService,
             installedExtensionSourcesService: input.installedExtensionSourcesService,
             projectId: project.projectId,
@@ -106,8 +128,7 @@ export const createInstalledExtensionRuntime = (input: {
   const rootWatcher = createRootWatcher(
     {
       listExtensionRoots: async () => [userExtensionRootRegistration, ...(await listRepoExtensionRootRegistrations())],
-      onError: (err) =>
-        apiLogger.error({ err, event: "extensions.root_watcher.error" }, "Extension root watcher failed"),
+      onError: reportFailure("extensions.root_watcher.error", "Extension root watcher failed"),
     },
     watchProcess,
   );
@@ -120,14 +141,17 @@ export const createInstalledExtensionRuntime = (input: {
     await Promise.all(
       rows.map(async (row) => {
         if (provisionedSourceHashes.has(row.source_path)) return;
-        const baseline = (await readAcceptedRevision(row.source_path))?.sourceHash ?? row.source_hash;
+        const baseline = (await readAcceptedRevision(row.source_path, extensionApiMode))?.sourceHash ?? row.source_hash;
         if (baseline && !provisionedSourceHashes.has(row.source_path))
           provisionedSourceHashes.set(row.source_path, baseline);
       }),
     );
     return rows;
   };
-  const webviewSourceInspection = createEnabledWebviewSourceInspection(input.extensionService.hasEnabledProjectSource);
+  const webviewSourceInspection = createEnabledWebviewSourceInspection(
+    input.extensionService.hasEnabledProjectSource,
+    extensionApiMode,
+  );
   const webviewBuildManager: {
     dispose: () => void;
     refresh: (sourcePath?: string, reason?: "attachment") => Promise<void>;
@@ -136,6 +160,7 @@ export const createInstalledExtensionRuntime = (input: {
     reconcile: () => Promise<void>;
   } = input.webviewBuilds
     ? createWebviewBuildManager({
+        extensionApiMode,
         listInstalledSources: listExistingInstalledSources,
         inspectSource: webviewSourceInspection.inspect,
         getInstalledSource: async (installedExtensionId) => {
@@ -187,7 +212,8 @@ export const createInstalledExtensionRuntime = (input: {
     void webviewBuildManager.reconcile().catch(reportError);
   };
   const candidateInspection = createRuntimeCandidateInspection({
-    acceptedId: async (path) => (await readAcceptedRevision(path))?.id,
+    extensionApiMode,
+    acceptedId: async (path) => (await readAcceptedRevision(path, extensionApiMode))?.id,
     isEligible: input.extensionService.hasEnabledProjectSource,
     onError: reportError,
   });
@@ -224,17 +250,23 @@ export const createInstalledExtensionRuntime = (input: {
   const sourceWatcher = createSourceWatcher(
     {
       listInstalledSources: health.listInstalledSources,
+      extensionApiMode,
       onSourceChanged: (sourcePath) => refreshFrontend(sourcePath),
       onSourceAttached: (sourcePath) => refreshFrontend(sourcePath, "attachment"),
       afterSourceChanged: health.afterSourceChanged,
-      onError: (err) => apiLogger.error({ err, event: "extensions.source_watcher.error" }, "Extension watcher failed"),
+      onError: reportFailure("extensions.source_watcher.error", "Extension watcher failed"),
     },
     watchProcess,
   );
 
   const refreshWatchers = async () => {
-    await (await rootWatcher).refresh();
-    await (await sourceWatcher).refresh();
+    try {
+      await (await rootWatcher).refresh();
+      await (await sourceWatcher).refresh();
+    } catch (error) {
+      // Shutdown cancels native registration, including refreshes started by the last workspace event.
+      if (!(error instanceof ExtensionWatchStopped)) throw error;
+    }
   };
 
   const refresh = async (sourcePath?: string, validatedSource?: LoadedExtensionSnapshot) => {
@@ -266,13 +298,12 @@ export const createInstalledExtensionRuntime = (input: {
     reconcileWebviewsInBackground();
     void runExtensionPreparation("runtime.maintain", {}, { priority: "background" }).catch(reportError);
   };
-  let disposing = false;
   let cancelMaintenance: (() => void) | undefined;
   // Each constructor registers its initial snapshot. Changes during registration
   // enqueue their own refresh. The first offline request can use accepted code
   // as soon as the watchers are attached.
   const ready = Promise.all([rootWatcher, sourceWatcher]).then(() => {
-    if (disposing) return;
+    if (disposing || stopping()) return;
     if (input.whenQuiet) cancelMaintenance = input.whenQuiet(maintain);
     else maintain();
   });
@@ -314,7 +345,7 @@ const checkHealth = async (input: Parameters<typeof createInstalledExtensionRunt
   // The candidate may have already sampled health while waiting to publish.
   const loading = projects.flatMap((id) => input.projectRuntimeCatalog.loadingHealth(id, sourcePath));
   if (!loading.length && !affected.length) return;
-  const issue = await installedSourceIssue(sourcePath);
+  const issue = await installedSourceIssue(sourcePath, input.extensionApiMode);
   if (
     loading.every((sample) => sample.message === issue?.message) &&
     affected.every(

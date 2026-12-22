@@ -2,6 +2,77 @@
 
 Save related records together and read the sync state of each save.
 
+## SQLite pilot for extension API 0.7 (unreleased)
+
+The pilot uses [Records](../../../packages/pst-api-contracts/src/extension-kernel/types/storage-items.ts).
+Declare `storage.kinds`, then use `ctx.storage.records.get(id)`, `query({ kind, limit })`
+and `commit({ operationId, edits })`. Each edit supplies its own `kind` and `id`.
+For a conditional edit, pass the read's `at` as `observed` with `conditional: true`.
+Check for a refused outcome before publishing a change.
+
+For a window, declare an index with the equality fields followed by the single
+sort field. The host breaks ties by record ID. A query ordered by `status` alone
+cannot use an index on `status, rank` because `rank` separates equal statuses
+from that tie-breaker. Filter by `status` and order by `rank`, or declare an
+index for `status` alone. Load collaborative text through the selected rows.
+Filtering or ordering on text or its parent object requires an exact record ID.
+
+`records.count({ kind, groupBy })` returns up to 1,000 distinct keys. A larger
+result fails in full. Narrow the filter or use a paged query for individual IDs.
+Outstanding reads, writes and subscriptions share capacity across invocations of
+one extension in a project. If a call returns `records_busy`, let outstanding
+work finish and close unused subscriptions and read models before retrying.
+
+For a numbered resource, [allocate the number and record together](0002-resources.md#resource-identities).
+To attach resource links, declare a `refs` field on the storage kind, for example
+`{ refs: "links" }`. Create the items before calling `ctx.resources.addAnchors`.
+When linking a session or workspace to an item, the item holds the reference.
+
+When a local action depends on other records, pass `localGuards` on the commit.
+Each entry supplies the record's `id` and the `at` token from its read. Use `at: null`
+to require absence. Any change to a guarded record can refuse the whole operation.
+Unrelated writes leave the guard valid. Session submission accepts the same read
+token in `precondition.revision`. Read again after restart or observation expiry.
+These checks run on the admitting device. Concurrent remote changes still follow
+the ordinary sync rules.
+
+The offline upgrade preserves complete project addresses. Import these helpers
+from `@pstdio/sdk/data` when looking up existing records by key.
+
+| Previous address | ID for the Records API |
+| --- | --- |
+| Project key or `records.id(key)` | `projectRecordId(ctx.projectId, key)` |
+| Collection item | `projectCollectionItemId(ctx.projectId, collection, itemId)` |
+| Item moved to a project key | `projectRecordId(ctx.projectId, keyPrefix + itemId)` |
+
+By default each collection becomes a kind with the same name. To import a
+collection such as `examples:notes` whose name includes a colon, declare
+`notes: { upgrade: { collection: "examples:notes" } }` in `storage.kinds`.
+Query the `notes` kind and keep using the original collection name when
+building item IDs. Each source collection can have only one target kind.
+
+An unmoved collection keeps the item under `record.value.value` alongside its
+`sortOrder`. A project key with an object payload exposes it as `record.value`.
+For a scalar or array, read `record.value.value`. Previous shared maps arrive as
+ordinary fields under `record.value.$legacyMap`. If a record held both a map and
+an ordinary value, use the saved migration version to decide which fields to keep.
+The importer stops on a conflicting `$legacyMap` field.
+
+The SQLite pilot stores verified collaborative text and attachment bytes in files.
+SQLite keeps references and structured metadata. The 256 KiB per record and
+4 MiB per commit budgets apply to structured data. A string without matching
+collaborative text state counts toward those budgets. See the [pilot setup](../../../packages/pst-db/README.md)
+and [Records tests](../extensions/0005-webview-and-storage-api.md#records-tests-07-unreleased).
+
+For editable UTF-8 attachments, declare `document: { text: ["/text"] }` in
+`storage.kinds`. A text source with `kind: "blob"` must return the entire
+file content, its file ID and a stable identity for that attachment. Keep
+the identity across renames. The host checks ownership and compares the
+file and collaborative text with the last saved copy. If both changed
+independently, it preserves both copies and reports a conflict.
+
+The remaining sections describe the earlier API through 0.6.
+
 ## Availability
 
 `ctx.storage.records`, `ctx.storage.assets`, `ctx.storage.migrate`, and `ctx.storage.readLegacy` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them. In 0.43.1, `get`, `set`, `delete`, and `collection` are the supported storage methods and are not deprecated.
@@ -629,4 +700,4 @@ existing publication write permissions.
 
 The unreleased `ctx.storage.private` text store keeps extension-owned private data outside synced project records and recovery. Conversion seals writes and requires verified owner settlement even when the extension is absent. Read the [private storage and conversion contract](../extensions/0031-private-project-data.md) before adoption. Method presence does not qualify an older host, a production install, or Agents `USER.md`.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-21*

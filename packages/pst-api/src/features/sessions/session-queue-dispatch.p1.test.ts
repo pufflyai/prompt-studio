@@ -1,81 +1,84 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { tmpdir } from "node:os";
 import type { HarnessStartInput } from "pst-api-contracts";
 
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { dispatchQueuedEntry } from "./session-queue-dispatch";
 
-test.each(["start", "follow_up", "resume"])("keeps a queued %s for retry when startup is not ready", async (kind) => {
-  const starts: (string | undefined)[] = [];
-  const history: (string | undefined)[] = [];
-  const launch = (_ctx: unknown, input: HarnessStartInput) => {
-    starts.push(input.cwd);
-    return { agentSessionId: "accepted", done: new Promise<never>(() => {}), stop: () => {} };
-  };
-  const registry = createTestHarnessRegistry([
-    createTestHarnessRecord("retry", {
-      provider: {
-        start: launch,
-        resume: launch,
-        getMessages: (_ctx, input) => {
-          history.push(input.cwd);
-          return [];
-        },
-      },
-    }),
-  ]);
-  const app = await createTestApp({ harnessRegistry: registry });
-  try {
-    const project = await app.deps.projectService.create({ name: "Retry queued work" });
-    const workspace = await app.deps.workspaceService.createStandalone({
-      project_id: project.id,
-      provider_state: "provisioning",
-    });
-    const session = await app.deps.sessionService.createQueuedWithEntry(
-      {
-        project_id: project.id,
-        title: "Pending work",
-        agent: testHarnessId("retry"),
-        prompt: "keep this prompt",
-        request_kind: kind === "start" ? "start" : "follow_up",
-      },
-      { emitStartedHook: false },
-    );
-    if (kind === "resume") await app.deps.sessionService.update(session.id, { agent_session_id: "previous" });
-    await app.deps.workspaceSessionService.link(workspace.id, session.id);
-    const dispatch = async () => {
-      const [entry] = await app.deps.sessionQueueEntriesService.listPendingBySession(session.id);
-      await dispatchQueuedEntry(app.deps, (await app.deps.sessionService.get(session.id))!, entry!);
+for (const kind of ["start", "follow_up", "resume"]) {
+  testWithApp(`keeps a queued ${kind} for retry when startup is not ready`, async (open) => {
+    const starts: (string | undefined)[] = [];
+    const history: (string | undefined)[] = [];
+    const launch = (_ctx: unknown, input: HarnessStartInput) => {
+      starts.push(input.cwd);
+      return { agentSessionId: "accepted", done: new Promise<never>(() => {}), stop: () => {} };
     };
-    await dispatch();
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      if ((await app.deps.sessionService.get(session.id))?.status === "queued") break;
-      await Bun.sleep(10);
+    const registry = createTestHarnessRegistry([
+      createTestHarnessRecord("retry", {
+        provider: {
+          start: launch,
+          resume: launch,
+          getMessages: (_ctx, input) => {
+            history.push(input.cwd);
+            return [];
+          },
+        },
+      }),
+    ]);
+    const app = await open({ harnessRegistry: registry });
+    try {
+      const project = await app.deps.projectService.create({ name: "Retry queued work" });
+      const workspace = await app.deps.workspaceService.createStandalone({
+        project_id: project.id,
+        provider_state: "provisioning",
+      });
+      const session = await app.deps.sessionService.createQueuedWithEntry(
+        {
+          project_id: project.id,
+          title: "Pending work",
+          agent: testHarnessId("retry"),
+          prompt: "keep this prompt",
+          request_kind: kind === "start" ? "start" : "follow_up",
+        },
+        { emitStartedHook: false },
+      );
+      if (kind === "resume") await app.deps.sessionService.update(session.id, { agent_session_id: "previous" });
+      await app.deps.workspaceSessionService.link(workspace.id, session.id);
+      const dispatch = async () => {
+        const [entry] = await app.deps.sessionQueueEntriesService.listPendingBySession(session.id);
+        await dispatchQueuedEntry(app.deps, (await app.deps.sessionService.get(session.id))!, entry!);
+      };
+      await dispatch();
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        if ((await app.deps.sessionService.get(session.id))?.status === "queued") break;
+        await Bun.sleep(10);
+      }
+      expect(starts).toHaveLength(0);
+      expect(await app.deps.sessionService.get(session.id)).toMatchObject({ status: "queued" });
+      expect(await app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
+      await app.deps.workspaceService.updateProviderProjection(workspace.id, {
+        provider_state: "ready",
+        execution_kind: "local",
+        root_path: tmpdir(),
+        provider_capabilities_json: workspace.provider_capabilities_json,
+      });
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        if (starts.length === 1 && (await app.deps.sessionQueueEntriesService.listDispatchStarted()).length === 0)
+          break;
+        await Bun.sleep(10);
+      }
+      expect({ starts, history }).toEqual({ starts: [tmpdir()], history: kind === "resume" ? [tmpdir()] : [] });
+      expect(await app.deps.sessionQueueEntriesService.listDispatchStarted()).toEqual([]);
+    } finally {
+      await app.close();
     }
-    expect(starts).toHaveLength(0);
-    expect(await app.deps.sessionService.get(session.id)).toMatchObject({ status: "queued" });
-    expect(await app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
-    await app.deps.workspaceService.updateProviderProjection(workspace.id, {
-      provider_state: "ready",
-      execution_kind: "local",
-      root_path: tmpdir(),
-      provider_capabilities_json: workspace.provider_capabilities_json,
-    });
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      if (starts.length === 1 && (await app.deps.sessionQueueEntriesService.listDispatchStarted()).length === 0) break;
-      await Bun.sleep(10);
-    }
-    expect({ starts, history }).toEqual({ starts: [tmpdir()], history: kind === "resume" ? [tmpdir()] : [] });
-    expect(await app.deps.sessionQueueEntriesService.listDispatchStarted()).toEqual([]);
-  } finally {
-    await app.close();
-  }
-});
+  });
+}
 
-test("dispatch reads edits made after discovery and keeps the queued settings", async () => {
+testWithApp("dispatch reads edits made after discovery and keeps the queued settings", async (open) => {
   const started = Promise.withResolvers<HarnessStartInput>();
-  const app = await createTestApp({
+  const app = await open({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("saved-settings", {
         provider: {
@@ -132,10 +135,10 @@ test("dispatch reads edits made after discovery and keeps the queued settings", 
   }
 });
 
-test("dispatches reordered follow-ups in their saved queue order", async () => {
+testWithApp("dispatches reordered follow-ups in their saved queue order", async (open) => {
   const dispatched: string[] = [];
   const bothDispatched = Promise.withResolvers<void>();
-  const app = await createTestApp({
+  const app = await open({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("queue-order", {
         provider: {

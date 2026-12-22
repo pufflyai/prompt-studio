@@ -1,11 +1,9 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, mock, test } from "bun:test";
 import type { HarnessExit, HarnessSession, HarnessStartInput } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -20,45 +18,38 @@ const pendingSession = (): HarnessSession => ({
   stop: () => {},
 });
 
-const startSession = mock((_ctx: unknown, _input: HarnessStartInput) => pendingSession());
+describeProjectApp("POST /v1/sessions queueing", (setup) => {
+  const startSession = mock((_ctx: unknown, _input: HarnessStartInput) => pendingSession());
 
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let tempRoot: string;
+  let handle: EndpointApp;
 
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-create-session-queue-test-"));
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([
-      createTestHarnessRecord("fake", {
-        provider: {
-          params: {
-            mode: {
-              type: "select",
-              defaultValue: "agent",
-              options: [
-                { label: "Agent", value: "agent" },
-                { label: "Plan", value: "plan" },
-              ],
+  setup(
+    (host) => {
+      handle = host;
+    },
+    () => ({
+      harnessRegistry: createTestHarnessRegistry([
+        createTestHarnessRecord("fake", {
+          provider: {
+            params: {
+              mode: {
+                type: "select",
+                defaultValue: "agent",
+                options: [
+                  { label: "Agent", value: "agent" },
+                  { label: "Plan", value: "plan" },
+                ],
+              },
+              dryRun: { type: "boolean", defaultValue: false },
             },
-            dryRun: { type: "boolean", defaultValue: false },
+            start: startSession,
+            resume: () => pendingSession(),
+            getMessages: () => [],
           },
-          start: startSession,
-          resume: () => pendingSession(),
-          getMessages: () => [],
-        },
-      }),
-    ]),
-  });
-});
-
-afterAll(async () => {
-  await handle.close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("POST /v1/sessions queueing", () => {
+        }),
+      ]),
+    }),
+  );
   test("queues a second session when global concurrency is full", async () => {
     const started = Promise.withResolvers<void>();
     startSession.mockImplementationOnce(() => {

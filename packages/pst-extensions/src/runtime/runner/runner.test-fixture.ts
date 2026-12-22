@@ -1,9 +1,14 @@
-import { createMemoryActivity, createMemoryResources, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryActivity } from "@pstdio/sdk/testing";
+import {
+  type HostExtensionDefinition,
+  type LegacyExtensionDefinition,
+  legacyExtensionApi,
+} from "pst-api-contracts/extension-host";
+import { createMemoryResources, createMemoryStorage } from "pstdio-legacy-import/testing";
 import type { ExtensionRuntime } from "../../types/runtime";
-import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "../normalize";
 import { failedProcessHandle } from "../process-owner";
-import { type CommandRunnerEnvironment, createCommandRunner } from "./runner";
+import { type CommandRunner, type CommandRunnerEnvironment, createCommandRunner } from "./runner";
 
 // Declares the log the process-mode surface coverage opens, so its factory resolves like a real one.
 export const makeStorage = () => ({ api: createMemoryStorage({ logs: ["entries"] }) });
@@ -154,7 +159,7 @@ export const stubEnvironment = (
       removeWorktree: async () => ({ removed: true }),
       delete: async () => {},
     },
-    activity: createMemoryActivity(),
+    activity: { ...createMemoryActivity(), record: async () => ({ id: crypto.randomUUID() }) },
     notify: {
       setStatus: async () => null,
       setStatusByKey: async () => [],
@@ -199,9 +204,12 @@ export const stubEnvironment = (
   return environment;
 };
 
-export const buildRuntime = (definition: LoadedExtensionSource["definition"]): ExtensionRuntime =>
-  normalizeExtensionSources([
+export function buildRuntime(definition: LegacyExtensionDefinition): ExtensionRuntime;
+export function buildRuntime(definition: HostExtensionDefinition): ExtensionRuntime;
+export function buildRuntime(definition: HostExtensionDefinition) {
+  return normalizeExtensionSources([
     {
+      extensionApiMode: legacyExtensionApi,
       packagePath: "/tmp/lab",
       sourcePath: "/tmp/lab/extension.ts",
       sourceKind: "local_path",
@@ -216,15 +224,16 @@ export const buildRuntime = (definition: LoadedExtensionSource["definition"]): E
       definition,
     },
   ]);
+}
 
-export const makeRunner = (
-  definition: LoadedExtensionSource["definition"],
-  opts: {
-    maxDepth?: number;
-    onDidDispatchEvent?: (eventId: string) => void;
-    onCommandFailure?: (extensionId: string, commandId: string, err: unknown) => void;
-  } = {},
-) => {
+type RunnerFixtureOptions = {
+  onCommandFailure?: (extensionId: string, commandId: string, err: unknown) => void;
+  maxDepth?: number;
+  onDidDispatchEvent?: (eventId: string) => void;
+};
+export function makeRunner(definition: LegacyExtensionDefinition, opts?: RunnerFixtureOptions): CommandRunner;
+export function makeRunner(definition: HostExtensionDefinition, opts?: RunnerFixtureOptions): CommandRunner;
+export function makeRunner(definition: HostExtensionDefinition, opts: RunnerFixtureOptions = {}) {
   const runtime = buildRuntime(definition);
   const { api: storage } = makeStorage();
   return createCommandRunner(runtime, {
@@ -233,4 +242,4 @@ export const makeRunner = (
     onDidDispatchEvent: opts.onDidDispatchEvent,
     onCommandFailure: opts.onCommandFailure,
   });
-};
+}

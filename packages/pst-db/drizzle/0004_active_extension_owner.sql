@@ -1,0 +1,1 @@
+CREATE INDEX `installed_ext_identity_idx` ON `extensions` (`extension_id`,`id`);

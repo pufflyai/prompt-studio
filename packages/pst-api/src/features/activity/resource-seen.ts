@@ -1,37 +1,32 @@
-import { createHash } from "node:crypto";
 import type { ChangeHead } from "pst-api-contracts";
-import { resourceKey } from "pst-api-contracts/extension-kernel";
+import {
+  highestSeen as highest,
+  seenRecordId as recordId,
+  seenPrincipal as seenOwnerId,
+} from "../../services/core-records/seen";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { legacyStorage } from "../legacy-storage";
 
-export const seenOwnerId = (login?: { managerOrigin: string; accountId: string } | null) =>
-  JSON.stringify(["pstdio", "resource-seen", login?.managerOrigin ?? null, login?.accountId ?? null]);
-
-const recordId = (head: ChangeHead, provider: string) =>
-  createHash("sha256")
-    .update(JSON.stringify([resourceKey(head.resource), provider, head.stamp.lineage]))
-    .digest("hex");
-
-const highest = (value: unknown) => {
-  let result: bigint | undefined;
-  for (const revision of Object.values(value ?? {})) {
-    if (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,39})$/.test(revision)) continue;
-    const n = BigInt(revision);
-    if (result === undefined || n > result) result = n;
-  }
-  return result;
-};
+export { seenPrincipal as seenOwnerId } from "../../services/core-records/seen";
 
 export const openSeenStore = async (deps: ExtensionsRouteDeps, projectId: string) => {
   return seenStoreFor(deps, projectId, seenOwnerId((await deps.accountService.status()).login));
 };
 
 export const seenStoreFor = async (
-  deps: Pick<ExtensionsRouteDeps, "extensionStorageService" | "environmentService">,
+  deps: Pick<
+    ExtensionsRouteDeps,
+    "extensionStorageService" | "environmentService" | "extensionApiMode" | "resourceSeenRecords"
+  >,
   projectId: string,
   principal: string,
 ) => {
+  if (deps.extensionApiMode.storage === "records") {
+    if (!deps.resourceSeenRecords) throw new Error("Records seen baselines are unavailable in this host");
+    return deps.resourceSeenRecords.open({ projectId, principal });
+  }
   const owner = { workbenchId: projectId, extensionId: principal };
-  const { records } = await deps.extensionStorageService.open({ owner });
+  const { records } = await legacyStorage(deps).open({ owner });
   return {
     principal,
     async query(heads: (ChangeHead & { provider: string })[]) {

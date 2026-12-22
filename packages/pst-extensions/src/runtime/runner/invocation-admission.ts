@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { CommandOutcome } from "@pstdio/sdk/extensions";
 import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import type { RuntimeCommandRecord } from "../../types/runtime";
-import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
+import type { HostCommandRunnerEnvironment, InternalExecuteInput } from "./types";
 
 /**
  * Commands of one extension share this allowance across every project, so opening more projects
@@ -88,7 +88,7 @@ export const runAuthorizedInvocation = <T>(
 export const ownerConfirmationRejection = (
   record: RuntimeCommandRecord,
   input: InternalExecuteInput,
-  env: CommandRunnerEnvironment,
+  env: HostCommandRunnerEnvironment,
 ): CommandOutcome | undefined => {
   if (!record.requiresOwnerConfirmation || (input.depth === 0 && env.invocationAuthority?.subject?.kind === "human"))
     return;

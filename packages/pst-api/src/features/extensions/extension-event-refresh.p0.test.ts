@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { defineHook } from "@pstdio/sdk/extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { EventContext } from "pst-api-contracts/extension-kernel";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { normalizeExtensionSources } from "pst-extensions";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { EventBus } from "../sync/event-bus";
@@ -21,6 +21,7 @@ test.each([true, false])("publishes nested refresh events while initial broadcas
   const dispatch = fireExtensionEvent(
     {
       eventBus,
+      extensionApiMode: legacyExtensionApi,
       extensionProcessOwners: createTestExtensionProcessOwners(() => enabledSources),
       workspaceService: { getDefault: async () => null },
       extensionRuntimeCatalog: {
@@ -85,7 +86,7 @@ test("broadcast false suppresses historical notices as well as canonical notices
         name: "notes",
         version: "1.0.0",
         main: "extension.ts",
-        enginesPstdio: `^${EXTENSION_API_VERSION}`,
+        enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
       },
       definition: {
         hooks: [
@@ -109,6 +110,7 @@ test("broadcast false suppresses historical notices as well as canonical notices
   await fireExtensionEvent(
     {
       eventBus,
+      extensionApiMode: legacyExtensionApi,
       extensionProcessOwners: createTestExtensionProcessOwners(() => enabledSources),
       workspaceService: { getDefault: async () => null },
       extensionRuntimeCatalog: {

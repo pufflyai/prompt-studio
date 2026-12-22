@@ -3,9 +3,9 @@ import { boardDefaultSyncRow, type PageQuery } from "pst-api-contracts";
 import { type BoardViewsDeps, type ResolvedBoard, resolveBoardFields } from "./resolve-board";
 import { cleanBoardView } from "./view-cleanup";
 
-type ViewRow = Awaited<ReturnType<BoardViewsDeps["boardViewsService"]["list"]>>[number];
-export const createBoardViewReader = (deps: BoardViewsDeps, emitView: (row: ViewRow) => void) => {
-  const db = deps.boardViewsService;
+type LegacyBoards = NonNullable<BoardViewsDeps["boardViewsService"]>;
+type ViewRow = Awaited<ReturnType<LegacyBoards["list"]>>[number];
+export const createBoardViewReader = (deps: BoardViewsDeps, db: LegacyBoards, emitView: (row: ViewRow) => void) => {
   const savedView = (board: ResolvedBoard, row: Awaited<ReturnType<typeof db.list>>[number]) => ({
     id: row.id,
     boardId: board.id,

@@ -51,6 +51,7 @@ test("claims read the cursor and current occurrence without loading unrelated hi
       ],
     });
     let recordsRead = 0;
+    if (!deps.extensionStorageService) throw new Error("Missing legacy test storage");
     const open = deps.extensionStorageService.open;
     deps.extensionStorageService.open = async (input) => {
       const current = await open(input);

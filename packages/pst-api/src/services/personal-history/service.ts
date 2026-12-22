@@ -1,7 +1,8 @@
-import { normalizeMessageResults, type SessionMessage } from "pst-api-contracts";
 import { z } from "zod";
 import type { RouteDeps } from "../../features/deps";
-import { createPersonalIdentity } from "./identity";
+import type { LegacyStorage } from "../../features/legacy-storage";
+import type { createPersonalIdentity } from "./identity";
+import { createHistoryListeners } from "./listeners";
 import { historyNamespace, type SessionLogFiles } from "./log-files";
 import { createPersonalMessageReader } from "./message-reader";
 import { sharedQueueRecordSchema, sharedQueueResponse } from "./queue-snapshot";
@@ -12,30 +13,14 @@ import { createPersonalHistoryStore, type HistoryDocuments } from "./store";
 
 export const createPersonalHistoryService = (input: {
   documents: HistoryDocuments;
-  account: Pick<RouteDeps["accountService"], "status"> & Partial<Pick<RouteDeps["accountService"], "watch">>;
+  identity: ReturnType<typeof createPersonalIdentity>;
   projects: Pick<RouteDeps["projectService"], "list">;
-  eventBus: RouteDeps["eventBus"];
   logs: SessionLogFiles;
-  index: RouteDeps["extensionStorageService"]["personalHistoryIndex"];
-  logStreams: RouteDeps["extensionStorageService"]["logs"];
+  index: LegacyStorage["personalHistoryIndex"];
+  logStreams: LegacyStorage["logs"];
 }) => {
-  type MessageListener = (update: { index: number; message: SessionMessage; live: boolean }) => void;
-  const messageListeners = new Map<string, Set<MessageListener>>();
-  const indexListeners = new Map<string, Set<() => void>>();
-  const readerProjects = new Map<string, string>();
-  const readerListeners = new Set<() => void>();
-  const readersChanged = () => {
-    for (const listener of readerListeners) listener();
-  };
-  const account = createPersonalIdentity({
-    account: input.account,
-    eventBus: input.eventBus,
-    changed: () => {
-      messageListeners.clear();
-      readerProjects.clear();
-      readersChanged();
-    },
-  });
+  const account = input.identity;
+  const listeners = createHistoryListeners(account);
   const remember = account.remember;
   const context = async (projectId: string) => {
     const login = await account.read();
@@ -133,50 +118,10 @@ export const createPersonalHistoryService = (input: {
     return null;
   };
   return {
+    ...listeners,
     logs: input.logs,
-    /** Runs for each message another device completed or is streaming in this session. */
-    readingSessions(projectId: string) {
-      return [...readerProjects].filter(([, project]) => project === projectId).map(([id]) => id);
-    },
-    watchReaders(listener: () => void) {
-      readerListeners.add(listener);
-      return () => {
-        readerListeners.delete(listener);
-      };
-    },
-    watchMessages(sessionId: string, listener: MessageListener, projectId?: string) {
-      const listeners = messageListeners.get(sessionId) ?? new Set();
-      listeners.add(listener);
-      messageListeners.set(sessionId, listeners);
-      if (projectId) readerProjects.set(sessionId, projectId);
-      readersChanged();
-      return () => {
-        listeners.delete(listener);
-        if (!listeners.size && messageListeners.get(sessionId) === listeners) {
-          messageListeners.delete(sessionId);
-          readerProjects.delete(sessionId);
-          readersChanged();
-        }
-      };
-    },
-    messageReceived(sessionId: string, update: { index: number; message: SessionMessage; live: boolean }) {
-      const normalized = { ...update, message: normalizeMessageResults(update.message) };
-      for (const listener of messageListeners.get(sessionId) ?? []) listener(normalized);
-    },
     refreshIdentity: account.refresh,
     links,
-    watchVisibleIndex(projectId: string, listener: () => void) {
-      const listeners = indexListeners.get(projectId) ?? new Set();
-      indexListeners.set(projectId, listeners);
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-        if (!listeners.size && indexListeners.get(projectId) === listeners) indexListeners.delete(projectId);
-      };
-    },
-    visibleIndexChanged(projectId: string) {
-      for (const listener of indexListeners.get(projectId) ?? []) listener();
-    },
     async visibleRevision(projectId: string) {
       const current = await context(projectId);
       const identity = account.revision;

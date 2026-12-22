@@ -63,17 +63,47 @@ const projectDeletionConflict = async (service: ProjectsRouteDeps["accountServic
     return "Connect to Cloud so this device can check whether this project syncs.";
 };
 
+const retireProjectWork = async (deps: ProjectsRouteDeps, id: string) => {
+  const work = deps.projectService.work;
+  const results = await Promise.allSettled(
+    [() => deps.automationService.cancelProjectRuns(id), () => work.closeResources(id), () => work.drain(id)].map(
+      (run) => Promise.resolve().then(run),
+    ),
+  );
+  // An admitted open can install its room after suspension, so withdraw only after that work joins.
+  const native = await Promise.allSettled([Promise.resolve().then(() => deps.nativeDocuments.withdrawProject(id))]);
+  const failures = [...results, ...native].filter((result) => result.status === "rejected");
+  if (failures.length === 1) throw failures[0]!.reason;
+  if (failures.length)
+    throw new AggregateError(
+      failures.map((result) => result.reason),
+      "Project work cleanup failed",
+    );
+};
+
 const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
+  const work = deps.projectService.work;
   const remove = async () => {
-    await cleanupProjectArtifacts(deps, id, {
-      removeProjectStorage: deps.fileService.removeProjectStorage,
-    });
+    await work.readDuringCleanup(id, () =>
+      cleanupProjectArtifacts(deps, id, {
+        removeProjectStorage: deps.fileService.removeProjectStorage,
+      }),
+    );
     const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
     await deps.projectService.delete(id);
     return removeSecrets;
   };
   const removeConnectionSecrets = await deps.accountService.privateData.withProjectRemoval(id, () =>
-    removeProjectAfterProvisioning(deps, id, () => deps.assetTransferService.withProjectRemoval(id, remove)),
+    removeProjectAfterProvisioning(deps, id, async () => {
+      work.suspend(id);
+      try {
+        // Admitted commands may still need the instruction serializer while joining.
+        await retireProjectWork(deps, id);
+        return await deps.assetTransferService.withProjectRemoval(id, remove);
+      } finally {
+        work.release(id);
+      }
+    }),
   );
   if (!removeConnectionSecrets) return false;
   await revokeProjectEnvironment(deps, id);

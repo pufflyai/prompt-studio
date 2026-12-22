@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { type StorageOwner, StorageRevisionChangedError } from "pst-sync";
 import { nativeFieldValue } from "pst-sync/records";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { NativeDocumentSourceError } from "./source-error";
 
 /** Validate complete bytes on every resolution, including a provider replacing an existing locator. */
 export const validateLoadedRecordSource = async (
-  storage: ExtensionsRouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   input: {
     owner: StorageOwner;
     recordId: string;

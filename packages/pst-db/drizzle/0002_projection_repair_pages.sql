@@ -1,0 +1,1 @@
+CREATE INDEX `projections_pending_page_idx` ON `projections` (`project_id`,`item_id`) WHERE "projections"."pending_sha256" IS NOT NULL;

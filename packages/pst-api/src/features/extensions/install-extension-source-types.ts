@@ -1,4 +1,5 @@
 import type { ExtensionsCheckResponse } from "pst-api-contracts";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import type { PreparedExtensionRevision } from "pst-extensions";
 import type { RegistryRelease } from "pst-extensions/distribution";
 import type { ExtensionInstallTransaction } from "./extension-install-transaction";
@@ -16,6 +17,7 @@ export type PreparedNamedInstallSource = {
 };
 
 export type InstallExtensionSourceInput = {
+  extensionApiMode?: ExtensionApiMode;
   /** Keep a managed source installed so the dashboard can repair it after an extension API change. */
   allowUnsupportedApiVersion?: boolean;
   retainBackup?: boolean;
@@ -50,6 +52,7 @@ export type InstallExtensionSourceInput = {
     ref?: string,
     signal?: AbortSignal,
     hostReleaseRef?: string,
+    extensionApiMode?: ExtensionApiMode,
   ) => Promise<PreparedNamedInstallSource>;
   /** Legacy default refs are rejected with a migration diagnostic. */
   ref?: string;

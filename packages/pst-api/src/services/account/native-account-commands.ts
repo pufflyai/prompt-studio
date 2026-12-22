@@ -8,6 +8,33 @@ import type { createNativeLogout } from "./native-logout";
 import type { createNativeManagerCall } from "./native-manager-call";
 import type { DeviceLogin } from "./native-store";
 
+export type ContinueProjectSync = (choice: {
+  projectId: string;
+  sourceId: "records" | "private";
+  continuationId: string;
+  accountId: string;
+  managerOrigin: string;
+  deviceId: string;
+}) => Promise<void>;
+
+export const createSyncContinuation =
+  (
+    projects: Pick<RouteDeps["projectService"], "get">,
+    current: () => Promise<DeviceLogin>,
+    projectsFor: (login: DeviceLogin) => string[] | undefined,
+    resolve: () => ContinueProjectSync | undefined,
+  ) =>
+  async (projectId: string, sourceId: "records" | "private", continuationId: string) => {
+    if (!(await projects.get(projectId))) throw new AccountRequestError("Project sync is unavailable");
+    const login = await current();
+    const continueSync = resolve();
+    if (!continueSync || !projectsFor(login)?.includes(projectId))
+      throw new AccountRequestError("This project is no longer connected");
+    const { accountId, managerOrigin, deviceId } = login;
+    await continueSync({ projectId, sourceId, continuationId, accountId, managerOrigin, deviceId });
+    return { ok: true };
+  };
+
 export type SendDeviceCommand = (
   projectId: string,
   deviceId: string,
@@ -25,6 +52,15 @@ export const createDeviceCommandSender = () => {
     },
   };
 };
+export const retryFailedProjectSync = async (
+  projectId: string,
+  retry: ProjectSyncRetry,
+  requireCurrent?: () => Promise<void>,
+) => {
+  const scheduled = await retry(projectId, { failedOnly: true }, requireCurrent);
+  await scheduled?.settled;
+};
+
 export const retryProjectSync = async (
   projectId: string,
   projects: Pick<RouteDeps["projectService"], "get">,

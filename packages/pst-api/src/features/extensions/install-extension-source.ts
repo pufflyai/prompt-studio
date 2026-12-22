@@ -3,6 +3,7 @@ import "./extension-preparation";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { isPreparationHost, type PreparationOptions } from "pst-extensions";
 import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pst-extensions/distribution";
 import { GitUnavailableError } from "pst-wt";
@@ -56,6 +57,7 @@ export const installExtensionSource = async (
   input: InstallExtensionSourceInput,
   transport: InstallTransport = prepareInstall,
 ): Promise<InstalledExtensionSource> => {
+  input = { ...input, extensionApiMode: input.extensionApiMode ?? legacyExtensionApi };
   // Function injection is an authoring/test seam. All production source specifications are data
   // and use the shared preparation worker, including CLI callers that do not create an API app.
   if (!isPreparationHost || input.runCommand || input.isPackagedRuntime) return prepareAndInstallExtensionSource(input);
@@ -70,6 +72,7 @@ export const installExtensionSource = async (
         input.ref,
         signal,
         input.hostReleaseRef,
+        input.extensionApiMode,
       );
     }
     signal?.throwIfAborted();

@@ -31,7 +31,8 @@ const nativeEntries: Record<string, readonly string[]> = {
 };
 
 // CSS files and subpath patterns (such as `./monaco/*`) are not importable type entries.
-const isTypeEntry = (entry: string) => !entry.endsWith(".css") && !entry.includes("*");
+// The SQLite fixture runs in storage-bun.ts, separate from the browser bundle.
+const isSharedEntry = (entry: string) => entry !== "./testing/bun" && !entry.endsWith(".css") && !entry.includes("*");
 
 const consumerDependencies = (packages: { path: string; archive: string }[], react: boolean) => {
   const dependencies: Record<string, string> = { typescript: "6.0.2" };
@@ -48,7 +49,7 @@ const consumerDependencies = (packages: { path: string; archive: string }[], rea
       }
     }
     for (const entry of Object.keys(manifest.exports)) {
-      if (!isTypeEntry(entry) || (!react && !nativeEntries[manifest.name]?.includes(entry))) continue;
+      if (!isSharedEntry(entry) || (!react && !nativeEntries[manifest.name]?.includes(entry))) continue;
       imports.push(`${manifest.name}${entry === "." ? "" : entry.slice(1)}`);
     }
   }
@@ -80,6 +81,7 @@ const writeConsumerTypecheckConfig = (directory: string, react: boolean) => {
       include: [
         "consumer.ts",
         "storage-consumer.ts",
+        "storage-bun.ts",
         "composition-consumer.ts",
         "performance-example/*.ts",
         "performance-example/*.tsx",
@@ -262,7 +264,7 @@ export default defineConfig({ build: { lib: { entry: ${JSON.stringify(dependenci
     }
   } else {
     run(directory, ["build", "storage-consumer.ts", "--target=browser", "--outdir=storage-browser"]);
-    run(directory, ["storage-consumer.ts"]);
+    run(directory, ["storage-bun.ts"]);
     for (const condition of [[], ["--conditions=source"]]) {
       run(directory, [...condition, "consumer.ts"]);
     }

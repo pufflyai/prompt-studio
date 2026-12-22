@@ -11,6 +11,7 @@ import { createNativeStore } from "../account/native-store";
 import { until } from "../account/project-download-sources.fixture";
 import { startCoreDocumentSync } from "./core-documents";
 import { startCoreRecordSync } from "./core-records";
+import { legacyProjectInfo } from "./legacy-project-info";
 
 test("a fresh device downloads project records and file bytes without installing their extension", async () => {
   const author = await createTestApp();
@@ -35,7 +36,7 @@ test("a fresh device downloads project records and file bytes without installing
   const documents = startCoreRecordSync({ ...common, ownerId: owner.extensionId });
 
   try {
-    await author.deps.projectInfoService.write(authorProject.id, {
+    await legacyProjectInfo(author.deps).write(authorProject.id, {
       name: authorProject.name,
       dataOwners: [owner.extensionId],
       dataOwnerInventoryComplete: true,
@@ -80,7 +81,7 @@ test("a fresh device downloads project records and file bytes without installing
     expect(await recovered.records.read("note")).toMatchObject({ value: { text }, asset });
     const downloaded = await reader.deps.assetTransferService.read(owner, asset);
     expect(await new Response(downloaded).text()).toBe(text);
-    await reader.deps.projectInfoService.write(authorProject.id, { name: "Renamed after recovery" });
+    await legacyProjectInfo(reader.deps).write(authorProject.id, { name: "Renamed after recovery" });
     await records.commit({
       operationId: "added-after-recovery",
       edits: [{ recordId: "second-note", replace: "Newer Cloud data" }],
@@ -92,7 +93,7 @@ test("a fresh device downloads project records and file bytes without installing
     );
     expect(
       await until(
-        async () => (await author.deps.projectInfoService.read(authorProject.id)).name === "Renamed after recovery",
+        async () => (await legacyProjectInfo(author.deps).read(authorProject.id)).name === "Renamed after recovery",
       ),
     ).toBe(true);
     expect((await reader.deps.projectService.list()).map(({ id }) => id)).toEqual([authorProject.id]);

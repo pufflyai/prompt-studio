@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { folderWorkspaceCapabilities } from "pst-db";
 import { apiLogger } from "../../lib/logger";
 import { createProjectWork } from "../../services/project-work";
@@ -33,6 +33,7 @@ const withRuntimeCatalog = <
     accountService: createTestLocalAccount(),
     projectService: { ...deps.projectService, work: createProjectWork() },
     eventBus: new EventBus(),
+    extensionApiMode: legacyExtensionApi,
     extensionProcessOwners,
     extensionRuntimeCatalog: createProjectExtensionRuntimeCatalog({
       extensionService: deps.extensionService as never,
@@ -73,7 +74,7 @@ const writeExtension = (
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       type: "module",
     }),
   );

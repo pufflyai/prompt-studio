@@ -17,6 +17,7 @@ import { hashExtensionSourceAsync } from "../extensions/extension-preparation";
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
 import { openPublishedCatalog } from "../extensions/publication/catalog";
+import { hasPublishedChoice } from "../extensions/publication/catalog-access";
 import { matchesInstalledRelease } from "../extensions/verified-install-origin";
 import { scheduleProjectWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
@@ -161,6 +162,7 @@ export const prepareDefaultProjectExtensions = async (deps: ProjectsRouteDeps) =
 
   try {
     await installMissingDefaultExtensions({
+      extensionApiMode: deps.extensionApiMode,
       registerInstalledSources: (installed) =>
         traceSetupPhase("project.extension_register", {}, () =>
           registerInstalledExtensionSources(deps.extensionService, installed),
@@ -180,8 +182,7 @@ export const publishedChoices = async (deps: ProjectsRouteDeps, projectId: strin
   const catalog = await openPublishedCatalog(deps, projectId);
   const preserved = new Set<string>();
   for (const id of new Set(ids)) {
-    const selection = await catalog.records.read(id);
-    if (selection.exists || selection.deleted) preserved.add(id);
+    if (await hasPublishedChoice(catalog, id)) preserved.add(id);
   }
   return preserved;
 };
@@ -201,6 +202,7 @@ export const setupProjectExtensions = async (
 
   await traceSetupPhase("project.extension_sync", { project_id: projectId }, () =>
     syncInstalledExtensionsForProject({
+      extensionApiMode: deps.extensionApiMode,
       extensionService: deps.extensionService,
       onLoadFailure: ({ error, installName }) => addWarning(createExtensionWarning(installName, error)),
       projectId,

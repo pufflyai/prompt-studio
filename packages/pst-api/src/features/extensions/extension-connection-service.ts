@@ -6,6 +6,7 @@ import { createMcpToolCaller } from "./connection-oauth/mcp";
 import type { ConnectionSecretStore } from "./connection-secret-store";
 import { deleteSecret, prepareProjectConnectionRemoval, reportCleanupError } from "./extension-connection-cleanup";
 import { createExtensionConnectionListService } from "./extension-connection-list-service";
+import { reconcileConnections } from "./extension-connection-reconciliation";
 import { createExtensionConnectionRequestService } from "./extension-connection-request-service";
 import {
   type ConnectionKey,
@@ -41,59 +42,6 @@ const removeExtensionConnections = async (
   }
   for (const ref of await deps.connectionsDBService.credentials.removeProjectExtension(projectId, extensionId)) {
     await deleteSecret(deps, ref, "remove_extension_credential");
-  }
-};
-
-const reconcileCredentialOwners = async (
-  deps: ExtensionConnectionServiceDeps,
-  installed: Map<string, Promise<boolean>>,
-) => {
-  if (!deps.isExtensionInstalled) return;
-  // User-data removal can precede host cleanup, so configurations alone cannot
-  // identify scoped credentials left behind by an uninstalled extension.
-  for await (const owner of deps.connectionsDBService.credentials.projectOwners()) {
-    const ownerKey = JSON.stringify([owner.projectId, owner.extensionId]);
-    const ownerExists = installed.get(ownerKey) ?? deps.isExtensionInstalled(owner.projectId, owner.extensionId);
-    installed.set(ownerKey, ownerExists);
-    try {
-      if (await ownerExists) continue;
-      for (const ref of await deps.connectionsDBService.credentials.removeProjectExtension(
-        owner.projectId,
-        owner.extensionId,
-      )) {
-        await deleteSecret(deps, ref, "reconcile_extension_credential");
-      }
-    } catch (error) {
-      await reportCleanupError(deps, error, { operation: "reconcile_extension_credential" });
-    }
-  }
-};
-
-const reconcileConnections = async (deps: ExtensionConnectionServiceDeps) => {
-  if (deps.isExtensionInstalled) {
-    const configured = await deps.connectionsDBService.listAll();
-    const installed = new Map<string, Promise<boolean>>();
-    for (const connection of configured) {
-      const ownerKey = JSON.stringify([connection.project_id, connection.extension_id]);
-      const ownerExists =
-        installed.get(ownerKey) ?? deps.isExtensionInstalled(connection.project_id, connection.extension_id);
-      installed.set(ownerKey, ownerExists);
-      try {
-        if (await ownerExists) continue;
-        await removeConnection(deps, {
-          projectId: connection.project_id,
-          extensionId: connection.extension_id,
-          contributionId: connection.contribution_id,
-        });
-      } catch (error) {
-        await reportCleanupError(deps, error, { operation: "reconcile_extension_connection" });
-      }
-    }
-    await reconcileCredentialOwners(deps, installed);
-  }
-
-  for (const secretRef of await deps.secretStore.listRefs()) {
-    await deleteSecret(deps, secretRef, "reconcile_orphan_secret");
   }
 };
 
@@ -327,7 +275,7 @@ export const createExtensionConnectionService = (input: ExtensionConnectionServi
         return revokeSharedSignIn(deps, key, await sharedOriginForRemoval(deps, key));
       return removeConnection(deps, key);
     });
-  const reconcile = () => mutate(() => reconcileConnections(deps));
+  const reconcile = () => mutate(() => reconcileConnections(deps, (key) => removeConnection(deps, key)));
   const prepareProjectRemoval = async (projectId: string) => {
     const removeSecrets = await mutate(() => {
       oauth.cancelPending(projectId);
@@ -344,6 +292,11 @@ export const createExtensionConnectionService = (input: ExtensionConnectionServi
 
   return {
     ...requestService,
+    secretStorageStatus: () =>
+      mutate(async () => {
+        await deps.secretStore.refresh?.();
+        return deps.secretStore.status?.();
+      }),
     ...listService,
     configure,
     prepareProjectRemoval,

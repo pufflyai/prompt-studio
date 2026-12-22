@@ -1,9 +1,17 @@
 import type { RouteDeps } from "../deps";
+import type { ScheduleCursorStore } from "./extension-schedule-admission/latest-schedule-journal";
 import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 
 // Workspace operations and session hooks dispatch extension events with the same services.
 export type ExtensionRuntimeDeps = Pick<
   RouteDeps,
+  | "extensionApiMode"
+  | "recordsService"
+  | "recordProjections"
+  | "resourceNumberRecords"
+  | "resourceSeenRecords"
+  | "resourceActivityStore"
+  | "publishedExtensionCatalog"
   | "invocationAuthority"
   | "environmentService"
   | "artifactMountWrites"
@@ -47,6 +55,7 @@ export type ExtensionRuntimeDeps = Pick<
 
 export type ExtensionsRouteDeps = ExtensionRuntimeDeps &
   Pick<RouteDeps, "runtime" | "terminal"> & {
+    scheduleCursors?: ScheduleCursorStore;
     webviewCacheRoot?: string;
     extensionUpgradeService?: RouteDeps["extensionUpgradeService"];
   };

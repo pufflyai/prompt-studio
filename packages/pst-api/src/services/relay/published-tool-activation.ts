@@ -2,18 +2,19 @@ import { canonicalJson } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries } from "../../features/extensions/publication/catalog";
+import { listPublishedChoices } from "../../features/extensions/publication/catalog-access";
 import { apiLogger } from "../../lib/logger";
 
-type Selected = Awaited<ReturnType<Awaited<ReturnType<typeof openPublishedCatalog>>["list"]>>;
+type Selected = Awaited<ReturnType<typeof listPublishedChoices>>;
 const revision = (selected: Selected) =>
-  canonicalJson(selected.map(({ recordId, value, asset }) => ({ recordId, value, asset })));
+  canonicalJson(selected.map(({ extensionId, publication, asset }) => ({ extensionId, publication, asset })));
 
 export const createPublishedToolActivation = (input: {
   deps: ExtensionsRouteDeps;
   projectId: string;
   signal: AbortSignal;
   changed?: () => void;
-  requiredOwners(ids: string[]): void;
+  requiredOwners?(ids: string[]): void;
 }) => {
   const { deps, projectId, signal } = input;
   let desired: string | undefined;
@@ -31,18 +32,18 @@ export const createPublishedToolActivation = (input: {
         const catalog = await openPublishedCatalog(deps, projectId, signal);
         const policy = await catalog.readPolicy();
         signal.throwIfAborted();
-        input.requiredOwners(
+        input.requiredOwners?.(
           policy
             .filter(({ required }) => required)
             .map(({ extensionId }) => extensionId)
             .sort(),
         );
-        const selected = await catalog.list(policy);
+        const selected = await listPublishedChoices(catalog, policy);
         const selection = revision(selected);
         // Local files and enable choices may have changed even when the shared selection did not.
         const entries = publishedEntries(selected);
         await activatePublishedSet(deps, projectId, entries, signal, false, async () => {
-          if (revision(await catalog.list()) !== selection)
+          if (revision(await listPublishedChoices(catalog)) !== selection)
             throw new Error("Extension set changed during activation; retry");
         });
         failed = undefined;

@@ -1,10 +1,10 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { EXTENSION_API_VERSION } from "@pstdio/sdk/extensions";
 import { createApp } from "pst-api/app";
 import { createNativeSourceKey } from "pst-api-contracts";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import * as Y from "yjs";
 
 type DelayedSubscription = { id: string; release: Promise<void> };
@@ -65,6 +65,7 @@ export const createNativeDocumentSessionFixture = async () => {
   const previousHome = process.env.PSTDIO_HOME;
   const previousExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   process.env.PSTDIO_HOME = join(root, "home");
+  await mkdir(process.env.PSTDIO_HOME);
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   const extensionPath = join(root, "extension");
   const manifest = {
@@ -72,7 +73,7 @@ export const createNativeDocumentSessionFixture = async () => {
     name: "native-session",
     version: "1.0.0",
     main: "./extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   };
   await Bun.write(join(extensionPath, "package.json"), JSON.stringify(manifest));
   await Bun.write(

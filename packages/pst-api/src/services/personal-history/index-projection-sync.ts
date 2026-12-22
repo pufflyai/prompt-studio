@@ -3,9 +3,9 @@ import type { StorageOwner } from "pst-sync";
 import { openState, type SyncSpace, sealState } from "pst-sync/encryption";
 import { createLogTransfers, type LogStreamStore } from "pst-sync/logs";
 import type { DocumentRelay } from "pst-sync/relay";
-import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
+import { createBridgeDownload, type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import type { StateInfo, StoredUpdate } from "pst-sync-contracts";
-import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { readPersonalIndexDelta } from "./index-entry";
 import { readIndexProjection, writeIndexProjection } from "./index-projection-pages";
 
@@ -15,7 +15,7 @@ interface Input {
   owner: StorageOwner;
   sourceId: string;
   accountId: string;
-  index: RouteDeps["extensionStorageService"]["personalHistoryIndex"];
+  index: LegacyStorage["personalHistoryIndex"];
   store: LogStreamStore;
   space: SyncSpace;
   documentId: string;
@@ -133,20 +133,23 @@ export const synchronizeIndexProjection = async (
 ) => {
   const transfers = createLogTransfers(input);
   const current = { ...input, transfers };
-  let { state, after } = await readIndex(current, own);
-  if (!own) return;
-  const ceiling = await input.store.pendingThrough();
-  while (true) {
-    const pending = await input.store.pending(100, ceiling);
-    if (!pending.length) break;
-    const delivery = await transfers.prepare(pending);
-    const { blobs } = await transfers.connect();
-    for (const blob of delivery.blobs) await blobs.put(blob.blobId, Buffer.from(blob.bytes, "base64"), blob.children);
-    const result = await input.relay.update(delivery.envelope);
-    if (result.sequence !== after - state.offset + 1) {
-      ({ state, after } = await readIndex(current, own));
-    } else after = await applyIndexUpdate(current, state, { ...delivery.envelope, sequence: result.sequence });
-  }
-  if (after - state.offset - (state.info?.through ?? 0) >= 1000)
-    await snapshotIndex(current, state, state.offset, after - state.offset);
+  await createBridgeDownload(input.relay, async (upgraded) => {
+    let { state, after } = await readIndex(current, own && !upgraded);
+    if (upgraded) return input.relay.bridge?.complete(after - state.offset);
+    if (!own) return;
+    const ceiling = await input.store.pendingThrough();
+    while (true) {
+      const pending = await input.store.pending(100, ceiling);
+      if (!pending.length) break;
+      const delivery = await transfers.prepare(pending);
+      const { blobs } = await transfers.connect();
+      for (const blob of delivery.blobs) await blobs.put(blob.blobId, Buffer.from(blob.bytes, "base64"), blob.children);
+      const result = await input.relay.update(delivery.envelope);
+      if (result.sequence !== after - state.offset + 1) {
+        ({ state, after } = await readIndex(current, own));
+      } else after = await applyIndexUpdate(current, state, { ...delivery.envelope, sequence: result.sequence });
+    }
+    if (after - state.offset - (state.info?.through ?? 0) >= 1000)
+      await snapshotIndex(current, state, state.offset, after - state.offset);
+  }).synchronize();
 };

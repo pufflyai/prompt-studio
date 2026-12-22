@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessExit } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -9,7 +9,7 @@ import {
 } from "../../harnesses/test-harness-registry";
 import { observeSessionCommandsChanged } from "../session-command-events";
 
-test("native controls work during a turn while exclusive commands cannot overlap it", async () => {
+testWithApp("native controls work during a turn while exclusive commands cannot overlap it", async (openApp) => {
   const done = Promise.withResolvers<HarnessExit>();
   const inputs: string[] = [];
   let paused = false;
@@ -41,7 +41,7 @@ test("native controls work during a turn while exclusive commands cannot overlap
     }),
   ]);
   let sessionId = "";
-  const app = await createTestApp({ harnessRegistry: registry });
+  const app = await openApp({ harnessRegistry: registry });
   try {
     const project = await (
       await app.app.request("/v1/projects", {
@@ -98,7 +98,7 @@ test("native controls work during a turn while exclusive commands cannot overlap
   }
 });
 
-test("stopping a command during native startup aborts delivery and releases its owner", async () => {
+testWithApp("stopping a command during native startup aborts delivery and releases its owner", async (openApp) => {
   const started = Promise.withResolvers<void>();
   let aborted = false;
   const registry = createTestHarnessRegistry([
@@ -132,7 +132,7 @@ test("stopping a command during native startup aborts delivery and releases its 
       },
     }),
   ]);
-  const app = await createTestApp({ harnessRegistry: registry });
+  const app = await openApp({ harnessRegistry: registry });
 
   try {
     const project = await (
@@ -181,7 +181,7 @@ test("stopping a command during native startup aborts delivery and releases its 
   }
 });
 
-test("a completed native control cannot write parameters after the harness changes", async () => {
+testWithApp("a completed native control cannot write parameters after the harness changes", async (openApp) => {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const registry = createTestHarnessRegistry([
@@ -199,7 +199,7 @@ test("a completed native control cannot write parameters after the harness chang
     }),
     createTestHarnessRecord("second"),
   ]);
-  const app = await createTestApp({ harnessRegistry: registry });
+  const app = await openApp({ harnessRegistry: registry });
   try {
     const project = await (
       await app.app.request("/v1/projects", {

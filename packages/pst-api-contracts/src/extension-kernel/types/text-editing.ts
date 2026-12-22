@@ -1,3 +1,4 @@
+import type { RecordDraft, RecordEditor } from "pst-sync-contracts";
 import type { TextDocumentRef } from "./text-source";
 
 export interface TextSourceGrant {
@@ -26,6 +27,7 @@ export interface TextEditingError {
   cancelledBarrierId?: string;
 }
 export interface TextWireSnapshot {
+  recordEditor?: RecordEditor;
   state: string;
   seedId: string;
   sourceSeedId: string;
@@ -52,6 +54,8 @@ export type TextEditingRequest =
       operation: "open";
       memberId: string;
       input: TextOpenInput;
+      recordResume?: string;
+      recordDraft?: RecordDraft;
       sourceState?: string;
       pendingUpdate?: string;
       sourceIdentity?: string;

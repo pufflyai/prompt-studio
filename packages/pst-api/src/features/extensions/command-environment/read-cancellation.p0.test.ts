@@ -103,7 +103,7 @@ test("a cancelled real command invocation cannot continue into later host reader
             id: "read",
             ref: { kind: "command", id: "read" },
             title: "Read",
-            async run(ctx) {
+            async run(ctx: import("pst-api-contracts/extension-host").LegacyCommandContext) {
               await ctx.workspaces.list();
               await ctx.sessions.query();
               await ctx.storage.get("key");

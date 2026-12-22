@@ -215,7 +215,7 @@ const checkSpecifier = (specifier: string, context: FileContext, errors: string[
   }
   if (
     matchesPackage(specifier, DEVELOPMENT_ONLY_WORKSPACE_DEPS[pkg.name] ?? []) &&
-    !/\.(?:p\d\.(?:test|spec)|fixture)\.[tj]sx?$/.test(relativeFile)
+    !/\.(?:p\d\.(?:test|spec|integration)|(?:test-)?fixture)\.[tj]sx?$/.test(relativeFile)
   ) {
     errors.push(`${relativeFile}: runtime source must not import development-only package "${specifier}"`);
   }

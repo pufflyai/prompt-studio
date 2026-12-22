@@ -75,7 +75,7 @@ export const openTextEditingSession = async (
   let state: TextEditingSnapshot = {
     version: 0,
     historyId: replica.seedId,
-    text: replica.document.getText("content"),
+    text: replica.text,
     editable: opened.snapshot.editable,
     closing: false,
     pending: false,
@@ -88,7 +88,7 @@ export const openTextEditingSession = async (
       ...state,
       ...patch,
       version: state.version + 1,
-      text: replica.document.getText("content"),
+      text: replica.text,
       historyId: replica.seedId,
       pending: fences.pending(),
       closing: lifecycle.closing(),
@@ -181,6 +181,8 @@ export const openTextEditingSession = async (
     sourceIdentity: opened.sourceIdentity,
     generation,
     fences,
+    handle: () => handle,
+    draftBasis: () => replica.draftBasis(),
     sourceState: () => Y.encodeStateAsUpdate(replica.document),
     flush: flushPrefix,
     receive,
@@ -240,7 +242,7 @@ export const openTextEditingSession = async (
     },
     transact(change) {
       assertTextEditingWrite(state, lifecycle.closed() || lifecycle.closing());
-      replica.document.transact(() => change(replica.document.getText("content")), origin);
+      replica.document.transact(() => change(replica.text), origin);
     },
     createDraft: lifecycle.createDraft,
     beforeReceive: receiveHandlers.add,

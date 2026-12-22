@@ -2,27 +2,9 @@ import { describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import {
-  createDb,
-  createExtensionInstancesDBService,
-  createExtensionSkillPreferencesDBService,
-  createExtensionUserDataDBService,
-  createFilesDBService,
-  createInstalledExtensionSourcesDBService,
-  createProjectsDBService,
-  createSkillsDBService,
-  createWorkspacesDBService,
-} from "pst-db";
-import { createFilesStorageService } from "pst-storage";
-import { createProjectExtensionRuntimeCatalog } from "../features/extensions/project-extension-runtime-catalog";
 import { EventBus } from "../features/sync/event-bus";
-import { createExtensionService } from "./extension-service";
-import { createFileService } from "./file-service";
-import { createProjectService } from "./project-service";
+import { testWithProjectFixture } from "../test-utils/test-project-home";
 import { createSkillService } from "./skill-service";
-import { createSyncService } from "./sync-service";
-import { createWorkspaceService } from "./workspace-service";
 
 const emptyRuntime = {
   artifactMounts: [],
@@ -60,7 +42,7 @@ const emptyRuntime = {
   activityItems: [],
 };
 
-const writeExtensionWithSkill = (root: string, importCountPath: string) => {
+const writeExtensionWithSkill = (root: string, importCountPath: string, apiVersion: string) => {
   mkdirSync(join(root, "skill"), { recursive: true });
   writeFileSync(
     join(root, "package.json"),
@@ -70,7 +52,7 @@ const writeExtensionWithSkill = (root: string, importCountPath: string) => {
       displayName: "Skill Extension",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${apiVersion}` },
     }),
   );
   writeFileSync(
@@ -101,6 +83,26 @@ const fakeExtensionDeps = {
   Parameters<typeof createSkillService>[0],
   "extensionRuntimeCatalog" | "extensionSkillPreferencesDBService"
 >;
+
+const testSkill = testWithProjectFixture(async ({ deps }, tempRoot) => {
+  const extensionRoot = join(tempRoot, "skill-extension");
+  const importCountPath = join(tempRoot, "imports.txt");
+  writeExtensionWithSkill(extensionRoot, importCountPath, deps.extensionApiMode.apiVersion);
+  const { projectService, extensionService, extensionRuntimeCatalog: catalog, skillService: service } = deps;
+  const project = await projectService.create({ name: "Runtime Project" });
+  await extensionService.enableInstalledSourceForProject({
+    projectId: project.id,
+    installName: "skill-extension",
+    extensionId: "pstdio.skill-extension",
+    name: "skill-extension",
+    displayName: "Skill Extension",
+    sourceKind: "local_path",
+    sourcePath: extensionRoot,
+    manifest: {},
+  });
+
+  return { catalog, importCountPath, project, service };
+});
 
 describe("SkillService", () => {
   test("list hydrates file content via fileService", async () => {
@@ -139,22 +141,19 @@ describe("SkillService", () => {
     }
   });
 
-  test("list reads extension skills from the runtime snapshot without re-importing", async () => {
-    const { catalog, close, importCountPath, project, service, tempRoot } = await setupServiceWithExtension();
-    try {
+  testSkill(
+    "list reads extension skills from the runtime snapshot without re-importing",
+    async ({ catalog, importCountPath, project, service }) => {
       expect(await service.list(project.id)).toHaveLength(1);
       expect(await service.list(project.id)).toHaveLength(1);
       expect(await Bun.file(importCountPath).text()).toBe("1");
       expect((await catalog.get(project.id)).runtime.diagnostics).toEqual([]);
-    } finally {
-      await close();
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 
-  test("concurrent list reads share one module import per source", async () => {
-    const { catalog, close, importCountPath, project, service, tempRoot } = await setupServiceWithExtension();
-    try {
+  testSkill(
+    "concurrent list reads share one module import per source",
+    async ({ catalog, importCountPath, project, service }) => {
       const [first, second, third] = await Promise.all([
         service.list(project.id),
         service.list(project.id),
@@ -165,62 +164,6 @@ describe("SkillService", () => {
       expect(third).toHaveLength(1);
       expect(await Bun.file(importCountPath).text()).toBe("1");
       expect((await catalog.get(project.id)).runtime.diagnostics).toEqual([]);
-    } finally {
-      await close();
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 });
-
-const setupServiceWithExtension = async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
-  const tempRoot = mkdtempSync(join(tmpdir(), "skill-svc-runtime-"));
-  const extensionRoot = join(tempRoot, "skill-extension");
-  const importCountPath = join(tempRoot, "imports.txt");
-  writeExtensionWithSkill(extensionRoot, importCountPath);
-
-  const projectService = createProjectService({
-    syncService: createSyncService({ db: db }),
-    eventBus: new EventBus(),
-    projectsDBService: createProjectsDBService(db),
-  });
-  const workspaceService = createWorkspaceService({
-    eventBus: new EventBus(),
-    workspacesDb: createWorkspacesDBService(db),
-    sessionsDb: { get: async () => null },
-  });
-  const extensionService = createExtensionService({
-    extensionInstancesService: createExtensionInstancesDBService(db),
-    extensionUserDataService: createExtensionUserDataDBService(db),
-    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
-    installedExtensionSourcesService: createInstalledExtensionSourcesDBService(db),
-    projectService,
-  });
-  const catalog = createProjectExtensionRuntimeCatalog({ extensionService, projectService, workspaceService });
-  const fileService = createFileService({
-    eventBus: new EventBus(),
-    filesDBService: createFilesDBService(db),
-    filesStorageService: createFilesStorageService(join(tempRoot, "storage")),
-  });
-  const service = createSkillService({
-    eventBus: new EventBus(),
-    extensionRuntimeCatalog: catalog,
-    extensionSkillPreferencesDBService: createExtensionSkillPreferencesDBService(db),
-    fileService,
-    skillsDBService: createSkillsDBService(db),
-  });
-
-  const project = await projectService.create({ name: "Runtime Project" });
-  await extensionService.enableInstalledSourceForProject({
-    projectId: project.id,
-    installName: "skill-extension",
-    extensionId: "pstdio.skill-extension",
-    name: "skill-extension",
-    displayName: "Skill Extension",
-    sourceKind: "local_path",
-    sourcePath: extensionRoot,
-    manifest: {},
-  });
-
-  return { catalog, close, db, fileService, importCountPath, project, service, tempRoot };
-};

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createPreparationScope,
@@ -75,7 +76,7 @@ test("a later dependency edit gets fresh validation after an overlapping fronten
     work.push(complete(input));
     release.resolve();
     await Promise.all(work);
-    const accepted = (await readAcceptedRevision(source))!;
+    const accepted = (await readAcceptedRevision(source, legacyExtensionApi))!;
     expect(accepted.id).toBe(installed.preparedRevision!.id);
     expect(readFileSync(join(accepted.webviews!["pstdio.lab.view.main"]!.distDir, "module.js"), "utf8")).toContain(
       "latest dependency",
@@ -206,7 +207,7 @@ test("a queued completion joins the current source key before reporting", async 
     expect(reports).toBe(2);
     releases[1]!.resolve();
     await Promise.all(work);
-    const accepted = (await readAcceptedRevision(source))!;
+    const accepted = (await readAcceptedRevision(source, legacyExtensionApi))!;
     expect(readFileSync(join(accepted.webviews!["pstdio.lab.view.main"]!.distDir, "module.js"), "utf8")).toContain(
       "source B",
     );

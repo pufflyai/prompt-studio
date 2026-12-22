@@ -1,11 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
-import type { CommandContext, CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
+import type { CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
+import type { HostCommandContext as CommandContext } from "pst-api-contracts/extension-host";
 import type { CommandFailureDetails } from "pst-api-contracts/extension-kernel";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
 
-import type { CommandRunnerEnvironment, CommandRunnerHostDeps } from "./types";
+import type { CommandRunnerHostDeps, HostCommandRunnerEnvironment } from "./types";
 
 export type MiddlewareChainResult =
   | { status: "continue"; invocation: CommandInvocation }
@@ -20,7 +21,7 @@ type MiddlewareHost = Pick<
   "authorizeInvocation" | "onExtensionReloadRequired" | "onCommandFailure"
 >;
 
-export const changedInvocationRejection = (record: RuntimeCommandRecord, env: CommandRunnerEnvironment) => {
+export const changedInvocationRejection = (record: RuntimeCommandRecord, env: HostCommandRunnerEnvironment) => {
   if (record.requiresOwnerConfirmation) {
     return { code: "owner_confirmation_changed", reason: "The confirmed command inputs changed before execution." };
   }

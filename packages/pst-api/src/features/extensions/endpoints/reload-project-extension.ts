@@ -51,6 +51,7 @@ export const reloadProjectExtensionHandler = (
       );
       return c.json(
         toProjectExtensionInstance(existing.instance, result.installedSource, undefined, {
+          extensionApiMode: deps.extensionApiMode,
           canUpgrade: await deps.extensionUpgradeService?.canUpgrade(result.installedSource),
         }),
         200,

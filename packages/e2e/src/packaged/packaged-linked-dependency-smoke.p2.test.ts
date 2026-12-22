@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { writeExtensionWithDependency } from "./extension-fixtures";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -12,7 +13,7 @@ setupPackagedSmokeTests();
 test("loads extension dependencies reached through linked package directories", () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-linked-dependencies-"));
   try {
-    const extensionPath = writeExtensionWithDependency(root);
+    const extensionPath = writeExtensionWithDependency(root, `^${EXTENSION_API_VERSION}`);
     const nodeModules = join(extensionPath, "node_modules");
     const store = join(root, "dependency-store");
     mkdirSync(store);

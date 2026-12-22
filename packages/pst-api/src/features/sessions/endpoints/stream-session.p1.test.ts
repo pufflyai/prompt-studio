@@ -1,7 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import {
   applyConversationPatch,
@@ -11,9 +8,10 @@ import {
   type SessionMessage,
 } from "pst-api-contracts";
 import type { RuntimeHarnessRecord } from "pst-extensions";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { waitForSyncEvent } from "../../../test-utils/wait-for-sync-event";
 import type { AppBindings } from "../../../types";
 import {
@@ -24,11 +22,6 @@ import {
 import type { EventBus } from "../../sync/event-bus";
 
 const FAKE_ID = testHarnessId("fake");
-
-let app: OpenAPIHono<AppBindings>;
-let tempRoot: string;
-let close: () => Promise<void>;
-let eventBus: EventBus;
 
 const delayedExit = (exitDelayMs: number): HarnessSession => ({
   agentSessionId: `fake-${crypto.randomUUID()}`,
@@ -80,21 +73,6 @@ const createFakeHarnessRecord = (): RuntimeHarnessRecord => {
     },
   });
 };
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-stream-test-"));
-
-  ({ app, close, eventBus } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([createFakeHarnessRecord()]),
-  }));
-});
-
-afterAll(async () => {
-  await close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
 
 const waitForSessionStatus = (bus: EventBus, sessionId: string, expectedStatus: string) =>
   waitForSyncEvent(
@@ -263,7 +241,15 @@ const getPatchTextParts = (patch: JsonPatch) => {
   });
 };
 
-describe("session stream", () => {
+describeProjectApp("session stream", (setup) => {
+  let app: OpenAPIHono<AppBindings>;
+  let eventBus: EventBus;
+  setup(
+    (handle) => {
+      ({ app, eventBus } = handle);
+    },
+    () => ({ harnessRegistry: createTestHarnessRegistry([createFakeHarnessRecord()]) }),
+  );
   test("sends end event with the current DB status", async () => {
     const projectRes = await app.request("/v1/projects", {
       method: "POST",
@@ -329,8 +315,7 @@ describe("session stream", () => {
 });
 
 describe("session stream active session replay", () => {
-  test("replays active session history as a single snapshot before live patches", async () => {
-    const replayRoot = mkdtempSync(join(tmpdir(), "pstdio-api-stream-history-test-"));
+  testWithApp("replays active session history as a single snapshot before live patches", async (open) => {
     const readyForLivePatch = Promise.withResolvers<void>();
     const exit = Promise.withResolvers<HarnessExit>();
     const liveMessage: SessionMessage = { id: "m3", role: "assistant", parts: [{ type: "text", text: "LIVE" }] };
@@ -351,9 +336,7 @@ describe("session stream active session replay", () => {
       app: replayApp,
       close: closeReplayApp,
       eventBus: replayEventBus,
-    } = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(replayRoot, "storage"),
+    } = await open({
       harnessRegistry: createTestHarnessRegistry([
         createHistoryReplayRecord({
           initialPatches,
@@ -425,88 +408,90 @@ describe("session stream active session replay", () => {
         await sse?.close();
       } finally {
         await closeReplayApp();
-        rmSync(replayRoot, { recursive: true, force: true });
       }
     }
   });
 
-  test("preserves native-unavailable resume offsets after the initial snapshot", async () => {
-    const overlapRoot = mkdtempSync(join(tmpdir(), "pstdio-api-stream-overlap-test-"));
+  testWithApp("preserves native-unavailable resume offsets after the initial snapshot", async (open) => {
     const readyForReply = Promise.withResolvers<void>();
     const {
       app: overlapApp,
       close: closeOverlapApp,
       eventBus: overlapEventBus,
-    } = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(overlapRoot, "storage"),
+    } = await open({
       harnessRegistry: createTestHarnessRegistry([createResumeOverlapRecord(readyForReply.promise)]),
     });
 
-    const projectRes = await overlapApp.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Overlap Replay Project" })),
-    });
-    const project = await projectRes.json();
+    let sse: ReturnType<typeof createSSEReader> | undefined;
+    try {
+      const projectRes = await overlapApp.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Overlap Replay Project" })),
+      });
+      const project = await projectRes.json();
 
-    const createRes = await overlapApp.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        project_id: project.id,
-        title: "Overlap replay session",
-        prompt: "hello",
-        agent: FAKE_ID,
-      }),
-    });
-    const session = await createRes.json();
-    await waitForSessionStatus(overlapEventBus, session.id, "completed");
+      const createRes = await overlapApp.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          project_id: project.id,
+          title: "Overlap replay session",
+          prompt: "hello",
+          agent: FAKE_ID,
+        }),
+      });
+      const session = await createRes.json();
+      await waitForSessionStatus(overlapEventBus, session.id, "completed");
 
-    const followUpRes = await overlapApp.request(`/v1/sessions/${session.id}/follow-up`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: "follow up" }),
-    });
-    expect(followUpRes.status).toBe(200);
+      const followUpRes = await overlapApp.request(`/v1/sessions/${session.id}/follow-up`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "follow up" }),
+      });
+      expect(followUpRes.status).toBe(200);
 
-    await waitForMessages(overlapApp, session.id, 3);
-    const streamRes = await openSessionStream(overlapApp, session.id);
-    expect(streamRes.status).toBe(200);
+      await waitForMessages(overlapApp, session.id, 3);
+      const streamRes = await openSessionStream(overlapApp, session.id);
+      expect(streamRes.status).toBe(200);
 
-    const sse = createSSEReader(streamRes);
-    const events = await readReplayEvents(sse, 3);
-    readyForReply.resolve();
-    events.push(...(await readReplayEvents(sse, 1)));
-    sse.close();
+      sse = createSSEReader(streamRes);
+      const events = await readReplayEvents(sse, 3);
+      readyForReply.resolve();
+      events.push(...(await readReplayEvents(sse, 1)));
 
-    expect(events[0]?.event).toBe("ready");
+      expect(events[0]?.event).toBe("ready");
 
-    const snapshotPatch = events[1]?.data as JsonPatch;
-    expect(snapshotPatch).toMatchObject({
-      op: "replace",
-      path: "/messages",
-    });
-    expect(getPatchTextParts(snapshotPatch)).toEqual(["FIRST", "FIRST DONE", "SECOND"]);
+      const snapshotPatch = events[1]?.data as JsonPatch;
+      expect(snapshotPatch).toMatchObject({
+        op: "replace",
+        path: "/messages",
+      });
+      expect(getPatchTextParts(snapshotPatch)).toEqual(["FIRST", "FIRST DONE", "SECOND"]);
 
-    expect(events[2]?.data).toEqual({ op: "replace", path: "/approval_requests", value: [] });
-    expect(events[3]?.event).toBe("patch");
-    // A paused consumer may receive a coalesced snapshot instead of an incremental patch.
-    const updatedMessages = applyConversationPatch(
-      [...(snapshotPatch.value as SessionMessage[])],
-      events[3]?.data as JsonPatch,
-    );
-    expect(updatedMessages.map(({ id }) => id)).toEqual(["m1", "m2", "m3", "m4"]);
-    expect(updatedMessages[3]?.parts[0]).toMatchObject({ text: "SECOND DONE" });
+      expect(events[2]?.data).toEqual({ op: "replace", path: "/approval_requests", value: [] });
+      expect(events[3]?.event).toBe("patch");
+      // A paused consumer may receive a coalesced snapshot instead of an incremental patch.
+      const updatedMessages = applyConversationPatch(
+        [...(snapshotPatch.value as SessionMessage[])],
+        events[3]?.data as JsonPatch,
+      );
+      expect(updatedMessages.map(({ id }) => id)).toEqual(["m1", "m2", "m3", "m4"]);
+      expect(updatedMessages[3]?.parts[0]).toMatchObject({ text: "SECOND DONE" });
 
-    // Let the resumed run settle before closing so its exit handling doesn't hit a closed db.
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      const res = await overlapApp.request(`/v1/sessions/${session.id}`);
-      if ((await res.json()).status === "completed") break;
-      await Bun.sleep(25);
+      // Let the resumed run settle before closing so its exit handling doesn't hit a closed db.
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const res = await overlapApp.request(`/v1/sessions/${session.id}`);
+        if ((await res.json()).status === "completed") break;
+        await Bun.sleep(25);
+      }
+    } finally {
+      readyForReply.resolve();
+      try {
+        await sse?.close();
+      } finally {
+        await closeOverlapApp();
+      }
     }
-
-    await closeOverlapApp();
-    rmSync(overlapRoot, { recursive: true, force: true });
   });
 });

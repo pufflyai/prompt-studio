@@ -8,8 +8,10 @@ export {
 export * from "./activity";
 export * from "./agents";
 export * from "./artifact-file-projections";
+export { hashAssetSource } from "./asset-source";
 export * from "./assets";
 export * from "./automation";
+export * from "./board-view-errors";
 export * from "./board-views";
 export * from "./cloud-workspaces";
 export { resolveCommandResourceParams, resourceContextValue } from "./command-resource-params";
@@ -30,6 +32,7 @@ export * from "./files";
 export * from "./harness";
 export * from "./harness-authentication";
 export * from "./harness-commands";
+export * from "./harness-preferences";
 export * from "./history-reconciliation";
 export { isShortcutInputKey, typesText, withNamedKeyCase } from "./keyboard-chords";
 export * from "./link-icons";
@@ -69,16 +72,25 @@ export * from "./session-imports";
 export * from "./session-messages";
 export * from "./session-resource-retention";
 export * from "./session-steering";
+export { SessionSubmissionPreconditionError } from "./session-submission-error";
 export * from "./sessions";
 export * from "./settings";
 export * from "./skills";
+export * from "./storage-errors";
 export { createStorageId, createStorageMigration } from "./storage-identities";
 export { resolveCollectionIndexes } from "./storage-indexes";
 export { createStoragePositions, storagePositionsDevice } from "./storage-positions";
 export * from "./text-editing";
 export * from "./tool-result";
 export * from "./workbench-context";
+export * from "./workspace-capabilities";
 export * from "./workspace-collection";
 export * from "./workspace-diffs";
+export {
+  WorkspaceNameConflictError,
+  WorkspaceNameValidationError,
+  WorkspaceNotRenameableError,
+  workspaceNameMaxLength,
+} from "./workspace-errors";
 export * from "./workspace-query";
 export * from "./workspaces";

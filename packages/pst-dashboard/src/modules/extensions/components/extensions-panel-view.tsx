@@ -8,7 +8,7 @@ import type {
 import { EmptyState } from "@pstdio/ui";
 import type { AgentInfo } from "pst-api-contracts";
 import { selectExtensionUpgradeCandidates } from "pst-api-contracts/extension-host";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
 import type { ExtensionActionState } from "./extension-action-feedback";
@@ -26,6 +26,10 @@ import { ExtensionListRow } from "./extension-list-row";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
 import { ExtensionsColumnHeader, ExtensionsPanelHeader } from "./extensions-panel-header";
 import { MarketplaceExtensionRow } from "./marketplace-extension-row";
+
+// Keep the last painted catalog available while navigation, typing and
+// toolbar actions commit. React can interrupt the expensive row update.
+const CatalogRows = ({ children }: { children: ReactNode }) => useDeferredValue(children);
 
 export interface ExtensionsPanelViewProps {
   header?: ReactNode;
@@ -182,72 +186,76 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             )}
           </EmptyState>
         )}
-        <Stack gap="0">
-          {groups
-            .filter((group) => group.extensions.length > 0)
-            .flatMap((group) => [
-              <HStack
-                key={group.key}
-                paddingX="lg"
-                paddingY="sm"
-                gap="sm"
-                bg="bg.subtle"
-                borderBottomWidth="1px"
-                borderColor="border.subtle"
-                data-testid={`extensions-group-${group.key}`}
-              >
-                <Text as="h2" textStyle="label/XS/medium">
-                  {t(`projectSettings.extensionsPanel.${group.key}Group`)}
-                </Text>
-                <Badge variant="number" size="xs">
-                  {group.extensions.length}
-                </Badge>
-              </HStack>,
-              ...group.extensions.map((extension) => (
-                <ExtensionListRow
-                  key={extension.id}
-                  rowRef={(node) => props.rowRef?.(`installed:${extension.id}`, node)}
-                  extension={extension}
-                  diagnostics={diagnosticsByExtensionId.get(extension.extensionId) ?? []}
-                  unavailableHarnesses={unavailableExtensionHarnesses(extension, harnesses, agents)}
-                  action={actionStates[extension.id]}
-                  sourceChanging={sourceChangingIds?.has(extension.id)}
-                  onDismissAction={(expected) => onDismissAction?.(extension.id, expected)}
-                  onRetryAction={() => onRetryAction?.(extension.id)}
-                  onToggle={(enabled) => onToggle?.(extension, enabled)}
-                  onUpgrade={() => onUpgrade?.(extension)}
-                  onOpen={() => onOpen?.(extension)}
-                />
-              )),
-            ])}
-        </Stack>
-
-        {visibleMarketplace.length > 0 && (
-          <Stack gap="0" data-testid="extensions-group-available">
-            <Text
-              as="h2"
-              paddingX="lg"
-              paddingTop="md"
-              paddingBottom="2xs"
-              textStyle="label/XS/medium"
-              color="fg.subtle"
-            >
-              {t("projectSettings.extensionsPanel.marketplace.group", { count: visibleMarketplace.length })}
-            </Text>
-            {visibleMarketplace.map((extension) => (
-              <MarketplaceExtensionRow
-                key={extension.installName}
-                rowRef={(node) => props.rowRef?.(`marketplace:${extension.installName}`, node)}
-                extension={extension}
-                action={actionStates[marketplaceActionKey(extension.installName)]}
-                onDismissAction={(expected) => onDismissAction?.(marketplaceActionKey(extension.installName), expected)}
-                onRetryAction={() => onRetryAction?.(marketplaceActionKey(extension.installName))}
-                onInstall={() => onInstallMarketplace?.(extension)}
-                onOpen={() => onOpenMarketplace?.(extension)}
-              />
-            ))}
+        <CatalogRows>
+          <Stack gap="0">
+            {groups
+              .filter((group) => group.extensions.length > 0)
+              .flatMap((group) => [
+                <HStack
+                  key={group.key}
+                  paddingX="lg"
+                  paddingY="sm"
+                  gap="sm"
+                  bg="bg.subtle"
+                  borderBottomWidth="1px"
+                  borderColor="border.subtle"
+                  data-testid={`extensions-group-${group.key}`}
+                >
+                  <Text as="h2" textStyle="label/XS/medium">
+                    {t(`projectSettings.extensionsPanel.${group.key}Group`)}
+                  </Text>
+                  <Badge variant="number" size="xs">
+                    {group.extensions.length}
+                  </Badge>
+                </HStack>,
+                ...group.extensions.map((extension) => (
+                  <ExtensionListRow
+                    key={extension.id}
+                    rowRef={(node) => props.rowRef?.(`installed:${extension.id}`, node)}
+                    extension={extension}
+                    diagnostics={diagnosticsByExtensionId.get(extension.extensionId) ?? []}
+                    unavailableHarnesses={unavailableExtensionHarnesses(extension, harnesses, agents)}
+                    action={actionStates[extension.id]}
+                    sourceChanging={sourceChangingIds?.has(extension.id)}
+                    onDismissAction={(expected) => onDismissAction?.(extension.id, expected)}
+                    onRetryAction={() => onRetryAction?.(extension.id)}
+                    onToggle={(enabled) => onToggle?.(extension, enabled)}
+                    onUpgrade={() => onUpgrade?.(extension)}
+                    onOpen={() => onOpen?.(extension)}
+                  />
+                )),
+              ])}
           </Stack>
-        )}
+
+          {visibleMarketplace.length > 0 && (
+            <Stack gap="0" data-testid="extensions-group-available">
+              <Text
+                as="h2"
+                paddingX="lg"
+                paddingTop="md"
+                paddingBottom="2xs"
+                textStyle="label/XS/medium"
+                color="fg.subtle"
+              >
+                {t("projectSettings.extensionsPanel.marketplace.group", { count: visibleMarketplace.length })}
+              </Text>
+              {visibleMarketplace.map((extension) => (
+                <MarketplaceExtensionRow
+                  key={extension.installName}
+                  rowRef={(node) => props.rowRef?.(`marketplace:${extension.installName}`, node)}
+                  extension={extension}
+                  action={actionStates[marketplaceActionKey(extension.installName)]}
+                  onDismissAction={(expected) =>
+                    onDismissAction?.(marketplaceActionKey(extension.installName), expected)
+                  }
+                  onRetryAction={() => onRetryAction?.(marketplaceActionKey(extension.installName))}
+                  onInstall={() => onInstallMarketplace?.(extension)}
+                  onOpen={() => onOpenMarketplace?.(extension)}
+                />
+              ))}
+            </Stack>
+          )}
+        </CatalogRows>
         {marketplaceReady && availableMarketplace.length === 0 && visible.length > 0 && !filters.search && (
           <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
             {t("projectSettings.extensionsPanel.marketplace.allInstalled")}

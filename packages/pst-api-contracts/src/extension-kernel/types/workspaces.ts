@@ -66,6 +66,8 @@ export interface ExtensionWorkspace {
 }
 
 export interface ExtensionWorkspaceCreateInput {
+  /** Choose a run-derived UUID for retry-safe creation. An existing ID is refused. */
+  id?: string;
   projectId?: string;
   shorthandBase?: string;
   providerId: string;
@@ -75,6 +77,7 @@ export interface ExtensionWorkspaceCreateInput {
 
 /** @deprecated Use ExtensionWorkspaceCreateInput. */
 export interface CreateExtensionWorkspaceInput {
+  id?: string;
   project_id?: string;
   /** Identifier prefix: starts with a letter or number; letters, numbers, hyphens, and underscores only. */
   shorthand_base: string;

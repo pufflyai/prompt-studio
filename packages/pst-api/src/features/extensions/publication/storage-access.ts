@@ -10,7 +10,12 @@ type Source = { version: string | null; source_ref: string | null; source_path: 
 export const createPublicationStorageAccess = (
   deps: Pick<
     ExtensionsRouteDeps,
-    "extensionService" | "extensionStorageService" | "assetTransferService" | "accountService"
+    | "extensionService"
+    | "extensionStorageService"
+    | "assetTransferService"
+    | "accountService"
+    | "extensionApiMode"
+    | "publishedExtensionCatalog"
   >,
   input: { projectId: string; extensionId: string; extensionInstanceId: string; source?: Source },
 ) => {

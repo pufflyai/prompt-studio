@@ -1,4 +1,5 @@
 import {
+  type CommandContext,
   defineCommand,
   defineNavigationItem,
   definePage,
@@ -11,6 +12,11 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { letterPage, letterResource, mailboxPage } from "./panel-view-contracts";
+
+// The panel journeys run on both APIs. Each saved letter belongs to this project and fixture.
+const letterName = (id: string) => `${id}.json`;
+const findLetter = async (files: CommandContext["storage"]["files"], id: string) =>
+  (await files.list()).find((file) => file.name === letterName(id));
 
 export const addLetterViewer = defineCommand({
   id: "add-letter-viewer",
@@ -31,7 +37,10 @@ export const completeLetter = defineCommand({
   async run(ctx, params) {
     if (params.delay) await new Promise((resolve) => setTimeout(resolve, params.delay));
     const resource = letterResource(`saved-${crypto.randomUUID()}`, ctx.projectId);
-    await ctx.storage.collection("panel-view-letters").put(resource.id, resource);
+    await ctx.storage.files.put({
+      name: letterName(resource.id),
+      data: new TextEncoder().encode(JSON.stringify(resource)),
+    });
     ctx.navigation.open({
       kind: "viewer",
       operation: "replace",
@@ -42,12 +51,24 @@ export const completeLetter = defineCommand({
     return resource;
   },
 });
+const readLetter = defineCommand({
+  id: "read-letter",
+  title: "Read saved letter",
+  async run(ctx) {
+    if (!ctx.resource) return null;
+    const files = ctx.storage.files;
+    const letter = await findLetter(files, ctx.resource.id);
+    return letter ? JSON.parse(new TextDecoder().decode(await files.getBytes(letter.id))) : null;
+  },
+});
 export const deleteLetter = defineCommand({
   id: "delete-letter",
   title: "Delete letter",
   async run(ctx) {
     if (!ctx.resource) return;
-    await ctx.storage.collection("panel-view-letters").delete(ctx.resource.id);
+    const files = ctx.storage.files;
+    const letter = await findLetter(files, ctx.resource.id);
+    if (letter) await files.delete(letter.id);
     await ctx.resources.removed(ctx.resource);
   },
 });
@@ -174,7 +195,7 @@ export const createPanelViewFixture = (baseUrl: string) => {
   });
   const emptyMenu = defineView({ id: "empty-menu", title: "Empty menu", body: { kind: "tree", body: async () => [] } });
   return {
-    commands: [addLetterViewer, completeLetter, deleteLetter, headerContext],
+    commands: [addLetterViewer, completeLetter, readLetter, deleteLetter, headerContext],
     resourceKinds: [kind],
     views: [reader, browser, toolbar, activity, emptyMenu],
     viewMenus: [

@@ -11,6 +11,7 @@ import {
 import { rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { threadId } from "node:worker_threads";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   isPreparationHost,
   type PreparedExtensionRevision,
@@ -251,7 +252,10 @@ const recoverInstall = async (intentPath: string, disposing: boolean) => {
   if (!intent) return;
   const ownedHere = intent.owner.pid === process.pid;
   if (!(disposing && ownedHere) && isFileMutationOwnerAlive(intent.owner)) return;
-  const accepted = await readAcceptedRevision(intent.targetPath);
+  const accepted = await readAcceptedRevision(
+    intent.targetPath,
+    intent.revision?.extensionApiMode ?? legacyExtensionApi,
+  );
   const committed = Boolean(
     intent.revision && preparedRevisionState(accepted) === preparedRevisionState(intent.revision),
   );

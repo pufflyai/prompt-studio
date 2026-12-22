@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSyncSpace, openState, sealUpdate } from "pst-sync/encryption";
-import { createDocumentRelay, createLiveConnection } from "pst-sync/relay";
+import { createDocumentRelay, createLiveConnection, retireRelayDocument } from "pst-sync/relay";
 import * as Y from "yjs";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { retireFolderCopies } from "./folder-copy-retirement";
@@ -66,6 +66,19 @@ test("a project's old Cloud folder copy catalog is emptied on the relay, retryin
     const retired = new Y.Doc();
     Y.applyUpdate(retired, await openState(space, documentId, state!, await relay.state(state!)));
     expect(retired.getMap("sources").size).toBe(0);
+    const heads: number[] = [];
+    const frozen = {
+      ...relay,
+      bridge: {
+        upgraded: () => true,
+        freeze: async () => {},
+        complete: async (head: number) => {
+          heads.push(head);
+        },
+      },
+    };
+    expect(await retireRelayDocument({ space, documentId, relay: frozen })).toBe("retired");
+    expect(heads).toEqual([lastSequence]);
   } finally {
     controller.abort();
     peer.close();

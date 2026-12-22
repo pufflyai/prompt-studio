@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import type { ExtensionAccountApi, ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
+import type { LegacyExtensionStorageApi } from "pst-api-contracts/extension-host";
+import type { ExtensionAccountApi } from "pst-api-contracts/extension-kernel";
 import { makeRunner } from "../runner/runner.test-fixture";
 import { extensionContextSurface } from "./context-surface";
 import { uncoveredContextFunctions } from "./context-surface-coverage";
@@ -54,7 +55,7 @@ test("private storage capability and calls survive the backend scope boundary", 
     signal: new AbortController().signal,
     call: async (path, args) => resolveSurfaceCall(host, surface, path, args, "async"),
     notify: () => {},
-  }) as { storage: ExtensionStorageApi };
+  }) as { storage: LegacyExtensionStorageApi };
   expect(context.storage.private?.version).toBe(1);
   const scoped = context.storage.scope({
     type: "resource",
@@ -78,7 +79,7 @@ test("the process context omits private operations that the host does not provid
     signal: new AbortController().signal,
     call: async () => {},
     notify: () => {},
-  }) as { storage: ExtensionStorageApi; account: ExtensionAccountApi };
+  }) as { storage: LegacyExtensionStorageApi; account: ExtensionAccountApi };
   const scoped = context.storage.scope({
     type: "resource",
     resource: { extensionId: "example.private", type: "note", id: "note" },

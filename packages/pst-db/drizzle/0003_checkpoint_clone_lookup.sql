@@ -1,0 +1,1 @@
+CREATE INDEX `sessions_original_idx` ON `sessions` (`original_session_id`);

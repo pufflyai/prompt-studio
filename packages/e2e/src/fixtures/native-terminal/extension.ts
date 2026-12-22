@@ -1,4 +1,5 @@
 import {
+  type CommandContext,
   defineCommand,
   defineExtension,
   defineNavigationItem,
@@ -8,11 +9,24 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 
+const name = "opens.txt";
+const readOpens = async (files: CommandContext["storage"]["files"]) => {
+  const file = (await files.list()).find((entry) => entry.name === name);
+  const opens = file ? Number(new TextDecoder().decode(await files.getBytes(file.id))) : 0;
+  return { file, opens };
+};
+
 const body: TerminalViewBody = {
   kind: "terminal",
   async session(ctx) {
-    const count = (await ctx.storage.get<number>("opens")) ?? 0;
-    await ctx.storage.set("opens", count + 1);
+    const files = ctx.storage.files;
+    const { file, opens } = await readOpens(files);
+    const input = { name, data: new TextEncoder().encode(String(opens + 1)) };
+    if (file && "update" in files && typeof files.update === "function") await files.update(file.id, input);
+    else {
+      await files.put(input);
+      if (file) await files.delete(file.id);
+    }
     return { workspaceId: ctx.workspaceId, env: { PSTDIO_NATIVE_VIEW: "public-fixture" } };
   },
 };
@@ -48,7 +62,7 @@ const open = defineCommand({
 const status = defineCommand({
   id: "status",
   title: "Read console status",
-  run: async (ctx) => ({ opens: (await ctx.storage.get<number>("opens")) ?? 0 }),
+  run: async (ctx) => ({ opens: (await readOpens(ctx.storage.files)).opens }),
 });
 export default defineExtension({
   views: [terminal, landing],

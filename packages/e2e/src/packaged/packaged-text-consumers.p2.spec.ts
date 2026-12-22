@@ -70,7 +70,7 @@ test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
 
-/** Local adoption qualification uses packed output; it cannot qualify unpublished dependency ranges. */
+// Only the migrated consumers use the packed SDK. The shipping host installs their declared dependencies.
 const consumerSources = (root: string) =>
   ["pstdio-notes", "pstdio-planner"].map((name) => {
     const source = join(root, name);
@@ -78,7 +78,7 @@ const consumerSources = (root: string) =>
       recursive: true,
       filter: (path) => !path.split(/[\\/]/).some((part) => ["node_modules", "dist", ".canvas"].includes(part)),
     });
-    installBuiltSdk(source);
+    if (process.env.E2E_SQLITE === "1") installBuiltSdk(source);
     return { source, installName: name };
   });
 
@@ -102,7 +102,7 @@ test("Notes and Planner use public native sessions while retaining domain titles
   phase("project created");
   const command = async <T>(owner: string, id: string, params: Record<string, unknown>) => {
     const result = await client.extensions.execute(`${owner}.command.${id}`, { projectId: project.id, params });
-    expect(result.outcome.ok).toBe(true);
+    expect(result.outcome.ok, result.outcome.ok ? undefined : result.outcome.reason).toBe(true);
     if (!result.outcome.ok) throw new Error(result.outcome.reason);
     return result.outcome.value as T;
   };

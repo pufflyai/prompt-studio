@@ -1,8 +1,6 @@
-import type { CommandContext, ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
+import { extensionContextApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import type { CommandContext, RecordsResourcesApi, RecordsStorageApi } from "pst-api-contracts/extension-kernel";
 import { createCommandContextDefaults } from "./command-context-defaults";
-import { connectMemoryQueryResources } from "./memory-query-resources";
-import { createMemoryResourceLinks } from "./memory-resource-links";
-import { createMemoryResources } from "./memory-resources";
 
 type ContextNamespace =
   | "project"
@@ -35,37 +33,39 @@ export type CommandContextOverrides = Partial<Omit<CommandContext, ContextNamesp
   [K in ContextNamespace]?: Partial<CommandContext[K]>;
 };
 export interface CommandContextInput<TParams extends Record<string, unknown>> {
-  storage: ExtensionStorageApi;
+  storage: RecordsStorageApi;
+  /** Defaults to an empty project. Resource writes require an explicit service. */
+  resources?: RecordsResourcesApi;
   params: TParams;
   projectId?: string;
-  resourcePrefixes?: Record<string, string>;
   overrides?: CommandContextOverrides;
 }
-// Only the counters are shared per storage. Each context resolves prefixes from its own
-// input, so a context that overrides the project shorthand allocates with that prefix.
-const linksByStorage = new WeakMap<ExtensionStorageApi, Parameters<typeof createMemoryResourceLinks>[0]["edges"]>();
-const sequencesByStorage = new WeakMap<ExtensionStorageApi, Map<string, number>>();
+const requireResources = async (): Promise<never> => {
+  throw new Error("Provide a resource service for resource writes.");
+};
+
+const emptyResources: RecordsResourcesApi = {
+  identity: async () => null,
+  identityMany: async ({ ids }) => ids.map(() => null),
+  findByShorthand: async () => [],
+  resolveMany: async () => [],
+  resolveOpenings: async () => [],
+  queryRelated: async () => ({ items: [], nextCursor: null }),
+  queryAnchors: async () => ({ items: [], nextCursor: null }),
+  queryAnchorsMany: async () => ({ items: [], nextCursor: null }),
+  listAnchors: async () => ({ items: [] }),
+  addAnchors: requireResources,
+  removeAnchors: requireResources,
+  allocate: requireResources,
+  allocateMany: requireResources,
+  removed: requireResources,
+};
+
 const paramsByContext = new WeakMap<object, Record<string, unknown>>();
 
 export const makeCommandContext = <TParams extends Record<string, unknown>>(input: CommandContextInput<TParams>) => {
-  const { storage, params, projectId = "proj-1", overrides } = input;
-  let sequences = sequencesByStorage.get(storage);
-  if (!sequences) {
-    sequences = new Map<string, number>();
-    sequencesByStorage.set(storage, sequences);
-  }
-  let edges = linksByStorage.get(storage);
-  if (!edges) {
-    edges = new Map();
-    linksByStorage.set(storage, edges);
-  }
-  const resources = createMemoryResources(
-    input.resourcePrefixes ?? {},
-    sequences,
-    createMemoryResourceLinks({ projectId, extensionId: overrides?.extensionId ?? "test.extension", edges }),
-    { projectId, extensionId: overrides?.extensionId ?? "test.extension" },
-  );
-  const base = createCommandContextDefaults({ projectId, storage, resources });
+  const { storage, resources, params, projectId = "proj-1", overrides } = input;
+  const base = createCommandContextDefaults({ projectId, storage, resources: resources ?? emptyResources });
   const context: CommandContext = {
     ...base,
     ...overrides,
@@ -99,8 +99,8 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
     stream: { ...base.stream, ...overrides?.stream },
     invocation: { ...base.invocation, ...overrides?.invocation },
   };
+  Object.defineProperty(context, extensionContextApi, { value: recordsExtensionApi });
   paramsByContext.set(context, params);
-  connectMemoryQueryResources(context.storage, context.resources);
   return context;
 };
 export const commandParamsFor = <TParams extends Record<string, unknown>>(context: CommandContext) =>

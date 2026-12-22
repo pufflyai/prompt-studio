@@ -1,8 +1,5 @@
-import type {
-  ExtensionContextBase,
-  WorkspaceProviderRef,
-  WorkspaceProviderResult,
-} from "pst-api-contracts/extension-kernel";
+import type { HostExtensionContext as ExtensionContextBase } from "pst-api-contracts/extension-host";
+import type { WorkspaceProviderRef, WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { removeInactiveWorkspaceProviderDirectory } from "./workspace-provider-directory";

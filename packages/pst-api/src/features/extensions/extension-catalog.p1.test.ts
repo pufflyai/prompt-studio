@@ -1,22 +1,18 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import type { createExtensionService } from "../../services/extension-service";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testProjectHome } from "../../test-utils/test-project-home";
+import type { EndpointApp as AppHandle } from "../../test-utils/test-with-app";
 import { writeProvisionHarnessExtension } from "../../test-utils/write-provision-harness-extension";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
+import { enableSkillSource, seedRecordSkills, writeRecordSkillSource } from "../skills/endpoints/skill-source.fixture";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
-import { hashExtensionSource, loadExtensionSource } from "./extension-runtime";
-
-type AppHandle = Awaited<ReturnType<typeof createTestApp>>;
 
 const CLAUDE_CODE_ID = testHarnessId("claude-code");
 
-const writeCatalogExtension = (root: string, options?: { escapeTemplate?: boolean }) => {
+const writeCatalogExtension = (root: string, handle: AppHandle) => {
   const sourcePath = join(root, "catalog-extension");
   mkdirSync(join(sourcePath, "templates"), { recursive: true });
   mkdirSync(join(sourcePath, "skills", "lab-skill", "notes"), { recursive: true });
@@ -28,7 +24,7 @@ const writeCatalogExtension = (root: string, options?: { escapeTemplate?: boolea
       displayName: "Test Catalog",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${handle.deps.extensionApiMode.apiVersion}` },
     }),
   );
   writeFileSync(join(sourcePath, "templates", "lab-ticket.md"), "# Lab Ticket\n", "utf8");
@@ -46,7 +42,7 @@ export default {
       ref: { kind: "template", id: "catalogTicket" },
       title: "Catalog Ticket",
       type: "ticket",
-      source: asset(${JSON.stringify(options?.escapeTemplate ? "../outside.md" : "./templates/lab-ticket.md")}),
+      source: asset("./templates/lab-ticket.md"),
     },
   ],
   skills: [
@@ -65,40 +61,20 @@ export default {
   return sourcePath;
 };
 
-const enableSource = async (
-  extensionService: ReturnType<typeof createExtensionService>,
-  projectId: string,
-  sourcePath: string,
-  installName: string,
-) => {
-  const loaded = await loadExtensionSource(sourcePath);
-  return extensionService.enableInstalledSourceForProject({
-    projectId,
-    installName,
-    displayName: loaded.metadata.displayName,
-    extensionId: loaded.metadata.id,
-    manifest: loaded.manifest,
-    name: loaded.metadata.name,
-    sourceHash: hashExtensionSource(sourcePath),
-    sourcePath,
-    version: loaded.metadata.version ?? null,
-  });
-};
-
 // Enable a harness extension whose workspace.provision hook syncs skills into .claude/skills.
-const enableProvisionHarness = (
-  extensionService: ReturnType<typeof createExtensionService>,
-  projectId: string,
-  root: string,
-) =>
-  enableSource(
-    extensionService,
+const enableProvisionHarness = (handle: AppHandle, projectId: string, root: string) =>
+  enableSkillSource(
+    handle,
     projectId,
-    writeProvisionHarnessExtension(root, {
-      installName: `provision-harness-${projectId}`,
-      localId: "claude-code",
-      skillsDir: ".claude/skills",
-    }),
+    writeProvisionHarnessExtension(
+      root,
+      {
+        installName: `provision-harness-${projectId}`,
+        localId: "claude-code",
+        skillsDir: ".claude/skills",
+      },
+      handle.deps.extensionApiMode,
+    ),
     `provision-harness-${projectId}`,
   );
 
@@ -112,159 +88,175 @@ const createProject = async (handle: AppHandle, name: string) => {
   return res.json() as Promise<{ id: string }>;
 };
 
-let handle: AppHandle;
-let tempRoot: string;
-
-beforeEach(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-extension-catalog-test-"));
-  handle = await createTestApp({
-    harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("claude-code", { availability: "INSTALLED" })]),
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
+const testCatalog = (name: string, run: (handle: AppHandle, tempRoot: string) => Promise<void>, installed = true) =>
+  testProjectHome(name, async ({ open, root }) => {
+    const harness = createTestHarnessRecord("claude-code", installed ? { availability: "INSTALLED" } : undefined);
+    const handle = await open({ harnessRegistry: createTestHarnessRegistry([harness]) });
+    try {
+      await handle.startupSettled;
+      await run(handle, root);
+    } finally {
+      await handle.close();
+    }
   });
-});
+const addProjectSkills = async (handle: AppHandle, projectId: string, root: string) => {
+  const rows = [
+    { name: "healthy", description: "Available project skill", content: "# Healthy\n" },
+    { name: "catalog-skill", description: "Shadowed project skill", content: "# Shadowed\n" },
+  ];
+  const { skillService } = handle.deps;
+  if (skillService.storage === "legacy") {
+    for (const { name, description, content } of rows)
+      await skillService.create({
+        project_id: projectId,
+        name,
+        description,
+        files: [{ path: "SKILL.md", content, encoding: "utf8" }],
+      });
+    return;
+  }
+  const sourcePath = await writeRecordSkillSource(root, handle);
+  await seedRecordSkills(handle, sourcePath, projectId, rows);
+};
 
-afterEach(async () => {
-  await handle.close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
+const queryNames = async (handle: AppHandle, projectId: string, limit?: number) => {
+  const names: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await handle.deps.skillService.query(projectId, { limit, cursor });
+    names.push(...page.items.map((skill) => skill.name));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return names.sort();
+};
 
 describe("extension-backed skill catalog", () => {
-  test("lists extension-backed skills and installs directory skills into registered repos", async () => {
-    const project = await createProject(handle, "Skill Catalog Project");
-    const sourcePath = writeCatalogExtension(tempRoot);
-    await enableSource(handle.deps.extensionService, project.id, sourcePath, "catalog");
-    await enableProvisionHarness(handle.deps.extensionService, project.id, tempRoot);
+  testCatalog(
+    "lists extension-backed skills and installs directory skills into registered repos",
+    async (handle, tempRoot) => {
+      const project = await createProject(handle, "Skill Catalog Project");
+      const sourcePath = writeCatalogExtension(tempRoot, handle);
+      await enableSkillSource(handle, project.id, sourcePath, "catalog");
+      await enableProvisionHarness(handle, project.id, tempRoot);
 
-    const listRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
-    expect(listRes.status).toBe(200);
-    const skills = await listRes.json();
-    expect(skills.find((skill: { name: string }) => skill.name === "catalog-skill")).toMatchObject({
-      source_kind: "extension",
-      extension_id: "pstdio.test-catalog",
-      key: "catalogSkill",
-      title: "Catalog Skill",
-      enabled: true,
-    });
+      const listRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
+      expect(listRes.status).toBe(200);
+      const skills = await listRes.json();
+      expect(skills.find((skill: { name: string }) => skill.name === "catalog-skill")).toMatchObject({
+        source_kind: "extension",
+        extension_id: "pstdio.test-catalog",
+        key: "catalogSkill",
+        title: "Catalog Skill",
+        enabled: true,
+      });
 
-    const getRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`);
-    expect(getRes.status).toBe(200);
-    const skill = await getRes.json();
-    expect(skill.files.map((file: { path: string }) => file.path).sort()).toEqual(["SKILL.md", "notes/example.md"]);
+      const getRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`);
+      expect(getRes.status).toBe(200);
+      const skill = await getRes.json();
+      expect(skill.files.map((file: { path: string }) => file.path).sort()).toEqual(["SKILL.md", "notes/example.md"]);
 
-    const disableRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enabled: false }),
-    });
-    expect(disableRes.status).toBe(200);
+      const disableRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(disableRes.status).toBe(200);
 
-    const disabledListRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
-    const disabledSkills = await disabledListRes.json();
-    expect(disabledSkills.some((entry: { name: string }) => entry.name === "catalog-skill")).toBe(false);
+      const disabledListRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
+      const disabledSkills = await disabledListRes.json();
+      expect(disabledSkills.some((entry: { name: string }) => entry.name === "catalog-skill")).toBe(false);
 
-    const enableRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enabled: true }),
-    });
-    expect(enableRes.status).toBe(200);
+      const enableRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: true }),
+      });
+      expect(enableRes.status).toBe(200);
 
-    await handle.app.request("/v1/agents", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ agent_id: CLAUDE_CODE_ID }),
-    });
+      await handle.app.request("/v1/agents", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ agent_id: CLAUDE_CODE_ID }),
+      });
 
-    const repoPath = (await handle.deps.workspaceService.getDefault(project.id))!.root_path!;
-    await provisionProjectWorkspaces(handle.deps, project.id);
-    expect(readFileSync(join(repoPath, ".claude", "skills", "catalog-skill", "SKILL.md"), "utf8")).toBe(
-      "# Lab Skill\n",
-    );
-    expect(existsSync(join(repoPath, ".claude", "skills", "catalog-skill", "notes", "example.md"))).toBe(true);
-  });
+      const repoPath = (await handle.deps.workspaceService.getDefault(project.id))!.root_path!;
+      await provisionProjectWorkspaces(handle.deps, project.id);
+      expect(readFileSync(join(repoPath, ".claude", "skills", "catalog-skill", "SKILL.md"), "utf8")).toBe(
+        "# Lab Skill\n",
+      );
+      expect(existsSync(join(repoPath, ".claude", "skills", "catalog-skill", "notes", "example.md"))).toBe(true);
+    },
+  );
 
-  test("keeps workspaces and healthy skills usable when a skill asset disappears and returns", async () => {
-    const project = await createProject(handle, "Missing Skill Project");
-    const sourcePath = writeCatalogExtension(tempRoot);
-    await enableSource(handle.deps.extensionService, project.id, sourcePath, "catalog");
-    await enableProvisionHarness(handle.deps.extensionService, project.id, tempRoot);
-    await handle.deps.skillService.create({
-      project_id: project.id,
-      name: "healthy",
-      description: "Available project skill",
-      files: [{ path: "SKILL.md", content: "# Healthy\n", encoding: "utf8" }],
-    });
-    await handle.deps.skillService.create({
-      project_id: project.id,
-      name: "catalog-skill",
-      description: "Shadowed project skill",
-      files: [{ path: "SKILL.md", content: "# Shadowed\n", encoding: "utf8" }],
-    });
-    const workspace = (await handle.deps.workspaceService.getDefault(project.id))!;
-    const skillDirectory = join(sourcePath, "skills", "lab-skill");
-    await provisionProjectWorkspaces(handle.deps, project.id);
-    const installedSkill = join(workspace.root_path!, ".claude/skills/catalog-skill");
-    writeFileSync(join(installedSkill, "notes/example.md"), "My edited copy\n");
-    rmSync(skillDirectory, { recursive: true });
+  testCatalog(
+    "keeps workspaces and healthy skills usable when a skill asset disappears and returns",
+    async (handle, tempRoot) => {
+      const project = await createProject(handle, "Missing Skill Project");
+      const sourcePath = writeCatalogExtension(tempRoot, handle);
+      await enableSkillSource(handle, project.id, sourcePath, "catalog");
+      await enableProvisionHarness(handle, project.id, tempRoot);
+      await addProjectSkills(handle, project.id, tempRoot);
+      const workspace = (await handle.deps.workspaceService.getDefault(project.id))!;
+      expect(await queryNames(handle, project.id, 1)).toEqual(["catalog-skill", "healthy"]);
+      const skillDirectory = join(sourcePath, "skills", "lab-skill");
+      await provisionProjectWorkspaces(handle.deps, project.id);
+      const installedSkill = join(workspace.root_path!, ".claude/skills/catalog-skill");
+      writeFileSync(join(installedSkill, "notes/example.md"), "My edited copy\n");
+      rmSync(skillDirectory, { recursive: true });
 
-    const list = await handle.app.request(`/v1/projects/${project.id}/skills`);
-    expect(list.status).toBe(200);
-    expect((await list.json()).map((skill: { name: string }) => skill.name)).toEqual(["healthy"]);
-    expect((await handle.deps.skillService.query(project.id)).items.map((skill) => skill.name)).toEqual(["healthy"]);
-    const pagedNames: string[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await handle.deps.skillService.query(project.id, { limit: 1, cursor });
-      pagedNames.push(...page.items.map((skill) => skill.name));
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
-    expect(pagedNames).toEqual(["healthy"]);
-    expect(await handle.deps.skillService.getByName(project.id, "healthy")).toMatchObject({ name: "healthy" });
-    await expectRejection(handle.deps.skillService.getByName(project.id, "catalog-skill")).toThrow(
-      "Package asset is missing",
-    );
+      const list = await handle.app.request(`/v1/projects/${project.id}/skills`);
+      expect(list.status).toBe(200);
+      expect((await list.json()).map((skill: { name: string }) => skill.name)).toEqual(["healthy"]);
+      expect(await queryNames(handle, project.id)).toEqual(["healthy"]);
+      expect(await queryNames(handle, project.id, 1)).toEqual(["healthy"]);
+      expect(await handle.deps.skillService.getByName(project.id, "healthy")).toMatchObject({ name: "healthy" });
+      await expectRejection(handle.deps.skillService.getByName(project.id, "catalog-skill")).toThrow(
+        "Package asset is missing",
+      );
 
-    await provisionProjectWorkspaces(handle.deps, project.id);
-    expect(await handle.deps.workspaceService.get(workspace.id)).toMatchObject({
-      initializing: false,
-      setup_error: null,
-    });
-    expect(readFileSync(join(workspace.root_path!, ".claude/skills/healthy/SKILL.md"), "utf8")).toBe("# Healthy\n");
-    expect(existsSync(join(installedSkill, "SKILL.md"))).toBe(false);
-    expect(readFileSync(join(installedSkill, "notes/example.md"), "utf8")).toBe("My edited copy\n");
-    const opened = await handle.app.request(`/v1/projects/${project.id}/open`, { method: "POST" });
-    expect(opened.status).toBe(200);
+      await provisionProjectWorkspaces(handle.deps, project.id);
+      expect(await handle.deps.workspaceService.get(workspace.id)).toMatchObject({
+        initializing: false,
+        setup_error: null,
+      });
+      expect(readFileSync(join(workspace.root_path!, ".claude/skills/healthy/SKILL.md"), "utf8")).toBe("# Healthy\n");
+      expect(existsSync(join(installedSkill, "SKILL.md"))).toBe(false);
+      expect(readFileSync(join(installedSkill, "notes/example.md"), "utf8")).toBe("My edited copy\n");
+      const opened = await handle.app.request(`/v1/projects/${project.id}/open`, { method: "POST" });
+      expect(opened.status).toBe(200);
 
-    mkdirSync(skillDirectory, { recursive: true });
-    writeFileSync(join(skillDirectory, "SKILL.md"), "# Restored\n");
-    await provisionProjectWorkspaces(handle.deps, project.id);
-    expect(readFileSync(join(workspace.root_path!, ".claude/skills/catalog-skill/SKILL.md"), "utf8")).toBe(
-      "# Restored\n",
-    );
-    expect((await handle.deps.skillService.query(project.id)).items.map((skill) => skill.name).sort()).toEqual([
-      "catalog-skill",
-      "healthy",
-    ]);
-  });
+      mkdirSync(skillDirectory, { recursive: true });
+      writeFileSync(join(skillDirectory, "SKILL.md"), "# Restored\n");
+      await provisionProjectWorkspaces(handle.deps, project.id);
+      expect(readFileSync(join(workspace.root_path!, ".claude/skills/catalog-skill/SKILL.md"), "utf8")).toBe(
+        "# Restored\n",
+      );
+      expect(await queryNames(handle, project.id)).toEqual(["catalog-skill", "healthy"]);
+      expect(readFileSync(join(installedSkill, "notes/example.md"), "utf8")).toBe("My edited copy\n");
+      const catalog = handle.deps.skillService;
+      await catalog.setPreference(project.id, "catalog-skill", { enabled: false });
+      expect((await catalog.getByName(project.id, "catalog-skill"))?.description).toBe("Shadowed project skill");
+      expect(await queryNames(handle, project.id, 1)).toEqual(["catalog-skill", "healthy"]);
+      await catalog.setPreference(project.id, "catalog-skill", { enabled: true });
+      expect((await catalog.getByName(project.id, "catalog-skill"))?.extension_id).toBe("pstdio.test-catalog");
+      expect(await queryNames(handle, project.id, 1)).toEqual(["catalog-skill", "healthy"]);
+    },
+  );
 
-  test("installs extension catalog skills to repos for available harnesses", async () => {
-    await handle.close();
-    handle = await createTestApp({
-      harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("claude-code")]),
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "isolated-storage"),
-    });
+  testCatalog(
+    "installs extension catalog skills to repos for available harnesses",
+    async (handle, tempRoot) => {
+      const project = await createProject(handle, "Agent Setup Project");
+      const sourcePath = writeCatalogExtension(tempRoot, handle);
+      await enableSkillSource(handle, project.id, sourcePath, "catalog");
+      await enableProvisionHarness(handle, project.id, tempRoot);
 
-    const project = await createProject(handle, "Agent Setup Project");
-    const sourcePath = writeCatalogExtension(tempRoot);
-    await enableSource(handle.deps.extensionService, project.id, sourcePath, "catalog");
-    await enableProvisionHarness(handle.deps.extensionService, project.id, tempRoot);
-
-    const repoPath = (await handle.deps.workspaceService.getDefault(project.id))!.root_path!;
-    await provisionProjectWorkspaces(handle.deps, project.id);
-    expect(readFileSync(join(repoPath, ".claude", "skills", "catalog-skill", "SKILL.md"), "utf8")).toBe(
-      "# Lab Skill\n",
-    );
-  });
+      const repoPath = (await handle.deps.workspaceService.getDefault(project.id))!.root_path!;
+      await provisionProjectWorkspaces(handle.deps, project.id);
+      expect(readFileSync(join(repoPath, ".claude", "skills", "catalog-skill", "SKILL.md"), "utf8")).toBe(
+        "# Lab Skill\n",
+      );
+    },
+    false,
+  );
 });

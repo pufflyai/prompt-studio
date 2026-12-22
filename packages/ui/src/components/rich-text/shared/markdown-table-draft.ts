@@ -53,7 +53,7 @@ export const createMarkdownTableDraft = (input: TableDraftInput) => {
   const document = transaction?.text.doc ?? new Y.Doc({ gc: false });
   if (!transaction) Y.applyUpdate(document, Y.encodeStateAsUpdate(binding.text.doc!));
   const update = (draft: string) => {
-    const text = document.getText("content");
+    const text = transaction?.text ?? document.getText("content");
     const current = text.toString().slice(start, text.length - suffixLength);
     const next = tableCellSource(applyMarkdownSourceChanges(loaded, value, draft));
     document.transact(() => {

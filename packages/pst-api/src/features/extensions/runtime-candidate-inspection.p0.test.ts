@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision, stopExtensionPreparation } from "pst-extensions";
 import { hashExtensionSource, loadExtensionSource } from "./extension-runtime";
 import { createRuntimeCandidateInspection } from "./runtime-candidate-inspection";
@@ -53,7 +54,7 @@ test("a later edit supersedes stalled candidate evaluation and completed content
     expect(
       await Promise.race([entered[1]!.promise.then(() => "superseded"), Bun.sleep(5_000).then(() => "stalled")]),
     ).toBe("superseded");
-    expect((await readAcceptedRevision(source))?.id).toBe(accepted.preparedRevision!.id);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(accepted.preparedRevision!.id);
     release.resolve();
     await Promise.all(work);
     await inspector.inspect(source);
@@ -122,7 +123,7 @@ test("background inspection detects dependency-only replacement without adopting
     expect(hashExtensionSource(source)).toBe(baseline);
     work = inspector.inspect(source);
     expect(await Promise.race([entered.promise.then(() => "inspected"), work.then(() => "skipped")])).toBe("inspected");
-    expect((await readAcceptedRevision(source))?.id).toBe(accepted.preparedRevision!.id);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(accepted.preparedRevision!.id);
     release.resolve();
     await work;
     await inspector.inspect(source);
@@ -131,7 +132,7 @@ test("background inspection detects dependency-only replacement without adopting
     expect(hashExtensionSource(source)).toBe(baseline);
     await inspector.inspect(source);
     expect(evaluations).toBe(2);
-    expect((await readAcceptedRevision(source))?.id).toBe(accepted.preparedRevision!.id);
+    expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(accepted.preparedRevision!.id);
     expect(errors).toEqual([]);
   } finally {
     release.resolve();

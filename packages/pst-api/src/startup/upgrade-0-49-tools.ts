@@ -1,5 +1,6 @@
 import { basename, dirname, join, resolve } from "node:path";
-import type { createInstalledExtensionSourcesDBService, createPreferencesDBService } from "pst-db";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import { resolvePstHome } from "pst-paths";
 import { hashExtensionSourceAsync } from "../features/extensions/extension-runtime";
@@ -16,16 +17,20 @@ type Source = NonNullable<Awaited<ReturnType<ReturnType<typeof createInstalledEx
 
 /** Historical migration only: preserve the recorded origin and edited source. */
 export async function upgrade049Tools(
-  preferences: Pick<ReturnType<typeof createPreferencesDBService>, "get" | "remove">,
+  preferences: {
+    get(key: typeof pending): Promise<{ value: unknown } | null | undefined>;
+    remove(key: typeof pending): Promise<unknown>;
+  },
   sources: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "get">,
   service: Pick<ReturnType<typeof createExtensionUpgradeService>, "upgradeInstalled" | "registry" | "releaseRef">,
+  extensionApiMode: ExtensionApiMode,
 ) {
   const row = await preferences.get(pending);
   if (!row) return;
   if (!Array.isArray(row.value) || !row.value.every((id) => typeof id === "string"))
     throw new Error("Invalid 0.49 tool upgrade list");
   const upgrade = async (source: Source) => {
-    if (!compatibilityError(source)) return;
+    if (!compatibilityError(source, { extensionApiMode })) return;
     const recorded = parseRegistrySourceRef(source.source_ref);
     if (
       source.source_kind !== "registry" ||
@@ -40,7 +45,7 @@ export async function upgrade049Tools(
     if (parent !== global && (basename(parent) !== "extensions" || basename(dirname(parent)) !== ".pstdio")) return;
     if (!source.source_hash || (await hashExtensionSourceAsync(source.source_path)) !== source.source_hash) return;
     const result = await service.upgradeInstalled(source, parent === global ? undefined : dirname(dirname(parent)));
-    if (compatibilityError(result.installedSource))
+    if (compatibilityError(result.installedSource, { extensionApiMode }))
       throw new Error(`Updated tool is still incompatible: ${source.extension_id}`);
   };
   // The preparation worker pool schedules bounded installs. Keep it fed while earlier

@@ -1,10 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pst-extensions/distribution";
 import { extensionReleaseTargets, selectCatalogRelease } from "./extension-release-targets";
-import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
+import { releaseExtensionApi, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const registry = Bun.argv[2];
 if (!registry) throw new Error("Usage: bun scripts/release/verify-psx-catalog.ts <registry-url>");
@@ -27,7 +26,7 @@ let verified = 0;
 for (const entry of targets) {
   const temp = await mkdtemp(join(tmpdir(), "pstdio-psx-pilot-"));
   try {
-    const release = selectCatalogRelease(entry, await client.versions(entry.id), EXTENSION_API_VERSION);
+    const release = selectCatalogRelease(entry, await client.versions(entry.id), releaseExtensionApi.apiVersion);
     if (!release) {
       console.log(`${entry.id} is awaiting its first PSX release.`);
       continue;
@@ -54,5 +53,5 @@ for (const entry of targets) {
   }
 }
 if (errors.length) throw new AggregateError(errors, "PSX catalog qualification failed.");
-console.log(`Verified ${verified} public releases for host API ${EXTENSION_API_VERSION}.`);
+console.log(`Verified ${verified} public releases for host API ${releaseExtensionApi.apiVersion}.`);
 console.log(JSON.stringify({ initialRuntimeBytes }));

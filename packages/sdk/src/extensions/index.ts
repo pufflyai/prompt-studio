@@ -88,7 +88,6 @@ export {
 } from "pst-api-contracts/extension-kernel";
 export { deriveMarkdownTitle, resolveSelectedValues } from "pst-sync-contracts";
 export { SDK_VERSION } from "../version";
-export { collectionTableQuery, collectionViewQuery } from "./collection-view";
 export { CommandOutcomeError, type CommandResponse, getCommandValue, unwrapCommandOutcome } from "./command-outcome";
 export { commandRefId, contributionRefId } from "./contribution-reference";
 export { defineCommand, defineHook, defineMiddleware, streamOf } from "./define-command";
@@ -226,6 +225,8 @@ export type {
   NotificationStatus,
   UpdateNotificationInput,
 } from "./resource-compat";
+export type { SavedViewBoard, SavedViewDraft, SavedViewsApi, SavedViewsOptions } from "./saved-views";
+export { SavedViewError, savedViewPurpose, savedViewSettingsId, savedViewsKind, views } from "./saved-views";
 export type { ScopedQueryClient } from "./scoped-query";
 export {
   createScopedQueryClient,

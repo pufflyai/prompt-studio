@@ -1,14 +1,25 @@
 import type { RuntimeScheduleRecord } from "pst-extensions";
+import { storageRecordId } from "pst-sync/records";
+import { legacyStorage } from "../../legacy-storage";
 import type { ScheduleAdmissionDeps } from "../deps";
-import { readDeviceAutomation } from "../device-automations";
+import { automationRecords, readDeviceAutomation } from "../device-automations";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "../extension-automations";
 import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
 
-// Read the same project-scoped record as ctx.storage.records.id(key). An extension can
-// bind a maintenance command to its own device, never another extension's records.
+// Device bindings always belong to the extension declaring the schedule.
 const recordOwner = async (deps: ScheduleAdmissionDeps, projectId: string, extensionId: string, key: string) => {
-  const { records } = await deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId } });
-  const record = await records.read(deps.extensionStorageService.recordId("project", projectId, key));
+  const service = automationRecords(deps);
+  if (service) {
+    // Converted KV entries keep their scoped IDs. Missing or ambiguous
+    // bindings must never dispatch the job on a different device.
+    const rows = await service
+      .forOwner({ projectId, ownerId: extensionId })
+      .getMany([key, storageRecordId(["project", projectId, "kv"], key)]);
+    const present = rows.filter((row) => row !== undefined);
+    return present.length === 1 && present[0]!.value.deviceId === (await deps.environmentService.get()).environmentId;
+  }
+  const { records } = await legacyStorage(deps).open({ owner: { workbenchId: projectId, extensionId } });
+  const record = await records.read(legacyStorage(deps).recordId("project", projectId, key));
   if (record.deleted) return false;
   if (!record.exists) return undefined;
   const value = record.value;

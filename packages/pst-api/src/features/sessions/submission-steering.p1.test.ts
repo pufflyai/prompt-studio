@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type {
   HarnessEventSink,
   HarnessExit,
@@ -6,14 +6,14 @@ import type {
   HarnessSteeringResult,
   SessionSubmissionReceipt,
 } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { type OpenTestApp, testWithApp } from "../../test-utils/test-with-app";
 import { createSessionsApi } from "../extensions/command-environment/sessions";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 
 type Steering = "accept" | "reject" | "reject-after-stop" | "unsupported";
 
 // A harness whose turns keep running until the test finishes them, like an agent in a long tool call.
-const fixture = async (steering: Steering) => {
+const fixture = async (open: OpenTestApp, steering: Steering) => {
   const runs: { events: HarnessEventSink; done: { resolve: (exit: HarnessExit) => void } }[] = [];
   const steered: HarnessSteeringInput[] = [];
   const started = Promise.withResolvers<void>();
@@ -46,7 +46,7 @@ const fixture = async (steering: Steering) => {
       ...(steering === "unsupported" ? {} : { steer }),
     };
   };
-  const app = await createTestApp({
+  const app = await open({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("live", {
         provider: {
@@ -100,8 +100,8 @@ const until = async (condition: () => Promise<boolean> | boolean) => {
   }
 };
 
-test("conditional steering queues a different audience and joins only the named request", async () => {
-  const f = await fixture("accept");
+testWithApp("conditional steering queues a different audience and joins only the named request", async (open) => {
+  const f = await fixture(open, "accept");
   try {
     const send = (key: string, steerIfRequestId: string) =>
       f.api.submissions.submit({
@@ -118,8 +118,8 @@ test("conditional steering queues a different audience and joins only the named 
   }
 });
 
-test("a steered reply joins the running request and shares its final answer", async () => {
-  const f = await fixture("accept");
+testWithApp("a steered reply joins the running request and shares its final answer", async (open) => {
+  const f = await fixture(open, "accept");
   try {
     const joined = await f.reply("reply", "Also check the tests");
 
@@ -144,8 +144,8 @@ test("a steered reply joins the running request and shares its final answer", as
   }
 });
 
-test("a harness without live input queues the reply as its own request", async () => {
-  const f = await fixture("unsupported");
+testWithApp("a harness without live input queues the reply as its own request", async (open) => {
+  const f = await fixture(open, "unsupported");
   try {
     const queued = await f.reply("reply", "Also check the tests");
 
@@ -162,8 +162,8 @@ test("a harness without live input queues the reply as its own request", async (
   }
 });
 
-test("a reply the agent refuses becomes an ordinary queued follow-up", async () => {
-  const f = await fixture("reject");
+testWithApp("a reply the agent refuses becomes an ordinary queued follow-up", async (open) => {
+  const f = await fixture(open, "reject");
   try {
     await f.reply("reply", "Also check the tests");
     await until(async () => (await f.receipt("reply")).status === "queued");
@@ -182,8 +182,8 @@ test("a reply the agent refuses becomes an ordinary queued follow-up", async () 
   }
 });
 
-test("a reply refused after the person stops the run gets its own queued request", async () => {
-  const f = await fixture("reject-after-stop");
+testWithApp("a reply refused after the person stops the run gets its own queued request", async (open) => {
+  const f = await fixture(open, "reject-after-stop");
   try {
     const joined = await f.reply("reply", "Also check the tests");
     expect(joined.requestId).toBe(f.first.requestId);

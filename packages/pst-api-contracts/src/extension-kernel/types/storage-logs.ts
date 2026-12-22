@@ -1,5 +1,7 @@
-import type { Json, StorageLogDefinition, StorageLogEntry, StorageLogPage, StorageLogRead } from "pst-sync-contracts";
+import type { Json, StorageLogEntry, StorageLogPage, StorageLogRead } from "pst-sync-contracts";
 import type { StorageScope } from "./storage";
+import type { RecordKindDeclarations } from "./storage-items";
+import type { RecordReadModelBundle } from "./storage-read-models";
 
 export type {
   StorageLogDefinition,
@@ -9,8 +11,10 @@ export type {
   StorageTextDeclaration,
 } from "pst-sync-contracts";
 export interface ExtensionStorageDeclaration {
-  records?: { text?: readonly { prefix: string; fields: readonly string[] }[] };
-  logs?: readonly (string | StorageLogDefinition)[];
+  /** The records API declares kinds before contributions execute. */
+  kinds?: RecordKindDeclarations;
+  /** Finite recipes are prepared with their source before the runtime is admitted. */
+  readModels?: readonly RecordReadModelBundle[];
 }
 export interface ExtensionLogApi {
   append(value: Json, options?: { id?: string }): Promise<StorageLogEntry>;

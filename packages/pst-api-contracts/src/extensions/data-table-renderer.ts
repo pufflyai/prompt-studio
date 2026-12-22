@@ -92,6 +92,7 @@ const selectionActionSchema = z.object({
 });
 
 export const extensionDataTableRendererRecordSchema = extensionRendererRecordBaseSchema.extend({
+  views: z.object({ kind: z.string().min(1) }).optional(),
   queryMode: z.literal("paged").optional(),
   toolbarActions: z.array(viewToolbarActionRecordSchema).optional(),
   columns: z.array(dataTableRendererColumnSchema).optional(),

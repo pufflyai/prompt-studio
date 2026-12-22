@@ -1,33 +1,21 @@
-import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, spyOn } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defaultPageResourceCodec } from "pst-api-contracts";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { testLegacyProjectHome as testSessionsHome, testWithProjectFixture } from "../../test-utils/test-project-home";
+import type { EndpointApp } from "../../test-utils/test-with-app";
 import { createActivityApi } from "../extensions/command-environment/activity";
 import { createResourcesApi } from "../extensions/command-environment/resources";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";
+import { legacyStorage } from "../legacy-storage";
 import { createResourceActivityApi } from "./resource-activity-api";
 import { createResourceActivityStore } from "./resource-activity-store";
 import { streamResourceActivity } from "./resource-activity-stream";
 import { createResourceChanges } from "./resource-changes";
 
-const root = mkdtempSync(join(tmpdir(), "activity-api-"));
-let app: Awaited<ReturnType<typeof createTestApp>>;
-beforeAll(async () => {
-  app = await createTestApp();
-});
-afterAll(async () => {
-  await app?.close();
-  rmSync(root, { recursive: true, force: true });
-});
-let project: Awaited<ReturnType<typeof app.deps.projectService.create>>;
-let enabled: Awaited<ReturnType<typeof app.deps.extensionService.enableInstalledSourceForProject>>;
-let ref: { projectId: string; extensionId: string; type: string; id: string };
-beforeAll(async () => {
-  project = await app.deps.projectService.create({ name: "Activity" });
+const setupActivity = async (app: EndpointApp, root: string) => {
+  const project = await app.deps.projectService.create({ name: "Activity" });
   const sourcePath = join(root, "owner");
   mkdirSync(sourcePath);
   const manifest = {
@@ -35,7 +23,7 @@ beforeAll(async () => {
     publisher: "example",
     version: "1.0.0",
     main: "extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${app.deps.extensionApiMode.apiVersion}` },
   };
   writeFileSync(join(sourcePath, "package.json"), JSON.stringify(manifest));
   writeFileSync(
@@ -57,7 +45,7 @@ beforeAll(async () => {
         {id:"silent",ref:{kind:"resource-kind",id:"silent"},resolveMany:{kind:"command",id:"resolve"}}]
     };`,
   );
-  enabled = await app.deps.extensionService.enableInstalledSourceForProject({
+  const enabled = await app.deps.extensionService.enableInstalledSourceForProject({
     projectId: project.id,
     sourcePath,
     sourceKind: "local_path",
@@ -67,180 +55,211 @@ beforeAll(async () => {
     displayName: "Activity test",
     manifest,
   });
-  ref = { projectId: project.id, extensionId: "example.activity-test", type: "ticket", id: "one" };
-});
-test("only an observed edition establishes a baseline and a newer edition remains changed", async () => {
-  const api = createResourceChanges(app.deps, project.id);
-  const [first] = await api.query([ref, ref, { ...ref, id: "missing" }, { ...ref, type: "silent" }]);
-  expect(first).toMatchObject({ resource: ref, changedSinceSeen: false });
-  const observation = await api.read(ref);
-  expect(observation.content).toBe("Edition one");
-  expect((await api.query([ref]))[0]?.changedSinceSeen).toBe(false);
-  expect((await api.acknowledge(observation.receipt)).changedSinceSeen).toBe(true);
-  expect((await api.acknowledge(observation.receipt)).changedSinceSeen).toBe(true);
-  await expectRejection(api.acknowledge(observation.receipt, { ...ref, id: "other" })).toThrow("different resource");
-  await expectRejection(api.read({ ...ref, id: "missing" })).toThrow("unavailable");
-  await expectRejection(api.query(Array.from({ length: 51 }, () => ref))).toThrow();
-});
+  const ref = { projectId: project.id, extensionId: "example.activity-test", type: "ticket", id: "one" };
+  return { app, root, project, enabled, ref };
+};
+const testActivity = testWithProjectFixture(setupActivity);
+type Fixture = Awaited<ReturnType<typeof setupActivity>>;
+testActivity(
+  "only an observed edition establishes a baseline and a newer edition remains changed",
+  async ({ app, project, ref }) => {
+    const api = createResourceChanges(app.deps, project.id);
+    const [first] = await api.query([ref, ref, { ...ref, id: "missing" }, { ...ref, type: "silent" }]);
+    expect(first).toMatchObject({ resource: ref, changedSinceSeen: false });
+    const observation = await api.read(ref);
+    expect(observation.content).toBe("Edition one");
+    expect((await api.query([ref]))[0]?.changedSinceSeen).toBe(false);
+    expect((await api.acknowledge(observation.receipt)).changedSinceSeen).toBe(true);
+    expect((await api.acknowledge(observation.receipt)).changedSinceSeen).toBe(true);
+    await expectRejection(api.acknowledge(observation.receipt, { ...ref, id: "other" })).toThrow("different resource");
+    await expectRejection(api.read({ ...ref, id: "missing" })).toThrow("unavailable");
+    await expectRejection(api.query(Array.from({ length: 51 }, () => ref))).toThrow();
+  },
+);
 
-test("a provider failure cannot masquerade as successful deletion", async () => {
+testActivity("a provider failure cannot masquerade as successful deletion", async ({ app, project, ref }) => {
   const api = createResourceChanges(app.deps, project.id);
   await expectRejection(api.query([ref, { ...ref, id: "unavailable" }])).toThrow("temporarily unavailable");
 });
 
-test("a device-qualified ref cannot read or acknowledge a colliding local resource", async () => {
-  const api = createResourceChanges(app.deps, project.id);
-  const device = { ownerId: "other", id: "other-device", name: "Other device" };
-  await expectRejection(api.read({ ...ref, device })).toThrow("device");
-  await expectRejection(api.query([{ ...ref, device }])).toThrow("device");
-});
+testActivity(
+  "a device-qualified ref cannot read or acknowledge a colliding local resource",
+  async ({ app, project, ref }) => {
+    const api = createResourceChanges(app.deps, project.id);
+    const device = { ownerId: "other", id: "other-device", name: "Other device" };
+    await expectRejection(api.read({ ...ref, device })).toThrow("device");
+    await expectRejection(api.query([{ ...ref, device }])).toThrow("device");
+  },
+);
 
-test("an existing viewer cannot mint an observation for a replacement account", async () => {
-  let accountId = "alice";
-  const deps = {
-    ...app.deps,
-    accountService: {
-      ...app.deps.accountService,
-      status: async () => {
-        const captured = accountId;
-        return {
-          ...(await app.deps.accountService.status()),
-          login: {
-            managerOrigin: "https://manager.test",
-            relayOrigin: "https://relay.test",
-            deviceId: "device",
-            accountId: captured,
-          },
-        };
+testActivity(
+  "an existing viewer cannot mint an observation for a replacement account",
+  async ({ app, project, ref }) => {
+    let accountId = "alice";
+    const deps = {
+      ...app.deps,
+      accountService: {
+        ...app.deps.accountService,
+        status: async () => {
+          const captured = accountId;
+          return {
+            ...(await app.deps.accountService.status()),
+            login: {
+              managerOrigin: "https://manager.test",
+              relayOrigin: "https://relay.test",
+              deviceId: "device",
+              accountId: captured,
+            },
+          };
+        },
       },
-    },
-  };
-  const viewer = createResourcesApi(deps, { projectId: project.id, extensionId: ref.extensionId });
-  accountId = "bob";
-  await expectRejection(viewer.observeChange!(ref, { lineage: "publication", revision: "1" })).toThrow(
-    "Reader changed",
-  );
-});
+    };
+    const viewer = createResourcesApi(deps, { projectId: project.id, extensionId: ref.extensionId });
+    accountId = "bob";
+    await expectRejection(viewer.observeChange!(ref, { lineage: "publication", revision: "1" })).toThrow(
+      "Reader changed",
+    );
+  },
+);
 
-test("the Sessions entry reports unseen conversation changes until the reader sees or archives them", async () => {
-  const sourcePath = resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser");
-  const manifest = await Bun.file(join(sourcePath, "package.json")).json();
-  await app.deps.extensionService.enableInstalledSourceForProject({
-    projectId: project.id,
-    sourcePath,
-    sourceKind: "local_path",
-    name: manifest.name,
-    installName: manifest.name,
-    extensionId: "pstdio.session-browser",
-    displayName: "Sessions",
-    manifest,
-  });
-  const session = await app.deps.sessionService.create({
-    project_id: project.id,
-    title: "A conversation",
-    agent: "example.activity-test.harness.agent",
-  });
-  const resource = { type: "session", extensionId: "pstdio", projectId: project.id, id: session.id };
-  const api = createResourceChanges(app.deps, project.id);
-  const navigationItem = "pstdio.session-browser.navigation-item.sessions";
-  expect(await api.forNavigationItem(navigationItem)).toBe(false);
-  expect(await api.query([resource])).toMatchObject([{ changedSinceSeen: false, stamp: { revision: "0" } }]);
-  const rendered = await executeProjectExtensionCommand(app.deps, {
-    commandId: "pstdio.session-browser.view.conversation.chat.query",
-    projectId: project.id,
-    body: { resource, source: "dashboard", params: { renderer: { resource } } },
-  });
-  if (!rendered.outcome.ok) throw Error(rendered.outcome.reason);
-  const snapshot = rendered.outcome.value as { messages: unknown[]; observedChange: string };
-  expect(snapshot.messages).toEqual([]);
-  const receipt = snapshot.observedChange;
-  expect(typeof receipt).toBe("string");
-  expect((await api.acknowledge(receipt, resource)).changedSinceSeen).toBe(false);
-  const observed = await api.read(resource);
-  expect(observed.content).toMatchObject({ messages: [] });
-  await api.acknowledge(observed.receipt, resource);
-  await app.deps.sessionService.update(session.id, { title: "Renamed" });
-  expect((await api.query([resource]))[0]?.changedSinceSeen).toBe(false);
-  await app.deps.sessionService.update(session.id, { contentEvent: { kind: "input", id: "question" } });
-  const [unseen] = await api.query([resource]);
-  expect(unseen?.changedSinceSeen).toBe(true);
-  for (let i = 0; i < 50; i++) {
-    await app.deps.sessionService.create({
+testSessionsHome(
+  "the Sessions entry reports unseen conversation changes until the reader sees or archives them",
+  async ({ open, root }) => {
+    const app = await open();
+    try {
+      await app.startupSettled;
+      const { project } = await setupActivity(app, root);
+      const sourcePath = resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser");
+      const manifest = await Bun.file(join(sourcePath, "package.json")).json();
+      await app.deps.extensionService.enableInstalledSourceForProject({
+        projectId: project.id,
+        sourcePath,
+        sourceKind: "local_path",
+        name: manifest.name,
+        installName: manifest.name,
+        extensionId: "pstdio.session-browser",
+        displayName: "Sessions",
+        manifest,
+      });
+      const session = await app.deps.sessionService.create({
+        project_id: project.id,
+        title: "A conversation",
+        agent: "example.activity-test.harness.agent",
+      });
+      const resource = { type: "session", extensionId: "pstdio", projectId: project.id, id: session.id };
+      const api = createResourceChanges(app.deps, project.id);
+      const navigationItem = "pstdio.session-browser.navigation-item.sessions";
+      expect(await api.forNavigationItem(navigationItem)).toBe(false);
+      expect(await api.query([resource])).toMatchObject([{ changedSinceSeen: false, stamp: { revision: "0" } }]);
+      const rendered = await executeProjectExtensionCommand(app.deps, {
+        commandId: "pstdio.session-browser.view.conversation.chat.query",
+        projectId: project.id,
+        body: { resource, source: "dashboard", params: { renderer: { resource } } },
+      });
+      if (!rendered.outcome.ok) throw Error(rendered.outcome.reason);
+      const snapshot = rendered.outcome.value as { messages: unknown[]; observedChange: string };
+      expect(snapshot.messages).toEqual([]);
+      const receipt = snapshot.observedChange;
+      expect(typeof receipt).toBe("string");
+      expect((await api.acknowledge(receipt, resource)).changedSinceSeen).toBe(false);
+      const observed = await api.read(resource);
+      expect(observed.content).toMatchObject({ messages: [] });
+      await api.acknowledge(observed.receipt, resource);
+      await app.deps.sessionService.update(session.id, { title: "Renamed" });
+      expect((await api.query([resource]))[0]?.changedSinceSeen).toBe(false);
+      await app.deps.sessionService.update(session.id, { contentEvent: { kind: "input", id: "question" } });
+      const [unseen] = await api.query([resource]);
+      expect(unseen?.changedSinceSeen).toBe(true);
+      for (let i = 0; i < 50; i++) {
+        await app.deps.sessionService.create({
+          project_id: project.id,
+          title: `Newer conversation ${i + 1}`,
+          agent: "example.activity-test.harness.agent",
+        });
+      }
+      expect(await api.forNavigationItem(navigationItem)).toBe(true);
+      expect((await api.acknowledge(observed.receipt, resource)).changedSinceSeen).toBe(true);
+      expect(await api.forNavigationItem(navigationItem)).toBe(true);
+      const viewer = createResourcesApi(app.deps, { projectId: project.id, extensionId: "pstdio.session-browser" });
+      const latestReceipt = await viewer.observeChange!(resource, unseen!.stamp);
+      await api.acknowledge(latestReceipt, resource);
+      expect(await api.forNavigationItem(navigationItem)).toBe(false);
+      await app.deps.sessionService.update(session.id, { contentEvent: { kind: "input", id: "another question" } });
+      expect(await api.forNavigationItem(navigationItem)).toBe(true);
+      await app.deps.sessionService.archive(session.id);
+      expect(await api.forNavigationItem(navigationItem)).toBe(false);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+testActivity(
+  "command changes preserve human UI authors without misattributing CLI and automation",
+  async ({ app, project, ref }) => {
+    const sources = await app.deps.extensionService.listEnabledSourcesForProject(project.id);
+    const enabledSource = sources.find((source) => source.installedSource.extension_id === ref.extensionId)!;
+    for (const [source, type] of [
+      ["dashboard", "user"],
+      ["command-panel", "user"],
+      ["cli", "system"],
+      ["automation", "system"],
+    ] as const) {
+      const api = createActivityApi(app.deps, { projectId: project.id, enabledSource, source });
+      const entry = await api.publish(
+        { ...ref, id: "authors" },
+        { key: source, kind: "change", body: "changed status" },
+      );
+      expect(entry.author.type).toBe(type);
+    }
+  },
+);
+
+testActivity(
+  "work without a Git commit can be handed in and independently reviewed",
+  async ({ app, project, root, ref }) => {
+    const folderRef = { ...ref, id: "folder-work" };
+    const workspace = await app.deps.workspaceService.createStandalone({
       project_id: project.id,
-      title: `Newer conversation ${i + 1}`,
-      agent: "example.activity-test.harness.agent",
+      name: "Folder work",
+      root_path: join(root, "folder-work"),
     });
-  }
-  expect(await api.forNavigationItem(navigationItem)).toBe(true);
-  expect((await api.acknowledge(observed.receipt, resource)).changedSinceSeen).toBe(true);
-  expect(await api.forNavigationItem(navigationItem)).toBe(true);
-  const viewer = createResourcesApi(app.deps, { projectId: project.id, extensionId: "pstdio.session-browser" });
-  const latestReceipt = await viewer.observeChange!(resource, unseen!.stamp);
-  await api.acknowledge(latestReceipt, resource);
-  expect(await api.forNavigationItem(navigationItem)).toBe(false);
-  await app.deps.sessionService.update(session.id, { contentEvent: { kind: "input", id: "another question" } });
-  expect(await api.forNavigationItem(navigationItem)).toBe(true);
-  await app.deps.sessionService.archive(session.id);
-  expect(await api.forNavigationItem(navigationItem)).toBe(false);
-});
-
-test("command changes preserve human UI authors without misattributing CLI and automation", async () => {
-  const sources = await app.deps.extensionService.listEnabledSourcesForProject(project.id);
-  const enabledSource = sources.find((source) => source.installedSource.extension_id === ref.extensionId)!;
-  for (const [source, type] of [
-    ["dashboard", "user"],
-    ["command-panel", "user"],
-    ["cli", "system"],
-    ["automation", "system"],
-  ] as const) {
-    const api = createActivityApi(app.deps, { projectId: project.id, enabledSource, source });
-    const entry = await api.publish({ ...ref, id: "authors" }, { key: source, kind: "change", body: "changed status" });
-    expect(entry.author.type).toBe(type);
-  }
-});
-
-test("work without a Git commit can be handed in and independently reviewed", async () => {
-  const folderRef = { ...ref, id: "folder-work" };
-  const workspace = await app.deps.workspaceService.createStandalone({
-    project_id: project.id,
-    name: "Folder work",
-    root_path: join(root, "folder-work"),
-  });
-  const create = (title: string) =>
-    app.deps.sessionService.create({ project_id: project.id, title, agent: "test", status: "completed" });
-  const [session, reviewer] = await Promise.all([create("Implementer"), create("Reviewer")]);
-  await app.deps.workspaceSessionService.link(workspace.id, session.id);
-  await app.deps.workspaceSessionService.link(workspace.id, reviewer.id);
-  const commit = { workspaceId: workspace.id, sessionId: reviewer.id, headSha: "a".repeat(40), revision: 1 };
-  const implementer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
-  const folderReviewer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: reviewer.id });
-  const handIn = await implementer.publish(folderRef, {
-    key: "folder-implementation",
-    kind: "implementation",
-    body: "Done in the project folder",
-  });
-  expect(handIn.author.id).toBe(session.id);
-  await expectRejection(
-    folderReviewer.publish(folderRef, {
-      key: "folder-review-with-commit",
+    const create = (title: string) =>
+      app.deps.sessionService.create({ project_id: project.id, title, agent: "test", status: "completed" });
+    const [session, reviewer] = await Promise.all([create("Implementer"), create("Reviewer")]);
+    await app.deps.workspaceSessionService.link(workspace.id, session.id);
+    await app.deps.workspaceSessionService.link(workspace.id, reviewer.id);
+    const commit = { workspaceId: workspace.id, sessionId: reviewer.id, headSha: "a".repeat(40), revision: 1 };
+    const implementer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+    const folderReviewer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: reviewer.id });
+    const handIn = await implementer.publish(folderRef, {
+      key: "folder-implementation",
+      kind: "implementation",
+      body: "Done in the project folder",
+    });
+    expect(handIn.author.id).toBe(session.id);
+    await expectRejection(
+      folderReviewer.publish(folderRef, {
+        key: "folder-review-with-commit",
+        kind: "review",
+        body: "Passed",
+        revision: commit,
+        implementationId: handIn.id,
+        verdict: "passed",
+      }),
+    ).toThrow("exact");
+    const review = await folderReviewer.publish(folderRef, {
+      key: "folder-review",
       kind: "review",
       body: "Passed",
-      revision: commit,
       implementationId: handIn.id,
       verdict: "passed",
-    }),
-  ).toThrow("exact");
-  const review = await folderReviewer.publish(folderRef, {
-    key: "folder-review",
-    kind: "review",
-    body: "Passed",
-    implementationId: handIn.id,
-    verdict: "passed",
-  });
-  expect(review.author.id).toBe(reviewer.id);
-});
+    });
+    expect(review.author.id).toBe(reviewer.id);
+  },
+);
 
-test("each finding in a review can have its own reply and resolution", async () => {
+testActivity("each finding in a review can have its own reply and resolution", async ({ app, project, ref }) => {
   const resource = { ...ref, id: "finding-discussion" };
   const author = createResourceActivityApi(app.deps, { projectId: project.id });
   const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
@@ -284,49 +303,72 @@ test("each finding in a review can have its own reply and resolution", async () 
   expect(await author.get(resource, review.id)).toMatchObject({ verdict: "changes_requested" });
 });
 
-test("posting a discussion that quotes a review finding also requires read access", async () => {
-  const resource = { ...ref, id: "write-only" };
-  const author = createResourceActivityApi(app.deps, { projectId: project.id });
-  const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
-  const implementation = await author.publish(resource, { key: "hand-in", kind: "implementation", body: "Ready" });
-  const review = await reviewer.publish(resource, {
-    key: "review",
-    kind: "review",
-    body: "Request changes",
-    verdict: "changes_requested",
-    implementationId: implementation.id,
-    findings: [{ severity: "minor", body: "Private finding" }],
-  });
-  await expectRejection(
-    author.publish(resource, {
-      key: "finding",
-      kind: "comment",
-      body: "Response",
-      reviewFinding: { reviewId: review.id, index: 0 },
-    }),
-  ).toThrow("Private resource");
-  expect((await author.publish(resource, { key: "comment", kind: "comment", body: "Note" })).body).toBe("Note");
-});
+testActivity(
+  "posting a discussion that quotes a review finding also requires read access",
+  async ({ app, project, ref }) => {
+    const resource = { ...ref, id: "write-only" };
+    const author = createResourceActivityApi(app.deps, { projectId: project.id });
+    const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
+    const implementation = await author.publish(resource, { key: "hand-in", kind: "implementation", body: "Ready" });
+    const review = await reviewer.publish(resource, {
+      key: "review",
+      kind: "review",
+      body: "Request changes",
+      verdict: "changes_requested",
+      implementationId: implementation.id,
+      findings: [{ severity: "minor", body: "Private finding" }],
+    });
+    await expectRejection(
+      author.publish(resource, {
+        key: "finding",
+        kind: "comment",
+        body: "Response",
+        reviewFinding: { reviewId: review.id, index: 0 },
+      }),
+    ).toThrow("Private resource");
+    expect((await author.publish(resource, { key: "comment", kind: "comment", body: "Note" })).body).toBe("Note");
+  },
+);
 
-test("Activity checks owner capabilities and permissions and excludes sessions", async () => {
-  const api = createResourceActivityApi(app.deps, { projectId: project.id });
-  expect(await api.capabilities({ ...ref, type: "silent" })).toBeNull();
-  expect(
-    await api.capabilities({ type: "session", id: "one", projectId: project.id, extensionId: "pstdio" }),
-  ).toBeNull();
-  expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true, resolve: true });
-  expect(await api.capabilities({ ...ref, id: "discussion-only" })).toMatchObject({ comments: true, resolve: false });
-  expect(await api.capabilities({ ...ref, id: "resolve-unavailable" })).toMatchObject({
-    comments: true,
-    resolve: false,
+testActivity(
+  "Activity checks owner capabilities and permissions and excludes sessions",
+  async ({ app, project, ref }) => {
+    const api = createResourceActivityApi(app.deps, { projectId: project.id });
+    expect(await api.capabilities({ ...ref, type: "silent" })).toBeNull();
+    expect(
+      await api.capabilities({ type: "session", id: "one", projectId: project.id, extensionId: "pstdio" }),
+    ).toBeNull();
+    expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true, resolve: true });
+    expect(await api.capabilities({ ...ref, id: "discussion-only" })).toMatchObject({ comments: true, resolve: false });
+    expect(await api.capabilities({ ...ref, id: "resolve-unavailable" })).toMatchObject({
+      comments: true,
+      resolve: false,
+    });
+    await expectRejection(api.query({ resource: { ...ref, id: "private" } })).toThrow("Private");
+    await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
+    await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");
+    await expectRejection(api.publish(ref, { key: "change", kind: "change", body: "Changed" })).toThrow("owner");
+  },
+);
+
+const activityStore = (app: EndpointApp, projectId: string) =>
+  app.deps.extensionApiMode.storage === "records"
+    ? app.deps.resourceActivityStore!(projectId)
+    : createResourceActivityStore(legacyStorage(app.deps), projectId);
+
+const seedTickets = async ({ app, project, ref }: Fixture) => {
+  const records = app.deps.recordsService;
+  if (!records) return;
+  const owner = { projectId: project.id, ownerId: ref.extensionId };
+  await records.registerKinds({ ...owner, kinds: { ticket: { refs: "links" } } });
+  await records.forOwner(owner).commit({
+    operationId: "create-tickets",
+    edits: [ref.id, "early", "referenced", "sample"].map((id) => ({ id, kind: "ticket", replace: { title: id } })),
   });
-  await expectRejection(api.query({ resource: { ...ref, id: "private" } })).toThrow("Private");
-  await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
-  await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");
-  await expectRejection(api.publish(ref, { key: "change", kind: "change", body: "Changed" })).toThrow("owner");
-});
+};
 
 const publishEarlyReplies = async (
+  ref: Fixture["ref"],
   api: ReturnType<typeof createResourceActivityApi>,
   handoffId: string,
   otherId: string,
@@ -350,7 +392,13 @@ const publishEarlyReplies = async (
   });
   return { early, unknown, missing };
 };
-const observeHandoff = (api: ReturnType<typeof createResourceActivityApi>, rootId: string, earlyId: string) => {
+const observeHandoff = (
+  app: EndpointApp,
+  ref: Fixture["ref"],
+  api: ReturnType<typeof createResourceActivityApi>,
+  rootId: string,
+  earlyId: string,
+) => {
   const service = app.deps.resourceLinksService;
   const add = service.add.bind(service);
   let duringLink: string | undefined;
@@ -365,7 +413,17 @@ const observeHandoff = (api: ReturnType<typeof createResourceActivityApi>, rootI
   return { dispose: () => writing.mockRestore(), session: () => duringLink };
 };
 
-test("Activity preserves discussion evidence and links the handed-off thread", async () => {
+testActivity("large discussion text survives resolution", async ({ app, project, ref }) => {
+  const api = createResourceActivityApi(app.deps, { projectId: project.id });
+  const longBody = "Evidence 📎 ".repeat(85000);
+  const long = await api.publish(ref, { key: "large-comment", kind: "comment", body: longBody });
+  expect((await api.resolve(ref, long.id, true)).body).toBe(longBody);
+  expect((await api.get(ref, long.id)).body).toBe(longBody);
+});
+
+testActivity("Activity preserves discussion evidence and links the handed-off thread", async (fixture) => {
+  const { app, project, enabled, ref, root } = fixture;
+  await seedTickets(fixture);
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
   const file = await api.attach(ref, {
@@ -400,10 +458,6 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
   expect(userChange.author.id).not.toBe(ref.extensionId);
   const fileOnly = await api.publish(ref, { key: "file-only", kind: "comment", body: "", attachmentIds: [file.id] });
   expect((await api.get(ref, fileOnly.id)).attachments.map((item) => item.name)).toEqual([file.name]);
-  const longBody = "Evidence ".repeat(40000);
-  const long = await api.publish(ref, { key: "large-comment", kind: "comment", body: longBody });
-  expect((await api.resolve(ref, long.id, true)).body).toBe(longBody);
-  expect((await api.get(ref, long.id)).body).toBe(longBody);
   const workspace = await app.deps.workspaceService.createStandalone({
     project_id: project.id,
     name: "Work",
@@ -463,10 +517,10 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
-  const { early, unknown, missing } = await publishEarlyReplies(api, handoff.id, fileOnly.id, sample);
+  const { early, unknown, missing } = await publishEarlyReplies(ref, api, handoff.id, fileOnly.id, sample);
   for (let i = 0; i < 100; i++)
     await api.publish(ref, { key: `later-${i}`, kind: "comment", body: "Another discussion" });
-  const observer = observeHandoff(api, handoff.id, early.id);
+  const observer = observeHandoff(app, ref, api, handoff.id, early.id);
   const launches = await Promise.all([
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
@@ -498,7 +552,7 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
   const discussion = await agent.publish(ref, { key: "discussion", kind: "comment", body: "Check this" });
   expect((await reply(discussion.id)).sessionId).toBe(session.id);
   expect(launches[1]!.sessionId).toBe(launches[0]!.sessionId);
-  await createResourceActivityStore(app.deps.extensionStorageService, project.id).update(ref, handoff.id, (entry) => ({
+  await activityStore(app, project.id).update(ref, handoff.id, (entry) => ({
     ...entry,
     sessionId: undefined,
   }));

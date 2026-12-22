@@ -243,11 +243,22 @@ export interface TemplateContribution extends ContributionDefinition<"template">
   description?: Localizable<string>;
 }
 
-export interface SkillContribution extends ContributionDefinition<"skill"> {
+export interface PackageSkillContribution extends ContributionDefinition<"skill"> {
   title: Localizable<string>;
   source: PackageAssetDescriptor;
   description?: Localizable<string>;
+  from?: never;
 }
+
+export interface RecordsSkillContribution extends ContributionDefinition<"skill"> {
+  /** Read-only catalog permission for this owner's declared project kind. */
+  from: { records: { kind: string } };
+  title?: never;
+  description?: never;
+  source?: never;
+}
+
+export type SkillContribution = PackageSkillContribution | RecordsSkillContribution;
 
 export type ThemeMode = "light" | "dark";
 

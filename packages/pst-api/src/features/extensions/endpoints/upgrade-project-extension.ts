@@ -81,7 +81,10 @@ export const upgradeInstance = async (
     await completeUpgradeActivation(deps, projectId, before, pending.operation, pending.workspaceRefresh);
     return {
       changed: false,
-      extension: toProjectExtensionInstance(before.instance, before.installedSource, undefined, { canUpgrade: false }),
+      extension: toProjectExtensionInstance(before.instance, before.installedSource, undefined, {
+        canUpgrade: false,
+        extensionApiMode: deps.extensionApiMode,
+      }),
     };
   }
   const hadWorkspaceContributions =
@@ -103,6 +106,7 @@ export const upgradeInstance = async (
   return {
     changed: result.changed,
     extension: toProjectExtensionInstance(current.instance, current.installedSource, undefined, {
+      extensionApiMode: deps.extensionApiMode,
       canUpgrade: versionIsCurrent ? false : await service.canUpgrade(current.installedSource),
     }),
   };

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createResourceActivityApi } from "../../features/activity/resource-activity-api";
 import { activityStorageOwner } from "../../features/activity/resource-activity-store";
 import { seenOwnerId, seenStoreFor } from "../../features/activity/resource-seen";
@@ -37,7 +37,7 @@ test("Activity and content-addressed evidence converge between devices without a
     publisher: "test",
     version: "1.0.0",
     main: "extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   };
   writeFileSync(join(source, "package.json"), JSON.stringify(manifest));
   writeFileSync(

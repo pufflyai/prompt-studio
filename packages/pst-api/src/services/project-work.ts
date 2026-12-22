@@ -40,6 +40,14 @@ export const createProjectWork = () => {
       }
     },
     assertAvailable,
+    assertRecordAccess(id: string) {
+      if (!suspended.has(id)) return;
+      const owner = cleanup.getStore();
+      if (owner?.id === id && owner.active) return;
+      const lease = leaseContext.getStore();
+      if (lease?.id === id && lease.active && !lease.signal.aborted) return;
+      throw new ProjectRemovalInProgress();
+    },
     freeze(id: string) {
       suspended.add(id);
       for (const [controller, lease] of active.get(id) ?? [])
@@ -64,7 +72,16 @@ export const createProjectWork = () => {
       };
     },
     async closeResources(id: string) {
-      await Promise.all([...(resources.get(id) ?? [])].map((close) => close()));
+      const results = await Promise.allSettled(
+        [...(resources.get(id) ?? [])].map((close) => Promise.resolve().then(close)),
+      );
+      const failures = results.filter((result) => result.status === "rejected");
+      if (failures.length === 1) throw failures[0]!.reason;
+      if (failures.length)
+        throw new AggregateError(
+          failures.map((result) => result.reason),
+          "Project resource cleanup failed",
+        );
     },
     async drain(id: string) {
       while (active.has(id)) await Promise.allSettled([...active.get(id)!.values()].map((lease) => lease.running));

@@ -1,5 +1,5 @@
 import { withRuntimeOperationOrigin } from "pst-diagnostics";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { apiLogger } from "../../lib/logger";
 
 /**
@@ -7,7 +7,7 @@ import { apiLogger } from "../../lib/logger";
  * rotating the points of projects that already have them, even offline.
  */
 export const startRecoveryCapture = (input: {
-  recovery: ExtensionsRouteDeps["extensionStorageService"]["recovery"];
+  recovery: Pick<LegacyStorage["recovery"], "capture" | "projects">;
   /** Cloud projects that finished their first download. */
   projects: () => Promise<string[]>;
 }) => {

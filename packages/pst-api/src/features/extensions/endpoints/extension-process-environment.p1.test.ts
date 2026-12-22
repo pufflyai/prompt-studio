@@ -1,29 +1,24 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { closeBackendWorkers } from "pst-extensions";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import { issueAutomationToken, requestWithToken } from "../../automation/automation-runs.fixture";
 import { hashExtensionSource, loadExtensionSource } from "../extension-runtime";
 
 const OWNER_TOKEN = "owner-runtime-token";
 const AGENT_KEY = "host-only-agent-key";
-let root: string;
-let source: string;
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let projectId: string;
-let instanceId: string;
-const previous = {
-  home: process.env.PSTDIO_HOME,
-  defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-  key: process.env.EXTENSION_AGENT_KEY,
-};
-
-const entry = (revision: number) => `
+describeProjectApp("extension process environment permissions", (setup) => {
+  let root: string;
+  let source: string;
+  let handle: EndpointApp;
+  let projectId: string;
+  let instanceId: string;
+  let previousKey: string | undefined;
+  const entry = (revision: number) => `
 export default {
   commands: [
     {
@@ -44,87 +39,79 @@ export default {
 };
 `;
 
-const owner = (path: string, init: RequestInit = {}) => requestWithToken(handle.app, OWNER_TOKEN, path, init);
-const permissionPath = () => `/v1/projects/${projectId}/extension-process-environment/example.agent`;
-const read = async () => (await owner(permissionPath())).json();
-const grant = (body: unknown, request = owner) =>
-  request(permissionPath(), {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-const startAgent = async (marker: string) => {
-  const response = await owner(`/v1/projects/${projectId}/extensions/commands/example.agent.command.agent/execute`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ params: { marker } }),
-  });
-  return { text: await response.clone().text(), body: (await response.json()) as { outcome: Record<string, unknown> } };
-};
+  const owner = (path: string, init: RequestInit = {}) => requestWithToken(handle.app, OWNER_TOKEN, path, init);
+  const permissionPath = () => `/v1/projects/${projectId}/extension-process-environment/example.agent`;
+  const read = async () => (await owner(permissionPath())).json();
+  const grant = (body: unknown, request = owner) =>
+    request(permissionPath(), {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const startAgent = async (marker: string) => {
+    const response = await owner(`/v1/projects/${projectId}/extensions/commands/example.agent.command.agent/execute`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ params: { marker } }),
+    });
+    return {
+      text: await response.clone().text(),
+      body: (await response.json()) as { outcome: Record<string, unknown> },
+    };
+  };
 
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "extension-process-environment-"));
-  process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.EXTENSION_AGENT_KEY = AGENT_KEY;
-  source = join(root, "agent");
-  await mkdir(source);
-  await writeFile(
-    join(source, "package.json"),
-    JSON.stringify({
-      name: "agent",
-      version: "1.0.0",
-      publisher: "example",
-      main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-      pstdio: { processEnvironment: ["EXTENSION_AGENT_KEY", "EXTENSION_OTHER_KEY"] },
-    }),
+  beforeAll(() => {
+    previousKey = process.env.EXTENSION_AGENT_KEY;
+    process.env.EXTENSION_AGENT_KEY = AGENT_KEY;
+  });
+  setup(
+    async (host, tempRoot) => {
+      handle = host;
+      root = tempRoot;
+      source = join(root, "agent");
+      await mkdir(source);
+      await writeFile(
+        join(source, "package.json"),
+        JSON.stringify({
+          name: "agent",
+          version: "1.0.0",
+          publisher: "example",
+          main: "./extension.ts",
+          engines: { pstdio: `^${handle.deps.extensionApiMode.apiVersion}` },
+          pstdio: { processEnvironment: ["EXTENSION_AGENT_KEY", "EXTENSION_OTHER_KEY"] },
+        }),
+      );
+      await writeFile(join(source, "extension.ts"), entry(1));
+      projectId = (
+        await (
+          await owner("/v1/projects", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(folderProjectInput({ name: "Agents" })),
+          })
+        ).json()
+      ).id;
+      const loaded = await loadExtensionSource(source, { extensionApiMode: handle.deps.extensionApiMode });
+      const enabled = await handle.deps.extensionService.enableInstalledSourceForProject({
+        projectId,
+        installName: "agent",
+        extensionId: "example.agent",
+        name: "agent",
+        displayName: "Agent",
+        sourcePath: source,
+        sourceKind: "local_path",
+        sourceHash: hashExtensionSource(source),
+        manifest: loaded.manifest,
+      });
+      instanceId = enabled.instance.id;
+    },
+    () => ({ host: { kind: "standalone", token: OWNER_TOKEN } }),
   );
-  await writeFile(join(source, "extension.ts"), entry(1));
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(root, "storage"),
-    host: { kind: "standalone", token: OWNER_TOKEN },
+  afterAll(async () => {
+    if (previousKey === undefined) delete process.env.EXTENSION_AGENT_KEY;
+    else process.env.EXTENSION_AGENT_KEY = previousKey;
+    await closeBackendWorkers();
   });
-  projectId = (
-    await (
-      await owner("/v1/projects", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(folderProjectInput({ name: "Agents" })),
-      })
-    ).json()
-  ).id;
-  const loaded = await loadExtensionSource(source);
-  const enabled = await handle.deps.extensionService.enableInstalledSourceForProject({
-    projectId,
-    installName: "agent",
-    extensionId: "example.agent",
-    name: "agent",
-    displayName: "Agent",
-    sourcePath: source,
-    sourceKind: "local_path",
-    sourceHash: hashExtensionSource(source),
-    manifest: loaded.manifest,
-  });
-  instanceId = enabled.instance.id;
-});
-
-afterAll(async () => {
-  await handle?.close();
-  await closeBackendWorkers();
-  for (const [key, value] of [
-    ["PSTDIO_HOME", previous.home],
-    ["PSTDIO_DEFAULT_EXTENSIONS", previous.defaults],
-    ["EXTENSION_AGENT_KEY", previous.key],
-  ] as const) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  await rm(root, { recursive: true, force: true });
-});
-
-describe("extension process environment permissions", () => {
   test("the extension's requested names are listed with no grant, and denial starts no child", async () => {
     const extensions = await (await owner(`/v1/projects/${projectId}/extensions`)).json();
     expect(extensions.extensions[0].processEnvironment).toEqual(["EXTENSION_AGENT_KEY", "EXTENSION_OTHER_KEY"]);

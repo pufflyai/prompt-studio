@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { createNativeDocumentService } from "../native-documents/documents";
@@ -47,7 +47,7 @@ export const textEditingFixture = async (
       name: "editor",
       publisher: "thirdparty",
       version: "1.0.0",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       main: "./extension.ts",
     }),
   );

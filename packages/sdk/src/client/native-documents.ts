@@ -54,6 +54,7 @@ export const createNativeDocumentsClient = (
     target: NativeTextTarget;
     sourceState?: Uint8Array;
     generation?: string;
+    recordResume?: string;
     pendingUpdate?: Uint8Array;
     signal?: AbortSignal;
   }) {
@@ -63,6 +64,7 @@ export const createNativeDocumentsClient = (
       body: {
         ...input.target,
         generation: input.generation,
+        recordResume: input.recordResume,
         sourceState: encode(input.sourceState),
         pendingUpdate: encode(input.pendingUpdate),
       },

@@ -1,8 +1,14 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { normalizeExtensionSources } from "pst-extensions";
 import { createMemoryDocumentStore } from "pst-sync";
 import { createDocumentStorage } from "pst-sync/records";
+import { createAppRecordsServices } from "../../services/records/service";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { ExtensionsRouteDeps } from "./deps";
 import {
@@ -12,6 +18,7 @@ import {
   setDeviceAutomationEnabled,
 } from "./device-automations";
 import { isAutomationEnabled } from "./extension-automations";
+import { createScheduleAdmission } from "./extension-schedule-admission";
 import { automationRunId, createAutomationRunJournal } from "./extension-schedule-admission/runs";
 
 const old = "pstdio.pstdio-notes.schedule.tick";
@@ -138,4 +145,72 @@ test("historical occurrence claims and cursors cannot execute again after a sche
     ),
   ).toBeNull();
   expect(await f.storage.records.list()).toHaveLength(2);
+});
+
+test("Records assignments survive restart, serialize competing claims and keep occurrence history local", async () => {
+  const home = mkdtempSync(join(tmpdir(), "assignment-"));
+  const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
+  const local = createSqliteCoreServices(connection.db);
+  local.projects.create({ id: "project", name: "Project" });
+  const input = { home, storageRoot: join(home, "storage"), deviceId: "device-a", local };
+  let manager = createAppRecordsServices(input);
+  const f = fixture();
+  const deps: ExtensionsRouteDeps = {
+    ...f.deps,
+    extensionApiMode: recordsExtensionApi,
+    recordsService: manager.records,
+    scheduleCursors: local.schedules,
+    environmentService: {
+      get: async () => ({ environmentId: "device-a" }),
+    } as ExtensionsRouteDeps["environmentService"],
+    get extensionStorageService(): never {
+      throw new Error("opened legacy storage");
+    },
+  };
+  try {
+    const now = new Date("2026-11-01T00:00:00Z");
+    const admission = await createScheduleAdmission(deps, "project", await deps.extensionRuntimeCatalog.get("project"));
+    const bound = { ...f.schedule, deviceRecordKey: "connection" };
+    expect(await admission(bound)).toBeNull();
+    const scope = { projectId: "project", ownerId: f.schedule.extensionId };
+    await manager.records.registerKinds({ ...scope, kinds: { connection: {} } });
+    const owner = manager.records.forOwner(scope);
+    const id = JSON.stringify(["project", "project", "kv", "connection"]);
+    await owner.commit({ operationId: "bind", edits: [{ id, kind: "connection", replace: { deviceId: "device-a" } }] });
+    expect(await admission(bound)).not.toBeNull();
+    await owner.commit({ operationId: "move", edits: [{ id, kind: "connection", replace: { deviceId: "device-b" } }] });
+    expect(await admission(bound)).toBeNull();
+    await owner.commit({
+      operationId: "ambiguous",
+      edits: [{ id: "connection", kind: "connection", replace: { deviceId: "device-a" } }],
+    });
+    expect(await admission(bound)).toBeNull();
+    const claims = await Promise.allSettled(
+      ["device-a", "device-b"].map((deviceId) =>
+        assignDeviceAutomation(deps, "project", { scheduleId: current, deviceId }, now),
+      ),
+    );
+    expect(claims.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
+    const admit = await createScheduleAdmission(deps, "project", await deps.extensionRuntimeCatalog.get("project"));
+    const assignment = await admit(f.schedule);
+    expect(assignment?.definition?.deviceId).toBe("device-a");
+    const journal = createAutomationRunJournal(deps, "project");
+    const tick = new Date("2026-11-01T00:01:00Z");
+    expect(await journal.claim(assignment!.definition!, "* * * * *", tick)).toBeTruthy();
+    await manager.records.close();
+    manager = createAppRecordsServices(input);
+    deps.recordsService = manager.records;
+    expect(
+      await createAutomationRunJournal(deps, "project").claim(assignment!.definition!, "* * * * *", tick),
+    ).toBeNull();
+    await setDeviceAutomationEnabled(deps, "project", { scheduleId: old, instanceId: "instance", enabled: false });
+    expect(await listDeviceAutomations(deps, "project")).toEqual([
+      expect.objectContaining({ scheduleId: current, deviceId: "device-a", enabled: false }),
+    ]);
+    expect(await admit(f.schedule)).toBeNull();
+  } finally {
+    await manager.records.close();
+    connection.close();
+    rmSync(home, { recursive: true, force: true });
+  }
 });

@@ -47,6 +47,9 @@ panelTest(
       await expect(sideReader.getByText("Viewing B", { exact: true })).toBeVisible();
       await expect(page).toHaveURL(mainUrl);
       await expect(mainReader.getByText("Viewing A", { exact: true })).toBeVisible();
+      // Home registers asynchronously. Until it is available a transfer
+      // correctly falls back to the resource's parent page instead.
+      await expect(page.getByRole("option", { name: "Home", exact: true })).toBeVisible();
       // A resource opens in one panel: switching to the one in Main moves it into the requesting viewer.
       await sideReader.getByRole("button", { name: "Switch to A", exact: true }).click();
       await expect(sideReader.getByText("Viewing A", { exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import { apiLogger } from "../../lib/logger";
 import { readCloudProjectInfo } from "../../services/relay/cloud-project-info";
+import { legacyProjectInfo } from "../../services/relay/legacy-project-info";
 import type { RelayWorkbench } from "../../services/relay/runtime";
 import { inProjectWorkspaceQueue } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
@@ -25,10 +26,12 @@ export const recoverCloudProject = async (
   signal: AbortSignal,
   created?: () => void,
 ) => {
-  const { info, state } = await readCloudProjectInfo(
+  const discovery = await readCloudProjectInfo(
     connection,
     AbortSignal.any([signal, AbortSignal.timeout(RECOVERY_TIMEOUT_MS)]),
+    deps.extensionApiMode,
   );
+  const { info } = discovery;
   if (!info.name) {
     // A device that has the project publishes its info after its next full sync.
     apiLogger.info(
@@ -39,7 +42,7 @@ export const recoverCloudProject = async (
   }
   signal.throwIfAborted();
   await deps.accountService.recordCloudDiscovery(connection, info.name);
-  await createRecoveredProject(deps, { id: connection.workbenchId, name: info.name }, state, signal);
+  await createRecoveredProject(deps, { id: connection.workbenchId, name: info.name }, discovery, signal);
   created?.();
 };
 
@@ -48,7 +51,7 @@ export const recoverCloudProject = async (
 export const createRecoveredProject = (
   deps: ProjectsRouteDeps,
   input: { id: string; name: string },
-  state: Uint8Array,
+  discovery: Awaited<ReturnType<typeof readCloudProjectInfo>>,
   signal: AbortSignal,
 ) =>
   inProjectWorkspaceQueue(deps, input.id, async () => {
@@ -56,7 +59,11 @@ export const createRecoveredProject = (
     await deps.projectService.create(input, async (project) => {
       await recordNewProjectExtensionDefaults(deps, project.id);
       // Keep the downloaded history, so a rename here before the first full sync builds on it.
-      await deps.projectInfoService.merge(project.id, state);
+      if (discovery.storage === "legacy") await legacyProjectInfo(deps).merge(project.id, discovery.state);
+      else {
+        if (!deps.recordsService) throw new Error("Records project bootstrap is unavailable");
+        await discovery.initialize(deps.recordsService, signal);
+      }
       await ensureRecoveredWorkspace(deps, project.id);
       signal.throwIfAborted();
     });

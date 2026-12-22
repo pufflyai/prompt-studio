@@ -106,12 +106,44 @@ export const createFileRemovals = (storageRoot: string, authority: string) => {
       (!receipt.inode || staged.dev.toString() !== receipt.inode.dev || staged.ino.toString() !== receipt.inode.ino)
     )
       throw new Error(`File removal staging identity changed: ${receipt.file.id}`);
+    const source = await stat(receipt.source);
+    if (source) {
+      if (!receipt.inode || source.dev.toString() !== receipt.inode.dev || source.ino.toString() !== receipt.inode.ino)
+        throw new Error(`File removal source identity changed: ${receipt.file.id}`);
+      await unlink(receipt.source);
+      await flush(dirname(receipt.source));
+    }
     await rm(readableFileDirectory(receipt.source), { recursive: true, force: true });
     await rm(receipt.staged, { force: true });
     await flush(dirname(receipt.source));
     await forget(receipt);
   };
-  const stage = async (file: File) => {
+  const retainBytes = async (receipt: Receipt, removeSource: boolean) => {
+    let linked = false;
+    try {
+      await link(receipt.source, receipt.staged);
+      linked = true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        await forget(receipt);
+        throw error;
+      }
+    }
+    if (!linked) return;
+    // Windows requires write access to flush an existing file handle.
+    const bytes = await open(receipt.staged, process.platform === "win32" ? "r+" : "r");
+    try {
+      await bytes.sync();
+    } finally {
+      await bytes.close();
+    }
+    await flush(dirname(receipt.source));
+    if (removeSource) {
+      await unlink(receipt.source);
+      await flush(dirname(receipt.source));
+    }
+  };
+  const prepare = async (file: File, removeSource: boolean) => {
     const operation = randomUUID();
     const source = resolve(file.storage_path);
     const sourceStat = await stat(source);
@@ -139,28 +171,7 @@ export const createFileRemovals = (storageRoot: string, authority: string) => {
       await link(temporary, journal(receipt));
       await rm(temporary);
       await flush(root);
-      let linked = false;
-      try {
-        await link(source, receipt.staged);
-        linked = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          await forget(receipt);
-          throw error;
-        }
-      }
-      if (linked) {
-        // Windows requires write access to flush an existing file handle.
-        const bytes = await open(receipt.staged, process.platform === "win32" ? "r+" : "r");
-        try {
-          await bytes.sync();
-        } finally {
-          await bytes.close();
-        }
-        await flush(dirname(source));
-        await unlink(source);
-        await flush(dirname(source));
-      }
+      await retainBytes(receipt, removeSource);
     } catch (error) {
       try {
         await rollback(receipt);
@@ -253,5 +264,5 @@ export const createFileRemovals = (storageRoot: string, authority: string) => {
     }
     return failures;
   };
-  return { stage, recover };
+  return { stage: (file: File) => prepare(file, true), prepare: (file: File) => prepare(file, false), recover };
 };

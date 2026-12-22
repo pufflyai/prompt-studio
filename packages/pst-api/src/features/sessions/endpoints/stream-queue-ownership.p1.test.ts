@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { inertSessionChannelHooks } from "../session-store.test-utils";
 
-test("stream snapshots separate a confirmed prompt from an identical pending prompt", async () => {
-  const handle = await createTestApp();
+testWithApp("stream snapshots separate a confirmed prompt from an identical pending prompt", async (openApp) => {
+  const handle = await openApp();
   try {
     const project = await handle.deps.projectService.create({ name: "Queue ownership" });
     const session = await handle.deps.sessionService.create({

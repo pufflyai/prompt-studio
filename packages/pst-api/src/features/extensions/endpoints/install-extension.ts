@@ -65,7 +65,7 @@ export const installExtensionHandler =
     try {
       return c.json(await deps.projectExtensionLifecycle.install(projectId, input, c.req.raw.signal), 201);
     } catch (error) {
-      const failure = await extensionInstallFailure(error);
+      const failure = await extensionInstallFailure(error, deps.extensionApiMode);
       if (failure) return c.json(failure.body, failure.status);
       throw error;
     }

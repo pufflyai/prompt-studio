@@ -1,14 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { OpenAPIHono } from "@hono/zod-openapi";
+import { describe, expect } from "bun:test";
 import { applyConversationPatch, type HarnessExit, type JsonPatch, type SessionMessage } from "pst-api-contracts";
 import type { RuntimeHarnessRecord } from "pst-extensions";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { openSessionStream } from "../../../test-utils/session-stream";
-import type { AppBindings } from "../../../types";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
@@ -172,84 +167,70 @@ const getPatchTextParts = (patch: JsonPatch) => {
   });
 };
 
-let app: OpenAPIHono<AppBindings>;
-let close: () => Promise<void>;
-let tempRoot: string;
-let firstExit: () => void;
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-stream-followup-loop-"));
-  const spy = createSpyRecord();
-  firstExit = spy.firstExit;
-  ({ app, close } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([spy.record]),
-  }));
-});
-
-afterAll(async () => {
-  await close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
 describe("session stream follow-up resume continuity", () => {
-  test("picks up the dispatched follow-up's events without requiring a reconnect", async () => {
-    const projectRes = await app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Resume Continuity Project" })),
-    });
-    const project = await projectRes.json();
+  testWithApp("picks up the dispatched follow-up's events without requiring a reconnect", async (open) => {
+    const spy = createSpyRecord();
+    const { app, close } = await open({ harnessRegistry: createTestHarnessRegistry([spy.record]) });
+    let sse: ReturnType<typeof createSSEReader> | undefined;
+    try {
+      const projectRes = await app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Resume Continuity Project" })),
+      });
+      const project = await projectRes.json();
 
-    const createRes = await app.request("/v1/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project_id: project.id, title: "Resume Continuity", prompt: "hello", agent: FAKE_ID }),
-    });
-    const session = await createRes.json();
+      const createRes = await app.request("/v1/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ project_id: project.id, title: "Resume Continuity", prompt: "hello", agent: FAKE_ID }),
+      });
+      const session = await createRes.json();
 
-    // Queue a follow-up while the first run is still active.
-    const followUpRes = await app.request(`/v1/sessions/${session.id}/follow-up`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: "follow up" }),
-    });
-    expect(followUpRes.status).toBe(200);
-    expect((await followUpRes.json()).follow_up.status).toBe("queued");
+      // Queue a follow-up while the first run is still active.
+      const followUpRes = await app.request(`/v1/sessions/${session.id}/follow-up`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "follow up" }),
+      });
+      expect(followUpRes.status).toBe(200);
+      expect((await followUpRes.json()).follow_up.status).toBe("queued");
 
-    const streamRes = await openSessionStream(app, session.id);
-    expect(streamRes.status).toBe(200);
-    const sse = createSSEReader(streamRes);
+      const streamRes = await openSessionStream(app, session.id);
+      expect(streamRes.status).toBe(200);
+      sse = createSSEReader(streamRes);
 
-    // Read the initial snapshot from the first agent.
-    const initial = await sse.readUntil(
-      (event) => event.event === "patch" && getPatchTextParts(event.data as JsonPatch).includes("FIRST DONE"),
-    );
-    // Launch can still be waiting for workspace files when the stream first publishes an empty snapshot.
-    const firstSnapshot = initial.at(-1)?.data as JsonPatch | undefined;
-    expect(firstSnapshot && getPatchTextParts(firstSnapshot)).toEqual(["FIRST", "FIRST DONE"]);
+      // Read the initial snapshot from the first agent.
+      const initial = await sse.readUntil(
+        (event) => event.event === "patch" && getPatchTextParts(event.data as JsonPatch).includes("FIRST DONE"),
+      );
+      // Launch can still be waiting for workspace files when the stream first publishes an empty snapshot.
+      const firstSnapshot = initial.at(-1)?.data as JsonPatch | undefined;
+      expect(firstSnapshot && getPatchTextParts(firstSnapshot)).toEqual(["FIRST", "FIRST DONE"]);
 
-    // Now release the first session; the follow-up auto-dispatches inside transitionStatus.
-    firstExit();
+      // Now release the first session; the follow-up auto-dispatches inside transitionStatus.
+      spy.firstExit();
 
-    // The stream should pick up the new eventStore's snapshot, which contains SECOND DONE.
-    const resumed = await sse.readUntil(
-      (event) => event.event === "patch" && getPatchTextParts(event.data as JsonPatch).includes("SECOND DONE"),
-    );
-    const lastPatch = resumed[resumed.length - 1]?.data as JsonPatch | undefined;
-    expect(lastPatch && getPatchTextParts(lastPatch)).toContain("SECOND DONE");
-
-    sse.close();
+      // The stream should pick up the new eventStore's snapshot, which contains SECOND DONE.
+      const resumed = await sse.readUntil(
+        (event) => event.event === "patch" && getPatchTextParts(event.data as JsonPatch).includes("SECOND DONE"),
+      );
+      const lastPatch = resumed[resumed.length - 1]?.data as JsonPatch | undefined;
+      expect(lastPatch && getPatchTextParts(lastPatch)).toContain("SECOND DONE");
+    } finally {
+      spy.firstExit();
+      try {
+        await sse?.close();
+      } finally {
+        await close();
+      }
+    }
   });
 
-  test("uses the complete baseline offset when live replay is initially empty", async () => {
-    const delayedRoot = mkdtempSync(join(tmpdir(), "pstdio-api-stream-delayed-offset-"));
+  testWithApp("uses the complete baseline offset when live replay is initially empty", async (open) => {
     const readyForFollowUp = Promise.withResolvers<void>();
     const exit = Promise.withResolvers<HarnessExit>();
-    const delayedApp = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(delayedRoot, "storage"),
+    const delayedApp = await open({
       harnessRegistry: createTestHarnessRegistry([
         createDelayedResumeRecord({ readyForFollowUp: readyForFollowUp.promise, done: exit.promise }),
       ]),
@@ -319,7 +300,6 @@ describe("session stream follow-up resume continuity", () => {
         await sse?.close();
       } finally {
         await delayedApp.close();
-        rmSync(delayedRoot, { recursive: true, force: true });
       }
     }
   });

@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { ProcessHandle } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createSessionHarnessOperation, invokeSessionHarnessOperation } from "./session-harness-commands";
 
-test("a failed first-operation workspace link leaves a failed session", async () => {
-  const app = await createTestApp();
+testWithApp("a failed first-operation workspace link leaves a failed session", async (open) => {
+  const app = await open();
   try {
     const response = await app.app.request("/v1/projects", {
       method: "POST",
@@ -33,8 +33,8 @@ test("a failed first-operation workspace link leaves a failed session", async ()
   }
 });
 
-test("an unavailable workspace rejects a native operation before creating a session", async () => {
-  const app = await createTestApp();
+testWithApp("an unavailable workspace rejects a native operation before creating a session", async (open) => {
+  const app = await open();
   try {
     const response = await app.app.request("/v1/projects", {
       method: "POST",
@@ -78,7 +78,7 @@ test("an unavailable workspace rejects a native operation before creating a sess
   }
 });
 
-test("a native operation refused after preparation stops the children it started", async () => {
+testWithApp("a native operation refused after preparation stops the children it started", async (open) => {
   let child: ProcessHandle | undefined;
   const record = createTestHarnessRecord("native-release", {
     provider: {
@@ -88,7 +88,7 @@ test("a native operation refused after preparation stops the children it started
       },
     },
   });
-  const app = await createTestApp({ harnessRegistry: createTestHarnessRegistry([record]) });
+  const app = await open({ harnessRegistry: createTestHarnessRegistry([record]) });
   try {
     const project = await (
       await app.app.request("/v1/projects", {

@@ -155,6 +155,7 @@ export const kanbanLaneDetailsSchema = z
   .nullable();
 
 export const extensionKanbanRendererRecordSchema = extensionRendererRecordBaseSchema.extend({
+  views: z.object({ kind: z.string().min(1) }).optional(),
   kind: z.enum(["kanban", "resourceList"]).optional(),
   lane: kanbanLaneRecordSchema.optional(),
   queryMode: z.literal("paged").optional(),

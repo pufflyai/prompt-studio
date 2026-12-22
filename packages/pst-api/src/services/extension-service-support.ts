@@ -1,8 +1,8 @@
 import type { existsSync } from "node:fs";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import type {
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
-  createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
 } from "pst-db";
 import type { PreparedExtensionRevision } from "pst-extensions";
@@ -14,6 +14,7 @@ import type {
 } from "../features/extensions/extension-runtime";
 import type { EventBus } from "../features/sync/event-bus";
 import type { ExtensionChoicePolicy } from "./extension-choice-policy";
+import type { ExtensionUserDataService } from "./extension-uninstall";
 import type { createProjectService } from "./project-service";
 
 type JsonRecord = Record<string, unknown>;
@@ -66,12 +67,13 @@ import type { createAssetTransferService } from "./asset-transfer-service";
 import type { createFileService } from "./file-service";
 
 export type ExtensionServiceDeps = ExtensionChoicePolicy & {
+  extensionApiMode?: ExtensionApiMode;
   assetTransferService?: Pick<ReturnType<typeof createAssetTransferService>, "purgeOwner">;
   fileService?: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   removeWithCredentials?: (projectId: string, extensionId: string, remove: () => Promise<void>) => Promise<void>;
-  extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
+  extensionUserDataService: ExtensionUserDataService;
   /** Deleting an extension's data waits for a running capture or restore of its project. */
   recovery: Pick<ReturnType<typeof createExtensionStorageDBService>["recovery"], "exclusive">;
   eventBus?: EventBus;

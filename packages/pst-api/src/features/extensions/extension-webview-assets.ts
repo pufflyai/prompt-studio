@@ -1,5 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision } from "pst-extensions";
 import { readPublishedWebview } from "pst-extensions/prepared-cache";
 import type { createExtensionService } from "../../services/extension-service";
@@ -38,7 +39,7 @@ const recoverMissingWebview = async (
   error: WebviewBuildError,
 ) => {
   if (!source) return false;
-  const accepted = await readAcceptedRevision(source.source_path);
+  const accepted = await readAcceptedRevision(source.source_path, deps.extensionApiMode ?? legacyExtensionApi);
   const view = await deps.extensionRuntimeCatalog.getSourceWebview(source, error.webviewId);
   if (!accepted || !view || !accepted.webviews?.[view.id]) return false;
   const missingManifest =
@@ -66,6 +67,7 @@ export const renderWebviewBuildErrorModule = (error: WebviewBuildError) =>
   `throw new Error(${JSON.stringify(`Extension webview build failed: ${error.message}`)});\n`;
 
 export type ExtensionWebviewAssetDeps = {
+  extensionApiMode?: ExtensionApiMode;
   extensionService: InstalledSourceLookup;
   extensionRuntimeCatalog: Pick<ProjectExtensionRuntimeCatalog, "getSourceWebview">;
   webviewCacheRoot?: string;
