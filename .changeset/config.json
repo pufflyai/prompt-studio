@@ -46,7 +46,8 @@
     "canvas-tests",
     "pst-theme",
     "design-studies",
-    "cloud-control"
+    "cloud-control",
+    "pstdio-records"
   ],
   "snapshot": {
     "useCalculatedVersion": true,

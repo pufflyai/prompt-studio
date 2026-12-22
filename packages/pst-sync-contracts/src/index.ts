@@ -1,5 +1,6 @@
 export * from "./account-sign-in";
 export type * from "./authoring";
+export { createDecimalSum } from "./decimal-sum";
 export { devicePresenceIntervalMs, devicePresenceLeaseMs } from "./device-presence";
 export * from "./fingerprint";
 export * from "./identity";
@@ -16,6 +17,7 @@ export {
   validateStorageExpressionResult,
 } from "./query-expression";
 export type * from "./record-query";
+export { compareLocaleQueryText, compareQueryStrings, isLocaleQueryText } from "./record-query-string-order";
 export { resolveSelectedValues, type StorageSelection } from "./selection";
 export * from "./storage-limits";
 export type {
@@ -26,5 +28,6 @@ export type {
   StorageLogRead,
 } from "./storage-logs";
 export * from "./team-membership";
+export * from "./text-writer";
 export { formatViewDate, type ViewDateFormat, validateViewDateFormat } from "./view-date";
 export * from "./wire";
