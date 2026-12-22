@@ -135,8 +135,16 @@ test("Review Queue recovers the last page, respects a new selection and drops st
     expect(queue!.current?.id).toBe("first0");
     const lateAnswer = queue!.onAnswered;
     await act(async () => queue!.select("first1"));
+    const selectedAnswer = queue!.onAnswered;
+    // The selected save settles first, while both tickets are still on the displayed page.
+    await act(async () => selectedAnswer());
     await act(async () => lateAnswer());
     expect(queue!.current?.id).toBe("first1");
+    await act(async () => {
+      total = 1;
+      transport.emit(`pstdio.planner.event.${plannerTicketsChanged.id}`, "first", ["first1"]);
+    });
+    expect(queue!.current?.id).toBe("first0");
     await act(async () => frame.project("second"));
     expect(queue!.current).toBeUndefined();
     expect(queue!.items[0]?.title).toBe("second0");

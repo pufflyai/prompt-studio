@@ -8,8 +8,8 @@ const events = [plannerTicketsChanged, plannerSchemaChanged];
 
 export function useReviewQueue(client: ReviewViewProps["client"]) {
   const [offset, setOffset] = useState(0);
-  const [selectedId, select] = useState<string>();
-  const [advance, setAdvance] = useState<{ id: string; index: number }>();
+  const [selection, setSelection] = useState<{ id?: string; advance?: number }>({});
+  const { id: selectedId, advance } = selection;
   const query = client.commands["tickets.page"].query(
     {
       filter: {
@@ -40,15 +40,12 @@ export function useReviewQueue(client: ReviewViewProps["client"]) {
       setOffset(Math.max(0, Math.floor((value.page.filteredTotal - 1) / size) * size));
       return;
     }
-    if (!advance) return;
-    if (advance.id === selectedId && index !== -1) return;
-    if (advance.id === selectedId) select(value.rows[Math.min(advance.index, value.rows.length - 1)]?.id);
-    setAdvance(undefined);
-  }, [value, offset, advance, selectedId, index]);
+    if (advance === undefined || index !== -1) return;
+    setSelection({ id: value.rows[Math.min(advance, value.rows.length - 1)]?.id });
+  }, [value, offset, advance, index]);
 
   const move = (next: number) => {
-    select(undefined);
-    setAdvance(undefined);
+    setSelection({});
     setOffset(next);
   };
   return {
@@ -58,10 +55,12 @@ export function useReviewQueue(client: ReviewViewProps["client"]) {
     offset,
     error,
     retry,
-    select,
+    select: (id: string) => setSelection({ id }),
     move,
     onAnswered: () => {
-      if (current) setAdvance({ id: current.id, index });
+      // Each selection owns its pending advance. A late save cannot replace a newer one,
+      // even if the user has since selected the original ticket again.
+      if (current) setSelection((active) => (active === selection ? { id: current.id, advance: index } : active));
     },
   };
 }
