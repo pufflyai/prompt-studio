@@ -1,8 +1,36 @@
 # Saved collection views
 
-Custom extension screens can reuse the saved views of a native board or table. These views are project data. The dashboard, CLI, and extension commands use the same storage and validation.
+Saved queries belong to a project. Extension commands, the CLI and the dashboard share the same records, defaults, validation and change events.
 
-The next SDK release adds `ctx.views` on API `0.1.2`. That API version already covers additive changes since the last tagged release, so this change keeps it. Pass a `ViewRef` for the native board or table. Local refs resolve inside the calling extension. Public refs can name another extension's collection.
+## Register a collection without a view
+
+Use a host and published SDK with `defineCollection` (extension API `^0.6.8`). Declare both commands in the same extension. The fields command takes no parameters and returns `{ fields: CollectionField[] }`. Each field needs a unique ID, a label, a kind, and explicit `filterable` and `sortable` flags. Supply option values and labels for enumerations. The query command owns its input, output and authorization. Discovery never runs it.
+
+```ts
+import { defineCollection, defineCommand, defineExtension } from "@pstdio/sdk/extensions";
+
+const fields = defineCommand({
+  id: "tasks.fields", title: "Task fields", readOnly: true,
+  run: () => ({ fields: [{ id: "title", label: "Title", kind: "string", filterable: true, sortable: true }] }),
+});
+const page = defineCommand({
+  id: "tasks.page", title: "Tasks", readOnly: true,
+  run: () => ({ rows: [] }),
+});
+const tasks = defineCollection({
+  id: "tasks", fields: fields.ref, query: page.ref,
+  defaultQuery: { sorts: [{ attributeId: "title", direction: "asc" }] },
+});
+export default defineExtension({ collections: [tasks], commands: [fields, page] });
+```
+
+Inside a command, call `ctx.views.list(tasks.ref)`. Use a scoped project client for other access. A failed field read leaves saved conditions intact. Read-only commands can still be subject to authorization checks.
+
+## Migrate a native board
+
+Give the collection the same local ID and owner as the existing board. The project keeps the installed extension ID and local board ID as its storage key. Both `publisher.name.collection.tasks` and `publisher.name.view.tasks` resolve to one entry. A matching native view supplies the initial display settings. The collection supplies the field schema and query defaults. Duplicate collection declarations fail validation.
+
+Existing `ViewRef` callers continue to work after removal of the native view. Keep the existing settings format while supporting rollback. Switch presentations in a test project and check the same saved IDs, filter, default and order through the CLI before removing a native view.
 
 ```ts
 const board = { kind: "view", id: "tickets" } as const;

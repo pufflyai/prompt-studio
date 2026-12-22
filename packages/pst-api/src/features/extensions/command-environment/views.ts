@@ -1,6 +1,6 @@
 import { boardViewCreateSchema, boardViewUpdateSchema } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
-import type { ExtensionViewsApi, ViewRef } from "pst-api-contracts/extension-kernel";
+import type { CollectionRef, ExtensionViewsApi, ViewRef } from "pst-api-contracts/extension-kernel";
 import { createBoardViewsService } from "../../views/board-views-service";
 import { BoardViewError } from "../../views/view-rules";
 import type { ExtensionsRouteDeps } from "../deps";
@@ -11,9 +11,9 @@ export const createViewsApi = (
   input: { projectId: string; extensionId: string },
 ): ExtensionViewsApi => {
   const service = createBoardViewsService(deps);
-  const boardId = (board: ViewRef) =>
+  const boardId = (board: ViewRef | CollectionRef) =>
     `${canonicalExtensionId(board.extensionId ?? input.extensionId)}.view.${board.id}`;
-  const requireView = async (board: ViewRef, id: string) => {
+  const requireView = async (board: ViewRef | CollectionRef, id: string) => {
     const view = await service.get(input.projectId, id);
     if (view.boardId !== boardId(board)) throw new BoardViewError("View does not belong to this board", 404);
   };

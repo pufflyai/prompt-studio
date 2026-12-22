@@ -1,3 +1,6 @@
+export { parseViewDate } from "@pstdio/sdk/data";
+
+import { parseViewDate } from "@pstdio/sdk/data";
 import { VIEW_FILTER_CONDITIONS, type ViewFilterCondition } from "@pstdio/sdk/extensions";
 import { enumOptionLabel } from "../kanban-renderer/kanban-renderer-enum-helpers";
 import type { AttributeDescriptor, KanbanRendererRow } from "../kanban-renderer/types";
@@ -63,16 +66,6 @@ export const getAttributeStringValues = (row: KanbanRendererRow, descriptor: Att
   if (typeof value === "string") return value === "" ? [] : [value];
   if (typeof value === "number" || typeof value === "boolean") return [String(value)];
   return [];
-};
-
-const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** A date-only value names a day on the viewer's calendar, not midnight in UTC. */
-export const parseViewDate = (value: unknown) => {
-  if (typeof value !== "string" && typeof value !== "number") return undefined;
-  const day = typeof value === "string" ? DATE_ONLY.exec(value) : null;
-  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
 /** The text a view shows for a field: option labels, dates as dates, everything else as written. */

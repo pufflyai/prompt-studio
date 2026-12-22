@@ -9,7 +9,7 @@ import {
 import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import type { ViewFilterGroup, ViewSort } from "pst-api-contracts/extension-kernel";
 
-export type BoardKind = "kanban" | "resourceList" | "dataTable";
+export type BoardKind = "collection" | "kanban" | "resourceList" | "dataTable";
 export interface ViewDraft {
   settings: object;
   filter: ViewFilterGroup;

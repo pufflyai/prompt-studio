@@ -20,18 +20,26 @@ afterEach(async () => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
+const extensionIdentity = (kind: string) => {
+  const legacy = kind === "kanban";
+  const owner = legacy ? "pstdio.notes" : "test.views";
+  const declaredOwner = legacy ? "pstdio.pstdio-notes" : owner;
+  const name = legacy ? "pstdio-notes" : "views";
+  return { owner, declaredOwner, name, legacy };
+};
+
 test.each([
+  "collection",
+  "collectionAlias",
   "kanban",
   "resourceList",
   "pagedResourceList",
   "pagedDataTable",
 ] as const)("%s extension commands manage the same saved views as the project API", async (kind) => {
+  const collection = kind.startsWith("collection");
   const dataTable = kind === "pagedDataTable";
-  const resourceList = kind !== "kanban" && !dataTable;
-  const legacy = kind === "kanban";
-  const owner = legacy ? "pstdio.notes" : "test.views";
-  const declaredOwner = legacy ? "pstdio.pstdio-notes" : owner;
-  const name = legacy ? "pstdio-notes" : "views";
+  const resourceList = kind !== "kanban" && !dataTable && !collection;
+  const { owner, declaredOwner, name, legacy } = extensionIdentity(kind);
   const paged = kind.startsWith("paged");
   const listKind = resourceList ? "resourceList" : "kanban";
   const bodyKind = dataTable ? "dataTable" : listKind;
@@ -55,13 +63,30 @@ test.each([
   writeFileSync(
     join(source, "extension.ts"),
     `
-const board={kind:"view",id:"tasks",extensionId:${JSON.stringify(declaredOwner)}};
+const board={kind:"${collection ? "collection" : "view"}",id:"tasks",extensionId:${JSON.stringify(declaredOwner)}};
 const settings=${dataTable ? '{grouping:"none",rowNumbers:true,wrapRows:false,showStats:false,hiddenColumns:[],columnOrder:[]}' : `{viewMode:"${resourceList ? "list" : "board"}",columnGrouping:"none",rowGrouping:"none",displayProperties:[],${resourceList ? "showChildren:false" : ""}}`};
 const filter={conjunction:"and",rules:[{attributeId:"title",condition:"contains",value:"Ready"}]};
 export default {
- views:["tasks","other"].map(id=>({id,ref:{kind:"view",id},title:id,body:{kind:"${bodyKind}",${dataTable ? 'columns:[{id:"title",label:"Title",type:"string"}],' : ""}${paged ? 'queryMode:"paged",' : ""}query:(_ctx,{page})=>{${paged ? 'if(!page || page.limit < 1 || page.offset !== 0 || page.search !== "" || !Array.isArray(page.fields)) throw Error("Missing bounded schema request");' : ""}return {rows:[]${paged ? ',page:{revision:"empty",cursor:null,total:0,filteredTotal:0,groups:[]}' : ""}};}}})),
- commands:[{id:"exercise",ref:{kind:"command",id:"exercise"},title:"Exercise",mutating:true,params:{},async run(ctx){
+ collections:${
+   collection
+     ? `["tasks","other"].map(id=>({
+   id,ref:{kind:"collection",id},fields:{kind:"command",id:"fields"},query:{kind:"command",id:"query"},
+   defaultQuery: {filter},
+ }))`
+     : "undefined"
+ },
+ views:${kind === "collection" ? "[]" : '["tasks","other"]'}.map(id=>({id,ref:{kind:"view",id},title:id,body:{kind:"${bodyKind}",${dataTable ? 'columns:[{id:"title",label:"Title",type:"string"}],' : ""}${paged ? 'queryMode:"paged",' : ""}query:(_ctx,{page})=>{${paged ? 'if(!page || page.limit < 1 || page.offset !== 0 || page.search !== "" || !Array.isArray(page.fields)) throw Error("Missing bounded schema request");' : ""}return {rows:[]${paged ? ',page:{revision:"empty",cursor:null,total:0,filteredTotal:0,groups:[]}' : ""}};}}})),
+ commands:[${
+   collection
+     ? `{id:"fields",ref:{kind:"command",id:"fields"},title:"Fields",readOnly:true,params:{},run(_ctx,input){
+    if (input.renderer || input.page) throw Error("Renderer context is not allowed");
+    return {fields:[{id:"title",kind:"string",label:"Task title",filterable:true,sortable:true}]};
+  }},{id:"query",ref:{kind:"command",id:"query"},title:"Query",readOnly:true,params:{},run(){throw Error("Unexpected data query")}},`
+     : ""
+ }
+  {id:"exercise",ref:{kind:"command",id:"exercise"},title:"Exercise",mutating:true,params:{},async run(ctx){
    const initial=await ctx.views.list(board);
+   if(board.kind==="collection" && !initial.views[0].filter.rules.length)throw Error("Missing default filter");
    const created=await ctx.views.create(board,{title:"Ready",settings,filter,sorts:[]});
    let invalidCreate=false, invalidUpdate=false;
    try {await ctx.views.create(board,{title:"  "});} catch {invalidCreate=true;}
@@ -122,4 +147,9 @@ export default {
   const persisted = await (await request(`/boards/${owner}.view.tasks/views`)).json();
   expect(persisted).toEqual(value.remaining);
   expect(persisted.views).toHaveLength(1);
+  if (collection) {
+    expect(await (await request(`/boards/${owner}.collection.tasks/views`)).json()).toEqual(persisted);
+    const summary = await (await request(`/boards/${owner}.view.tasks`)).json();
+    expect(summary.fields[0].label).toBe("Task title");
+  }
 });

@@ -110,6 +110,10 @@ export const mergeCheck = (target: ExtensionsCheckResponse, source: ExtensionsCh
   mergeModes(target, source);
   target.pages.push(...source.pages);
   target.views.push(...source.views);
+  if (source.collections?.length) {
+    target.collections ??= [];
+    target.collections.push(...source.collections);
+  }
   if (source.boardLanes?.length) {
     target.boardLanes ??= [];
     target.boardLanes.push(...source.boardLanes);

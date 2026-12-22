@@ -16,7 +16,7 @@ import {
 import { idsFor } from "./view-rules";
 
 type BoardDefaults =
-  | { kind: "kanban" | "resourceList"; settings: KanbanViewSettings }
+  | { kind: "collection" | "kanban" | "resourceList"; settings: KanbanViewSettings }
   | { kind: "dataTable"; settings: DataTableRendererSettings };
 interface SavedViewState {
   settings: BoardViewSettings;

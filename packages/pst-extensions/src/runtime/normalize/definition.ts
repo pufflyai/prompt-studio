@@ -25,6 +25,7 @@ const contributionKeys = new Set(
     placements: true,
     projectSetup: true,
     resourceKinds: true,
+    collections: true,
     boardLanes: true,
     resourcePresentations: true,
     resourceHierarchyProviders: true,
@@ -48,6 +49,7 @@ const contributionKeys = new Set(
 );
 
 const collectionKinds = new Map<string, ContributionKind>([
+  ["collections", "collection"],
   ["activityItems", "activity-item"],
   ["artifactMounts", "artifact-mount"],
   ["commandPaletteResources", "command-palette-resource"],

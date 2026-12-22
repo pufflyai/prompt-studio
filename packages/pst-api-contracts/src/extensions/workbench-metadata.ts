@@ -3,6 +3,7 @@ import { dockedWorkbenchRegions, extensionPanelRegions } from "../extension-kern
 import { projectCompositionSchema } from "../project-composition";
 import { resourceActivityCapabilitiesSchema } from "../resource-activity";
 import { chatRendererSnapshotSchema } from "./chat-renderer";
+import { viewFilterGroupSchema, viewSortsSchema } from "./collection-view";
 import {
   extensionCommandPaletteContributionSchema,
   extensionCommandRecordSchema,
@@ -284,6 +285,20 @@ const workbenchExtensionAssetRecordSchema = z.object({
   title: localizableStringSchema.optional(),
 });
 
+export const extensionCollectionSchema = z.object({
+  id: z.string().min(1),
+  localId: z.string().min(1),
+  extensionId: z.string().min(1),
+  title: localizableStringSchema.optional(),
+  fieldsCommandId: z.string().min(1),
+  queryCommandId: z.string().min(1),
+  defaultQuery: z
+    .object({ filter: viewFilterGroupSchema.optional(), sorts: viewSortsSchema.optional() })
+    .strict()
+    .optional(),
+  refreshEventIds: z.array(z.string()).optional(),
+});
+
 export const workbenchExtensionMetadataSchema = z.object({
   composition: projectCompositionSchema.optional(),
   projectSetups: z
@@ -300,6 +315,7 @@ export const workbenchExtensionMetadataSchema = z.object({
   placements: z.array(workbenchExtensionPlacementRecordSchema),
   resourceChangeProviders: z.array(resourceChangeProviderMetadataSchema).optional(),
   resourceKinds: z.array(workbenchExtensionResourceKindRecordSchema),
+  collections: z.array(extensionCollectionSchema).optional(),
   boardLanes: z.array(kanbanLaneRecordSchema).optional(),
   resourcePresentations: z.array(resourcePresentationRecordSchema).optional(),
   resourceHierarchyProviders: z.array(resourceHierarchyProviderMetadataSchema).optional(),

@@ -9,6 +9,7 @@ export {
 } from "./collection-view";
 export { collectionViewer } from "./collection-view-date";
 export { assertSafePathSegment, createDraftLayout, requireRepoFiles } from "./draft-layout";
+export { filterCollectionRows, parseViewDate, resolveViewDay } from "./filter-collection-rows";
 export {
   applyFrontmatter,
   findClosingFrontmatterDelimiter,

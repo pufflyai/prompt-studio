@@ -1,6 +1,7 @@
 export type ContributionKind =
   | "activity-item"
   | "artifact-mount"
+  | "collection"
   | "command"
   | "command-palette-resource"
   | "connection"
@@ -42,6 +43,7 @@ export interface ContributionDefinition<Kind extends ContributionKind> {
 
 export type ContributionInput<Kind extends ContributionKind> = Omit<ContributionDefinition<Kind>, "ref">;
 
+export type CollectionRef = ContributionRef<"collection">;
 export type ConnectionRef = ContributionRef<"connection">;
 
 export type ThemeRef = ContributionRef<"theme">;

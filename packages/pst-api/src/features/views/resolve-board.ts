@@ -2,12 +2,14 @@ import { z } from "@hono/zod-openapi";
 import {
   type BoardField,
   type BoardView,
+  boardFieldSchema,
   dataTableBuiltInViews,
   EMPTY_VIEW_FILTER,
   extensionDataTableRendererRecordSchema,
   extensionKanbanRendererRecordSchema,
   kanbanBuiltInViews,
 } from "pst-api-contracts";
+import { historicalExtensionId } from "pst-api-contracts/extension-host";
 import {
   type DataTableRendererQueryParams,
   type KanbanRendererQueryParams,
@@ -16,7 +18,6 @@ import {
   VIEW_FILTER_CONDITIONS,
   type ViewFieldKind,
 } from "pst-api-contracts/extension-kernel";
-import { canonicalRuntimeId } from "pst-extensions";
 import { createWorkbenchExtensionMetadata, text } from "pst-extensions/workbench";
 import type { RouteDeps } from "../deps";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
@@ -28,50 +29,96 @@ import { BoardViewError } from "./view-rules";
 export type BoardViewsDeps = ExtensionsRouteDeps & Pick<RouteDeps, "boardViewsService">;
 type DeclaredView = Omit<BoardView, "boardId" | "title" | "builtIn"> & { title: Localizable<string> };
 
+const localized = <TSettings>(boardId: string, declared: { settings: TSettings; views: DeclaredView[] }) => ({
+  settings: declared.settings,
+  startingViews: declared.views.map(({ id, title, settings, filter, sorts }) => ({
+    id,
+    boardId,
+    title: text(title, id),
+    settings,
+    filter,
+    sorts,
+    builtIn: true,
+  })),
+});
+
 export const getBoards = async (deps: BoardViewsDeps, projectId: string) => {
   const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
-  const metadata = createWorkbenchExtensionMetadata({ runtime: snapshot.runtime });
+  const { runtime, enabledSources } = snapshot;
+  const metadata = createWorkbenchExtensionMetadata({ runtime });
+  // Preserve the public board ID and installed storage key even after the last view disappears.
+  const collections = new Map(
+    (runtime.collections ?? []).map((c) => [`${c.extensionId}.view.${c.localId}`, c] as const),
+  );
+  const sourceFor = (sourcePath: string) =>
+    resolveEnabledSourceForRecord(sourcePath, enabledSources, runtime.extensions);
   const extensions = metadata.views.flatMap((view) => {
-    const body = view.body;
-    if (body.kind !== "kanban" && body.kind !== "dataTable" && body.kind !== "resourceList") return [];
-    const record = snapshot.runtime.views.find((record) => record.id === view.id)!;
-    const source = resolveEnabledSourceForRecord(
-      record.sourcePath,
-      snapshot.enabledSources,
-      snapshot.runtime.extensions,
-    );
+    if (view.body.kind !== "kanban" && view.body.kind !== "dataTable" && view.body.kind !== "resourceList") return [];
+    const source = sourceFor(runtime.views.find((item) => item.id === view.id)!.sourcePath);
     if (!source) return [];
-    const common = {
-      id: view.id,
-      title: text(view.title, view.localId),
-      extensionId: view.extensionId,
-      scope: { project_id: projectId, extension_id: source.installedSource.extension_id, board_id: view.localId },
+    const id = `${view.extensionId}.view.${view.localId}` as const;
+    const collection = collections.get(id);
+    collections.delete(id);
+    const body = {
+      ...view.body,
+      ...(collection?.defaultQuery?.filter && { defaultFilter: collection.defaultQuery.filter }),
+      ...(collection?.defaultQuery?.sorts && { defaultSorts: collection.defaultQuery.sorts }),
     };
-    const localized = <TSettings>(declared: { settings: TSettings; views: DeclaredView[] }) => ({
-      settings: declared.settings,
-      startingViews: declared.views.map(({ id, title, settings, filter, sorts }) => ({
-        id,
-        boardId: view.id,
-        title: text(title, id),
-        settings,
-        filter,
-        sorts,
-        builtIn: true,
-      })),
-    });
     const board =
-      body.kind !== "dataTable"
-        ? { kind: body.kind, body, ...localized(kanbanBuiltInViews(body)) }
-        : { kind: body.kind, body, ...localized(dataTableBuiltInViews(body)) };
-    return [{ ...common, ...board }];
+      body.kind === "dataTable"
+        ? { kind: body.kind, body, ...localized(id, dataTableBuiltInViews(body)) }
+        : { kind: body.kind, body, ...localized(id, kanbanBuiltInViews(body)) };
+    return [
+      {
+        ...board,
+        id,
+        title: text(collection?.title ?? view.title, view.localId),
+        extensionId: view.extensionId,
+        collection,
+        scope: { project_id: projectId, extension_id: source.installedSource.extension_id, board_id: view.localId },
+      },
+    ];
   });
-  return [...extensions, nativeWorkspaceBoard(projectId)];
+  const headless = Array.from(collections).flatMap(([id, collection]) => {
+    const { extensionId, localId, defaultQuery } = collection;
+    const command = runtime.commands.find(
+      (item) => item.id === collection.fieldsCommandId && item.extensionId === extensionId,
+    );
+    const source = command && sourceFor(command.sourcePath);
+    if (!source) return [];
+    const body = {
+      defaultActiveViewId: undefined,
+      defaultFilter: defaultQuery?.filter,
+      defaultSorts: defaultQuery?.sorts,
+    };
+    // Existing clients require display settings, including for queries created from the CLI.
+    return [
+      {
+        id,
+        extensionId,
+        collection,
+        kind: "collection" as const,
+        title: text(collection.title ?? localId, localId),
+        scope: { project_id: projectId, extension_id: source.installedSource.extension_id, board_id: localId },
+        body,
+        ...localized(id, kanbanBuiltInViews(body)),
+      },
+    ];
+  });
+  return [...extensions, ...headless, nativeWorkspaceBoard(projectId)];
 };
 export type ResolvedBoard = Awaited<ReturnType<typeof getBoards>>[number];
 export const requireBoard = async (deps: BoardViewsDeps, projectId: string, boardId: string) => {
-  const { runtime } = await deps.extensionRuntimeCatalog.get(projectId);
-  const canonical = canonicalRuntimeId(runtime, boardId);
-  const board = (await getBoards(deps, projectId)).find((board) => board.id === canonical);
+  const board = (await getBoards(deps, projectId)).find((item) => {
+    if (item.id === boardId) return true;
+    if (item.extensionId === null) return false;
+    const historical = historicalExtensionId(item.extensionId);
+    const localId = item.scope.board_id;
+    return (
+      boardId === `${historical}.view.${localId}` ||
+      (item.collection && (item.collection.id === boardId || boardId === `${historical}.collection.${localId}`))
+    );
+  });
   if (!board) throw new BoardViewError("board is not enabled", 404);
   return board;
 };
@@ -211,7 +258,25 @@ const resolveDataTableFields = async (
     } satisfies BoardField;
   });
 };
+const collectionFields = z.object({
+  fields: z
+    .array(
+      boardFieldSchema.omit({ conditions: true }).extend({
+        id: z.string().min(1),
+        groupable: z.boolean().default(false),
+        displayable: z.boolean().default(true),
+      }),
+    )
+    .min(1),
+});
 export const resolveBoardFields = async (deps: BoardViewsDeps, board: ResolvedBoard) => {
   if (board.extensionId === null) return nativeWorkspaceFields();
+  if (board.collection) {
+    const parsed = collectionFields.safeParse(await runQuery(deps, board, board.collection.fieldsCommandId, {}));
+    if (!parsed.success || new Set(parsed.data.fields.map((field) => field.id)).size !== parsed.data.fields.length)
+      throw new BoardViewError("Collection fields could not be resolved", 503);
+    return parsed.data.fields.map((field) => ({ ...field, conditions: conditionsOf(field.kind) }));
+  }
+  if (board.kind === "collection") throw new BoardViewError("Collection is not available", 503);
   return board.kind !== "dataTable" ? resolveKanbanFields(deps, board) : resolveDataTableFields(deps, board);
 };
