@@ -1,7 +1,6 @@
 import { rmSync } from "node:fs";
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../helpers/folder-project";
-import { createPlannerTicket, startPlannerWork } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
@@ -47,6 +46,9 @@ const openWorkspace = async (page: Page, shorthand: string) => {
     .first();
   await expect(row).toBeVisible();
   await row.click();
+  await expect(
+    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
+  ).toBeVisible();
 };
 
 test("keeps the mode's side panel preference across resources and reload", async ({ page, request }) => {
@@ -55,21 +57,23 @@ test("keeps the mode's side panel preference across resources and reload", async
   const project = await createProject(request, repoRoot);
 
   try {
-    const ticketA = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace A" });
-    const ticketB = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace B" });
-    const attemptA = await startPlannerWork(request, apiBase, project.id, {
-      ticketId: ticketA.id,
-    });
-    const attemptB = await startPlannerWork(request, apiBase, project.id, {
-      ticketId: ticketB.id,
-    });
+    // A linked session can automatically reveal Side and override the shared mode preference.
+    const createWorkspace = async () => {
+      const response = await request.post(`${apiBase}/v1/workspaces`, {
+        data: { project_id: project.id, provider_id: "pstdio.worktree", params: {} },
+      });
+      expect(response.status()).toBe(201);
+      return (await response.json()) as { id: string; workspace_shorthand: string };
+    };
+    const workspaceA = await createWorkspace();
+    const workspaceB = await createWorkspace();
 
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/`);
     const workspacesNavigation = await showSidenavEntry(page, "Workspaces");
     await workspacesNavigation.click();
 
-    await openWorkspace(page, attemptA.workspace.workspace_shorthand);
+    await openWorkspace(page, workspaceA.workspace_shorthand);
     await page.getByRole("button", { name: "Show Side Panel" }).click();
     const separator = page.getByRole("separator", { name: "Resize Side Panel" });
     await separator.press("ArrowLeft");
@@ -79,14 +83,14 @@ test("keeps the mode's side panel preference across resources and reload", async
 
     await page.getByRole("button", { name: "Back to project", exact: true }).click();
     await workspacesNavigation.click();
-    await openWorkspace(page, attemptB.workspace.workspace_shorthand);
+    await openWorkspace(page, workspaceB.workspace_shorthand);
     await expect(separator).toBeVisible();
     await expect(separator).toHaveAttribute("aria-valuenow", workspaceASize!);
     await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
 
     await page.getByRole("button", { name: "Back to project", exact: true }).click();
     await workspacesNavigation.click();
-    await openWorkspace(page, attemptA.workspace.workspace_shorthand);
+    await openWorkspace(page, workspaceA.workspace_shorthand);
     await expect(page.getByRole("region", { name: "Side Panel" })).not.toBeVisible();
     await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
     await expect(separator).toBeVisible();
@@ -96,7 +100,7 @@ test("keeps the mode's side panel preference across resources and reload", async
     await expect(separator).toBeVisible();
     await expect(separator).toHaveAttribute("aria-valuenow", workspaceASize!);
     await expect(page).toHaveURL(
-      (url) => defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id === attemptA.workspace.id,
+      (url) => defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id === workspaceA.id,
     );
   } finally {
     rmSync(repoRoot, { recursive: true, force: true });
