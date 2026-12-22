@@ -33,3 +33,5 @@ With only the collection installed, use `pst views update --id <saved-id> --filt
 The React page requires no new workbench renderer. Both paths use the same ticket selection, movement and relationship code. Shared controls and queries can outlive a specific host renderer.
 
 Keep the native adapters until their consumers migrate. Social Radar still uses a board. Cloud Control and development insights use tables. Workspaces uses resource lists. Notes, Session Browser, Agents, Channels and other extensions use trees or controls. Keep the native workspace views, extension examples and existing external contracts supported. Migrate each caller and publish the replacement and deprecation window before removing dispatch, registration, schema validation or compatibility tests for a renderer kind. Retain the shared UI exports, permissions, storage, navigation and editing lifecycle.
+
+*Updated at: 2026-12-22*

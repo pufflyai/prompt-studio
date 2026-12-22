@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { sessionStatusPresentation } from "@pstdio/sdk/extensions";
 import { buildSessionsSection, type TicketSession } from "./ticket-sessions-tree";
 
 const session = (overrides: Partial<TicketSession> & { id: string }): TicketSession => ({
@@ -80,7 +81,8 @@ describe("buildSessionsSection", () => {
       expect(node.resource).toMatchObject({
         icon,
         iconColor: color,
-        iconLabel: `Session status: ${status.replaceAll("_", " ")}`,
+        iconLabel: sessionStatusPresentation({ status, lastRequestStarted: "2026-01-01", lastRequestEnded: null })
+          .iconLabel,
       });
     }
     const empty = session({ id: "new", status: "completed", last_request_started: null, last_request_ended: null });
@@ -102,7 +104,8 @@ describe("buildSessionsSection", () => {
       label: "Refine ticket: PS-1",
       icon: "loader-circle",
       iconColor: "fg.info",
-      iconLabel: "Session status: in progress",
+      iconLabel: sessionStatusPresentation({ status: "in_progress", lastRequestStarted: null, lastRequestEnded: null })
+        .iconLabel,
     });
     const target = {
       kind: "panel",
