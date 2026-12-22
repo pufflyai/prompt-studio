@@ -13,9 +13,13 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { folderWorkspaceCapabilities } from "pst-db";
+import type { Json } from "pst-sync-contracts";
 import { git } from "pst-wt";
+import type { RelayDeps } from "../../../services/relay/deps";
+import { createDeviceCommandExecutor } from "../../../services/relay/device-command-executor";
 import type { AppBindings } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
+import { createMediaGrants } from "../workspace-media-grants";
 import { resolveWorkspaceEntryHandler, resolveWorkspaceEntryRoute } from "./resolve-workspace-entry";
 import {
   createWorkspaceDirectoryHandler,
@@ -33,6 +37,7 @@ import {
   writeWorkspaceFileHandler,
   writeWorkspaceFileRoute,
 } from "./workspace-files";
+import { registerWorkspaceMedia } from "./workspace-media";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
@@ -78,6 +83,7 @@ beforeEach(() => {
   app = new OpenAPIHono<AppBindings>();
   app.openapi(listWorkspaceFilesRoute, listWorkspaceFilesHandler(deps));
   app.openapi(resolveWorkspaceEntryRoute, resolveWorkspaceEntryHandler(deps));
+  registerWorkspaceMedia(app, deps);
   app.openapi(getWorkspaceFileRoute, getWorkspaceFileHandler(deps));
   app.openapi(createWorkspaceDirectoryRoute, createWorkspaceDirectoryHandler(deps));
   app.openapi(createWorkspaceFileRoute, createWorkspaceFileHandler(deps));
@@ -391,4 +397,90 @@ test("host entry resolution protects symlink ancestors and supports files and di
   for (const path of ["alias/secret.txt", "../private", ".git/config", "missing"])
     expect((await app.request(entryPath("workspace-1", path))).status).toBe(404);
   expect((await app.request(entryPath("orphan", "src"))).status).toBe(404);
+});
+
+test("seeks beyond the preview limit and protects workspace media", async () => {
+  const size = MAX_FILE_BYTES + 5;
+  writeFileSync(join(root, "demo.MP4"), Buffer.concat([Buffer.alloc(MAX_FILE_BYTES), Buffer.from("hello")]));
+  const get = (path: string, range?: string, id = "workspace-1") =>
+    app.request(`/workspaces/${id}/media?path=${encodeURIComponent(path)}`, { headers: range ? { range } : {} });
+  const preview = requestPath("workspace-1", "demo.MP4");
+  expect(await (await app.request(preview)).json()).toEqual({
+    workspace_id: "workspace-1",
+    path: "demo.MP4",
+    file_name: "demo.MP4",
+    mime_type: "video/mp4",
+    size,
+    encoding: "base64",
+    editable: false,
+  });
+  const overwrite = await app.request(preview, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ content: "replacement" }),
+  });
+  expect(overwrite.status).toBe(415);
+  const response = await get("demo.MP4", `bytes=${MAX_FILE_BYTES}-`);
+  expect(response.status).toBe(206);
+  expect(response.headers.get("content-type")).toBe("video/mp4");
+  expect(response.headers.get("accept-ranges")).toBe("bytes");
+  expect(response.headers.get("content-range")).toBe(`bytes ${MAX_FILE_BYTES}-${size - 1}/${size}`);
+  expect(response.headers.get("content-length")).toBe("5");
+  expect(await response.text()).toBe("hello");
+  expect(await (await get("demo.MP4", "bytes=-2")).text()).toBe("lo");
+  expect((await (await get("demo.MP4")).arrayBuffer()).byteLength).toBe(size);
+  const invalid = await get("demo.MP4", `bytes=${size}-`);
+  expect(invalid.status).toBe(416);
+  expect(invalid.headers.get("content-range")).toBe(`bytes */${size}`);
+  expect((await get("missing.mp4")).status).toBe(404);
+  expect((await get("demo.MP4", undefined, "orphan")).status).toBe(404);
+  expect((await get("demo.txt")).status).toBe(415);
+  writeFileSync(join(outside, "demo.mp4"), "private");
+  symlinkSync(outside, join(root, "escape"), "junction");
+  expect((await get("escape/demo.mp4")).status).toBe(400);
+  expect((await get("../demo.mp4")).status).toBe(400);
+});
+
+test("remote seeking uses project-scoped device reads bounded to the requested range", async () => {
+  const data = Buffer.alloc(MAX_FILE_BYTES + 5, 7);
+  writeFileSync(join(root, "recording.mp4"), data);
+  const execute = createDeviceCommandExecutor(deps as RelayDeps, "project-1");
+  const calls: unknown[] = [];
+  const remote = new OpenAPIHono<AppBindings>();
+  registerWorkspaceMedia(remote, {
+    workspaceService: { get: async () => null },
+    personalHistoryService: { getWorkspace: async () => ({ project_id: "project-1", device: { id: "other" } }) },
+    accountService: {
+      sendDeviceCommand: async (project: string, device: string, command: Json, signal: AbortSignal) => {
+        expect([project, device]).toEqual(["project-1", "other"]);
+        calls.push(command);
+        return execute(command, { signal });
+      },
+    },
+  } as unknown as WorkspacesRouteDeps);
+  const result = await remote.request("/workspaces/workspace-1/media?path=recording.mp4", {
+    headers: { range: "bytes=10-262154" },
+  });
+  expect(result.status).toBe(206);
+  expect(Buffer.from(await result.arrayBuffer()).equals(data.subarray(10, 262155))).toBe(true);
+  expect(calls).toHaveLength(3);
+  expect(calls[1]).toMatchObject({ offset: 10, length: 262144 });
+  expect(calls[2]).toMatchObject({ offset: 262154, length: 1 });
+  const denied = createDeviceCommandExecutor(deps as RelayDeps, "other-project");
+  expect(await denied(calls[1] as Json, { signal: new AbortController().signal })).toMatchObject({ status: 404 });
+});
+
+test("playback grants bind the original file and expire", async () => {
+  let now = 0;
+  const grants = createMediaGrants(() => now);
+  grants.registerIssuer(app);
+  grants.registerPlayback(app, deps);
+  writeFileSync(join(root, "first.mp4"), "first");
+  writeFileSync(join(root, "second.mp4"), "second");
+  const issued = await app.request("/v1/workspaces/workspace-1/media?path=first.mp4", { method: "POST" });
+  const { grant } = await issued.json();
+  const url = `/v1/workspace-media?grant=${grant}&path=second.mp4`;
+  expect(await (await app.request(url)).text()).toBe("first");
+  now += 2 * 60 * 60 * 1000;
+  expect((await app.request(url)).status).toBe(401);
 });

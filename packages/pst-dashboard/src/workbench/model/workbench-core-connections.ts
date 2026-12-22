@@ -1,6 +1,6 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { createWorkbenchCompositionController } from "./controllers/composition/composition-controller";
-import { createOwnedAddablePanels } from "./controllers/composition/owned-addable-panels";
+import { ownedPanelChoices } from "./controllers/composition/owned-addable-panels";
 import { isFullscreenRegionFocusable } from "./controllers/fullscreen/main-fullscreen";
 import { connectMainPageSelection } from "./controllers/page-location/main-page-selection";
 import { createPrimaryCoordinator, createScopedIsInScope } from "./controllers/primary-coordinator/primary-coordinator";
@@ -34,7 +34,7 @@ export const createCoreCompositionController = (resolveCore: () => WorkbenchCore
     listWidgets: () => resolveCore().layout.listWidgets(),
     listOwnedAddablePanels: ({ layout, mode, region, resource }) => {
       const core = resolveCore();
-      return createOwnedAddablePanels(core, { layout, modeId: mode?.id, region, resource });
+      return ownedPanelChoices(core, { layout, modeId: mode?.id, region, resource });
     },
   });
 

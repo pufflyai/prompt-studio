@@ -43,7 +43,7 @@ test.each([
   expect(workbench.pages.store.getState().activePageId).toBe(unrelated.id);
 });
 
-test("resource viewers remain available in another collection's Main", () => {
+test("a tabbed collection's Main offers no other page's resource viewers", () => {
   const workbench = createWorkbench();
   workbench.views.registerView({ id: "reader", title: "Reader", body: { kind: "react", render: () => null } });
   workbench.commands.registerCommand({ id: "new-document", label: "New document" }, { execute() {} });
@@ -85,7 +85,8 @@ test("resource viewers remain available in another collection's Main", () => {
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page: collection });
-  expect(workbench.composition.panelsFor("main").addable.map((item) => item.contribution.title)).toContain(
-    "New document",
-  );
+  const titles = (region: "main" | "side") =>
+    workbench.composition.panelsFor(region).addable.map((item) => item.contribution.title);
+  expect(titles("main")).not.toContain("New document");
+  expect(titles("side")).toContain("New document");
 });

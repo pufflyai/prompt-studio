@@ -226,6 +226,64 @@ describe("createWorkspaceFilesMount.syncDir", () => {
 });
 
 describe("createWorkspaceFilesMount browsing", () => {
+  test("a selective search does not resolve every unrelated file in a large folder", async () => {
+    const root = createTempDir();
+    writeWorkspaceFile(root, "src/demo.ts", "demo");
+    const files = createSafeFileRoot(root);
+    let resolutions = 0;
+    const mount = createWorkspaceFileAccess({
+      ...files,
+      resolveExisting: async (path) => {
+        resolutions++;
+        return files.resolveExisting(path);
+      },
+    });
+
+    await mount.searchEntries("Demo", 500);
+    const baseline = resolutions;
+    for (let i = 0; i < 100; i++) writeWorkspaceFile(root, `src/file-${i}.ts`, "");
+    resolutions = 0;
+    const result = await mount.searchEntries("Demo", 500);
+    expect(result.entries).toMatchObject([{ path: "src/demo.ts", size: 4, modifiedAt: expect.any(String) }]);
+    expect(resolutions).toBe(baseline);
+  });
+
+  test("search follows safe links once without crossing workspace or Git boundaries", async () => {
+    const root = createTempDir();
+    const outside = createTempDir();
+    writeWorkspaceFile(root, "src/nested/demo.ts", "");
+    writeWorkspaceFile(root, "src/.git/demo.ts", "");
+    writeWorkspaceFile(outside, "demo.ts", "");
+    symlinkSync(root, join(root, "src/loop"), "junction");
+    symlinkSync(outside, join(root, "src/other"), "junction");
+    symlinkSync(join(root, "src/nested"), join(root, "src/demo-link"), "junction");
+
+    const result = await createWorkspaceFilesMount(root).searchEntries("demo", 10);
+    expect(result.entries.map((entry) => entry.path)).toEqual(["src/demo-link", "src/nested/demo.ts"]);
+  });
+
+  test("matching protected migration backups do not interrupt search or hide live files", async () => {
+    const root = createTempDir();
+    const owner = ".pstdio/extension-storage/pstdio.notes";
+    const backup = `${owner}/.extension-identity-original`;
+    writeWorkspaceFile(root, `${backup}/draft.md`, "original");
+    writeWorkspaceFile(root, `${owner}/draft.md`, "live");
+    symlinkSync(join(root, backup), join(root, "alias"), "junction");
+
+    const result = await createWorkspaceFilesMount(root).searchEntries("pstdio.notes", 10);
+    expect(result.entries.map((entry) => entry.path)).toEqual([owner, `${owner}/draft.md`]);
+  });
+
+  test("cancels a workspace search when the user replaces the query", async () => {
+    const root = createTempDir();
+    writeWorkspaceFile(root, "src/demo.ts", "");
+    const controller = new AbortController();
+    const mount = createWorkspaceFilesMount(root, { signal: controller.signal });
+    const search = mount.searchEntries("demo", 500);
+    controller.abort(new Error("Search replaced"));
+    await expectRejection(search).toThrow("Search replaced");
+  });
+
   test("searches project files without descending into installed dependencies", async () => {
     const root = createTempDir();
     writeWorkspaceFile(root, "docs/report.md", "report");

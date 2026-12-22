@@ -334,6 +334,7 @@ const presentationProject = async (page: Page, request: APIRequestContext) => {
       expect((await changed).ok()).toBe(true);
       await registered;
     }
+    await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
   };
   return {
     project,

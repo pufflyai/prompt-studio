@@ -19,6 +19,7 @@ Tools bring their own editors. Notes, for example, opens each note in a Markdown
 For a native editor, declare a view with `defineView` and a body of `kind: "file"`:
 
 - `load` returns the content and a `fileName` or `mimeType`. Images open in an image preview. By default, `.md`, `.markdown`, `.txt`, and unnamed documents open in the document editor. Other named files open in the code editor, with plain-text highlighting for unknown formats. Set `textRenderer: "monaco"` to open non-image text in the code editor regardless of filename.
+- For MP4 playback, open a workspace resource with `type: "workspace"`, `extensionId: "pstdio"`, the workspace ID as `id` and the current `projectId`. Set `metadata.workspaceFilePath` to the workspace-relative path. Return the same path as `filePath` from `load`, along with `fileName` and `mimeType: "video/mp4"`. Omit inline content. The host checks the resource and path before opening the read-only player. It starts paused with native controls and an optional Loop switch. Playback depends on browser codec support.
 - In auto mode, an unknown-format file with a `textDocument` binding uses the shared document editor if it omits inline `content` or has no `save` handler. The source provides the text and controls whether it can be edited and saved. Editable views with a legacy `documentSource` binding still need normal load and save handlers. Known code formats keep their code-editor routing.
 - `save` receives edited inline content. Leave it out to make an ordinary inline editor read-only.
 - `saveMode` is `"auto"` by default. Set `"manual"` to save only when the person chooses Save. Manual mode does not connect to shared text sources.
@@ -40,4 +41,4 @@ Tools can contribute commands to `editorSlots.selection`. These actions appear i
 - [Renderer edit and refresh](../../references/extensions/0012-renderer-edit-refresh-lifecycle.md) explains how native editors load, save, and refresh.
 - [Projects and workspaces](../concepts/0001-projects-and-workspaces.md#files-and-workspaces-in-the-sidebar) describes **Files**.
 
-*Updated at: 2026-11-26*
+*Updated at: 2026-12-22*

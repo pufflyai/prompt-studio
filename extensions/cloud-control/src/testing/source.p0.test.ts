@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localProcess } from "./process-fixture";
@@ -69,6 +69,21 @@ test("packs uncommitted edits and new files but not ignored or deleted files", a
   expect(history.stdout.trim()).toBe("committed");
   const status = await localProcess.runOrThrow({ command: ["git", "-C", out, "status", "--porcelain"] });
   expect(status.stdout).toContain("kept.txt");
+});
+
+test("refuses a tracked path when a working directory now points outside the project", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "project-path-"));
+  directories.push(parent);
+  const root = join(parent, "repo");
+  const docs = join(root, "docs");
+  await mkdir(docs, { recursive: true });
+  await git(root, "init", "-q");
+  await writeFile(join(docs, "index.txt"), "project");
+  await git(root, "add", ".");
+  await rm(docs, { recursive: true });
+  await writeFile(join(parent, "index.txt"), "unrelated");
+  await symlink(parent, docs, "junction");
+  await expect(withSourceArchive(localProcess, root, undefined, async () => true)).rejects.toThrow("linked directory");
 });
 
 test("keeps the committed branch archive available while it is in use", async () => {

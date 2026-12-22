@@ -10,6 +10,7 @@ import {
 import { openDeviceCall, type SyncSpace, sealDeviceCall } from "../encryption";
 import { decodeBytes, encodeBytes } from "../shared";
 import { createDeviceCommandAuthorization } from "./device-command-authorization";
+import { resultChunkBytes } from "./device-result-pacing";
 import type { LiveConnection } from "./live";
 
 type DeviceIdentity = { accountId: string; deviceId: string; key: CryptoKey };
@@ -22,8 +23,6 @@ export class DeviceCommandInputError extends Error {
 }
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes));
-// Two base64 layers plus signatures and encryption fit inside the relay's 64 KiB frame.
-const resultChunkBytes = 12 * 1024;
 
 const track = <T>(active: Set<Promise<unknown>>, pending: Promise<T>) => {
   active.add(pending);
