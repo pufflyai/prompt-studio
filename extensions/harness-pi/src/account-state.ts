@@ -23,7 +23,7 @@ export const getPiAccountState = async (accounts: Accounts, model?: string) => {
     return {
       id,
       label: provider?.name ?? id,
-      status: auth.source ? ("signed_in" as const) : ("signed_out" as const),
+      status: auth.configured ? ("signed_in" as const) : ("signed_out" as const),
       canLogout: auth.source === "stored",
       methods,
     };

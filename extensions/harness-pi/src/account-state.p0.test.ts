@@ -6,9 +6,10 @@ import { ModelRuntime, readStoredCredential } from "@earendil-works/pi-coding-ag
 import { authenticatePiAccount, getPiAccountState } from "./account-state";
 
 const originalToken = process.env.COPILOT_GITHUB_TOKEN;
-const setup = async () => {
+const setup = async (anthropicKey?: string) => {
   const root = mkdtempSync(join(tmpdir(), "pi-store-"));
   const authPath = join(root, "auth.json");
+  if (anthropicKey) await Bun.write(authPath, JSON.stringify({ anthropic: { type: "api_key", key: anthropicKey } }));
   const modelRuntime = await ModelRuntime.create({
     authPath,
     modelsPath: null,
@@ -113,4 +114,11 @@ test("Pi discovers OAuth providers registered by its native extensions and relay
   } finally {
     accounts.modelRuntime.unregisterProvider("fixture-oauth");
   }
+});
+
+test("an unresolved stored key is signed out and can still be removed", async () => {
+  const accounts = await setup("!exit 1");
+  const state = await getPiAccountState(accounts, "anthropic/claude-opus-5-6");
+  expect(state.status).toBe("signed_out");
+  expect(state.providers.find((provider) => provider.id === "anthropic")?.canLogout).toBe(true);
 });

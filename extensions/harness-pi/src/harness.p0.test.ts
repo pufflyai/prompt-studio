@@ -319,4 +319,7 @@ test("the private Pi catalog exposes Claude 5.6 with supported effort choices", 
       options: ["low", "medium", "high", "xhigh", "max"].map((value) => expect.objectContaining({ value })),
     });
   }
-}, 15000);
+  expect(models.find((model) => model.id === "anthropic/claude-opus-4-5")?.paramOverrides?.thinking).toMatchObject({
+    options: ["off", "minimal", "low", "medium", "high"].map((value) => expect.objectContaining({ value })),
+  });
+}, 15_000);

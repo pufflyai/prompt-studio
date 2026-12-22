@@ -78,7 +78,6 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         return models.map<AgentModel>((model) => {
           const identity = { id: `${model.provider}/${model.id}`, label: model.name };
           if (!model.reasoning) return { ...identity, paramOverrides: { thinking: null } };
-          if (!model.thinkingLevelMap) return identity;
           const levels = getSupportedThinkingLevels(model);
           return { ...identity, paramOverrides: { thinking: levels.length ? thinkingParam(levels) : null } };
         });
