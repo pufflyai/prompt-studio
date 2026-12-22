@@ -43,13 +43,13 @@ for (const shutdown of ["desktop confirmation", "forced CLI close"] as const) {
         "websocket",
         (socket) => new URL(socket.url()).pathname === "/v1/terminal",
       );
+      // Terminal is the only installed panel, so Add panel opens it directly.
       const showSide = app.page.getByRole("button", { name: "Show Side Panel", exact: true });
       if (await showSide.isVisible()) await showSide.click();
       await app.page
         .locator('[data-workbench-panel-header="side"]')
         .getByRole("button", { name: "Add panel", exact: true })
         .click();
-      await app.page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
       const socket = await socketOpened;
       expect(new URL(socket.url()).origin).toBe(app.runtime.origin.replace(/^http/, "ws"));
       const readTerminals = async () => (await readRuntimeActivity(app!.runtime)).terminals;
