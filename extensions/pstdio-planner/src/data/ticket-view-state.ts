@@ -6,13 +6,17 @@ import type {
   StorageRecordQuery,
 } from "@pstdio/sdk/extensions";
 import { addDays } from "../milestones/days";
-import { storedMilestones } from "../milestones/store";
+import { previewMilestones } from "../milestones/store";
 import { answeredReviewRequest, ticketHasPendingReview } from "./review-query-indexes";
 import { independentBlocker } from "./ticket-independent-blocker";
 import type { WorkflowStatusSelections } from "./workflow-statuses";
 
 export const activeTicket: StoragePredicate = { field: "archived", op: "ne", value: true };
-export const activeMilestoneValue = (values: Record<string, JsonValue>, fallback: JsonValue): StorageExpression => {
+export const activeMilestoneValue = (
+  values: Record<string, JsonValue>,
+  fallback: JsonValue,
+  deadline: StorageExpression,
+): StorageExpression => {
   if (!Object.keys(values).length) return { literal: fallback };
   return {
     op: "if",
@@ -21,17 +25,20 @@ export const activeMilestoneValue = (values: Record<string, JsonValue>, fallback
         op: "or",
         args: [
           { op: "eq", args: [{ field: "archived" }, { literal: true }] },
-          { op: "missing", args: [{ get: { literal: values }, key: { field: "deadlineId" } }] },
+          { op: "missing", args: [{ get: { literal: values }, key: deadline }] },
         ],
       },
       { literal: fallback },
-      { get: { literal: values }, key: { field: "deadlineId" } },
+      { get: { literal: values }, key: deadline },
     ],
   };
 };
 
 export const ticketViewState = async (storage: ExtensionStorageApi, workflow: WorkflowStatusSelections) => {
-  const metadata = await storedMilestones(storage);
+  const { metadata, assignments } = await previewMilestones(storage);
+  const deadline: StorageExpression = assignments
+    ? { get: { literal: assignments }, key: { field: "id" } }
+    : { field: "deadlineId" };
   const done: StoragePredicate = { field: "statusId", op: "in", value: workflow.completedStatusIds };
   const unfinished: StoragePredicate = { all: [activeTicket, { not: done }] };
   const today = new Intl.DateTimeFormat("en-CA").format(new Date());
@@ -39,9 +46,12 @@ export const ticketViewState = async (storage: ExtensionStorageApi, workflow: Wo
     ? await storage.records.aggregate({
         index: "ticket-view",
         where: activeTicket,
-        groupBy: "deadlineId",
+        groupBy: assignments ? "planDeadlineId" : "deadlineId",
         groupLimit: 500,
-        computed: { completedMilestoneTicket: { type: "number", cases: [{ when: done, value: 1 }], otherwise: 0 } },
+        computed: {
+          ...(assignments ? { planDeadlineId: { type: "string", expression: deadline } } : {}),
+          completedMilestoneTicket: { type: "number", cases: [{ when: done, value: 1 }], otherwise: 0 },
+        },
         metrics: { done: { operation: "sum", field: "completedMilestoneTicket" } },
       })
     : undefined;
@@ -77,6 +87,10 @@ export const ticketViewState = async (storage: ExtensionStorageApi, workflow: Wo
       where: answeredReviewRequest,
     },
   };
+  const due = new Set(metadata.deadlines.filter(({ date }) => date <= addDays(today, 7)).map(({ id }) => id));
+  const dueSoon: StoragePredicate = assignments
+    ? { field: "id", op: "in", value: Object.keys(assignments).filter((id) => due.has(assignments[id] ?? "")) }
+    : { field: "deadlineId", op: "in", value: [...due] };
   const computed: NonNullable<StorageRecordQuery["computed"]> = {
     archiveState: {
       type: "string",
@@ -92,15 +106,15 @@ export const ticketViewState = async (storage: ExtensionStorageApi, workflow: Wo
             op: "and",
             args: [
               { op: "not", args: [{ field: "archived" }] },
-              { op: "isString", args: [{ field: "deadlineId" }] },
+              { op: "isString", args: [deadline] },
             ],
           },
-          { field: "deadlineId" },
+          deadline,
           { literal: "" },
         ],
       },
     },
-    milestoneState: { type: "string", expression: activeMilestoneValue(states, "unscheduled") },
+    milestoneState: { type: "string", expression: activeMilestoneValue(states, "unscheduled", deadline) },
     needsAttention: {
       type: "string",
       cases: [
@@ -115,11 +129,7 @@ export const ticketViewState = async (storage: ExtensionStorageApi, workflow: Wo
                   relatedUnfinished(true),
                   { field: "statusId", op: "in", value: workflow.blockedStatusIds },
                   independentBlocker,
-                  {
-                    field: "deadlineId",
-                    op: "in",
-                    value: metadata.deadlines.filter(({ date }) => date <= addDays(today, 7)).map(({ id }) => id),
-                  },
+                  dueSoon,
                 ],
               },
             ],
@@ -138,6 +148,6 @@ export const ticketViewState = async (storage: ExtensionStorageApi, workflow: Wo
       otherwise: "",
     },
   };
-  computed.milestoneDate = { type: "string", expression: activeMilestoneValue(dates, null) };
-  return { computed, metadata, today };
+  computed.milestoneDate = { type: "string", expression: activeMilestoneValue(dates, null, deadline) };
+  return { computed, metadata, today, deadline };
 };

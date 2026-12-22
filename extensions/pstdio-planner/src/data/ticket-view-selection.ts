@@ -150,7 +150,7 @@ export const indexedTicketViewQuery = async (
     );
     computed[name] = {
       type: format.part === "text" ? "string" : "number",
-      expression: activeMilestoneValue(values, null),
+      expression: activeMilestoneValue(values, null, state.deadline),
     };
   }
   scope.page = {
