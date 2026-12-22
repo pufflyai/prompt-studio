@@ -6,6 +6,6 @@ export default defineReviewView(({ client, resource, t }) =>
   resource ? (
     <TicketRequests client={client} resource={resource} t={t} />
   ) : (
-    <EmptyState title={t("reviewQueue.openTicket", "Open a ticket to read its requests.")} />
+    <EmptyState title={t("requests.openTicket", "Open a ticket to read its requests.")} />
   ),
 );

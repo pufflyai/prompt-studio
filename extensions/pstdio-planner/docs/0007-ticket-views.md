@@ -2,7 +2,7 @@
 
 In **Project Planner → Workflow & automation**, turn on **Enable React Tickets**. Open **Tickets (React)** in Project Planning. A normal card click opens its ticket. With **Review in place** selected, a click shows pending requests beside the board. Select another card and return to resume an unfinished answer. Drafts are local to the mounted page. Submit them before closing the page or changing projects.
 
-The original **Tickets** page and its shortcut stay available. Use it for workbench selection passed to an agent and for host-specific actions during rollout. The **Review Queue** shows pending tickets across the project independently of board filters.
+The original **Tickets** page and its shortcut stay available. Use it for workbench selection passed to an agent and for host-specific actions during rollout.
 
 ## One collection
 

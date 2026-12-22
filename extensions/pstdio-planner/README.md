@@ -22,7 +22,6 @@ Ticket navigation groups linked resources by their owning resource type, includi
 - Statuses and tags for each project. See [Tags and statuses](docs/0001-tags-and-statuses.md).
 - **Implement ticket** (`start-work`): Planner creates a workspace linked to the ticket and starts an agent there. The agent does version control, keeps the ticket status current, and records hand-ins and reviews in the ticket's Activity. See [Starting work](docs/0002-starting-work.md).
 - Enable **Tickets (React)** in **Project Planner → Workflow & automation** to review a selected card beside the board. The original Tickets page stays available. See [Switching ticket views](docs/0007-ticket-views.md).
-- **[Review Queue](docs/0006-review-requests.md#review-several-tickets)** lists tickets with pending requests. Choose a ticket to answer in place.
 - Needs attention: the place for ticket actions that need a person. It currently contains review requests for tasks and decisions. See [Needs attention](docs/0006-review-requests.md).
 - The `pst pstdio.planner`, `pst pstdio.planner ticket-status`, and `pst pstdio.planner ticket-tag` commands. See [CLI](docs/0004-cli.md).
 - Skills that teach agents to work with tickets: `create-ticket`, `create-proposal`, `create-sub-tickets`, `refine-ticket`, and `implement-ticket`.

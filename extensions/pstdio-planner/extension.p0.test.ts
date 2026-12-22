@@ -150,19 +150,20 @@ test("ticket change hooks read only the changed ticket, so saves stay fast in la
   expect(observed.reads).not.toContain("tickets/*");
 });
 
-test("Review Queue is a separately reachable page alongside the native Tickets board", async () => {
-  const view = extension.views?.find(({ id }) => id === "review-queue");
-  expect(view?.body).toMatchObject({ kind: "webview", capabilities: ["commands.query", "commands.execute"] });
-  expect(extension.pages?.find(({ id }) => id === "review-queue")).toMatchObject({
-    path: "review-queue",
-    main: { kind: "view", view: { id: "review-queue" } },
-  });
-  expect(extension.keybindings?.find(({ id }) => id === "go-review-queue")).toMatchObject({
-    layer: "go",
-    key: "R",
-    action: { kind: "page", page: { id: "review-queue" } },
-  });
-  expect(extension.commands?.some((command) => command.id === "tickets.page")).toBe(true);
+test("ticket navigation offers only the native board and the optional React board", async () => {
+  expect(extension.commands?.find((command) => command.id === "tickets.page")?.readOnly).toBe(true);
+  expect(extension.pages?.map(({ id }) => id)).toEqual(["tickets", "ticket", "ticket-requests", "react-tickets"]);
+  expect(extension.keybindings?.filter(({ layer }) => layer === "go").map(({ key }) => key)).toEqual(["K"]);
   expect(extension.views?.find(({ id }) => id === "tickets")?.body.kind).toBe("kanban");
   expect(extension.placements?.find(({ id }) => id === "ticket-board")?.region).toBe("side");
+  const navigation = extension.views?.find(({ id }) => id === "planning-navigation")?.body;
+  if (navigation?.kind !== "tree" || typeof navigation.body !== "function") throw Error("Missing planning navigation");
+  const { ctx } = await fixture();
+  const sections = navigation.body;
+  const links = async () => (await sections(ctx, {}))[0].nodes.map(({ id }) => id);
+  expect(await links()).toEqual(["tickets"]);
+  await ctx.settings.set("tickets.reactBoard", true);
+  expect(await links()).toEqual(["tickets", "react-tickets"]);
+  await ctx.settings.set("tickets.reactBoard", false);
+  expect(await links()).toEqual(["tickets"]);
 });

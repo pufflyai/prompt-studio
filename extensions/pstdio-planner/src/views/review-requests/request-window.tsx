@@ -29,10 +29,10 @@ export function RequestWindowControls(props: {
           disabled={loading || !offset}
           onClick={() => move(Math.max(0, offset - reviewPageSize))}
         >
-          {t?.("reviewQueue.previous", "Previous") ?? "Previous"}
+          {t?.("requests.previousPage", "Previous") ?? "Previous"}
         </Button>
         <Text textStyle="label/S/regular">
-          {t?.("reviewQueue.range", "{{first}}–{{last}} of {{total}}", { first, last, total: result.total }) ??
+          {t?.("requests.pageRange", "{{first}}–{{last}} of {{total}}", { first, last, total: result.total }) ??
             `${first}–${last} of ${result.total}`}
         </Text>
         <Button
@@ -41,7 +41,7 @@ export function RequestWindowControls(props: {
           disabled={loading || !result.hasNext}
           onClick={() => move(offset + reviewPageSize)}
         >
-          {t?.("reviewQueue.next", "Next") ?? "Next"}
+          {t?.("requests.nextPage", "Next") ?? "Next"}
         </Button>
       </Flex>
     </Stack>

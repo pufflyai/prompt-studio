@@ -7,10 +7,9 @@ import type {
   readReviewRequestCommand,
   reviewCommand,
 } from "../commands/review-requests";
-import type { ReviewResponse } from "../data/review-request-types";
+import { type ReviewResponse, reviewPageSize } from "../data/review-request-types";
 import { plannerTicketsChanged } from "../events";
 import { usePlannerQuery } from "./use-planner-query";
-import { useReviewPage } from "./use-review-page";
 
 export type TicketRequestsCommands = {
   "review-requests.read": typeof readReviewRequestCommand;
@@ -38,7 +37,21 @@ export const useTicketRequests = (client: TicketRequestsClient, resource: Resour
   );
   const state = usePlannerQuery(client, query);
   const visible = useWebviewVisibility();
-  useReviewPage(query, state.value, state.error, offset, setOffset);
+  // Check for new requests before leaving a retained empty page.
+  const outside = state.value !== undefined && offset > 0 && offset >= state.value.total;
+  useLayoutEffect(() => {
+    if (!outside || !visible || state.error) return;
+    const owner = new AbortController();
+    void query.refresh(owner.signal).then(
+      (fresh) => {
+        if (owner.signal.aborted || query.isDisposed()) return;
+        const { total } = fresh;
+        if (offset >= total) setOffset(Math.max(0, Math.floor((total - 1) / reviewPageSize) * reviewPageSize));
+      },
+      () => {},
+    ); // The observed query already exposes failures and Retry.
+    return () => owner.abort();
+  }, [outside, visible, query, offset, state.error]);
   const [owner, setOwner] = useState<{ query: typeof query; abort: AbortController }>();
   useLayoutEffect(() => {
     if (!visible) return;
@@ -75,16 +88,15 @@ export const useTicketRequests = (client: TicketRequestsClient, resource: Resour
           ...(pendingOnly ? { openOnly: true } : {}),
         });
         if (!result) throw new DOMException("Review is no longer active", "AbortError");
-        return { reconciled: false };
+        return true;
       } catch (error) {
         // A dropped reply or a failed notification can follow a committed answer.
         if (!pendingOnly || !(await storedAnswerMatches(requestId, response))) throw error;
         if (!query.isDisposed()) void query.refresh().catch(() => {});
-        return { reconciled: true };
+        return true;
       }
     });
     if (!saved) throw new DOMException("Review is no longer active", "AbortError");
-    return saved;
   };
   const openChat = (requestId: string) => run(() => client.commands["review-requests.open"]({ requestId }));
   return { ...state, answer, openChat, offset, setOffset };

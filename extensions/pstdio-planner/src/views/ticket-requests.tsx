@@ -12,7 +12,7 @@ interface Props {
   resource: ResourceRef;
   t: ReviewViewProps["t"];
   pendingOnly?: boolean;
-  onAnswered?: (reconciled: boolean) => void;
+  onAnswered?: () => void;
 }
 
 export function TicketRequests({ client, resource, pendingOnly = false, onAnswered, t }: Props) {
@@ -34,15 +34,13 @@ export function TicketRequests({ client, resource, pendingOnly = false, onAnswer
             pendingOnly={pendingOnly}
             heading={!pendingOnly}
             onAnswer={async (id, response) => {
-              const { reconciled } = await answer(id, response);
-              onAnswered?.(reconciled);
+              await answer(id, response);
+              onAnswered?.();
             }}
             onOpenChat={openChat}
           />
         )}
-        {!value && !error && (
-          <Text textStyle="label/S/regular">{t("reviewQueue.loadingRequests", "Loading requests…")}</Text>
-        )}
+        {!value && !error && <Text textStyle="label/S/regular">{t("requests.loading", "Loading requests…")}</Text>}
         <RequestWindowControls result={value} offset={offset} move={setOffset} loading={!value} t={t} />
       </Stack>
     </ScrollArea>
