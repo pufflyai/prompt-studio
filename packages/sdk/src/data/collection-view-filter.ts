@@ -31,7 +31,7 @@ const booleanCondition = (field: CollectionQueryField, rule: ViewFilterRule) => 
   return normalizeBooleanViewRule(rule, { kind: "boolean", legacyValues: field.legacyValues });
 };
 
-export const supportedCondition = (kind: ViewFieldKind, rule: ViewFilterRule) => {
+const supportedCondition = (kind: ViewFieldKind, rule: ViewFilterRule) => {
   const { condition, value } = rule;
   if (VIEW_FILTER_CONDITIONS[kind].includes(condition)) return condition;
   const equivalents = {

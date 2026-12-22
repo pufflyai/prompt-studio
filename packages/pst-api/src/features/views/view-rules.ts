@@ -9,7 +9,7 @@ import {
 import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import type { ViewFilterGroup, ViewSort } from "pst-api-contracts/extension-kernel";
 
-export type BoardKind = "collection" | "kanban" | "resourceList" | "dataTable";
+export type BoardKind = "kanban" | "resourceList" | "dataTable";
 export interface ViewDraft {
   settings: object;
   filter: ViewFilterGroup;
@@ -89,7 +89,7 @@ export const validateBoardView = (
   sent: { filter?: unknown; sorts?: unknown },
 ) => {
   const validated =
-    kind !== "dataTable" && !(kind === "collection" && "hiddenColumns" in view.settings)
+    kind !== "dataTable"
       ? validateKanbanSettings(view.settings, fields)
       : validateDataTableSettings(view.settings, fields);
   if (kind === "kanban" && "subGroupings" in validated && validated.subGroupings)

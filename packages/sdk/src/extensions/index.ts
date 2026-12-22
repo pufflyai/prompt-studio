@@ -95,7 +95,6 @@ export { defineCommand, defineHook, defineMiddleware, streamOf } from "./define-
 export {
   defineActivityItem,
   defineArtifactMount,
-  defineCollection,
   defineCommandPaletteResource,
   defineConnection,
   defineFileIconTheme,

@@ -50,7 +50,7 @@ test("collection commands can evaluate saved view filters without loading render
   const metadata = await moduleInputs("src/components/collection-view/model.ts");
   const inputs = Object.keys(metadata);
   const external = Object.values(metadata).flatMap((input) => input.imports.filter((entry) => entry.external));
-  expect(new Set(external.map((entry) => entry.path))).toEqual(new Set(["@pstdio/sdk/extensions", "@pstdio/sdk/data"]));
+  expect(new Set(external.map((entry) => entry.path))).toEqual(new Set(["@pstdio/sdk/extensions"]));
   expect(inputs.some((path) => path.endsWith("collection-view-filter.ts"))).toBe(true);
   expect(inputs.some((path) => path.endsWith("collection-view-fields.ts"))).toBe(true);
   expect(inputs.filter((path) => path.endsWith(".tsx"))).toEqual([]);

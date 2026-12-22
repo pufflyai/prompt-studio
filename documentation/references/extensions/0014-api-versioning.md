@@ -47,10 +47,6 @@ directly without invoking either callback. Use a host and SDK with this support 
 
 API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
 
-API 0.6.8 also adds optional [independent collections](0017-saved-collection-views.md).
-Use a matching host and published SDK before declaring collections. Native boards
-and existing saved view references remain supported.
-
 API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports
 missing manifests and dependencies for installed extensions. Older hosts omit
 the list, so clients can continue to display directory checks on their own.

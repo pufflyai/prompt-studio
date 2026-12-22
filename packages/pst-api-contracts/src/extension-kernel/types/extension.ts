@@ -28,7 +28,6 @@ import type { PageContribution } from "./pages";
 import type { ParamObjectSchema, ParamsOf } from "./params";
 import type { ProcessHandle, ProcessSpawnInput } from "./process-spawn";
 import type { PackageAssetDescriptor } from "./resources";
-import type { CollectionDefinition } from "./saved-views";
 import type { StatusBarItemContribution } from "./status-bar";
 import type { ExtensionStorageDeclaration } from "./storage-logs";
 import type { StorageRecordIndex } from "./storage-records";
@@ -412,7 +411,6 @@ export interface UiContributions {
 
 /** Behavioural surface: commands, middleware, hooks, schedules. */
 export interface BehaviourContributions {
-  collections?: readonly CollectionDefinition[];
   // biome-ignore lint/suspicious/noExplicitAny: heterogeneous command shapes
   commands?: readonly CommandDefinition<any, any, any, any>[];
   // biome-ignore lint/suspicious/noExplicitAny: heterogeneous middleware shapes

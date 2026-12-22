@@ -1,6 +1,7 @@
 export { evaluateStorageExpression, formatViewDate } from "pst-sync-contracts";
 export { type CollectionPageSelection, readCollectionPage } from "./collection-page";
 export { createCollectionRecordsIfAbsent, patchCollectionRecords, readCollectionRecords } from "./collection-records";
+export { defineCollectionSource } from "./collection-source";
 export {
   type CollectionQueryField,
   type CollectionViewSelection,
@@ -9,7 +10,6 @@ export {
 } from "./collection-view";
 export { collectionViewer } from "./collection-view-date";
 export { assertSafePathSegment, createDraftLayout, requireRepoFiles } from "./draft-layout";
-export { filterCollectionRows, parseViewDate, resolveViewDay } from "./filter-collection-rows";
 export {
   applyFrontmatter,
   findClosingFrontmatterDelimiter,

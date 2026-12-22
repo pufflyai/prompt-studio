@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from "node:util";
 import { boardDefaultSyncRow, type PageQuery } from "pst-api-contracts";
 import { type BoardViewsDeps, type ResolvedBoard, resolveBoardFields } from "./resolve-board";
 import { cleanBoardView } from "./view-cleanup";
-import { validateBoardView } from "./view-rules";
 
 type ViewRow = Awaited<ReturnType<BoardViewsDeps["boardViewsService"]["list"]>>[number];
 export const createBoardViewReader = (deps: BoardViewsDeps, emitView: (row: ViewRow) => void) => {
@@ -24,11 +23,6 @@ export const createBoardViewReader = (deps: BoardViewsDeps, emitView: (row: View
     fields: await resolveBoardFields(deps, board),
   });
   const initializeResolved = async (board: ResolvedBoard) => {
-    if (board.extensionId !== null && board.collection) {
-      if ((await db.query(board.scope, { limit: 1 })).rows.length) return;
-      const fields = await resolveBoardFields(deps, board);
-      for (const view of board.startingViews) validateBoardView(board.kind, view, fields, view);
-    }
     const declaredDefault = board.body.defaultActiveViewId;
     const defaultIndex = Math.max(
       0,

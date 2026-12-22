@@ -1,7 +1,4 @@
-export { parseViewDate } from "@pstdio/sdk/data";
-
-import { parseViewDate } from "@pstdio/sdk/data";
-import { VIEW_FILTER_CONDITIONS } from "@pstdio/sdk/extensions";
+import { VIEW_FILTER_CONDITIONS, type ViewFilterCondition } from "@pstdio/sdk/extensions";
 import { enumOptionLabel } from "../kanban-renderer/kanban-renderer-enum-helpers";
 import type { AttributeDescriptor, KanbanRendererRow } from "../kanban-renderer/types";
 
@@ -28,6 +25,24 @@ export const canSortField = (field: AttributeDescriptor) => field.sortable === t
 export const fieldConditions = (field: AttributeDescriptor) => VIEW_FILTER_CONDITIONS[field.type.kind];
 
 /**
+ * Rules written for single-value options also fit multi-value options and the reverse,
+ * so a field that changes kind keeps its meaning.
+ */
+const EQUIVALENT_CONDITIONS: Partial<Record<ViewFilterCondition, ViewFilterCondition>> = {
+  "is-any-of": "has-any-of",
+  "has-any-of": "is-any-of",
+  "is-none-of": "has-none-of",
+  "has-none-of": "is-none-of",
+};
+
+export const acceptedCondition = (field: AttributeDescriptor, condition: ViewFilterCondition) => {
+  const conditions = fieldConditions(field);
+  if (conditions.includes(condition)) return condition;
+  const equivalent = EQUIVALENT_CONDITIONS[condition];
+  return equivalent && conditions.includes(equivalent) ? equivalent : undefined;
+};
+
+/**
  * Read a typed attribute value out of a row. enum-multi normalizes to an array;
  * single-valued kinds normalize to undefined when missing.
  */
@@ -48,6 +63,16 @@ export const getAttributeStringValues = (row: KanbanRendererRow, descriptor: Att
   if (typeof value === "string") return value === "" ? [] : [value];
   if (typeof value === "number" || typeof value === "boolean") return [String(value)];
   return [];
+};
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A date-only value names a day on the viewer's calendar, not midnight in UTC. */
+export const parseViewDate = (value: unknown) => {
+  if (typeof value !== "string" && typeof value !== "number") return undefined;
+  const day = typeof value === "string" ? DATE_ONLY.exec(value) : null;
+  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
 /** The text a view shows for a field: option labels, dates as dates, everything else as written. */

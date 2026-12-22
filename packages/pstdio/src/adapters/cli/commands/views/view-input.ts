@@ -20,21 +20,12 @@ export interface ViewFlags {
 }
 type Board = Pick<BoardSummary, "kind" | "fields">;
 const kindFlags: Record<Board["kind"], readonly (keyof ViewFlags)[]> = {
-  collection: [],
   kanban: ["mode", "columns", "rows"],
   resourceList: ["group", "subgroup", "children"],
   dataTable: ["group", "row-numbers", "wrap-rows", "stats"],
 } as const;
-const kindNames = { collection: "collection", kanban: "board", resourceList: "resource list", dataTable: "data table" };
+const kindNames = { kanban: "board", resourceList: "resource list", dataTable: "data table" };
 const refuseOtherKindFlags = (flags: ViewFlags, kind: Board["kind"]) => {
-  if (kind === "collection") {
-    const unsupported = [...Object.values(kindFlags).flat(), "show" as const].find((flag) => flags[flag] !== undefined);
-    if (unsupported)
-      throw new Error(
-        `--${unsupported} requires an installed presentation. A collection accepts title, filter and sort changes.`,
-      );
-    return;
-  }
   const flag = Object.values(kindFlags)
     .flat()
     .find((flag) => flags[flag] !== undefined && !kindFlags[kind].includes(flag));
@@ -103,7 +94,6 @@ export const buildViewInput = (flags: ViewFlags, board: Board) => {
   const input: BoardViewUpdate = {};
   if (flags.title !== undefined) input.title = flags.title;
   const builders = {
-    collection: () => ({}),
     kanban: () => buildBoardSettings(flags),
     resourceList: () => buildResourceListSettings(flags),
     dataTable: () => buildTableSettings(flags, board),

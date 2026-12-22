@@ -10,7 +10,6 @@ import { LastBoardViewError } from "pst-db";
 import { catalogPage } from "../../services/catalog-page";
 import { createBoardViewReader } from "./board-view-reader";
 import { type BoardViewsDeps, getBoards, requireBoard, resolveBoardFields } from "./resolve-board";
-import { compatibleSettings } from "./view-cleanup";
 import { BoardViewError, validateBoardView } from "./view-rules";
 
 export const createBoardViewsService = (deps: BoardViewsDeps) => {
@@ -104,21 +103,11 @@ export const createBoardViewsService = (deps: BoardViewsDeps) => {
       const source = input.copyFrom ? current.views.find((view) => view.id === input.copyFrom) : undefined;
       if (input.copyFrom && !source) throw new BoardViewError("View to copy was not found", 404);
       const draft = {
-        settings: {
-          ...(source?.settings ??
-            (board.kind === "collection" ? current.views[0]?.settings : undefined) ??
-            board.settings),
-          ...input.settings,
-        },
+        settings: { ...(source?.settings ?? board.settings), ...input.settings },
         filter: input.filter ?? source?.filter ?? board.body.defaultFilter ?? EMPTY_VIEW_FILTER,
         sorts: input.sorts ?? source?.sorts ?? board.body.defaultSorts ?? [],
       };
-      const state = validateBoardView(
-        board.kind,
-        draft,
-        await resolveBoardFields(deps, board),
-        board.extensionId !== null && board.collection && !source ? draft : input,
-      );
+      const state = validateBoardView(board.kind, draft, await resolveBoardFields(deps, board), input);
       const row = await db.create({ ...board.scope, title: input.title, ...state });
       emitView(row);
       return savedView(board, row);
@@ -126,10 +115,7 @@ export const createBoardViewsService = (deps: BoardViewsDeps) => {
     update: async (projectId: string, id: string, input: BoardViewUpdate) => {
       const { row, board } = await getSaved(projectId, id);
       const draft = {
-        settings: {
-          ...compatibleSettings(board!, row.settings),
-          ...input.settings,
-        },
+        settings: { ...row.settings, ...input.settings },
         filter: input.filter ?? row.filter,
         sorts: input.sorts ?? row.sorts,
       };

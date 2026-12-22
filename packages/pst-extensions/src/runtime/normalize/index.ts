@@ -6,7 +6,6 @@ import { createAccumulator, createRegistryIndex } from "./accumulator";
 import { registerAppearance } from "./appearance";
 import { registerArtifactMounts } from "./artifact-mounts";
 import { normalizeBoardLanes } from "./board-lanes";
-import { normalizeCollections } from "./collections";
 import { registerCommandPaletteResources } from "./command-palette-resources";
 import { registerCommands } from "./commands";
 import { collectCompositionContributions, validateCompositionRelationships } from "./composition";
@@ -145,7 +144,6 @@ export const normalizeExtensionSources = (
   validatePageNavigationTargets(runtime);
   normalizeResourcePresentations(runtime);
   normalizeBoardLanes(runtime, options.isolatedSource);
-  normalizeCollections(runtime);
 
   return runtime;
 };

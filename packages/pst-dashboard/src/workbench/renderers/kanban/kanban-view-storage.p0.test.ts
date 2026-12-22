@@ -34,10 +34,3 @@ describe("resolveKanbanRendererStorageKey", () => {
     expect(firstProjectKey).not.toBe(secondProjectKey);
   });
 });
-
-test("a resource list and a board retain separate unsaved display state across migration", () => {
-  const placement = ticketPlacement("project");
-  expect(resolveKanbanRendererStorageKey("tasks", placement, undefined, "resourceList")).not.toBe(
-    resolveKanbanRendererStorageKey("tasks", placement),
-  );
-});

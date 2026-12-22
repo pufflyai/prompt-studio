@@ -1,7 +1,6 @@
 import type {
   ActivityItemContribution,
   ArtifactMountContribution,
-  CollectionDefinition,
   CommandPaletteResourceContribution,
   CommandRef,
   ContributionDefinition,
@@ -45,9 +44,6 @@ const defineContribution =
     ...definition,
     ref: { kind: _kind, id: definition.id },
   });
-
-export const defineCollection = (definition: Omit<CollectionDefinition, "ref">): CollectionDefinition =>
-  defineContribution("collection")(definition);
 
 type ExactOptions<Definition, Contract> = unknown extends Contract
   ? Definition

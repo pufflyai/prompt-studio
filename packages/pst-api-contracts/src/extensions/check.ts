@@ -28,7 +28,6 @@ const checkWorkbenchMetadataSchema = workbenchExtensionMetadataSchema.pick({
   viewMenus: true,
   placements: true,
   resourceKinds: true,
-  collections: true,
   boardLanes: true,
   resourcePresentations: true,
   resourceHierarchyProviders: true,

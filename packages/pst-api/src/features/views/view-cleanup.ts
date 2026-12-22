@@ -7,7 +7,6 @@ import {
 import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import {
   type DataTableRendererSettings,
-  DEFAULT_DATA_TABLE_SETTINGS,
   VIEW_FILTER_CONDITIONS,
   type ViewFilterCondition,
   type ViewFilterGroup,
@@ -17,7 +16,7 @@ import {
 import { idsFor } from "./view-rules";
 
 type BoardDefaults =
-  | { kind: "collection" | "kanban" | "resourceList"; settings: KanbanViewSettings }
+  | { kind: "kanban" | "resourceList"; settings: KanbanViewSettings }
   | { kind: "dataTable"; settings: DataTableRendererSettings };
 interface SavedViewState {
   settings: BoardViewSettings;
@@ -104,38 +103,15 @@ const cleanDataTableSettings = (
     columnOrder: settings.columnOrder.filter(known),
   };
 };
-// A collection can outlive its native presentation. Keep the saved settings family
-// while headless and restore compatible defaults on adoption by a different native surface.
-export const compatibleSettings = (board: BoardDefaults, settings: BoardViewSettings) => {
-  if (board.kind === "collection") return settings;
-  if (board.kind === "dataTable" || "hiddenColumns" in settings)
-    return board.kind === "dataTable" && "hiddenColumns" in settings ? settings : board.settings;
-  if (
-    board.kind === "resourceList" &&
-    (settings.viewMode !== "list" || settings.rowGrouping !== "none" || settings.swimlanes)
-  )
-    return board.settings;
-  if (board.kind === "kanban" && settings.subGroupings) return board.settings;
-  return settings;
-};
-const cleanSettings = (board: BoardDefaults, saved: BoardViewSettings, fields: BoardField[]) => {
-  const settings = compatibleSettings(board, saved);
-  if ("hiddenColumns" in settings) {
-    if (board.kind === "kanban" || board.kind === "resourceList") return board.settings;
-    return cleanDataTableSettings(
-      settings,
-      board.kind === "dataTable" ? board.settings : DEFAULT_DATA_TABLE_SETTINGS,
-      fields,
-    );
-  }
-  return board.kind === "dataTable" ? board.settings : cleanKanbanSettings(settings, board.settings, fields);
-};
-
 /** Drops the parts of a saved view that no longer fit its board's fields. */
 export const cleanBoardView = (board: BoardDefaults, view: SavedViewState, fields?: BoardField[]) => {
   if (!fields?.length) return { settings: view.settings, filter: view.filter, sorts: view.sorts.slice(0, 1) };
   return {
-    settings: cleanSettings(board, view.settings, fields),
+    // A saved view always has its board's kind of settings, because the API refuses others on write.
+    settings:
+      board.kind !== "dataTable"
+        ? cleanKanbanSettings(view.settings as KanbanViewSettings, board.settings, fields)
+        : cleanDataTableSettings(view.settings as DataTableRendererSettings, board.settings, fields),
     filter: cleanFilter(view.filter, fields),
     sorts: view.sorts.filter((sort) => fields.some((field) => field.id === sort.attributeId)).slice(0, 1),
   };

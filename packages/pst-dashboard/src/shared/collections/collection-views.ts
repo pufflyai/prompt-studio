@@ -14,7 +14,6 @@ interface CollectionViewsInput {
   projectId: string;
   extensionId: string | null | undefined;
   localId: string;
-  presentation?: "kanban" | "resourceList" | "dataTable";
   record: {
     id: string;
     refreshEventIds?: string[];
@@ -22,26 +21,12 @@ interface CollectionViewsInput {
   };
 }
 
-const matchesPresentation = (kind: NonNullable<CollectionViewsInput["presentation"]>, value: unknown) => {
-  if (!value || typeof value !== "object") return false;
-  if (kind === "dataTable") return "hiddenColumns" in value && Array.isArray(value.hiddenColumns);
-  if (!("viewMode" in value)) return false;
-  if (kind === "resourceList")
-    return (
-      value.viewMode === "list" &&
-      "rowGrouping" in value &&
-      value.rowGrouping === "none" &&
-      !("swimlanes" in value && value.swimlanes)
-    );
-  return !("subGroupings" in value && value.subGroupings);
-};
-
 /** Native and extension collections share storage, sync, defaults, and mutation actions. */
 const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdio/sdk/api").BoardView["settings"]>>(
   input: CollectionViewsInput,
   owner: RuntimeCollections,
 ) => {
-  const { projectId, extensionId, localId, record, presentation } = input;
+  const { projectId, extensionId, localId, record } = input;
   const views = getRuntimeApiClient(owner).views;
   let cached: CollectionViewsSource<TSettings> | undefined;
   let sourceRows: readonly SyncedRow[] | undefined;
@@ -126,8 +111,8 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
       .forScope({ projectId })
       .query({
         id: "collection-views.cleanup",
-        resourceKey: presentation ? JSON.stringify([record.id, presentation]) : record.id,
-        dependsOn: [...refreshEventIds, "view.extension-catalog.changed"],
+        resourceKey: record.id,
+        dependsOn: [...refreshEventIds],
         read: async (signal) => {
           // Sync owns the rows. This request only cleans obsolete schema/filter options.
           await views.list(projectId, record.id, { signal });
@@ -182,12 +167,6 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
         cached = undefined;
         return cached;
       }
-      // Sync can deliver preferences from the previous presentation before the
-      // project service has cleaned the collection. Wait for compatible rows.
-      if (presentation && rows.some((row) => !matchesPresentation(presentation, row.settings))) {
-        cached = undefined;
-        return cached;
-      }
       // Keep the intended order over partial sync events until the stream catches up.
       // Read view content from sync throughout, so renames and edits remain current.
       if (pendingOrder) {
@@ -215,14 +194,7 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
     subscribe: (listener) => {
       listeners.add(listener);
       observeRows();
-      if (!stopQuery) {
-        const cleanup = query();
-        stopQuery = cleanup.subscribe(() => {});
-        // The previous renderer can have a successful cached cleanup for this same
-        // saved ID. Reconcile again when switching back to it with a different shape.
-        if (presentation && getSyncedRows().some((row) => !matchesPresentation(presentation, row.settings)))
-          void cleanup.refresh();
-      }
+      if (!stopQuery) stopQuery = query().subscribe(() => {});
       return () => {
         listeners.delete(listener);
         if (!listeners.size) {
@@ -263,13 +235,7 @@ export const createSharedCollectionViews = <TSettings extends NonNullable<BoardV
 ): CollectionViewsProvider<TSettings> => {
   const owner = getRuntimeCollections();
   const cache = owners(owner);
-  const key = JSON.stringify([
-    input.projectId,
-    input.extensionId ?? null,
-    input.localId,
-    input.record.id,
-    input.presentation,
-  ]);
+  const key = JSON.stringify([input.projectId, input.extensionId ?? null, input.localId, input.record.id]);
   let entry = cache.get(key);
   if (!entry) entry = createCollectionViewsOwner(input, owner);
   cache.delete(key);

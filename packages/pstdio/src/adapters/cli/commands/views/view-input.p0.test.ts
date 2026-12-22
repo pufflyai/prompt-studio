@@ -118,16 +118,3 @@ test("data table views take table display flags and refuse board flags", () => {
   expect(() => buildViewInput({ columns: "tag" }, table)).toThrow("--columns applies to board views only");
   expect(() => buildViewInput({ "row-numbers": "hide" }, board)).toThrow("--row-numbers applies to data table views");
 });
-
-test("collections without a view can edit shared queries and leave presentation settings alone", () => {
-  const collection = { kind: "collection" as const, fields };
-  expect(
-    buildViewInput({ title: "Rollout", filter: ["title contains rollout"], sort: ["updated:desc"] }, collection),
-  ).toEqual({
-    title: "Rollout",
-    filter: { conjunction: "and", rules: [{ attributeId: "title", condition: "contains", value: "rollout" }] },
-    sorts: [{ attributeId: "updated", direction: "desc" }],
-  });
-  for (const flags of [{ mode: "board" }, { show: "title" }, { children: "nested" }, { stats: "on" }])
-    expect(() => buildViewInput(flags, collection)).toThrow("requires an installed presentation");
-});
