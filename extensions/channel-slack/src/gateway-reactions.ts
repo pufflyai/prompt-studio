@@ -1,6 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { slackMessageId } from "./delivery";
+import {
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  emojiName,
+  type PostResult,
+  type SlackTarget,
+  slackMessageId,
+} from "./delivery";
 import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
 import type { Inbound } from "./status-event";
 
@@ -98,4 +105,44 @@ export const retryCleanup = async (run: () => Promise<unknown>, signal: AbortSig
       delay = Math.min(delay * 2, 300_000);
     }
   }
+};
+
+// Registration can lag the gateway. A terminal message has no later worker pass.
+export const recoverWorkingReaction = (
+  read: () => Promise<{ remove?: Inbound } | undefined>,
+  remove: (event: Inbound) => void,
+  signal: AbortSignal,
+  warn: () => void,
+) =>
+  retryCleanup(
+    async () => {
+      const result = await read();
+      if (!result) throw new Error("Reaction recovery unavailable.");
+      if (result.remove && !signal.aborted) remove(result.remove);
+    },
+    signal,
+    warn,
+  );
+
+export const serveReaction = (
+  transport: DeliveryTransport,
+  target: SlackTarget,
+  value: Record<string, unknown>,
+  authorize?: () => Promise<DeliveryAuthorization>,
+): Promise<PostResult> => {
+  const { action, emoji, messageTs } = value;
+  if (
+    !target.threadTs ||
+    !authorize ||
+    (action !== "add" && action !== "remove") ||
+    typeof emoji !== "string" ||
+    !emojiName.test(emoji) ||
+    typeof messageTs !== "string" ||
+    !slackMessageId.test(messageTs)
+  )
+    throw new Error("Invalid Slack reaction.");
+  return (
+    transport.reaction?.({ target, action, emoji, messageTs, authorize, protect: value.protect === true }) ??
+    Promise.resolve({ kind: "rejected" })
+  );
 };

@@ -1,3 +1,4 @@
+import type { ReplyFile } from "./contracts";
 export type SlackTarget = {
   teamId: string;
   channelId: string;
@@ -7,7 +8,7 @@ export type SlackTarget = {
 };
 export type DeliveryAuthorization = boolean | "pending";
 export type PostResult =
-  | { kind: "delivered"; messageId: string }
+  | { kind: "delivered"; messageId: string; uploadTs?: string }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "authorizationPending" }
   | { kind: "accessDenied" }
@@ -28,9 +29,15 @@ export type SlackFileResult =
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "retry" };
 
+export type MessageReaction = { protect?: boolean; action: "add" | "remove"; emoji: string; messageTs: string };
+export const emojiName = /^[a-z0-9_+-]{1,100}(?:::skin-tone-[2-6])?$/;
 export interface DeliveryTransport {
+  reaction?(
+    input: MessageReaction & { target: SlackTarget; authorize: () => Promise<DeliveryAuthorization> },
+  ): Promise<PostResult>;
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
+    files?: ReplyFile[];
     target: SlackTarget;
     text: string;
     independent?: boolean;
@@ -48,6 +55,12 @@ export interface DeliveryTransport {
     maxBytes?: number;
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<SlackFileResult>;
+}
+
+export function uploadTimestamp(value: object) {
+  if ("uploadTs" in value && typeof value.uploadTs === "string" && slackMessageId.test(value.uploadTs))
+    return { uploadTs: value.uploadTs };
+  return {};
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;

@@ -1,11 +1,11 @@
 import { Box, Stack } from "@chakra-ui/react";
-import { Flag } from "lucide-react";
+import { Wrench } from "lucide-react";
 import { useState } from "react";
 import { StatusWidget } from "../webview/status-widget";
 import { hasFeatureFlags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
-export default { title: "Extensions/Prompt Studio Dev/Feature flags", component: FeatureFlags };
+export default { title: "Extensions/Prompt Studio Dev/Dev tools", component: FeatureFlags };
 
 export const Widget = () => {
   const [flags, setFlags] = useState({
@@ -27,10 +27,11 @@ export const Widget = () => {
             managed_extensions_enabled: control("managed_extensions_enabled"),
           }}
           onRetry={() => {}}
+          onRestartTour={() => {}}
         />
       </Box>
       <Box h="8">
-        <StatusWidget icon={<Flag size="1em" />} label="Flags" />
+        <StatusWidget icon={<Wrench size="1em" />} label="Dev tools" />
       </Box>
     </Stack>
   );

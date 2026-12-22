@@ -1,7 +1,8 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { forgetAnswerDecision } from "./answer-decision";
 import type { DeliveryJournal } from "./delivery";
-import { type Inbound, readInbound } from "./inbound-store";
+import { type Inbound, maxPending, pendingInbound, readInbound } from "./inbound-store";
+import { planStepIds } from "./plan-opening";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
 import { channelsChanged, deliveryJournal } from "./store";
 
@@ -18,15 +19,27 @@ export type InboundContext = CommandContext & {
 // Both the first confirmed write and terminal status can request cleanup
 // during one reply pass. Keep the terminal callback as a recovery fallback.
 export const replyContext = (ctx: InboundContext): InboundContext => {
-  let cleared = false;
+  const cleared = new Set<string>();
   return {
     ...ctx,
     clearReaction(event) {
-      if (!cleared) ctx.clearReaction?.(event);
-      cleared = true;
+      if (!cleared.has(event.id)) ctx.clearReaction?.(event);
+      cleared.add(event.id);
     },
   };
 };
+
+// Messages steered into a running request share its first visible reply.
+async function clearJoined(ctx: InboundContext, owner: Inbound) {
+  const page = await pendingInbound(ctx.storage, maxPending, owner.conversationId);
+  for (const { fields } of page.records) {
+    if (typeof fields.id !== "string" || fields.id === owner.id) continue;
+    const { value } = await readInbound(ctx.storage, fields.id);
+    if (value?.joinedId !== owner.id || value.requestId !== owner.requestId) continue;
+    ctx.stopWorking?.(value, true);
+    ctx.clearReaction?.(value);
+  }
+}
 
 // A terminal receipt can fail to persist after Slack has already responded.
 // Clear before saving, keeping eyes on requests scheduled for another attempt.
@@ -34,14 +47,14 @@ export const replyJournal = (ctx: InboundContext, event: Inbound): DeliveryJourn
   const journal = deliveryJournal(ctx.storage);
   return {
     read: journal.read,
-    save(previous, next) {
-      if (next.status === "delivered" || next.status === "uncertain") ctx.stopWorking?.(event, true);
-      if (
-        next.status === "delivered" ||
-        next.status === "uncertain" ||
-        (next.status === "failed" && next.retryAt === null)
-      )
+    async save(previous, next) {
+      const shown = next.status === "delivered" || next.status === "uncertain";
+      if (shown) ctx.stopWorking?.(event, true);
+      const plan = event.requestId && next.id === planStepIds(event, event.requestId).plan;
+      if (shown && event.supervisor) {
         ctx.clearReaction?.(event);
+        await clearJoined(ctx, event).catch(() => ctx.logger.warn("Could not clear joined Slack reactions."));
+      } else if (!plan && (shown || (next.status === "failed" && next.retryAt === null))) ctx.clearReaction?.(event);
       return journal.save(previous, next);
     },
   };
@@ -58,6 +71,7 @@ export const setInboundStatus = async (
   if (current.value?.status !== event.status) return false;
   const {
     customReplyDigest: _draft,
+    replyFiles: _files,
     diagnostic: _previousDiagnostic,
     waitingForDeliveryId: _previousDelivery,
     attachments: _staleAttachments,
@@ -66,7 +80,7 @@ export const setInboundStatus = async (
   } = event;
   // File outcomes are saved while the request is prepared, so the caller's copy can be older.
   const { attachments, fileRetry, customReplyDigest } = current.value;
-  const retain = status === "replying" && customReplyDigest;
+  const draft = retainDraft(current.value, status);
   // Keep showing files that were left out alongside any later request problem.
   const fileProblem = attachments?.some((file) => file.skipped === "missing_scope")
     ? "files_scope"
@@ -74,7 +88,7 @@ export const setInboundStatus = async (
   const problem = [diagnostic, hasSkippedFiles(current.value) ? fileProblem : undefined].filter(Boolean).join(" ");
   const next: Inbound = {
     ...request,
-    ...(retain ? { customReplyDigest } : {}),
+    ...draft,
     ...(attachments ? { attachments } : {}),
     ...(fileRetry ? { fileRetry } : {}),
     status,
@@ -90,7 +104,7 @@ export const setInboundStatus = async (
     current.record,
     next,
     cleanup,
-    !!customReplyDigest && !retain,
+    !!customReplyDigest && !draft,
     removals,
   );
   if (saved && (ended || status === "completed" || status === "uncertain")) {
@@ -100,4 +114,9 @@ export const setInboundStatus = async (
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;
+};
+
+const retainDraft = ({ customReplyDigest, replyFiles }: Inbound, status: Inbound["status"]) => {
+  if (customReplyDigest && (status === "replying" || (status === "uncertain" && replyFiles)))
+    return { customReplyDigest, ...(replyFiles ? { replyFiles } : {}) };
 };

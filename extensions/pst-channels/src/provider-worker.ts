@@ -1,4 +1,5 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { readAgentRequest } from "./agent-target";
 import type { Operation } from "./contracts";
 import {
   type DeliveryAuthorization,
@@ -7,25 +8,28 @@ import {
   type PostResult,
   type SlackFileResult,
   type SlackTarget,
+  uploadTimestamp,
 } from "./delivery";
-import type { Inbound } from "./inbound-store";
-import { outboundWorker, ownsGateway } from "./outbound";
+import { cleanupGateway, monitorGateway } from "./gateway-monitor";
+import { bounded } from "./gateway-timeout";
+import { type Inbound, readBinding } from "./inbound-store";
+import { outboundWorker } from "./outbound";
 import {
   accountOf,
   conversationOf,
   describeConnection,
   installation,
-  installed,
   opaque,
   providerOf,
   slack,
   worker,
 } from "./providers";
-import { type Connection, type Health, readConnection } from "./store";
+import type { Connection, Health } from "./store";
+import { reactionRoutes } from "./task-reaction";
 
 const addressConversation = (target: SlackTarget) => conversationOf(target.channelId);
 type Permit = () => Promise<DeliveryAuthorization>;
-const permits = new Map<string, { run: string; project: string; check: Permit }>();
+const permits = new Map<string, { run: string; project: string; remaining: number; check: Permit }>();
 export const permit = defineCommand({
   id: "permit-v1",
   title: l10n("providers.permit", "Confirm delivery permission"),
@@ -35,7 +39,7 @@ export const permit = defineCommand({
     const pending = permits.get(id);
     if (ctx.signal.aborted || !pending || pending.project !== ctx.projectId || pending.run !== caller.runId)
       return false;
-    permits.delete(id);
+    if (--pending.remaining === 0) permits.delete(id);
     return pending.check();
   },
 });
@@ -44,7 +48,8 @@ export function postResult(value: unknown): PostResult {
   if (value && typeof value === "object" && "kind" in value) {
     switch (value.kind) {
       case "delivered":
-        if ("messageId" in value && opaque(value.messageId)) return { kind: "delivered", messageId: value.messageId };
+        if ("messageId" in value && opaque(value.messageId))
+          return { kind: "delivered", messageId: value.messageId, ...uploadTimestamp(value) };
         break;
       case "accessDenied":
       case "authorizationPending":
@@ -91,9 +96,11 @@ export const providerTransport = (
   ctx: CommandContext,
   running: Connection,
   api: Awaited<ReturnType<typeof describeConnection>>,
+  sending?: () => void,
 ) => {
   const { features } = api.info;
   const send = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
+    ctx.signal.throwIfAborted();
     if (target.teamId !== running.teamId || target.generation !== running.generation)
       throw new Error("Stale provider request.");
     const id = crypto.randomUUID();
@@ -103,12 +110,23 @@ export const providerTransport = (
       thread: running.threads === false ? undefined : target.threadTs,
     };
     const request = { id, address, generation: running.generation, botUserId: target.botUserId, ...payload };
-    if (authorize && running.runId) permits.set(id, { run: running.runId, project: ctx.projectId, check: authorize });
+    const revoke = () => permits.delete(id);
+    if (authorize && running.runId) {
+      ctx.signal.addEventListener("abort", revoke, { once: true });
+      permits.set(id, {
+        run: running.runId,
+        project: ctx.projectId,
+        remaining: payload.operation === "post" && payload.files ? 2 : 1,
+        check: authorize,
+      });
+    }
     try {
+      if (payload.operation === "post" && payload.deliveryId) sending?.();
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
       return outcome.ok ? outcome.value : undefined;
     } finally {
-      permits.delete(id);
+      ctx.signal.removeEventListener("abort", revoke);
+      revoke();
     }
   };
   const write = async (target: SlackTarget, payload: Operation, authorize?: Permit) => {
@@ -125,8 +143,15 @@ export const providerTransport = (
     return postResult(await send(target, payload, authorize));
   };
   const transport: DeliveryTransport = {
-    post: ({ target, text, authorize, independent, deliveryId, sourceRevision }) =>
-      write(target, { operation: "post", text, independent, deliveryId, sourceRevision }, authorize),
+    post: ({ target, text, files, authorize, independent, deliveryId, sourceRevision }) => {
+      if (files && (!features.includes("replyFiles") || providerOf(target.teamId) !== slack || !authorize))
+        return Promise.resolve({ kind: "rejected" as const });
+      return write(
+        target,
+        { operation: "post", text, ...(files ? { files } : {}), independent, deliveryId, sourceRevision },
+        authorize,
+      );
+    },
   };
   if (features.includes("stream"))
     transport.stream = ({ target, action, authorize }) => write(target, { operation: "stream", action }, authorize);
@@ -163,12 +188,26 @@ export const providerTransport = (
       threadTs: inbound.threadTs,
       messageTs: inbound.messageTs,
       botUserId: inbound.botUserId,
+      ...(inbound.supervisor && (inbound.requestId || inbound.status === "submitting") ? { supervisor: true } : {}),
     };
     const target = { teamId: running.teamId, generation: running.generation, channelId: event?.channelId ?? "" };
     tail = tail
       .then(async () => {
         if (operation === "statusReady") await send(target, { operation });
-        else if (event) await send(target, { operation, event, posted });
+        else if (event) {
+          if (
+            operation === "startWorking" &&
+            inbound?.supervisor &&
+            features.includes("reactions") &&
+            providerOf(running.teamId) === slack
+          ) {
+            await send(
+              { ...target, threadTs: event.threadTs, botUserId: event.botUserId },
+              { operation: "reaction", action: "add", emoji: "eyes", messageTs: event.messageTs, working: event },
+            );
+          }
+          await send(target, { operation, event, posted });
+        }
       })
       .catch(() => ctx.logger.warn("Provider status unavailable."));
   };
@@ -197,7 +236,33 @@ export const providerTransport = (
         },
       }
     : {};
-  return { transport, callbacks };
+  const reactions = {
+    runId: running.runId ?? "",
+    async send(
+      event: Inbound,
+      reaction: Extract<Operation, { operation: "reaction" }>,
+      permit: () => Promise<boolean>,
+    ) {
+      const authorize = async () => {
+        if (ctx.signal.aborted || !(await permit())) return false;
+        const { value: binding } = await readBinding(ctx.storage, event.channelId);
+        if (!binding || binding.generation !== event.generation) return false;
+        const receipt = binding.agentTarget
+          ? await readAgentRequest(ctx, event, binding)
+          : await ctx.sessions.submissions.get({ key: `slack:${event.id}:${event.generation}` });
+        return (
+          receipt?.requestId === event.requestId &&
+          receipt?.sessionId === event.sessionId &&
+          receipt?.projectId === ctx.projectId &&
+          receipt?.deviceId === running.deviceId &&
+          (receipt?.status === "running" || receipt?.status === "awaiting-input") &&
+          (await permit())
+        );
+      };
+      return postResult(await send({ ...event, generation: running.generation }, reaction, authorize));
+    },
+  };
+  return { transport, callbacks, reactions };
 };
 
 export const runProvider = async (
@@ -208,17 +273,32 @@ export const runProvider = async (
   const subject = worker(ctx, "pstdio.channels.command.supervise");
   if (subject.runId !== running.runId || subject.deviceId !== running.deviceId) return;
   let health: Health = "offline";
+  let restore: (() => Promise<void>) | undefined;
   try {
-    if (!(await installation(ctx, providerOf(running.teamId)))) {
+    const startup = new AbortController();
+    const deadline = Date.now() + 45_000;
+    const start = async () => {
+      const provider = providerOf(running.teamId);
+      if (!(await installation(ctx, provider))) return null;
+      if (ctx.signal.aborted || Date.now() >= deadline) return;
+      let api = await describeConnection(ctx, running, "start", startup.signal);
+      while (api.info.health === "starting" && Date.now() < deadline && !ctx.signal.aborted) {
+        await Bun.sleep(500);
+        if (ctx.signal.aborted || Date.now() >= deadline) return;
+        api = await describeConnection(ctx, running, "start", startup.signal);
+      }
+      return { api, revision: await installation(ctx, provider) };
+    };
+    const started = await bounded(start(), 60_000).finally(() => startup.abort());
+    if (started === undefined) {
+      ctx.logger.warn("Channel gateway startup stalled.", { runId: running.runId, generation: running.generation });
+      return;
+    }
+    if (!started) {
       health = "provider_unavailable";
       return;
     }
-    let api = await describeConnection(ctx, running, "start");
-    const deadline = Date.now() + 45000;
-    while (api.info.health === "starting" && Date.now() < deadline && !ctx.signal.aborted) {
-      await Bun.sleep(500);
-      api = await describeConnection(ctx, running, "start");
-    }
+    const { api, revision } = started;
     const { workerId, health: state } = api.info;
     if (state !== "verified") {
       if (
@@ -231,59 +311,37 @@ export const runProvider = async (
       return;
     }
     health = "offline";
-    const revision = await installation(ctx, providerOf(running.teamId));
     if (!revision) {
       health = "provider_unavailable";
       return;
     }
-    const verified = await report("verified", workerId, revision);
+    const verified = await bounded(report("verified", workerId, revision), 60_000);
+    if (!verified) ctx.logger.warn("Channel gateway verification stalled or superseded.", { runId: running.runId });
     if (!verified) return;
     running = verified;
-    const { transport, callbacks } = providerTransport(ctx, running, api);
-    const heartbeatMs = 15_000;
-    let nextHeartbeat = 0;
-    let stopped = false;
-    const check = async (background: boolean) => {
-      if (background) {
-        const current = await readConnection(ctx.storage, running.teamId);
-        if (stopped || ctx.signal.aborted || !ownsGateway(current.value, running)) return false;
-      }
-      nextHeartbeat = Date.now() + heartbeatMs;
-      const current = await describeConnection(ctx, running, "status").catch(() => null);
-      if (!(await installed(ctx, providerOf(running.teamId), revision))) {
-        stopped = true;
-        health = "provider_unavailable";
-        return false;
-      }
-      stopped ||= current?.info.health !== "verified" || current.info.workerId !== workerId;
-      return !stopped;
-    };
-    let checking: Promise<boolean> | undefined;
-    const active = async (idle: boolean | "heartbeat" = false) => {
-      if (stopped || ctx.signal.aborted) return false;
-      if (checking) return checking;
-      if (idle && Date.now() < nextHeartbeat) return true;
-      checking = check(idle === "heartbeat").finally(() => {
-        checking = undefined;
-      });
-      return checking;
-    };
-    // A file download can outlast the gateway lease while the worker awaits its receipt.
-    const heartbeat = setInterval(() => {
-      void active("heartbeat").catch(() => {
-        stopped = true;
-      });
-    }, heartbeatMs);
+    const monitor = monitorGateway(ctx, running, workerId, revision);
+    restore = monitor.restoreUnsent;
+    const context = { ...ctx, signal: monitor.signal };
+    const { transport, callbacks, reactions } = providerTransport(context, running, api, monitor.sending);
     try {
-      await outboundWorker({ ...ctx, ...callbacks }, running, transport, ctx.signal, active);
+      if (providerOf(running.teamId) === slack && api.info.features.includes("reactions"))
+        reactionRoutes.set(ctx.projectId, reactions);
+      const work = outboundWorker(
+        { ...context, ...callbacks },
+        running,
+        transport,
+        monitor.signal,
+        monitor.active,
+        monitor,
+      );
+      await monitor.supervise(work);
     } finally {
-      clearInterval(heartbeat);
-      stopped = true;
+      if (reactionRoutes.get(ctx.projectId) === reactions) reactionRoutes.delete(ctx.projectId);
+      if (monitor.close() === "provider_unavailable") health = "provider_unavailable";
     }
   } catch {
     ctx.logger.warn("Channel provider unavailable.");
   } finally {
-    if (!ctx.signal.aborted) await report(health);
-    await describeConnection(ctx, running, "stop").catch(() => undefined);
+    await cleanupGateway(ctx, running, () => report(health), restore);
   }
 };

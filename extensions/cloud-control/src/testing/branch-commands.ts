@@ -1,7 +1,8 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { cloudPreview } from "../cloud-preview";
 import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
-import { activeRunnerApi, usesSignedInRunner } from "./cloud-runner";
+import { transport, usesSignedInRunner } from "./cloud-runner";
 import { startCollection } from "./collection";
 import { projectRoot, runDeps } from "./context";
 
@@ -117,14 +118,12 @@ export const openPromptStudio = defineCommand({
     const values = await ctx.settings.all();
     if (!usesSignedInRunner(values)) return openPreview(ctx, workspaceId);
     if (!/^[a-f0-9-]{36}$/.test(workspaceId)) throw new Error("Invalid workspace ID.");
-    const api = await activeRunnerApi(ctx);
+    const { api, manager } = await transport(ctx);
     const link = await api<{ url: string; expires_at: string }>({
       method: "POST",
       path: `/v1/workspaces/${workspaceId}/previews/web`,
       signal: ctx.signal,
     });
-    if (new URL(link.url).protocol !== "https:" || !(Date.parse(link.expires_at) > Date.now()))
-      throw new Error("Cloud returned an invalid preview.");
-    return { workspaceId, url: link.url, expiresAt: link.expires_at };
+    return cloudPreview(link, manager, workspaceId, "web");
   },
 });

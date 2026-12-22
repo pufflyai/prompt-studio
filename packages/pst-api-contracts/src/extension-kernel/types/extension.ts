@@ -307,6 +307,10 @@ export interface ExtensionConnectionContribution extends ContributionDefinition<
 export interface RestOAuthConnectionAuth {
   type: "oauth";
   baseUrl: string;
+  /** With device flow, authorizationEndpoint issues the device and user codes. */
+  flow?: "device";
+  /** Optional provider page for granting access to selected resources. */
+  setupUrl?: string;
   authorizationEndpoint: string;
   issuer?: string;
   tokenEndpoint: string;

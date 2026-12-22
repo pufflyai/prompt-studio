@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import {
+  manifestFields,
   packageCatalogMetadata,
   packageSha256,
   readExtensionPackage,
@@ -39,6 +40,10 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
   const previous = await getRelease(options.database, manifest.id, manifest.version);
   if (previous && previous.sha256 !== release.sha256) {
     return Response.json({ error: "Published versions cannot change" }, { status: 409 });
+  }
+  // Only new releases must meet today's floor. An exact retry repairs derived catalog data.
+  if (!previous && manifestFields(metadata, "publish").error) {
+    return Response.json({ error: "Invalid extension package" }, { status: 400 });
   }
   if (icon) await options.objects.put(iconObjectKey(release), icon, "image/svg+xml");
   if (!previous) {

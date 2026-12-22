@@ -68,7 +68,7 @@ const prepareExtension = async (
     console.log(`${release} is already published.`);
     return;
   }
-  const packed = await packExtension(join(root, dir));
+  const packed = await packExtension(join(root, dir), existing ? "local" : "publish");
   if (existing && existing.sha256 !== packed.sha256) {
     if (scoped) throw new Error(`${release} is published with different source. Version the extension first.`);
     console.log(`Skipping backfill for ${release}: the checkout differs from the published package.`);
@@ -137,6 +137,7 @@ const validateStagedRelease = async (output: string, release: string, selection?
   const expected = selection.find(({ id, version }) => release === `${id}@${version}`);
   if (!expected) throw new Error(`Unexpected staged release: ${release}.`);
   const source = await Bun.file(resolve(output, release, "package.tgz")).bytes();
+  // The publishing CLI checks registry identity before allowing an older archive to be retried.
   const { manifest } = await readExtensionPackage(source);
   if (expected.id !== manifest.id || expected.version !== manifest.version || expected.sha256 !== packageSha256(source))
     throw new Error(`Prepared source does not match selection for ${release}.`);

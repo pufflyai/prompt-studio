@@ -213,7 +213,7 @@ export const createWorkspaceFilesMount = (
     );
   };
 
-  return { ...mount, ...createWorkspaceFileAccess(safeRoot), syncDir };
+  return { ...mount, ...createWorkspaceFileAccess(safeRoot, options.signal), syncDir };
 };
 
 // Mounts live under a dedicated extension-storage root so extension package

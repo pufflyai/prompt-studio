@@ -38,6 +38,7 @@ import {
   writeWorkspaceFileHandler,
   writeWorkspaceFileRoute,
 } from "./endpoints/workspace-files";
+import { registerWorkspaceMedia } from "./endpoints/workspace-media";
 
 export const createWorkspaceRoutes = (deps: WorkspaceMergeRouteDeps) => {
   const routes = new OpenAPIHono<AppBindings>();
@@ -55,6 +56,7 @@ export const createWorkspaceRoutes = (deps: WorkspaceMergeRouteDeps) => {
   routes.openapi(getWorkspaceDiffSummaryRoute, getWorkspaceDiffSummaryHandler(deps));
   routes.openapi(listWorkspaceFilesRoute, listWorkspaceFilesHandler(deps));
   routes.openapi(resolveWorkspaceEntryRoute, resolveWorkspaceEntryHandler(deps));
+  registerWorkspaceMedia(routes, deps);
   routes.openapi(getWorkspaceFileRoute, getWorkspaceFileHandler(deps));
   routes.openapi(createWorkspaceDirectoryRoute, createWorkspaceDirectoryHandler(deps));
   routes.openapi(createWorkspaceFileRoute, createWorkspaceFileHandler(deps));

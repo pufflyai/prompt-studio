@@ -1,6 +1,11 @@
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { posix } from "node:path";
-import { normalizeMountRelativePath, type SafeFileRoot } from "./safe-file-root";
+import {
+  ExtensionIdentityBackupError,
+  normalizeMountRelativePath,
+  type SafeFileRoot,
+  type SafeResolvedPath,
+} from "./safe-file-root";
 import { WorkspaceFileAccessError } from "./workspace-file-access-error";
 import { protectWorkspaceFileRoot } from "./workspace-file-root";
 
@@ -44,22 +49,34 @@ const compareWorkspaceEntries = (left: WorkspaceMountEntry, right: WorkspaceMoun
   return left.path.localeCompare(right.path);
 };
 
+const resolveVisibleEntry = async (safeRoot: SafeFileRoot, path: string) => {
+  try {
+    return await safeRoot.resolveExisting(path);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("escapes mount root")) return undefined;
+    if (error instanceof ExtensionIdentityBackupError) return undefined;
+    if (error instanceof WorkspaceFileAccessError && error.code === "git-metadata") return undefined;
+    throw error;
+  }
+};
+
 const workspaceEntry = async (
   safeRoot: SafeFileRoot,
   parentPath: string,
   name: string,
 ): Promise<WorkspaceMountEntry | undefined> => {
   const path = posix.join(parentPath, name);
-  let resolved: Awaited<ReturnType<SafeFileRoot["resolveExisting"]>>;
-  try {
-    resolved = await safeRoot.resolveExisting(path);
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("escapes mount root")) return undefined;
-    if (error instanceof WorkspaceFileAccessError && error.code === "git-metadata") return undefined;
-    throw error;
-  }
+  const resolved = await resolveVisibleEntry(safeRoot, path);
+  if (!resolved) return undefined;
+  return describeEntry(resolved.operationPath, path, name);
+};
 
-  const fileStats = await stat(resolved.operationPath);
+const describeEntry = async (
+  operationPath: string,
+  path: string,
+  name: string,
+): Promise<WorkspaceMountEntry | undefined> => {
+  const fileStats = await stat(operationPath);
   if (!fileStats.isDirectory() && !fileStats.isFile()) return undefined;
   return {
     path,
@@ -143,39 +160,49 @@ const throwWorkspaceMoveError = (error: unknown, destinationPath: string) => {
 };
 
 interface WorkspaceSearchContext {
-  safeRoot: SafeFileRoot;
-  normalizedQuery: string;
+  safeRoot: ReturnType<typeof protectWorkspaceFileRoot>;
+  signal?: AbortSignal;
+  query: string;
   limit: number;
   matches: WorkspaceMountEntry[];
-  visitedDirectories: Set<string>;
+  visited: Set<string>;
 }
 
-const collectSearchEntry = async (context: WorkspaceSearchContext, entry: WorkspaceMountEntry) => {
-  if (entry.path.toLocaleLowerCase().includes(context.normalizedQuery)) {
-    context.matches.push(entry);
-    if (context.matches.length > context.limit) return false;
-  }
-  if (entry.type !== "directory") return true;
-  return searchWorkspaceDirectory(context, entry.path);
+const collectSearchEntry = async (context: WorkspaceSearchContext, path: string, name: string, match: boolean) => {
+  const resolved = await resolveVisibleEntry(context.safeRoot, path);
+  if (!resolved) return;
+  const entry = await describeEntry(resolved.operationPath, path, name);
+  if (!entry || (entry.type === "directory" && name === "node_modules")) return;
+  if (match) context.matches.push(entry);
+  if (entry.type === "directory") return resolved;
 };
 
-async function searchWorkspaceDirectory(context: WorkspaceSearchContext, directoryPath: string): Promise<boolean> {
-  const directory = await context.safeRoot.resolveExisting(directoryPath);
-  if (context.visitedDirectories.has(directory.realPath)) return true;
-  context.visitedDirectories.add(directory.realPath);
-
-  for (const item of await sortedDirectoryEntries(directory.operationPath)) {
-    // Dependency trees can contain thousands of files per installed tool. Keep them
-    // available through direct browsing without traversing them for project search.
+const searchWorkspaceDirectory = async (
+  context: WorkspaceSearchContext,
+  parent: string,
+  directory: SafeResolvedPath,
+) => {
+  const { signal, visited, matches, limit } = context;
+  signal?.throwIfAborted();
+  if (visited.has(directory.realPath)) return;
+  visited.add(directory.realPath);
+  for (const item of await sortedDirectoryEntries(directory.realPath)) {
+    signal?.throwIfAborted();
     if (item.name === "node_modules" && item.isDirectory()) continue;
-    const entry = await workspaceEntry(context.safeRoot, directoryPath, item.name);
-    if (entry?.type === "directory" && entry.name === "node_modules") continue;
-    if (entry && !(await collectSearchEntry(context, entry))) return false;
+    const path = parent ? `${parent}/${item.name}` : item.name;
+    const match = path.toLocaleLowerCase().includes(context.query);
+    // Only results need metadata. Links also need resolution to tell whether to descend.
+    if (!match && !item.isDirectory() && !item.isSymbolicLink()) continue;
+    const next =
+      match || item.isSymbolicLink()
+        ? await collectSearchEntry(context, path, item.name, match)
+        : await context.safeRoot.resolveSearchDirectory(directory, item.name);
+    if (next && matches.length <= limit) await searchWorkspaceDirectory(context, path, next);
+    if (matches.length > limit) return;
   }
-  return true;
-}
+};
 
-export const createWorkspaceFileAccess = (fileRoot: SafeFileRoot) => {
+export const createWorkspaceFileAccess = (fileRoot: SafeFileRoot, signal?: AbortSignal) => {
   const safeRoot = protectWorkspaceFileRoot(fileRoot);
   return {
     async resolveEntryPath(path: string): Promise<WorkspaceMountResolvedEntry> {
@@ -196,16 +223,13 @@ export const createWorkspaceFileAccess = (fileRoot: SafeFileRoot) => {
 
     async searchEntries(query: string, limit: number, path = ""): Promise<WorkspaceMountSearchResult> {
       const matches: WorkspaceMountEntry[] = [];
+      signal?.throwIfAborted();
       await searchWorkspaceDirectory(
-        {
-          safeRoot,
-          normalizedQuery: query.toLocaleLowerCase(),
-          limit,
-          matches,
-          visitedDirectories: new Set(),
-        },
-        path,
+        { safeRoot, signal, query: query.toLocaleLowerCase(), limit, matches, visited: new Set() },
+        normalizeMountRelativePath(path),
+        await safeRoot.resolveExisting(path),
       );
+      signal?.throwIfAborted();
       return { entries: matches.sort(compareWorkspaceEntries).slice(0, limit), truncated: matches.length > limit };
     },
 

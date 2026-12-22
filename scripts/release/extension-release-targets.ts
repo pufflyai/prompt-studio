@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import { packageCatalogMetadata, type RegistryRelease } from "pst-extensions/distribution";
+import {
+  chooseCompatibleRelease,
+  packageCatalogMetadata,
+  type RegistryRelease,
+  starterExtensionIds,
+} from "pst-extensions/distribution";
 import { publishedExtensionDirs } from "../verify/verify-published-extensions";
 
 export const extensionReleaseTargets = async (root: string, ids?: string[]) => {
@@ -34,4 +39,16 @@ export const currentCatalogMetadata = (existing: RegistryRelease | undefined, ma
     existing.icon === expected.icon &&
     JSON.stringify(existing.extensionPack ?? null) === JSON.stringify(expected.extensionPack)
   );
+};
+
+export const selectCatalogRelease = (
+  entry: { id: string; version: string },
+  releases: RegistryRelease[],
+  hostApi: string,
+) => {
+  // Optional workspaces can land before their first independent PSX release.
+  if (entry.version === "0.0.0" && !starterExtensionIds.includes(entry.id) && releases.length === 0) return null;
+  const release = chooseCompatibleRelease(releases, hostApi);
+  if (!release) throw new Error(`No released version of ${entry.id} supports extension API ${hostApi}.`);
+  return release;
 };

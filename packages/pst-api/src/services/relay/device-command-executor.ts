@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { WorkbenchOrigin } from "pst-api-contracts";
 import { type DeviceCommand, deviceCommandSchema } from "pst-api-contracts";
+import { createDeviceResultPacer } from "pst-sync/relay";
 import { type Json, jsonSchema } from "pst-sync-contracts";
 import { approveSessionHandler, approveSessionRoute } from "../../features/sessions/endpoints/approve-session";
 import { createSessionHandler, createSessionRoute } from "../../features/sessions/endpoints/create-session";
@@ -48,6 +49,7 @@ import {
   listWorkspaceFilesHandler,
   listWorkspaceFilesRoute,
 } from "../../features/workspaces/endpoints/workspace-files";
+import { readDeviceMedia } from "../../features/workspaces/endpoints/workspace-media";
 import type { AppBindings } from "../../types";
 import type { RelayDeps } from "./deps";
 import { executeWithDeviceAttachments } from "./device-command-attachments";
@@ -57,8 +59,9 @@ const requestFor = (command: DeviceCommand) => {
   if (command.type === "workspace.create") return { path: "/workspaces", method: "POST", body: command.input };
   const id = encodeURIComponent(command.id);
   switch (command.type) {
+    case "workspace.readMedia":
     case "workbench.context":
-      throw new Error("Workbench reads are dispatched directly.");
+      throw new Error("These reads are dispatched directly.");
     case "session.queuedMessages":
       return { path: `/sessions/${id}/queued-messages`, method: "GET" };
     case "session.queuedFollowUps":
@@ -114,6 +117,9 @@ const requestFor = (command: DeviceCommand) => {
     }
   }
 };
+
+// Project command executors on this device share one outgoing media budget.
+const mediaBudgets = new WeakMap<RelayDeps["workspaceService"], ReturnType<typeof createDeviceResultPacer>>();
 
 /** Reuse the local actions and their validation. The relay cannot select an arbitrary host route. */
 export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) => {
@@ -174,6 +180,13 @@ export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) 
     if (!(await inScope(command)))
       return { status: 404, body: { error: "Resource not found on this device in this project" } };
     context.signal.throwIfAborted();
+    if (command.type === "workspace.readMedia") {
+      const pace = mediaBudgets.get(deps.workspaceService) ?? createDeviceResultPacer();
+      mediaBudgets.set(deps.workspaceService, pace);
+      const result = await readDeviceMedia(deps, command);
+      await pace(Buffer.byteLength(JSON.stringify(result)), context.signal);
+      return jsonSchema.parse(result);
+    }
     return jsonSchema.parse(
       await executeWithDeviceAttachments(deps, projectId, command, async () => {
         context.signal.throwIfAborted();

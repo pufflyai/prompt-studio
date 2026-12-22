@@ -1,4 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { cloudPreview } from "./cloud-preview";
 import { diagnosticError } from "./command-diagnostics";
 import { getDeployed, openNamedDeployedPreview, usesCloudAccount, workspaceTargetAccess } from "./deployed-controller";
 import { canOpenDeployedPreview } from "./deployed-machine-resource";
@@ -39,8 +40,9 @@ export const openDeployedPreview = defineCommand({
       const selected = requested ? previews.find(({ name }) => name === requested) : previews[0];
       if (!selected) throw diagnosticError("preview_workspace_unavailable", "This workspace has no matching preview.");
       const link = await openNamedDeployedPreview(access, machine.id, selected.name, ctx.signal);
-      ctx.navigation.open({ kind: "href", href: link.url });
-      return { workspaceId: machine.id, url: link.url, expiresAt: link.expires_at };
+      const preview = cloudPreview(link, access.session.managerOrigin, machine.id, selected.name);
+      ctx.navigation.open({ kind: "href", href: preview.url });
+      return preview;
     }
     if (!canOpenDeployedPreview(machine))
       throw diagnosticError(

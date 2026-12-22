@@ -20,6 +20,15 @@ export interface Panel {
   points: Point[];
   error?: string;
 }
+export function relayChartState({ id, points, error }: Pick<Panel, "id" | "points" | "error">) {
+  if (error) return "error";
+  // Failure counters can persist after the last failure and yield zero increases.
+  if (points.some(({ value }) => value !== null && (id !== "errors" || value > 0))) return "chart";
+  if (id === "latency") return "noRequests";
+  if (id === "errors") return "noFailures";
+  return "noObservations";
+}
+
 export interface Check {
   id: string;
   label: string;

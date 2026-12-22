@@ -71,6 +71,18 @@ const commandSchema = z.discriminatedUnion("type", [
     query: z.string().optional(),
     limit: z.number().int().positive().max(500).optional(),
   }),
+  z.strictObject({
+    type: z.literal("workspace.readMedia"),
+    id,
+    path: z.string().min(1),
+    offset: z.number().int().nonnegative().optional(),
+    length: z
+      .number()
+      .int()
+      .positive()
+      .max(256 * 1024)
+      .optional(),
+  }),
   z.strictObject({ type: z.literal("workspace.readFile"), id, path: z.string().min(1) }),
   z.strictObject({ type: z.literal("workspace.diff"), id, mode: z.enum(["current", "fork_point"]).optional() }),
   z.strictObject({ type: z.literal("workspace.diffFiles"), id, mode: z.enum(["current", "fork_point"]).optional() }),

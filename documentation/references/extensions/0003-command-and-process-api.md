@@ -428,6 +428,23 @@ REST connections keep their method and path allowlists. Declare `auth.baseUrl`,
 `/v1/extension-connections/oauth/callback` on the host origin with the provider.
 Use an HTTPS host origin or a loopback HTTP origin for local development.
 
+Starting with extension API 0.6.8, providers that support device authorization (RFC 8628) can use `flow: "device"`
+and set `authorizationEndpoint` to the device code endpoint. Use a public client ID.
+The issuer, verification page, token endpoint and optional `setupUrl` and revocation
+endpoint must use the device endpoint’s origin. The API can also use its HTTPS
+`api.` subdomain. Use `setupUrl` for the provider’s resource access settings.
+
+Changing only the settings link preserves the existing grant.
+
+With device authorization, the start response includes a short `userCode` and an
+opaque `attemptId`. The host status endpoint returns the same ID while that
+attempt is active. Hide the code and link when a different attempt takes over.
+If cancellation fails, keep them available while the same attempt is active.
+Show the code and let the user open `authorizationUrl` in the browser.
+Keep checking status until authorization completes, expires or is cancelled.
+The host polls the provider at its requested interval and keeps the device code
+and tokens private. There is no callback for this flow.
+
 A Streamable HTTP MCP connection declares its resource URL and exact tool names.
 
 ```ts
@@ -619,7 +636,7 @@ The table includes established services and the unreleased workspace presentatio
 | `ctx.workspaces.get(id)` | Returns a workspace in this project, or `null`. |
 | `ctx.workspaces.rename(id, { name })` | Renames a local workspace record in this project. Its ID, shorthand and path stay the same. Default workspace names cannot change. |
 | `ctx.workspaces.listFiles(id, { path?, query?, limit? })` | Lists direct children, or finds entries recursively when `query` is supplied. The default and maximum limit is 500; `truncated` reports more matches. |
-| `ctx.workspaces.readFile(id, path)` | Reads supported text or an image preview. `editable` reflects both the format and the provider's file permissions. |
+| `ctx.workspaces.readFile(id, path)` | Reads supported text, an image preview or read-only MP4 metadata. Binary previews use `encoding: "base64"`. Only images include a `data_url`. `editable` reflects both the format and the provider's file permissions. |
 | `ctx.workspaces.createDirectory(id, path)` / `createFile(id, path, { content })` | Creates a folder or text file without replacing an existing entry. |
 | `ctx.workspaces.writeFile(id, path, { content })` | Saves an existing supported text file; missing files are not recreated. |
 | `ctx.workspaces.moveEntry(id, path, destinationPath)` / `deleteEntry(id, path)` | Moves, renames or deletes an entry inside the workspace. An already existing destination is rejected before the move. |
@@ -1139,4 +1156,4 @@ Prompt Studio hosts do not implement this draft API. Use
 `ctx.sessions.history` to read bounded, request-correlated text. These sessions
 use the chosen harness's usual tool and workspace permissions.
 
-*Updated at: 2026-12-13*
+*Updated at: 2026-12-18*

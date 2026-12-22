@@ -2,9 +2,12 @@ import { type CommandContext, commandRef, defineCommand, l10n, params } from "@p
 import { lookupSupervisor } from "./agent-target";
 import { alertSource } from "./alert-thread";
 import { channelError, destinationSource, requireTaskAuthority } from "./authorization";
+import type { ReplyFile } from "./contracts";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Binding, type Inbound, readBinding, readInbound } from "./inbound-store";
 import { planSkipped, planStepIds } from "./plan-opening";
+import { postReceipt } from "./post-result";
+import { snapshotFiles } from "./reply-files";
 import { ownerOf } from "./request-owner";
 import {
   type Connection,
@@ -135,33 +138,55 @@ export const post = defineCommand({
   id: "post",
   cli: true,
   title: l10n("post.title", "Post a message from this request"),
-  params: { target: params.text(), message: params.markdown(), messageFile: params.text(), key: params.text() },
-  async run(ctx, { message, messageFile, key, target }) {
-    const { subject, deviceId } = requireTaskAuthority(ctx);
-    if (subject.kind !== "session-request") throw denied();
-    if ((message === undefined) === (messageFile === undefined)) throw invalid();
-    const { value: connection } = await readConnection(ctx.storage);
-    if (!connection?.desired || !connection.runId || !connection.inboundAppId) throw unavailable();
-    if (connection.deviceId !== deviceId) throw denied();
-    const { sessionId, requestId } = subject;
-    const route = await routeFor(ctx, connection, sessionId, requestId);
-    const { source, event } = route;
-    const selected = await destination(ctx, connection, source, subject, target);
-    const text = messageFile ? await ctx.files.readText(messageFile) : message;
-    if (!text?.trim() || text.length > 3000) throw invalid();
-    const id = `post-${digest([sessionId, requestId, key ?? digest([target, text])])}`;
-    const { channelId } = selected;
-    const channelName = `#${(selected.channelName ?? channelId).replace(/^#/, "")}`;
-    const threadTs = target ? undefined : event?.threadTs;
-    const saved = await queuePost(ctx, connection, route, selected, subject, id, text, channelName, target);
-    await ctx.events.emit(channelsChanged, { section: "deliveries" });
-    return {
-      id,
-      target: { alias: target ?? channelName.slice(1), channelName, threadTs: threadTs ?? null },
-      status: saved.status,
-    };
+  params: {
+    files: params.json<string[]>(),
+    target: params.text(),
+    message: params.markdown(),
+    messageFile: params.text(),
+    key: params.text(),
+  },
+  async run(ctx, input) {
+    const { id, target } = await enqueuePost(ctx, input);
+    const { receipt, uploadTs } = await postReceipt(ctx, id);
+    return { id, target, status: "delivered" as const, receipt, ...(uploadTs ? { messageTs: uploadTs } : {}) };
   },
 });
+
+export async function enqueuePost(
+  ctx: CommandContext,
+  {
+    message,
+    messageFile,
+    key,
+    target,
+    files: paths,
+  }: { message?: string; messageFile?: string; key?: string; target?: string; files?: string[] },
+) {
+  const { subject, deviceId } = requireTaskAuthority(ctx);
+  if (subject.kind !== "session-request") throw denied();
+  if ((message === undefined) === (messageFile === undefined)) throw invalid();
+  const { value: connection } = await readConnection(ctx.storage);
+  if (!connection?.desired || !connection.runId || !connection.inboundAppId) throw unavailable();
+  if (connection.deviceId !== deviceId) throw denied();
+  const { sessionId, requestId } = subject;
+  const route = await routeFor(ctx, connection, sessionId, requestId);
+  const { source, event } = route;
+  const selected = await destination(ctx, connection, source, subject, target);
+  const text = messageFile ? await ctx.files.readText(messageFile) : message;
+  if (!text?.trim() || text.length > 3000) throw invalid();
+  const files = paths === undefined ? undefined : await snapshotFiles(ctx, source.teamId, paths);
+  const id = `post-${digest([sessionId, requestId, key ?? digest(files ? [target, text, files] : [target, text])])}`;
+  const { channelId } = selected;
+  const channelName = `#${(selected.channelName ?? channelId).replace(/^#/, "")}`;
+  const threadTs = target ? undefined : event?.threadTs;
+  const saved = await queuePost(ctx, connection, route, selected, subject, id, text, channelName, target, files);
+  await ctx.events.emit(channelsChanged, { section: "deliveries" });
+  return {
+    id,
+    target: { alias: target ?? channelName.slice(1), channelName, threadTs: threadTs ?? null },
+    status: saved.status,
+  };
+}
 
 export async function waitingForPosts(ctx: CommandContext, event: Inbound) {
   const page = await ctx.storage.records.query({
@@ -248,6 +273,7 @@ async function queuePost(
   text: string,
   channelName: string,
   target?: string,
+  files?: ReplyFile[],
 ) {
   const { source, revision, event, run } = route;
   const { channelId, destinationRevision, targetSourceRevision } = selected;
@@ -290,5 +316,6 @@ async function queuePost(
       createdAt: Date.now(),
     },
     text,
+    files,
   );
 }

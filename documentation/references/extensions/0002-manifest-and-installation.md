@@ -4,9 +4,15 @@ Every extension is a package with a `package.json` manifest and an entry file. T
 
 ## Package Manifest
 
-Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.7" }` and `"pst": { "scope": "repo" }`.
+Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.8" }` and `"pst": { "scope": "repo" }`.
 
-Every range in `engines.pst` must start at 0.6.7 or later. Keep the original fields shown below for older hosts. When `engines.pstdio` is present, the host uses the original fields and ignores unrelated `pst` keys. With only `engines.pst`, the host accepts an existing `pstdio` settings block too. If both blocks are present in this mode, they must match. Publisher IDs and npm imports stay the same.
+For a new release, **every** range in `engines.pst` must start at 0.6.8 or later. This includes each term separated by `||`. The registry rejects incompatible uploads, including prebuilt archives. Packaging leaves the manifest unchanged. The publisher can upload the exact same archive again to restore missing catalog details for an existing release. Changing any bytes requires a new version.
+
+Prompt Studio 0.53.0 uses API 0.6.7 and selects releases by API range before downloading them. It can only read the original fields. To publish for that host, use `engines.pstdio` and the `pstdio` settings block shown below. Hosts that understand the short syntax still accept ranges starting at 0.6.7 for local development.
+
+Two early nightly builds, `0.53.1-nightly.20261219030217` and `0.54.0-nightly.20261220030223`, report API 0.6.8 but still require the original fields. Update those builds before installing extensions that use only `engines.pst`.
+
+When `engines.pstdio` is present, the host uses the original fields and ignores unrelated `pst` keys. With only `engines.pst`, the host accepts an existing `pstdio` settings block too. If both blocks are present in this mode, they must match. Publisher IDs and npm imports stay the same.
 
 Every extension package must include a `package.json` next to its entry file.
 

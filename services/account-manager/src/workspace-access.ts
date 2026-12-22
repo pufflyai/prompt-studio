@@ -9,14 +9,18 @@ import { previewKeyService } from "./preview-keys";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts, devices, previewKeys } from "./schema";
 import { withAccountTransaction } from "./transactions";
+import { previewReference } from "./workspaces/preview-link";
 
 const tokenType = "pstdio-workspace-access";
+const viewerType = "pstdio-preview-viewer";
 const lifetimeSeconds = 300;
 const claims = z.object({
   sub: identitySchema,
   deviceId: identitySchema,
   deviceBinding: z.string().regex(/^[0-9a-f]{64}$/),
-  tokenType: z.literal(tokenType),
+  tokenType: z.enum([tokenType, viewerType]),
+  previewPath: z.string().min(1).optional(),
+  previewDeadline: z.number().int().optional(),
   iat: z.number().int(),
   exp: z.number().int(),
 });
@@ -55,6 +59,7 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
     return device ? bind(device.digest) : undefined;
   };
 
+  const enrollment = (binding: string) => digestCredential(`preview:${binding}`);
   const verify = async (token: string) => {
     const keys = createLocalJWKSet(await jwks());
     const verified = await jwtVerify(token, keys, {
@@ -69,11 +74,45 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
     const parsed = claims.safeParse(verified.payload);
     if (!parsed.success) throw new DeviceAccessDenied();
     const { sub, deviceId, deviceBinding, iat, exp } = parsed.data;
+    if (parsed.data.tokenType === viewerType && (!parsed.data.previewPath || !parsed.data.previewDeadline))
+      throw new DeviceAccessDenied();
     if (exp - iat > lifetimeSeconds) throw new DeviceAccessDenied();
-    return { sub, deviceId, deviceBinding, exp };
+    return {
+      sub,
+      deviceId,
+      deviceBinding,
+      exp,
+      previewPath: parsed.data.previewPath,
+      previewDeadline: parsed.data.previewDeadline,
+    };
   };
 
   return {
+    async preview(accountId: string, path: string, deadline: number, reference: string) {
+      if (deadline <= Date.now()) throw new DeviceAccessDenied();
+      const active = await database
+        .select({ id: devices.id, digest: devices.digest })
+        .from(devices)
+        .where(and(eq(devices.accountId, accountId), isNull(devices.removedAt)));
+      const device = active.find(
+        ({ digest }) => previewReference(enrollment(bind(digest)), path, deadline) === reference,
+      );
+      if (!device) throw new DeviceAccessDenied();
+      const iat = Math.floor(Date.now() / 1000);
+      const { token } = await sign({
+        sub: accountId,
+        deviceId: device.id,
+        deviceBinding: bind(device.digest),
+        tokenType: viewerType,
+        previewDeadline: deadline,
+        previewPath: path,
+        iss: issuer,
+        aud: audience,
+        iat,
+        exp: iat + 60,
+      });
+      return { url: audience + path, token };
+    },
     async issue(credential: string, requestedDevice: string) {
       const current = await identifyDevice(credential);
       if (current.deviceId !== requestedDevice) throw new DeviceAccessDenied();
@@ -106,12 +145,20 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
         await transaction.insert(previewKeys).values({ ...key, accountId: sub, deviceId });
       });
     }),
-    async check(token: string) {
-      const { sub, deviceId, deviceBinding, exp } = await verify(token);
+    async check(token: string, allowPreview = false) {
+      const { sub, deviceId, deviceBinding, exp, previewPath, previewDeadline } = await verify(token);
+      if (previewPath && !allowPreview) throw new DeviceAccessDenied();
       const current = await readBinding(sub, deviceId);
       if (!current || !timingSafeEqual(Buffer.from(current, "hex"), Buffer.from(deviceBinding, "hex")))
         throw new DeviceAccessDenied();
-      return { accountId: sub, deviceId, expiresAt: new Date(exp * 1000).toISOString() };
+      return {
+        accountId: sub,
+        deviceId,
+        enrollment: enrollment(current),
+        previewPath,
+        previewDeadline,
+        expiresAt: new Date(exp * 1000).toISOString(),
+      };
     },
   };
 }

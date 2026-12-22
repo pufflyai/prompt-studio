@@ -12,7 +12,7 @@ See the [provider commands](../channel-slack/README.md#provider-commands) for ad
 
 ## Set up Slack
 
-1. Install a bot for a single Slack workspace. Grant `chat:write` and invite the bot to the intended channel. For replies, [configure Socket Mode, read permissions and event subscriptions](#accept-slack-threads) before entering tokens. Use the same app for both tokens.
+1. Install a bot for a single Slack workspace. Grant the bot `chat:write`, `files:read` and `files:write` and invite the bot to the intended channel. For replies, [configure Socket Mode, read permissions and event subscriptions](#accept-slack-threads) before entering tokens. Use the same app for both tokens.
 2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter **Slack bot token**. To receive messages, also enter **App token (to receive messages)**. Click **Save**. Check the workspace name.
 3. Once Slack shows **Connected** with an app token, click **+** beside **Sources** and paste a Slack channel link or ID. Invite the app to that channel.
 4. In **Allowed users**, enter Slack profile links or member IDs separated by commas. **Leaving this blank allows everyone in the channel to start requests.** Everyone who can see the thread can read replies.
@@ -43,7 +43,11 @@ Save a Slack source with **Supervisor** as its target. Supervisor can post quest
 
 To stop alerts, pause the routine, change the target or disable the source. Editing a routine keeps the route and cancels pending posts from the previous revision. If your source predates this change, save it once to enable alerts.
 
-Use `pst pstdio.channels post --message "Should I skip this review?"` during the run. Supply Markdown up to 3,000 characters or use `--message-file <project-file-id>`. A Slack request posts in its original thread. Other Supervisor requests post in the source channel. The owner can allow additional saved destinations in **Settings → Channels → Slack → Edit source → Post targets**. Use `--target <alias>` to choose one. Use the same `--key` to retry within that request. Without a key, Channels deduplicates by target and text.
+Use `pst pstdio.channels post --message "Should I skip this review?"` during the run. Supply Markdown up to 3,000 characters or use `--message-file <project-file-id>`. A Slack request posts in its original thread. Other Supervisor requests post in the source channel. The owner can allow additional saved destinations in **Settings → Channels → Slack → Edit source → Post targets**. Use `--target <alias>` to choose one. Use the same `--key` to retry within that request. Without a key, Channels deduplicates by target, text and file contents including names.
+
+To send a screenshot with the question, run `pst pstdio.channels post --message "Is this the expected result?" --files '["shots/result.png"]' --key result`. The workspace paths and limits under [Share files](#share-files) apply to both commands. Check that the selected audience may see every file.
+
+`post` waits up to 30 seconds for delivery. Success includes the destination, delivery ID and Slack receipt. Channels retries the timestamp lookup for channel-level uploads so replies can reach Supervisor. If the timestamp remains unavailable, confirm it manually in the delivery journal. Rejection, lost confirmation and timeout return errors. A pending delivery can still arrive. Check `pst pstdio.channels deliveries list` and Slack before retrying. Reuse the same key and payload to check the original delivery without sending a duplicate.
 
 To answer an alert in its original Supervisor session, set up the destination as a Slack source targeting that Supervisor before the alert is sent. Choose **Mentions and follow-ups** to answer in the thread without mentioning the bot. With **Mentions only**, mention the bot in your reply. Allowed users still apply. A sending-only destination cannot receive replies.
 
@@ -77,7 +81,7 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 For a native working indicator, enable AI features (the agent messaging experience) in the Slack app and grant the bot `chat:write`. Channels uses [assistant.threads.setStatus](https://docs.slack.dev/reference/methods/assistant.threads.setStatus/) for ordinary Slack threads. It shows the app as thinking after the audience and binding checks pass. Channels uses French for French-language Slack conversations and English when the locale is missing or unsupported. The gateway refreshes the status every minute because Slack expires it after two minutes. The first reply, including an opening plan, or the end of the request clears it. Queued requests in the same thread keep the indicator active.
 
-Grant `reactions:write` for the 👀 fallback and reinstall the Slack app after changing scopes. If Slack rejects or rate-limits the status, Channels tries to acknowledge the original message with 👀 until the answer starts or the request ends. Messages and replies still work if Slack denies both indicators.
+Grant `reactions:write` for bot reactions and reinstall the Slack app after changing scopes. Supervisor adds 👀 to each accepted message and clears it on the first reply (including a plan), failure or cancellation. For regular sessions, if Slack rejects or rate-limits the status, Channels tries to acknowledge the original message with 👀 until the answer starts or the request ends. Messages and replies still work if Slack denies both indicators.
 
 Grant the bot the read scope for each conversation type it can reply to. Use `channels:read` for public channels, `groups:read` for private channels, `im:read` for DMs, and `mpim:read` for group DMs. Channels checks the current audience before every thread reply and withholds the reply if Slack reports an external or pending share, or the audience cannot be verified.
 
@@ -93,7 +97,15 @@ Channels keeps a thread’s session across restarts. Earlier Slack history is ne
 
 ### Share files
 
-Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. For an existing app, add the scope, then reinstall the app to the workspace so Slack grants it. If Slack issues a new bot token, choose **Edit connection** in **Settings → Channels → Slack**, enter the new token and save. The Slack provider reads each file with the bot token. Channels uploads the bytes as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
+To attach screenshots to the normal final answer, run this once from the active Slack request before finishing.
+
+```sh
+pst pstdio.channels reply --files '["screenshots/before.png","screenshots/after.png"]'
+```
+
+Supported files are PNG, JPEG, GIF, WebP, PDF and UTF-8 text with a .txt, .md, .csv or .json extension. Choose up to 10 nonempty files in the current workspace, up to 10 MiB combined. For files over 1 MiB, use a folder with at most 500 entries so the workspace can report their size. Channels snapshots the files when you run the command. Add `--message` to replace the final text. After successful completion, Slack shows the files with the first part of the answer in the original thread. File replies use the multiple-message format on streaming sources. Text-only replies keep their selected format. The Slack provider must support `replyFiles`. A successful thread upload records the first Slack file ID as its receipt. When Slack identifies the message in that thread, `post` also returns `messageTs` for `react --message-ts`. If Slack omits that timestamp, the file receipt still confirms delivery.
+
+Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. The bot needs `files:read` for incoming files and `files:write` for answers. In [Your Apps](https://api.slack.com/apps), select the existing app. Open **OAuth & Permissions → Scopes → Bot Token Scopes**. Keep the existing scopes and add both file scopes. Choose **Reinstall to Workspace** and approve access in the original workspace. If Slack issues a new bot token, choose **Edit connection** in **Settings → Channels → Slack**, enter the new token and save. The Slack provider reads each file with the bot token. Channels uploads the bytes as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
 
 - Channels attaches Slack-hosted uploads and text snippets in the session attachment formats: PDF, CSV, XLSX, text, Markdown, PNG, SVG and code files.
 - A file can be up to 25 MB. A message can attach up to 10 files and 50 MB in total.
@@ -115,6 +127,8 @@ Slack cannot open Prompt Studio page links such as `/projects/…/ticket?resourc
 In **Settings → Channels → Slack**, click **+** beside **Sources** or expand a channel, select **Supervisor** as the target and save. Allowed members can use Supervisor’s instructions and project memory. Everyone who can see the thread can read replies. New threads use the current instructions and project memory. Existing threads stay with their original session. Private user memory stays outside this integration.
 
 Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings need Channels and their provider.
+
+During a Slack request, run `pst pstdio.channels react --emoji white_check_mark` to mark the original message. Add `--message-ts 1710000001.000002` to select a message Channels knows in that thread. Add `--remove` to remove only the bot’s reaction. Use Slack names without surrounding colons. These reactions survive the normal reply. Slack may reject a name or rate-limit a reaction without affecting the reply.
 
 For new sessions, existing sessions and Supervisor, Channels posts the agent’s opening explanation to the thread as soon as the run produces it: once the agent moves on to reasoning or a tool, waits for an approval, or leaves a complete sentence unchanged for five seconds. A quiet acknowledgement (`NO_SLACK_REPLY`) never posts. The final answer then posts as a new reply below the plan, in the binding's reply format, without repeating it. If the plan was the whole answer, nothing more posts. If the run fails, is cancelled, loses its session, or ends without an answer, Channels adds a reply saying the request stopped and some steps in the plan may not have been done. If Slack refuses that note, the conversation shows the problem so someone can tell the thread.
 

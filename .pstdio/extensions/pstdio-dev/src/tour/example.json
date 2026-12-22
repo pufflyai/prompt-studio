@@ -1,0 +1,21 @@
+{
+  "setup": "Try the two feature flags in an isolated preview. Both start off. Restarting the tour keeps your settings.",
+  "steps": [
+    {
+      "target": "[data-status-bar-item='pstdio.dev.status-bar-item.feature-flags']",
+      "action": "Open Dev tools to try the team policy flags."
+    },
+    {
+      "view": "pstdio.dev.view.feature-flag-controls",
+      "target": "label:has(input[aria-label='Teams'])",
+      "action": "Turn on Teams.",
+      "recovery": "Reopen Dev tools in the status bar to find Teams."
+    },
+    {
+      "view": "pstdio.dev.view.feature-flag-controls",
+      "target": "label:has(input[aria-label='Managed Extensions'])",
+      "action": "Turn on Managed Extensions.",
+      "recovery": "Reopen Dev tools in the status bar to find Managed Extensions."
+    }
+  ]
+}

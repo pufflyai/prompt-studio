@@ -46,14 +46,20 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     return t(l10n("settings.editInterrupted", "Slack couldn’t disconnect. Turn Connect off and save to try again."));
   if (!supportsCredentials && (!value || value.health === "credential_unavailable"))
     return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
-  if (!value) return t(l10n("settings.connect", "Connect a workspace"));
+  const fileScopes = t(
+    l10n(
+      "settings.fileScopes",
+      "Grant the bot files:read to receive files and files:write to attach files to replies. Reinstall the Slack app after changing scopes.",
+    ),
+  );
+  if (!value) return `${t(l10n("settings.connect", "Connect a workspace"))}. ${fileScopes}`;
   if (value.editing && !value.desired)
-    return t(
+    return `${t(
       l10n(
         "settings.editing",
         "Disconnected while you edit. Save new tokens to reconnect. Removing a token alone leaves Slack disconnected.",
       ),
-    );
+    )} ${fileScopes}`;
   if (!value.desired) return status.stopped;
   if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];

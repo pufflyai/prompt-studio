@@ -1,6 +1,7 @@
 import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import type { DeliveryRequest } from "./contracts";
 import { deliver, describe, schema } from "./contracts";
+import { emojiName, slackMessageId } from "./delivery";
 import { type Connection, gateways, runGateway } from "./gateway-process";
 import { slackChannelId, slackTeamId } from "./gateway-protocol";
 import { slackAppId } from "./slack-ingress";
@@ -31,6 +32,39 @@ export const inspect = defineCommand({
   },
 });
 
+// Enqueue can return after stop, and a queued child can run before enqueue returns.
+// Fence both paths with the supervisor identity before the child can become live.
+type Startup = { router: string; controller: AbortController; workerId?: string };
+const starts = new Map<string, Startup>();
+
+const enqueueGateway = async (ctx: CommandContext, connection: Connection) => {
+  const { router: runId, workspaceId } = connection;
+  const pending = starts.get(ctx.projectId);
+  const startup: Startup = pending?.router === runId ? pending : { router: runId, controller: new AbortController() };
+  if (pending !== startup) pending?.controller.abort();
+  starts.set(ctx.projectId, startup);
+  const run = await ctx.automation.enqueue({
+    command: gatewayId,
+    key: runId,
+    input: { params: { request: connection }, workspaceId },
+  });
+  if (startup.controller.signal.aborted) {
+    await ctx.automation.cancel(run.id);
+    return;
+  }
+  startup.workerId = run.id;
+  return run;
+};
+
+const stopStartup = async (ctx: CommandContext, runId: string) => {
+  const pending = starts.get(ctx.projectId);
+  if (!pending || pending.router !== runId) throw denied();
+  starts.delete(ctx.projectId);
+  pending.controller.abort();
+  if (pending.workerId) await ctx.automation.cancel(pending.workerId);
+  return pending.workerId ?? runId;
+};
+
 export const gateway = defineCommand({
   id: "gateway",
   automation: true,
@@ -39,6 +73,9 @@ export const gateway = defineCommand({
   async run(ctx, { request }) {
     const subject = caller(ctx, gatewayId);
     const c = request as Connection;
+    const startup = starts.get(ctx.projectId);
+    if (!startup || startup.router !== c.router) return { health: "offline" as const };
+    const signal = AbortSignal.any([ctx.signal, startup.controller.signal]);
     const workspace = await ctx.workspaces.getDefault();
     if (
       ctx.source !== "automation" ||
@@ -53,7 +90,8 @@ export const gateway = defineCommand({
     if (typeof details === "string") return { health: details };
     if (details.teamId !== c.teamId || (c.inboundAppId && details.appId !== c.inboundAppId))
       return { health: "wrong_workspace" };
-    return runGateway(ctx, c, workspace.rootPath, subject.runId);
+    if (signal.aborted || gateways.has(ctx.projectId)) return { health: "offline" as const };
+    return runGateway({ ...ctx, signal }, c, workspace.rootPath, subject.runId);
   },
 });
 
@@ -84,7 +122,7 @@ export const describeSlack = defineCommand({
       appId: appId ?? "send-only",
       workerId,
       health,
-      features: ["threads", "working", "files", "stream", "audience"],
+      features: ["threads", "working", "reactions", "files", "replyFiles", "stream", "audience"],
     });
     if (live) {
       const c = live.connection;
@@ -96,10 +134,13 @@ export const describeSlack = defineCommand({
         c.workspaceId !== workspaceId
       )
         throw denied();
-      if (operation === "stop") live.stop();
-      else live.renew();
+      if (operation === "stop") {
+        starts.delete(ctx.projectId);
+        live.stop();
+      } else live.renew();
       return descriptor(live.workerId, "verified");
     }
+    if (operation === "stop") return descriptor(await stopStartup(ctx, runId), "offline");
     if (operation === "status") return descriptor(runId, "offline");
     if (operation !== "start") throw denied();
     const connection: Connection = {
@@ -109,11 +150,8 @@ export const describeSlack = defineCommand({
       router: runId,
       ...(appId ? { inboundAppId: appId } : {}),
     };
-    const run = await ctx.automation.enqueue({
-      command: gatewayId,
-      key: runId,
-      input: { params: { request: connection }, workspaceId },
-    });
+    const run = await enqueueGateway(ctx, connection);
+    if (!run) return descriptor(runId, "offline");
     const current = await ctx.automation.get(run.id);
     const health = (current?.result as { health?: string } | null)?.health;
     return descriptor(
@@ -126,6 +164,25 @@ export const describeSlack = defineCommand({
 const permit = commandRef<{ id: string }, boolean | "pending">({ extensionId: "pstdio.channels", id: "permit-v1" });
 function validPayload(r: DeliveryRequest) {
   switch (r.operation) {
+    case "reaction":
+      return (
+        typeof r.emoji === "string" &&
+        emojiName.test(r.emoji) &&
+        (r.action === "add" || r.action === "remove") &&
+        typeof r.messageTs === "string" &&
+        slackMessageId.test(r.messageTs) &&
+        slackChannelId.test(r.address.conversation) &&
+        !!r.address.thread &&
+        slackMessageId.test(r.address.thread) &&
+        (!r.working ||
+          (r.emoji === "eyes" &&
+            r.action === "add" &&
+            r.working.teamId === r.address.account &&
+            r.working.channelId === r.address.conversation &&
+            r.working.threadTs === r.address.thread &&
+            r.working.botUserId === r.botUserId &&
+            r.working.messageTs === r.messageTs))
+      );
     case "post":
       return typeof r.text === "string" && !!r.text.trim();
     case "file":
@@ -180,8 +237,21 @@ export const deliverSlack = defineCommand({
       return result.value;
     };
     switch (r.operation) {
+      case "reaction":
+        if (r.working) {
+          reactions.add(r.working);
+          return true;
+        }
+        return live.reactionTransport.reaction?.({
+          target,
+          action: r.action,
+          emoji: r.emoji,
+          protect: working.handles(target.channelId, r.messageTs),
+          messageTs: r.messageTs,
+          authorize,
+        });
       case "post":
-        return transport.post({ target, text: r.text, independent: r.independent === true, authorize });
+        return transport.post({ target, text: r.text, files: r.files, independent: r.independent === true, authorize });
       case "stream":
         return transport.stream?.({ target, action: r.action, authorize });
       case "audience":

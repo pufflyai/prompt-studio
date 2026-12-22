@@ -35,6 +35,7 @@ import { createTerminalRoutes } from "./features/terminal/routes";
 import { createTextEditingRoutes } from "./features/text-editing/routes";
 import { createBoardViewsRoutes } from "./features/views/routes";
 import { createWorkspaceRoutes } from "./features/workspaces/routes";
+import { createMediaGrants } from "./features/workspaces/workspace-media-grants";
 import { apiLogger } from "./lib/logger";
 import { isLoopbackHost } from "./listen-host";
 import { ProjectRemovalInProgress } from "./services/project-work";
@@ -125,6 +126,8 @@ const registerApiMiddleware = (app: OpenAPIHono<AppBindings>, security: RuntimeS
   }
 
   registerSecureTransport(app, security);
+  const media = createMediaGrants();
+  media.registerPlayback(app, deps);
 
   app.use("*", async (c, next) => {
     if (isPublicPath(c.req.path)) {
@@ -140,6 +143,7 @@ const registerApiMiddleware = (app: OpenAPIHono<AppBindings>, security: RuntimeS
     c.set("invocationHuman", isRuntimeBrowserAuthorized(c.req.raw, security));
     await next();
   });
+  media.registerIssuer(app);
 };
 
 const registerApiRoutes = (app: OpenAPIHono<AppBindings>, deps: RouteDeps, terminalOrigins: string[]) => {

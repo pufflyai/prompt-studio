@@ -11,10 +11,20 @@ type WorkingEvent = {
   channelId: string;
   threadTs: string;
   messageTs: string;
+  supervisor?: boolean;
   botUserId?: string;
 };
+export type ReplyFile = { name: string; data: string };
 export type Operation =
-  | { operation: "post"; text: string; independent?: boolean; deliveryId?: string; sourceRevision?: string }
+  | { operation: "reaction"; action: "add" | "remove"; emoji: string; messageTs: string; working?: WorkingEvent }
+  | {
+      operation: "post";
+      files?: ReplyFile[];
+      text: string;
+      independent?: boolean;
+      deliveryId?: string;
+      sourceRevision?: string;
+    }
   | { operation: "audience" | "statusReady" }
   | { operation: "stream"; action: SlackStreamAction }
   | { operation: "file"; eventId: string; fileId: string; maxBytes?: number }
@@ -35,7 +45,7 @@ type Result =
   | undefined
   | { kind: "retry" | "unavailable"; reason?: "missing_scope" }
   | { kind: "file"; name: string; size: number; mimeType: string | null; data?: string }
-  | { kind: "delivered"; messageId: string }
+  | { kind: "delivered"; messageId: string; uploadTs?: string }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "rejected" | "uncertain" | "accessDenied" | "authorizationPending" };
 export const describe = contract<{ request: object }, Description>("provider.describe.v1", { schema });

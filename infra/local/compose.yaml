@@ -21,6 +21,7 @@ services:
       PSTDIO_EXTENSION_RELEASE_REF: ${PSTDIO_EXTENSION_RELEASE_REF:?PSTDIO_EXTENSION_RELEASE_REF is required}
       PSTDIO_EXTENSION_SOURCE_ROOT: ${HOST_WORKTREE:?HOST_WORKTREE is required}
       PSTDIO_HOME: ${CONTAINER_PSTDIO_HOME:?CONTAINER_PSTDIO_HOME is required}
+      PSTDIO_PREVIEW_TOUR: ${PSTDIO_PREVIEW_TOUR:-}
       PSTDIO_ISOLATED_API_TOKEN: ${PSTDIO_ISOLATED_API_TOKEN:-}
       PSTDIO_DESKTOP_FLOW: ${PSTDIO_DESKTOP_FLOW:-0}
       PSTDIO_ISOLATED_EXTENSION_PREVIEW: ${PSTDIO_ISOLATED_EXTENSION_PREVIEW:-0}
@@ -66,7 +67,12 @@ services:
         else
           DBUS_SESSION_BUS_ADDRESS="$$session_bus" PORT="$$api_port" PSTDIO_API_HOST=0.0.0.0 bun run --cwd packages/pst-api start &
           api_child=$$!
-          bun run --cwd packages/pst-dashboard dev -- --host 0.0.0.0 --port 5173 &
+          tour_config=()
+          if [ -n "$$PSTDIO_PREVIEW_TOUR" ]; then
+            bun .pstdio/cloud/tour-assets.ts
+            tour_config=(--configLoader runner --config ../../.pstdio/cloud/local-tour.ts)
+          fi
+          bun run --cwd packages/pst-dashboard dev -- --host 0.0.0.0 --port 5173 "$${tour_config[@]}" &
           dashboard_child=$$!
         fi
 

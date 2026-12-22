@@ -1,9 +1,11 @@
 // The workspace controller checks the preview grant and same-origin policy before
 // forwarding to loopback. Keep this disposable standalone app inside that workspace.
-
 import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pst-api/src/app";
 import { workspaceStarters } from "../../packages/pst-extensions/src/distribution/starter-extensions";
+import { tourAssets } from "./tour-assets";
+import { addTour, addTracker, tourPath, webviewRuntime } from "./tour-html";
 
+const tour = process.env.PSTDIO_PREVIEW_TOUR ? await tourAssets() : undefined;
 const views = new URL(process.env.WORKSPACE_PREVIEW_ORIGIN!);
 const port = Number(process.env.PORT);
 const local = `http://127.0.0.1:${port}`;
@@ -11,10 +13,11 @@ const root = process.cwd();
 const dist = `${root}/packages/pst-dashboard/dist`;
 const assets = new Set(await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: dist, onlyFiles: true })));
 if (!assets.has("index.html")) throw new Error("Build the dashboard before starting the preview.");
-const dashboard = (await Bun.file(`${dist}/index.html`).text()).replace(
+const html = (await Bun.file(`${dist}/index.html`).text()).replace(
   "<head>",
   '<head><meta name="pstdio-preview-assets">',
 );
+const dashboard = tour ? addTour(html) : html;
 // Source previews use this checkout's starter tools, including unreleased host API changes.
 process.env.PSTDIO_DEFAULT_EXTENSIONS ??= JSON.stringify(
   workspaceStarters(root).map(({ dir, name }) => ({ source: `${root}/${dir}`, installName: name, skipInstall: true })),
@@ -78,8 +81,15 @@ Bun.serve({
       return new Response("Missing origin", { status: 403 });
     if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/runtime/") || url.pathname === "/readyz") {
       const response = await app.fetch(new Request(request, { headers }), server);
+      if (tour && request.method === "GET" && response.ok && webviewRuntime.test(url.pathname)) {
+        return new Response(addTracker(await response.text(), tour.frame), { headers: response.headers });
+      }
       return resolveStylesheet(request.method, url, headers, response);
     }
+    if (tour && url.pathname === tourPath)
+      return new Response(tour.script, {
+        headers: { "Content-Type": "text/javascript", "Cross-Origin-Resource-Policy": "same-origin" },
+      });
     const asset = url.pathname.slice(1);
     if (!assets.has(asset) || asset === "index.html")
       return new Response(dashboard, { headers: { "Content-Type": "text/html;charset=utf-8" } });
