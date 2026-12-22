@@ -76,3 +76,29 @@ test("combining queued messages keeps the destination prompt visible", async ({ 
   await expect(rows.first()).toContainText("Queued message 1");
   await expect(rows.first()).toContainText("Queued message 2");
 });
+
+test("editing replaces the draft and queue until cancel, Escape or update", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/chat-questions.canvas.tsx#QueuedConversation",
+    "Inline editor",
+  );
+  const rows = preview.locator("[data-queued-follow-up-id]");
+  const input = preview.locator('[contenteditable="true"]');
+  await expect(input).toHaveText("Unsent draft");
+  for (const action of ["Cancel", "Escape", "Update"]) {
+    await rows
+      .first()
+      .getByRole("button", { name: /Edit queued message/ })
+      .click();
+    await expect(input).toHaveText("Queued message 1");
+    await expect(rows).toHaveCount(0);
+    await expect(preview.getByRole("button", { name: "Edit saved draft" })).toHaveCount(0);
+    await input.fill("Changed request");
+    if (action === "Escape") await input.press("Escape");
+    else await preview.getByRole("button", { name: action, exact: true }).click();
+    await expect(input).toHaveText("Unsent draft");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(action === "Update" ? "Changed request" : "Queued message 1");
+  }
+});

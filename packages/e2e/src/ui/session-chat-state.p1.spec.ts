@@ -60,7 +60,8 @@ test("keeps the unsent draft after editing a queued follow-up", async ({ page, r
     await editor.fill("Half-written note");
     await edit.click();
     await expect(editor).toHaveText("Queued note");
-    await expect(side.getByRole("button", { name: "Edit saved draft", exact: true })).toHaveText("Half-written note");
+    await expect(side.getByRole("button", { name: "Edit saved draft", exact: true })).toHaveCount(0);
+    await expect(side.locator("[data-queued-follow-up-id]")).toHaveCount(0);
     await editor.fill("Queued note, edited");
     await side.getByRole("button", { name: "Update", exact: true }).click();
 

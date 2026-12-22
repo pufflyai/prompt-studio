@@ -93,25 +93,25 @@ test("direct panel shortcuts open, focus, move and close tabs without entering s
   await expect(
     page.locator('[data-workbench-region="main"] [data-testid="content-editable"]').filter({ visible: true }),
   ).toBeVisible();
-  const secondary = page.locator('[data-workbench-region="secondary"]');
-  const before = await secondary.getByRole("tab").count();
+  const side = page.locator('[data-workbench-region="side"]');
+  const before = await side.getByRole("tab").count();
   await page.keyboard.press("Alt+Shift+Enter");
   await page
     .getByRole("dialog", { name: "New tab · destination", exact: true })
-    .getByRole("button", { name: /Secondary/ })
+    .getByRole("button", { name: /Side/ })
     .click();
   await page
     .getByRole("dialog", { name: "New tab · panel type", exact: true })
     .getByRole("button", { name: /Session/i })
     .click();
-  await expect(secondary.getByRole("tab")).toHaveCount(before + 1);
-  const composer = secondary.getByTestId("content-editable").filter({ visible: true });
+  await expect(side.getByRole("tab")).toHaveCount(before + 1);
+  const composer = side.getByTestId("content-editable").filter({ visible: true });
   await expect(composer).toBeVisible();
   await page.keyboard.press("Alt+Shift+F");
   // Focus panel lists the editor before its resource menu, which can share the session title.
   await page
     .getByRole("dialog", { name: "Focus panel", exact: true })
-    .getByRole("button", { name: /· Secondary \d+$/ })
+    .getByRole("button", { name: /· Side \d+$/ })
     .first()
     .click();
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
@@ -120,16 +120,12 @@ test("direct panel shortcuts open, focus, move and close tabs without entering s
   await page.keyboard.press("Alt+Shift+M");
   await expect(page.getByRole("dialog", { name: "Move tab", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(secondary.getByRole("tab")).toHaveCount(before + 1);
+  await expect(side.getByRole("tab")).toHaveCount(before + 1);
   await page.keyboard.press("Alt+Shift+X");
-  await page
-    .getByRole("dialog", { name: "Close tab", exact: true })
-    .getByRole("button", { name: /Secondary/ })
-    .click();
-  await expect(secondary.getByRole("tab")).toHaveCount(before);
+  await page.getByRole("dialog", { name: "Close tab", exact: true }).getByRole("button", { name: /Side/ }).click();
+  await expect(side.getByRole("tab")).toHaveCount(before);
   for (const [key, symbol, label] of [
     ["S", "Í", /Sidenav/],
-    ["B", "ı", /Bottom Panel/],
     ["E", "Dead", /Side Panel/],
   ] as const) {
     const toggle = page

@@ -202,6 +202,8 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
       canHide: node.canHide,
       canDrag: node.canDrag,
       canDrop: node.canDrop,
+      // Owner-managed drops can have a meaningful order even when navigation customization is locked.
+      reorderPreview: typeof node.metadata?.reorderPreview === "boolean" ? node.metadata.reorderPreview : undefined,
     };
     Object.assign(mapped, { [originalNode]: node });
     previousMappings.nodes.set(node.id, { node, mapped });

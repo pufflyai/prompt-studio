@@ -253,6 +253,7 @@ const toTreeListNode = (
     canReorder: node.canReorder,
     canDrag: node.canDrag,
     canDrop: node.canDrop,
+    reorderPreview: node.reorderPreview,
     hiddenByDefault: node.hiddenByDefault,
     actions: createTreeActionItems({
       actions: context.shortcutHints ? undefined : node.actions,

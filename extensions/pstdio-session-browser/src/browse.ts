@@ -74,6 +74,7 @@ const sessionNodes = async (
       iconColor: resource.iconColor,
       resource,
       canDrag: true,
+      metadata: { reorderPreview: pinned },
       canDrop: true,
       contextMenuActions: [
         {

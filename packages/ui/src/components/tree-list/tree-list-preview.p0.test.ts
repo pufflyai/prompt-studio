@@ -99,7 +99,10 @@ test("fixed history rows accept drops without opening a reorder gap or hiding th
   const source = { id: "session", height: 32 };
   const tree = {
     sections: [
-      { id: "pinned", nodes: [{ id: "pin", label: "Pinned session", canDrop: true }] },
+      {
+        id: "pinned",
+        nodes: [{ id: "pin", label: "Pinned session", canDrop: true, canReorder: false, reorderPreview: true }],
+      },
       {
         id: "history",
         nodes: [

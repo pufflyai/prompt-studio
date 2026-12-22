@@ -18,7 +18,7 @@ test("a center placeholder is between its neighbors and the whole group is cente
 test("an empty alignment uses its final position and a full bar leaves room for the placeholder", () => {
   const items = projectStatusBarDrop(widgets, "right", { slot: "trailing" })!;
   const narrow = calculateStatusBarLayout(items, { ...geometry, width: 100 });
-  expect(narrow).toEqual({ width: 243, offsets: { drag: 0, first: 71, second: 122, right: 203 } });
+  expect(narrow).toMatchObject({ width: 243, offsets: { drag: 0, first: 71, second: 122, right: 203 } });
   const emptyCenter = projectStatusBarDrop([{ id: "drag", slot: "leading" }], "drag", { slot: "center" })!;
   expect(calculateStatusBarLayout(emptyCenter, geometry).offsets.drag).toBe(215);
   expect(projectStatusBarDrop(widgets, "drag", { slot: "center", id: "missing", edge: "before" })).toBeUndefined();
@@ -26,4 +26,10 @@ test("an empty alignment uses its final position and a full bar leaves room for 
 
 test("the original drop position keeps the same widget order", () => {
   expect(projectStatusBarDrop(widgets, "first", { slot: "center", id: "first" })).toEqual(widgets);
+});
+
+test("drop areas include their widgets when a crowded group crosses a third", () => {
+  const narrow = calculateStatusBarLayout(widgets, { ...geometry, width: 100 });
+  expect(narrow.boundaries).toEqual([0, 71, 202, 243]);
+  expect(calculateStatusBarLayout([], { ...geometry, width: 300 }).boundaries).toEqual([0, 100, 200, 300]);
 });

@@ -214,9 +214,9 @@ test("renames a moved session and restores its destination after reload", async 
   await openTabCustomMenu(side.getByRole("tab", { name: "New session", exact: true, selected: true }));
   await switchSession(page, "Session to rename");
   await openTabCustomMenu(side.getByRole("tab", { name: "Session to rename", exact: true }));
-  await page.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();
-  const bottom = page.locator('[data-workbench-panel-header="secondary"]');
-  const moved = bottom.getByRole("tab", { name: "Session to rename", exact: true });
+  await expect(page.getByRole("menuitem", { name: "Move to Secondary" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const moved = side.getByRole("tab", { name: "Session to rename", exact: true });
   await expect(moved).toBeVisible();
   const instance = await moved.locator("..").getAttribute("data-workbench-tab");
   expect(instance).toBeTruthy();
@@ -226,7 +226,7 @@ test("renames a moved session and restores its destination after reload", async 
   const title = "Renamed session";
   await dialog.getByRole("textbox").fill(title);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  const renamed = bottom.getByRole("tab", { name: title, exact: true });
+  const renamed = side.getByRole("tab", { name: title, exact: true });
   await expect(renamed).toBeVisible();
   // The tab updates optimistically while the rename is still being saved.
   await expect

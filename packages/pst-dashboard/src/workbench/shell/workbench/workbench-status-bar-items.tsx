@@ -25,7 +25,13 @@ const statusBarCollisions: CollisionDetection = (args) => {
   const { pointerCoordinates, droppableRects } = args;
   if (!pointerCoordinates) return [];
   const collisions = pointerWithin(args);
-  const collision = collisions.find((entry) => entry.data?.droppableContainer.data.current?.itemId) ?? collisions[0];
+  const area = collisions.find((entry) => !entry.data?.droppableContainer.data.current?.itemId);
+  const slot = area?.data?.droppableContainer.data.current?.slot;
+  const collision =
+    collisions.find((entry) => {
+      const data = entry.data?.droppableContainer.data.current;
+      return data?.itemId && data.slot === slot;
+    }) ?? area;
   const target = collision?.data?.droppableContainer.data.current as
     | { slot: WorkbenchStatusBarSlot; itemId?: string }
     | undefined;
@@ -44,6 +50,8 @@ const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop 
 const StatusBarDropSlot = (props: {
   slot: WorkbenchStatusBarSlot;
   dragging: boolean;
+  left: number;
+  width: number;
   destination?: WorkbenchStatusBarSlot;
 }) => {
   const { t: translate } = useWorkbenchTranslation();
@@ -62,8 +70,8 @@ const StatusBarDropSlot = (props: {
       position="absolute"
       top="0"
       bottom="0"
-      left={`${(statusBarSlots.indexOf(slot) * 100) / 3}%`}
-      width={`${100 / 3}%`}
+      left={`${props.left}px`}
+      width={`${props.width}px`}
       pointerEvents="none"
     />
   );
@@ -146,8 +154,15 @@ export const WorkbenchStatusBarItems = (props: {
         contentProps={{ h: "full" }}
       >
         <Box ref={layout.root} data-status-bar-items position="relative" w={`${layout.width}px`} h="full" gap="2xs">
-          {statusBarSlots.map((slot) => (
-            <StatusBarDropSlot key={slot} slot={slot} dragging={!!activeId} destination={drop?.slot} />
+          {statusBarSlots.map((slot, index) => (
+            <StatusBarDropSlot
+              left={layout.boundaries[index]!}
+              width={layout.boundaries[index + 1]! - layout.boundaries[index]!}
+              key={slot}
+              slot={slot}
+              dragging={!!activeId}
+              destination={drop?.slot}
+            />
           ))}
           {placements.map((placement) => (
             <UiScopeActivity

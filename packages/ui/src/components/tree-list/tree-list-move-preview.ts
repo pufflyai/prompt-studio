@@ -17,7 +17,8 @@ const previewSelection = (
   const destination = rows[to];
   if (destination?.kind !== "node") return;
   // Fixed rows can accept owner actions (such as unpinning) without taking a sibling position.
-  if (target.position !== "inside" && destination.node.canReorder === false) return;
+  if (target.position !== "inside" && (destination.node.reorderPreview ?? destination.node.canReorder) === false)
+    return;
   let slot = to;
   if (target.position !== "before") {
     slot++;

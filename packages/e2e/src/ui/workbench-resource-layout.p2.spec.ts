@@ -49,7 +49,7 @@ const openWorkspace = async (page: Page, shorthand: string) => {
   await row.click();
 };
 
-test("keeps the mode's secondary panel preference across resources and reload", async ({ page, request }) => {
+test("keeps the mode's side panel preference across resources and reload", async ({ page, request }) => {
   test.slow();
   const repoRoot = createGitRepo("pstdio-resource-layout-", "resource layout restore e2e");
   const project = await createProject(request, repoRoot);
@@ -70,10 +70,10 @@ test("keeps the mode's secondary panel preference across resources and reload", 
     await workspacesNavigation.click();
 
     await openWorkspace(page, attemptA.workspace.workspace_shorthand);
-    await page.getByRole("button", { name: "Show Bottom Panel" }).click();
-    const separator = page.getByRole("separator", { name: "Resize Secondary Panel" });
-    await separator.press("ArrowUp");
-    await separator.press("ArrowUp");
+    await page.getByRole("button", { name: "Show Side Panel" }).click();
+    const separator = page.getByRole("separator", { name: "Resize Side Panel" });
+    await separator.press("ArrowLeft");
+    await separator.press("ArrowLeft");
     const workspaceASize = await separator.getAttribute("aria-valuenow");
     expect(workspaceASize).not.toBeNull();
 
@@ -82,13 +82,13 @@ test("keeps the mode's secondary panel preference across resources and reload", 
     await openWorkspace(page, attemptB.workspace.workspace_shorthand);
     await expect(separator).toBeVisible();
     await expect(separator).toHaveAttribute("aria-valuenow", workspaceASize!);
-    await page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
+    await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
 
     await page.getByRole("button", { name: "Back to project", exact: true }).click();
     await workspacesNavigation.click();
     await openWorkspace(page, attemptA.workspace.workspace_shorthand);
-    await expect(page.getByRole("region", { name: "Secondary Panel" })).not.toBeVisible();
-    await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Side Panel" })).not.toBeVisible();
+    await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
     await expect(separator).toBeVisible();
     await expect(separator).toHaveAttribute("aria-valuenow", workspaceASize!);
 

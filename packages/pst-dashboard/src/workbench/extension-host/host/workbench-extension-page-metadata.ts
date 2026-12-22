@@ -7,6 +7,15 @@ import type { WorkbenchExtensionTabMetadata } from "./workbench-extension-tab-pr
 import { toWorkbenchPresentationSnapshot } from "./workbench-extension-tab-presentation";
 
 type MetadataPage = WorkbenchExtensionMetadata["pages"][number];
+type Region = "main" | "secondary" | "side";
+
+// Installed extensions can still target the former Project bottom panel.
+export const resolveExtensionPanel = (mode: MetadataPage["mode"], region: Region) =>
+  region === "secondary" && contributionRefId(mode) === "project" ? "side" : region;
+
+export const resolveExtensionPanels = (mode: MetadataPage["mode"], regions?: readonly Region[]) =>
+  regions && [...new Set(regions.map((region) => resolveExtensionPanel(mode, region)))];
+
 interface PagePresentationInput {
   extensionId: string;
   placementId: string;
@@ -58,7 +67,15 @@ export const toInternalWorkbenchPages = (
     main: pageMain(page.main, { extensionId: page.extensionId, placementId: `${page.id}.$main`, ...input }),
     panelView: page.panelView,
     slots: page.slots.map((slot) =>
-      pageSlot(slot, { extensionId: page.extensionId, placementId: `${page.id}.${slot.id}`, ...input }),
+      pageSlot(
+        {
+          ...slot,
+          region: resolveExtensionPanel(page.mode, slot.region),
+          addableIn: resolveExtensionPanels(page.mode, slot.addableIn),
+          movableTo: resolveExtensionPanels(page.mode, slot.movableTo),
+        },
+        { extensionId: page.extensionId, placementId: `${page.id}.${slot.id}`, ...input },
+      ),
     ),
     ...(page.icon ? { icon: page.icon } : {}),
     ...(page.parent ? { parentId: contributionRefId(page.parent) } : {}),

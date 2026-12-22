@@ -283,7 +283,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     );
   return (
     <Stack position="relative" h={layout.height} minH="0" gap="0" bg="bg" overflow="hidden">
-      {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
+      {read.error ? <RendererReadNotice initial={!read.value} error={read.error} retry={read.retry} /> : null}
       {actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>}
       <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
         {read.value || read.loading ? content : null}

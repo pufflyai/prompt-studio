@@ -5,7 +5,7 @@ import { isSessionChatAction } from "../helpers/session-chat-actions";
 import { verifyExtensionModeSessionRestore, verifyModePanelState } from "./packaged-mode-panel-state";
 import { navigatePackagedPage } from "./packaged-page-navigation";
 import { verifyPageSessionTab } from "./packaged-page-session-tab";
-import { verifyClosedSidePreference, verifyGlobalBottomState } from "./packaged-related-resource-preferences";
+import { verifyClosedSidePreference, verifyGlobalSideState } from "./packaged-related-resource-preferences";
 import { createPackagedSessionWorkspace } from "./packaged-session-workspace";
 import { verifySharedPageTab } from "./packaged-shared-page-tab";
 import { verifyRetainedTerminalDrop } from "./packaged-tab-drop-pinning";
@@ -88,8 +88,7 @@ export const verifyPackagedSessionMenus = async (
   authorization: Record<string, string>,
 ) => {
   const { workspace, session } = await createSessionFixture(baseUrl, projectId, authorization);
-  const hideBottom = page.getByRole("button", { name: "Hide Bottom Panel", exact: true });
-  if (await hideBottom.isVisible()) await hideBottom.click();
+  await expect(page.getByRole("button", { name: /Bottom Panel/ })).toHaveCount(0);
   const workspaceUrl = serializePageUrl({
     projectId,
     page: { id: "workspace", ref: workspacePages.workspace, path: "workspace" },
@@ -167,17 +166,16 @@ export const verifyPackagedSessionMenus = async (
   await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
   await expect(createdTab).toBeVisible();
   await reopenWorkspace();
-  const bottomHeader = page.locator('[data-workbench-panel-header="secondary"]');
-  await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);
-  await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+  const terminalHeader = page.locator('[data-workbench-panel-header="side"]');
+  await expect(createdTab).toBeVisible();
   const terminalConnection = page.waitForEvent(
     "websocket",
     (socket) => new URL(socket.url()).pathname === "/v1/terminal",
   );
-  await bottomHeader.getByRole("button", { name: "Add panel", exact: true }).click();
+  await terminalHeader.getByRole("button", { name: "Add panel", exact: true }).click();
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   const terminalSocket = await terminalConnection;
-  const terminalWidgetId = await bottomHeader
+  const terminalWidgetId = await terminalHeader
     .locator('[data-workbench-tab]:has([role="tab"][aria-selected="true"])')
     .getAttribute("data-workbench-tab");
   expect(terminalWidgetId).toBeTruthy();
@@ -186,8 +184,8 @@ export const verifyPackagedSessionMenus = async (
   await setTerminalNavigationState(page, terminalInput);
   await leaveWorkspace();
   await expect(terminalTab).toBeVisible();
-  await expect(bottomHeader.getByRole("tab")).toHaveCount(1);
-  await verifyGlobalBottomState(page, terminalTab, reopenWorkspace, leaveWorkspace);
+  await expect(createdTab).toBeVisible();
+  await verifyGlobalSideState(page, terminalTab, reopenWorkspace, leaveWorkspace);
   await verifyModePanelState(page, terminalTab);
   await verifyRetainedTerminalDrop(page, terminalTab, new URL(workspaceUrl, baseUrl).href);
   await terminalInput.pressSequentially('printf "__navigation_%s__\\n" "$PSTDIO_NAVIGATION_STATE"');
@@ -199,9 +197,9 @@ export const verifyPackagedSessionMenus = async (
   await page.getByRole("menuitem", { name: "Close tab", exact: true }).click();
   await terminalClosed;
   await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);
-  await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+  await expect(createdTab).toBeVisible();
   await reopenWorkspace();
-  await expect(page.getByRole("button", { name: "Hide Bottom Panel", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide Side Panel", exact: true })).toBeVisible();
   await page.goto(`${baseUrl}/projects/${projectId}/sessions`);
   const row = page.locator('[data-workbench-region="sidenav"]').getByRole("option", {
     name: "Packaged session actions",

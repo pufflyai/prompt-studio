@@ -278,7 +278,9 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           value={presentation.filter}
           onChange={presentation.setFilter}
         />
-        {error && !isSidenav ? <RendererReadNotice error={error} retry={retry} /> : null}
+        {error && !isSidenav ? (
+          <RendererReadNotice initial={!body.length && !header.length && !footer.length} error={error} retry={retry} />
+        ) : null}
         <TreeViewport
           scrollRef={scrollRef}
           levelTransition={levelTransition}

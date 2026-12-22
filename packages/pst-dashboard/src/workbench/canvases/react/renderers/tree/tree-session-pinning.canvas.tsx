@@ -26,7 +26,7 @@ const createFixture = (count: number) => {
           label: "Pinned",
           collapsible: false,
           nodes: pinned.length
-            ? pinned.map(row)
+            ? pinned.map((node) => ({ ...row(node), canReorder: false, reorderPreview: true }))
             : [
                 {
                   id: "pinned-sessions",

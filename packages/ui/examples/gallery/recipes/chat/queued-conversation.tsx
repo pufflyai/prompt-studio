@@ -202,7 +202,7 @@ type Story = CanvasFrame<typeof meta>;
 export const InlineEditor: Story = {
   id: "patterns-chat-queued-conversation--inline-editor",
   args: { initialMessages: workingConversation },
-  description: "Use Send now on a queued message to see the tool activity stay above the delivered message.",
+  description: "Select a queued message to edit it in the chat input. Update or cancel to restore the queue and draft.",
 };
 export const SwitchingTargets: Story = {
   id: "patterns-chat-queued-conversation--switching-targets",

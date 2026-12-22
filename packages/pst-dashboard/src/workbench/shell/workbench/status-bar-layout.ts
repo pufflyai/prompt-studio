@@ -54,7 +54,21 @@ export const calculateStatusBarLayout = (items: readonly StatusBarPlacement[], g
       left += (geometry.widths[item.id] ?? 0) + geometry.gap;
     }
   }
-  return { offsets, width };
+  // Keep the original widget hit areas inside their alignment while neighbors slide in the preview.
+  const center = groups[1]!;
+  const centerLeft = center.group.length ? offsets[center.group[0]!.id]! : undefined;
+  const leftEnd = groups[0]!.width;
+  const rightStart = width - groups[2]!.width;
+  const first = Math.max(leftEnd, Math.min(width / 3, centerLeft ?? rightStart));
+  const last = Math.min(
+    rightStart,
+    Math.max((width * 2) / 3, centerLeft === undefined ? leftEnd : centerLeft + center.width),
+  );
+  // Leave empty destinations reachable even when the other groups fill the whole bar.
+  const minimum = Math.min(24, width / 3);
+  const start = Math.max(minimum, Math.min(first, width - minimum * 2));
+  const end = Math.max(start + minimum, Math.min(last, width - minimum));
+  return { offsets, width, boundaries: [0, start, end, width] as const };
 };
 
 /** Keep widget nodes in place while rendering a preview of the destination. */

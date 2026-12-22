@@ -8,6 +8,7 @@ import {
   type DashboardProjectSelectionPersistence,
 } from "@/shared/app/project-selection-persistence";
 import { migrateLegacyTerminalLayout } from "@/shared/terminal/legacy-terminal-layout";
+import { migrateProjectPanelLayout } from "@/shared/workbench/project-panel-layout";
 import { createWorkbench, type SettingsRegistry, type WorkbenchPageLocationBrowser } from "@/workbench/public/index";
 import { WORKBENCH_TERMINAL_PANEL_SIZE } from "@/workbench/public/react";
 import { createLocalStorageWorkbenchPersistence, type WorkbenchStorageLike } from "@/workbench/public/storage";
@@ -114,7 +115,7 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
 
   const savedLayouts = persistence.layoutPersistence.listLayouts?.() ?? [];
   for (const { scope, layout } of savedLayouts) {
-    const migrated = migrateLegacyTerminalLayout(layout);
+    const migrated = migrateProjectPanelLayout(migrateLegacyTerminalLayout(layout), scope);
     if (migrated !== layout) persistence.layoutPersistence.setLayout(migrated, scope);
   }
 
