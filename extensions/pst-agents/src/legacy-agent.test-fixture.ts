@@ -1,6 +1,6 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { Agent } from "./profiles";
-import { agentKey, identityKey, memoryKey, saveRecords, stageMarkdown } from "./storage";
+import { agentKey, identityKey, memoryKey, newItem, saveRecords, stageMarkdown } from "./storage";
 
 // Reproduce profiles saved before project-singleton creation; never use the public create path.
 export async function seedLegacyAgent(
@@ -25,14 +25,14 @@ export async function seedLegacyAgent(
     stageMarkdown(ctx.storage, ""),
   ]);
   await saveRecords(ctx.storage, [
-    { recordId: ctx.storage.records.id(agentKey(agent.id)), replace: agent },
+    { target: newItem(ctx.storage.records, agentKey(agent.id)), replace: agent },
     {
-      recordId: ctx.storage.records.id(identityKey(identityRevision)),
+      target: newItem(ctx.storage.records, identityKey(identityRevision)),
       replace: { agentId: agent.id, createdAt: agent.createdAt, provenance: "user-authored" },
       asset: identity,
     },
     {
-      recordId: ctx.storage.records.id(memoryKey(memoryRevision)),
+      target: newItem(ctx.storage.records, memoryKey(memoryRevision)),
       replace: { agentId: agent.id, revision: memoryRevision, createdAt: agent.createdAt, used: 0, entries: [] },
       asset: memory,
     },

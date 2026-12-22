@@ -1,24 +1,19 @@
 import { expect, test } from "bun:test";
+import { projectRecordId } from "@pstdio/sdk/data";
 import { type EventRef, type ExtensionSession, viewDataEvents } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { browse, browsePage } from "./browse";
-import { nativeSubmissionIndex, readNativeSubmissions, saveNativeSubmission } from "./native-submission";
-import {
-  pinSession,
-  readPinnedSessions,
-  readSessionPins,
-  sessionPinsChanged,
-  sessionPinsIndex,
-  setSessionPinned,
-} from "./session-pins";
+import { readNativeSubmissions, saveNativeSubmission } from "./native-submission";
+import { pinSession, readPinnedSessions, readSessionPins, sessionPinsChanged, setSessionPinned } from "./session-pins";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 test("dropping onto Pinned persists the first pin and dropping onto a pinned row saves another", async () => {
   const sessions = ["first", "second"].map(
     (id) => ({ id, title: id, updatedAt: "2026-11-10T10:00:00Z", status: "completed" }) as ExtensionSession,
   );
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: {
@@ -76,7 +71,7 @@ test("a pinned older session appears above recent results and can be unpinned", 
   const old = { id: "old", title: "Old", updatedAt: "2026-10-01T10:00:00Z", status: "completed" } as ExtensionSession;
   const recent = { ...old, id: "recent", title: "Recent", updatedAt: "2026-11-10T10:00:00Z" };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: { get: async () => old as never, query: async () => ({ items: [recent] as never, nextCursor: null }) },
@@ -103,7 +98,7 @@ test("pinned sessions paginate and respect workspace search", async () => {
       }) as ExtensionSession,
   );
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: {
@@ -137,7 +132,7 @@ test("pinned sessions paginate and respect workspace search", async () => {
 test("pinning a session preserves its native conversation inputs", async () => {
   const session = { id: "s", title: "Session", status: "completed" } as ExtensionSession;
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [sessionPinsIndex, nativeSubmissionIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: { sessions: { get: async () => session as never } },
   });
@@ -157,7 +152,7 @@ test("pinning a session preserves its native conversation inputs", async () => {
 });
 
 test("pinning a resource updates its project-wide navigation state", async () => {
-  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const storage = sessionStorage();
   const session = {
     id: "scoped",
     title: "Scoped",
@@ -167,9 +162,9 @@ test("pinning a resource updates its project-wide navigation state", async () =>
   const overrides = { sessions: { get: async () => session as never } };
   const browseContext = makeCommandContext({ storage, params: {}, overrides });
   const resourceContext = makeCommandContext({
-    storage: storage.scope({ type: "resource", resource: { type: "session", id: session.id } }),
+    storage,
+    overrides: { ...overrides, resource: { type: "session", id: session.id } },
     params: {},
-    overrides,
   });
   await pinSession.run(resourceContext, { sessionId: session.id, pinned: true });
   expect((await readSessionPins(browseContext, [session])).get(session.id)).toBe(true);
@@ -179,7 +174,7 @@ test("pin changes do not announce conversation changes", async () => {
   const session = { id: "s", title: "Session", updatedAt: "2026-11-10T10:00:00Z" } as ExtensionSession;
   const events: (string | EventRef)[] = [];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: { get: async () => session as never },
@@ -195,13 +190,13 @@ test("pin changes do not announce conversation changes", async () => {
   await pinSession.run(ctx, { sessionId: session.id, pinned: false });
   expect(events).toHaveLength(2);
   expect(events).not.toContainEqual(viewDataEvents.sessionsChanged);
-  expect(
-    events.every((event) => typeof event !== "string" && event.extensionId === "pstdio.pstdio-session-browser"),
-  ).toBe(true);
+  expect(events.every((event) => typeof event !== "string" && event.extensionId === "pstdio.session-browser")).toBe(
+    true,
+  );
 });
 
 test("reordering never restores a neighbour another client unpinned after the index query", async () => {
-  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const storage = sessionStorage();
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -209,14 +204,15 @@ test("reordering never restores a neighbour another client unpinned after the in
   });
   await setSessionPinned(ctx, { sessionId: "b", pinned: true });
   await setSessionPinned(ctx, { sessionId: "a", pinned: true });
-  const project = storage.scope({ type: "project" });
+  const project = storage;
   const query = project.records.query;
   project.records.query = async (input) => {
+    project.records.query = query;
     const page = await query(input);
     await setSessionPinned(ctx, { sessionId: "b", pinned: false });
     return page;
   };
-  const racing = { ...ctx, storage: { ...storage, scope: () => project } };
+  const racing = { ...ctx, storage: project };
   await setSessionPinned(racing, { sessionId: "a", pinned: true, placement: { after: "b" } });
   expect(await readSessionPins(ctx, [{ id: "a" }, { id: "b" }])).toEqual(
     new Map([
@@ -226,25 +222,26 @@ test("reordering never restores a neighbour another client unpinned after the in
   );
 });
 
-test("a failed second batch still announces the pins saved by the first", async () => {
-  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
-  const project = storage.scope({ type: "project" });
+test("a reorder of more than 100 pins either saves and announces the whole order or none of it", async () => {
+  const storage = sessionStorage();
+  const project = storage;
   await project.records.commit({
-    operationId: project.ids.create(),
+    operationId: project.records.ids.create(),
     edits: Array.from({ length: 100 }, (_, order) => ({
-      recordId: project.records.id(`pin:${order}`),
+      kind: "pin",
+      id: projectRecordId("proj-1", `pin:${order}`),
       replace: { pinnedSessionId: String(order), pinned: true, order },
     })),
   });
   const commit = project.records.commit;
-  let batches = 0;
+  let edits = 0;
   project.records.commit = async (group) => {
-    if (++batches === 2) throw new Error("Order changed");
-    return commit(group);
+    edits = group.edits.length;
+    throw new Error("Order changed");
   };
   const events: (string | EventRef)[] = [];
   const ctx = makeCommandContext({
-    storage: { ...storage, scope: () => project },
+    storage: project,
     params: {},
     overrides: {
       sessions: { get: async (id) => ({ id }) as never },
@@ -256,15 +253,18 @@ test("a failed second batch still announces the pins saved by the first", async 
       },
     },
   });
-  await expect(setSessionPinned(ctx, { sessionId: "new", pinned: true })).rejects.toThrow(
-    "Only part of the pinned session order was saved",
-  );
+  await expect(setSessionPinned(ctx, { sessionId: "new", pinned: true })).rejects.toThrow("Order changed");
+  expect(edits).toBe(101);
+  expect((await readSessionPins(ctx, [{ id: "new" }])).get("new")).toBe(false);
+  expect(events).toEqual([]);
+  project.records.commit = commit;
+  await setSessionPinned(ctx, { sessionId: "new", pinned: true });
   expect((await readSessionPins(ctx, [{ id: "new" }])).get("new")).toBe(true);
   expect(events).toEqual([sessionPinsChanged]);
 });
 
 test("pinning preserves an intervening reorder even if the index returned the old order", async () => {
-  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const storage = sessionStorage();
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -272,25 +272,27 @@ test("pinning preserves an intervening reorder even if the index returned the ol
   });
   await setSessionPinned(ctx, { sessionId: "b", pinned: true });
   await setSessionPinned(ctx, { sessionId: "a", pinned: true });
-  const project = storage.scope({ type: "project" });
+  const project = storage;
   const query = project.records.query;
   project.records.query = async (input) => {
+    project.records.query = query;
     const page = await query(input);
     await setSessionPinned(ctx, { sessionId: "a", pinned: true, placement: { after: "b" } });
     return page;
   };
-  const racing = { ...ctx, storage: { ...storage, scope: () => project } };
+  const racing = { ...ctx, storage: project };
   await setSessionPinned(racing, { sessionId: "c", pinned: true });
   expect((await readPinnedSessions(ctx)).items.map((session) => session.id)).toEqual(["c", "b", "a"]);
 });
 
-test("shuffled pin reads display and renumber ties by ID with legacy pins last", async () => {
-  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
-  const project = storage.scope({ type: "project" });
+test("pin reads display and renumber ties by ID with legacy pins last", async () => {
+  const storage = sessionStorage();
+  const project = storage;
   await project.records.commit({
-    operationId: project.ids.create(),
+    operationId: project.records.ids.create(),
     edits: Object.entries({ a: undefined, b: undefined, c: 1, d: 1, e: 0 }).map(([id, order]) => ({
-      recordId: project.records.id(`pin:${id}`),
+      kind: "pin",
+      id: projectRecordId("proj-1", `pin:${id}`),
       replace: {
         pinnedSessionId: id,
         pinned: true,
@@ -298,10 +300,9 @@ test("shuffled pin reads display and renumber ties by ID with legacy pins last",
       },
     })),
   });
-  const read = project.records.readMany;
-  project.records.readMany = async (ids) => (await read(ids)).reverse();
+
   const ctx = makeCommandContext({
-    storage: { ...storage, scope: () => project },
+    storage: project,
     params: {},
     overrides: { sessions: { get: async (id) => ({ id }) as never } },
   });
@@ -309,4 +310,33 @@ test("shuffled pin reads display and renumber ties by ID with legacy pins last",
   expect(await ids()).toEqual(["e", "c", "d", "a", "b"]);
   await setSessionPinned(ctx, { sessionId: "a", pinned: true, placement: { before: "c" } });
   expect(await ids()).toEqual(["e", "a", "c", "d", "b"]);
+});
+
+test("numbered pins precede older unordered pins across page boundaries", async () => {
+  const storage = sessionStorage();
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: { sessions: { get: async (id) => ({ id }) as never } },
+  });
+  const sessions = Array.from({ length: 106 }, (_, index) => ({ id: String(index).padStart(3, "0") }));
+  await storage.records.commit({
+    operationId: "import",
+    edits: sessions.map(({ id }, index) => ({
+      id: projectRecordId(ctx.projectId, `pin:${id}`),
+      kind: "pin",
+      replace: { pinnedSessionId: id, pinned: true, ...(index < 53 ? {} : { order: 105 - index }) },
+    })),
+  });
+  const pages = [];
+  let cursor: string | undefined;
+  do {
+    const page = await readPinnedSessions(ctx, undefined, undefined, cursor);
+    pages.push(page.items.map(({ id }) => id));
+    cursor = page.nextCursor;
+  } while (cursor);
+  expect(pages.map((page) => page.length)).toEqual([50, 50, 6]);
+  const ids = sessions.map(({ id }) => id);
+  expect(pages.flat()).toEqual([...ids.slice(53).reverse(), ...ids.slice(0, 53)]);
+  expect([...(await readSessionPins(ctx, sessions)).values()]).toEqual(ids.map(() => true));
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag, tagsCollection } from "../data/collections";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 import type { StoredTag, StoredTicketTags, Ticket } from "../data/types";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -42,7 +42,7 @@ const ticket = (shorthand: string, tags: StoredTicketTags, overrides: Partial<Ti
 });
 
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTag(storage, track);
   await putTag(storage, area);
   await putTicket(storage, ticket("T-1", { track: ["product", "platform"], area: ["ui"] }));

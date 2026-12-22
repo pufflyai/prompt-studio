@@ -4,7 +4,7 @@ import { deleteResource, renameResource, resolvePath, resolveResource, resolveRe
 import { serviceFor } from "./artifact-context";
 import { exportArtifact } from "./artifact-export";
 import { removeArtifact, renameArtifact } from "./artifact-mutations";
-import { HTML_LIMIT_BYTES } from "./artifacts";
+
 import { openCreation, startCreation } from "./create-artifact";
 import { emitArtifactChanged } from "./events";
 
@@ -25,7 +25,7 @@ const publishFile = async (
   if (path.split(/[\\/]/).includes("..") || isAbsolute(path))
     throw new Error("The HTML file must be inside the workspace.");
   const bytes = await files.readBytes(path);
-  if (bytes.byteLength > HTML_LIMIT_BYTES) throw new Error("The HTML page exceeds the 16 MiB limit.");
+
   const result = await serviceFor(ctx).publish({
     ...input,
     file_path: path,

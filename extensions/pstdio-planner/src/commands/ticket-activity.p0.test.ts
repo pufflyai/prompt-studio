@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryActivity, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryActivity } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { seedDefaultTags } from "../data/seed";
 import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -8,7 +9,7 @@ import { deleteTagOptionCommand, setTicketTagsCommand } from "./ticket-tags";
 import { updateTicketCommand } from "./update-ticket";
 
 test("inline status and tag edits publish the saved changes once", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const activity = createMemoryActivity();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
   const ticket = await createTicketCommand.run(ctx, { title: "Inline history", statusId: "ready" });
@@ -37,7 +38,7 @@ test("inline status and tag edits publish the saved changes once", async () => {
 });
 
 test("board tag edits and option removal record readable history", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const activity = createMemoryActivity();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
   const ticket = await createTicketCommand.run(ctx, { title: "History" });
@@ -62,14 +63,24 @@ test("board tag edits and option removal record readable history", async () => {
 });
 
 test("a verified session ticket change records the transition on that exact request", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const activity = createMemoryActivity();
-  const recorded: Parameters<typeof activity.record>[0][] = [];
-  activity.record = async (item) => {
-    recorded.push(item);
-    return { id: "session-event" };
-  };
-  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
+  const recorded: { kind: string; summary: string }[] = [];
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      activity,
+      sessions: {
+        actions: {
+          record: async (item) => {
+            recorded.push(item);
+          },
+          recent: async () => [],
+        },
+      },
+    },
+  });
   const ticket = await createTicketCommand.run(ctx, { title: "Supervisor trial", statusId: "ready" });
   Object.assign(ctx.invocation, {
     authority: {
@@ -80,11 +91,32 @@ test("a verified session ticket change records the transition on that exact requ
     },
   });
   await updateTicketCommand.run(ctx, { id: ticket.id, statusId: "done" });
-  expect(recorded).toMatchObject([
-    {
-      message: expect.stringMatching(/^Moved \S+ from .+ to .+$/),
-      target: { type: "session", id: "session-1", projectId: ctx.projectId },
-      metadata: { kind: "planner.ticket-change", requestId: "session-1:2" },
+  expect(recorded).toEqual([{ kind: "ticket-change", summary: expect.stringMatching(/^Moved \S+ from .+ to .+$/) }]);
+  const resource = { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticket.id };
+  const page = await activity.query({ resource });
+  expect(page.items).toHaveLength(1);
+  expect(JSON.stringify(page.items)).not.toContain("session-1");
+});
+
+test("ordinary edits never call the private session writer", async () => {
+  const storage = plannerStorage();
+  const recorded: string[] = [];
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      activity: createMemoryActivity(),
+      sessions: {
+        actions: {
+          record: async (item) => {
+            recorded.push(item.summary);
+          },
+          recent: async () => [],
+        },
+      },
     },
-  ]);
+  });
+  const ticket = await createTicketCommand.run(ctx, { title: "Ordinary", statusId: "ready" });
+  await updateTicketCommand.run(ctx, { id: ticket.id, statusId: "done" });
+  expect(recorded).toEqual([]);
 });

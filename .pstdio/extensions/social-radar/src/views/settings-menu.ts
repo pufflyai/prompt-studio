@@ -1,9 +1,10 @@
 import { defineView, type NavigationTarget, type ResourceRef, type TreeNode } from "@pstdio/sdk/extensions";
 import { needsLogin, pausedChannelIds } from "../channel-state";
 import { commands } from "../commands";
+import { radarItems } from "../radar-records";
 import { type Channel, readSettings } from "../settings";
 import { builtInChannels } from "../sites";
-import { channelResource, newest, pageRef, radarChanged, runsOf, settingsSection } from "../store";
+import { channelResource, newest, pageRef, radarChanged, settingsSection } from "../store";
 
 export const sections = [
   { id: "research", label: "Research", icon: "Telescope" },
@@ -57,7 +58,7 @@ export const settingsMenu = defineView({
     async body(ctx, { renderer }) {
       const { channels } = await readSettings(ctx.settings);
       const paused = await pausedChannelIds(ctx);
-      const runs = newest(await runsOf(ctx).list(), (run) => run.startedAt);
+      const runs = newest(await radarItems(ctx, "runs"), (run) => run.startedAt);
       const current = renderer.resource;
       const open = current ?? sectionRef();
       const sectionNodes: TreeNode[] = sections.map((section) =>

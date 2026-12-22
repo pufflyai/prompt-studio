@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { routineFixture } from "./routine.test-fixture";
 import { wakeAgent } from "./runs";
-import { runKey, saveRecords } from "./storage";
+import { address, runKey, saveRecords } from "./storage";
 
 for (const expired of [true, false]) {
   test(`deletion before refresh lets another task start after receipt expiry = ${expired}`, async () => {
@@ -24,8 +24,8 @@ test("an erased task key cannot replace the active run", async () => {
   const task = { agentId: f.agent.id, key: "first", prompt: "Review" };
   const run = await wakeAgent(f.ctx, task);
   const { records } = f.ctx.storage;
-  const saved = await records.read(records.id(runKey(run.id)));
-  await saveRecords(f.ctx.storage, [{ recordId: saved.recordId, expectedRevision: saved.revision, deleted: true }]);
+  const saved = await records.get(address(records, runKey(run.id)));
+  await saveRecords(f.ctx.storage, [{ target: saved!, remove: true }]);
   await expect(wakeAgent(f.ctx, task)).rejects.toThrow("key was erased");
   expect(f.inputs).toHaveLength(1);
 });

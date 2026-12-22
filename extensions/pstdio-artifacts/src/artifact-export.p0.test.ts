@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
 import { decodeHTML } from "entities";
 import { artifactExportFilename, buildArtifactExport } from "./artifact-export";
+import { artifactStorage } from "./artifact-storage.fixture";
 import { commands } from "./commands";
 
 const innerDocument = async (html: string) => {
@@ -63,7 +64,7 @@ test("the export command reads the selected saved revision and writes within the
   const files = createMemoryRepoFiles();
   const snapshots = createMemoryRepoFiles();
   const [ctx] = makeCommandArgs({
-    storage: createMemoryStorage(),
+    storage: artifactStorage(),
     params: {},
     overrides: { projectFiles: files, artifacts: { mount: () => snapshots } },
   });

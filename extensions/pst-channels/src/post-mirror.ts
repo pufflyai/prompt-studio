@@ -1,4 +1,5 @@
 import { type CommandContext, eventRef } from "@pstdio/sdk/extensions";
+import { channelPage } from "./channel-model";
 import type { Delivery } from "./delivery";
 import { readDelivery, readDeliveryText, save, stageDeliveryPayload } from "./store";
 
@@ -47,16 +48,10 @@ export async function mirrorDelivery(ctx: CommandContext, delivery: Delivery) {
 }
 
 export async function recoverMirrors(ctx: CommandContext, cursor?: string) {
-  const page = await ctx.storage.records.query({
-    index: "deliveries",
-    where: { field: "mirrorPending", op: "eq", value: true },
-    fields: ["id"],
-    limit: 20,
-    cursor,
-  });
-  for (const row of page.records) {
+  const page = await channelPage(ctx.storage, "mirrors", {}, 20, cursor);
+  for (const row of page.rows) {
     const { value } = await readDelivery(ctx.storage, String(row.fields.id));
     if (value) await mirrorDelivery(ctx, value).catch(() => undefined);
   }
-  return page.cursor ?? undefined;
+  return page.after ?? undefined;
 }

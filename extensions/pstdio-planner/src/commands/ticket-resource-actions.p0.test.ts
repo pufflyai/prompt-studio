@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { workspaceArgs } from "./archive-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { createTicketFileCommand, listTicketFilesTreeCommand } from "./ticket-files";
 
 test("ticket tree rows identify their action resource independently of file navigation", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
   const child = await createTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Child", parentId: ticket.id } }),

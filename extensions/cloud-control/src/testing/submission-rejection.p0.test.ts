@@ -7,6 +7,7 @@ import { cleanupRunEnvironment, type EnvironmentCleanupInput } from "./environme
 import { activeRun } from "./environments";
 import { localProcess } from "./process-fixture";
 import { createRunStorage } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import { checkRun, listRuns, type RunDeps, type RunSummary, startRun } from "./runs";
 
 test.each([
@@ -23,13 +24,14 @@ test.each([
     let failures = 0;
     let attemptedSummary: RunSummary | undefined;
     const controller = new AbortController();
-    const commit = store.records.commitIfCurrent;
-    store.records.commitIfCurrent = async (group) => {
-      if (saveFault !== "none" && !failures && group.edits.some((edit) => edit.set?.["/summary"])) {
+    const commit = store.records.commit;
+    store.records.commit = async (group) => {
+      const summary = group.edits.flatMap((edit) =>
+        edit.kind === "runs" && "replace" in edit && edit.replace.summary ? [edit.replace.summary] : [],
+      )[0];
+      if (saveFault !== "none" && !failures && summary) {
         failures++;
-        attemptedSummary = group.edits.find((edit) => edit.set?.["/summary"])?.set?.[
-          "/summary"
-        ] as unknown as RunSummary;
+        attemptedSummary = summary as unknown as RunSummary;
         if (saveFault === "aborted") controller.abort(new Error("Stopped local rejection preparation"));
         expect(await activeRun(store, "kept")).toBeString();
         expect(intents).toHaveLength(0);
@@ -70,7 +72,7 @@ test.each([
       storage: { upload: async () => {}, signedUrl: async () => "http://localhost/source", download: async () => null },
       saveLog: async () => "run.log",
       cleanupEnvironment: async (input) => {
-        const saved = await store.get<{ summary?: { status: string; error?: string } }>(`run:${input.runId}`);
+        const saved = (await runSlot(store, `${input.runId}`)).run;
         expect(saved?.summary).toMatchObject({ status: "error", error: expect.stringContaining("HTTP 409") });
         expect(await activeRun(store, "kept")).toBe(input.runId);
         intents.push(input);

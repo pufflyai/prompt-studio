@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { type CollectionBadgeItem, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "../commands/command-context.fixture";
 import { mergeTicketLinkSections } from "../commands/ticket-link-sections";
+import { plannerStorage } from "./planner-storage.fixture";
 import { loadTicketLinkedResources, readTicketLinkedResourcePage } from "./ticket-linked-resources";
 
 const ticket = (id: string): ResourceRef => ({
@@ -26,7 +27,7 @@ const artifact: ResourceRef = {
 };
 
 test("unlinked ticket pages establish empty badges with bounded batch queries", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: plannerStorage(), params: {} });
   const queryRelated = ctx.resources.queryRelated.bind(ctx.resources);
   const reads: { size: number; limit?: number }[] = [];
   ctx.resources.queryRelated = (query) => {
@@ -48,9 +49,9 @@ test("unlinked ticket pages establish empty badges with bounded batch queries", 
 
 test("one resource list deduplicates incoming and outgoing links while keeping owner identities distinct", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: plannerStorage(),
     params: {},
-    overrides: { extensionId: "pstdio.planner" },
+    overrides: { extensionId: "pstdio.planner", resources: { resolveOpenings: async () => [] } },
   });
   await ctx.resources.addAnchors(ticket("one"), [workspace, artifact]);
   await ctx.resources.addAnchors(workspace, [ticket("one"), ticket("two")]);
@@ -93,9 +94,9 @@ test("one resource list deduplicates incoming and outgoing links while keeping o
 
 test("unavailable resources retain saved labels without an activation fallback; empty tickets have no badges", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: plannerStorage(),
     params: {},
-    overrides: { extensionId: "pstdio.planner" },
+    overrides: { extensionId: "pstdio.planner", resources: { resolveOpenings: async () => [] } },
   });
   await ctx.resources.addAnchors(ticket("one"), [artifact]);
   const lookup = await loadTicketLinkedResources(ctx.resources, [ticket("one"), ticket("empty")]);
@@ -112,9 +113,9 @@ test("unavailable resources retain saved labels without an activation fallback; 
 
 test("resources without a saved or resolved label are hidden instead of showing their id", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: plannerStorage(),
     params: {},
-    overrides: { extensionId: "pstdio.planner" },
+    overrides: { extensionId: "pstdio.planner", resources: { resolveOpenings: async () => [] } },
   });
   const unlabeled: ResourceRef = {
     type: "artifact",
@@ -129,9 +130,9 @@ test("resources without a saved or resolved label are hidden instead of showing 
 
 test("overflowing relationships use a bounded preview with a continuation in Side", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: plannerStorage(),
     params: {},
-    overrides: { extensionId: "pstdio.planner" },
+    overrides: { extensionId: "pstdio.planner", resources: { resolveOpenings: async () => [] } },
   });
   const refs = Array.from({ length: 105 }, (_, index) => ({ ...artifact, id: String(index) }));
   await ctx.resources.addAnchors(ticket("one"), refs);
@@ -153,9 +154,9 @@ test("overflowing relationships use a bounded preview with a continuation in Sid
 
 test("unavailable labeled notes remain visible but disabled in the sidepanel", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: plannerStorage(),
     params: {},
-    overrides: { extensionId: "pstdio.planner" },
+    overrides: { extensionId: "pstdio.planner", resources: { resolveOpenings: async () => [] } },
   });
   const note = { ...artifact, type: "note", extensionId: "pstdio.notes", label: "Saved note" };
   await ctx.resources.addAnchors(ticket("one"), [note]);

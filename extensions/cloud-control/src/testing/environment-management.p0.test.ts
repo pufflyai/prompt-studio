@@ -3,7 +3,7 @@ import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { listEnvironmentsCommand, stopEnvironmentCommand } from "./commands";
 import type { Environment } from "./environments";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage } from "./run-storage-fixture";
 
 const environment = (id: string, purpose: string, project = "owned", state = "ready"): Environment => ({
   id,
@@ -49,7 +49,7 @@ test("project preview environments remain listable and stoppable from the CLI", 
     };
   };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: createRunStorage(),
     projectId: "owned",
     params: {},
     overrides: {

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { activeRun, claimEnvironment } from "./environments";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import { checkRun, type RunRecord } from "./runs";
 
 async function finishedRun(stopAfterRun: boolean) {
@@ -17,7 +18,7 @@ async function finishedRun(stopAfterRun: boolean) {
     stopAfterRun,
   } satisfies RunRecord;
   const deps = {
-    store: createMemoryStorage(),
+    store: createRunStorage(),
     async api({ method, path }) {
       apiCalls.push(`${method} ${path}`);
       if (method === "POST") return { state: "terminating" } as never;
@@ -45,7 +46,7 @@ test("completed runs stop the environment by default even when the suite fails",
   const result = await checkRun(deps, record);
   expect(result?.status).toBe("failed");
   expect(apiCalls).toContain("POST /v1/workspaces/env/cancel");
-  expect(await deps.store.get(`run:${record.runId}`)).toMatchObject({ summary: { status: "failed" } });
+  expect((await runSlot(deps.store, `${record.runId}`)).run).toMatchObject({ summary: { status: "failed" } });
 });
 
 test("an explicit request to keep the environment preserves it", async () => {
@@ -69,7 +70,7 @@ test.each(["synchronous", "asynchronous"])("collection survives notification fai
     record,
   );
   expect(result?.status).toBe("failed");
-  expect(await deps.store.get(`run:${record.runId}`)).toMatchObject({ summary: result });
+  expect((await runSlot(deps.store, `${record.runId}`)).run).toMatchObject({ summary: result });
   expect(await activeRun(deps.store, record.environmentId)).toBeNull();
   expect(apiCalls).toContain("POST /v1/workspaces/env/cancel");
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { updateTicketFile } from "../data/file-operations";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { observeStorageReads } from "../data/storage-reads.fixture";
 import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { readTicketFileContent } from "../data/ticket-file-content";
@@ -10,7 +10,7 @@ import { getTicketContentCommand } from "./get-ticket-content";
 import { saveTicketContentCommand } from "./save-ticket-content";
 import { createTicketFileCommand } from "./ticket-files";
 
-const seedContent = async (storage: ReturnType<typeof createMemoryStorage>, ticketId: string, content: string) => {
+const seedContent = async (storage: ReturnType<typeof plannerStorage>, ticketId: string, content: string) => {
   const collection = ticketsCollection(storage);
   const ticket = await collection.get(ticketId);
   if (!ticket) throw new Error("ticket missing");
@@ -19,7 +19,7 @@ const seedContent = async (storage: ReturnType<typeof createMemoryStorage>, tick
 
 describe("ticket body file-renderer commands", () => {
   test("opening a ticket by ID reads only the selected ticket", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     await seedContent(storage, ticket.id, "Selected ticket content");
     const observed = observeStorageReads(storage);
@@ -37,7 +37,7 @@ describe("ticket body file-renderer commands", () => {
   });
 
   test("a missing or foreign document never falls back to the ticket body", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const other = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Other" } }));
     const file = await createTicketFileCommand.run(
@@ -57,7 +57,7 @@ describe("ticket body file-renderer commands", () => {
   });
 
   test("get-ticket-content resolves the body from params.id", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     await seedContent(storage, ticket.id, "# Title\nbody");
 
@@ -71,7 +71,7 @@ describe("ticket body file-renderer commands", () => {
   });
 
   test("get-ticket-content falls back to the bound ticket resource", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     await seedContent(storage, ticket.id, "from resource");
 
@@ -87,7 +87,7 @@ describe("ticket body file-renderer commands", () => {
   });
 
   test("get-ticket-content resolves the document selected on the bound ticket resource", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const file = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -116,7 +116,7 @@ describe("ticket body file-renderer commands", () => {
   });
 
   test("save-ticket-content persists the body and re-derives the title", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
 
     const result = await saveTicketContentCommand.run(
@@ -131,7 +131,7 @@ describe("ticket body file-renderer commands", () => {
   });
 
   test("save-ticket-content updates the document selected on the bound ticket resource", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const file = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -147,12 +147,12 @@ describe("ticket body file-renderer commands", () => {
 
     const stored = await ticketsCollection(storage).get(ticket.id);
     const saved = stored?.files?.find((candidate) => candidate.id === file.id);
-    expect(await readTicketFileContent(storage, ticket.id, saved!)).toBe("updated file");
+    expect(await readTicketFileContent(storage, saved!)).toBe("updated file");
     expect(stored?.title).toBe("Ticket");
   });
 
   test("save-ticket-content ignores a save for a document that was deleted", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     await seedContent(storage, ticket.id, "# Ticket\nbody");
 
@@ -170,7 +170,7 @@ describe("ticket body file-renderer commands", () => {
 });
 
 test("deleting a ticket while its editor save is pending cannot recreate it", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
   const save = saveTicketContentCommand.run(
     ...makeCommandArgs({ storage, params: { id: ticket.id, content: "Stale draft" } }),

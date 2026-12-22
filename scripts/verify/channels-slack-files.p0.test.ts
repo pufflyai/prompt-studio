@@ -1,21 +1,21 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { readSlackMessage, type SlackMessage } from "channel-slack/src/slack-ingress";
+import { channelsStorage } from "channels/src/channels-storage.fixture";
 import { conversationProblem } from "channels/src/conversation-problems";
 import type { DeliveryTransport, SlackFileResult } from "channels/src/delivery";
 import {
   acceptInbound,
   type Binding,
   inboundId,
-  inboxIndexes,
   readInbound,
   writeBinding,
   writeInbound,
 } from "channels/src/inbound-store";
 import { drainInbound } from "channels/src/inbound-worker";
 import { slackFilesPrompt } from "channels/src/slack-files";
-import { type Connection, channelIndexes } from "channels/src/store";
+import type { Connection } from "channels/src/store";
 import { maxRequestPromptLength } from "channels/src/thread-reply";
 
 const MB = 1024 * 1024;
@@ -67,7 +67,7 @@ const root: SlackMessage = {
 type SlackFile = { name: string; mimeType?: string | null; size: number } | "unavailable";
 
 const setup = async (slackFiles: Record<string, SlackFile>, projectId = "project-a") => {
-  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const submitted: SessionSubmissionInput[] = [];
   const receipts = new Map<string, SessionSubmissionReceipt>();
@@ -462,13 +462,19 @@ test("every file shared past the attachment limit is named while the request has
   expect((await readInbound(f.storage, inboundId(root))).value?.diagnostic).toBe("files_unavailable");
 });
 
+const refuse: ReturnType<typeof channelsStorage>["records"]["commit"] = async ({ operationId }) => ({
+  state: "refused",
+  operationId,
+  conflicts: [],
+});
+
 // Fails the outcome write that follows the upload, once. A lost response commits first.
 const failOutcomeWrite = (f: Awaited<ReturnType<typeof setup>>, mode: "failed" | "lost") => {
-  const commit = f.storage.records.commitIfCurrent.bind(f.storage.records);
+  const commit = f.storage.records.commit.bind(f.storage.records);
   const failures = { failed: 0, lost: 0 };
   f.hooks.afterUpload = async () => {
-    f.storage.records.commitIfCurrent = async (group) => {
-      f.storage.records.commitIfCurrent = commit;
+    f.storage.records.commit = async (group) => {
+      f.storage.records.commit = commit;
       failures[mode]++;
       if (mode === "lost") await commit(group);
       throw new Error(mode === "lost" ? "Response lost" : "Storage unavailable");
@@ -499,12 +505,12 @@ test("another project's pass never settles an upload that this project could not
   const f = await setup({ F001: { name: "a.pdf", size: 5 } });
   const g = await setup({}, "project-b");
   await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
-  const commitIfCurrent = f.storage.records.commitIfCurrent.bind(f.storage.records);
+  const commit = f.storage.records.commit.bind(f.storage.records);
   f.hooks.afterUpload = async () => {
-    f.storage.records.commitIfCurrent = async () => null;
+    f.storage.records.commit = refuse;
   };
   while (!f.uploads.length) await f.drain();
-  f.storage.records.commitIfCurrent = commitIfCurrent;
+  f.storage.records.commit = commit;
   f.hooks.afterUpload = async () => {};
   expect((await readInbound(f.storage, inboundId(root))).value?.attachments).toBeUndefined();
   // The shared backend worker drains the other project with an empty inbox.
@@ -556,17 +562,14 @@ test("an upload whose outcome could not be saved is reused on the next pass, not
   await f.drain();
   const { value: event } = await readInbound(f.storage, inboundId(root));
   if (!event) throw new Error("Expected the request");
-  const commitIfCurrent = f.storage.records.commitIfCurrent.bind(f.storage.records);
   const commit = f.storage.records.commit.bind(f.storage.records);
   f.hooks.deleteError = new Error("Host unavailable");
   f.hooks.afterUpload = async () => {
     // Another writer changes the request, then storage refuses every save in this pass.
     await writeInbound(f.storage, (await readInbound(f.storage, event.id)).record, { ...event, priorSessionId: "x" });
-    f.storage.records.commitIfCurrent = async () => null;
-    f.storage.records.commit = async () => ({ state: "refused" }) as never;
+    f.storage.records.commit = refuse;
   };
   await f.drain();
-  f.storage.records.commitIfCurrent = commitIfCurrent;
   f.storage.records.commit = commit;
   f.hooks.afterUpload = async () => {};
   f.hooks.deleteError = undefined;
@@ -580,17 +583,16 @@ test("an unsaved upload is removed once its request ends, after deletion and que
   const f = await setup({ F001: { name: "a.pdf", size: 5 } });
   await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
   await f.drain();
-  const commitIfCurrent = f.storage.records.commitIfCurrent.bind(f.storage.records);
   const commit = f.storage.records.commit.bind(f.storage.records);
   f.hooks.deleteError = new Error("Host unavailable");
   f.hooks.afterUpload = async () => {
     await writeBinding(f.storage, { ...binding, enabled: false });
-    f.storage.records.commitIfCurrent = async () => null;
+    f.storage.records.commit = refuse;
   };
   await f.drain();
-  f.storage.records.commitIfCurrent = commitIfCurrent;
   // The request ends, but the cleanup queue cannot be saved yet.
-  f.storage.records.commit = async () => ({ state: "refused" }) as never;
+  f.storage.records.commit = (group) =>
+    group.edits.some((edit) => edit.kind === "cleanup") ? refuse(group) : commit(group);
   await f.drain();
   expect((await readInbound(f.storage, inboundId(root))).value?.status).toBe("skipped");
   f.storage.records.commit = commit;

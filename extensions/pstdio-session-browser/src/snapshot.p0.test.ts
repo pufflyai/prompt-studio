@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
+import { projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionSessionsApi, SessionMessage } from "@pstdio/sdk/extensions";
 import extension from "../extension";
-import { nativeSubmissionIndex } from "./native-submission";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 type SessionDetails = Awaited<ReturnType<ExtensionSessionsApi["getConversation"]>>["session"];
 
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { readSnapshot } from "./snapshot";
 
 const session: SessionDetails = {
@@ -32,7 +33,7 @@ const session: SessionDetails = {
 const queue = { requests: [], activeRunStartedAt: "run", steeringAvailable: false, steeringUnavailableReason: null };
 const fixture = (remote: boolean, available: boolean) =>
   makeCommandContext({
-    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
+    storage: sessionStorage(),
     params: {},
     projectId: "p",
     overrides: {
@@ -125,8 +126,10 @@ test("a remote-device draft keeps its public host binding across reload without 
     throw new Error("Remote draft must not discover local harness commands");
   };
   await ctx.storage.records.commit({
-    operationId: ctx.storage.ids.create(),
-    edits: [{ recordId: ctx.storage.records.id("draft:draft"), replace: { fileId: "old-shared-draft" } }],
+    operationId: ctx.storage.records.ids.create(),
+    edits: [
+      { kind: "setting", id: projectRecordId(ctx.projectId, "draft:draft"), replace: { fileId: "old-shared-draft" } },
+    ],
   });
   const snapshot = await readSnapshot(ctx, undefined, {
     device: "laptop",

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "./planner-storage.fixture";
+
 import { runTicketsQuery } from "./query.fixture";
 import { seedDefaultStatuses } from "./seed";
 import { putTicket, ticketContext } from "./ticket-context.fixture";
@@ -28,7 +29,7 @@ describe("runTicketsQuery archive filtering", () => {
     ["archived only", { archived: ["archived"] }, ["Archived"]],
     ["active and archived", { archived: ["active", "archived"] }, ["Active", "Archived"]],
   ])("filters archive state for %s", async (_name, filters, expectedTitles) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     await putTicket(storage, makeTicket({ shorthand: "T-1", title: "Active", archived: false, sortOrder: 0 }));
     await putTicket(storage, makeTicket({ shorthand: "T-2", title: "Archived", archived: true, sortOrder: 1 }));

@@ -81,39 +81,18 @@ export const publishTicketChanges = async (
     body: `${fields.map((field) => labels[field]).join(", ")} changed`,
     changes,
   });
-  const invocation = ctx.invocation;
-  const authority = invocation && "authority" in invocation ? invocation.authority : undefined;
-  if (
-    !authority ||
-    typeof authority !== "object" ||
-    !("subject" in authority) ||
-    !("projectId" in authority) ||
-    authority.projectId !== ctx.projectId
-  )
-    return;
-  const subject = authority.subject;
-  if (
-    !subject ||
-    typeof subject !== "object" ||
-    !("kind" in subject) ||
-    subject.kind !== "session-request" ||
-    !("sessionId" in subject) ||
-    typeof subject.sessionId !== "string" ||
-    !("requestId" in subject) ||
-    typeof subject.requestId !== "string"
-  )
-    return;
+  const actions = ctx.sessions?.actions;
+  const authority = ctx.invocation?.authority;
+  if (!actions || authority?.projectId !== ctx.projectId || authority.subject?.kind !== "session-request") return;
   const identity = await ctx.resources.identity({ kind: "ticket", id: after.id });
   const ticketLabel = identity?.shorthand ?? "ticket";
   const status = changes.find((change) => change.field === "statusId");
-  await ctx.activity
+  await actions
     .record({
-      message: status
+      kind: "ticket-change",
+      summary: status
         ? `Moved ${ticketLabel} from ${status.beforeLabel} to ${status.afterLabel}`
         : `Updated ${ticketLabel} · ${changes.map((change) => change.label).join(", ")}`,
-      target: { projectId: ctx.projectId, extensionId: "pstdio", type: "session", id: subject.sessionId },
-      related: [ticket],
-      metadata: { kind: "planner.ticket-change", requestId: subject.requestId },
     })
     .catch(() => undefined);
 };

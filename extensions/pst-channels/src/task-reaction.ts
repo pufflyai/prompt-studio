@@ -1,5 +1,6 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { channelError, requireTaskAuthority } from "./authorization";
+import { channelPage } from "./channel-model";
 import type { Operation } from "./contracts";
 import { type PostResult, slackMessageId } from "./delivery";
 import { slackTeamId } from "./gateway-protocol";
@@ -21,25 +22,13 @@ async function inConversation(ctx: CommandContext, event: Inbound, messageTs: st
   if (messageTs === event.messageTs || messageTs === event.threadTs) return true;
   const { value } = await readInbound(ctx.storage, inboundId({ ...event, messageTs }));
   if (value) return value.conversationId === event.conversationId && value.botUserId === event.botUserId;
-  const { records } = await ctx.storage.records.query({
-    index: "deliveries",
-    where: {
-      all: [
-        {
-          any: [
-            { field: "receipt", op: "eq", value: messageTs },
-            { field: "uploadTs", op: "eq", value: messageTs },
-          ],
-        },
-        { field: "targetTeam", op: "eq", value: event.teamId },
-        { field: "targetChannel", op: "eq", value: event.channelId },
-        { field: "status", op: "eq", value: "delivered" },
-      ],
-    },
-    fields: ["id"],
-    limit: 1,
-  });
-  const id = records[0]?.fields.id;
+  const { rows } = await channelPage(
+    ctx.storage,
+    "reaction",
+    { messageTs, targetTeam: event.teamId, targetChannel: event.channelId },
+    1,
+  );
+  const id = rows[0]?.fields.id;
   if (typeof id !== "string") return false;
   const delivery = (await readDelivery(ctx.storage, id)).value;
   if (!delivery || delivery.target.threadTs !== event.threadTs || delivery.target.botUserId !== event.botUserId)

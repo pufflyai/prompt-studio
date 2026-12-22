@@ -8,6 +8,7 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { buildChanged, buildFiles, buildMount, readBuild } from "./src/build-mount";
+import { canvasKinds } from "./src/canvas-storage";
 import { commands } from "./src/commands";
 import { canvasPage, canvasPanel, canvasResource, canvasView, homePage } from "./src/navigation";
 import { canvasTree } from "./src/navigation-tree";
@@ -35,6 +36,7 @@ const tree = defineView({
   },
 });
 export default defineExtension({
+  storage: { kinds: canvasKinds },
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),
     fr: packageAsset("./l10n/fr.json", import.meta.url),

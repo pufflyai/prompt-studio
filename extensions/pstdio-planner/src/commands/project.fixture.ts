@@ -1,9 +1,10 @@
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { createSessionResource, makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 
 export async function fixture() {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const settings: Record<string, unknown> = {
     "workflow.statuses": {
       completedStatusIds: ["done"],

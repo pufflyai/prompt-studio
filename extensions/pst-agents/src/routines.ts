@@ -1,4 +1,4 @@
-import type { CommandContext, ExtensionContextBase, StorageGroup } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
@@ -7,7 +7,7 @@ import { retainRoutineReply } from "./routine-report";
 import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
 import { stageRoutine } from "./stage-routine";
-import { StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { markdownFile, newItem, StaleRevision, type SupervisorEdit, saveRecords, stageMarkdown } from "./storage";
 
 export { loadRoutine, readRoutine } from "./routine-store";
 
@@ -18,10 +18,7 @@ export async function createRoutine(ctx: ExtensionContextBase, input: RoutineSet
   const edit = await stageRoutine(ctx.storage, agent.deviceId, settings);
   const routine = edit.replace;
   await requireDevice(ctx, agent);
-  await saveRecords(ctx.storage, [
-    { recordId: owner.recordId, expectedRevision: owner.revision, set: { "/enabled": agent.enabled } },
-    edit,
-  ]);
+  await saveRecords(ctx.storage, [{ target: owner, set: { "/enabled": agent.enabled } }, edit]);
   await changed(ctx, routine.agentId).catch(() => undefined);
   return routine;
 }
@@ -80,9 +77,7 @@ export async function configureRoutine(
     nextDueAt: nextScheduledTime(routine, settings),
   };
   await requireDevice(ctx, agent);
-  await saveRecords(ctx.storage, [
-    { recordId: record.recordId, expectedRevision: record.revision, replace: updated, asset },
-  ]);
+  await saveRecords(ctx.storage, [{ target: record, replace: updated, asset }]);
   await changed(ctx, routine.agentId).catch(() => undefined);
   return updated;
 }
@@ -98,13 +93,10 @@ export async function pauseRoutine(ctx: ExtensionContextBase, id: string, expect
     pendingOccurrenceId: null,
     nextDueAt: nextScheduledTime(routine, routine),
   };
-  const edits: StorageGroup["edits"] = [
-    { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
-  ];
+  const edits: SupervisorEdit[] = [{ target: record, replace: updated }];
   if (pending)
     edits.push({
-      recordId: pending.record.recordId,
-      expectedRevision: pending.record.revision,
+      target: pending.record,
       replace: { ...pending.occurrence, status: "cancelled", reason: "routine_paused" },
     });
   await saveRecords(ctx.storage, edits);
@@ -156,8 +148,8 @@ export async function cancelUpcoming(ctx: ExtensionContextBase, agentId: string,
     reason: "user_cancelled",
   };
   await saveRecords(ctx.storage, [
-    { recordId: record.recordId, expectedRevision: record.revision, set: { "/nextDueAt": nextDueAt } },
-    { recordId: ctx.storage.records.id(occurrenceKey(id)), replace: occurrence },
+    { target: record, set: { "/nextDueAt": nextDueAt } },
+    { target: newItem(ctx.storage.records, occurrenceKey(id)), replace: occurrence },
   ]);
   await changed(ctx, agentId).catch(() => undefined);
   return { nextDueAt };
@@ -194,14 +186,13 @@ export async function dispatchOccurrence(
   try {
     await saveRecords(ctx.storage, [
       {
-        recordId: record.recordId,
-        expectedRevision: record.revision,
+        target: record,
         set: Object.fromEntries(Object.entries(changes).map(([key, value]) => [`/${key}`, value])),
       },
       {
-        recordId: ctx.storage.records.id(occurrenceKey(id)),
+        target: newItem(ctx.storage.records, occurrenceKey(id)),
         replace: occurrence,
-        ...(record.asset ? { asset: record.asset } : {}),
+        asset: markdownFile(record) ?? undefined,
       },
     ]);
   } catch (error) {
@@ -222,8 +213,7 @@ function routineProgress(
   const uses = prior && run.threadId === prior.root ? prior.uses + 1 : 1;
   const conversation = success && uses < 8 ? { root: run.threadId ?? run.id, uses } : null;
   return {
-    recordId: current.record.recordId,
-    expectedRevision: current.record.revision,
+    target: current.record,
     set: {
       "/conversation": conversation,
       ...(success && checkpoint !== undefined ? { "/successfulCheckpoint": checkpoint } : {}),
@@ -236,8 +226,7 @@ async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<
   const run = await refreshRun(ctx, saved.occurrence.runId);
   if (!isTerminalRequest(run)) return;
   const success = run.requestStatus === "completed" && run.exitCause === "completed";
-  const current = await loadRoutine(ctx, saved.occurrence.routineId);
-  const edits: StorageGroup["edits"] = [];
+  const edits: SupervisorEdit[] = [];
   let status: Occurrence["status"] = "failed";
   if (success) status = "completed";
   else if (run.requestStatus === "cancelled") status = "cancelled";
@@ -245,7 +234,6 @@ async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<
   if (success) {
     const notification = await retainRoutineReply(ctx, run, edits).catch(() => "retry");
     // Active occurrences are picked up by the next minute's scheduled worker.
-
     if (notification === "retry") {
       const attempts = saved.occurrence.notificationAttempts ?? 0;
       if (attempts < 3) {
@@ -255,7 +243,10 @@ async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<
       reason = "reply_unavailable";
     }
   }
-  edits.push(routineProgress(current, run, success, saved.occurrence.checkpointCandidate));
+  // Reading the conversation can take long enough for the owner to pause this routine.
+  const latest = await loadRoutine(ctx, saved.occurrence.routineId);
+  if (latest.routine.activeOccurrenceId !== saved.occurrence.id) return;
+  edits.push(routineProgress(latest, run, success, saved.occurrence.checkpointCandidate));
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 
@@ -285,13 +276,10 @@ export async function reconcileRoutine(ctx: CommandContext, id: string, _dispatc
     pendingOccurrenceId: null,
     active: Boolean(start),
   };
-  const edits: StorageGroup["edits"] = [
-    { recordId: current.record.recordId, expectedRevision: current.record.revision, replace: updated },
-  ];
+  const edits: SupervisorEdit[] = [{ target: current.record, replace: updated }];
   if (pending)
     edits.push({
-      recordId: pending.record.recordId,
-      expectedRevision: pending.record.revision,
+      target: pending.record,
       replace: { ...pending.occurrence, status: start ? "ready" : "cancelled" },
     });
   await saveRecords(ctx.storage, edits);

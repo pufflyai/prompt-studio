@@ -1,4 +1,5 @@
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { observeTicketRecords } from "../data/storage-reads.fixture";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { sortedByTicketOrder } from "../utils/sort";
@@ -7,7 +8,7 @@ import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 
 export const ticketMoveFixture = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const tickets = [];
   for (const title of ["First", "Hidden", "Last"]) tickets.push(await createTicketCommand.run(ctx, { title }));

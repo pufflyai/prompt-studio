@@ -1,94 +1,55 @@
-import type { ExtensionStorageApi, ExtensionStorageMigration, StoragePredicate } from "@pstdio/sdk/extensions";
-import { changeTicketRecord } from "./ticket-records";
-import { missingTicketPosition, ticketKeyPages, ticketSelectionPage } from "./ticket-selection";
-import { queueTicketWrite } from "./ticket-write-queue";
-import type { StoredTicket } from "./types";
+import type { ExtensionStorageApi, RecordEdit, RecordMigrationIds } from "@pstdio/sdk/extensions";
+import { ticketOrderPage } from "./ticket-order-page";
 
-const missingPosition = missingTicketPosition;
+const save = async (storage: ExtensionStorageApi, observed: string, edits: RecordEdit[]) => {
+  if (!edits.length) return;
+  const { records } = storage;
+  // Different offline lists can include the same ticket. Keep the winning
+  // position on that ticket without discarding positions for unrelated cards.
+  const result = await records.commit({ operationId: records.ids.create(), observed, edits });
+  if (result.state === "refused") throw new Error("Planner ticket order changed during migration. Retry the upgrade.");
+};
 
-async function* legacyKeys(storage: ExtensionStorageApi, where: StoragePredicate, ordered = false) {
-  for await (const page of ticketKeyPages(
-    storage,
-    where,
-    ordered ? "ticket-legacy-order" : "ticket-records",
-    ordered ? "sortOrder" : undefined,
-  ))
-    yield* page;
-}
-
-// Missing legacy ranks mean zero. Merge their ID-ordered stream with explicit zero ranks.
-async function* sortedLegacyKeys(storage: ExtensionStorageApi, arriving = false) {
-  const where = (predicate: StoragePredicate): StoragePredicate =>
-    arriving ? { all: [missingPosition, predicate] } : predicate;
-  yield* legacyKeys(storage, where({ field: "sortOrder", op: "lt", value: 0 }), true);
-  const zero = legacyKeys(storage, where({ field: "sortOrder", op: "eq", value: 0 }));
-  const missing = legacyKeys(storage, where({ field: "sortOrder", op: "empty" }));
-  let a = await zero.next();
-  let b = await missing.next();
-  while (!a.done || !b.done) {
-    if (b.done || (!a.done && String(a.value.fields.id) < String(b.value.fields.id))) {
-      yield a.value!;
-      a = await zero.next();
-    } else {
-      yield b.value;
-      b = await missing.next();
-    }
-  }
-  yield* legacyKeys(storage, where({ field: "sortOrder", op: "gt", value: 0 }), true);
-}
-
-export const migrateTicketOrder = async (storage: ExtensionStorageApi, migration: ExtensionStorageMigration) => {
-  if (
-    (await ticketSelectionPage(storage, { index: "ticket-missing-position", where: missingPosition, limit: 1 })).records
-      .length
-  ) {
-    let rank = 0;
-    for await (const key of sortedLegacyKeys(storage)) {
-      const position = migration.position(rank++, String(key.fields.id));
-      if (key.fields.position) continue;
-      // Inside the storage migration every other ticket write waits for it, so these writes take
-      // no ticket queue: a queued writer waiting for this migration would otherwise block it forever.
-      await changeTicketRecord(storage, String(key.fields.id), (current) =>
-        current.position ? current : { ...current, position },
-      );
-    }
-  }
-  // Keep ranks until every position exists, preserving interrupted-import ordering.
-  for await (const page of ticketKeyPages(storage, { field: "sortOrder", op: "exists" })) {
-    for (const key of page)
-      await changeTicketRecord(storage, String(key.fields.id), (current) => {
-        if (!current.position || !("sortOrder" in current)) return current;
-        const { sortOrder: _legacy, ...ticket } = current;
-        return ticket;
+// Ranks must remain stable until every ticket has a position. A restarted
+// migration derives the same position from the original rank and identity.
+export const migrateTicketOrder = async (storage: ExtensionStorageApi, migration: RecordMigrationIds) => {
+  for (let offset = 0; ; offset += 100) {
+    const { rows, observed } = await ticketOrderPage(storage, "ordered", offset);
+    const edits: RecordEdit[] = [];
+    for (const [i, { id, fields }] of rows.entries()) {
+      if (fields.position) continue;
+      if (typeof fields.logical !== "string") throw new Error("Ticket without an identity");
+      const imported = typeof fields.importedId === "string";
+      edits.push({
+        id,
+        kind: imported ? "tickets" : "ticket",
+        set: { [imported ? "/value/position" : "/position"]: migration.position(offset + i, fields.logical) },
       });
+    }
+    await save(storage, observed, edits);
+    if (rows.length < 100) break;
   }
 };
 
-/** Import late legacy arrivals in bounded pages after the current indexed tail. */
-export const migrateArrivingTicketOrder = async (storage: ExtensionStorageApi, rows: StoredTicket[]) => {
-  if (!rows.some((row) => !row.position) || !(await storage.canMigrate())) return rows;
-  let last = (
-    await ticketSelectionPage(storage, {
-      index: "ticket-order-desc",
-      where: { field: "position", op: "notEmpty" },
-      limit: 1,
-    })
-  ).records[0]?.fields.position;
-  const selected = new Map(rows.map((row) => [row.id, row]));
-  for await (const key of sortedLegacyKeys(storage, true)) {
-    if (key.fields.position) continue;
-    const saved = await queueTicketWrite(String(key.fields.id), () =>
-      changeTicketRecord(storage, String(key.fields.id), (current) => {
-        if (current.position) return current;
-        const { sortOrder: _legacy, ...ticket } = current;
-        return { ...ticket, position: storage.positions.between(typeof last === "string" ? last : undefined) };
-      }),
-    );
-    if (saved?.position) last = saved.position;
-    if (selected.has(String(key.fields.id))) {
-      if (saved) selected.set(saved.id, saved);
-      else selected.delete(String(key.fields.id));
+export const migrateArrivingTicketOrder = async (storage: ExtensionStorageApi) => {
+  let page = await ticketOrderPage(storage, "unpositioned");
+  if (!page.rows.length || !(await storage.records.canMigrate())) return;
+  let last = (await ticketOrderPage(storage, "last", 0, 1)).rows[0]?.fields.position;
+  while (page.rows.length) {
+    const edits: RecordEdit[] = [];
+    for (const { id, fields } of page.rows) {
+      const imported = typeof fields.importedId === "string";
+      const path = imported ? "/value" : "";
+      last = storage.records.positions.between(typeof last === "string" ? last : null, null);
+      edits.push({
+        id,
+        kind: imported ? "tickets" : "ticket",
+        set: { [`${path}/position`]: last },
+        unset: [`${path}/sortOrder`],
+      });
     }
+    await save(storage, page.observed, edits);
+    if (page.rows.length < 100) return;
+    page = await ticketOrderPage(storage, "unpositioned");
   }
-  return [...selected.values()];
 };

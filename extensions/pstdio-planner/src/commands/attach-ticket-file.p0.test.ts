@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticket-file";
@@ -20,7 +21,7 @@ const attachment = {
 describe("ticket file attachment commands", () => {
   for (const operation of ["attach", "detach"] as const) {
     test(`does not recreate a deleted ticket while an ${operation} is pending`, async () => {
-      const storage = createMemoryStorage();
+      const storage = plannerStorage();
       const ticket = await createTicketCommand.run(
         ...makeCommandArgs({ storage, params: { title: "Ticket", attachments: [attachment] } }),
       );
@@ -41,7 +42,7 @@ describe("ticket file attachment commands", () => {
   }
 
   test("attaches a blob ref to a ticket", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
 
     const updated = await attachTicketFileCommand.run(
@@ -54,7 +55,7 @@ describe("ticket file attachment commands", () => {
   });
 
   test("detaches a blob ref from a ticket", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { title: "Ticket", attachments: [attachment] } }),
     );

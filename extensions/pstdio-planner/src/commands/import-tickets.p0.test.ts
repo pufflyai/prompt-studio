@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { projectCollectionItemId } from "@pstdio/sdk/data";
 import type { ResourceAnchor } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { seedDefaultStatuses } from "../data/seed";
 import { seedTicketIdentity, ticketsCollection } from "../data/ticket-context.fixture";
 import { ticketRecordId } from "../data/ticket-record-address";
@@ -9,7 +11,7 @@ import { createTicketCommand } from "./create-ticket";
 import { type ImportedTicket, importTicketsCommand } from "./import-tickets";
 
 const importTickets = (
-  storage: ReturnType<typeof createMemoryStorage>,
+  storage: ReturnType<typeof plannerStorage>,
   tickets: ImportedTicket[],
   overrides: Parameters<typeof makeCommandArgs>[0]["overrides"] = {},
 ) => importTicketsCommand.run(...makeCommandArgs({ storage, params: { tickets }, overrides }));
@@ -19,7 +21,7 @@ const byPosition = <T extends { position?: string | null }>(tickets: T[]) =>
 
 describe("importTicketsCommand", () => {
   test("imports 250 tickets in order with parents and dependencies resolved by key", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     const existing = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Existing" } }));
     const tickets: ImportedTicket[] = Array.from({ length: 250 }, (_, index) => ({
@@ -49,11 +51,11 @@ describe("importTicketsCommand", () => {
     // Imported tickets follow the existing ticket in input order.
     expect(byPosition(saved).map(({ id }) => id)).toEqual([existing.id, ...ids]);
     // Each ticket is a record, not a collection item.
-    expect((await storage.records.read(ticketRecordId(storage, ids[0]!))).value).toMatchObject({ title: "Imported 0" });
+    expect((await storage.records.get(ticketRecordId(storage, ids[0]!)))?.value).toMatchObject({ title: "Imported 0" });
   });
 
   test("an unknown status or reference fails the whole import before anything is written", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     await expect(
       importTickets(storage, [
@@ -74,11 +76,11 @@ describe("importTicketsCommand", () => {
   });
 
   test("tags resolve by name, a single-select tag takes one value, and tags are read once per import", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     let tagReads = 0;
-    const get = storage.get.bind(storage);
-    storage.get = (key: string) => {
+    const get = storage.records.get.bind(storage.records);
+    storage.records.get = (key: string) => {
       if (key.includes("default-tags-seeded")) tagReads++;
       return get(key);
     };
@@ -98,7 +100,7 @@ describe("importTicketsCommand", () => {
   });
 
   test("links each workspace to its imported tickets with one anchor update", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     const calls: { id: string; anchors: ResourceAnchor[] }[] = [];
     const workspace = { id: "ws-1", workspace_shorthand: "WS-1" };
@@ -128,22 +130,27 @@ describe("importTicketsCommand", () => {
     ]);
   });
 
-  test("tickets still in the old collection move before an import adds to them", async () => {
-    const storage = createMemoryStorage({
-      collections: { tickets: { legacy: { id: "legacy", title: "Legacy", content: "", position: "a0" } } },
+  test("an import can refer to a ticket at its original collection address", async () => {
+    const storage = plannerStorage();
+    const id = projectCollectionItemId(storage.records.projectId, "tickets", "legacy");
+    await storage.records.commit({
+      operationId: "legacy",
+      edits: [
+        { id, kind: "tickets", replace: { value: { id: "legacy", title: "Legacy", content: "", position: "a0" } } },
+      ],
     });
     seedTicketIdentity(storage, { id: "legacy", shorthand: "T-9" } as never);
     await seedDefaultStatuses(storage);
     const result = await importTickets(storage, [{ key: "new", title: "New", parent: "legacy" }]);
 
-    expect((await storage.records.read(ticketRecordId(storage, "legacy"))).value).toMatchObject({ title: "Legacy" });
+    expect((await storage.records.get(id))?.value.value).toMatchObject({ title: "Legacy" });
     expect((await ticketsCollection(storage).get(result.tickets.new!.id))?.parentId).toBe("legacy");
   });
 });
 
 describe("importTicketsCommand validation and failures", () => {
   test("rejects self-references and dependency or parent cycles before anything is written", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     for (const tickets of [
       [{ key: "a", title: "A", dependsOn: ["a"] }],
@@ -164,7 +171,7 @@ describe("importTicketsCommand validation and failures", () => {
   });
 
   test("a failure after some groups still announces the saved tickets and says how many were saved", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     let commits = 0;
     const failing = {
@@ -173,8 +180,8 @@ describe("importTicketsCommand validation and failures", () => {
         ...storage.records,
         commit: async (group: Parameters<typeof storage.records.commit>[0]) => {
           // The second group of imported tickets is refused.
-          if (group.edits.length && ++commits === 2)
-            return { operationId: group.operationId, state: "refused" as const, status: "saved-locally" as const };
+          if (group.edits[0]?.kind === "ticket" && ++commits === 2)
+            return { operationId: group.operationId, state: "refused" as const, conflicts: [] };
           return storage.records.commit(group);
         },
       },
@@ -207,22 +214,20 @@ describe("importTicketsCommand validation and failures", () => {
 });
 
 describe("importTicketsCommand input checks", () => {
-  test("wrong field types, ambiguous links and records too large with their title fail before numbering", async () => {
-    const storage = createMemoryStorage();
+  test("wrong field types and ambiguous links fail before numbering", async () => {
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     for (const ticket of [
       { key: "a", content: 123 },
       { key: "a", title: "A", dependsOn: "b" },
       { key: "a", title: "A", links: [{ workspace: "WS-1", session: "s" }] },
-      // A single long line becomes the title too, which doubles the stored size.
-      { key: "a", content: "x".repeat(150 * 1024) },
     ])
       await expect(importTickets(storage, [ticket as never])).rejects.toThrow();
     expect(await ticketsCollection(storage).list()).toEqual([]);
   });
 
   test("duplicate dependencies are stored once", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     const result = await importTickets(storage, [
       { key: "a", title: "A" },
@@ -233,7 +238,7 @@ describe("importTicketsCommand input checks", () => {
 });
 
 test("tickets that name each other through parents and dependencies are never split across saves", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedDefaultStatuses(storage);
   const committed: number[] = [];
   let commits = 0;
@@ -242,10 +247,10 @@ test("tickets that name each other through parents and dependencies are never sp
     records: {
       ...storage.records,
       commit: async (group: Parameters<typeof storage.records.commit>[0]) => {
-        if (group.edits.length) committed.push(group.edits.length);
+        if (group.edits[0]?.kind === "ticket") committed.push(group.edits.length);
         // The second group of imported tickets is refused.
-        if (group.edits.length && ++commits === 2)
-          return { operationId: group.operationId, state: "refused" as const, status: "saved-locally" as const };
+        if (group.edits[0]?.kind === "ticket" && ++commits === 2)
+          return { operationId: group.operationId, state: "refused" as const, conflicts: [] };
         return storage.records.commit(group);
       },
     },
@@ -271,4 +276,21 @@ test("tickets that name each other through parents and dependencies are never sp
     if (ticket.parentId) expect(ids.has(ticket.parentId)).toBe(true);
     for (const dependency of ticket.dependsOn ?? []) expect(ids.has(dependency)).toBe(true);
   }
+});
+
+test("an import preserves large Markdown, including a full first line, in a linked group", async () => {
+  const storage = plannerStorage();
+  const single = "語".repeat(450000);
+  const body = `# Linked\n\n${"字".repeat(1100000)}`;
+  const result = await importTickets(storage, [
+    { key: "parent", content: single, dependsOn: ["child"] },
+    { key: "child", content: body, parent: "parent" },
+  ]);
+  const parent = await ticketsCollection(storage).get(result.tickets.parent!.id);
+  const child = await ticketsCollection(storage).get(result.tickets.child!.id);
+  expect(parent?.content === single).toBe(true);
+  expect(parent?.title === single).toBe(true);
+  expect(child?.content === body).toBe(true);
+  expect(parent?.dependsOn).toEqual([child!.id]);
+  expect(child?.parentId).toBe(parent!.id);
 });

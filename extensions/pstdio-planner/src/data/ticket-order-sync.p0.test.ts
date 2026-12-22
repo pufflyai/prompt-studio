@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorageDevices } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { reorderTicket } from "../commands/reorder-ticket";
+import { importedAddress, importedTickets, readImported, seedImported } from "./imported-ticket.fixture";
 import { migratePlannerStorage } from "./migrate-storage";
+import { plannerDevices, plannerStorage } from "./planner-storage.fixture";
 import { ensureTicketStorage } from "./read-migrated-tickets";
-import { ticketIdOfRecord } from "./storage-reads.fixture";
+
 import { seedTicketIdentity } from "./ticket-context.fixture";
 
 const legacyTicket = (id: string, sortOrder: number) => ({
@@ -19,17 +20,17 @@ const legacyTicket = (id: string, sortOrder: number) => ({
 });
 
 test("offline Planner migrations and moves preserve every card in one movable order", async () => {
-  const pair = await createMemoryStorageDevices();
+  const pair = plannerDevices();
   const [first, second] = pair.devices;
   for (const id of ["a", "c", "e"]) {
-    await first.collection("tickets").put(id, legacyTicket(id, id.charCodeAt(0)));
+    await seedImported(first, legacyTicket(id, id.charCodeAt(0)));
   }
   await pair.merge();
-  await first.collection("tickets").put("b", legacyTicket("b", 98));
-  await second.collection("tickets").put("d", legacyTicket("d", 98));
+  await seedImported(first, legacyTicket("b", 98));
+  await seedImported(second, legacyTicket("d", 98));
   const contexts = pair.devices.map((storage) => makeCommandContext({ storage, params: {} }));
   for (const storage of pair.devices) {
-    await storage.migrate(3, async () => {});
+    await storage.records.migrate(3, async () => {});
     for (const id of ["a", "b", "c", "d", "e"]) seedTicketIdentity(storage, { id, shorthand: `T-${id}` });
   }
   for (const ctx of contexts) await migratePlannerStorage(ctx);
@@ -37,7 +38,7 @@ test("offline Planner migrations and moves preserve every card in one movable or
   // winner's catch-up moves its cards, so convergence takes a few sync rounds.
   for (let round = 0; round < 3; round++) await pair.merge();
   const ordered = async (storage: typeof first) => {
-    const rows = await storage.collection<ReturnType<typeof legacyTicket> & { position?: string }>("tickets").list();
+    const rows = await importedTickets(storage);
     for (const row of rows) {
       expect(typeof row.position).toBe("string");
       expect(row).not.toHaveProperty("sortOrder");
@@ -66,68 +67,78 @@ test("offline Planner migrations and moves preserve every card in one movable or
 });
 
 test("a legacy card arriving after the shared migration remains movable", async () => {
-  const pair = await createMemoryStorageDevices();
+  const pair = plannerDevices();
   for (const storage of pair.devices) {
-    await storage.migrate(3, async () => {});
+    await storage.records.migrate(3, async () => {});
     for (const id of ["a", "c", "late"]) seedTicketIdentity(storage, { id, shorthand: `T-${id}` });
   }
-  await pair.devices[0].collection("tickets").put("a", legacyTicket("a", 0));
-  await pair.devices[0].collection("tickets").put("c", legacyTicket("c", 2));
+  await seedImported(pair.devices[0], legacyTicket("a", 0));
+  await seedImported(pair.devices[0], legacyTicket("c", 2));
   await pair.merge();
   const contexts = pair.devices.map((storage) => makeCommandContext({ storage, params: {} }));
   await migratePlannerStorage(contexts[0]!);
   await reorderTicket(contexts[0]!, { rowId: "a" });
-  await pair.devices[1].collection("tickets").put("late", legacyTicket("late", 1));
+  await seedImported(pair.devices[1], legacyTicket("late", 1));
   await pair.merge();
   for (const ctx of contexts) await ensureTicketStorage(ctx);
   await pair.merge();
-  const imported = await pair.devices[0].collection<{ position: string }>("tickets").get("late");
-  const moved = await pair.devices[0].collection<{ position: string }>("tickets").get("a");
-  expect(imported!.position > moved!.position).toBe(true);
+  const imported = await readImported(pair.devices[0], "late");
+  const moved = await readImported(pair.devices[0], "a");
+  expect(imported!.position! > moved!.position!).toBe(true);
   await reorderTicket(contexts[0]!, { rowId: "a" });
-  const rows = await pair.devices[0].collection<{ id: string; position?: string }>("tickets").list();
+  const rows = await importedTickets(pair.devices[0]);
   expect(rows.every(({ position }) => typeof position === "string")).toBe(true);
   expect(rows.find(({ id }) => id === "a")!.position! > rows.find(({ id }) => id === "late")!.position!).toBe(true);
 });
 
 test("a content edit read before migration cannot remove the imported position", async () => {
-  const { createMemoryStorage } = await import("@pstdio/sdk/testing");
   const { updateTicket } = await import("./collections");
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   seedTicketIdentity(storage, { id: "a", shorthand: "T-a" });
   const before = { ...legacyTicket("a", 0), shorthand: "T-a" };
-  await storage.collection("tickets").put("a", before);
+  await seedImported(storage, before);
   await migratePlannerStorage(ctx);
   await updateTicket(ctx, { ...before, title: "User edit" });
-  const saved = await storage.collection<{ position?: string; title: string }>("tickets").get("a");
+  const saved = await readImported(storage, "a");
   expect(saved!.title).toBe("User edit");
   expect(typeof saved!.position).toBe("string");
   expect(saved).not.toHaveProperty("sortOrder");
 });
 
 test("an order import keeps a remote edit received after its observed read", async () => {
-  const pair = await createMemoryStorageDevices();
+  const pair = plannerDevices();
   const [first, second] = pair.devices;
-  await first.migrate(3, async () => {});
-  await first.collection("tickets").put("a", legacyTicket("a", 0));
+  await first.records.migrate(3, async () => {});
+  await seedImported(first, legacyTicket("a", 0));
   await pair.merge();
   let edited = false;
-  // Tickets are records since storage version 5, so the import observes each ticket record.
+  // Intercept the position batch after Planner has observed the current ranks.
   const storage: typeof first = {
     ...first,
     records: {
       ...first.records,
-      async read(recordId, ...rest) {
-        const observed = await first.records.read(recordId, ...rest);
-        const id = ticketIdOfRecord(recordId);
-        if (id && !edited) {
+      async commit(group) {
+        if (group.edits.some((edit) => edit.id === importedAddress(first, "a")) && !edited) {
           edited = true;
-          const remote = second.collection<ReturnType<typeof legacyTicket>>("tickets");
-          await remote.update(id, { ...(await remote.get(id))!, title: "Remote edit" });
+          await second.records.commit({
+            operationId: "remote",
+            edits: [
+              {
+                kind: "tickets",
+                id: importedAddress(second, "a"),
+                text: {
+                  "/value/title": [
+                    { kind: "text.delete", index: 0, count: 1 },
+                    { kind: "text.insert", index: 0, text: "Remote edit" },
+                  ],
+                },
+              },
+            ],
+          });
           await pair.merge();
         }
-        return observed;
+        return first.records.commit(group);
       },
     },
   };
@@ -135,7 +146,7 @@ test("an order import keeps a remote edit received after its observed read", asy
   await pair.merge();
   expect(edited).toBe(true);
   for (const device of pair.devices) {
-    const saved = await device.collection<ReturnType<typeof legacyTicket> & { position: string }>("tickets").get("a");
+    const saved = await readImported(device, "a");
     expect(saved!.title).toBe("Remote edit");
     expect(typeof saved!.position).toBe("string");
     expect(saved).not.toHaveProperty("sortOrder");
@@ -143,51 +154,63 @@ test("an order import keeps a remote edit received after its observed read", asy
 });
 
 test("a content edit during an interrupted import keeps negative legacy ranks until cleanup", async () => {
-  const { createMemoryStorage } = await import("@pstdio/sdk/testing");
-  const storage = createMemoryStorage();
-  await storage.migrate(3, async () => {});
-  const records = storage.collection<ReturnType<typeof legacyTicket> & { position?: string }>("tickets");
-  await records.put("z", legacyTicket("z", -2));
-  await records.put("a", legacyTicket("a", -1));
+  const storage = plannerStorage();
+  await storage.records.migrate(3, async () => {});
+  await seedImported(storage, legacyTicket("z", -2));
+  await seedImported(storage, legacyTicket("a", -1));
   for (const id of ["z", "a"]) seedTicketIdentity(storage, { id, shorthand: `T-${id}` });
   const ctx = makeCommandContext({ storage, params: {} });
   let interrupted = false;
-  // Tickets are records since storage version 5, so the import observes each ticket record.
+  // Intercept the position batch after Planner has observed the current ranks.
   const pausing: typeof storage = {
     ...storage,
     records: {
       ...storage.records,
-      async read(recordId, ...rest) {
-        if (ticketIdOfRecord(recordId) === "a" && !interrupted) {
+      async commit(group) {
+        if (group.edits.some((edit) => "set" in edit && edit.set?.["/value/position"]) && !interrupted) {
           interrupted = true;
-          // Planner writes wait for the import, so the edit comes from a writer that read the
-          // imported ticket mid-import, such as an older Planner on another device.
-          await records.update("z", { ...(await records.get("z"))!, title: "User edit" });
-          throw new Error("Interrupted before the second position");
+          await storage.records.commit({
+            operationId: "edit",
+            edits: [
+              {
+                kind: "tickets",
+                id: importedAddress(storage, "z"),
+                text: {
+                  "/value/title": [
+                    { kind: "text.delete", index: 0, count: 1 },
+                    { kind: "text.insert", index: 0, text: "User edit" },
+                  ],
+                },
+              },
+            ],
+          });
+          throw new Error("Interrupted before saving positions");
         }
-        return storage.records.read(recordId, ...rest);
+        return storage.records.commit(group);
       },
     },
   };
   await expect(migratePlannerStorage(makeCommandContext({ storage: pausing, params: {} }))).rejects.toThrow(
     "Interrupted",
   );
-  expect((await records.get("z"))!.sortOrder).toBe(-2);
+  expect((await readImported(storage, "z"))!.sortOrder).toBe(-2);
   await migratePlannerStorage(ctx);
-  const rows = (await records.list()).sort((a, b) => (a.position! < b.position! ? -1 : 1));
+  const rows = (await importedTickets(storage)).sort((a, b) => (a.position! < b.position! ? -1 : 1));
   expect(rows.map(({ id }) => id)).toEqual(["z", "a"]);
   expect(rows[0]!.title).toBe("User edit");
   for (const row of rows) expect(row).not.toHaveProperty("sortOrder");
 });
 
 test("a private override leaves arriving legacy order to the synced extension", async () => {
-  const { createMemoryStorage } = await import("@pstdio/sdk/testing");
-  const storage = createMemoryStorage();
-  await storage.migrate(4, async () => {});
-  await storage.collection("tickets").put("a", legacyTicket("a", 0));
-  const readonly = { ...storage, canMigrate: async () => false };
+  const storage = plannerStorage();
+  await storage.records.migrate(4, async () => {});
+  await seedImported(storage, legacyTicket("a", 0));
+  const readonly = {
+    ...storage,
+    records: { ...storage.records, canMigrate: async () => false, migrate: async () => {} },
+  };
   seedTicketIdentity(readonly, { id: "a", shorthand: "T-a" });
   await ensureTicketStorage(makeCommandContext({ storage: readonly, params: {} }));
-  expect(await storage.collection("tickets").get("a")).not.toHaveProperty("position");
-  expect(await storage.collection("tickets").get("a")).toMatchObject({ sortOrder: 0 });
+  expect(await readImported(storage, "a")).not.toHaveProperty("position");
+  expect(await readImported(storage, "a")).toMatchObject({ sortOrder: 0 });
 });

@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import type { ExtensionAutomationApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { collectRun } from "./collection";
 import { recoverEnvironmentCleanup } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
 import { persistResult } from "./result-persistence";
-import { createRunStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import { saveTimedOutRun } from "./run-timeout";
 import { checkRun, type RunRecord } from "./runs";
 
@@ -32,20 +34,21 @@ test.each([
     timeoutSeconds: 60,
     stopAfterRun: false,
   };
-  await store.set("run:run", record);
+  await seedRun(store, "run:run", record);
   await claimEnvironment(store, "env", "run");
-  const set = store.set;
-  const commit = store.records.commitIfCurrent;
+
+  const commit = store.records.commit;
   let unavailable = true;
-  store.set = async (key, value) => {
-    if (unavailable && !clearFailure && key === "run:run" && (value as RunRecord).summary)
-      throw new Error("Result storage unavailable");
-    return set(key, value);
-  };
-  store.records.commitIfCurrent = async (group) => {
+  store.records.commit = async (group) => {
     if (
       unavailable &&
-      group.edits.some((edit) => (clearFailure ? edit.unset?.includes("/pendingResult") : edit.set?.["/summary"]))
+      group.edits.some(
+        (edit) =>
+          edit.kind === "runs" &&
+          "replace" in edit &&
+          edit.replace.summary &&
+          (!clearFailure || !edit.replace.pendingResult),
+      )
     )
       throw new Error("Result storage unavailable");
     return commit(group);
@@ -90,18 +93,15 @@ test.each([
     error: { code, message: "Result storage unavailable", retryable: false },
   };
   const jobs = new Map<string, Job>([[failed.id, failed]]);
-  if (linked) await store.collection("run-collectors").put("run", { jobId: failed.id });
+  if (linked) await seedWork(store, "run-collectors", "run", { jobId: failed.id });
   unavailable = false;
-  if (clearFailure)
-    await store.records.commit({
-      operationId: crypto.randomUUID(),
-      edits: [
-        {
-          recordId: store.records.id("run:run"),
-          set: { "/summary/logPath": "enriched.log", "/summary/tail": "later diagnostic" },
-        },
-      ],
+  if (clearFailure) {
+    const snapshot = await runSlot(store, "run");
+    await seedRun(store, "run:run", {
+      ...snapshot.run,
+      summary: { ...snapshot.run?.summary, logPath: "enriched.log", tail: "later diagnostic" },
     });
+  }
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
   const ctx = makeCommandContext({
     storage: store,
@@ -132,17 +132,17 @@ test.each([
       ? ["remote-tests:collect:run:failed"]
       : ["remote-tests:collect:run:first", "remote-tests:collect:run:failed"],
   );
-  expect(await store.collection("run-collectors").get("run")).toEqual({ jobId: "recovered" });
+  expect(await workQueue(store, "run-collectors").lookup("run")).toEqual({ jobId: "recovered" });
   await collectRun.run(ctx, { runId: "run" });
   const baseLog = timedOut ? { logPath: null, tail: "" } : { logPath: "run.log", tail: "actual test log" };
   const expectedLog = clearFailure ? { logPath: "enriched.log", tail: "later diagnostic" } : baseLog;
-  expect((await store.get<RunRecord>("run:run"))?.summary).toMatchObject({
+  expect((await runSlot(store, "run")).run?.summary).toMatchObject({
     status: timedOut ? "timed_out" : "passed",
     exitCode: timedOut ? null : 0,
     durationMs: timedOut ? 60000 : 17,
     ...expectedLog,
   });
-  expect((await store.get<RunRecord>("run:run"))?.pendingResult).toBeUndefined();
+  expect((await runSlot(store, "run")).run?.pendingResult).toBeUndefined();
   expect(receiptReads).toBe(1);
   expect(await activeRun(store, "env")).toBeNull();
 });
@@ -163,21 +163,22 @@ test.each([
     timeoutSeconds: 60,
     stopAfterRun: false,
   };
-  await store.set("run:run", record);
+  await seedRun(store, "run:run", record);
   await claimEnvironment(store, "env", "run");
-  const read = store.records.read;
-  const commit = store.records.commitIfCurrent;
+  const runId = (await runSlot(store, "run")).id;
+  const read = store.records.get;
+  const commit = store.records.commit;
   let failed = false;
   const failOnce = async () => {
     expect(await activeRun(store, "env")).toBe("run");
     failed = true;
     throw new Error("Checkpoint storage temporarily unavailable");
   };
-  store.records.read = async (id) => {
-    if (failure === "read" && !failed) await failOnce();
+  store.records.get = async (id) => {
+    if (failure === "read" && !failed && id === runId) await failOnce();
     return read(id);
   };
-  store.records.commitIfCurrent = async (group) => {
+  store.records.commit = async (group) => {
     if (failure === "write" && !failed) await failOnce();
     return commit(group);
   };
@@ -193,7 +194,7 @@ test.each([
   await expect(persistResult({ store }, record, summary, true)).resolves.toEqual(summary);
   expect(failed).toBe(true);
   expect(await activeRun(store, "env")).toBeNull();
-  expect((await store.get<RunRecord>("run:run"))?.pendingResult).toBeUndefined();
+  expect((await runSlot(store, "run")).run?.pendingResult).toBeUndefined();
 });
 
 test.each([
@@ -212,22 +213,16 @@ test.each([
     timeoutSeconds: 60,
     stopAfterRun: true,
   };
-  await store.set("run:run", record);
+  await seedRun(store, "run:run", record);
   await claimEnvironment(store, "env", "run");
-  const collection = store.collection.bind(store);
+  const commit = store.records.commit;
   let failed = false;
-  store.collection = <T>(name: string) => {
-    const current = collection<T>(name);
-    return {
-      ...current,
-      createIfAbsent: async (id: string, value: T) => {
-        if (name === failure && !failed) {
-          failed = true;
-          throw new Error("Intent storage temporarily unavailable");
-        }
-        return current.createIfAbsent(id, value);
-      },
-    };
+  store.records.commit = async (group) => {
+    if (!failed && group.edits.some((edit) => edit.kind === failure)) {
+      failed = true;
+      throw new Error("Intent storage temporarily unavailable");
+    }
+    return commit(group);
   };
   const summary = {
     runId: "run",
@@ -256,7 +251,7 @@ test.each([
   ).resolves.toEqual(summary);
   expect(failed).toBe(true);
   expect(await activeRun(store, "env")).toBe("run");
-  expect(await store.collection("environment-cleanups").get("run:env")).toMatchObject({ runId: "run", stop: true });
-  expect(await store.collection("pending-run-logs").get("run")).toMatchObject({ runId: "run" });
-  expect((await store.get<RunRecord>("run:run"))?.summary).toEqual(summary);
+  expect(await workQueue(store, "environment-cleanups").lookup("run:env")).toMatchObject({ runId: "run", stop: true });
+  expect(await workQueue(store, "pending-run-logs").lookup("run")).toMatchObject({ runId: "run" });
+  expect((await runSlot(store, "run")).run?.summary).toEqual(summary);
 });

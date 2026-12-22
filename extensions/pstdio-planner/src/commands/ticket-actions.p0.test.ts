@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { createSessionResource, makeCommandArgs } from "./command-context.fixture";
@@ -14,7 +15,7 @@ import {
 
 describe("createWorkspaceCommand", () => {
   test("creates an anchored workspace for the ticket without starting a session", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const storedTicket = await ticketsCollection(storage).get(ticket.id);
     if (!storedTicket) {
@@ -73,7 +74,7 @@ describe("createWorkspaceCommand", () => {
   });
 
   test("stores ticket ancestry on created workspace anchors", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
     const child = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { title: "Child", parentId: parent.id } }),
@@ -121,7 +122,7 @@ describe("createWorkspaceCommand", () => {
 
 describe("proposal comments", () => {
   test("refine ticket starts refinement without emitting a proposal review comment", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
     const comments: unknown[] = [];
 
@@ -145,7 +146,7 @@ describe("proposal comments", () => {
   });
 
   test("proposal refined emits a proposal review comment", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
     const comments: unknown[] = [];
 
@@ -169,7 +170,7 @@ describe("proposal comments", () => {
 
   test("approve proposal records approval in activity", async () => {
     expect(approveProposalCommand.menus).toHaveLength(1);
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
     const resolutions: unknown[] = [];
 
@@ -198,7 +199,7 @@ describe("breakIntoSubTicketsCommand", () => {
 
     await breakIntoSubTicketsCommand.run(
       ...makeCommandArgs({
-        storage: createMemoryStorage(),
+        storage: plannerStorage(),
         params: {
           rowId: "ticket-1",
           agent: { harnessId: "codex", model: "gpt-5" },

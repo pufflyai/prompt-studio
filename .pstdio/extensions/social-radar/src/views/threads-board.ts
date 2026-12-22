@@ -5,10 +5,11 @@ import {
   type KanbanRendererSettings,
 } from "@pstdio/sdk/extensions";
 import { commands } from "../commands";
+import { radarItems, threadSummaries } from "../radar-records";
 import { type Idea, isNewPost, type Thread } from "../schemas";
 import { readSettings } from "../settings";
 import { channelNames } from "../sites";
-import { ideasOf, pageRef, radarChanged, threadRef, threadsOf } from "../store";
+import { pageRef, radarChanged, threadRef } from "../store";
 import { plural } from "../text";
 
 // One level: threads to join are New, posts to publish are Ideas.
@@ -87,6 +88,7 @@ export const threadsBoard = defineView({
   icon: "list",
   body: {
     kind: "kanban",
+    views: { kind: "view" },
     defaultSettings: settings,
     defaultViews: [
       view("active", "Active", { status: ["new", "idea"] }),
@@ -97,9 +99,9 @@ export const threadsBoard = defineView({
     defaultActiveViewId: "active",
     refreshEvents: [radarChanged],
     async query(ctx) {
-      const ideas = await ideasOf(ctx).list();
+      const ideas = await radarItems(ctx, "ideas");
       // Newest first, so equal relevance falls back to the date.
-      const threads = (await threadsOf(ctx).list()).sort((a, b) => b.foundAt.localeCompare(a.foundAt));
+      const threads = (await threadSummaries(ctx)).sort((a, b) => b.foundAt.localeCompare(a.foundAt));
       const { channels } = await readSettings(ctx.settings);
       const names = channelNames(channels);
       const sites = [...new Set([...channels.map((channel) => channel.id), ...threads.map((thread) => thread.site)])];

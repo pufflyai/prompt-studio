@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { observedSessionChange, readChange, renderedObservation } from "./changes";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 test("an expired permission request cannot be observed through an older reply after cancellation", async () => {
   const session = {
@@ -19,7 +20,7 @@ test("an expired permission request cannot be observed through an older reply af
     { id: "reply", role: "assistant" as const, parts: [{ type: "text" as const, text: "answer is 42" }] },
   ];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resource: { type: "session", extensionId: "pstdio", projectId: "project", id: "s" },
@@ -44,7 +45,7 @@ test("an explicit read witnesses every returned permission while the viewer witn
   };
   const approvals = [{ id: "first" }, { id: "second" }];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resource: { type: "session", extensionId: "pstdio", projectId: "project", id: "s" },
@@ -88,7 +89,7 @@ test("completion metadata cannot acknowledge a still-streaming fragment with the
 
 test("reply-only receipts name the actual content rather than an absent approval", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: { resources: { observeChange: async () => "receipt" } },
   });
@@ -115,7 +116,7 @@ test("reply-only receipts name the actual content rather than an absent approval
 
 test("question receipts identify their exact request and containing transcript row", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: { resources: { observeChange: async () => "receipt" } },
   });
@@ -142,7 +143,7 @@ test("question receipts identify their exact request and containing transcript r
 
 test("a historical conversation without tracked positions establishes revision zero from displayed content", async () => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: { resources: { observeChange: async (_resource, stamp) => JSON.stringify(stamp) } },
   });
@@ -163,7 +164,7 @@ test("a receipt the host cannot issue yet leaves the conversation readable", asy
     changePositions: { input: { id: "question", position: 1 } },
   };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resources: {
@@ -187,7 +188,7 @@ test("a changed reader still fails the observation so the read reconnects", asyn
     changePositions: { input: { id: "question", position: 1 } },
   };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resources: {

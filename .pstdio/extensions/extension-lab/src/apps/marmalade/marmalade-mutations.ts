@@ -1,4 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import { assertSaved, labKey, snapshot } from "../../lab-records";
 import type { MarmaladeAction } from "./marmalade.types";
 import { marmaladeEditingChanges, marmaladeEditingState } from "./marmalade-editing-state";
 import { marmaladeChanged } from "./marmalade-events";
@@ -9,8 +10,6 @@ import {
   marmaladePresentation,
 } from "./marmalade-presentation";
 import {
-  assertMarmaladeSaved,
-  marmaladeDocumentEdits,
   marmaladeJson,
   marmaladeKeys,
   marmaladePresentationEdits,
@@ -30,7 +29,7 @@ const emitMarmaladeChange = (ctx: CommandContext, keys: (keyof typeof marmaladeK
     {
       refresh: {
         extensionId: ctx.extensionId,
-        recordIds: keys.map((key) => ctx.storage.records.id(marmaladeKeys[key])),
+        recordIds: keys.map((key) => labKey(ctx.storage, marmaladeKeys[key])),
       },
     },
   );
@@ -53,7 +52,7 @@ export const mutateMarmalade = async (
   const presentationOnly = isMarmaladePresentationAction(action);
   const previous = await ctx.storage.records.outcome(operationId);
   if (previous) {
-    assertMarmaladeSaved(previous);
+    assertSaved(previous);
     const result = await currentResult(ctx, presentationOnly);
     await emitMarmaladeChange(ctx, presentationOnly ? ["presentation"] : ["document", "history", "presentation"]);
     return result;
@@ -61,12 +60,13 @@ export const mutateMarmalade = async (
   if (presentationOnly) {
     const record = await readMarmaladePresentationRecord(ctx.storage);
     const values = applyMarmaladePresentation(record.values, record.layers, action);
-    assertMarmaladeSaved(
+    assertSaved(
       await ctx.storage.records.commit({
         operationId,
         edits: [
           {
-            recordId: ctx.storage.records.id(marmaladeKeys.presentation),
+            kind: "marmalade",
+            id: labKey(ctx.storage, marmaladeKeys.presentation),
             set: {
               "/version": 1,
               ...marmaladePresentationEdits(record.values, values),
@@ -89,17 +89,22 @@ export const mutateMarmalade = async (
   const next = applyMarmaladeHistory(current.state, current.history, action);
   if (action.type === "undo" || action.type === "redo") next.history = { ...next.history, boundary: operationId };
   const presentation = marmaladePresentationRecord(next.state);
-  assertMarmaladeSaved(
+  // Undo must always refer to the document that produced it. Selection and zoom stay independently editable.
+  const [document, history] = await Promise.all([
+    snapshot(ctx.storage, { version: 2, document: next.state.document }),
+    snapshot(ctx.storage, next.history),
+  ]);
+  assertSaved(
     await ctx.storage.records.commit({
       operationId,
+      conditional: true,
+      localGuards: current.localGuards,
       edits: [
+        { kind: "marmalade", id: labKey(ctx.storage, marmaladeKeys.document), replace: document },
+        { kind: "marmalade", id: labKey(ctx.storage, marmaladeKeys.history), replace: history },
         {
-          recordId: ctx.storage.records.id(marmaladeKeys.document),
-          set: { "/version": 2, ...marmaladeDocumentEdits(current.state.document, next.state.document) },
-        },
-        { recordId: ctx.storage.records.id(marmaladeKeys.history), replace: marmaladeJson(next.history) },
-        {
-          recordId: ctx.storage.records.id(marmaladeKeys.presentation),
+          kind: "marmalade",
+          id: labKey(ctx.storage, marmaladeKeys.presentation),
           set: {
             "/version": 1,
             "/documentId": presentation.documentId,

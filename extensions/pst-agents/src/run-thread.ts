@@ -159,8 +159,7 @@ export async function markUnconfirmedReply(
   if (!run.targetSessionId || run.status !== "uncertain" || run.reason) return;
   await saveRecords(ctx.storage, [
     {
-      recordId: record.recordId,
-      expectedRevision: record.revision,
+      target: record,
       set: { "/reason": unconfirmed },
     },
   ]);

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, makeCommandContext } from "@pstdio/sdk/testing";
 import { deployedTemplatesView } from "./deployed-workbench";
 import { jobFile, removeJobTemplate, saveJobTemplate } from "./testing/job-templates";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 function fixture() {
   const files = createMemoryRepoFiles();
@@ -14,7 +15,7 @@ function fixture() {
     { name: "other", version: "1.10.0-rc.1", status: "available" },
   ];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: createRunStorage(),
     params: {},
     overrides: {
       workspaceFiles: undefined,

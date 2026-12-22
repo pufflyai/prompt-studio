@@ -1,7 +1,8 @@
 import { defineView } from "@pstdio/sdk/extensions";
 import { buildDigestMarkdown } from "../digest-markdown";
+import { radarItems, readRadar, threadSummaries } from "../radar-records";
 import { readSettings } from "../settings";
-import { ideasOf, radarChanged, runsOf, threadsOf } from "../store";
+import { radarChanged } from "../store";
 
 export const digestView = defineView({
   id: "digest",
@@ -12,10 +13,10 @@ export const digestView = defineView({
     refreshEvents: [radarChanged],
     async load(ctx, { renderer }) {
       const id = renderer.resource?.id;
-      const run = id ? await runsOf(ctx).get(id) : null;
+      const run = id ? await readRadar(ctx, "runs", id) : null;
       if (!run) return { emptyState: { title: "Run not found", description: "Pick a run under Runs." } };
-      const threads = await threadsOf(ctx).list();
-      const ideas = (await ideasOf(ctx).list()).filter((idea) => idea.runId === run.id);
+      const threads = await threadSummaries(ctx);
+      const ideas = await radarItems(ctx, "ideas", { "/value/runId": run.id });
       const { channels } = await readSettings(ctx.settings);
       return {
         fileName: "digest.md",

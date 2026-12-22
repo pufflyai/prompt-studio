@@ -128,7 +128,7 @@ export const writeRepository = async (
   const home = await ctx.workspaces.getDefault();
   const homePath = home?.rootPath ?? home?.root_path;
   if (!homePath) throw new Error("The project folder is unavailable.");
-  const name = `patches/${ctx.storage.ids.create()}.patch`;
+  const name = `patches/${ctx.storage.records.ids.create()}.patch`;
   await ctx.extensionFiles.writeText(name, replacementPatch(before, serializeBook(book)));
   try {
     const result = await git(ctx, root, [

@@ -6,14 +6,16 @@ test("a rejected live write reports the watch failure and releases its hold with
       process.execPath,
       "-e",
       `
-      import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+      import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+      import { makeCommandContext } from "@pstdio/sdk/testing";
       import { watchConversation } from ${JSON.stringify(`${import.meta.dir}/watch.ts`)};
-      import { nativeSubmissionIndex } from ${JSON.stringify(`${import.meta.dir}/native-submission.ts`)};
+      import { sessionKinds } from ${JSON.stringify(`${import.meta.dir}/session-kinds.ts`)};
       let closed = 0;
       const controller = new AbortController();
       const queue = { requests: [], activeRunStartedAt: null, steeringAvailable: false, steeringUnavailableReason: null };
+      const fixture = createMemoryRecords({ kinds: sessionKinds });
       const ctx = makeCommandContext({
-        storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {}, overrides: {
+        storage: fixture.storage, params: {}, overrides: {
           signal: controller.signal,
           stream: { write: async (value) => {
             if ("fragment" in value) throw new Error("Presentation closed");
@@ -37,6 +39,7 @@ test("a rejected live write reports the watch failure and releases its hold with
       let failure;
       try { await watchConversation(ctx, { type: "session", id: "s" }); }
       catch (error) { failure = error.message; }
+      await fixture.close();
       console.log(JSON.stringify({ closed, failure }));
     `,
     ],

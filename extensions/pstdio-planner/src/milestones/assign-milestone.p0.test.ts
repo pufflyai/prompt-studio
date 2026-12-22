@@ -1,15 +1,17 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
+import { plannerStorage } from "../data/planner-storage.fixture";
+import { ticketRecords } from "../data/ticket-records";
 import { assignMilestone } from "./assign-milestone";
+import { seedPlan } from "./plan.fixture";
 
 test("assigning a ticket by an old number changes that ticket's milestone", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
-  await storage.set("timeline.plan", {
+  await seedPlan(storage, {
     deadlines: [
       { id: "first-date", date: "2026-11-01" },
       { id: "second-date", date: "2026-11-02" },
@@ -34,11 +36,11 @@ test("assigning a ticket by an old number changes that ticket's milestone", asyn
 });
 
 test("archived tickets cannot be assigned to a milestone", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const archived = await createTicketCommand.run(ctx, { title: "Archived" });
-  const records = storage.collection<Record<string, unknown>>("tickets");
-  await records.put(archived.id, { ...(await records.get(archived.id)), archived: true });
+  const records = ticketRecords(storage);
+  await records.put(archived.id, { ...(await records.get(archived.id))!, archived: true });
   await expect(assignMilestone(ctx, { ticket: archived.id, deadline: "none" })).rejects.toThrow(
     `Unknown ticket "${archived.id}".`,
   );

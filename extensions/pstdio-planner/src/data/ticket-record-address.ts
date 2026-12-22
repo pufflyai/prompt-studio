@@ -1,44 +1,34 @@
-import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
+import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
+import type { ExtensionStorageApi, RecordView } from "@pstdio/sdk/extensions";
 import type { StoredTicketRecord } from "./ticket-tag-storage";
 
-/** The deprecated collection tickets lived in until storage version 5 moved them to records. */
 export const TICKETS_COLLECTION = "tickets";
-/** Each ticket is the record `records.id(TICKET_KEY_PREFIX + ticketId)`. */
 export const TICKET_KEY_PREFIX = "ticket:";
-export const ticketRecordId = (storage: ExtensionStorageApi, id: string) =>
-  storage.records.id(`${TICKET_KEY_PREFIX}${id}`);
 
-export const liveRecord = (record: StorageRecord) => record.exists && !record.deleted;
+// Allocations use the core resource ID. Imported records retain their original
+// address so native editors, links and edits on another device still agree.
+export const ticketRecordId = (_storage: ExtensionStorageApi, id: string) => id;
+export const ticketAddresses = (storage: ExtensionStorageApi, id: string) => [
+  projectCollectionItemId(storage.records.projectId, TICKETS_COLLECTION, id),
+  projectRecordId(storage.records.projectId, TICKET_KEY_PREFIX + id),
+  id,
+];
 
 export const isLegacyTicketAddress = (storage: ExtensionStorageApi, id: string, recordId: string) =>
-  recordId !== ticketRecordId(storage, id);
+  recordId === projectCollectionItemId(storage.records.projectId, TICKETS_COLLECTION, id);
 
-const storedTicketAtAddress = (record: StorageRecord, legacy: boolean) =>
-  liveRecord(record)
-    ? ((legacy ? (record.value as { value: unknown }).value : record.value) as StoredTicketRecord)
-    : undefined;
+export const storedTicketAtAddress = (record: RecordView | undefined, id: string) => {
+  if (!record || (record.kind !== "ticket" && record.kind !== TICKETS_COLLECTION)) return undefined;
+  const body = record.kind === TICKETS_COLLECTION ? record.value.value : record.value;
+  if (!body || typeof body !== "object" || Array.isArray(body) || body.id !== id) return undefined;
+  const { links: _links, ...stored } = body;
+  return stored as unknown as StoredTicketRecord;
+};
 
-/** Read up to 100 tickets by record address, in request order. */
 export const readTicketRows = async (
   storage: ExtensionStorageApi,
   rows: { recordId: string; fields: Record<string, unknown> }[],
 ) => {
-  const records = await storage.records.readMany(rows.map((row) => row.recordId));
-  const movedCandidates: { index: number; nativeId: string }[] = [];
-  const tickets = records.map((record, index) => {
-    const row = rows[index]!;
-    const nativeId = ticketRecordId(storage, String(row.fields.id));
-    const legacy = row.recordId !== nativeId;
-    const ticket = storedTicketAtAddress(record, legacy);
-    if (!ticket && legacy) movedCandidates.push({ index, nativeId });
-    return ticket;
-  });
-  // An owner can move tickets after indexed selection but before the full-record read.
-  if (movedCandidates.length) {
-    const moved = await storage.records.readMany(movedCandidates.map(({ nativeId }) => nativeId));
-    for (const [index, record] of moved.entries()) {
-      tickets[movedCandidates[index]!.index] = storedTicketAtAddress(record, false);
-    }
-  }
-  return tickets;
+  const records = await storage.records.getMany(rows.map((row) => row.recordId));
+  return records.map((record, i) => storedTicketAtAddress(record, String(rows[i]!.fields.id)));
 };

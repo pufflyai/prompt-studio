@@ -1,5 +1,7 @@
 # Executable extension examples
 
+The controls, panel and resource reviewer examples use the SQLite pilot and require a host and SDK with API 0.7. Declare `engines.pstdio` as `^0.7.0` for those examples.
+
 Use these TypeScript and TSX files as the source for authoring snippets. They are compiled by the skills package's typecheck and shipped with this skill. All use public SDK imports. Copy each example with its local imports; the resource reviewer is a folder, not a single-file snippet.
 
 - [Resource reviewer](examples/resource-reviewer/extension.ts) combines a searchable catalog, native tree, custom preview, attached native inspector, and event-driven refresh. Start here for a review or editing tool.
@@ -24,11 +26,11 @@ With the published 0.44 SDK, a webview declares `placement.close` and calls `cli
 
 See [pages](pages.md) for ownership and [validation](validation.md) for the installation loop.
 
-Native [controls.ts](./examples/controls.ts) shows typed text and read-only fields, storage, refresh events, and command outcomes. [table-navigation.ts](./examples/table-navigation.ts) shows a typed callback that refers to a page defined later. These files compile with the skill package.
+Include the exported `storage` declaration in `defineExtension`. Native [controls.ts](./examples/controls.ts) shows typed text and read-only fields, storage, refresh events, and command outcomes. [table-navigation.ts](./examples/table-navigation.ts) shows a typed callback that refers to a page defined later. These files compile with the skill package.
 
 ## Resource reviewer
 
-Copy the complete `examples/resource-reviewer` folder into an extension package. Set `main` to its `extension.ts`, and keep its `preview-entry.tsx` package asset inside that package. For the example, use package name `resource-reviewer`, publisher `examples`, display name `Resource reviewer`, `type: "module"`, and an `engines.pstdio` range chosen with the [version check](extension-api.md#check-versions-before-choosing-an-api). When adapting its identity, update the qualified event owner in `catalog.ts` to match the resulting extension ID. Choose [scope](scope.md) for the actual user request; the example does not require a custom mode or host chrome overrides.
+Copy the complete `examples/resource-reviewer` folder into an extension package. Set `main` to its `extension.ts`, and keep its `preview-entry.tsx` package asset inside that package. For the example, use package name `resource-reviewer`, publisher `examples`, display name `Resource reviewer`, `type: "module"`, and `engines.pstdio` set to `^0.7.0` after the [version check](extension-api.md#check-versions-before-choosing-an-api). When adapting its identity, update the qualified event owner in `catalog.ts` to match the resulting extension ID. Choose [scope](scope.md) for the actual user request; the example does not require a custom mode or host chrome overrides.
 
 | File | Responsibility |
 | --- | --- |

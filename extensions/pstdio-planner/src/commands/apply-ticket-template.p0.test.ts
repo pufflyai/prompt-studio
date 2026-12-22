@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
 import { ticketMarkdownPath } from "../data/draft-storage";
 import { parseTicketFrontmatter, stripFrontmatter } from "../data/frontmatter";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { defaultProjectRoot, makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 
 describe("applyTicketTemplateCommand", () => {
   test("preserves the ticket title and renders ticket placeholders", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const projectFiles = createMemoryRepoFiles();
     const ticket = await createTicketCommand.run(
       ...makeCommandArgs({

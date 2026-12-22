@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAutomationApi, ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { commands } from "./commands";
 import { type Api, PocketCoderError } from "./connection";
 import { runDeps } from "./context";
 import { cleanupRunEnvironment, enqueueEnvironmentCleanup } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
 import { localProcess } from "./process-fixture";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage } from "./run-storage-fixture";
 import { listRuns, startRun } from "./runs";
 
 let root: string;
@@ -32,7 +33,7 @@ test.each([
   { kind: "preview" as const },
   { environmentId: "env" },
 ])("canceled provisioning is cleaned by an independently scoped automation (%j)", async (input) => {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   const parent = new AbortController();
   const entered = Promise.withResolvers<void>();
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
@@ -140,7 +141,7 @@ test.each([
 });
 
 test("cleanup preserves another owner's claim", async () => {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   await claimEnvironment(store, "env", "other");
   let stops = 0;
   const api: Api = async () => {
@@ -151,11 +152,11 @@ test("cleanup preserves another owner's claim", async () => {
     stopped: false,
   });
   expect(stops).toBe(0);
-  expect(await store.collection("environment-claims").get("env")).toMatchObject({ runId: "other" });
+  expect(await workQueue(store, "environment-claims").lookup("env")).toMatchObject({ runId: "other" });
 });
 
 test("failed cleanup retains the owning claim and can resume safely", async () => {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   await claimEnvironment(store, "env", "owner");
   const failure = new PocketCoderError(401, "Sign in again");
   let failing = true;
@@ -179,7 +180,7 @@ test("an unavailable cleanup queue reports the environment and preserves its err
   const canceled = new AbortController();
   canceled.abort();
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: createRunStorage(),
     params: {},
     overrides: {
       signal: canceled.signal,

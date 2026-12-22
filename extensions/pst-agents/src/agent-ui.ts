@@ -1,4 +1,4 @@
-import { type CommandContext, defineCommand, params, type StoragePredicate } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, params } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
 import { activityAnswers, activityIds } from "./activity-answers";
 import {
@@ -9,6 +9,7 @@ import {
   readTurnReceipt,
   taskText,
 } from "./activity-details";
+import { activityPage } from "./activity-model";
 import { readPosts } from "./activity-post";
 import { activitySessions } from "./activity-sessions";
 import { ensureSupervisor } from "./agent-directory";
@@ -17,18 +18,17 @@ import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./com
 import { deleteRoutine } from "./delete-routine";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
-import { runIndex } from "./indexes";
 import { readMemory } from "./memory";
 import { activitySessionTarget } from "./navigation";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
-import { routineIndex } from "./routine-indexes";
 import { loadStoredRoutine, readRoutinePrompt } from "./routine-store";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { submitInOrder } from "./run-thread";
 import { getRunSession } from "./run-workspace";
 import { loadRun, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
+import { liveRows, markdownFile } from "./storage";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
@@ -52,6 +52,11 @@ export const activitySubmit = defineCommand({
   },
 });
 
+const activityPlan = (thread: boolean, selected: boolean) => {
+  if (thread) return selected ? "selected-thread" : "thread";
+  return selected ? "selected" : "recent";
+};
+
 export const activityList = defineCommand({
   id: "ui.activity.list",
   title: "Read Supervisor activity",
@@ -72,31 +77,25 @@ export const activityList = defineCommand({
         : null;
     const threadSessionId = thread?.sessionId ?? threadReceipt?.sessionId;
     if (thread && !threadSessionId) throw new Error("This conversation is unavailable. Return to Activity.");
-    const matchAgent = { field: "agentId", op: "eq" as const, value: agent.id };
-    const all: StoragePredicate[] = [matchAgent];
-    if (thread && threadSessionId)
-      all.push({
-        any: [
-          { field: "id", op: "eq", value: thread.id },
-          { field: "sessionId", op: "eq", value: threadSessionId },
-          { field: "threadId", op: "eq", value: thread.id },
-        ],
-      });
-    if (input.ids)
-      all.push({ any: activityIds.parse(input.ids).map((value) => ({ field: "id", op: "eq" as const, value })) });
-    const page = await ctx.storage.records.query({
-      index: runIndex.name,
-      fields: ["id"],
-      limit: 12,
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-      where: { all },
-    });
+    const ids = input.ids ? activityIds.parse(input.ids) : undefined;
+    const plan = activityPlan(!!thread, !!ids);
+    const page = await activityPage(
+      ctx.storage.records,
+      plan,
+      {
+        agentId: agent.id,
+        ...(thread && threadSessionId && { threadId: thread.id, sessionId: threadSessionId }),
+        ...(ids && { ids }),
+      },
+      12,
+      input.cursor,
+    );
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     const actionsFor = activityActions(ctx);
     const upcoming = state.enabled && !input.cursor && !input.ids ? upcomingRoutines(ctx, agent) : Promise.resolve([]);
     const items = await Promise.all(
-      page.records.map(async ({ fields }) => {
+      page.rows.map(async ({ fields }) => {
         const saved = await loadRun(ctx.storage, String(fields.id));
         if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
         const run = saved.run;
@@ -151,7 +150,7 @@ export const activityList = defineCommand({
       items,
       upcoming: await upcoming,
       threadId: input.threadId,
-      nextCursor: page.cursor,
+      nextCursor: page.after ?? null,
     };
   },
 });
@@ -186,20 +185,18 @@ export const routinesList = defineCommand({
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
     const page = await ctx.storage.records.query({
-      index: routineIndex.name,
-      fields: ["id"],
+      kind: "routines",
+      orderBy: "nextDueAt",
       limit: 20,
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-      where: { field: "agentId", op: "eq", value: agent.id },
+      after: input.cursor,
+      where: { agentId: agent.id },
     });
     const canDelete = (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
     const items = await Promise.all(
-      page.records.map(async ({ fields, recordId }) => {
-        const current = await ctx.storage.records.read(recordId);
-        if (current.deleted) return null;
-        const { record, routine } = await loadStoredRoutine(ctx, String(fields.id), current);
+      (await liveRows(ctx.storage.records, page.rows)).map(async (current) => {
+        const { record, routine } = await loadStoredRoutine(ctx, String(current.value.id), current);
         if (routine.agentId !== agent.id) throw new Error("This routine is unavailable.");
-        const prompt = routine.deleting ? "" : await readRoutinePrompt(ctx.storage, record.asset);
+        const prompt = routine.deleting ? "" : await readRoutinePrompt(ctx.storage, markdownFile(record));
         return {
           id: routine.id,
           name: routine.name,
@@ -216,7 +213,7 @@ export const routinesList = defineCommand({
         };
       }),
     );
-    return { items: items.filter((item) => item !== null), nextCursor: page.cursor };
+    return { items, nextCursor: page.next };
   },
 });
 

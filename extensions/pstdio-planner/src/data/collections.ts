@@ -2,16 +2,23 @@ import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { dependencyBlockerRefs, withIndependentBlockers } from "./dependency-blockers";
 import { publishTicketChanges } from "./ticket-activity";
 import { normalizeTicketDependencies } from "./ticket-dependencies";
-import { deleteTicketBlobs, deleteTicketFileContent, deleteTicketScopedBlobs } from "./ticket-file-content";
+import { deleteTicketBlobs, deleteTicketScopedBlobs } from "./ticket-file-content";
 import { queueTicketWrite } from "./ticket-write-queue";
 import type { StoredStatus, StoredTag, StoredTicket, Ticket } from "./types";
 
 export { TICKETS_COLLECTION } from "./ticket-records";
 
-import { readTicketIdentity, type TicketContext, withTicketIdentities, withTicketIdentity } from "./ticket-identity";
-import { changeTicketRecord, ticketRecord, ticketRecords } from "./ticket-records";
-export const STATUSES_COLLECTION = "ticket-statuses";
-export const TAGS_COLLECTION = "ticket-tags";
+import { statusesCollection, tagsCollection } from "./definition-query";
+import {
+  readTicketIdentity,
+  type TicketContext,
+  ticketWithIdentity,
+  withTicketIdentities,
+  withTicketIdentity,
+} from "./ticket-identity";
+import { changeTicketRecord, isDeletedTicket, ticketRecord, ticketRecords, ticketValue } from "./ticket-records";
+
+export { STATUSES_COLLECTION, statusesCollection, TAGS_COLLECTION, tagsCollection } from "./definition-query";
 
 // File bodies and images are blobs, deleted once the ticket stops using them. A write that read
 // the ticket before such a change would bring back references to deleted blobs. So only
@@ -87,7 +94,7 @@ export const ticketsCollection = (ctx: TicketContext) => {
       queueTicketWrite(id, async () => {
         await records.delete(id, beforeCommit);
         if (await records.get(id)) throw new Error(`Ticket ${id} is still present after deletion`);
-        await deleteTicketBlobs(ctx.storage, id);
+        if (await isDeletedTicket(ctx.storage, id)) await deleteTicketBlobs(ctx.storage, id);
       }),
   };
 };
@@ -110,18 +117,28 @@ export const changeTicketFiles = (ctx: TicketContext, ticketId: string, change: 
     const unused = (ids: string[], kept: string[]) => ids.filter((id) => !kept.includes(id));
     const bodies = (ticket: StoredTicket) => (ticket.files ?? []).map((file) => file.blobId);
     const images = (ticket: StoredTicket) => (ticket.attachments ?? []).map((attachment) => attachment.id);
-    await deleteTicketFileContent(ctx.storage, ticketId, unused(bodies(stored), bodies(next)));
-    await deleteTicketScopedBlobs(ctx.storage, ticketId, unused(images(stored), images(next)));
+    await deleteTicketScopedBlobs(
+      ctx.storage,
+      ticketId,
+      unused([...bodies(stored), ...images(stored)], [...bodies(next), ...images(next)]),
+    );
     return next;
   });
 
-export const statusesCollection = (storage: ExtensionStorageApi) =>
-  storage.collection<StoredStatus>(STATUSES_COLLECTION);
+// Number and contents share the same operation. Failed validation consumes neither.
+export const allocateTicket = async (ctx: TicketContext, input: Omit<StoredTicket, "id">) => {
+  const { records } = ctx.storage;
+  const id = records.ids.create();
+  const ticket = { ...input, id };
+  const identity = await ctx.resources.allocate({
+    kind: "ticket",
+    id,
+    operationId: records.ids.create(),
+    record: { kind: "ticket", value: ticketValue(ticket) },
+  });
+  return ticketWithIdentity(ticket, identity);
+};
 
-export const tagsCollection = (storage: ExtensionStorageApi) => storage.collection<StoredTag>(TAGS_COLLECTION);
-
-// The runtime's collection.create() stores the value *without* the generated id,
-// so list()/get() would lose it. We own the id and persist it inside the value.
 export const putTicket = async (ctx: TicketContext, ticket: StoredTicket) => {
   const next = await withDerivedTicketState(ctx, await withTicketIdentity(ctx, ticket));
   await ticketsCollection(ctx).put(ticket.id, next);

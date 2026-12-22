@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { sessionBrowser } from "../refs";
 import { archive, create, open, remove, resolve, switchConversation } from "./navigation";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 test("new drafts keep explicit and contextual workspace, harness and device identity", async () => {
   const opened: unknown[] = [];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resource: {
@@ -34,7 +35,7 @@ test("opening a saved conversation into its invoking viewer preserves page and p
   const opened: unknown[] = [];
   const from = { type: "session", id: "previous", extensionId: "pstdio" };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resource: from,
@@ -57,7 +58,7 @@ test("typed Switch uses the invoking viewer while canonical lifecycle mutations 
   const mutated: string[] = [];
   const from = { type: "session", id: "source", extensionId: "pstdio" };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       resource: from,
@@ -100,7 +101,7 @@ test("typed Switch uses the invoking viewer while canonical lifecycle mutations 
 test("typed Switch refuses foreign kind, owner and project references before reading a session", async () => {
   let reads = 0;
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: {
@@ -128,7 +129,7 @@ test("typed Switch refuses foreign kind, owner and project references before rea
 test("public resolution preserves canonical identity and omits explicit foreign references before lookup", async () => {
   const reads: string[] = [];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: sessionStorage(),
     params: {},
     overrides: {
       sessions: {

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { makeCommandArgs } from "./command-context.fixture";
 import { plannerCommands } from "./index";
 import { openTicketsCommand } from "./open-tickets";
@@ -10,7 +11,7 @@ test("opens the tickets board through the registered Planner command", async () 
   expect(plannerCommands).toContain(openTicketsCommand);
   await openTicketsCommand.run(
     ...makeCommandArgs({
-      storage: createMemoryStorage(),
+      storage: plannerStorage(),
       params: {},
       overrides: {
         navigation: {

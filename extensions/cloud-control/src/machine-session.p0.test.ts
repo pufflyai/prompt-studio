@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { savePreference } from "./cloud-records";
 import { localMachineFixture } from "./local-machine.test-fixture";
 import { createMachineCommands } from "./machine-commands";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 test("connecting to a relay machine replaces its legacy binding and reuses the Codex session", async () => {
   const f = await localMachineFixture((request) => {
@@ -17,7 +19,7 @@ test("connecting to a relay machine replaces its legacy binding and reuses the C
       metadata: { "pstdio.device_id": "relay-device", "pstdio.workspace_id": "relay-workspace" },
     });
   });
-  const storage = createMemoryStorage();
+  const storage = createRunStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { extensionId: "pstdio.cloud-control" } });
   ctx.account.devices = async () => [
     {
@@ -90,7 +92,7 @@ test("connecting to a relay machine replaces its legacy binding and reuses the C
   const connect = () => connectMachine.run(ctx, { instance: f.ref.instanceId, machineId: f.ref.machineId });
 
   try {
-    await storage.set(key, legacySession.id);
+    await savePreference(storage, key, legacySession.id);
     const connected = await connect();
     expect(connected.sessionId).toBe(created[0]?.id);
     expect(connected.sessionId).not.toBe(legacySession.id);

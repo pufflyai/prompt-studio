@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -8,15 +9,22 @@ import { listTicketsCommand } from "./list-tickets";
 
 describe("listTicketsCommand", () => {
   test("rebuilds a summary when sync changes a ticket during display-name enrichment", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Local" } }));
     const query = storage.records.query.bind(storage.records);
     let changed = false;
     let projected = false;
+    const models = storage.records.readModels;
+    const project = models.project.bind(models);
+    models.project = async (input) => {
+      const page = await project(input);
+      if (page.rows.some((row) => row.fields.title === "Local")) projected = true;
+      return page;
+    };
     storage.records.query = async (input) => {
       const page = await query(input);
-      if (input.index === "ticket-view" && input.revision && input.fields?.includes("shorthand")) projected = true;
-      if (input.index === "definitions:ticket-statuses" && projected && !changed) {
+
+      if (input.kind === "ticket-statuses" && projected && !changed) {
         changed = true;
         await ticketsCollection(storage).put(ticket.id, { ...ticket, title: "Synced", content: "# Synced" });
       }
@@ -29,12 +37,13 @@ describe("listTicketsCommand", () => {
   });
 
   test("propagates unrelated storage failures without restarting the read", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Local" } }));
-    const query = storage.records.query.bind(storage.records);
+    const models = storage.records.readModels;
+    const query = models.project.bind(models);
     let pageQueries = 0;
-    storage.records.query = async (input) => {
-      if (input.index === "ticket-view" && input.revision) {
+    models.project = async (input) => {
+      if (input.fields?.includes("title")) {
         pageQueries++;
         throw new Error("Storage unavailable");
       }
@@ -48,12 +57,13 @@ describe("listTicketsCommand", () => {
   });
 
   test("restarts a first-page summary across successive sync revisions", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Local" } }));
-    const query = storage.records.query.bind(storage.records);
+    const models = storage.records.readModels;
+    const query = models.project.bind(models);
     let revisionChecks = 0;
-    storage.records.query = async (input) => {
-      if (input.index === "ticket-view" && input.revision && input.fields?.includes("shorthand")) {
+    models.project = async (input) => {
+      if (input.fields?.includes("title")) {
         revisionChecks++;
         if (revisionChecks <= 2)
           await ticketsCollection(storage).put(ticket.id, {
@@ -73,7 +83,7 @@ describe("listTicketsCommand", () => {
   });
 
   test("returns display rows and filters by status and parent", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     await seedDefaultTags(storage);
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
@@ -101,7 +111,7 @@ describe("listTicketsCommand", () => {
   });
 
   test("hides archived and draft tickets by default; flags select that subset", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     const open = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Open" } }));
     const done = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Done" } }));
@@ -118,4 +128,25 @@ describe("listTicketsCommand", () => {
     const drafts = await listTicketsCommand.run(...makeCommandArgs({ storage, params: { draft: true } }));
     expect(drafts.tickets.map((row) => row.shorthand)).toEqual([draft.shorthand]);
   });
+});
+
+test("lists only children with every selected tag, and continues an unchanged page", async () => {
+  const storage = plannerStorage();
+  const create = (title: string, tags: string[], parent?: string) =>
+    createTicketCommand.run(...makeCommandArgs({ storage, params: { title, tags, parent } }));
+  const parent = await create("Parent", []);
+  await create("Both", ["High", "Bug"], parent.shorthand);
+  await create("Only high", ["High"], parent.shorthand);
+  await create("Other", ["High", "Bug"]);
+  await create("Both again", ["High", "Bug"], parent.shorthand);
+  const list = (cursor?: string) =>
+    listTicketsCommand.run(
+      ...makeCommandArgs({ storage, params: { tags: ["High", "Bug"], parent: parent.shorthand, limit: 1, cursor } }),
+    );
+  const first = await list();
+  expect(first.total).toBe(2);
+  expect(first.cursor).toBeString();
+  const second = await list(first.cursor!);
+  expect([...first.tickets, ...second.tickets].map((t) => t.title).sort()).toEqual(["Both", "Both again"]);
+  expect(second.cursor).toBeNull();
 });

@@ -25,8 +25,9 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 
 | API | Availability | On an older host |
 | --- | --- | --- |
-| `ctx.storage.collection(name)` | Every 0.1 and 0.2 host. Deprecated from API 0.2.0. | Use it. |
-| `ctx.storage.records`, `ctx.storage.assets`, `client.assets` | API 0.2.0 and newer. Published 0.1.x SDKs do not have them. | Use `ctx.storage.collection`. |
+| `storage.kinds` with `ctx.storage.records.get`, `query` and `commit` | API 0.7 with the SQLite pilot | Use the storage API from the installed SDK. |
+| `ctx.storage.collection(name)` | Through API 0.6, deprecated from 0.2 | Check the collection methods in your installed SDK. |
+| `ctx.storage.records.read` with revision-based writes | APIs 0.2 through 0.6 | API 0.1 uses collections. |
 | `ctx.extensionFiles` root | API 0.1: `.pstdio/ext/<publisher>.<name>/`. API 0.2 (0.44, 0.45): `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. From 0.46: `.pstdio/extension-storage/<publisher>.<name>/`. | Use relative paths only; the methods are the same. |
 | `statuses` contributions (`defineStatuses`) | Deprecated from API 0.1.3. Removed on `main`, so the release after 0.43.x no longer has it. | Do not add new ones. Return enum attributes from the query instead. |
 | Setting `options` loaded from a command | API 0.1.2 and newer. | Use fixed `enum` choices. |
@@ -76,7 +77,15 @@ A command with `cli: true` is also a CLI command. Toolbar actions, row actions, 
 
 ### Storage results and writes
 
-These rules hold for `ctx.storage.collection(name)`, the API every current host supports.
+The [examples](examples.md) that persist records use extension API 0.7. Check the installed SDK and host before copying them.
+
+- Declare `storage.kinds` in the extension and give each edit a kind and ID. Use `ctx.storage.records.ids.create()` for a new ID.
+- Read one record with `records.get(id)`. For lists, pass `kind` and `limit` to `records.query`, then use `next` as the following page’s `after`.
+- Save related edits together using `records.commit({ operationId, edits })`. Retry an uncertain operation with the same ID. Check for `state === "refused"` before emitting an event.
+- For a conditional edit, pass `observed: row.at` and `conditional: true`. For a local creation that requires an unused ID, pass `localGuards: [{ id, at: null }]`.
+- Declare collaborative text by field path, for example `storage: { kinds: { note: { text: ["/body"] } } }`. Keep file references and structured data small. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
+
+For the earlier collection API through 0.6, use these rules when maintaining an existing extension.
 
 - `list()` returns a plain array of items: `TItem[]`. It is not `{ items }` or `{ rows }`. Map it to rows yourself in a table `query`.
 - `get(id)` returns the item or `undefined`.
@@ -84,9 +93,9 @@ These rules hold for `ctx.storage.collection(name)`, the API every current host 
 - `update(id, value)` replaces only an existing item. It throws if the item was deleted, so a late edit cannot bring a deleted item back. Use it for edits. Do not check `get` and then call `put`; another writer can delete the item between the two calls.
 - For mounted text files, `writeText` creates or replaces and `updateText` changes only an existing file.
 
-- Keep records small. From API 0.3 (Prompt Studio 0.46), the host refuses a record over 256 KiB and a commit over 4 MiB of JSON. Store file bodies, images, and other large content as files. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
+- Keep records small. On APIs 0.3 through 0.6 the host refuses a record over 256 KiB and a commit over 4 MiB of JSON. Store file bodies, images, and other large content as files. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
 
-On API 0.2.0 and newer hosts, prefer `ctx.storage.records`. Read a record, keep its revision, and commit related changes as one group. Read the [save workflow](https://prompt.studio/docs/guides/sdk/storage/) before you use it.
+On APIs 0.2 through 0.6, prefer `ctx.storage.records`. Read a record, keep its revision, and commit related changes as one group. Read the [save workflow](https://prompt.studio/docs/guides/sdk/storage/) before you use it.
 
 ### Save first, then emit the event
 
@@ -123,7 +132,7 @@ pst <name> list --project-id <first-project-id> --json
 pst <name> list --project-id <second-project-id> --json
 ```
 
-Use a scope from `ctx.storage.scope(...)` only for data owned by a resource or another named group inside the same project.
+On API 0.7, pass a group to `ctx.storage.files.put(input, scope)` and `ctx.storage.files.list(scope)` for resource-owned files. Earlier versions use `ctx.storage.scope(...)`.
 
 ### Board lanes
 

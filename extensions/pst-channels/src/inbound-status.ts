@@ -32,7 +32,7 @@ export const replyContext = (ctx: InboundContext): InboundContext => {
 // Messages steered into a running request share its first visible reply.
 async function clearJoined(ctx: InboundContext, owner: Inbound) {
   const page = await pendingInbound(ctx.storage, maxPending, owner.conversationId);
-  for (const { fields } of page.records) {
+  for (const { fields } of page.rows) {
     if (typeof fields.id !== "string" || fields.id === owner.id) continue;
     const { value } = await readInbound(ctx.storage, fields.id);
     if (value?.joinedId !== owner.id || value.requestId !== owner.requestId) continue;

@@ -18,7 +18,7 @@ export const assertSingleSelectConversion = async (
 ) => {
   if (nextType !== "single_select" || tag.type === "single_select") return;
   const optionIds = new Set(tag.options.map(({ id }) => id));
-  for await (const page of ticketRecordPages(ctx.storage, ticketTagSelection(tag.id), "ticket-tags")) {
+  for await (const page of ticketRecordPages(ctx.storage, ticketTagSelection(tag.id))) {
     const conflicts = page.filter(
       (ticket) => tagValueIds(ticket.tags?.[tag.id]).filter((id) => optionIds.has(id)).length > 1,
     );
@@ -42,11 +42,11 @@ export const editTicketTagValues = async (
   edit: (value: TagValue) => TagValue | undefined,
   preservedTags: StoredTag[] = [],
 ) => {
-  for await (const page of ticketKeyPages(ctx.storage, ticketTagSelection(tagId), "ticket-tags")) {
+  for await (const page of ticketKeyPages(ctx.storage, ticketTagSelection(tagId))) {
     await inBatches(page, ({ fields }) =>
-      queueTicketWrite(String(fields.id), async () => {
+      queueTicketWrite(String(fields.logical), async () => {
         let before: StoredTicket | undefined;
-        const changed = await changeTicketRecord(ctx.storage, String(fields.id), (ticket) => {
+        const changed = await changeTicketRecord(ctx.storage, String(fields.logical), (ticket) => {
           before = undefined;
           const value = ticket.tags?.[tagId];
           if (value === undefined) return ticket;

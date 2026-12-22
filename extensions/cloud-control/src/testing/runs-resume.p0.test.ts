@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import type { ExtensionAutomationApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { savePreference, workQueue } from "../cloud-records";
 import { startCollection } from "./collection";
 import { showRun } from "./commands";
 import { resumeEnvironmentCleanups } from "./environment-cleanup";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun } from "./run-storage-fixture";
 import type { RunRecord } from "./runs";
 
 type Job = NonNullable<Awaited<ReturnType<ExtensionAutomationApi["get"]>>>;
@@ -24,7 +25,7 @@ const job = (id: string, status: Job["status"]): Job => ({
 });
 
 async function fixture(prior: Job["status"] | "missing" | "none", stopAfterRun = true) {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   const record: RunRecord = {
     runId: "run",
     environmentId: "env",
@@ -36,8 +37,8 @@ async function fixture(prior: Job["status"] | "missing" | "none", stopAfterRun =
     timeoutSeconds: 60,
     stopAfterRun,
   };
-  await store.set("run:run", record);
-  if (prior !== "none") await store.set("collector:run", "interrupted");
+  await seedRun(store, "run:run", record);
+  if (prior !== "none") await savePreference(store, "collector:run", "interrupted");
   const jobs = new Map<string, Job>();
   if (prior !== "none" && prior !== "missing") jobs.set("interrupted", job("interrupted", prior));
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
@@ -82,7 +83,7 @@ test.each([
   await resumeEnvironmentCleanups(f.ctx);
   expect(f.queued).toHaveLength(1);
   expect(f.queued[0]).toMatchObject({ command: { id: "runs.collect" }, input: { params: { runId: "run" } } });
-  expect(await f.store.collection<{ jobId: string }>("run-collectors").get("run")).toEqual({ jobId: "resumed" });
+  expect(await workQueue<{ jobId: string }>(f.store, "run-collectors").lookup("run")).toEqual({ jobId: "resumed" });
   await resumeEnvironmentCleanups(f.ctx);
   expect(f.queued).toHaveLength(1);
 });
@@ -95,7 +96,7 @@ test.each(["queued", "running", "succeeded"] as const)("recovery preserves an ex
 
 test("recovery does not restart a completed run's failed collector", async () => {
   const f = await fixture("failed");
-  await f.store.set("run:run", {
+  await seedRun(f.store, "run:run", {
     ...f.record,
     summary: {
       runId: "run",
@@ -150,7 +151,7 @@ test("an explicit wait can retry a permanent collector failure", async () => {
   const enqueue = f.ctx.automation.enqueue;
   f.ctx.automation.enqueue = async (input) => {
     const next = await enqueue(input);
-    await f.store.set("run:run", { ...f.record, summary });
+    await seedRun(f.store, "run:run", { ...f.record, summary });
     f.jobs.set(next.id, { ...next, status: "succeeded" });
     return next;
   };

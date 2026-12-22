@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 
 import type { Ticket } from "../data/types";
@@ -31,7 +32,7 @@ const makeTicket = (overrides: Partial<Ticket> = {}) =>
     ...overrides,
   }) satisfies Ticket;
 
-const seedTicket = (storage: ReturnType<typeof createMemoryStorage>) => putTicket(storage, makeTicket());
+const seedTicket = (storage: ReturnType<typeof plannerStorage>) => putTicket(storage, makeTicket());
 
 const ticketAnchor = (shorthand: string, id: string) => ({
   type: "ticket",
@@ -50,7 +51,7 @@ const deferred = () => {
 };
 
 test("archive all queues cleanup only when the selected tickets have linked workspaces", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, makeTicket({ statusId: "done" }));
   const [ctx, input] = await archiveArgs({ storage, params: { columnId: "done", actionId: "archive_all" } });
   let jobs = 0;
@@ -65,7 +66,7 @@ test("archive all queues cleanup only when the selected tickets have linked work
 });
 
 test("dashboard archive queues workspace discovery and returns with the ticket archived", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedTicket(storage);
   const [ctx, input] = await archiveArgs({
     storage,
@@ -92,7 +93,7 @@ test("dashboard archive queues workspace discovery and returns with the ticket a
 });
 
 test("archive all preserves durable cleanup when workspace discovery fails", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, makeTicket({ statusId: "done" }));
   const [ctx, input] = await archiveArgs({ storage, params: { columnId: "done", actionId: "archive_all" } });
   ctx.workspaces.query = async () => {
@@ -110,7 +111,7 @@ test("archive all preserves durable cleanup when workspace discovery fails", asy
 
 describe("archive ticket", () => {
   test("archives the ticket and cascades to its linked workspaces only", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedTicket(storage);
 
     const archived: string[] = [];
@@ -142,7 +143,7 @@ describe("archive ticket", () => {
   });
 
   test("archive ticket waits for linked workspace cascade to settle", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedTicket(storage);
 
     const archiveStarted = deferred();
@@ -188,7 +189,7 @@ describe("archive ticket", () => {
   });
 
   test("archive all column action archives every ticket in the selected column", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({ id: "ticket-1", shorthand: "T-1", statusId: "done", sortOrder: 1 }));
     await putTicket(storage, makeTicket({ id: "ticket-2", shorthand: "T-2", statusId: "done", sortOrder: 2 }));
     await putTicket(storage, makeTicket({ id: "ticket-3", shorthand: "T-3", statusId: "in-progress", sortOrder: 3 }));
@@ -231,7 +232,7 @@ describe("archive ticket", () => {
   });
 
   test("archive all column action resolves before workspace cascade settles", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({ id: "ticket-1", shorthand: "T-1", statusId: "default-done" }));
 
     const archiveStarted = deferred();
@@ -273,7 +274,7 @@ describe("archive ticket", () => {
   });
 
   test("archive all column action keeps ticket archival when linked workspace deletion fails", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await putTicket(storage, makeTicket({ id: "ticket-1", shorthand: "T-1", statusId: "default-done" }));
 
     const comments: unknown[] = [];
@@ -310,7 +311,7 @@ describe("archive ticket", () => {
   });
 
   test("archive ticket keeps ticket archival when linked workspace deletion fails", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedTicket(storage);
 
     const comments: unknown[] = [];
@@ -345,7 +346,7 @@ describe("archive ticket", () => {
 });
 
 test("keeps a shared workspace until every linked ticket is archived", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedTicket(storage);
   await putTicket(storage, makeTicket({ id: "ticket-2", shorthand: "T-2" }));
   const workspace = { id: "shared", anchors_json: [ticketAnchor("T-1", "ticket-1"), ticketAnchor("T-2", "ticket-2")] };

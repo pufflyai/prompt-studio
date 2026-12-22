@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { plannerStorage } from "./planner-storage.fixture";
 import {
   linkedResourceParentMetadata,
   readTicketParentLookup,
@@ -23,8 +24,8 @@ const storedTicket = (overrides: Partial<Ticket>): Ticket => ({
 });
 
 test("parent lookup uses resident ancestry without preparing or querying storage", async () => {
-  const storage = createMemoryStorage();
-  storage.records.defineIndexes = async () => {
+  const storage = plannerStorage();
+  storage.records.readModels.prepare = async () => {
     throw new Error("Resident ancestry needs no index preparation");
   };
   const ctx = makeCommandContext({ storage, params: {} });

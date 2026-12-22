@@ -1,0 +1,23 @@
+import { legacyCollections } from "./attempt-model";
+export const plannerKinds = {
+  ...Object.fromEntries(legacyCollections.map((name) => [name, {}])),
+  "planner-attempts": { indexes: [{ equality: ["/value/ticketId"] }] },
+  "attempt-checkpoint": {},
+  "legacy-auto-build": { upgrade: { prefix: '["auto-build-supervisor",' } },
+  setting: { upgrade: { kv: true } },
+  document: { text: ["/text"] },
+  ticket: { refs: "/links", text: ["/content", "/title"], upgrade: { prefix: "ticket:" } },
+  tickets: { refs: "/links", text: ["/value/content", "/value/title"] },
+  "workspace-status-definitions": {},
+  "workspace-status-values": {},
+  "planner-review-request": { refs: "/links" },
+  "planner-review-requests": { text: ["/value/instructions"] },
+  "planner-review-request-outcomes": {},
+  "timeline.write-claims": {},
+  "timeline.placements": { indexes: [{ equality: ["/value/deadlineId"] }] },
+  "ticket-cleanup": { indexes: [{ equality: ["/reference"] }] },
+  templates: {},
+  "template-preferences": {},
+  "ticket-statuses": {},
+  "ticket-tags": {},
+} as const;

@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import type { ResourceAnchor, ResourceRef } from "@pstdio/sdk/extensions";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { importCi, importPr, readCi, resolvePrs, resolveRuns } from "./commands";
+import { githubStorage } from "./github-storage.fixture";
 import { link } from "./link";
 import { list } from "./list";
 
 const runId = "https://github.com/acme/tools/actions/runs/123";
 const jobUrl = "https://github.com/Acme/Tools/actions/runs/00123/job/45#step:1:2";
 const context = () =>
-  makeCommandContext({ storage: createMemoryStorage(), params: {}, overrides: { extensionId: "pstdio.github" } });
+  makeCommandContext({ storage: githubStorage(), params: {}, overrides: { extensionId: "pstdio.github" } });
 
 test("a job URL discovers, imports and resolves one project-scoped workflow run offline", async () => {
   const ctx = context();
@@ -107,6 +109,15 @@ test("pull requests open on GitHub with canonical metadata when status is unavai
 test("linking a PR with checks connects tickets and sessions to each distinct same-repository run", async () => {
   const ctx = context();
   const url = "https://github.com/acme/tools/pull/42";
+  const edges = new Map<string, { source: ResourceRef; target: ResourceAnchor }>();
+  const key = (ref: ResourceRef) => JSON.stringify([ref.extensionId, ref.type, ref.id]);
+  ctx.resources.addAnchors = async (source, targets) => {
+    for (const target of targets) edges.set(JSON.stringify([key(source), key(target)]), { source, target });
+  };
+  ctx.resources.queryAnchors = async ({ resource }) => ({
+    items: [...edges.values()].filter((edge) => key(edge.source) === key(resource)),
+    nextCursor: null,
+  });
   const sources = [
     { type: "session", extensionId: "pstdio", id: "s" },
     { type: "ticket", extensionId: "pstdio.planner", id: "t" },
@@ -129,6 +140,8 @@ test("linking a PR with checks connects tickets and sessions to each distinct sa
 
   for (const resource of sources) {
     for (let i = 0; i < 2; i++) await link.run(ctx, { from: resource, url, includeRuns: true, role: "result" });
+    const rows = await ctx.storage.records.getMany([url, runId]);
+    expect(rows.map((row) => row?.kind)).toEqual(["reference", "reference"]);
     const links = await ctx.resources.queryAnchors({ resource });
     expect(links.items.map((edge) => edge.target.id).sort()).toEqual([runId, url]);
     expect(links.items.find((edge) => edge.target.id === url)?.target.role).toBe("result");

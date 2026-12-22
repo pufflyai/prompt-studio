@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { projectCollectionItemId } from "@pstdio/sdk/data";
 import extension from "../extension";
 import { makeCommandArgs, makeCommandContext } from "./commands/command-context.fixture";
 import { createTicketCommand } from "./commands/create-ticket";
 import { createTicketFileCommand } from "./commands/ticket-files";
 import { deleteTicketFile, updateTicketFile } from "./data/file-operations";
 import { migratePlannerStorage } from "./data/migrate-storage";
+import { plannerStorage } from "./data/planner-storage.fixture";
 import { seedTicketIdentity, ticketContext, ticketsCollection } from "./data/ticket-context.fixture";
 import { ticketRecordId } from "./data/ticket-record-address";
 
@@ -15,7 +16,7 @@ const provider = () => {
   return source!;
 };
 const fixture = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Initial" } }));
   const ctx = makeCommandContext({ storage, params: {} });
   return { storage, ticket, ctx };
@@ -93,29 +94,35 @@ test("ticket code files keep their existing ordinary editor save path", async ()
   });
 });
 
-test("a legacy ticket body can be opened and edited before the publication moves it", async () => {
-  const storage = createMemoryStorage();
-  await storage.migrate(4, async () => {});
+test("an imported ticket stays editable at its original record address across migration", async () => {
+  const storage = plannerStorage();
+  const { records } = storage;
+  await records.migrate(4, async () => {});
   const ticketId = "legacy";
-  await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy", title: "Legacy" });
-  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
-  seedTicketIdentity(override, { id: ticketId, shorthand: "T-1" });
-  const ctx = makeCommandContext({ storage: override, params: {} });
-  ctx.resources = ticketContext(override).resources;
+  const recordId = projectCollectionItemId(records.projectId, "tickets", ticketId);
+  await records.commit({
+    operationId: records.ids.create(),
+    edits: [
+      { kind: "tickets", id: recordId, replace: { value: { id: ticketId, content: "# Legacy", title: "Legacy" } } },
+    ],
+  });
+  seedTicketIdentity(storage, { id: ticketId, shorthand: "T-1" });
+  const ctx = makeCommandContext({ storage, params: {} });
+  ctx.resources = ticketContext(storage).resources;
   const source = provider();
   const params = { ticketId, documentId: "__ticket__" };
 
   expect(await source.resolve(ctx, { params })).toMatchObject({
-    source: { kind: "collection", collection: "tickets", id: ticketId, field: "/content" },
+    source: { kind: "record", recordId, field: "/value/content" },
     content: "# Legacy",
     editable: true,
   });
   await source.project(ctx, { params, content: "# Edited" });
-  expect(await storage.collection("tickets").get(ticketId)).toMatchObject({ content: "# Edited" });
+  expect((await records.get(recordId))?.value.value).toMatchObject({ content: "# Edited" });
 
   await migratePlannerStorage({ storage });
   expect(await source.resolve(ctx, { params })).toMatchObject({
-    source: { kind: "record", recordId: ticketRecordId(storage, ticketId), field: "/content" },
+    source: { kind: "record", recordId, field: "/value/content" },
     content: "# Edited",
     editable: true,
   });

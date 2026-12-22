@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { listExtensions, listUsers } from "./deployed-directory";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
-const context = () => makeCommandContext({ storage: createMemoryStorage(), params: {} });
+const context = () => makeCommandContext({ storage: createRunStorage(), params: {} });
 test("PSX follows stable catalog cursors on the selected deployment", async () => {
   const server = Bun.serve({
     port: 0,

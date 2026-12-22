@@ -1,25 +1,21 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { ticketRecords } from "./ticket-records";
-import { ticketRecordPages } from "./ticket-selection";
-import type { Ticket } from "./types";
+import { ticketOrderPage } from "./ticket-order-page";
 
-// Ticket reads return stored records as they are, so a leftover `parallelizable`
-// value would still reach agents as if it were a rule. Blockers in depends_on
-// replaced it.
+// Only retire ranking inputs after every position is durable. Select keys
+// without loading bodies and never replace a concurrent edit to ticket text.
 export const cleanupLegacyTicketFields = async (storage: ExtensionStorageApi) => {
-  const tickets = ticketRecords(storage);
-  for await (const page of ticketRecordPages(storage, {
-    any: [
-      { field: "parallelizable", op: "exists" },
-      { field: "parallelizableText", op: "exists" },
-    ],
-  }))
-    for (const listed of page) {
-      if (!("parallelizable" in listed)) continue;
-      // Re-read right before writing: the list can be older than an edit made since.
-      const current = (await tickets.get(listed.id)) as (Ticket & { parallelizable?: unknown }) | null;
-      if (!current || !("parallelizable" in current)) continue;
-      const { parallelizable: _removed, ...ticket } = current;
-      await tickets.put(ticket.id, ticket);
-    }
+  const { records } = storage;
+  for (;;) {
+    const { rows, observed } = await ticketOrderPage(storage, "obsolete");
+    if (!rows.length) return;
+    const edits = rows.map(({ id, fields }) => {
+      if (!fields.position) throw new Error("Cannot retire a ticket rank without its position");
+      const imported = typeof fields.importedId === "string";
+      const path = imported ? "/value" : "";
+      return { id, kind: imported ? "tickets" : "ticket", unset: [`${path}/sortOrder`, `${path}/parallelizable`] };
+    });
+    const result = await records.commit({ operationId: records.ids.create(), observed, edits });
+    if (result.state === "refused") throw new Error("Ticket changed during legacy field cleanup");
+    if (rows.length < 100) return;
+  }
 };

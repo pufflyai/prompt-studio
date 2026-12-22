@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "../commands/command-context.fixture";
 import { pullTicketCommand } from "../commands/pull-ticket";
 import { saveTicketCommand } from "../commands/save-ticket";
 import { writeTicketCommand } from "../commands/write-ticket";
 import { changeTicketFiles } from "./collections";
 import { ticketFilesDir } from "./draft-storage";
+import { plannerStorage } from "./planner-storage.fixture";
 import { seedDefaultStatuses, seedDefaultTags } from "./seed";
 import { ticketContext, ticketsCollection } from "./ticket-context.fixture";
 import { writeTicketImageCheckout } from "./ticket-image-checkout";
@@ -15,7 +16,7 @@ import { pullTicketImages, saveTicketImages } from "./ticket-images";
 const screenshot = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xfe]);
 
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedDefaultStatuses(storage);
   await seedDefaultTags(storage);
   const projectFiles = createMemoryRepoFiles();
@@ -26,9 +27,10 @@ const setup = async () => {
   const pull = () => pullTicketCommand.run(...args({ id: shorthand }));
   const readTicket = async () => (await ticketsCollection(storage).list())[0];
   // Dashboard uploads and saved images share the ticket's storage scope.
-  const files = storage.scope({ type: "resource", resource: { type: "ticket", id: (await readTicket()).id } }).files;
+  const files = storage.files;
+  const group = { type: "resource", id: (await readTicket()).id };
   const upload = async (name: string, data: Uint8Array) => ({
-    ...(await files.put({ name, data, mimeType: "image/png" })),
+    ...(await files.put({ name, data, mimeType: "image/png" }, group)),
     hash: new Bun.CryptoHasher("sha256").update(data).digest("hex"),
   });
   return {

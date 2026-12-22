@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag, tagsCollection } from "../data/collections";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { readTicketTags } from "../data/tag-operations";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 import type { StoredTag, Ticket } from "../data/types";
@@ -31,7 +31,7 @@ const ticket: Ticket = {
   updatedAt: "2026-01-01",
 };
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTag(storage, tag);
   await putTicket(storage, ticket);
   const state = tagSettingsState((await readTicketTags(storage)).tags);
@@ -106,7 +106,7 @@ test("an edited tag removed elsewhere is never recreated by a stale draft", asyn
 test("concurrent default status changes still leave exactly the locally selected default", async () => {
   const { readStatusSettings, saveStatusSettings } = await import("../ticket-status-settings");
   const { statusSettingsState } = await import("../views/planner-settings-model");
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const { statuses } = await readStatusSettings.run(...makeCommandArgs({ storage, params: {} }));
   const state = statusSettingsState(statuses);
   const selected = statuses[1].id;
@@ -130,7 +130,7 @@ test("concurrent default status changes still leave exactly the locally selected
 test("a default status deleted elsewhere is rejected instead of clearing the remaining default", async () => {
   const { readStatusSettings, saveStatusSettings } = await import("../ticket-status-settings");
   const { statusSettingsState } = await import("../views/planner-settings-model");
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const { statuses } = await readStatusSettings.run(...makeCommandArgs({ storage, params: {} }));
   const state = statusSettingsState(statuses);
   const selected = statuses[1].id;

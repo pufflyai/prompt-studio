@@ -1,4 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import { preference, savePreference } from "./cloud-records";
 
 const pending = new Map<string, Promise<void>>();
 
@@ -9,8 +10,8 @@ export async function dismissMachine(ctx: CommandContext, instanceId: string, ma
   const save = (pending.get(owner) ?? Promise.resolve())
     .catch(() => {})
     .then(async () => {
-      const dismissed = (await ctx.storage.get<string[]>(key)) ?? [];
-      await ctx.storage.set(key, [...new Set([...dismissed, machineId])]);
+      const dismissed = (await preference<string[]>(ctx.storage, key)) ?? [];
+      await savePreference(ctx.storage, key, [...new Set([...dismissed, machineId])]);
     });
   pending.set(owner, save);
   try {

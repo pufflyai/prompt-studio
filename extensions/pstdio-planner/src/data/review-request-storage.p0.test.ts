@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "./planner-storage.fixture";
+
 import { readReviewRequest, reviewOutcomesCollection, reviewRequestsCollection } from "./review-request-storage";
 import type { ReviewRequest } from "./review-request-types";
 
 test("saved answers follow question order even when questions were answered out of order", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const request: ReviewRequest = {
     id: "review-1",
     ticketId: "ticket-1",

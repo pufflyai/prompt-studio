@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { makeCommandArgs } from "@pstdio/sdk/testing";
 import { amendmentCommands as commands } from "./amendments";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
 import { type Amendment, amendmentDigest, readRecord } from "./records";
+import { bookStorage } from "./records.fixture";
 import { readRepository, writeRepository } from "./repository";
 
 test("removal recovers after a post-write storage failure and protects its application journal", async () => {
@@ -49,7 +50,7 @@ test("removal recovers after a post-write storage failure and protects its appli
       capabilities: { files: "write" },
       isDefault: false,
     };
-    const storage = createMemoryStorage();
+    const storage = bookStorage();
     const [ctx] = makeCommandArgs({
       storage,
       params: {},
