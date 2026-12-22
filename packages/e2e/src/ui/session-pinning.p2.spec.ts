@@ -19,9 +19,9 @@ test("pinned sessions keep their dragged order after reload and return to histor
   }
   await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
   await page.goto(`/projects/${project.id}`);
-  const panel = page.locator('[data-workbench-region="sidenav"]');
+  const open = page.locator('[data-workbench-region="sidenav"]').getByRole("option", { name: "Sessions", exact: true });
+  const panel = page.locator('[data-workbench-panel="side"]');
   const row = (name: string) => panel.getByRole("option", { name, exact: true });
-  const open = row("Sessions");
   await open.click();
   const plan = row("Plan release");
   const research = row("Research");
@@ -54,11 +54,14 @@ test("pinned sessions keep their dragged order after reload and return to histor
   await drag(research, plan, 3);
   await above(research, plan);
   await page.reload();
-  await expect(open.or(plan)).toBeVisible();
-  if (await open.isVisible()) await open.click();
+  await expect(open).toBeVisible();
   await above(research, plan);
   await above(plan, today);
   await drag(research, history, 8);
   await above(today, research);
+  await above(plan, today);
+  // A widget must still open a conversation in Main without changing its pin.
+  await plan.dragTo(page.locator('[data-workbench-panel="main"]'));
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Plan release");
   await above(plan, today);
 });

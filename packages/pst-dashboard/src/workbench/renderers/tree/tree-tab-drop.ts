@@ -1,5 +1,5 @@
 import type { PageRef } from "@pstdio/sdk/extensions";
-import type { TreeListNode } from "@pstdio/ui";
+import type { TreeListNode, TreeListSection } from "@pstdio/ui";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTarget, NavigationTargetPanel, WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openDroppedPage, panelResourcePageTarget } from "../../model/controllers/composition/panel-page-drop";
@@ -132,4 +132,48 @@ export const createTreeTabDropHandler =
       });
     });
     return true;
+  };
+
+// Trees with an extension move handler use native drag for row previews and persistence.
+// Accept their resource drops outside the tree without starting a competing sortable drag.
+export const startWidgetTreeDrag =
+  (workbench: WorkbenchCore, sections: TreeListSection[]) => (event: React.DragEvent<HTMLElement>) => {
+    const tree = event.currentTarget;
+    const id = (event.target as Element)
+      .querySelector("[data-tree-list-node-id]")
+      ?.getAttribute("data-tree-list-node-id");
+    const node = sections.flatMap((section) => section.nodes).find((row) => row.id === id);
+    if (!node?.canReorder || !node.canDrag) return;
+    const doc = tree.ownerDocument;
+    const controller = new AbortController();
+    const options = { capture: true, signal: controller.signal };
+    // Webviews otherwise receive the drop in their own document.
+    doc.documentElement.setAttribute("data-widget-resource-drag", "");
+    controller.signal.addEventListener("abort", () => doc.documentElement.removeAttribute("data-widget-resource-drag"));
+    const end = () => controller.abort();
+    doc.addEventListener("dragstart", end, options);
+    event.target.addEventListener("dragend", end, options);
+    const destination = (target: EventTarget | null) =>
+      target instanceof Element &&
+      !tree.contains(target) &&
+      target.closest('[data-workbench-panel="main"], [data-workbench-panel-header], [data-workbench-tab-tray]');
+    doc.addEventListener(
+      "dragover",
+      (drag) => {
+        if (destination(drag.target)) drag.preventDefault();
+      },
+      options,
+    );
+    doc.addEventListener(
+      "drop",
+      (drop) => {
+        controller.abort();
+        if (!destination(drop.target)) return;
+        if (createTreeTabDropHandler(workbench)(node, { x: drop.clientX, y: drop.clientY })) {
+          drop.preventDefault();
+          drop.stopPropagation();
+        }
+      },
+      options,
+    );
   };

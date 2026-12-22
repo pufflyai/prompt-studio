@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
 import { contributionRefId, sessionBrowser, sessionBrowserId } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme, TreeList, TreeListDragProvider } from "@pstdio/ui";
+import { ChakraProvider, psTheme, TreeList } from "@pstdio/ui";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { selectDashboardProject } from "@/shared/app/project-context";
@@ -72,8 +72,7 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
       await act(async () => {
         await Bun.sleep(20);
       });
-    expect(sessionList()?.draggable).toBe(true);
-    expect(renderer!.root.findByType(TreeListDragProvider).props.onDropOutside).toBeFunction();
+    expect(sessionList()?.onMoveNode).toBeFunction();
     expect(reads).toBe(1);
 
     for (const title of ["First", "Second"]) {
@@ -83,6 +82,7 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
       expect(reads).toBe(1);
       const list = sessionList()!;
       const selected = list.sections.flatMap((section) => section.nodes).find((node) => node.label === title)!;
+      expect(selected.canDrag).toBe(true);
       expect(list.activeNodeId).toBe(selected.id);
     }
   } finally {

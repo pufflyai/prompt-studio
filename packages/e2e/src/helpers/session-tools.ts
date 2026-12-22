@@ -72,7 +72,7 @@ export const verifySessionTools = async (page: Page) => {
   await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
   await expect(side.getByRole("tab", { name: "Sessions", exact: true })).toBeVisible();
   await expect(page).toHaveURL(homeUrl);
-  await side.getByText("Sessions", { exact: true }).last().hover();
+  await side.getByRole("listbox").getByText("Sessions", { exact: true }).hover();
   await side.getByRole("button", { name: "New session", exact: true }).click();
   await expect(page).toHaveURL(/\/conversations\/new\?/);
   await expect(breadcrumb).toContainText("New session");

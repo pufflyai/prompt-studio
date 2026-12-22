@@ -53,10 +53,10 @@ const bypassOnboarding = async (page: import("@playwright/test").Page, projectId
   }, projectId);
 };
 
-const openSessionsView = async (page: import("@playwright/test").Page) => {
+const openSessionComposer = async (page: import("@playwright/test").Page) => {
   await page.goto("/");
   await expect(page.locator('[data-workbench-region="main"]')).toBeVisible();
-  // The shell can accept shortcuts before the project has registered the Sessions page.
+  // The shell can accept shortcuts before the project has registered the Sessions widget.
   await expect(
     page.locator('[data-workbench-region="sidenav"]').getByRole("option", { name: "Sessions", exact: true }),
   ).toBeVisible();
@@ -65,6 +65,9 @@ const openSessionsView = async (page: import("@playwright/test").Page) => {
   await expect(dialog).toBeVisible();
   await dialog.getByRole("textbox").fill("> go to sessions");
   await dialog.getByText("Go to sessions", { exact: true }).click();
+  const side = page.locator('[data-workbench-panel="side"]');
+  await side.getByRole("listbox").getByText("Sessions", { exact: true }).hover();
+  await side.getByRole("button", { name: "New session", exact: true }).click();
 };
 
 const fetchConversationMessages = async (request: import("@playwright/test").APIRequestContext, sessionId: string) => {
@@ -85,7 +88,7 @@ test.describe("Session attachments", () => {
 
   test("previews, removes, submits, and persists draft attachments for the agent", async ({ page, request }) => {
     await bypassOnboarding(page, projectId);
-    await openSessionsView(page);
+    await openSessionComposer(page);
 
     const jpeg = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -193,7 +196,7 @@ test.describe("Session attachments", () => {
 
   test("keeps later files when one attachment in the selection fails", async ({ page }) => {
     await bypassOnboarding(page, projectId);
-    await openSessionsView(page);
+    await openSessionComposer(page);
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Attach files", exact: true }).click();
     await (await chooser).setFiles([

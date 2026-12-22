@@ -96,6 +96,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
     <WorkbenchMenuHeaderProvider workbench={workbench} panel="main">
       <Grid
         data-workbench-panel="main"
+        css={{ "[data-widget-resource-drag] & iframe": { pointerEvents: "none" } }}
         data-workbench-page={pageId}
         gridTemplateRows="auto minmax(0, 1fr)"
         h="full"

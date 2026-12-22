@@ -24,7 +24,7 @@ import { TreeModeReturn } from "./tree-mode-return";
 import { TreeParamsDialog } from "./tree-params-dialog";
 import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
 import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
-import { createTreeTabDropHandler } from "./tree-tab-drop";
+import { createTreeTabDropHandler, startWidgetTreeDrag } from "./tree-tab-drop";
 import { TreeViewBody } from "./tree-view-body";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
 import { TreeViewSearch } from "./tree-view-search";
@@ -240,7 +240,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const draggable =
     isSidenav || (hostRegion !== "main" && body.some((section) => section.nodes.some(canDragWidgetResource)));
   const treeControls = {
-    draggable,
+    draggable: draggable && (isSidenav || !moveNode),
     onToggleSection: toggleSection,
     onToggleNode: toggleNode,
     onReorderNodes,
@@ -251,7 +251,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
 
   return (
     <TreeListDragProvider
-      onDropOutside={draggable ? createTreeTabDropHandler(workbench) : undefined}
+      onDropOutside={treeControls.draggable ? createTreeTabDropHandler(workbench) : undefined}
       sections={[...visibleHeaderSections, ...visibleSections, ...visibleFooterSections]}
       canMove={treeRenderer.canMove}
       onReorderSections={onMoveSection}
@@ -260,6 +260,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       <Flex
         as="section"
         ref={treeRef}
+        onDragStart={draggable && !isSidenav && moveNode ? startWidgetTreeDrag(workbench, visibleSections) : undefined}
         tabIndex={-1}
         direction="column"
         h="full"
