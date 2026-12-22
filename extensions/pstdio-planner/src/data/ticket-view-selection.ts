@@ -12,7 +12,7 @@ import { indexedTags } from "./definition-query";
 import { ensureTicketStorage } from "./read-migrated-tickets";
 import { ensureDefaultTags, seedDefaultStatuses } from "./seed";
 import { boardTicketIndex } from "./storage-indexes";
-import { ticketViewFields } from "./ticket-view-fields";
+import { ticketValueField, ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
 import type { StoredStatus } from "./types";
 import { readWorkflowStatuses, usableWorkflowStatuses } from "./workflow-statuses";
@@ -72,7 +72,7 @@ const projectedFields = (
     if (fields[sort.attributeId].kind === "enum-multi" || !["asc", "desc"].includes(sort.direction))
       throw new Error(`Invalid sort for ticket field: ${sort.attributeId}`);
   }
-  return [...new Set(["id", "shorthand", ...(input.page?.fields ?? []).map((id) => fields[id].field)])];
+  return [...new Set(["id", "shorthand", ...(input.page?.fields ?? []).map((id) => ticketValueField(fields, id))])];
 };
 
 /** Share view semantics with automation without taking a UI snapshot. */

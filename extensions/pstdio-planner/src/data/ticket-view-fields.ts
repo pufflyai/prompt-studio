@@ -1,5 +1,5 @@
 import { type CollectionQueryField, collectionViewSelection } from "@pstdio/sdk/data";
-import type { StorageExpression, StorageRecordQuery } from "@pstdio/sdk/extensions";
+import type { StorageExpression, StorageRecordQuery, ViewFilterRule } from "@pstdio/sdk/extensions";
 import type { Deadline } from "../milestones/contracts";
 import { sortedBySortOrder } from "../utils/sort";
 import { isSingleSelectTicketTag, ticketTagAttributeId } from "./ticket-tags";
@@ -29,6 +29,32 @@ export const ticketTagViewField = (tag: StoredTag) => {
 const namedOptions = (items: { id: string; name: string }[]) =>
   items.map(({ id, name }) => ({ value: id, label: name }));
 
+// A saved ID control addresses the visible path. An exact match can also use a stable ticket key.
+const textFilter = (field: string, rule: ViewFilterRule) =>
+  collectionViewSelection({
+    index: "ticket-view",
+    fields: { [rule.attributeId]: { field, kind: "string" } },
+    filter: { conjunction: "and", rules: [rule] },
+  }).where;
+
+const ticketIdFilter: NonNullable<CollectionQueryField["filter"]> = (rule) => {
+  const { condition, value } = rule;
+  if ((condition === "is" || condition === "is-not") && typeof value === "string" && value) {
+    const match = {
+      any: [
+        { field: "breadcrumb", op: "equalsIgnoreCase" as const, value },
+        { field: "id", op: "eq" as const, value },
+      ],
+    };
+    return condition === "is" ? match : { not: match };
+  }
+  return textFilter("breadcrumb", rule);
+};
+
+// Project the stable key even when ordering and filtering by the path.
+export const ticketValueField = (fields: Record<string, CollectionQueryField>, id: string) =>
+  id === "id" ? "id" : fields[id].field;
+
 // Public field IDs map to indexed values. Card appearance and controls belong to the board.
 export const ticketViewFields = (
   statuses: StoredStatus[],
@@ -40,12 +66,7 @@ export const ticketViewFields = (
 ) => {
   const fields: Record<string, CollectionQueryField> = {
     title: { field: "title", kind: "string" },
-    id: {
-      field: "id",
-      kind: "string",
-      // Full-text search includes the displayed hierarchy. Filters always compare the stable ID.
-      search: (value) => ({ field: "breadcrumb", op: "textContains", value }),
-    },
+    id: { field: "breadcrumb", kind: "string", filter: ticketIdFilter },
     shorthand: { field: "shorthand", kind: "string" },
     created: { field: "createdAt", kind: "date", ...(instantOrder ? { orderField: "createdInstant" } : {}) },
     updated: { field: "updatedAt", kind: "date", ...(instantOrder ? { orderField: "updatedInstant" } : {}) },
@@ -57,11 +78,7 @@ export const ticketViewFields = (
       filter: (rule) =>
         rule.condition === "is" && typeof rule.value === "string" && rule.value
           ? { field: "parentId", op: "eq", value: rule.value }
-          : collectionViewSelection({
-              index: "ticket-view",
-              fields: { parentId: { field: "parentId", kind: "string" } },
-              filter: { conjunction: "and", rules: [rule] },
-            }).where,
+          : textFilter("parentId", rule),
     },
     status: { field: "statusId", kind: "enum", options: namedOptions(sortedBySortOrder(statuses)) },
     archived: {

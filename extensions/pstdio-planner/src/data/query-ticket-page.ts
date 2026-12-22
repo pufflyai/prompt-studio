@@ -2,7 +2,7 @@ import { readCollectionPage } from "@pstdio/sdk/data";
 import type { CollectionPageRequest, ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { readStableTicketPage } from "./read-ticket-page";
 import { plannerOwnerFor } from "./ticket-identity";
-import { ticketViewComputedFields } from "./ticket-view-fields";
+import { ticketValueField, ticketViewComputedFields } from "./ticket-view-fields";
 import { prepareTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
 
 type TicketViewScope = Awaited<ReturnType<typeof prepareTicketViewQuery>>["scope"];
@@ -56,7 +56,9 @@ export const queryTicketRecords = (ctx: TicketQueryContext, input: TicketPageInp
           id,
           shorthand: String(record.shorthand),
         };
-        const values = Object.fromEntries(fields.map((key) => [key, record[prepared.fields[key].field] ?? null]));
+        const values = Object.fromEntries(
+          fields.map((key) => [key, record[ticketValueField(prepared.fields, key)] ?? null]),
+        );
         return { id, resource, values };
       });
       return { rows, page };

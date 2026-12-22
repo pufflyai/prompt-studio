@@ -178,3 +178,43 @@ test("Ticket projections use stable IDs, projected tags and global counts even w
   expect((await ticketPageCommand.run(ctx, search)).page.filteredTotal).toBe(0);
   expect((await ticketPageCommand.run(ctx, { ...search, search: "T-3" })).page.filteredTotal).toBe(1);
 });
+
+test("saved ID sorts and filters use ticket paths while projected values keep stable keys", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  for (const [id, shorthand] of [
+    ["z-key", "T-1"],
+    ["a-key", "T-2"],
+  ]) {
+    await putTicket(storage, {
+      id,
+      shorthand,
+      title: id,
+      content: "# Ticket",
+      statusId: "ready",
+      archived: false,
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+    });
+  }
+  const page = { limit: 2, offset: 0, fields: ["id"], search: "" };
+  const sorts = [{ attributeId: "id", direction: "asc" as const }];
+  const expected = ["z-key", "a-key"];
+  expect((await queryTickets(ctx, { page, sorts })).rows.map((row) => row.id)).toEqual(expected);
+  expect((await ticketDetailsCommand.run(ctx, { page, sorts })).tickets.map((row) => row.id)).toEqual(expected);
+  const projected = await ticketPageCommand.run(ctx, { page, sorts, fields: ["id"] });
+  expect(projected.rows.map((row) => row.values.id)).toEqual(expected);
+  for (const [condition, value, matches] of [
+    ["is", "T-1", ["z-key"]],
+    ["is", "z-key", ["z-key"]],
+    ["is-not", "T-1", ["a-key"]],
+    ["is-not", "z-key", ["a-key"]],
+    ["contains", "T-", expected],
+    ["contains", "key", []],
+  ] as const) {
+    const filter = { conjunction: "and" as const, rules: [{ attributeId: "id", condition, value }] };
+    expect((await queryTickets(ctx, { page, filter, sorts })).rows.map((row) => row.id)).toEqual([...matches]);
+    const result = await ticketPageCommand.run(ctx, { page, filter, sorts, fields: ["id"] });
+    expect(result.rows.map((row) => row.values.id)).toEqual([...matches]);
+  }
+});
