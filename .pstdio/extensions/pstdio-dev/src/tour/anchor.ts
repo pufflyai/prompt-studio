@@ -57,7 +57,11 @@ export function watchAnchor(
       }
       if (mode === "active") target?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
-    const bounds = target?.getBoundingClientRect();
+    // Clicking Next outside a transient menu would dismiss it and hide the next control.
+    const transient =
+      mode === "observe" &&
+      target?.closest('[data-scope="popover"][data-part="content"],[role="menu"],[role="listbox"]');
+    const bounds = transient ? undefined : target?.getBoundingClientRect();
     const rect = target && bounds ? visiblePart(target, bounds) : null;
     if (
       origin?.x !== bounds?.x ||
@@ -74,22 +78,36 @@ export function watchAnchor(
       send({ rect }, target);
     }
   };
+  const activate = () => {
+    stop();
+    // Let the original control handle the gesture before the next step resolves.
+    queueMicrotask(() => send({ clicked: true }));
+  };
   const clicked = (event: MouseEvent) => {
-    if (event.isTrusted && target && event.composedPath().includes(target)) {
-      stop();
-      // Let the original control handle the gesture before the next step resolves.
-      queueMicrotask(() => send({ clicked: true }));
-    }
+    if (event.isTrusted && target && event.composedPath().includes(target)) activate();
+  };
+  // Status bar popovers handle Enter and Space directly without dispatching a click.
+  const opened = (event: KeyboardEvent) => {
+    if (!event.isTrusted || event.repeat || !["Enter", " "].includes(event.key)) return;
+    const trigger = target;
+    if (!trigger || event.target !== trigger || trigger.getAttribute("aria-expanded") !== "false") return;
+    requestAnimationFrame(() => {
+      if (!done && trigger === target && trigger.getAttribute("aria-expanded") === "true") activate();
+    });
   };
   const timer = window.setInterval(update, 100);
   const stop = () => {
     done = true;
     clearInterval(timer);
     document.removeEventListener("click", clicked, true);
+    document.removeEventListener("keydown", opened, true);
     window.removeEventListener("scroll", update, true);
     window.removeEventListener("resize", update);
   };
-  if (mode === "active") document.addEventListener("click", clicked, true);
+  if (mode === "active") {
+    document.addEventListener("click", clicked, true);
+    document.addEventListener("keydown", opened, true);
+  }
   window.addEventListener("scroll", update, true);
   window.addEventListener("resize", update);
   update();
