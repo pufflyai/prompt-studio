@@ -11,6 +11,7 @@ import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
 import { milestonesChanged } from "../milestones/contracts";
 import type { ReviewViewProps } from "./review-view";
 import { ticketViewsSource } from "./ticket-board-client";
+import { type Continuation, nextWindow, restartWindow } from "./ticket-window";
 import { usePlannerQuery } from "./use-planner-query";
 
 type Client = ReviewViewProps["client"];
@@ -24,10 +25,6 @@ const events = [
   viewDataEvents.resourcesChanged,
 ];
 type Display = ReturnType<typeof presentTicketDetails>;
-type Continuation = Pick<CollectionPageRequest, "offset" | "cursor" | "revision"> & {
-  key: string;
-  previous?: CollectionPageRequest[];
-};
 
 function useTicketWindow(
   client: Client,
@@ -101,37 +98,56 @@ function useTicketWindow(
     );
   // Observe each loaded window. External link changes need not change the ticket revision.
   const earlier = useScopedQueries((position?.previous ?? []).map(details), visible);
-  const { value, error: readError, retry: refresh } = usePlannerQuery(client, details(request));
+  const query = details(request);
+  const { value, error: readError, retry: refresh } = usePlannerQuery(client, query);
+  const stale = position?.staleRevision;
+  useLayoutEffect(() => {
+    if (!visible || !stale || query.getSnapshot().data?.page.revision !== stale) return;
+    const owner = new AbortController();
+    void query.refresh(owner.signal).catch(() => {});
+    return () => owner.abort();
+  }, [visible, query, stale]);
   const pastError = earlier.find((snapshot) => snapshot.error)?.error;
   const error = readError ?? pastError;
   const retry = () => {
-    if (pastError) advance(undefined);
-    else refresh();
+    if (!visible) return;
+    if (pastError) {
+      for (const previous of position?.previous ?? []) {
+        const failed = details(previous);
+        if (failed.getSnapshot().error && !failed.isDisposed()) void failed.refresh().catch(() => {});
+      }
+    }
+    if (!pastError || readError) refresh();
   };
   useLayoutEffect(() => {
     if (continuation && !position) {
       advance(undefined);
       return;
     }
-    if (position && error && /revision.*stale|stale.*revision/i.test(error.message)) {
-      advance(undefined);
-      return;
-    }
-    if (!value || error) return;
     if (
       position &&
-      (value.page.revision !== revision || earlier.some((part) => part.data && part.data.page.revision !== revision))
+      revision &&
+      ((error && /revision.*stale|stale.*revision/i.test(error.message)) ||
+        (value && value.page.revision !== revision) ||
+        earlier.some((part) => part.data && part.data.page.revision !== revision))
     ) {
-      advance(undefined);
+      advance(restartWindow(position));
       return;
     }
-    if (earlier.some((part) => !part.data)) return;
+    if (!value || error || (stale && value.page.revision === stale) || earlier.some((part) => !part.data)) return;
+    if (position?.restorePages) {
+      const next = nextWindow(key, position.previous, request, value.tickets.length, value.page, position.restorePages);
+      if (next) {
+        advance(next);
+        return;
+      }
+    }
     const data = presentTicketDetails(value);
     if (earlier.length) data.rows = [...earlier.flatMap((part) => presentTicketDetails(part.data!).rows), ...data.rows];
     setDisplay({ key, data, request });
-  }, [value, earlier, key, error, position, continuation, request, revision]);
+  }, [value, earlier, key, error, position, continuation, request, revision, stale]);
   const data = display?.data;
-  const current = display?.key === key && display.request.offset === offset;
+  const current = display?.key === key && display.request === request;
   const page: NonNullable<KanbanRendererProps["page"]> = {
     request,
     displayed: display?.request,
@@ -143,13 +159,7 @@ function useTicketWindow(
     onPageChange: (index) => advance(index ? { key, offset: index * limit, revision: data?.page.revision } : undefined),
     onLoadMore: () => {
       if (current && data?.page.cursor)
-        advance({
-          key,
-          previous: [...(position?.previous ?? []), request],
-          offset: data.rows.length,
-          cursor: data.page.cursor,
-          revision: data.page.revision,
-        });
+        advance(nextWindow(key, position?.previous, request, data.rows.length - offset, data.page));
     },
   };
   return { data, page, error, retry, parents };
