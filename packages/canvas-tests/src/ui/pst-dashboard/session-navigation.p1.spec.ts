@@ -88,10 +88,11 @@ test("a retained editor hides its floating toolbar when navigating away", async 
 // Critical: dropping a resource into a tabless collection must open its page in Main.
 test("page and panel resource rows dropped onto tabless Main open their resource page", async ({ page }) => {
   const preview = await openCanvasPreview(page, source);
-  for (const label of ["Linked session", "Sessions"]) {
+  for (const label of ["Linked session", "Review session"]) {
     await preview.getByRole("option", { name: "Tickets", exact: true }).click();
     const main = preview.locator('[data-workbench-panel="main"]');
     await expect(main).toContainText("Ticket collection");
+    if (label === "Review session") await preview.getByRole("option", { name: "Sessions", exact: true }).click();
     const row = preview.getByRole("option", { name: label, exact: true });
     const from = (await row.boundingBox())!;
     const to = (await main.boundingBox())!;

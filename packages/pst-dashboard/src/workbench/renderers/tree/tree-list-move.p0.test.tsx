@@ -59,3 +59,26 @@ test("rejects resource previews across contributions that share navigation arran
   expect(canMoveTreeNode(context, "notes:README.md", "notes:docs")).toBe(true);
   expect(canMoveTreeNode(context, "notes:README.md", "files:docs")).toBe(false);
 });
+
+test("widget sorting only starts on enabled draggable page resources while navigation stays reorderable", () => {
+  const workbench = createWorkbench();
+  const target = { kind: "page", page: { kind: "page", extensionId: "test", id: "files" }, resource } as const;
+  const section = {
+    id: "files",
+    nodes: [
+      { id: "date", label: "Today", disabled: true },
+      { ...file, target },
+      { ...file, id: "disabled", target, disabled: true },
+      { ...file, id: "static", target, canDrag: false },
+      { ...file, id: "fixed", target, canReorder: false },
+      { id: "home", label: "Home" },
+    ],
+  };
+  const rows = (isSidenav: boolean) => toTreeListSection(section, {}, { workbench, isSidenav }).nodes;
+  expect(
+    rows(false)
+      .filter((row) => row.canReorder !== false)
+      .map((row) => row.id),
+  ).toEqual([file.id]);
+  expect(rows(true).find((row) => row.id === "home")?.canReorder).not.toBe(false);
+});

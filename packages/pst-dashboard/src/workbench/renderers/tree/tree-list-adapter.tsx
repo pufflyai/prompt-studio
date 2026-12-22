@@ -134,6 +134,17 @@ const treeEndContentWithLink = (node: TreeNode, resource: ResourceRef | undefine
   );
 };
 
+export const canDragWidgetResource = (node: TreeNode) =>
+  Boolean(
+    !node.disabled && node.canDrag && node.canReorder !== false && node.target?.kind === "page" && node.target.resource,
+  );
+
+const treeRowMovement = (node: TreeNode, isSidenav = false) => ({
+  canReorder: isSidenav ? node.canReorder : canDragWidgetResource(node),
+  canDrag: node.disabled ? false : node.canDrag,
+  canDrop: node.canDrop,
+});
+
 const toTreeListSectionEmptyNode = (section: TreeViewSection): TreeListNode | undefined => {
   if (!section.emptyState || section.nodes.length > 0) return undefined;
   return {
@@ -142,6 +153,7 @@ const toTreeListSectionEmptyNode = (section: TreeViewSection): TreeListNode | un
     description: section.emptyState.description,
     icon: section.emptyState.icon ? <WorkbenchIcon name={section.emptyState.icon} /> : undefined,
     disabled: true,
+    canReorder: false,
     rowVariant: "empty-state",
   };
 };
@@ -251,9 +263,7 @@ const toTreeListNode = (
     inlineInput: node.inlineInput,
     showContextMenuTrigger: node.showContextMenuTrigger && !context.shortcutHints,
     canHide: node.canHide,
-    canReorder: node.canReorder,
-    canDrag: node.canDrag,
-    canDrop: node.canDrop,
+    ...treeRowMovement(node, context.isSidenav),
     hiddenByDefault: node.hiddenByDefault,
     actions: createTreeActionItems({
       actions: context.shortcutHints ? undefined : node.actions,

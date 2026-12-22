@@ -19,7 +19,7 @@ import { useSidenavLevelTransition } from "./sidenav-level-transition";
 import type { TreeActionParamsRequest } from "./tree-actions";
 import { createTreeBackgroundActions } from "./tree-background-actions";
 import { useTreeActionInput } from "./tree-inline-input";
-import { toTreeListSection } from "./tree-list-adapter";
+import { canDragWidgetResource, toTreeListSection } from "./tree-list-adapter";
 import { TreeModeReturn } from "./tree-mode-return";
 import { TreeParamsDialog } from "./tree-params-dialog";
 import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
@@ -238,11 +238,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     onOpenResourceError,
   });
   const draggable =
-    isSidenav ||
-    (hostRegion !== "main" &&
-      body.some((section) =>
-        section.nodes.some((node) => node.canDrag && node.target?.kind === "page" && node.target.resource),
-      ));
+    isSidenav || (hostRegion !== "main" && body.some((section) => section.nodes.some(canDragWidgetResource)));
   const treeControls = {
     draggable,
     onToggleSection: toggleSection,

@@ -94,11 +94,13 @@ const registerSessionList = (w: ReturnType<typeof createWorkbench>) => {
       getBody: () => [
         {
           id: "sessions",
+          collapsible: false,
           label: "Sessions",
           actions: [{ id: "new", label: "New session", icon: "plus", commandId: "new-session" }],
           nodes: [session, { ...session, id: "other", label: "Another session" }].map((resource) => ({
             id: resource.id,
             label: resource.label,
+            canDrag: true,
             resource,
             target: { kind: "page", page: page("sessions"), resource },
           })),
