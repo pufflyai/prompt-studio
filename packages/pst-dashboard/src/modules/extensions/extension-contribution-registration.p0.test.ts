@@ -192,3 +192,47 @@ describe("existing extension behavior during SDK preparation", () => {
     disposeExtensionContributions(registration);
   });
 });
+
+test("connection-only extensions get project settings alongside owners with preferences and custom pages", () => {
+  const workbench = createWorkbench();
+  const lab = metadata.extensions[0]!;
+  const demo = { ...lab, id: "demo.device", displayName: "Device Demo" };
+  const extensions = [lab, demo];
+  const registration = registerExtensionContributions({
+    ctx: workbench,
+    projectId: "project-1",
+    executeCommand: async () => response,
+    metadata: {
+      ...metadata,
+      extensions,
+      settingsPanels: [
+        {
+          id: `${lab.id}.settings-panel.lab`,
+          extensionId: lab.id,
+          view: { extensionId: lab.id, kind: "view", id: "labPage" },
+          slot: { id: "extension.settings" },
+        },
+      ],
+      settingsDefinitions: [{ extensionId: lab.id, key: "limit", type: "number", scope: "project" }],
+      connections: extensions.map(({ id }) => ({
+        extensionId: id,
+        id: `${id}.connection.service`,
+        localId: "service",
+        label: "Service",
+        authType: "bearer",
+        supportsCheck: false,
+      })),
+    },
+  });
+  const panels = workbench.settings.listPanels();
+  for (const owner of extensions) {
+    const owned = panels.filter((panel) => panel.kind === "view" && panel.extension?.id === owner.id);
+    expect(owned).toHaveLength(owner === demo ? 1 : 3);
+    for (const panel of owned) {
+      expect(panel).toMatchObject({ section: "extensions", scope: "project" });
+      if (panel.kind === "view") expect(workbench.views.getView(panel.viewId)).toBeDefined();
+    }
+  }
+  disposeExtensionContributions(registration);
+  expect(workbench.settings.listPanels()).toHaveLength(0);
+});

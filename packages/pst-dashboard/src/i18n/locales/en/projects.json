@@ -164,7 +164,6 @@
         "sourcePath": "Source folder",
         "configure": "Configure",
         "tabs": {
-          "management": "Management",
           "contributions": "Contributions"
         },
         "noContributions": "This extension declares no contributions.",

@@ -167,7 +167,6 @@
         "sourcePath": "Carpeta de origen",
         "configure": "Configurar",
         "tabs": {
-          "management": "Gestión",
           "contributions": "Contribuciones"
         },
         "noContributions": "Esta extensión no declara ninguna contribución.",

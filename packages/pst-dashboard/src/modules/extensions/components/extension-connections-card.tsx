@@ -207,12 +207,9 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
 
   return (
     <Stack gap="sm">
-      <Stack gap="0">
-        <Text textStyle="label/S/medium">{t("projectSettings.extensionsPanel.connections.title")}</Text>
-        <Text textStyle="paragraph/XS/regular" color="fg.muted">
-          {t("projectSettings.extensionsPanel.connections.description")}
-        </Text>
-      </Stack>
+      <Text textStyle="paragraph/XS/regular" color="fg.muted">
+        {t("projectSettings.extensionsPanel.connections.description")}
+      </Text>
       {definitions.map((definition) => {
         const key = JSON.stringify([connections.authority, projectId, definition.id, definition.baseUrl]);
         if (definition.authType === "oauth")

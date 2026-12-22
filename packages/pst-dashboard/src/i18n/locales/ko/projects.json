@@ -162,7 +162,6 @@
         "sourcePath": "소스 폴더",
         "configure": "설정 열기",
         "tabs": {
-          "management": "관리",
           "contributions": "기여"
         },
         "noContributions": "이 확장은 기여를 선언하지 않습니다.",

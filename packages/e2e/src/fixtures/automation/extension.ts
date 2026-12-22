@@ -1,5 +1,16 @@
 export default {
   commands: [{ id: "heartbeat", ref: { kind: "command", id: "heartbeat" }, title: "Heartbeat", run: () => {} }],
+  connections: [
+    {
+      id: "reports",
+      ref: { kind: "connection", id: "reports" },
+      label: "Reports",
+      transport: "http",
+      auth: { type: "bearer" },
+      allowedMethods: ["GET"],
+      allowedPathPrefixes: ["/reports"],
+    },
+  ],
   schedules: [
     {
       id: "heartbeat",

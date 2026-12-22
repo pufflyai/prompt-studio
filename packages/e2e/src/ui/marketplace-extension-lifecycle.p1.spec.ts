@@ -124,36 +124,24 @@ test("refreshes installed extensions when a previously loaded marketplace stops 
   }
 });
 
-// Critical risk: late connection controls must not replace the panel the user selected.
-test("preserves the Contributions tab selected while extension management controls load", async ({ page, request }) => {
+// Critical risk: a connection-only extension must be configurable by keyboard without losing the detail page.
+test("opens connection settings from Configure and returns focus to the extension", async ({ page, request }) => {
   const project = await createProject(request);
   await openExtensions(page, project.id);
-  const release = Promise.withResolvers<void>();
-  let held = 0;
-  await page.route(new RegExp(`/v1/projects/${project.id}/extensions/[^/]+/contributions$`), async (route) => {
-    held += 1;
-    await release.promise;
-    const response = await route.fetch();
-    const connection = {
-      id: "test.automation.connection.reports",
-      localId: "reports",
-      extensionId: "test.automation",
-      label: "Reports",
-      authType: "bearer",
-      supportsCheck: true,
-    };
-    await route.fulfill({ response, json: { ...(await response.json()), connections: [connection] } });
-  });
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const contributions = page.getByRole("tab", { name: "Contributions", exact: true });
-  try {
-    await expect.poll(() => held).toBe(1);
-    await contributions.click();
-  } finally {
-    release.resolve();
-  }
-  await expect(page.getByRole("tab", { name: "Management", exact: true })).toBeVisible();
-  await expect(contributions).toHaveAttribute("aria-selected", "true");
+  const detail = page.getByTestId("extension-detail");
+  const configure = detail.getByRole("button", { name: "Configure" });
+  await configure.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("option", { name: "Automation fixture", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(dialog.getByText("Reports", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(configure).toBeFocused();
+  await expect(detail.getByRole("tab", { name: "Contributions" })).toHaveAttribute("aria-selected", "true");
 });
 
 // Critical risk: a schedule change must survive navigation and a fresh read of project schedules.

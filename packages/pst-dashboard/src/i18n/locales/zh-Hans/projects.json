@@ -162,7 +162,6 @@
         "sourcePath": "源文件夹",
         "configure": "配置",
         "tabs": {
-          "management": "管理",
           "contributions": "贡献"
         },
         "noContributions": "此扩展未声明任何贡献。",

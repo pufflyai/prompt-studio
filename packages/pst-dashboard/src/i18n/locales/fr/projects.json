@@ -167,7 +167,6 @@
         "sourcePath": "Dossier source",
         "configure": "Configurer",
         "tabs": {
-          "management": "Gestion",
           "contributions": "Contributions"
         },
         "noContributions": "Cette extension ne déclare aucune contribution.",

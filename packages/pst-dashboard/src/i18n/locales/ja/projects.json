@@ -162,7 +162,6 @@
         "sourcePath": "ソースフォルダー",
         "configure": "設定を開く",
         "tabs": {
-          "management": "管理",
           "contributions": "コントリビューション"
         },
         "noContributions": "この拡張機能はコントリビューションを宣言していません。",

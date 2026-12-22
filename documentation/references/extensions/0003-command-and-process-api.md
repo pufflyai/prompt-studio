@@ -471,9 +471,9 @@ declare that exact origin in `auth.authorizationServerOrigin`. Discovered OAuth
 endpoints must use the trusted authorization server origin. OAuth and resource
 requests never follow redirects.
 
-In **Project Settings**, open **Extensions**, select the extension, and find the
-provider in **Connections**. **Connect** and **Reconnect** open the provider in
-the browser. **Disconnect** removes the current account's grant from this host.
+In **Settings → Extensions**, select the extension and find the provider in
+**Connections**. Choose **Connect** or **Reconnect**. For device sign-in, copy
+the code and follow the provider link. Browser sign-in opens the provider directly. **Disconnect** removes the current account's grant from this host.
 Use the host event
 `eventRef({ extensionId: "pstdio.host", id: "connection-oauth.changed" })`
 to refresh views when a grant is saved, disconnected, or invalidated.

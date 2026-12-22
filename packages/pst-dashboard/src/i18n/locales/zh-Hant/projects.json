@@ -162,7 +162,6 @@
         "sourcePath": "來源資料夾",
         "configure": "設定",
         "tabs": {
-          "management": "管理",
           "contributions": "貢獻"
         },
         "noContributions": "此擴充功能未宣告任何貢獻。",
