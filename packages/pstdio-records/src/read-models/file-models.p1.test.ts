@@ -147,3 +147,19 @@ test("file projections preserve explicit null while typed missing values share i
     await f.close();
   }
 });
+
+test("reusing verified model files needs no additional preparation journal writes", async () => {
+  const f = await fileModelFixture([{ id: "a", position: 0, title: "Shared title" }]);
+  try {
+    await (await f.select()).close();
+    f.store.idx.db.exec(`CREATE TEMP TRIGGER reject_duplicate BEFORE INSERT ON rm_value_preparations
+      BEGIN SELECT RAISE(ABORT, 'unexpected extra preparation'); END`);
+    await f.put("planner:second", { id: "b", position: 1, title: "Shared title" });
+    const selected = await f.select();
+    const page = await f.engine.project({ selection: selected.selection, fields: ["title"], limit: 2 });
+    expect(page.rows.map((row) => row.fields.title)).toEqual(["Shared title", "Shared title"]);
+    await selected.close();
+  } finally {
+    await f.close();
+  }
+});

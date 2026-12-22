@@ -54,7 +54,8 @@ export interface ModelPreparationHooks {
   ): Promise<{ publish(): void; close(): void | Promise<void> }>;
   remove(model: CompiledModel, item: string): void;
 }
-const ROWS = 500;
+// Bound synchronous publication across every index, even for cached file values.
+const ROWS = 128;
 const BYTES = 4 * 1024 * 1024;
 
 /** Payload snapshots and I/O stay outside Store plans; only checked refs/metadata publish inside them. */
@@ -257,6 +258,7 @@ export class ModelFileBuilder {
       for (const row of captured.rows) {
         signal.throwIfAborted();
         prepared.push(await this.prepare(model, row, signal));
+        if (prepared.length % 16 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
       }
       this.store.readModelPlan(() => this.publish(model, captured, prepared, signal));
       await this.store.durable();

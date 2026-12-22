@@ -56,6 +56,7 @@ export class ModelValueStore {
           field,
           await this.files!.prepare(value, {
             signal,
+            reusePublished: true,
             beforePublish: (ref, operation) => this.state.prepared(ref, operation),
           }),
         );

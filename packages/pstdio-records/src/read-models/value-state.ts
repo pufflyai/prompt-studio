@@ -74,15 +74,23 @@ export class ModelValueState {
     const db = this.store.idx.db;
     this.forget(model, item);
     for (const [field, { ref, operation }] of values) {
-      const admitted = db
-        .query<PreparationRow, [string, string]>(
-          "SELECT operation,sha256,byte_length FROM rm_value_preparations WHERE owner=? AND operation=?",
-        )
-        .get(this.owner, operation);
+      const admitted =
+        operation === null
+          ? db
+              .query<ValueRow, [string, string]>(
+                "SELECT sha256,byte_length FROM rm_value_objects WHERE owner=? AND sha256=?",
+              )
+              .get(this.owner, ref.sha256)
+          : db
+              .query<PreparationRow, [string, string]>(
+                "SELECT operation,sha256,byte_length FROM rm_value_preparations WHERE owner=? AND operation=?",
+              )
+              .get(this.owner, operation);
       if (!admitted || admitted.sha256 !== ref.sha256 || admitted.byte_length !== ref.byteLength)
         throw new Error("Read-model file publication has no matching prepared identity");
       db.query("INSERT INTO rm_value_refs VALUES(?,?,?,?,?)").run(model, item, field, this.owner, ref.sha256);
-      db.query("DELETE FROM rm_value_preparations WHERE owner=? AND operation=?").run(this.owner, operation);
+      if (operation !== null)
+        db.query("DELETE FROM rm_value_preparations WHERE owner=? AND operation=?").run(this.owner, operation);
     }
   }
 
