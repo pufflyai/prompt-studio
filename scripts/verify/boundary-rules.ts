@@ -17,6 +17,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pst-diagnostics": ["pst-api-contracts"],
   "pst-sync-contracts": [],
   "pstdio-records": ["pst-sync-contracts"],
+  "pstdio-records-sync": ["pstdio-records", "pst-sync", "pst-sync-contracts", "pst-relay"],
   "storage-scale-fixture": [],
   "pst-sync": ["pst-sync-contracts", "storage-scale-fixture"],
   "pst-file-types": [],

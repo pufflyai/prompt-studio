@@ -36,6 +36,8 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    `pstdio-records` implements a local SQLite replica. It depends only on
    `pst-sync-contracts` inside the workspace. Its callers own transport,
    authorization and the choice of where to store each replica.
+   `pstdio-records-sync` connects the replica to the relay through `pst-sync`.
+   It uses `pst-relay` only in isolated integration tests.
 
    `pst-sync-contracts` defines private blind synchronization wire schemas,
    canonical JSON fingerprints and current storage authoring inputs. Its only

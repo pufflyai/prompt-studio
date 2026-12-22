@@ -1,6 +1,6 @@
 import { dirname, relative } from "node:path";
 import { canvasTestOwner } from "./canvas-test-owner";
-import { runnerCommand, type TestPackage } from "./runner-profiles";
+import { isIsolatedIntegrationOwner, runnerCommand, type TestPackage } from "./runner-profiles";
 import { selectPriorityTests, testRunner } from "./test-discovery";
 import type { TestPriority } from "./test-policy";
 
@@ -27,6 +27,7 @@ const groupDetails = (file: string, runner: string) => {
     return { subgroup: componentOwner, componentOwner };
   }
   if (runner === "desktop") return { subgroup: file.includes("/packaged-") ? "packaged" : "source" };
+  if (runner === "integration" && file.startsWith("packages/pst-api/src/services/")) return { subgroup: "isolated" };
   if (runner !== "performance") return { subgroup: "" };
   return { subgroup: file };
 };
@@ -43,7 +44,7 @@ const groupRuns = (id: string, group: TestGroup, priority: TestPriority) => {
   };
   if (group.runner !== "integration")
     return [{ ...base, command: runnerCommand(group.runner, group.files, group.owner, group.componentOwner) }];
-  if (["pst-account-manager", "pst-relay", "pst-relay-monitoring", "pst-psx"].includes(group.owner.name))
+  if (isIsolatedIntegrationOwner(group.owner.name, group.files))
     return [{ ...base, command: runnerCommand(group.runner, group.files, group.owner) }];
   return group.files.map((file) => ({
     ...base,

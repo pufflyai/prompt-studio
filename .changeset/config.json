@@ -47,7 +47,8 @@
     "pst-theme",
     "design-studies",
     "cloud-control",
-    "pstdio-records"
+    "pstdio-records",
+    "pstdio-records-sync"
   ],
   "snapshot": {
     "useCalculatedVersion": true,
