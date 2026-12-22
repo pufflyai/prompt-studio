@@ -36,13 +36,33 @@ const portableDropTarget = (
     ? candidate
     : undefined;
 };
+const mainPageTabTarget = (
+  workbench: WorkbenchCore,
+  target: Extract<NavigationTarget, { kind: "page" }>,
+  state: PageState | null,
+) => {
+  const page = findPage(workbench, target.page);
+  const { open: _open, region: _region, ...destination } = target;
+  let acceptsPin = Boolean(state && resourcePageTab(workbench, destination, state));
+  if (page?.main.kind === "view") acceptsPin ||= page.main.cardinality === "many";
+  if (page?.main.kind === "panels" && typeof page.main.landing === "object")
+    acceptsPin ||= panelAcceptsPin(workbench, page.main.landing);
+  return { ...destination, ...(target.resource && acceptsPin ? { open: "pin" as const } : {}) };
+};
 const treeTabItemTarget = (
   workbench: WorkbenchCore,
-  target: Exclude<NavigationTarget, { kind: "compound" }>,
+  intent: Exclude<NavigationTarget, { kind: "compound" }>,
   region: WorkbenchPanelRegion,
   state: PageState | null = workbench.pages.store.getState(),
   setRegion = true,
 ) => {
+  // A panel row dropped on Main's tabs opens its resource page, as when it is dropped on the Main body.
+  const resolved =
+    intent.kind === "panel" && region === "main" && setRegion
+      ? panelResourcePageTarget(workbench, intent.panel, intent.resource)
+      : intent;
+  if (!resolved || resolved.kind === "compound") return;
+  const target: Exclude<NavigationTarget, { kind: "compound" }> = resolved;
   if (target.kind === "panel") {
     const { open: _open, ...panel } = target;
     return {
@@ -52,15 +72,8 @@ const treeTabItemTarget = (
     };
   }
   if (target.kind !== "page") return;
+  if (region === "main") return mainPageTabTarget(workbench, target, state);
   const page = findPage(workbench, target.page);
-  if (region === "main") {
-    const { open: _open, region: _region, ...destination } = target;
-    let acceptsPin = Boolean(state && resourcePageTab(workbench, destination, state));
-    if (page?.main.kind === "view") acceptsPin ||= page.main.cardinality === "many";
-    if (page?.main.kind === "panels" && typeof page.main.landing === "object")
-      acceptsPin ||= panelAcceptsPin(workbench, page.main.landing);
-    return { ...destination, ...(target.resource && acceptsPin ? { open: "pin" as const } : {}) };
-  }
   if (!page?.panelView) return portableDropTarget(workbench, target, region, state);
   return {
     kind: "panel" as const,

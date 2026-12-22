@@ -1,5 +1,5 @@
 import type { CommandRef } from "./commands";
-import type { PageRef } from "./contribution-identity";
+import type { PageRef, StatusBarItemRef } from "./contribution-identity";
 import type { FileRendererSectionTarget } from "./file-renderer";
 import type { JsonObject } from "./json";
 import type { FileSourcePosition, PageOpenIntent, PageParams, PanelRef, ViewLocation } from "./pages";
@@ -47,6 +47,12 @@ export interface NavigationTargetPanel {
   region?: "main" | "side" | "secondary";
 }
 
+/** Open a status-bar item's popover. The item must be visible in the current mode. */
+export interface NavigationTargetStatus {
+  kind: "status";
+  item: StatusBarItemRef;
+}
+
 export interface NavigationTargetCommand {
   kind: "command";
   target: {
@@ -65,6 +71,7 @@ export type NavigationTargetItem =
   | NavigationTargetDialog
   | NavigationTargetPanel
   | NavigationTargetViewer
+  | NavigationTargetStatus
   | NavigationTargetCommand
   | NavigationTargetHref;
 

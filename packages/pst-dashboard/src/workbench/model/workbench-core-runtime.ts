@@ -7,7 +7,7 @@ import { registerKeyboardCommands } from "./controllers/keyboard/keyboard-regist
 import { connectWorkbenchPageBreadcrumbs } from "./controllers/page-location/page-breadcrumbs";
 import type { createCoreLayoutCache } from "./controllers/page-runtime/workbench-layout-cache-input";
 import { connectModeLayoutCache } from "./controllers/page-runtime/workbench-layout-context";
-import { registerSidePanelBubblePreferences } from "./controllers/side-panel/side-panel-bubble";
+import { registerSidePanelPreferences } from "./controllers/side-panel/side-panel-preferences";
 import { workbenchCommandPaletteMenuPath } from "./registries/menus/workbench-menu-paths";
 import { runWorkbenchEffect } from "./shared/workbench-effect";
 import { connectWorkbenchCoreState } from "./workbench-core-connections";
@@ -23,7 +23,7 @@ export const connectWorkbenchRuntime = (
   setWorkbenchRenderers(core, renderers);
   const disposeFullscreen = connectMainFullscreen(core);
   registerArrangementCommands(core);
-  const bubblePreferences = registerSidePanelBubblePreferences(core.preferences);
+  const bubblePreferences = registerSidePanelPreferences(core.preferences);
   const disposeKeyboard = registerKeyboardCommands(core);
   core.commands.registerCommand(
     {

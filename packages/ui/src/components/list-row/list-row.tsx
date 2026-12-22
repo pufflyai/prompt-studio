@@ -118,13 +118,13 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   };
 
   const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
-    onClick?.(event);
-    if (event.defaultPrevented) return;
-
+    // A disabled row ignores clicks, as a native disabled button would.
     if (isDisabled) {
       event.preventDefault();
       return;
     }
+    onClick?.(event);
+    if (event.defaultPrevented) return;
     handleActivate();
   };
 
@@ -237,7 +237,9 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     <chakra.button
       ref={ref}
       type="button"
-      disabled={isDisabled}
+      // Not the native attribute: browsers drop drag events on disabled buttons, and a
+      // disabled row such as an empty state can still accept drops. Activation checks isDisabled.
+      aria-disabled={isDisabled || undefined}
       {...(rowProps as object)}
       {...dragProps}
       {...activationProps}

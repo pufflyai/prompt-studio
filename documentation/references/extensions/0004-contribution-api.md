@@ -401,6 +401,13 @@ remain available in status widgets without a popover. Keep the indicator's
 background transparent so the host can paint one surface across the widget,
 including its hover and focus states.
 
+A widget with a `popover` can omit its own `view` and declare a `label`, an `icon`
+and an optional `activity`, like a navigation item. The host then draws the
+indicator and shows the unseen-activity dot. To open the popover from a
+keybinding, command result or link, use the navigation target
+`{ kind: "status", item: statusItem.ref }`. Only one status popover is open at a
+time. The target fails when the item has no popover or the current mode hides it.
+
 Status-bar webviews and their popovers receive optional `WebviewHostProps.statusBarContext` through
 the reactive `propsStore`. It contains the active mode, the routed Main page, and the focused or
 selected content view with its region and instance ID. A widget keeps its own placement and resource

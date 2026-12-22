@@ -62,7 +62,7 @@ test("resource rows retain gesture-dependent actions through menu adaptation", (
   workbench.dispose();
 });
 
-test("Sidenav row menus copy the clicked destination without changing the open page", async () => {
+test("Sidenav and widget menus copy the clicked resource without changing the open page", async () => {
   const home = { kind: "page", id: "home", extensionId: "example" } as const;
   const document = { ...home, id: "document" };
   const workbench = createWorkbench({ defaultPage: home });
@@ -123,6 +123,25 @@ test("Sidenav row menus copy the clicked destination without changing the open p
     expect(copied.pathname).toBe("/projects/project/extensions/example/document");
     expect(copied.searchParams.get("document")).toBe("notes/draft.md");
     expect(copied.searchParams.get("resource")).toContain("draft");
+    expect(workbench.pages.store.getState().location?.page).toEqual(home);
+
+    const widget = toTreeListSection(
+      {
+        id: "history",
+        nodes: [
+          {
+            id: "draft",
+            label: "Draft",
+            resource: destination,
+            target: { kind: "page", page: document, resource: destination },
+          },
+        ],
+      },
+      {},
+      { workbench },
+    );
+    widget.nodes[0]?.contextMenuItems?.find((item) => item.label === "Copy link")?.onAction?.();
+    expect(writeText.mock.calls[1]?.[0]).toBe(copied.href);
     expect(workbench.pages.store.getState().location?.page).toEqual(home);
 
     siteRow?.contextMenuItems?.find((item) => item.label === "Copy link")?.onAction?.();

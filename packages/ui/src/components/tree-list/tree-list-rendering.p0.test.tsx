@@ -203,3 +203,46 @@ test("collapsing a pinned group leaves sibling groups intact and their handlers 
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });
+
+test("a reorderable row dropped outside every tree reaches the host's outside-drop handler", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const node = { id: "session", label: "Session", isNavigable: true, canDrag: true, canDrop: true };
+  const sections = [{ id: "sessions", nodes: [node] }];
+  const drops: string[] = [];
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(
+        <ChakraProvider value={psTheme}>
+          <TreeListDragProvider
+            sections={sections}
+            onDropOutside={(dropped, point) => {
+              drops.push(`${dropped.id}@${point.x},${point.y}`);
+              return true;
+            }}
+          >
+            <TreeListRow
+              row={{ kind: "node", level: 0, key: node.id, node, sectionId: "sessions" }}
+              expandedNodeIds={[]}
+              rowVariant="tree"
+              nodeGap="0"
+              onRowFocus={() => {}}
+              onMoveNode={() => drops.push("moved")}
+            />
+          </TreeListDragProvider>
+        </ChakraProvider>,
+      );
+    });
+    const source = renderer!.root.find(
+      (element) => typeof element.props.onDragEnd === "function" && element.props.draggable === true,
+    );
+    source.props.onDragEnd({ dataTransfer: { dropEffect: "move" }, clientX: 1, clientY: 2 });
+    source.props.onDragEnd({ dataTransfer: { dropEffect: "none" }, clientX: 300, clientY: 40 });
+    expect(drops).toEqual(["session@300,40"]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});

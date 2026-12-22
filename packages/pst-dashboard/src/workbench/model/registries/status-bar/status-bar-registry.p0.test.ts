@@ -16,6 +16,36 @@ describe("createStatusBarRegistry", () => {
     expect(registry.listVisibleItems("leading").map((item) => item.id)).toEqual(["meter", "cloud"]);
   });
 
+  test("opens one visible popover at a time and refuses items it cannot open", () => {
+    let visible = true;
+    const registry = createStatusBarRegistry({ hasView: () => true });
+    registry.registerItem({
+      id: "sessions",
+      viewId: "list",
+      popoverViewId: "list",
+      slot: "leading",
+      isVisible: () => visible,
+    });
+    registry.registerItem({ id: "flags", viewId: "flags", popoverViewId: "flags", slot: "trailing" });
+    const meter = registry.registerItem({ id: "meter", viewId: "meter", slot: "trailing" });
+    registry.openItem("sessions");
+    expect(registry.store.getState().openItemId).toBe("sessions");
+    registry.setItemOpen("flags", true);
+    expect(registry.store.getState().openItemId).toBe("flags");
+    registry.setItemOpen("sessions", false);
+    expect(registry.store.getState().openItemId).toBe("flags");
+    registry.setItemOpen("flags", false);
+    expect(registry.store.getState().openItemId).toBeUndefined();
+    expect(() => registry.openItem("meter")).toThrow("no popover");
+    visible = false;
+    expect(() => registry.openItem("sessions")).toThrow("no popover");
+    meter.dispose();
+    visible = true;
+    registry.openItem("sessions");
+    registry.listItems();
+    expect(registry.store.getState().openItemId).toBe("sessions");
+  });
+
   test("ignores a drop whose destination owner was removed", () => {
     const registry = createStatusBarRegistry({ hasView: () => true });
     registry.registerItem({ id: "cloud", viewId: "cloud", slot: "trailing" });

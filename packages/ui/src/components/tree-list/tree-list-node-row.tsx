@@ -13,7 +13,7 @@ import {
 import { ListRow } from "../list-row/list-row";
 import { nativeReorderMotion } from "../primitives/reorder-motion";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
-import { readDraggedTreeNodeId, writeDraggedTreeNodeId } from "./tree-list-drag";
+import { readDraggedTreeNodeId, TreeListDropOutsideContext, writeDraggedTreeNodeId } from "./tree-list-drag";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
 import { hasExpandableChildren, isActiveNode, isInList, isNavigableNode } from "./tree-list-model";
 import { TreeMovePreview } from "./tree-list-move-preview";
@@ -97,6 +97,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
   const dropPosition = preview?.target?.id === node.id ? preview.target.position : undefined;
   const selection = useContext(TreeListSelectionContext);
   const move = useContext(TreeListMoveContext);
+  const dropOutside = useContext(TreeListDropOutsideContext);
   const rowRef = useRef<HTMLElement>(null);
   const restoreFocus = useRef(false);
   useLayoutEffect(() => {
@@ -237,6 +238,15 @@ const NodeRow = (props: TreeListNodeRowProps) => {
       position="relative"
       draggable={Boolean(onMoveNode && node.canDrag)}
       onDragStart={node.canDrag ? handleDragStart : undefined}
+      onDragEnd={
+        onMoveNode && node.canDrag && dropOutside
+          ? (event) => {
+              // No tree row or surface accepted the drop, so the host may open it, for example as a tab.
+              if (event.dataTransfer.dropEffect === "none")
+                dropOutside(node.id, { x: event.clientX, y: event.clientY });
+            }
+          : undefined
+      }
       onDragOver={onMoveNode ? handleDragOver : undefined}
       onDrop={onMoveNode ? handleDrop : undefined}
       onDragLeave={(event) => {

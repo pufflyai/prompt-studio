@@ -1,10 +1,14 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ScopedPopover as Popover, ResourceContextMenu } from "@pstdio/ui";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarItem, WorkbenchWidgetPlacement } from "../../model";
+import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
 import { WorkbenchWidgetHost } from "../region/widget-host";
+import { NavigationActivityDot } from "../resource-changes/activity-dot";
+import { WorkbenchIcon } from "../shared/icon";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
 import { statusBarSlots } from "./status-bar-layout";
 import { StatusItemPopover } from "./status-item-content";
@@ -19,6 +23,24 @@ interface StatusBarItemProps {
   activeId?: string;
 }
 
+const StatusItemLabel = (props: { workbench: WorkbenchCore; item: WorkbenchStatusBarItem }) => {
+  const { workbench, item } = props;
+  return (
+    <Box display="flex" alignItems="center" gap="1.5" px="1.5" h="full" whiteSpace="nowrap">
+      {item.icon ? <WorkbenchIcon name={item.icon} size={14} /> : null}
+      <Text as="span" textStyle="xs">
+        {item.label}
+      </Text>
+      {item.activity ? <NavigationActivityDot workbench={workbench} itemId={item.id} /> : null}
+      <WorkbenchShortcutHint
+        workbench={workbench}
+        action={{ kind: "status", item: { kind: "status-bar-item", id: item.id } }}
+        modeOnly
+      />
+    </Box>
+  );
+};
+
 export const StatusBarItem = (props: StatusBarItemProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, items, visible, left, previewLeft, activeId } = props;
@@ -30,10 +52,11 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
   const popoverId = registered?.popoverViewId;
   const shown = visible && Boolean(item);
   const isDragging = activeId === id;
-  const [open, setOpen] = useState(false);
+  const open = useWorkbenchStore(workbench.statusBar.store, (state) => state.openItemId === id);
+  const setOpen = (next: boolean) => workbench.statusBar.setItemOpen(id, next);
   useEffect(() => {
-    if (!shown || isDragging) setOpen(false);
-  }, [shown, isDragging]);
+    if (!shown || isDragging) workbench.statusBar.setItemOpen(id, false);
+  }, [shown, isDragging, workbench, id]);
   const ids = items.filter((entry) => entry.slot === item?.slot).map((entry) => entry.id);
   const drag = useDraggable({ id, disabled: !sortable });
   const target = useDroppable({ id, disabled: !sortable, data: { slot: item?.slot, itemId: id } });
@@ -42,7 +65,12 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
     sortable &&
     surface.contains(target) &&
     (Boolean(popoverId) || !target.closest("button,input,select,textarea,a,[contenteditable=true],[role=button]"));
-  const view = <WorkbenchWidgetHost workbench={workbench} region="status" placement={placement} visible={shown} />;
+  // An item without its own view shows its label as a native button.
+  const view = registered?.label ? (
+    <StatusItemLabel workbench={workbench} item={registered} />
+  ) : (
+    <WorkbenchWidgetHost workbench={workbench} region="status" placement={placement} visible={shown} />
+  );
   const offset = isDragging ? drag.transform?.x : (previewLeft ?? left) - left;
   const surface = (
     <Box
@@ -129,7 +157,7 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
           onKeyDown={(event) => {
             if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
             event.preventDefault();
-            setOpen((current) => !current);
+            setOpen(!open);
           }}
         >
           {surface}

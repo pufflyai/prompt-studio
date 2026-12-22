@@ -1,3 +1,5 @@
+import { createContext } from "react";
+
 const TREE_NODE_DATA_TYPE = "application/x-pstdio-tree-node";
 
 interface TreeNodeDataTransfer {
@@ -11,3 +13,11 @@ export const writeDraggedTreeNodeId = (dataTransfer: TreeNodeDataTransfer, nodeI
 
 export const readDraggedTreeNodeId = (dataTransfer: TreeNodeDataTransfer) =>
   dataTransfer.getData(TREE_NODE_DATA_TYPE) || undefined;
+
+/**
+ * Receives a native row drag that no tree accepted, such as a reorderable row dropped on a tab strip.
+ * Returns whether the host handled the drop.
+ */
+export const TreeListDropOutsideContext = createContext<
+  ((nodeId: string, point: { x: number; y: number }) => boolean) | undefined
+>(undefined);

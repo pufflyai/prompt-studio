@@ -1,9 +1,7 @@
-import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
 import type { ReactNode } from "react";
-import { openDashboardSidePanel } from "@/modules/sessions/bubble/open-side-panel";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import type { WorkbenchCore } from "@/workbench/public/index";
-import { useWorkbenchStore, Workbench, WorkbenchIcon } from "@/workbench/public/react";
+import { Workbench } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DashboardHostPreferences } from "./dashboard-host-preferences";
 
@@ -16,9 +14,6 @@ interface DashboardWorkbenchViewProps {
 
 export const DashboardWorkbenchView = (props: DashboardWorkbenchViewProps) => {
   const { workbench, storage, titleBar, panelControlsPlacement } = props;
-  const sessionsAvailable = useWorkbenchStore(workbench.views.store, (state) =>
-    Boolean(state.views[contributionRefId(sessionBrowser.views.conversation)]),
-  );
   return (
     <Workbench
       panelControlsPlacement={panelControlsPlacement}
@@ -32,8 +27,6 @@ export const DashboardWorkbenchView = (props: DashboardWorkbenchViewProps) => {
         </>
       }
       renderParamField={createDashboardParamFieldRenderer(workbench)}
-      sidePanelBubbleIcon={<WorkbenchIcon name="message-circle" size={20} />}
-      onOpenSidePanel={sessionsAvailable ? () => openDashboardSidePanel(workbench) : undefined}
     />
   );
 };

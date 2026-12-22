@@ -8,7 +8,7 @@ import {
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { viewerHostKey } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { createTreeNavigator } from "./tree-navigator";
-import { createTreeTabDropHandler, openTreeTab, treePageTarget } from "./tree-tab-drop";
+import { createTreeTabDropHandler, openTreeTab, treePageTarget, treeTabTarget } from "./tree-tab-drop";
 
 for (const [tabs, open] of [
   [false, undefined],
@@ -329,4 +329,16 @@ test("dropping a compound note target opens its collection and note in Main", as
   await openTreeTab(w, target, "main");
   expect(w.pages.store.getState().location?.page).toEqual(viewerPage("notes"));
   expect(w.layout.listPanelInstances("main").some((tab) => tab.resource?.id === "note")).toBe(true);
+});
+
+test("dropping a panel resource row onto Main tabs opens its resource page instead of the panel", () => {
+  const { w } = createResourceViewerFixture({ tabs: true });
+  const resource = viewerResource("note");
+  const target = treeTabTarget(w, { kind: "panel", panel: viewerPanel, resource, open: "preview" }, "main");
+  expect(target).toMatchObject({ kind: "page", page: viewerPage("reader"), resource });
+  expect(treeTabTarget(w, { kind: "panel", panel: viewerPanel, resource }, "side")).toMatchObject({
+    kind: "panel",
+    panel: viewerPanel,
+    region: "side",
+  });
 });
