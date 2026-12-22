@@ -1,6 +1,7 @@
 import type { PageLocation, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
-import { pageSlots } from "../../registries/pages/page-main";
+import { isPageContent, pageSlots } from "../../registries/pages/page-main";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { pageStateKey } from "../../registries/pages/page-state-key";
 import type { WorkbenchCore } from "../../workbench-core-types";
@@ -82,4 +83,14 @@ export const captureRetainedViewer = (
       );
     },
   };
+};
+
+// A standalone page has no tab in getOpenPlacementIds while another page is visible.
+export const isRetainedPageContent = (core: WorkbenchCore, placement: WorkbenchWidgetPlacement) => {
+  const identity = placement.placementIdentity;
+  return (
+    identity?.kind === "page" &&
+    isPageContent(core.pages.getPage(identity.pageId), identity) &&
+    captureRetainedPageViewer(core, identity, placement.pageOwnerLocation, placement.resource)?.isRetained() === true
+  );
 };

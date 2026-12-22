@@ -10,7 +10,6 @@ import type {
   WorkbenchWidgetPlacement,
 } from "../../model";
 import {
-  getWorkbenchPanelForMenuRegion,
   isWorkbenchPanelPlacementVisible,
   matchesWorkbenchModeEligibility,
   type WorkbenchPanelRegion,
@@ -20,9 +19,8 @@ import {
 import { resolvePageContent } from "../../model/registries/pages/page-content";
 import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements";
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
-import { useWorkbenchLocationPanel } from "../shared/use-workbench-location-panel";
-import { useWorkbenchActiveModeId, useWorkbenchLocationResource } from "../shared/use-workbench-location-resource";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { resolveWorkbenchLocationPanel } from "../shared/use-workbench-location-panel";
+import { usePanelSelection, useWorkbenchStore } from "../shared/use-workbench-store";
 import { getWorkbenchRegionBackground } from "../theme/workbench-theme-background";
 import { ModeChromeView, useModeChrome } from "./mode-chrome";
 import { PanelPlaceholder } from "./panel-placeholder";
@@ -101,14 +99,14 @@ interface WorkbenchRegionPlacementProps {
   workbench: WorkbenchCore;
   placement: WorkbenchWidgetPlacement;
   activeWidgetId?: string;
-  globalActiveWidgetId?: string;
+
   region: WorkbenchRegionId;
   visible: boolean;
   order: number;
 }
 
 const WorkbenchRegionPlacement = (props: WorkbenchRegionPlacementProps) => {
-  const { workbench, placement, activeWidgetId, globalActiveWidgetId, region, visible, order } = props;
+  const { workbench, placement, activeWidgetId, region, visible, order } = props;
   const renderState = resolveRegionPlacementRenderState(placement, activeWidgetId, region);
   const additive = region === "sidenav";
   const overlaysActivePlacement = !renderState.active && !additive;
@@ -117,7 +115,8 @@ const WorkbenchRegionPlacement = (props: WorkbenchRegionPlacementProps) => {
   else if (renderState.active) flex = "1 0 auto";
 
   const activatePlacement = () => {
-    if (placement.widgetId !== globalActiveWidgetId) workbench.layout.activatePanel(placement.widgetId);
+    if (placement.widgetId !== workbench.layout.getLayout().activeWidgetId)
+      workbench.layout.activatePanel(placement.widgetId);
   };
 
   return (
@@ -195,25 +194,25 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
   const panelSlot = usePanelViewSlot(panelRegion ?? menuRegion, "content", props.sizing);
   const sharedViews = panelSlot.enabled;
   const chrome = useModeChrome(workbench, region);
-  const locationResource = useWorkbenchLocationResource(workbench);
-  const modeId = useWorkbenchActiveModeId(workbench);
   const pageContent = useRegionPageContent(workbench, region);
-  const currentRegionState = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions[region]);
-  useWorkbenchStore(workbench.layout.store, (state) => state.widgets);
-  const activeLocationPanel = useWorkbenchLocationPanel(
-    workbench,
-    panelMenuRegionIds.has(region) ? getWorkbenchPanelForMenuRegion(region as WorkbenchPanelMenuRegion) : panelRegion,
-  );
-  const regionState = menuRegion
-    ? resolvePanelMenuRegionState(workbench, menuRegion)
-    : {
-        ...currentRegionState,
-        widgets: currentRegionState.widgets.filter((placement) =>
-          eligibleRegionPlacement(workbench, region, placement, locationResource, modeId, activeLocationPanel),
-        ),
-      };
-  const globalActiveWidgetId = useWorkbenchStore(workbench.layout.store, (state) => state.layout.activeWidgetId);
-  const activePlacement = getActivePlacement(regionState.widgets, regionState.activeWidgetId, pageContent);
+  // A location change can affect eligibility, but rarely changes the set of
+  // widgets in the other regions. Keep their React subtrees out of the switch.
+  const [activeId, ...widgets] = usePanelSelection(workbench, () => {
+    const current = menuRegion
+      ? resolvePanelMenuRegionState(workbench, menuRegion)
+      : workbench.layout.store.getState().layout.regions[region];
+    const location =
+      !menuRegion && current.widgets.length ? resolveWorkbenchLocationPanel(workbench, panelRegion) : undefined;
+    const resource = workbench.pages.store.getState().location?.resource;
+    const modeId = workbench.modes.getActiveModeId();
+    const eligible = menuRegion
+      ? current.widgets
+      : current.widgets.filter((placement) =>
+          eligibleRegionPlacement(workbench, region, placement, resource, modeId, location),
+        );
+    return [current.activeWidgetId, ...eligible] as const;
+  });
+  const activePlacement = getActivePlacement(widgets, activeId, pageContent);
   const regionRef = useRef<HTMLDivElement>(null);
   const currentPresentation = useRef(activePlacement?.widgetId);
   useLayoutEffect(() => {
@@ -228,12 +227,14 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
     });
     return () => registration.dispose();
   }, [workbench, region]);
-  const placeholder = activePlacement ? undefined : workbench.layout.getPlaceholder(region);
+  const placeholder = useWorkbenchStore(workbench.layout.store, () =>
+    activePlacement ? undefined : workbench.layout.getPlaceholder(region),
+  );
   const placement = activePlacement ?? (placeholder ? createPlaceholderPlacement(placeholder) : undefined);
   const renderedPlacements = activePlacement
-    ? resolveRenderedRegionPlacements(regionState.widgets, activePlacement.widgetId, region)
+    ? resolveRenderedRegionPlacements(widgets, activePlacement.widgetId, region)
     : [];
-  const open = useOpenPlacementIds(workbench);
+  const open = useOpenPlacementIds(workbench, !sharedViews && chrome === undefined);
 
   const retainedPlacements = useRetainedViewPlacements(
     workbench,
@@ -249,7 +250,7 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
   // which only follows `main`. Placeholders are not real widgets, so only activate a real
   // placement that is not already active.
   const activatePlacement = (target: WorkbenchWidgetPlacement | undefined) =>
-    activateRegionPlacement(workbench, pageContent, target, globalActiveWidgetId);
+    activateRegionPlacement(workbench, pageContent, target, workbench.layout.getLayout().activeWidgetId);
   const additive = region === "sidenav";
   const hostPlaceholderView =
     placeholder && placement ? (
@@ -294,7 +295,6 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
               workbench={workbench}
               placement={renderedPlacement}
               activeWidgetId={activePlacement?.widgetId}
-              globalActiveWidgetId={globalActiveWidgetId}
               region={region}
             />
           ))}

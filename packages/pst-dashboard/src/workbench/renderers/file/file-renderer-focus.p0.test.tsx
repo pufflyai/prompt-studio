@@ -25,7 +25,7 @@ test("the file renderer grants focus once per open document across content refre
   const panel = { id: "document", title: "Document", region: "main", rendererId: contribution.id } as const;
   const region = { getAttribute: () => "main" };
   const document = { body: {}, activeElement: {} };
-  const view = (id: string) => {
+  const view = (id: string, visible = true) => {
     const instance = { instanceId: "document", panelId: panel.id, resource: { type: "file", id }, closable: true };
     return (
       <WorkbenchThemeProvider>
@@ -33,7 +33,7 @@ test("the file renderer grants focus once per open document across content refre
           workbench={workbench}
           contribution={contribution}
           placement={instance}
-          presentationInput={{ workbench, panel, instance, viewId: "document", refresh: () => {} }}
+          presentationInput={{ workbench, panel, instance, visible, viewId: "document", refresh: () => {} }}
         />
       </WorkbenchThemeProvider>
     );
@@ -57,6 +57,11 @@ test("the file renderer grants focus once per open document across content refre
     expect(refreshed.editorKey).not.toBe(initial.editorKey);
     expect(refreshed.focusOnOpen?.(editor)).toBe(false);
 
+    await act(async () => tree!.update(view("first", false)));
+    expect(editorProps().focusOnOpen).toBeUndefined();
+    await act(async () => tree!.update(view("first")));
+    expect(editorProps().focusOnOpen?.(editor)).toBe(true);
+    expect(editorProps().focusOnOpen?.(editor)).toBe(false);
     await act(async () => tree!.update(view("second")));
     expect(editorProps().focusOnOpen?.(editor)).toBe(true);
   } finally {
