@@ -8,6 +8,7 @@ export const workbenchExtensionConnectionRecordSchema = z.object({
   label: localizableStringSchema,
   authType: z.enum(["bearer", "header", "oauth"]),
   supportsCheck: z.boolean(),
+  setupUrl: z.url().optional(),
   baseUrl: z.url().optional(),
   scope: z.enum(["project", "global"]).optional(),
 });
@@ -74,6 +75,7 @@ export type ListExtensionConnectionsResponse = z.infer<typeof listExtensionConne
 export const extensionOAuthStatusSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.enum(["disconnected", "authorizing", "reconnect_required"]),
+    attemptId: z.uuid().optional(),
     authorizationFailed: z.literal(true).optional(),
   }),
   z.object({
@@ -84,5 +86,9 @@ export const extensionOAuthStatusSchema = z.discriminatedUnion("status", [
   }),
 ]);
 export type ExtensionOAuthStatusResponse = z.infer<typeof extensionOAuthStatusSchema>;
-export const startExtensionOAuthResponseSchema = z.object({ authorizationUrl: z.url() });
+export const startExtensionOAuthResponseSchema = z.object({
+  authorizationUrl: z.url(),
+  attemptId: z.uuid().optional(),
+  userCode: z.string().optional(),
+});
 export type StartExtensionOAuthResponse = z.infer<typeof startExtensionOAuthResponseSchema>;

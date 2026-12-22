@@ -1,6 +1,7 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionOAuthStatus } from "@pstdio/sdk/extensions";
-import { SettingsGroup, SettingsRow } from "@pstdio/ui";
+import { CopyButton, SettingsGroup, SettingsRow } from "@pstdio/ui";
+import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +19,8 @@ interface OAuthConnectionControlsProps {
   authorizationFailed?: boolean;
   busy?: "connect" | "disconnect";
   authorizationUrl?: string;
+  userCode?: string;
+  setupUrl?: string;
   error?: ReactNode;
   failed?: boolean;
   onConnect: () => void;
@@ -32,6 +35,8 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
     authorizationFailed,
     busy,
     authorizationUrl,
+    userCode,
+    setupUrl,
     error,
     failed,
     onConnect,
@@ -56,6 +61,14 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
           }
         >
           <HStack gap="xs" flexWrap="wrap">
+            {setupUrl && !authorizing && (
+              <Button size="xs" variant="outline" asChild>
+                <a href={setupUrl} target="_blank" rel="noopener noreferrer">
+                  {t(`${key}.oauthSetup`)}
+                  <ArrowUpRight size={12} />
+                </a>
+              </Button>
+            )}
             {failed && (
               <Button size="xs" variant="outline" onClick={onRetry}>
                 {t("opening.retry")}
@@ -86,6 +99,15 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
             )}
           </HStack>
         </SettingsRow>
+        {authorizing && userCode && (
+          <HStack gap="xs" flexWrap="wrap" paddingX="md" paddingBottom="sm">
+            <Text textStyle="label/XS">{t(`${key}.oauthEnterCode`)}</Text>
+            <Text as="code" userSelect="all" fontFamily="mono">
+              {userCode}
+            </Text>
+            <CopyButton size="2xs" text={() => userCode} label={t(`${key}.oauthCopyCode`)} />
+          </HStack>
+        )}
       </SettingsGroup>
     </Stack>
   );

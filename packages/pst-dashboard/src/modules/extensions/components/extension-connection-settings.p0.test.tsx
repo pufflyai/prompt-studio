@@ -3,6 +3,7 @@ import type { SavedExtensionSignIn } from "@pstdio/sdk/api";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ExtensionOAuthConnectionControls } from "./extension-oauth-connection-controls";
 import "@/i18n/config";
 import { type ConnectionDefinition, getExtensionConnectionOperations } from "../data/use-extension-connections";
 import { ExtensionConnectionSettings } from "./extension-connection-settings";
@@ -102,4 +103,29 @@ test("a disconnected project can still revoke its saved service sign-in", () => 
   ]);
   expect(view).toContain("https://reports.example.test");
   expect(view).toContain("Revoke shared sign-in");
+});
+
+test("the device code and sign-in link only appear during device authorization", () => {
+  const render = (status: "authorizing" | "connected") =>
+    renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <ExtensionOAuthConnectionControls
+          status={status}
+          label="Example"
+          authorizationUrl="https://login.example/device"
+          userCode="TEST-CODE"
+          setupUrl="https://login.example/configure"
+          onConnect={() => {}}
+          onDisconnect={() => {}}
+        />
+      </ChakraProvider>,
+    );
+  const prompt = render("authorizing");
+  expect(prompt).toContain("TEST-CODE");
+  expect(prompt).toContain("https://login.example/device");
+  expect(prompt).toContain("Copy code");
+  const connected = render("connected");
+  expect(connected).not.toContain("TEST-CODE");
+  expect(connected).not.toContain("https://login.example/device");
+  expect(connected).toContain("https://login.example/configure");
 });

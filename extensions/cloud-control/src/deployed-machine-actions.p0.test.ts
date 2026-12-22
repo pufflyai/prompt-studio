@@ -144,7 +144,7 @@ test("a signed-in user lists, opens a preview and queues shutdown with no contro
     generation: "session-a",
   };
   let current = session;
-  const previewUrl = "https://workspace.preview.example.test/.pc/open?token=preview";
+  const previewUrl = `${session.managerOrigin}/v1/preview/${f.machine.id}/web/${Date.parse(f.invitation.expiresAt)}/${"a".repeat(43)}`;
   const cloudRequests: Array<{ method: string; path: string }> = [];
   f.ctx.account.workspaceSession = async () => current;
   f.ctx.account.workspaceRequest = async ({ expected, method, path }) => {
