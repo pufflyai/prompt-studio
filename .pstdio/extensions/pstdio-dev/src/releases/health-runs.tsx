@@ -3,10 +3,17 @@ import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { DataTable, type RowData } from "@pstdio/ui/data-table";
 import { Github } from "lucide-react";
 import { CategoryBreakdown, formatDuration } from "./health-charts";
+import { releaseEta } from "./release-eta";
 import type { ReleaseHealth } from "./types";
 
 export const runVerification = (run: ReleaseHealth) =>
   run.status === "completed" ? (run.conclusion ?? "—") : run.status.replaceAll("_", " ");
+
+const publicationLabel = (run: ReleaseHealth) => {
+  if (run.published === null) return "Unknown";
+  if (run.published) return "Published";
+  return run.status === "completed" ? "Unpublished" : "Pending";
+};
 
 const RunsTable = (props: {
   runs: ReleaseHealth[];
@@ -18,12 +25,13 @@ const RunsTable = (props: {
   const rows: RowData[] = [...runs].reverse().map((run) => ({
     id: run.id,
     run: `${new Date(run.createdAt).toLocaleString()} · ${run.sha.slice(0, 7)}`,
-    verification: runVerification(run),
+    verification: run.published === null ? "Unavailable" : runVerification(run),
     passed: run.counts.reports ? run.counts.passed.toLocaleString() : "—",
+    blockers: releaseEta(run).blocking?.toLocaleString() ?? "—",
     failed: run.counts.reports ? run.counts.failed.toLocaleString() : "—",
     duration: run.runDurationSeconds === undefined ? "—" : formatDuration(run.runDurationSeconds),
     evidence: `${run.reportedJobs}/${run.testJobs} test jobs${run.pendingJobs ? ` · ${run.pendingJobs} pending` : ""}`,
-    publication: run.published ? "Published" : "Unpublished",
+    publication: publicationLabel(run),
     github: (
       <IconButton
         aria-label={`Open run ${run.id} on GitHub`}
@@ -49,7 +57,8 @@ const RunsTable = (props: {
         run: "Run",
         verification: "Verification",
         passed: "Passed",
-        failed: "Failed",
+        failed: "Failed tests",
+        blockers: "Blocking jobs",
         duration: "Duration",
         evidence: "Evidence",
         publication: "Publication",
