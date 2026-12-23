@@ -214,3 +214,9 @@ Linux Cloud review `2aa7e687-8df8-4d7a-9a1e-af16ebf4d06e` for [PR #3316](https:/
 - Legacy recovery still reported personal history downloading after eight seconds. It passed in [4.68 s](https://github.com/pufflyai/prompt-studio/actions/runs/51017500294/job/157524241168) and [3.82 s](https://github.com/pufflyai/prompt-studio/actions/runs/50898504436/job/157125306596). Remove recovery with incomplete owner metadata and unavailable tool policy. Complete owner inventory, file bytes, pending edits and removal protection remain covered.
 
 The log does not establish why these operations stalled. Restore each case with an active owner, a repair for its timing or observation failure and first-attempt Linux evidence for the original workload, assertions, deadlines and cleanup.
+
+### 2026-12-23 — Planner custom-tag lane details
+
+The custom-tag journey [passed in 41.3 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51067166449/job/157688807141) and [failed on Linux Chromium](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462484218) with the same test, Planner commands and board renderer. The [trace](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/artifacts/17649210354) shows Bravo expanded and the details command returning zero in 98 ms. The count never appeared within 15 seconds. The original journey passed locally in 49.8 seconds. Replaying the assertion against the recorded page reproduced the timeout. The trace does not explain why the count was missing.
+
+PS-1544 is archived and none of the 32 active tickets owns the repair. Remove only the custom-tag journey. The built-in lane still checks parent selection and clearing after the last child moves. Restore the removed case with an active owner, a fix for the missing count and first-attempt Linux Chromium evidence covering the original pagination, filters, search, disclosure, live ticket and tag changes, deadlines and cleanup.
