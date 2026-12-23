@@ -79,6 +79,30 @@ for (const attribute of ["data-workbench-panel-header", "data-workbench-tab-tray
     }
   });
 
+test("dropping a session row on the Side panel body opens it as a Side tab, as on the Side header", () => {
+  const { w } = createResourceViewerFixture();
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const hit = {
+    closest: (selector: string) => (selector === "[data-workbench-panel]" ? hit : null),
+    getAttribute: (name: string) => (name === "data-workbench-panel" ? "side" : null),
+  };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { elementFromPoint: () => hit } });
+  try {
+    const opened: unknown[] = [];
+    w.navigation.openTarget = async (target) => {
+      opened.push(target);
+      return [];
+    };
+    const drop = createTreeTabDropHandler(w);
+    const payload = { kind: "panel", panel: viewerPanel, resource: viewerResource("note") };
+    expect(drop({ id: "note", label: "Note", navigationIntent: { id: "target", payload } }, { x: 0, y: 0 })).toBe(true);
+    expect(opened).toMatchObject([{ kind: "panel", resource: { id: "note" }, region: "side" }]);
+  } finally {
+    if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
+    else Reflect.deleteProperty(globalThis, "document");
+  }
+});
+
 for (const compound of [false, true])
   for (const header of [false, true])
     test(`an explicit Main ${header ? "header" : "body"} drop overrides a link's Side default; compound=${compound}`, async () => {

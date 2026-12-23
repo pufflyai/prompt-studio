@@ -129,10 +129,11 @@ export const createTreeTabDropHandler =
     if (element?.closest("[inert]")) return false;
     const header = element?.closest("[data-workbench-panel-header], [data-workbench-tab-tray]");
     const tray = header?.getAttribute("data-workbench-tab-tray");
-    const region = tray ?? header?.getAttribute("data-workbench-panel-header");
-    if ((region === "main" && !tray) || (!header && element?.closest('[data-workbench-panel="main"]'))) {
-      return openTreePage(workbench, node);
-    }
+    // A drop on a panel's body counts as a drop on its header: Main opens the page, other panels open a tab.
+    const region = header
+      ? (tray ?? header.getAttribute("data-workbench-panel-header"))
+      : element?.closest("[data-workbench-panel]")?.getAttribute("data-workbench-panel");
+    if (region === "main" && !tray) return openTreePage(workbench, node);
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;
     void runUserAction(workbench, workbenchText("openTab"), () => {
