@@ -8,8 +8,18 @@ import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-
 const createFixture = (count: number) => {
   const workbench = createWorkbench();
   const sessions: TreeNode[] = [
-    { id: "research", label: "Research", icon: "circle-check" },
-    { id: "planning", label: "Plan next release", icon: "circle-check" },
+    {
+      id: "research",
+      label: "Research",
+      tags: [{ id: "agent", icon: "bot", label: "", tooltip: "Started by another agent" }],
+      icon: "circle-check",
+    },
+    {
+      id: "planning",
+      label: "Plan next release",
+      tags: [{ id: "automation", icon: "clock", label: "", tooltip: "Started by an automation" }],
+      icon: "circle-check",
+    },
     { id: "notes", label: "Draft notes", icon: "circle-check" },
   ];
   const pinned = sessions.slice(0, count);

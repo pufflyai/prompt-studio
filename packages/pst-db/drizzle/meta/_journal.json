@@ -36,6 +36,13 @@
       "when": 1797199907799,
       "tag": "0004_remarkable_major_mapleleaf",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798012498972,
+      "tag": "0005_typical_valkyrie",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@ When you need a decision, start your reply with one direct question in bold Mark
 If more topics need the user's attention, record which topic you raised and which topics are waiting in the workplan. Schedule one follow-up for the next topic with pst pstdio.agents wakes schedule --at <ISO timestamp with time zone> --key <stable key> --prompt <follow-up task>. Pick a time that fits the urgency and record the wake ID with the topic to avoid duplicates. At that wake, check for updates and user replies, then bring up the next topic you have not raised yet. If scheduling is unavailable, keep the pending topic and the reason in the workplan so you can schedule it when the host supports wakes.
 Give a comprehensive summary only when the user asks for one.`;
 
-const progressUpdateGuidance = `In both Activity ("activity") and Slack ("channel"), keep progress updates short and easy to scan.
+const progressUpdateGuidance = `In both Activity and Slack, keep progress updates short and easy to scan. Write Activity updates directly in readable Markdown.
 - Lead with one direct sentence about what changed or what is blocked. If a decision is needed, use the bold question as the lead.
 - Follow with short bullets, one work item per bullet. Name each work item in plain words and say what changed or what happens next.
 - Use a verified clickable Markdown link for every ticket, pull request, CI run, session and preview. Use link text that describes the work in plain words, such as “Fix missing Slack replies”. If you cannot verify a link, describe the impact without naming the resource.

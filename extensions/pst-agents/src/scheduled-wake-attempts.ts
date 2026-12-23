@@ -1,4 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import { changed } from "./events";
 import type { AgentBusy } from "./runs";
 import {
   cancelWakeJob,
@@ -32,6 +33,7 @@ export async function enqueueWake(
     await cancelWakeJob(ctx, job.id);
     throw new Error("This wake was cancelled before scheduling finished.");
   }
+  if (job.id !== knownJob?.id) await changed(ctx, wake.agentId).catch(() => undefined);
   return { ...job, wakeId };
 }
 

@@ -4,7 +4,12 @@ import {
   moveQueuedFollowUpInputSchema,
   updateQueuedFollowUpInputSchema,
 } from "./queued-follow-ups";
-import { approvalInputSchema, sessionCreateRequestSchema, sessionFollowUpRequestSchema } from "./sessions";
+import {
+  approvalInputSchema,
+  sessionCreateRequestSchema,
+  sessionFollowUpRequestSchema,
+  sessionStarterSchema,
+} from "./sessions";
 import { workbenchOriginSchema } from "./workbench-context";
 import { extensionWorkspaceCreateInputSchema } from "./workspaces";
 
@@ -19,6 +24,7 @@ export type DeviceCommandAttachment = z.infer<typeof attachmentSchema>;
 const commandSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("session.create"),
+    startedBy: sessionStarterSchema.optional(),
     input: sessionCreateRequestSchema.omit({ deviceId: true }).strict(),
     attachmentContents: z.array(attachmentSchema).optional(),
     workbenchOrigin: workbenchOriginSchema.optional(),

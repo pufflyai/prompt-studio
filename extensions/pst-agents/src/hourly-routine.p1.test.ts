@@ -114,11 +114,10 @@ for (const [source, prompt] of [
   ["project check", projectStatusCheck.prompt],
   ["Supervisor", supervisorInstructions],
 ] as const) {
-  const guidance = prompt
-    .split("\n\n")
-    .find((section) => /"activity"/i.test(section) && /Slack.*"channel"/i.test(section));
+  const guidance = prompt.split("\n\n").find((section) => /Activity and Slack/i.test(section));
 
   test(`${source} requires descriptive links for every resource in Activity and Slack updates`, () => {
+    expect(guidance).toMatch(/Activity updates directly in readable Markdown/i);
     expect(guidance).toMatch(/verified clickable Markdown link/i);
     for (const resource of [/ticket/i, /pull request/i, /CI run/i, /session/i, /preview/i])
       expect(guidance).toMatch(resource);
