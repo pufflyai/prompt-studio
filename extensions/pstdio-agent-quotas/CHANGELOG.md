@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.4.0
+
+_2026-12-23_
+
+### Minor Changes
+
+- 32a2870: Show all enabled quotas together with striped forecasts and projected overages. Use the graph icon to see balances, projections and limit crossings in one dashboard row per harness.
+
 ## 0.3.4
 
 _2026-12-16_
