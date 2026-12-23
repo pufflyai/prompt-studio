@@ -87,8 +87,9 @@ export const useTreeMovement = (input: MovementInput) => {
     const report = onError ?? ((error: unknown) => reportUserActionError(workbench, "Move", error));
     if (blocked) return report(new Error("This tree has an unfinished move. Check System activity."));
     const move = targetId ? { sourceId, targetId, position } : undefined;
-    // The read and body current when the write lands are the last ones without it. The operation resolves only
-    // after refreshing the tree, and a background refresh can replace the body without a new read.
+    // The read and body current when the write starts are the last ones known to lack it. The operation resolves
+    // only after refreshing the tree, and a background refresh can replace the body without a new read, so a later
+    // body by then includes the move.
     let written: { after: symbol | undefined; body: TreeViewSection[] } | undefined;
     try {
       const attempt = operations.submit({
@@ -102,8 +103,8 @@ export const useTreeMovement = (input: MovementInput) => {
         classify: classifyApiWrite,
         async write(signal) {
           signal.throwIfAborted();
-          if (!(await persist(sourceId, targetId, position))) throw new Error("The tree move was rejected.");
           written = { after: latestRevision.current, body: latestBody.current };
+          if (!(await persist(sourceId, targetId, position))) throw new Error("The tree move was rejected.");
         },
         originatingRead: read,
       });

@@ -54,6 +54,7 @@ test("the Sessions widget pins, unpins and opens sessions in Side and Main", asy
     await row("Plan release").dragTo(page.locator('[data-workbench-panel="main"]'));
     await expect(page.locator('[data-workbench-panel-header="main"]')).toContainText("Plan release");
   } finally {
-    await setWidget(request, false);
+    // Specs run one at a time on a shared server, so the flag must not stay on for the next one.
+    expect((await setWidget(request, false)).ok()).toBe(true);
   }
 });
