@@ -1,3 +1,4 @@
+import type { QueryChangeEnvelope } from "@pstdio/sdk/extensions";
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore } from "../../shared/store/workbench-store";
 import { runWorkbenchEffect } from "../../shared/workbench-effect";
@@ -123,12 +124,13 @@ export const createNavigationTreeRegistry = (input: CreateNavigationTreeRegistry
       });
       registrations.set(contribution.id, registration);
       try {
-        if (contribution.viewId)
-          refreshSubscription = input.subscribeViewRefresh?.(contribution.viewId, (event) => {
-            if (disposed || contributions.get(contribution.id) !== contribution) return;
-            snapshots.invalidate(contribution, event);
-            emit();
-          });
+        const refresh = (event?: QueryChangeEnvelope) => {
+          if (disposed || contributions.get(contribution.id) !== contribution) return;
+          snapshots.invalidate(contribution, event);
+          emit();
+        };
+        if (contribution.viewId) refreshSubscription = input.subscribeViewRefresh?.(contribution.viewId, refresh);
+        else refreshSubscription = contribution.subscribeRefresh?.(() => refresh());
       } catch (error) {
         registration.dispose();
         throw error;

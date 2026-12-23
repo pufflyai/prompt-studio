@@ -3,11 +3,15 @@ import { getInstallationSettings, readConfirmedSettings } from "@/shared/setting
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 
 // Experiment: the Sessions provider declares a status-bar widget and binds G S to it.
-const widgetId = contributionRefId({
-  extensionId: sessionBrowser.pages.sessions.extensionId,
-  kind: "status-bar-item",
-  id: "sessions",
-});
+const widgetRef = () => ({ extensionId: sessionBrowser.pages.sessions.extensionId, id: "sessions" });
+const widgetId = contributionRefId({ ...widgetRef(), kind: "status-bar-item" });
+
+const sessionsWidgetContextKey = "sessionsWidgetEnabled";
+const navigationItemId = contributionRefId({ ...widgetRef(), kind: "navigation-item" });
+
+/** The widget replaces the Sessions navigation item while the flag is on. */
+export const sessionsNavigationWhen = (item: { id: string }) =>
+  item.id === navigationItemId ? `!${sessionsWidgetContextKey}` : undefined;
 
 const widgetEnabled = () =>
   (getInstallationSettings().pending().sessions_widget_enabled ?? readConfirmedSettings()?.sessions_widget_enabled) ===
@@ -19,6 +23,7 @@ export const registerSessionsWidgetFlag = (ctx: WorkbenchModuleContext) => {
   const sync = () => {
     const enabled = widgetEnabled();
     ctx.statusBar.setItemHidden(widgetId, !enabled);
+    ctx.context.set(sessionsWidgetContextKey, enabled);
     if (enabled) {
       pageShortcut?.dispose();
       pageShortcut = undefined;
