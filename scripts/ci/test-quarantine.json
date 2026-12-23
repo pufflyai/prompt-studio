@@ -212,6 +212,26 @@
     "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-main-fullscreen.p2.spec.ts",
     "name": "packaged Main fullscreen exits with Escape and resets on reload",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1627",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649443517"
+    ],
+    "removalCriteria": "Repair the missed second Escape after the floating Side Panel closes. Restore after a first-attempt Linux x64 Chromium run exits fullscreen, focuses Enter and completes the original journey with unchanged gestures, deadlines and cleanup. Remove the diagnostic when both platforms are restored.",
+    "failureMessageIncludes": [
+      "Second Escape after closing Side restores focus to Enter Main fullscreen",
+      "getByRole('button', { name: 'Enter Main fullscreen', exact: true })",
+      "Expected: focused",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-main-fullscreen.p2.spec.ts",
+    "name": "packaged Main fullscreen exits with Escape and resets on reload",
     "platforms": ["darwin"],
     "arch": "arm64",
     "owner": "PS-1627",
@@ -224,6 +244,26 @@
     "failureMessageIncludes": [
       "getByRole('option', { name: 'Home', exact: true })",
       "Expected: visible",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-main-fullscreen.p2.spec.ts",
+    "name": "packaged Main fullscreen exits with Escape and resets on reload",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1627",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649442821"
+    ],
+    "removalCriteria": "Repair the missed second Escape after the floating Side Panel closes. Restore after a first-attempt Apple Silicon Chromium run exits fullscreen, focuses Enter and completes the original journey with unchanged gestures, deadlines and cleanup. Remove the diagnostic when both platforms are restored.",
+    "failureMessageIncludes": [
+      "Second Escape after closing Side restores focus to Enter Main fullscreen",
+      "getByRole('button', { name: 'Enter Main fullscreen', exact: true })",
+      "Expected: focused",
       "5000ms",
       "element(s) not found"
     ]
@@ -331,7 +371,11 @@
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1270",
-    "evidence": ["https://github.com/pufflyai/prompt-studio/actions/runs/44880763815"],
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/44880763815",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584022",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649443517"
+    ],
     "removalCriteria": "One-off in release run 44880763815: the visible terminal text stayed empty for the 2 s poll at extension-webviews.p2.spec.ts:80, after passing on the first attempt in the seven preceding release runs. Find why the host terminal sometimes paints no output within 2 s (late shell prompt, missed resize or a missed first frame), fix it, then restore this unchanged case to the stable lane with first-attempt evidence. Keep every assertion.",
     "failureMessageIncludes": ["Expected pattern: /\\S/"]
   },

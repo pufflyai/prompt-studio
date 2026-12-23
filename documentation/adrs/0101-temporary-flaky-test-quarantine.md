@@ -246,3 +246,15 @@ PS-1627 owns the new Side Panel journey. The [release candidate](https://github.
 Local Apple Silicon verification at `a70e1e7bf3` on [PR #3350](https://github.com/pufflyai/prompt-studio/pull/3350) reached the project shell without the Home option within five seconds. Project file preparation took 5,190 ms. The test, project creation, Home and fullscreen handling were unchanged from the release candidate.
 
 Run the complete case once in quarantine on each affected platform. Match only the first Escape visibility failure on Linux x64 and the missing Home option on Darwin arm64. Other failures, setup and cleanup remain blocking. Restore each platform after repairing its cause and obtaining first-attempt Chromium evidence for the full journey with the original gestures, assertions, deadlines and cleanup. Remove the diagnostic message when restoring Linux.
+
+### 2026-12-23 — Second Escape after closing Side
+
+The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526) passed. Only the first Escape diagnostic changed in this journey. On [Linux x64](https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649443517) and [Apple Silicon](https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649442821), Side closed but Exit Main fullscreen remained pressed five seconds after the second Escape. Replaying the captured state reproduced the missing Enter button. The unchanged journey passed locally on Apple Silicon. The traces do not establish why Escape missed.
+
+PS-1627 owns this signature on both platforms. Keep the later Home focus check blocking. Restore each platform after repairing the missed exit and completing the full journey on the first attempt with the original keys, assertions, deadlines and cleanup. Remove the second Escape diagnostic when both are restored.
+
+### 2026-12-23 — Cancelling an unavailable relay watch
+
+The cancellation case passed in [6.63 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536583384) and [7.06 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462482634). On unchanged code [Windows](https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649443935) reported database migration just before the 10-second deadline and timed out at 10,005 ms. Adding 5.9 seconds of startup delay outside the test reproduced the deadline locally. This does not identify the Windows delay.
+
+No active Planner ticket owns this case. Remove only the cancellation mode. Missing checkout recovery still checks parent abort and handle cleanup. This loses direct coverage of syncing during repeated registration failure and preventing the scheduled retry after abort. Restore with an owner, a timing repair and first-attempt Windows evidence for sync, handle cleanup and no registration across the two-second retry boundary within the original deadline.
