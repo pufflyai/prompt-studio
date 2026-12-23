@@ -184,13 +184,19 @@ type Registration = Pick<
   "projectId" | "workbench" | "resourceChanges" | "subscribeRefreshEvents" | "subscribeRefreshReset"
 > & {
   metadata: Pick<RegisterWorkbenchExtensionContributionsInput["metadata"], "resourceChangeProviders"> &
-    Partial<Pick<RegisterWorkbenchExtensionContributionsInput["metadata"], "navigationItems">>;
+    Partial<Pick<RegisterWorkbenchExtensionContributionsInput["metadata"], "navigationItems" | "statusBarItems">>;
 };
 export const installResourceChanges = (input: Registration) => {
   if (!input.resourceChanges) return { dispose() {} };
   const providers = input.metadata.resourceChangeProviders ?? [];
   const refreshEvents = new Map(providers.map((k) => [kindKey(k.extensionId, k.type), new Set(k.refreshEvents)]));
-  const navigationItems = new Map(input.metadata.navigationItems?.map((item) => [item.id, item]));
+  // Native status bar items declare the same unseen activity as navigation items.
+  const navigationItems = new Map(
+    [...(input.metadata.navigationItems ?? []), ...(input.metadata.statusBarItems ?? [])].map((item) => [
+      item.id,
+      item,
+    ]),
+  );
   const navigationEvents = new Set([...navigationItems.values()].flatMap((item) => item.activityRefreshEvents ?? []));
   const owner = input.workbench.resources.store;
   const store = createChangeStore(input.projectId, input.resourceChanges, providers);

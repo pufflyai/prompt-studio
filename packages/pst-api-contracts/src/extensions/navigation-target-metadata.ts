@@ -4,7 +4,7 @@ import { isFileSourcePosition } from "../extension-kernel/source-position";
 import type { FileSourcePosition, PageParams } from "../extension-kernel/types/pages";
 import { pageParamValueSchema } from "./page-params-schema";
 import { extensionResourceRefSchema } from "./resource-ref";
-import { commandTargetSchema, pageRefSchema, panelRefSchema } from "./workbench-refs-metadata";
+import { commandTargetSchema, contributionRefSchema, pageRefSchema, panelRefSchema } from "./workbench-refs-metadata";
 
 const sourcePositionSchema = z
   .object({
@@ -110,6 +110,7 @@ export const navigationTargetSchema = z.union([
       "A resource-free landing requires its destination page",
     )
     .refine((value) => !(value.position && value.section), "Choose a source position or a heading section"),
+  z.object({ kind: z.literal("status"), item: contributionRefSchema("status-bar-item") }).strict(),
   z.object({ kind: z.literal("command"), target: commandTargetSchema }),
   z.object({
     kind: z.literal("href"),

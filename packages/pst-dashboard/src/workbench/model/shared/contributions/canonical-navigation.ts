@@ -7,7 +7,7 @@ const owned = <T extends { extensionId?: string }>(ref: T): T =>
 export const canonicalNavigationTarget = (target: NavigationTarget): NavigationTarget => {
   if (target.kind === "compound")
     return { ...target, targets: target.targets.map(canonicalNavigationTarget) } as NavigationTarget;
-  if (["command", "href"].includes(target.kind)) return target;
+  if (target.kind === "status") return { ...target, item: owned(target.item) };
   const resource = "resource" in target && target.resource ? owned(target.resource as ResourceRef) : undefined;
   if (target.kind === "page")
     return {
