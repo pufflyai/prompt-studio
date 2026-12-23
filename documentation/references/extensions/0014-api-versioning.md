@@ -793,10 +793,6 @@ Declare a `resolveMany` command with `readOnly: true` on the extension-owned res
 
 Session alerts start on and silent. Each extension starts off. To try it, allow the extension under **Settings → Workbench → Notifications → Extensions**, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
 
-## Session origin (API 0.6.8)
-
-`ExtensionSession.startedBy` identifies an initial request from an automation (`automation`) or another session (`agent`). Manual starts and unknown origins omit this field. Follow-ups preserve the original value.
-
 ## Device authorization for project connections (API 0.6.8)
 
 REST OAuth connections can declare `flow: "device"` and a provider `setupUrl`.

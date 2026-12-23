@@ -46,7 +46,6 @@ export const createRemoteSession = async (
       device.id,
       {
         type: "session.create",
-        startedBy: input.startedBy,
         workbenchOrigin: await forwardingWorkbenchOrigin(deps, input.workbenchOrigin),
         input: {
           projectId: input.projectId,
@@ -74,7 +73,6 @@ export const createRemoteSession = async (
       ...toExtensionSession(
         {
           ...session,
-          started_by: session.started_by ?? null,
           change_positions: session.change_positions ?? null,
           usage_json: session.usage_json ?? null,
           ...(device.identity ? { device: device.identity } : {}),

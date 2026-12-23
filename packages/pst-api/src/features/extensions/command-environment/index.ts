@@ -91,9 +91,6 @@ export const createCommandEnvironment = (
   );
   const scopedHostApis = (scope?: InvocationScope, authority?: CommandRunnerEnvironment["invocationAuthority"]) => {
     const signal = scope?.signal;
-    const subject = authority?.subject;
-    const starters = { automation: "automation", "session-request": "agent", human: undefined } as const;
-    const startedBy = subject ? starters[subject.kind] : undefined;
     // Pin identity when the invocation starts, before extension code can await other work.
     const oauthOwner = scope ? deps.extensionConnectionService?.oauth?.currentOwner() : undefined;
     // Static connections and commands that never read a connection still work without an OAuth owner.
@@ -212,7 +209,7 @@ export const createCommandEnvironment = (
       },
       ...createScopedHostApis(
         deps,
-        { ...input, startedBy, source: enabledSource.installedSource, extensionOwner },
+        { ...input, source: enabledSource.installedSource, extensionOwner },
         { connections, terminal },
         runtimeDeps,
         scope,

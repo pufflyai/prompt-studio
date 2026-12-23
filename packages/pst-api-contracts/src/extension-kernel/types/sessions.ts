@@ -47,8 +47,6 @@ export interface ExtensionSessionUsage {
 }
 
 export interface ExtensionSession {
-  /** Origin of the initial request. Absent for manual and unknown origins. */
-  startedBy?: import("../../sessions").SessionStarter;
   changePositions?: import("../../sessions").SessionChangePositions;
   /** The device that owns execution. Present on synced personal sessions. */
   device?: { ownerId: string; id: string; name: string };

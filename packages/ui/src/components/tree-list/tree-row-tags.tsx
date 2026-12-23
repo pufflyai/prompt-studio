@@ -18,20 +18,6 @@ interface TreeRowTagProps {
 // Plain badges, not interactive collection badges: a click on a tag must still activate the row.
 const TreeRowTag = (props: TreeRowTagProps) => {
   const { tag } = props;
-  if (tag.icon && !tag.label && tag.tooltip) {
-    return (
-      <Tooltip content={tag.tooltip}>
-        <Icon
-          as={getIconComponent(tag.icon)}
-          boxSize="3"
-          color="fg.muted"
-          flexShrink={0}
-          role="img"
-          aria-label={tag.tooltip}
-        />
-      </Tooltip>
-    );
-  }
   const badge = (
     <Badge
       size="sm"

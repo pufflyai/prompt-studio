@@ -2,7 +2,6 @@ import { createReadBoundary, type InvocationScope } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
 export interface SessionApiScope {
-  startedBy?: import("pst-api-contracts").SessionStarter;
   projectId: string;
   extensionId?: string;
   signal?: AbortSignal;

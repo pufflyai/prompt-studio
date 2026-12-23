@@ -11,7 +11,6 @@ type HarnessParamsJson = Record<string, string | boolean>;
 export const sessions = pgTable(
   "sessions",
   {
-    started_by: text("started_by").$type<import("pst-api-contracts").SessionStarter>(),
     change_positions: jsonb("change_positions").$type<import("pst-api-contracts").SessionChangePositions>(),
     usage_json: jsonb("usage_json").$type<ExtensionSessionUsage>(),
     id: text("id").primaryKey(),

@@ -1,5 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { SessionStarter, WorkbenchOrigin } from "pst-api-contracts";
+import type { WorkbenchOrigin } from "pst-api-contracts";
 import { type DeviceCommand, deviceCommandSchema } from "pst-api-contracts";
 import { createDeviceResultPacer } from "pst-sync/relay";
 import { type Json, jsonSchema } from "pst-sync-contracts";
@@ -136,14 +136,9 @@ export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) 
   routes.openapi(moveQueuedFollowUpRoute, moveQueuedFollowUpHandler(deps));
   routes.openapi(combineQueuedFollowUpsRoute, combineQueuedFollowUpsHandler(deps));
   const origins = new WeakMap<Request, WorkbenchOrigin>();
-  const starters = new WeakMap<Request, SessionStarter>();
   routes.openapi(
     createSessionRoute,
-    createSessionHandler(
-      deps,
-      (request) => origins.get(request),
-      (request) => starters.get(request),
-    ),
+    createSessionHandler(deps, (request) => origins.get(request)),
   );
   routes.openapi(
     followUpSessionRoute,
@@ -213,7 +208,6 @@ export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) 
           const origin = submittedWorkbenchOrigin(command.workbenchOrigin, projectId);
           if (origin) origins.set(relayRequest, origin);
         }
-        if (command.type === "session.create" && command.startedBy) starters.set(relayRequest, command.startedBy);
         const response = await routes.request(relayRequest);
         return { status: response.status, body: jsonSchema.parse(await response.json()) };
       }),

@@ -53,10 +53,7 @@ export const sessionChangePositionsSchema = z.object({
 });
 export type SessionChangePositions = z.infer<typeof sessionChangePositionsSchema>;
 
-export const sessionStarterSchema = z.enum(["automation", "agent"]);
-export type SessionStarter = z.infer<typeof sessionStarterSchema>;
 export const extensionSessionSchema = z.object({
-  startedBy: sessionStarterSchema.optional(),
   device: z.object({ ownerId: z.string(), id: z.string(), name: z.string() }).optional(),
   id: z.string(),
   title: z.string(),
@@ -84,7 +81,6 @@ export const extensionSessionSchema = z.object({
 });
 
 export const sessionSchema = z.object({
-  started_by: sessionStarterSchema.nullable().optional(),
   device: z.object({ ownerId: z.string(), id: z.string(), name: z.string() }).optional(),
   id: z.string(),
   project_id: z.string().nullable(),

@@ -5,7 +5,6 @@ import type { ExistingSession } from "./session-scheduler-internals";
 export type CreateSessionInput = {
   submission?: Parameters<SessionsRouteDeps["sessionService"]["createQueuedWithEntry"]>[0]["submission"];
   sender?: SessionMessageSender;
-  startedBy?: import("pst-api-contracts").SessionStarter;
   projectId: string;
   workspaceId?: string;
   title: string;

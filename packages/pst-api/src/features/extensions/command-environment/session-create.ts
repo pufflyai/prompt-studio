@@ -45,12 +45,7 @@ export const createScopedSession = async (
       attachments: sessionInput.attachments,
       source: sessionInput.source,
     },
-    {
-      kind: "extension",
-      startedBy: input.startedBy,
-      signal: input.signal,
-      workbenchOrigin: () => input.workbenchOrigin,
-    },
+    { kind: "extension", signal: input.signal, workbenchOrigin: () => input.workbenchOrigin },
   );
   return {
     type: "session" as const,

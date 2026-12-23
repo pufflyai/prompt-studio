@@ -5,7 +5,6 @@ type SessionRow = NonNullable<Awaited<ReturnType<ReturnType<typeof createSession
 };
 export const toExtensionSession = (session: SessionRow, workspaceId: string | null = null) => ({
   id: session.id,
-  ...(session.started_by ? { startedBy: session.started_by } : {}),
   ...(session.device ? { device: session.device } : {}),
   title: session.title,
   status: session.status,

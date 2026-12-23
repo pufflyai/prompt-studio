@@ -19,7 +19,6 @@ type LocalSessionInput = Omit<CreateSessionInput, "project_id" | "device_id" | "
 
 type LocalSessionCaller = {
   kind: "http" | "extension";
-  startedBy?: import("pst-api-contracts").SessionStarter;
   signal?: AbortSignal;
   submission?: Parameters<SessionsRouteDeps["sessionService"]["createQueuedWithEntry"]>[0]["submission"];
   workbenchOrigin: () => WorkbenchOrigin | undefined;
@@ -102,8 +101,6 @@ export const createLocalSession = async (
     if (!fromExtension) await recordCreation(session);
   };
 
-  const sender = await read(() => resolveMessageSender(deps, projectId, input.source, caller.workbenchOrigin()));
-  const startedBy = caller.startedBy ?? (sender?.type === "session" ? "agent" : undefined);
   const creation = input.operation
     ? await createSessionHarnessOperation(
         deps,
@@ -114,7 +111,6 @@ export const createLocalSession = async (
           agent: agentId,
           last_selected_model: model,
           params_json: params,
-          started_by: startedBy,
           original_session_id: input.original_session_id,
           cwd,
           anchors: input.anchors,
@@ -126,6 +122,7 @@ export const createLocalSession = async (
       ).then((session) => ({ session, operationResult: session.operation_result }))
     : await withResolvedSubmittingSessionAttachments(deps, projectId, input.attachments, async (attachments) => {
         requestSignal?.throwIfAborted();
+        const getSender = () => resolveMessageSender(deps, projectId, input.source, caller.workbenchOrigin());
         return createSessionScheduler(deps).createSession({
           projectId,
           workspaceId,
@@ -133,8 +130,7 @@ export const createLocalSession = async (
           title: input.title,
           agentId,
           prompt: input.prompt ?? "",
-          startedBy,
-          sender,
+          sender: await (fromExtension ? read(getSender) : getSender()),
           attachments,
           attachmentRefs: input.attachments,
           model,

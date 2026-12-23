@@ -217,13 +217,7 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            {
-              kind: "extension",
-              startedBy: scope.startedBy,
-              signal: scope.signal,
-              submission,
-              workbenchOrigin: () => scope.workbenchOrigin,
-            },
+            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
           );
         } else {
           await admitExisting(target, input, submission);

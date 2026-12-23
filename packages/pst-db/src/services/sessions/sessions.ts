@@ -35,7 +35,6 @@ type CreateInput = {
   title: string;
   agent: string;
   last_selected_model?: string;
-  started_by?: SessionRecord["started_by"];
   original_session_id?: string;
   cwd?: string;
   params_json?: HarnessParamsJson;
@@ -131,7 +130,6 @@ const buildRecord = (input: CreateInput) => {
     agent_session_id: null,
     session_file_id: null,
     usage_json: null,
-    started_by: input.started_by ?? null,
     change_positions: null,
     original_session_id: input.original_session_id ?? null,
     cwd: input.cwd ?? null,

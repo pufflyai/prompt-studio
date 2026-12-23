@@ -30,8 +30,3 @@ test("collapsed tags stay readable to screen readers without adding a tab stop",
 test("a row without tags or a badge renders nothing", () => {
   expect(TreeRowTags({ tags: [] })).toBeNull();
 });
-
-test("icon-only tags expose their tooltip to screen readers", () => {
-  const html = markup({ tags: [{ id: "agent", icon: "bot", label: "", tooltip: "Started by another agent" }] });
-  expect(html).toContain('aria-label="Started by another agent"');
-});
