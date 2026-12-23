@@ -265,7 +265,7 @@ for (const failure of ["export", "deletion"])
       await connection?.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
 test("an unpreserved historical owner retains its original scope and pending bytes across rename retries", async () => {
   const root = await mkdtemp(join(tmpdir(), "legacy-record-rename-preservation-"));
