@@ -20,6 +20,30 @@ const submitCallback = (loginUrl: string) => {
   return fetch(callback);
 };
 
+test("GitHub sign-in checks provider availability before opening a browser and binds the device to GitHub", async () => {
+  const manager = serveManager();
+  const saved: unknown[] = [];
+  const requests = createNativeLoginRequests(
+    async (_origin, _token, _signal, user) => {
+      saved.push(user);
+    },
+    () => {},
+    async (origin, provider) => {
+      expect(origin).toBe(manager.url.origin);
+      expect(provider).toBe("github");
+    },
+  );
+  try {
+    const login = await requests.start(manager.url.origin, "github");
+    expect(new URL(login.url).searchParams.get("provider")).toBe("github");
+    expect((await submitCallback(login.url)).status).toBe(200);
+    expect(saved).toEqual([{ provider: "github" }]);
+  } finally {
+    await requests.close();
+    manager.stop(true);
+  }
+});
+
 test("a successful native request preserves verified identity and announces completion", async () => {
   const manager = serveManager();
   const saved: unknown[] = [];

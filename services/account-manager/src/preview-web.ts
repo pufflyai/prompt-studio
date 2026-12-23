@@ -23,7 +23,7 @@ document.querySelectorAll("button").forEach(button => button.onclick = async () 
       body:JSON.stringify({provider:button.value,callbackURL,errorCallbackURL:callbackURL+"?retry=1"})});
     if (!response.ok) throw Error();
     const url = new URL((await response.json()).url);
-    if (!["https://accounts.google.com","https://login.microsoftonline.com"].includes(url.origin)) throw Error();
+    if (!["https://accounts.google.com","https://login.microsoftonline.com","https://github.com"].includes(url.origin)) throw Error();
     location.assign(url);
   } catch {
     document.querySelector("p").textContent="Sign-in failed. Try again.";
@@ -32,14 +32,15 @@ document.querySelectorAll("button").forEach(button => button.onclick = async () 
 });
 `;
 const hash = new Bun.CryptoHasher("sha256").update(script).digest("base64");
-function signIn(microsoft: boolean, retry: boolean) {
+function signIn(auth: Authentication, retry: boolean) {
   return new Response(
     `<!doctype html><html lang="en"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prompt Studio Cloud preview</title><main><h1>Prompt Studio Cloud</h1>
   <p role="status">${retry ? "Sign-in failed. Try again." : "Sign in to open this workspace preview."}</p>
-  <button value="google">Sign in with Google</button>
-  ${microsoft ? '<button value="microsoft">Sign in with Microsoft</button>' : ""}
+  ${auth.supportsSignIn("google") ? '<button value="google">Sign in with Google</button>' : ""}
+  ${auth.supportsSignIn("microsoft") ? '<button value="microsoft">Sign in with Microsoft</button>' : ""}
+  ${auth.supportsSignIn("github") ? '<button value="github">Sign in with GitHub</button>' : ""}
   </main><script>${script}</script></html>`,
     {
       headers: {
@@ -68,7 +69,7 @@ export async function previewWeb(auth: Authentication, request: Request, send = 
   try {
     const cookie = request.headers.get("cookie");
     const account = cookie && (await auth.previewAccount(new Headers({ cookie })));
-    if (!account) return signIn(auth.supportsSignIn("microsoft"), url.searchParams.has("retry"));
+    if (!account) return signIn(auth, url.searchParams.has("retry"));
     const viewer = await access.preview(account, previewPath(workspaceId!, name!), deadline, reference!);
     // Only the configured Workspaces API receives this short-lived, path-scoped grant.
     const response = await send(viewer.url, {

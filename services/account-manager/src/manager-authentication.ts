@@ -15,6 +15,7 @@ import { digestCredential } from "./credential";
 import { connectManager } from "./database";
 import { createDeviceAccess, createDeviceLogin, createPersonalAccountAccess } from "./device-access";
 import { findDeviceAccess } from "./devices";
+import { githubProvider } from "./github-provider";
 import { admitsManagedHost } from "./managed-host-admission";
 import type { ManagedPackageObjects } from "./managed-package-objects";
 import { microsoftSignIn } from "./microsoft-provider";
@@ -35,6 +36,8 @@ const signInPolicy = (allowlist: ManagerAuthConfig["signInAllowlist"]) => {
     validateUserInfo({ source }) {
       const oauth = source.method === "oauth" ? source.oauth : undefined;
       const profile = oauth?.profile;
+      // A configured global list also requires explicit GitHub IDs, checked by githubProvider.
+      if (oauth?.providerId === "github") return;
       if (oauth?.providerId === "google" && profile?.email_verified === true) {
         const email = teamInviteEmailSchema.safeParse(profile.email);
         if (email.success && allowlist.some((entry) => entry.email === email.data)) return;
@@ -49,6 +52,54 @@ const signInPolicy = (allowlist: ManagerAuthConfig["signInAllowlist"]) => {
     },
   } satisfies NonNullable<BetterAuthOptions["user"]>;
 };
+
+const socialProviders = (
+  config: ManagerAuthConfig,
+  connection: ReturnType<typeof connectManager>,
+): BetterAuthOptions["socialProviders"] => ({
+  github: config.github ? githubProvider(config.github) : undefined,
+  google:
+    config.googleClientId && config.googleClientSecret
+      ? {
+          clientId: config.googleClientId,
+          clientSecret: config.googleClientSecret,
+          async mapProfileToUser(profile) {
+            const issuedAt = profile.iat;
+            if (!Number.isInteger(issuedAt) || !profile.sub) return {};
+            const email = teamInviteEmailSchema.safeParse(profile.email);
+            const verifiedEmail = profile.email_verified === true && email.success ? email.data : null;
+            // An older provider token cannot roll back the invitation identity. A conflict at the
+            // same provider timestamp requires fresh sign-in before either address can accept.
+            await connection.db
+              .insert(googleIdentityClaims)
+              .values({ subject: profile.sub, issuedAt, verifiedEmail })
+              .onConflictDoUpdate({
+                target: googleIdentityClaims.subject,
+                set: {
+                  issuedAt,
+                  verifiedEmail: sql`case
+                  when ${googleIdentityClaims.issuedAt} = ${issuedAt}
+                    and ${googleIdentityClaims.verifiedEmail} is distinct from ${verifiedEmail}
+                  then null
+                  else ${verifiedEmail}
+                end`,
+                },
+                setWhere: lte(googleIdentityClaims.issuedAt, issuedAt),
+              });
+            return {};
+          },
+        }
+      : undefined,
+  microsoft: config.microsoft
+    ? {
+        ...config.microsoft,
+        tenantId: "common",
+        disableDefaultScope: true,
+        scope: ["openid", "profile", "email"],
+        disableProfilePhoto: true,
+      }
+    : undefined,
+});
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
@@ -70,46 +121,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     baseURL: `${config.origin}/api/auth`,
     secret: config.secret,
     database: drizzleAdapter(connection.db, { provider: "pg", schema: authSchema }),
-    socialProviders: {
-      google: {
-        clientId: config.googleClientId,
-        clientSecret: config.googleClientSecret,
-        async mapProfileToUser(profile) {
-          const issuedAt = profile.iat;
-          if (!Number.isInteger(issuedAt) || !profile.sub) return {};
-          const email = teamInviteEmailSchema.safeParse(profile.email);
-          const verifiedEmail = profile.email_verified === true && email.success ? email.data : null;
-          // An older provider token cannot roll back the invitation identity. A conflict at the
-          // same provider timestamp requires fresh sign-in before either address can accept.
-          await connection.db
-            .insert(googleIdentityClaims)
-            .values({ subject: profile.sub, issuedAt, verifiedEmail })
-            .onConflictDoUpdate({
-              target: googleIdentityClaims.subject,
-              set: {
-                issuedAt,
-                verifiedEmail: sql`case
-                  when ${googleIdentityClaims.issuedAt} = ${issuedAt}
-                    and ${googleIdentityClaims.verifiedEmail} is distinct from ${verifiedEmail}
-                  then null
-                  else ${verifiedEmail}
-                end`,
-              },
-              setWhere: lte(googleIdentityClaims.issuedAt, issuedAt),
-            });
-          return {};
-        },
-      },
-      microsoft: config.microsoft
-        ? {
-            ...config.microsoft,
-            tenantId: "common",
-            disableDefaultScope: true,
-            scope: ["openid", "profile", "email"],
-            disableProfilePhoto: true,
-          }
-        : undefined,
-    },
+    socialProviders: socialProviders(config, connection),
     user: signInPolicy(config.signInAllowlist),
     session: { expiresIn: config.sessionLifetimeSeconds, updateAge: config.sessionUpdateAgeSeconds },
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
@@ -176,7 +188,8 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       accept: (headers: Headers, secret: string) =>
         withPersonalAccount(headers, (transaction, userId) => acceptTeamInvitation(transaction, userId, secret)),
     },
-    supportsSignIn: (provider: AccountSignInProvider) => provider === "google" || !!config.microsoft,
+    supportsSignIn: (provider: AccountSignInProvider) =>
+      provider === "google" ? !!config.googleClientId : !!config[provider],
     nativeLogin: (provider: AccountSignInProvider, callbackURL: string, errorCallbackURL: string) =>
       auth.api.signInSocial({ body: { provider, callbackURL, errorCallbackURL }, asResponse: true }),
     async nativeCode(headers: Headers, attempt: NativeLoginAttempt) {

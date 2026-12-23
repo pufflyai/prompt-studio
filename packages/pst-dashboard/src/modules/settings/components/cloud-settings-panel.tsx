@@ -127,7 +127,7 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   });
   const signIn = useMutation({
     ...feedback,
-    mutationFn: (provider: "google" | "microsoft") => actions.login(undefined, provider),
+    mutationFn: (provider: "google" | "microsoft" | "github") => actions.login(undefined, provider),
     onSuccess: ({ url }) => {
       window.open(url, "_blank", "noopener,noreferrer");
       deployment.invalidate();
@@ -183,6 +183,9 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
                 </Button>
                 <Button variant="outline" disabled={busy} onClick={() => signIn.mutate("microsoft")}>
                   {t("cloud.signInMicrosoft", { defaultValue: "Sign in with Microsoft" })}
+                </Button>
+                <Button variant="outline" disabled={busy} onClick={() => signIn.mutate("github")}>
+                  {t("cloud.signInGitHub", { defaultValue: "Sign in with GitHub" })}
                 </Button>
               </>
             )}
