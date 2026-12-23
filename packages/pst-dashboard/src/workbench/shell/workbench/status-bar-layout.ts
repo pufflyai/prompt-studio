@@ -75,6 +75,29 @@ export const calculateStatusBarLayout = (
   return { offsets, width, boundaries: [0, start, end, width] as const };
 };
 
+export const statusBarPreview = (
+  items: readonly StatusBarPlacement[],
+  geometry: StatusBarGeometry,
+  activeId: string,
+  drop: StatusBarDrop,
+  scrollLeft = 0,
+) => {
+  const projected = projectStatusBarDrop(items, activeId, drop);
+  if (!projected) return;
+  const indexInSlot = (placements: readonly StatusBarPlacement[]) =>
+    placements.filter((item) => item.slot === drop.slot).findIndex((item) => item.id === activeId);
+  if (indexInSlot(items) === indexInSlot(projected)) return;
+
+  // Empty target slots are temporary. Use the resting width and compensate
+  // for any scroll that the shrinking viewport content will clamp on release.
+  const preview = calculateStatusBarLayout(projected, geometry);
+  const clipped = Math.max(0, scrollLeft - (preview.width - geometry.width));
+  if (clipped) {
+    for (const item of projected) preview.offsets[item.id] = preview.offsets[item.id]! + clipped;
+  }
+  return preview;
+};
+
 /** Keep widget nodes in place while rendering a preview of the destination. */
 export const useStatusBarLayout = (items: WorkbenchStatusBarItem[], activeId?: string, drop?: StatusBarDrop) => {
   const root = useRef<HTMLDivElement>(null);
@@ -113,8 +136,16 @@ export const useStatusBarLayout = (items: WorkbenchStatusBarItem[], activeId?: s
     measure();
     return () => observer.disconnect();
   }, [ids]);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  useLayoutEffect(() => {
+    const container = viewport.current;
+    if (!activeId || !container) return;
+    const update = () => setScrollLeft(container.scrollLeft);
+    update();
+    container.addEventListener("scroll", update);
+    return () => container.removeEventListener("scroll", update);
+  }, [activeId]);
   const layout = calculateStatusBarLayout(items, geometry, !!activeId);
-  const projected = activeId && drop ? projectStatusBarDrop(items, activeId, drop) : undefined;
-  const preview = projected ? calculateStatusBarLayout(projected, { ...geometry, width: layout.width }) : undefined;
+  const preview = activeId && drop ? statusBarPreview(items, geometry, activeId, drop, scrollLeft) : undefined;
   return { root, viewport, ...layout, preview };
 };

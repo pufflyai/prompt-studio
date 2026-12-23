@@ -108,7 +108,7 @@ export const WorkbenchStatusBarItems = (props: {
   const [activeId, setActiveId] = useState<string>();
   const [drop, setDrop] = useState<StatusBarDrop>();
   const layout = useStatusBarLayout(items, activeId, drop);
-  const destination = activeId && layout.preview?.offsets[activeId];
+  const destination = activeId ? layout.preview?.offsets[activeId] : undefined;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
@@ -165,7 +165,7 @@ export const WorkbenchStatusBarItems = (props: {
               destination={drop?.slot}
             />
           ))}
-          {activeId && typeof destination === "number" && destination !== layout.offsets[activeId] ? (
+          {destination !== undefined ? (
             <Box position="absolute" left={`${destination}px`} top="0" pointerEvents="none">
               <DropPlaceholder />
             </Box>

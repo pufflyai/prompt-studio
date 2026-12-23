@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calculateStatusBarLayout, projectStatusBarDrop } from "./status-bar-layout";
+import { calculateStatusBarLayout, projectStatusBarDrop, statusBarPreview } from "./status-bar-layout";
 
 const widgets = [
   { id: "drag", slot: "leading" },
@@ -49,4 +49,15 @@ test("a narrow empty center never covers the last leading or first trailing widg
       else expect(offsets[item.id]!).toBeGreaterThanOrEqual(boundaries[2]);
     }
   }
+});
+
+test("crowded status bars preview the resting position without space reserved for empty targets", () => {
+  const items = [{ id: "wide", slot: "leading" }] as const;
+  const sizes = { width: 300, gap: 4, widths: { wide: 280 } };
+  expect(calculateStatusBarLayout(items, sizes, true).width).toBe(336);
+  expect(statusBarPreview(items, sizes, "wide", { slot: "center" })?.offsets.wide).toBe(10);
+  expect(statusBarPreview(items, sizes, "wide", { slot: "trailing" })?.offsets.wide).toBe(20);
+  expect(statusBarPreview(items, sizes, "wide", { slot: "leading" })).toBeUndefined();
+  // Scrolling into a temporary drop area must not move the preview away from the release point.
+  expect(statusBarPreview(items, sizes, "wide", { slot: "center" }, 36)?.offsets.wide).toBe(46);
 });
