@@ -154,7 +154,16 @@ export const WorkbenchStatusBarItems = (props: {
         showHorizontalScrollbar
         contentProps={{ h: "full" }}
       >
-        <Box ref={layout.root} data-status-bar-items position="relative" w={`${layout.width}px`} h="full" gap="2xs">
+        {/* Bound auto-scroll to the measured bar. The translated widget must not extend the scroll range. */}
+        <Box
+          ref={layout.root}
+          data-status-bar-items
+          overflow={activeId ? "clip" : undefined}
+          position="relative"
+          w={`${layout.width}px`}
+          h="full"
+          gap="2xs"
+        >
           {statusBarSlots.map((slot, index) => (
             <StatusBarDropSlot
               left={layout.boundaries[index]!}

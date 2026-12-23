@@ -57,6 +57,18 @@ test("a status widget previews its final position and Escape removes the preview
   await expect(widget).toHaveAttribute("data-status-bar-slot", "center");
   await expect.poll(async () => (await widget.boundingBox())!.x).toBeCloseTo(destination.x, 0);
   await expect(placeholder).toHaveCount(0);
+
+  // The portion of the widget past the right edge must not create more room to scroll into.
+  const bar = preview.locator("[data-status-bar-items]");
+  const bounds = (await bar.boundingBox())!;
+  await page.mouse.move(destination.x + 5, destination.y + destination.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 4, destination.y + destination.height / 2, { steps: 12 });
+  await expect(widget).toHaveAttribute("data-dragging", "true");
+  expect(await bar.evaluate((node) => node.parentElement!.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(widget).toHaveAttribute("data-status-bar-slot", "center");
 });
 
 // Critical: switching projects must not leak the preceding project's mutable view state.
