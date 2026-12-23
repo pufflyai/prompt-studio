@@ -3,12 +3,6 @@ import { navigatePackagedPage } from "./packaged-page-navigation";
 import { verifyTabDropPinning } from "./packaged-tab-drop-pinning";
 
 type Navigate = () => Promise<unknown>;
-const tabAction = async (page: Page, tab: Locator, name: string) => {
-  await tab.focus();
-  await page.keyboard.press("Shift+F10");
-  await page.getByRole("menuitem", { name, exact: true }).click();
-};
-
 export const verifyClosedSidePreference = async (page: Page, preview: Locator, leave: Navigate, reopen: Navigate) => {
   const side = page.locator('[data-workbench-panel="side"]:visible');
   const revealPlacedPreview = async () => {
@@ -22,7 +16,9 @@ export const verifyClosedSidePreference = async (page: Page, preview: Locator, l
     await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     const sideTab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: /Terminal/i });
-    await tabAction(page, sideTab, "Reset layout");
+    // The newly mounted terminal can claim focus between focus() and a keyboard shortcut.
+    await sideTab.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Reset layout", exact: true }).click();
     await expect(sideTab).toHaveCount(0);
     await leave();
     await reopen();

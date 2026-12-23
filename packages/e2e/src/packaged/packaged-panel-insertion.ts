@@ -27,6 +27,9 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await expect(page.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(1);
     // Edges reserve no space until targeted.
     await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
+    // A short drag reveals destinations while the original split stays attached.
+    await expect.poll(() => main.boundingBox()).toEqual(original);
+    await page.mouse.move(source.x + 31, source.y + source.height / 2, { steps: 3 });
     // While undocked, the neighbor fills the vacated slot under the moving panel.
     await expect
       .poll(async () => {
@@ -36,7 +39,7 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
       .toBe(true);
     const content = (await main.boundingBox())!;
     await page.mouse.move(original.x + original.width / 3, original.y + original.height / 3, { steps: 6 });
-    // The live panel takes its new position before release, without a second placeholder.
+    // The live panel itself becomes the translucent preview at its destination.
     const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
     await expect(header).toHaveAttribute("data-panel-dragging", "true");
     await expect
@@ -50,7 +53,10 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
       })
       .toBe(true);
     await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
+    const placeholder = page.locator("[data-drop-placeholder]");
+    await expect(placeholder).toHaveCSS("opacity", "0.5");
     await page.mouse.up();
+    await expect(placeholder).toHaveCount(0);
     await expect
       .poll(async () => {
         const moved = (await page.locator(`[data-workbench-panel="${region}"]:visible`).boundingBox())!;
