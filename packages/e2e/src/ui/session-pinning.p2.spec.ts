@@ -46,7 +46,10 @@ test("pinned sessions keep their dragged order after reload and return to histor
     ]);
     expect(saved.ok()).toBe(true);
   };
-  await drag(plan, row("No pinned sessions"), 8);
+  const emptyPinned = row("No pinned sessions");
+  await drag(plan, emptyPinned, 8);
+  // The preview still shows the empty row. Its removal moves Research up under the pointer.
+  await expect(emptyPinned).toHaveCount(0);
   await above(plan, today);
   await drag(research, plan, 20);
   await above(research, today);
