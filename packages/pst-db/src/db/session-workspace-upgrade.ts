@@ -18,7 +18,16 @@ export const prepareSessionWorkspaceUpgrade = (db: DbClient, path: string) =>
     async (input) => {
       const row = input as ReleasedLink;
       await db.transaction(async (tx) => {
-        const [session] = await tx.select().from(sessions).where(eq(sessions.id, row.session_id));
+        // This step runs before newer session columns exist on a released database.
+        const [session] = await tx
+          .select({
+            id: sessions.id,
+            project_id: sessions.project_id,
+            workspace_id: sessions.workspace_id,
+            title: sessions.title,
+          })
+          .from(sessions)
+          .where(eq(sessions.id, row.session_id));
         const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.id, row.workspace_id));
         // Released reads ignored cross-project links. Preserve the raw link in
         // the export without assigning it as workspace or historical context.

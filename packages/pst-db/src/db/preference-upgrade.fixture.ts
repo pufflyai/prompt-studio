@@ -147,7 +147,7 @@ export const restoreReleasedPreferenceTables = async (connection: Awaited<Return
     ALTER TABLE files DROP COLUMN owner; ALTER TABLE files DROP COLUMN scope; ALTER TABLE files DROP COLUMN path;
   `);
   await connection.pglite.exec(
-    "DROP TABLE preferences; DROP TABLE credentials; ALTER TABLE board_views DROP COLUMN is_default; ALTER TABLE sessions DROP COLUMN workspace_id",
+    "DROP TABLE preferences; DROP TABLE credentials; ALTER TABLE board_views DROP COLUMN is_default; ALTER TABLE sessions DROP COLUMN workspace_id, DROP COLUMN started_by",
   );
   await connection.pglite.exec("ALTER TABLE session_queue_entries DROP COLUMN sender_json");
   await restoreReleasedTimestampColumns(connection);
