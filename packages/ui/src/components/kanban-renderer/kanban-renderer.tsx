@@ -340,11 +340,8 @@ export const useBoardParts = <TRow extends KanbanRendererRow>(props: KanbanRende
   return { toolbar, content, dialog } satisfies BoardParts;
 };
 
-export const Board = <TRow extends KanbanRendererRow>(props: KanbanRendererProps<TRow>) => {
+export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRendererProps<TRow>) => {
   const parts = useBoardParts(props);
   if (props.children) return <>{props.children(parts)}</>;
   return <BoardFrame parts={parts} />;
 };
-
-/** Compatibility export for existing views. */
-export const KanbanRenderer = Board;

@@ -18,7 +18,7 @@ export type {
   KanbanRendererProps as BoardProps,
   KanbanRendererProps,
 } from "./kanban-renderer";
-export { Board, KanbanRenderer, useBoardParts } from "./kanban-renderer";
+export { KanbanRenderer as Board, KanbanRenderer, useBoardParts } from "./kanban-renderer";
 export type {
   KanbanRendererBoardColumn,
   KanbanRendererBoardColumnAction,
@@ -44,7 +44,7 @@ export { KanbanRendererSkeleton } from "./kanban-renderer-skeleton";
 export type { KanbanRendererToolbarProps } from "./kanban-renderer-toolbar";
 export { KanbanRendererToolbar } from "./kanban-renderer-toolbar";
 export {
-  ResourceList,
+  ResourceListRenderer as ResourceList,
   ResourceListRenderer,
   type ResourceListRendererProps as ResourceListProps,
   type ResourceListRendererProps,

@@ -18,7 +18,7 @@ import { useResolvedAttributes } from "./use-resolved-attributes";
 
 export type ResourceListRendererProps = Omit<KanbanRendererProps, "onMove" | "onReorder" | "renderCard">;
 
-export const ResourceList = (props: ResourceListRendererProps) => {
+export const ResourceListRenderer = (props: ResourceListRendererProps) => {
   const { rows, storageKey } = props;
   const attributes = useResolvedAttributes(props.attributes);
   const initialState = {
@@ -124,6 +124,3 @@ export const ResourceList = (props: ResourceListRendererProps) => {
     </Stack>
   );
 };
-
-/** Compatibility export for existing views. */
-export const ResourceListRenderer = ResourceList;
