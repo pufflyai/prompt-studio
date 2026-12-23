@@ -53,6 +53,10 @@ test("only the approved consumer and exact release can install during the 24-hou
       return child.exitCode;
     };
     expect(await install("1.1.0")).toBe(0);
+    expect(await install("1.1.0", start, "extensions\\example")).toBe(0);
+    expect(await install("1.1.1", start, "extensions\\example")).not.toBe(0);
+    expect(await install("1.1.0", start, "extensions\\other")).not.toBe(0);
+    expect(await install("1.1.0", start + 86400000, "extensions\\example")).not.toBe(0);
     expect(await install("1.1.1")).not.toBe(0);
     expect(await install("1.1.0", start, "extensions/other")).not.toBe(0);
     expect(await install("1.1.0", start - 1)).not.toBe(0);
