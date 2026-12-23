@@ -1,5 +1,6 @@
 import { Button, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
-import { defineExtensionView, type GuestHost } from "@pstdio/sdk/extensions";
+import type { GuestHost } from "@pstdio/sdk/extensions";
+import { createReactView } from "@pstdio/sdk/extensions/react";
 import { EmptyState, ListRow, ScrollArea, SimpleCard, TagEditorHeading } from "@pstdio/ui";
 import { CalendarDays, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import { plannerSchemaChanged } from "../events";
 import { createMilestoneClient } from "../milestones/client";
 import { MilestoneDialog, type MilestoneEditor } from "../milestones/milestone-dialog";
 import { usePlannerQuery } from "./use-planner-query";
-import { renderTicketRoot } from "./view-root";
+import { TicketSettings } from "./view-root";
 
 interface SettingsReadErrorProps {
   message: string;
@@ -91,8 +92,8 @@ export function MilestonesSettings({ host }: { host: GuestHost }) {
   );
 }
 
-export default defineExtensionView({
-  render({ mount, host }) {
-    return renderTicketRoot(mount, <MilestonesSettings host={host} />);
-  },
-});
+export default createReactView(({ host }) => (
+  <TicketSettings>
+    <MilestonesSettings host={host} />
+  </TicketSettings>
+));
