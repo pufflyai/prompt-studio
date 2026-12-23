@@ -49,9 +49,11 @@ export const useTreeMovement = (input: MovementInput) => {
   );
   const [batch, setBatch] = useState<TreeMoveBatch>({ scope, snapshot: { body, childrenByNodeId }, moves: [] });
   const latestRevision = useRef(revision);
+  const latestBody = useRef(body);
   useLayoutEffect(() => {
     latestRevision.current = revision;
-  }, [revision]);
+    latestBody.current = body;
+  }, [revision, body]);
   const current = { scope, body, childrenByNodeId, revision };
   // Keep the originating snapshot until its first canonical read, including lazy children whose IDs can change.
   const local = treeMoveBatchPreview({ ...batch, moves: batch.moves.filter(({ saved }) => saved) }, current);
@@ -85,6 +87,9 @@ export const useTreeMovement = (input: MovementInput) => {
     const report = onError ?? ((error: unknown) => reportUserActionError(workbench, "Move", error));
     if (blocked) return report(new Error("This tree has an unfinished move. Check System activity."));
     const move = targetId ? { sourceId, targetId, position } : undefined;
+    // The read and body current when the write lands are the last ones without it. The operation resolves only
+    // after refreshing the tree, and a background refresh can replace the body without a new read.
+    let written: { after: symbol | undefined; body: TreeViewSection[] } | undefined;
     try {
       const attempt = operations.submit({
         domain,
@@ -98,6 +103,7 @@ export const useTreeMovement = (input: MovementInput) => {
         async write(signal) {
           signal.throwIfAborted();
           if (!(await persist(sourceId, targetId, position))) throw new Error("The tree move was rejected.");
+          written = { after: latestRevision.current, body: latestBody.current };
         },
         originatingRead: read,
       });
@@ -107,7 +113,7 @@ export const useTreeMovement = (input: MovementInput) => {
           setBatch((previous) => ({
             ...previous,
             moves: previous.moves.map((item) =>
-              item.token === attempt.id ? { ...item, saved: { after: latestRevision.current } } : item,
+              item.token === attempt.id ? { ...item, saved: written ?? { after: latestRevision.current } } : item,
             ),
           })),
         (error: unknown) => {
