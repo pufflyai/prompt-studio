@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@/workbench/model/workbench-core";
+import { createWorkbench } from "@/workbench/public/index";
 import { registerSessionsWidgetFlag } from "./sessions-widget-flag";
 
 const extensionId = sessionBrowser.pages.sessions.extensionId;
@@ -19,6 +19,10 @@ test("the Sessions widget flag acts only while the provider declares the widget"
   const widget = core.statusBar.registerItem({ id: widgetId, viewId: "list", popoverViewId: "list", slot: "leading" });
   expect(core.statusBar.store.getState().hiddenItemIds?.[widgetId]).toBe(true);
   expect(pageShortcuts(core)).toHaveLength(1);
+  // The widget's shortcut takes over only while it can open; an undrawn widget leaves G S on the page.
+  const drawn = core.statusBar.markItemRendered(widgetId);
+  expect(pageShortcuts(core)).toHaveLength(1);
+  drawn.dispose();
   widget.dispose();
   expect(pageShortcuts(core)).toHaveLength(0);
   flag.dispose();

@@ -62,11 +62,15 @@ const treeCustomizationOptions = (
   isSidenav: boolean,
   groupScope: TreeGroupScope | undefined,
   openVisibility: () => void,
+  hostMoves: boolean,
 ) => ({
   pinnedOnlyNodeIds: pinnedOnlyNodeIds(sections),
   allowGroups: isSidenav,
   groupScope,
   openVisibility,
+  hostMovedNodeIds: hostMoves
+    ? new Set(sections.flatMap((section) => section.nodes.filter((node) => node.canDrag).map((node) => node.id)))
+    : undefined,
 });
 
 const useSidenavContextActions = (
@@ -193,7 +197,13 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     `${treeViewId}:${projectId ?? "global"}`,
     regions,
     treeVisibilityIcons,
-    treeCustomizationOptions([...header, ...body, ...footer], isSidenav, groupScope, () => setVisibilityOpen(true)),
+    treeCustomizationOptions(
+      [...header, ...body, ...footer],
+      isSidenav,
+      groupScope,
+      () => setVisibilityOpen(true),
+      Boolean(moveNode),
+    ),
   );
   useSidenavContextActions(
     props.placement?.instanceId ?? treeViewId,

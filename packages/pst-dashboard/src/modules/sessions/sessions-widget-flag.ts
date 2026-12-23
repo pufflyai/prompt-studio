@@ -28,12 +28,13 @@ export const registerSessionsWidgetFlag = (ctx: WorkbenchModuleContext) => {
     const enabled = declared && widgetEnabled();
     ctx.statusBar.setItemHidden(widgetId, !enabled);
     ctx.context.set(sessionsWidgetContextKey, enabled);
-    if (enabled || !declared) {
+    // The provider binds G S to the widget. While the widget is hidden or not drawn, as in Main fullscreen,
+    // the host keeps G S on the Sessions page.
+    if (!declared || ctx.statusBar.canOpenItem(widgetId)) {
       pageShortcut?.dispose();
       pageShortcut = undefined;
       return;
     }
-    // The provider binds G S to the widget, so while it is hidden the host restores G S for the page.
     pageShortcut ??= ctx.keybindings.registerKeybinding({
       action: { kind: "page", page: sessionBrowser.pages.sessions },
       keybinding: "S",
@@ -43,10 +44,10 @@ export const registerSessionsWidgetFlag = (ctx: WorkbenchModuleContext) => {
   };
   sync();
   const unsubscribeSettings = getInstallationSettings().subscribe(sync);
-  let items = ctx.statusBar.store.getState().items;
+  let { items, renderedItemIds } = ctx.statusBar.store.getState();
   const unsubscribeItems = ctx.statusBar.store.subscribe((state) => {
-    if (state.items === items) return;
-    items = state.items;
+    if (state.items === items && state.renderedItemIds === renderedItemIds) return;
+    ({ items, renderedItemIds } = state);
     sync();
   });
   return {
