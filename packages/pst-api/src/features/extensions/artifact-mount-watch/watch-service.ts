@@ -41,6 +41,8 @@ export const createArtifactMountWatchService = (input: {
   const listTargets = async () => {
     const targets = new Map<string, WatchTarget>();
     for (const projectId of await input.listProjectIds()) {
+      // Shutdown waits for this pass, and each project can take seconds to load.
+      if (disposed) break;
       // The same rule as mount reads: remote, unready, rootless, and file-less workspaces have no copy.
       // A workspace folder that is gone is not created again just to watch it.
       const repoRoot = await resolveWorkspaceFilesPath(deps, { projectId }, "read").catch(() => null);
