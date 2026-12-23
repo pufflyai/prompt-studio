@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isQueueRun } from "./ci-provenance";
+import { isQueueRun, queueRunPage } from "./ci-provenance";
 
 const sha = "a".repeat(40);
 const fallback = {
@@ -20,4 +20,28 @@ test("only the Actions bot on the matching main queue commit may supply dispatch
 
 test("ordinary merge groups remain eligible for the existing tree and build checks", () => {
   expect(isQueueRun({ ...fallback, event: "merge_group", actor: null }, "b".repeat(40))).toBe(true);
+});
+
+test("queue discovery finds successful runs omitted by GitHub's status filter", async () => {
+  const merged = {
+    id: 51302602473,
+    head_sha: "2e9e7eefc2121d921b07790ac36cc9483ebea079",
+    event: "merge_group",
+    conclusion: "success",
+    run_attempt: 1,
+  };
+  const request = async (url: string) => {
+    const query = new URL(url).searchParams;
+    const runs = [
+      { ...merged, id: 1, conclusion: null },
+      { ...merged, id: 2, conclusion: "failure" },
+      { ...merged, id: 3, event: "push" },
+      merged,
+    ];
+    return Response.json({ workflow_runs: query.has("status") ? [] : runs });
+  };
+
+  expect(await queueRunPage(request, "https://api.github.com/repos/example/project", 1, merged.head_sha)).toEqual([
+    merged,
+  ]);
 });
