@@ -77,7 +77,7 @@ test("packaged Main fullscreen exits with Escape and resets on reload", async ()
     await expect(fullscreenSide, "First Escape closes the floating Side Panel in Main fullscreen").toBeHidden();
     await expect(page.getByRole("button", { name: "Exit Main fullscreen", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(enter).toBeFocused();
+    await expect(enter, "Second Escape after closing Side restores focus to Enter Main fullscreen").toBeFocused();
     await expect(attachedSide).toBeVisible();
     await enter.click();
     await expect(fullscreenSide).toBeVisible();
