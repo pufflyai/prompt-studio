@@ -46,7 +46,7 @@ test("pinned sessions keep their dragged order after reload and return to histor
     ]);
     expect(saved.ok()).toBe(true);
   };
-  await drag(plan, row("Drop a session here"), 8);
+  await drag(plan, row("No pinned sessions"), 8);
   await above(plan, today);
   await drag(research, plan, 20);
   await above(research, today);
