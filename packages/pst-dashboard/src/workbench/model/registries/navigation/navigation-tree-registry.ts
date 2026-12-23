@@ -50,6 +50,16 @@ const readIdentity = (contribution: NavigationTreeContribution, context: Navigat
   resourceReadIdentity(readContext(contribution, context).resource),
 ];
 
+// A view refreshes through its renderer's data; other contributions may report their own changes.
+const subscribeRefresh = (
+  input: CreateNavigationTreeRegistryInput,
+  contribution: NavigationTreeContribution,
+  refresh: (event?: QueryChangeEnvelope) => void,
+) =>
+  contribution.viewId
+    ? input.subscribeViewRefresh?.(contribution.viewId, refresh)
+    : contribution.subscribeRefresh?.(() => refresh());
+
 export const createNavigationTreeRegistry = (input: CreateNavigationTreeRegistryInput = {}): NavigationTreeRegistry => {
   const contributions = new Map<string, NavigationTreeContribution>();
   const registryToken = {};
@@ -124,13 +134,11 @@ export const createNavigationTreeRegistry = (input: CreateNavigationTreeRegistry
       });
       registrations.set(contribution.id, registration);
       try {
-        const refresh = (event?: QueryChangeEnvelope) => {
+        refreshSubscription = subscribeRefresh(input, contribution, (event) => {
           if (disposed || contributions.get(contribution.id) !== contribution) return;
           snapshots.invalidate(contribution, event);
           emit();
-        };
-        if (contribution.viewId) refreshSubscription = input.subscribeViewRefresh?.(contribution.viewId, refresh);
-        else refreshSubscription = contribution.subscribeRefresh?.(() => refresh());
+        });
       } catch (error) {
         registration.dispose();
         throw error;
