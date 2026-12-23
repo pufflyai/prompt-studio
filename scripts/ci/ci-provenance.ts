@@ -77,3 +77,17 @@ export const isQueueRun = (run: WorkflowSource, sha: string) =>
     run.actor?.login === "github-actions[bot]" &&
     run.head_sha === sha &&
     /^gh-readonly-queue\/main\/pr-\d+-[0-9a-f]{40}$/.test(run.head_branch ?? ""));
+
+type WorkflowRun = WorkflowSource & { id: number; run_attempt: number; conclusion: string | null };
+
+export const queueRunPage = async (
+  request: (url: string) => Promise<Response>,
+  api: string,
+  page: number,
+  sha: string,
+) => {
+  const response = await request(`${api}/actions/workflows/test-and-build.yml/runs?per_page=100&page=${page}`);
+  const { workflow_runs } = (await response.json()) as { workflow_runs: WorkflowRun[] };
+  if (!workflow_runs.length) return null;
+  return workflow_runs.filter((run) => run.conclusion === "success" && isQueueRun(run, sha));
+};
