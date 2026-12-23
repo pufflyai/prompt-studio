@@ -8,7 +8,7 @@ Write a new tour for each change in a temporary JSON file outside the checkout. 
 
 - In `setup`, describe the demo, starting state and any limits such as sample data or disconnected services. This is the agent's setup record. Prepare that state yourself.
 - Write one or more `steps`. Each card shows only its `action`. Use a single short instruction with the control's exact label. Include the demo's purpose in the first instruction. Avoid restating information already visible on screen or in a previous tip.
-- Lead the reviewer to the change. The last tip highlights a control the change adds or alters. Every earlier tip is a click on the way to it. Start in Dev tools only when the change is behind a feature flag.
+- Lead the reviewer to the change. End with a tip that highlights a control the change adds or alters. If no control changes, highlight an existing control that exercises the new behavior. For example, if a backend fix prevents duplicate saves, end on **Save**. Every earlier click must lead toward that final control. Start in Dev tools only when the change is behind a feature flag.
 - If a menu can close or a control can disappear, provide an optional `recovery` instruction explaining how to reveal it. This replaces the action while the target is missing.
 
 ## Attach each tip to a control
