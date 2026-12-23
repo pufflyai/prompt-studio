@@ -12,6 +12,10 @@ const approval = {
 };
 const start = Date.parse(approval.approvedAt);
 
+test("Windows consumer paths match approvals stored with forward slashes", () => {
+  expect(approvedReleases("extensions\\example", [approval], start)).toEqual(approval.packages["extensions/example"]);
+});
+
 test("only the approved consumer and exact release can install during the 24-hour window", async () => {
   const root = mkdtempSync(join(tmpdir(), "fresh-age-"));
   const server = Bun.serve({
