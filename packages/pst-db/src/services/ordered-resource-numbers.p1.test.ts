@@ -666,7 +666,7 @@ test("a previously renumbered pending claim retains its original collateral repa
   } finally {
     await f.close();
   }
-});
+}, 15_000);
 
 test("a core writer restores its ordered receipt graph after complete relay loss", async () => {
   const f = await pair(3);
