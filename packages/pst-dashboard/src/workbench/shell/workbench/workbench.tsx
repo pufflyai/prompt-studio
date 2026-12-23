@@ -57,10 +57,6 @@ interface WorkbenchProps {
   /** Keep host chrome visible in Main fullscreen. With host panel controls, it must provide the exit button. */
   keepTitleBarInFullscreen?: boolean;
   renderParamField?: CommandParamFieldRenderer;
-  /** Icon shown in the closed Side Panel's bubble launcher. */
-  sidePanelBubbleIcon?: ReactNode;
-  /** Host action for opening the closed Side Panel from its bubble launcher. */
-  onOpenSidePanel?: () => void | Promise<void>;
   /** Host storage for the chosen theme. Defaults to browser storage. */
   themeStorage?: ThemePreferenceStorage;
   singleTab?: { region: WorkbenchPanelRegion; widgetId?: string; fallback?: ReactNode };
@@ -116,15 +112,7 @@ const resolveSidePanelSlot = (
 
 const WorkbenchContent = (props: WorkbenchProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const {
-    workbench,
-    renderParamField,
-    sidePanelBubbleIcon,
-    onOpenSidePanel,
-    titleBar,
-    panelControlsPlacement,
-    keepTitleBarInFullscreen = false,
-  } = props;
+  const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
   const arrangement = useWorkbenchArrangement(workbench);
   const active = useContext(ViewActivityContext);
   const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
@@ -268,8 +256,6 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         <WorkbenchFloatingSidePanel
           workbench={workbench}
           available={hasSidePanel}
-          bubbleIcon={sidePanelBubbleIcon}
-          onOpen={onOpenSidePanel}
           contentSlotRef={setFloatingSidePanelSlot}
           bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
           header={sideHeader}

@@ -225,3 +225,14 @@ test("dialog navigation qualifies its page and resource and rejects foreign plac
   expect(isNavigationTarget({ ...target, placementIdentity: {} })).toBe(false);
   expect(navigationTargetSchema.safeParse({ ...qualified, placementIdentity: {} }).success).toBe(false);
 });
+
+test("status navigation qualifies its status-bar item and rejects other refs or extra fields", () => {
+  const target = { kind: "status" as const, item: { kind: "status-bar-item" as const, id: "sessions" } };
+  expect(isNavigationTarget(target)).toBe(true);
+  const qualified = qualifyNavigationTarget(target, "example.sessions");
+  expect(qualified).toEqual({ ...target, item: { ...target.item, extensionId: "example.sessions" } });
+  expect(navigationTargetSchema.safeParse(qualified).success).toBe(true);
+  expect(isNavigationTarget({ kind: "status", item: { kind: "view", id: "sessions" } })).toBe(false);
+  expect(isNavigationTarget({ ...target, region: "side" })).toBe(false);
+  expect(navigationTargetSchema.safeParse({ ...qualified, region: "side" }).success).toBe(false);
+});

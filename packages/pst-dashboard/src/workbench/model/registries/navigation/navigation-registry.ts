@@ -1,5 +1,6 @@
 import type {
   NavigationTargetDialog,
+  NavigationTargetStatus,
   NavigationTargetViewer,
   PlacementIdentity,
   NavigationTargetPage as SdkNavigationTargetPage,
@@ -56,6 +57,7 @@ export type NavigationTargetItem =
   | NavigationTargetDialog
   | NavigationTargetPanel
   | NavigationTargetViewer
+  | NavigationTargetStatus
   | NavigationTargetCommand
   | NavigationTargetHref;
 
@@ -87,6 +89,7 @@ export interface NavigationDispatcherContext {
   openPanelTarget?(target: NavigationTargetPanel, context?: NavigationInvocationContext): unknown;
   openPageTarget?(target: NavigationTargetPage, context?: NavigationInvocationContext): unknown;
   openDialogTarget?(target: NavigationTargetDialog): unknown;
+  openStatusTarget?(target: NavigationTargetStatus): unknown;
   openViewerTarget?(target: NavigationTargetViewer, context?: NavigationInvocationContext): unknown;
   executeCommand(
     commandId: string,
@@ -169,6 +172,10 @@ const dispatchItem = async (
   if (target.kind === "dialog") {
     if (!dispatcher.openDialogTarget) throw new Error("Dialog navigation is not configured");
     return dispatcher.openDialogTarget(target);
+  }
+  if (target.kind === "status") {
+    if (!dispatcher.openStatusTarget) throw new Error("Status bar navigation is not configured");
+    return dispatcher.openStatusTarget(target);
   }
   if (target.kind === "page") {
     if (!dispatcher.openPageTarget) throw new Error("navigation.openTarget: page target dispatcher is not configured");

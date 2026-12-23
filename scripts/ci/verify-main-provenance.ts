@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CiProvenance, currentCiProvenance, requireMatchingProvenance } from "./ci-provenance";
+import { type CiProvenance, currentCiProvenance, queueRunPage, requireMatchingProvenance } from "./ci-provenance";
 import { evaluateCiGate, type ObservedJob, type PlannedJob } from "./test-policy";
 
 const repository = process.env.GITHUB_REPOSITORY;
@@ -19,13 +19,9 @@ const request = async (url: string) => {
 const api = `${process.env.GITHUB_API_URL ?? "https://api.github.com"}/repos/${repository}`;
 let verified = false;
 for (let page = 1; !verified; page++) {
-  const body = (await (
-    await request(
-      `${api}/actions/workflows/test-and-build.yml/runs?event=merge_group&status=success&per_page=100&page=${page}`,
-    )
-  ).json()) as { workflow_runs: Array<{ id: number; head_sha: string; run_attempt: number }> };
-  if (!body.workflow_runs.length) break;
-  for (const run of body.workflow_runs) {
+  const runs = await queueRunPage(request, api, page, current.sha);
+  if (!runs) break;
+  for (const run of runs) {
     const commit = (await (await request(`${api}/git/commits/${run.head_sha}`)).json()) as { tree: { sha: string } };
     if (commit.tree.sha !== current.tree) continue;
     const artifacts = (await (await request(`${api}/actions/runs/${run.id}/artifacts?per_page=100`)).json()) as {

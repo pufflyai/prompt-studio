@@ -221,7 +221,6 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     const host = { baseUrl: started.baseUrl, descriptor: started.descriptor, home };
     phase("runtime ready");
     const conflicting = await createProject(host, "conflicting-track");
-    const valid = await createProject(host, "valid-track");
 
     phase("install start");
     // Planner uses SDK and UI APIs that may not be on npm yet, so install it with the workspace builds.
@@ -230,6 +229,8 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
       conflicting.folder,
       await preparePlannerSource(join(home, "fixtures", "current-planner")),
     );
+    // Let project setup discover the installed source without waiting for a filesystem event.
+    const valid = await createProject(host, "valid-track");
     await enablePlanner(host, valid.id);
     phase("install complete; seed start");
     const [conflictData, validData] = await Promise.all([
