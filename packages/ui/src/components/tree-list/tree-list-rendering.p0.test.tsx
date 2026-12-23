@@ -9,6 +9,7 @@ import { TreeListRow } from "./tree-list-row";
 import { TreeListSectionHeader } from "./tree-list-section-header";
 import { TreeListSelectionProvider } from "./tree-list-selection-context";
 import { TreeListSortable } from "./tree-list-sortable";
+import { SortableHost } from "./tree-list-sortable-host";
 import { VirtualTreeList } from "./tree-list-virtual";
 
 test("session navigation updates the old and new selection and keeps other row actions current", async () => {
@@ -241,6 +242,41 @@ test("a reorderable row dropped outside every tree reaches the host's outside-dr
     source.props.onDragEnd({ dataTransfer: { dropEffect: "move" }, clientX: 1, clientY: 2 });
     source.props.onDragEnd({ dataTransfer: { dropEffect: "none" }, clientX: 300, clientY: 40 });
     expect(drops).toEqual(["session@300,40"]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("a row the host moves by native drag is not also a pointer reorder handle", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const sections = [
+    {
+      id: "pinned",
+      nodes: [
+        { id: "pinned-session", label: "Pinned", isNavigable: true, canDrag: true, canDrop: true },
+        { id: "shortcut", label: "Shortcut", isNavigable: true },
+      ],
+    },
+  ];
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(
+        <ChakraProvider value={psTheme}>
+          <TreeListDragProvider sections={sections} onReorderNodes={() => {}}>
+            <TreeListSortable sections={sections} onMoveNode={() => {}} onReorderNodes={() => {}} />
+          </TreeListDragProvider>
+        </ChakraProvider>,
+      );
+    });
+    const reorderable = Object.fromEntries(
+      renderer!.root.findAllByType(SortableHost).map((host) => [host.props.id, host.props.disabled !== true]),
+    );
+    // A pointer reorder would capture the pinned row's drag and drop it back on itself.
+    expect(reorderable).toMatchObject({ "pinned-session": false, shortcut: true });
   } finally {
     await act(async () => renderer?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;

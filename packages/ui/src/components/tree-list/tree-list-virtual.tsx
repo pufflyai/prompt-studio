@@ -18,7 +18,7 @@ import { type TreeListPreview, virtualTreePreview } from "./tree-list-preview";
 import { toSectionDragId } from "./tree-list-reorder";
 import { TreeListRow } from "./tree-list-row";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
-import { SectionGap, SortableHost } from "./tree-list-sortable-host";
+import { isSortableNode, SectionGap, SortableHost } from "./tree-list-sortable-host";
 import { useTreeListKeyboardNavigation } from "./use-tree-list-keyboard-navigation";
 
 const VIRTUAL_ROW_ESTIMATE = 32;
@@ -34,16 +34,17 @@ interface VirtualTreeListProps extends TreeListProps {
 
 const VirtualRowContent = (props: {
   sortable: boolean;
+  movable: boolean;
   row: VirtualRow;
   preview: TreeListPreview;
   children: ReactNode;
 }) => {
-  const { sortable, row, preview, children } = props;
+  const { sortable, movable, row, preview, children } = props;
   if (!sortable || row.kind === "group-header" || row.kind === "section-empty" || row.kind === "continuation")
     return children;
   if (row.kind === "node" && row.level > 0) return children;
   const id = row.kind === "node" ? row.node.id : toSectionDragId(row.sectionId);
-  const disabled = row.kind === "node" ? row.node.canReorder === false : row.section.canReorder === false;
+  const disabled = row.kind === "node" ? !isSortableNode(row.node, movable) : row.section.canReorder === false;
   return (
     <SortableHost id={id} disabled={disabled} preview={preview} handle="self">
       {() => children}
@@ -103,7 +104,7 @@ class VirtualRowBody extends Component<VirtualContentProps> {
   render() {
     const { sortable, preview, ...content } = this.props;
     return (
-      <VirtualRowContent sortable={sortable} row={content.row} preview={preview}>
+      <VirtualRowContent sortable={sortable} movable={Boolean(content.onMoveNode)} row={content.row} preview={preview}>
         <TreeListRow {...content} />
       </VirtualRowContent>
     );

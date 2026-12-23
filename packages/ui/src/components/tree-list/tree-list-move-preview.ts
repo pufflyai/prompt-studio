@@ -16,8 +16,11 @@ const previewSelection = (
   const to = rows.findIndex((row) => row.kind === "node" && row.node.id === target.id);
   const destination = rows[to];
   if (destination?.kind !== "node") return;
-  // A fixed row accepts the drop without making room beside it, matching the host's optimistic move.
-  if (target.position !== "inside" && destination.node.canReorder === false) return;
+  // A fixed row makes no room for a row from its own group, matching the host's optimistic move.
+  const fromSameGroup = rows.some(
+    (row) => row.kind === "node" && moving.has(row.node.id) && row.sectionId === destination.sectionId,
+  );
+  if (target.position !== "inside" && destination.node.canReorder === false && fromSameGroup) return;
   let slot = to;
   if (target.position !== "before") {
     slot++;
