@@ -189,6 +189,47 @@
   },
   {
     "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-main-fullscreen.p2.spec.ts",
+    "name": "packaged Main fullscreen exits with Escape and resets on reload",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1627",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51338811328/job/158604785588",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51338823155/job/158604925391"
+    ],
+    "removalCriteria": "Repair the missed first Escape after entering Main fullscreen with Side already open. Remove this entry after first-attempt Linux Chromium evidence shows the first Escape closing Side and the second restoring focus without changing the gestures, assertions, deadlines or cleanup. Remove the diagnostic message with this entry.",
+    "failureMessageIncludes": [
+      "First Escape closes the floating Side Panel in Main fullscreen",
+      "getByRole('dialog', { name: 'Side Panel', exact: true })",
+      "Expected: hidden",
+      "Received: visible",
+      "5000ms"
+    ]
+  },
+  {
+    "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-main-fullscreen.p2.spec.ts",
+    "name": "packaged Main fullscreen exits with Escape and resets on reload",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1627",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/51338811328/job/158604785588",
+      "https://github.com/pufflyai/prompt-studio/pull/3350"
+    ],
+    "removalCriteria": "Repair the missing Home option after creating the project. Local Apple Silicon run at a70e1e7bf3 reached the project shell without Home at 5000 ms. The project.files phase took 5190 ms. Restore after a first-attempt Apple Silicon Chromium run shows Home and completes the fullscreen journey with all original assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "getByRole('option', { name: 'Home', exact: true })",
+      "Expected: visible",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-empty-panels.p2.spec.ts",
     "name": "adding a tool keeps the other empty panel open",
     "platforms": ["linux"],
