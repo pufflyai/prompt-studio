@@ -30,6 +30,7 @@
   "commands.pin": "Fijar sesión",
   "commands.unpin": "Soltar sesión",
   "sessions.pinnedEmpty": "No hay sesiones fijadas",
+  "sessions.actions": "Acciones de sesión",
   "sessions.unpinnedEmpty": "No hay otras sesiones",
   "sessions.pinned": "Fijadas",
   "links.title": "Recursos vinculados",

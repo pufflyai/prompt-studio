@@ -30,6 +30,7 @@
   "commands.pin": "固定会话",
   "commands.unpin": "取消固定会话",
   "sessions.pinnedEmpty": "没有已固定的会话",
+  "sessions.actions": "会话操作",
   "sessions.unpinnedEmpty": "没有其他会话",
   "sessions.pinned": "已固定",
   "links.title": "已链接的资源",

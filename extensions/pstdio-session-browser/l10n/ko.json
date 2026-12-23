@@ -30,6 +30,7 @@
   "commands.pin": "세션 고정",
   "commands.unpin": "세션 고정 해제",
   "sessions.pinnedEmpty": "고정된 세션이 없습니다",
+  "sessions.actions": "세션 작업",
   "sessions.unpinnedEmpty": "다른 세션이 없습니다",
   "sessions.pinned": "고정됨",
   "links.title": "연결된 리소스",

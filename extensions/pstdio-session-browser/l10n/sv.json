@@ -30,6 +30,7 @@
   "commands.pin": "Fäst session",
   "commands.unpin": "Lossa session",
   "sessions.pinnedEmpty": "Inga fästa sessioner",
+  "sessions.actions": "Sessionsåtgärder",
   "sessions.unpinnedEmpty": "Inga andra sessioner",
   "sessions.pinned": "Fästa",
   "links.title": "Länkade resurser",

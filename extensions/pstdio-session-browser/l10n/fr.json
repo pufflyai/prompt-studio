@@ -30,6 +30,7 @@
   "commands.pin": "Épingler la session",
   "commands.unpin": "Désépingler la session",
   "sessions.pinnedEmpty": "Aucune session épinglée",
+  "sessions.actions": "Actions de session",
   "sessions.unpinnedEmpty": "Aucune autre session",
   "sessions.pinned": "Épinglées",
   "links.title": "Ressources liées",
