@@ -1006,6 +1006,39 @@ Declared local dates and literal or conditional computed dates are formatted by
 the helper using the viewer's locale and time zone.
 Publish the supporting host and SDK before releasing independent consumers.
 
+To share a projection between a command and several views, define the source
+once in a data module. This SDK helper adds no host contribution.
+
+```ts
+import { defineCollectionSource } from "@pstdio/sdk/data"
+
+export const items = defineCollectionSource({
+  index: {
+    name: "items",
+    collection: "items",
+    fields: {
+      id: { type: "string", derive: { kind: "collectionKey" } },
+      title: { type: "string", path: ["title"] },
+      phase: { type: "string", path: ["phase"] },
+    },
+  },
+  fields: { state: { field: "phase", kind: "string" } },
+})
+```
+
+In a command, call `items.read(ctx.storage, { page, filter, sorts, groups })`.
+The result contains `records` and `page`. Each record includes the indexed ID,
+title and requested fields under their storage names. For example, requesting
+`state` selects `phase`. Use `idField` and `titleField` for custom index keys.
+A direct read defaults to ID and title. Declare `storageIndexes: [items.index]`
+in the extension when using the source without a native view.
+
+In the UI module, pass `{ ...items, attributes }` to `collectionViewQuery` or
+`{ ...items, columns }` to `collectionTableQuery`. Keep the existing view ID
+and settings. Both adapters share the projection and install its index once.
+The source stays local to the extension. A webview can use the existing typed
+command client to read the data its command exposes.
+
 The host passes `params.page` with a limit of at most 500, a zero-based offset,
 optional cursor and expected revision, search text, selected field IDs, and
 collapsed table group keys. `page.presentation` supplies resolved option labels
