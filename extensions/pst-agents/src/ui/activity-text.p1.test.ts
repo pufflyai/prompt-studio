@@ -27,3 +27,8 @@ test("A truncated Activity preview can follow a Slack field", () => {
   const text = '{"channel":"example","count":1';
   expect(activityText({ text, truncated: true }, true)).toBe(text);
 });
+
+test("A truncated structured report keeps custom fields after activity", () => {
+  const text = '{"activity":"Summary","count":1,"items":[';
+  expect(activityText({ text, truncated: true }, true)).toBe(text);
+});

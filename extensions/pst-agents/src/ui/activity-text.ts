@@ -12,7 +12,12 @@ export function activityText({ text, truncated }: { text: string; truncated?: bo
       // Skip a leading Slack field, then decode only complete characters of the Activity string.
       const content = body.replace(/^\{\s*"channel"\s*:\s*(?:null|"(?:[^"\\]|\\.)*")\s*,/, "{");
       const prefix = /^\{\s*"activity"\s*:\s*"((?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*)/.exec(content);
-      if (prefix) return JSON.parse(`"${prefix[1]}"`) as string;
+      if (prefix) {
+        const rest = content.slice(prefix[0].length);
+        // Keep custom results when the preview includes fields outside the old report.
+        if (rest.startsWith('"') && !/^"\s*,\s*"channel"\s*:/.test(rest)) return text;
+        return JSON.parse(`"${prefix[1]}"`) as string;
+      }
     }
     const report = JSON.parse(body);
     if (
