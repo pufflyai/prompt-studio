@@ -10,6 +10,7 @@ import type { ExtensionsRouteDeps } from "../deps";
 import { createProcessApi } from "../extension-process-api";
 import { resolveProcessTarget } from "../extension-targets";
 import type { ProcessEnvironmentSource } from "../process-environment/permissions";
+import type { SessionApiScope } from "./session-access";
 import { createSessionsApi } from "./sessions";
 import type { CommandEnvironmentRuntimeDeps } from "./types";
 import { resolveLocalWorkspaceTarget } from "./workspace-target";
@@ -51,6 +52,7 @@ const withSessionOwnership = (terminal: ExtensionTerminalApi, scope: InvocationS
 export const createScopedHostApis = (
   deps: ExtensionsRouteDeps,
   input: {
+    startedBy?: SessionApiScope["startedBy"];
     project: ExtensionProjectContext;
     extensionId: string;
     projectId: string;
@@ -93,6 +95,7 @@ export const createScopedHostApis = (
 
   return {
     sessions: createSessionsApi(deps, {
+      startedBy: input.startedBy,
       extensionId: input.extensionId,
       projectId: input.projectId,
       project: input.project,

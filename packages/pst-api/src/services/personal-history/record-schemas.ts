@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const deviceSchema = z.object({ ownerId: z.string(), id: z.string(), name: z.string() });
 export const personalSessionSchema = sessionSchema.extend({
+  started_by: sessionSchema.shape.started_by.default(null),
   change_positions: sessionSchema.shape.change_positions.default(null),
   device: deviceSchema,
   workspace_id: z.string().nullable(),

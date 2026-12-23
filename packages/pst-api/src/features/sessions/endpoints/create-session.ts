@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { sessionCreateResponseSchema, type WorkbenchOrigin } from "pst-api-contracts";
+import { type SessionStarter, sessionCreateResponseSchema, type WorkbenchOrigin } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import {
   createLocalSession,
@@ -49,6 +49,7 @@ export const createSessionRoute = createRoute({
 export const createSessionHandler = (
   deps: SessionsRouteDeps,
   originFor?: (request: Request) => WorkbenchOrigin | undefined,
+  starterFor?: (request: Request) => SessionStarter | undefined,
 ): AppRouteHandler<typeof createSessionRoute> => {
   return async (c) => {
     const input = c.req.valid("json");
@@ -67,6 +68,7 @@ export const createSessionHandler = (
     try {
       const { session, operationResult } = await createLocalSession(deps, { project, workspace }, input, {
         kind: "http",
+        startedBy: starterFor?.(c.req.raw),
         signal: c.req.raw.signal,
         workbenchOrigin: () => originFor?.(c.req.raw),
       });
