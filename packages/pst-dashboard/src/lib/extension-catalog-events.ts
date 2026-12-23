@@ -42,6 +42,9 @@ export const subscribeExtensionCatalogChanges = (
   let scheduled = false;
   let closed = false;
   const stop = owner.subscribeCollections((change) => {
+    // The initial stream reset already invalidates every preexisting read. Replaying
+    // these rows in a microtask would also invalidate reads opened after that reset.
+    if (change?.type === "snapshot" && !owner.isInitialCollectionsSyncComplete()) return;
     const scopes = catalogChangeOwners(change, (row) => {
       const source = owner.getCollection("installed_extension_sources").get(String(row.installed_extension_id));
       return typeof source?.extension_id === "string" ? source.extension_id : undefined;

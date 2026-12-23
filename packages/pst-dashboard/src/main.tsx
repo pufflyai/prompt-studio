@@ -19,6 +19,7 @@ import {
   createDesktopWorkbenchStorage,
   scopeDesktopWorkbenchStorage,
 } from "@/lib/desktop-workbench-storage";
+import { connectDashboardSync } from "@/lib/sync/dashboard-sync";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -107,6 +108,16 @@ const renderDashboard = async () => {
     return;
   }
 
+  const sync = connectDashboardSync();
+  try {
+    await mountWorkbench(root, sync);
+  } catch (error) {
+    await sync.dispose();
+    throw error;
+  }
+};
+
+const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnType<typeof connectDashboardSync>) => {
   const [windows, projectTabs, sharedStorage] = await Promise.all([
     connectDesktopWindows(window.promptStudioDesktop),
     createDesktopProjectTabs(window.promptStudioDesktop),
@@ -152,6 +163,7 @@ const renderDashboard = async () => {
     if (event.persisted) return;
     root.unmount();
     workbenches.dispose();
+    void sync.dispose();
   });
   const renderWindow = () => {
     if (projectTabs && launch?.tab)
@@ -213,7 +225,7 @@ const renderDashboard = async () => {
         <WorkbenchThemeProvider>
           <ErrorBoundary onError={(error, info) => showDashboardFailure(error, info.componentStack)}>
             <WebviewErrorContext.Provider value={reportClientError}>
-              <SyncProvider>{renderWindow()}</SyncProvider>
+              <SyncProvider sync={sync}>{renderWindow()}</SyncProvider>
             </WebviewErrorContext.Provider>
           </ErrorBoundary>
         </WorkbenchThemeProvider>

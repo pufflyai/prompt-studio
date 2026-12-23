@@ -106,7 +106,14 @@ export interface CommandRegistryStoreState {
   commands: Record<string, RegisteredCommand>;
 }
 
+interface CommandRegistration {
+  command: Command;
+  handler: CommandHandler;
+  metadata?: ContributionMetadata;
+}
+
 export interface CommandRegistry {
+  registerCommands(entries: readonly CommandRegistration[]): Disposable;
   store: WorkbenchStore<CommandRegistryStoreState>;
   registerCommand<TArgs = unknown, TResult = unknown>(
     command: Command,
@@ -151,27 +158,36 @@ export const createCommandRegistry = (input: CreateCommandRegistryInput = {}): C
     for (const listener of errorListeners) listener(event);
   };
 
+  // Validate a whole catalog against one draft. Subscribers only see the complete
+  // set, and neither registration nor disposal copies the registry for each command.
+  const registerCommands: CommandRegistry["registerCommands"] = (entries) => {
+    if (!entries.length) return createDisposable(() => {});
+    const commands = { ...store.getState().commands };
+    const installed = entries.map(({ command, handler, metadata }) => {
+      if (commands[command.id]) throw new Error(`Command already registered: ${command.id}`);
+      const record = { ...normalizeContributionMetadata(metadata), command, handler };
+      commands[command.id] = record;
+      return record;
+    });
+    store.setState({ commands }, false, "registerCommand");
+    return createDisposable(() => {
+      const current = store.getState().commands;
+      let next: typeof current | undefined;
+      for (const record of installed) {
+        const id = record.command.id;
+        if (current[id] !== record) continue;
+        next ??= { ...current };
+        delete next[id];
+      }
+      if (next) store.setState({ commands: next }, false, "unregisterCommand");
+    });
+  };
+
   return {
     store,
-
+    registerCommands,
     registerCommand(command, handler, metadata) {
-      const snapshot = store.getState();
-      if (snapshot.commands[command.id]) throw new Error(`Command already registered: ${command.id}`);
-
-      const record: RegisteredCommand = {
-        ...normalizeContributionMetadata(metadata),
-        command,
-        handler: handler as CommandHandler,
-      };
-
-      store.setState({ commands: { ...snapshot.commands, [command.id]: record } }, false, "registerCommand");
-
-      return createDisposable(() => {
-        const current = store.getState();
-        if (current.commands[command.id] !== record) return;
-        const { [command.id]: _removed, ...rest } = current.commands;
-        store.setState({ commands: rest }, false, "unregisterCommand");
-      });
+      return registerCommands([{ command, handler: handler as CommandHandler, metadata }]);
     },
 
     getCommand(id) {

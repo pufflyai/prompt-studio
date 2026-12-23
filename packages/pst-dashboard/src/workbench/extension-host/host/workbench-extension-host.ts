@@ -57,9 +57,9 @@ const registerCommands = (
   context: WorkbenchExtensionCommandContext,
   metadata: Pick<WorkbenchExtensionMetadata, "commands">,
 ) =>
-  metadata.commands.map((command) =>
-    context.workbench.commands.registerCommand(
-      {
+  context.workbench.commands.registerCommands(
+    metadata.commands.map((command) => ({
+      command: {
         id: command.id,
         label: text(command.title, command.id),
         description: text(command.description),
@@ -67,7 +67,7 @@ const registerCommands = (
         resourceMutation: command.resourceMutation,
         copyResultToClipboard: command.copyResultToClipboard,
       },
-      {
+      handler: {
         prepareArgs: (args, executionContext, onArgsChange) =>
           prepareCommandArgs(context, command.id, args, executionContext, onArgsChange),
         execute: (args, executionContext) =>
@@ -81,8 +81,8 @@ const registerCommands = (
             placement: executionContext?.placement,
           }),
       },
-      { ownerId: command.extensionId, source: "extension" },
-    ),
+      metadata: { ownerId: command.extensionId, source: "extension" },
+    })),
   );
 const menuCommandResource = (
   input: InternalRegisterWorkbenchExtensionContributionsInput,
@@ -235,7 +235,7 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
     disposables.push(registerWorkbenchExtensionActionBars(sourceInput));
     terminals = registerWorkbenchExtensionTerminalRenderers(sourceInput);
     disposables.push(terminals);
-    disposables.push(...registerCommands(context, input.metadata));
+    disposables.push(registerCommands(context, input.metadata));
     disposables.push(
       ...registerWorkbenchExtensionKeybindings({
         bindings: input.metadata.keybindings,

@@ -8,7 +8,6 @@ import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
-import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { executeExtensionCommand } from "@/shared/extensions/api";
@@ -50,7 +49,11 @@ import {
 import { syncActiveResourceContext } from "./active-resource-context";
 import { registerDashboardActivityRail } from "./extension-activity-rail";
 import { registerExtensionAppearance, resolveExtensionAppearancePreferences } from "./extension-appearance";
-import { observeCatalogInvalidations, observeProjectComposition } from "./extension-catalog-observation";
+import {
+  observeCatalogActivation,
+  observeCatalogInvalidations,
+  observeProjectComposition,
+} from "./extension-catalog-observation";
 import {
   captureExtensionContributionRefreshLayout,
   restoreExtensionContributionRefreshLayout,
@@ -91,41 +94,6 @@ const registrationError = (projectId: string, error: unknown, extensionId?: stri
     extensionId,
     message: error instanceof Error ? error.message : String(error),
   });
-
-interface CatalogObservation {
-  clear(): void;
-  resume(projectId: string): void;
-}
-const observeCatalogActivation = (
-  ctx: WorkbenchModuleContext,
-  projectId: () => string | undefined,
-  metadataRefresh: CatalogObservation & { refresh(id: string): void },
-  appearanceRefresh: CatalogObservation,
-) => {
-  registerToolsRetry(ctx, metadataRefresh.refresh);
-  return ctx.activation.store.subscribe((next, previous) => {
-    if (next.active === previous.active) return;
-    if (!next.active) {
-      metadataRefresh.clear();
-      appearanceRefresh.clear();
-    } else if (projectId()) {
-      appearanceRefresh.resume(projectId()!);
-      metadataRefresh.resume(projectId()!);
-    }
-  });
-};
-
-const registerToolsRetry = (ctx: WorkbenchModuleContext, refresh: (id: string) => void) => {
-  ctx.commands.registerCommand(
-    { id: dashboardCommandIds.retryProjectTools, label: "Retry loading project tools" },
-    {
-      execute: () => {
-        const projectId = getDashboardSelectedProjectId(ctx);
-        if (projectId) refresh(projectId);
-      },
-    },
-  );
-};
 
 export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) =>
   ({
@@ -307,8 +275,10 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         if (!projectId) return;
         // Keep existing tools live, but do not treat pending or superseded metadata as setup eligibility.
         clearDashboardExtensionsReadyProject(ctx);
-        metadataRefresh.refresh(projectId);
+        // Start translations first so a ready bundle can label the initial registration.
+        // Never wait for appearance before requesting tools.
         appearanceRefresh.refresh(projectId);
+        metadataRefresh.refresh(projectId);
       };
 
       const reapplyLocale = () => {

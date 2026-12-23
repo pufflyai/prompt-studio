@@ -83,6 +83,12 @@ export const createModuleContext = (
     },
     commands: {
       ...core.commands,
+      registerCommands: (entries) =>
+        track(
+          core.commands.registerCommands(
+            entries.map((entry) => ({ ...entry, metadata: withModuleMetadata(input, entry.metadata) })),
+          ),
+        ),
       registerCommand: (command, handler, metadata) =>
         track(core.commands.registerCommand(command, handler, withModuleMetadata(input, metadata))),
       onDidExecuteError: (listener) => track(core.commands.onDidExecuteError(listener)),
