@@ -125,7 +125,10 @@ const createHarness = async (listProjectIds = async () => ["project-1"]) => {
           ]
         : [],
   };
-  const workspaceService = { get: async () => workspace, getDefault: async () => workspace };
+  const workspaceService = {
+    get: async () => workspace,
+    getDefault: async (projectId: string) => ({ ...workspace, project_id: projectId }),
+  };
   const projectService = { get: async () => ({ id: "project-1", name: "Project", shorthand: "PS" }) };
   const eventBus = new EventBus();
   const catalog = createProjectExtensionRuntimeCatalog({
@@ -310,6 +313,29 @@ describe("artifact mount watch service", () => {
     projects.resolve(["project-1"]);
     await disposing;
     expect(existsSync(harness.boards())).toBe(false);
+  });
+
+  test("dispose loads no further projects once the current one settles", async () => {
+    const projects = Promise.withResolvers<string[]>();
+    const harness = await createHarness(() => projects.promise);
+    const firstLoad = Promise.withResolvers<void>();
+    const loadProject = harness.catalog.get;
+    const loaded: string[] = [];
+    const get = spyOn(harness.catalog, "get").mockImplementation(async (projectId) => {
+      loaded.push(projectId);
+      await firstLoad.promise;
+      return loadProject(projectId);
+    });
+    try {
+      projects.resolve(["project-1", "project-2"]);
+      await waitFor(() => loaded.length > 0);
+      const disposing = harness.service.dispose();
+      firstLoad.resolve();
+      await disposing;
+      expect(loaded).toEqual(["project-1"]);
+    } finally {
+      get.mockRestore();
+    }
   });
 
   test("dispose waits for hooks that are still handling a change", async () => {
