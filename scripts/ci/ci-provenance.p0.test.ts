@@ -25,6 +25,8 @@ test("ordinary merge groups remain eligible for the existing tree and build chec
 test("queue discovery finds successful runs omitted by GitHub's status filter", async () => {
   const merged = {
     id: 51302602473,
+    head_branch: null,
+    actor: null,
     head_sha: "2e9e7eefc2121d921b07790ac36cc9483ebea079",
     event: "merge_group",
     conclusion: "success",
@@ -32,16 +34,18 @@ test("queue discovery finds successful runs omitted by GitHub's status filter", 
   };
   const request = async (url: string) => {
     const query = new URL(url).searchParams;
-    const runs = [
+    const ineligible = [
       { ...merged, id: 1, conclusion: null },
       { ...merged, id: 2, conclusion: "failure" },
       { ...merged, id: 3, event: "push" },
-      merged,
     ];
+    const pages = [ineligible, [merged]];
+    const runs = pages[Number(query.get("page")) - 1] ?? [];
     return Response.json({ workflow_runs: query.has("status") ? [] : runs });
   };
 
-  expect(await queueRunPage(request, "https://api.github.com/repos/example/project", 1, merged.head_sha)).toEqual([
-    merged,
-  ]);
+  const api = "https://api.github.com/repos/example/project";
+  expect(await queueRunPage(request, api, 1, merged.head_sha)).toEqual([]);
+  expect(await queueRunPage(request, api, 2, merged.head_sha)).toEqual([merged]);
+  expect(await queueRunPage(request, api, 3, merged.head_sha)).toBeNull();
 });
