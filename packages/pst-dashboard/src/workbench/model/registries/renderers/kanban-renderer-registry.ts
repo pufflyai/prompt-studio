@@ -24,7 +24,7 @@ import type {
   KanbanRendererViewsProvider,
   ResourceContextAction,
 } from "./kanban-renderer-contracts";
-import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./renderer-registry";
+import type { WorkbenchRendererRegistry } from "./renderer-registry";
 import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export interface KanbanRendererCreateRequest extends KanbanRendererCreateSubmission {
@@ -108,6 +108,7 @@ export interface KanbanRendererContribution<
 
   /** Per-board-column overrides (color, creation, custom actions). */
   getBoardColumnConfig?: (groupKey: string) => BoardColumnConfig<TIcon>;
+  layout?: import("@pstdio/sdk/extensions").BoardLayout;
   hideToolbar?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -177,11 +178,6 @@ export interface KanbanRendererRefreshEvent extends QueryChangeEnvelope {
 
 export type KanbanRendererRefreshListener = (event: KanbanRendererRefreshEvent) => void;
 
-// The React layer supplies the rendering for a kanban-renderer Panel. Set once on
-// workbench mount via setKanbanRendererImplementation so registerKanbanRenderer can
-// auto-register a Panel renderer with the same id.
-export type KanbanRendererImplementation = (input: WorkbenchPanelRenderInput & { kanbanRendererId: string }) => unknown;
-
 export interface CreateKanbanRendererRegistryInput {
   rendererRegistry: WorkbenchRendererRegistry;
 }
@@ -192,7 +188,6 @@ export interface KanbanRendererRegistry {
     contribution: KanbanRendererContribution<TRow>,
     metadata?: ContributionMetadata,
   ): Disposable;
-  setKanbanRendererImplementation(impl: KanbanRendererImplementation): void;
   getKanbanRenderer(id: string): RegisteredKanbanRendererContribution | undefined;
   listKanbanRenderers(): RegisteredKanbanRendererContribution[];
   refreshKanbanRenderer(id: string, event?: QueryChangeEnvelope): void;
@@ -208,7 +203,6 @@ export const createKanbanRendererRegistry = (input: CreateKanbanRendererRegistry
   });
 
   const refreshListeners = new Set<KanbanRendererRefreshListener>();
-  let implementation: KanbanRendererImplementation = () => null;
 
   const requireKanbanRenderer = (id: string) => {
     const renderer = dataStore.getState().renderers[id];
@@ -218,10 +212,6 @@ export const createKanbanRendererRegistry = (input: CreateKanbanRendererRegistry
 
   return {
     dataStore,
-
-    setKanbanRendererImplementation(impl) {
-      implementation = impl;
-    },
 
     registerKanbanRenderer(contribution, metadata) {
       const snapshot = dataStore.getState();
@@ -239,12 +229,9 @@ export const createKanbanRendererRegistry = (input: CreateKanbanRendererRegistry
         "registerKanbanRenderer",
       );
 
-      // Auto-register a Panel renderer with the same id; the React-side
-      // implementation looks up the contribution by id and renders the
-      // WorkbenchKanbanView component.
       const rendererDisposable = rendererRegistry.registerRenderer({
         id: contribution.id,
-        render: (rendererInput) => implementation({ ...rendererInput, kanbanRendererId: contribution.id }),
+        component: contribution.presentation ?? "kanban",
       });
 
       return createDisposable(() => {

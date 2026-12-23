@@ -37,3 +37,16 @@ test("a native view owns its renderer without creating layout state", () => {
   expect(getWorkbenchRenderers(workbench).getTreeRenderer("project.navigation")).toBeUndefined();
   expect(workbench.layout.getWidget("project.navigation")).toBeUndefined();
 });
+
+test("the model describes native bindings without installing UI callbacks", () => {
+  const workbench = createWorkbench();
+  const reg = workbench.views.registerView({
+    id: "files",
+    title: "Files",
+    body: { kind: "tree", getBody: () => [], getChildren: () => [] },
+  });
+  const views = getWorkbenchRenderers(workbench);
+  expect(views.getRenderer("files")).toEqual({ id: "files", component: "tree" });
+  reg.dispose();
+  expect(views.getRenderer("files")).toBeUndefined();
+});

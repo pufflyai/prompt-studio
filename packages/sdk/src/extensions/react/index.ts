@@ -76,6 +76,7 @@ export const useCommandMutation = <TParams, TResult>(input: CommandMutationInput
   });
 };
 
+export { createReactView, type ReactViewProps } from "./react-view";
 export {
   useScopedQueries,
   useScopedQuery,

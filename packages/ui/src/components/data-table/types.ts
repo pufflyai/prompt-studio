@@ -158,7 +158,15 @@ export interface DataTableEditModeConfig {
   createDraft?: (target: DataTableEditTarget) => DataTableEditDraft;
 }
 
+export interface DataTableParts {
+  toolbar: ReactNode;
+  content: ReactNode;
+  pagination: ReactNode;
+}
+
 export interface DataTableProps {
+  /** Compose the live table controls, grid and pagination in any order. */
+  children?: (parts: DataTableParts) => ReactNode;
   onSelectedRowsChange?: (rows: Record<string, unknown>[]) => void;
   /** Provider-filtered page. Omit for the full-result client-side view. */
   page?: CollectionPageControl;

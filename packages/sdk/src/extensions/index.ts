@@ -95,6 +95,7 @@ export { defineCommand, defineHook, defineMiddleware, streamOf } from "./define-
 export {
   defineActivityItem,
   defineArtifactMount,
+  defineBoardView,
   defineCommandPaletteResource,
   defineConnection,
   defineFileIconTheme,
@@ -105,6 +106,7 @@ export {
   defineNavigationTree,
   definePage,
   definePlacement,
+  defineReactView,
   defineResourceHierarchyProvider,
   defineResourceKind,
   defineSchedule,

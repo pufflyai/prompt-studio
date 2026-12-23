@@ -26,7 +26,14 @@ export type WebviewViewBody = { readonly kind: "webview" } & WebviewContribution
 export type TreeViewBody = NativeViewBody<"tree", TreeRendererContribution>;
 export type FileViewBody = NativeViewBody<"file", FileRendererContribution>;
 export type ControlsViewBody = NativeViewBody<"controls", ControlsRendererContribution>;
-export type KanbanViewBody = NativeViewBody<"kanban", KanbanRendererContribution>;
+/** The native board can arrange these React parts without running extension code in the host. */
+export interface BoardLayout {
+  toolbar: "top" | "bottom";
+  /** Each part occurs once. The existing display settings still determine which properties are visible. */
+  card: ("heading" | "title" | "properties")[];
+}
+
+export type KanbanViewBody = NativeViewBody<"kanban", KanbanRendererContribution> & { layout?: BoardLayout };
 export type ResourceListViewBody = NativeViewBody<"resourceList", ResourceListRendererContribution>;
 export type DataTableViewBody = NativeViewBody<"dataTable", DataTableRendererContribution>;
 export type ChatViewBody = NativeViewBody<"chat", ChatRendererContribution>;

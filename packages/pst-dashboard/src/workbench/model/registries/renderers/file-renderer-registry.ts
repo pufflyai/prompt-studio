@@ -112,11 +112,6 @@ export interface FileRendererRefreshEvent extends FileRendererRefreshEnvelope {
 
 export type FileRendererRefreshListener = (event: FileRendererRefreshEvent) => void;
 
-// The React layer supplies the rendering for a file-renderer widget. Set once on
-// workbench mount via setFileRendererImplementation so registerFileRenderer can
-// auto-register a widget renderer with the same id.
-export type FileRendererImplementation = (input: WorkbenchPanelRenderInput & { fileRendererId: string }) => unknown;
-
 export interface CreateFileRendererRegistryInput {
   rendererRegistry: WorkbenchRendererRegistry;
 }
@@ -124,7 +119,6 @@ export interface CreateFileRendererRegistryInput {
 export interface FileRendererRegistry {
   fileRendererStore: WorkbenchStore<FileRendererStoreState>;
   registerFileRenderer(contribution: FileRendererContribution, metadata?: ContributionMetadata): Disposable;
-  setFileRendererImplementation(impl: FileRendererImplementation): void;
   getFileRenderer(id: string): RegisteredFileRendererContribution | undefined;
   listFileRenderers(): RegisteredFileRendererContribution[];
   refreshFileRenderer(id: string, event?: FileRendererRefreshEnvelope): void;
@@ -140,7 +134,6 @@ export const createFileRendererRegistry = (input: CreateFileRendererRegistryInpu
   });
 
   const refreshListeners = new Set<FileRendererRefreshListener>();
-  let implementation: FileRendererImplementation = () => null;
 
   const requireFileRenderer = (id: string) => {
     const renderer = fileRendererStore.getState().renderers[id];
@@ -150,10 +143,6 @@ export const createFileRendererRegistry = (input: CreateFileRendererRegistryInpu
 
   return {
     fileRendererStore,
-
-    setFileRendererImplementation(impl) {
-      implementation = impl;
-    },
 
     registerFileRenderer(contribution, metadata) {
       const snapshot = fileRendererStore.getState();
@@ -170,12 +159,9 @@ export const createFileRendererRegistry = (input: CreateFileRendererRegistryInpu
         "registerFileRenderer",
       );
 
-      // Auto-register a widget renderer with the same id; the React-side
-      // implementation looks up the contribution by id and renders the
-      // WorkbenchFileRendererView component.
       const rendererDisposable = rendererRegistry.registerRenderer({
         id: contribution.id,
-        render: (rendererInput) => implementation({ ...rendererInput, fileRendererId: contribution.id }),
+        component: "file",
       });
 
       return createDisposable(() => {

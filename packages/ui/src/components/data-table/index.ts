@@ -23,6 +23,7 @@ export type {
   DataTableEditModeColumn,
   DataTableEditModeConfig,
   DataTableEditTarget,
+  DataTableParts,
   DataTableProps,
   DataTableRowAction,
   DataTableSavedView,

@@ -45,14 +45,12 @@ test("native input routing follows its retained host owner across placements and
     });
     const render = (instanceId: string) =>
       (
-        getWorkbenchRenderers(workbench)
-          .getRenderer(viewId)!
-          .render({
-            workbench,
-            instance: { instanceId, panelId: viewId, closable: true, resource: { type: "session", id: "s" } },
-            panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
-            refresh: () => {},
-          }) as ReactElement<{ session: ChatSession }>
+        getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+          workbench,
+          instance: { instanceId, panelId: viewId, closable: true, resource: { type: "session", id: "s" } },
+          panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
+          refresh: () => {},
+        }) as ReactElement<{ session: ChatSession }>
       ).props.session;
     const session = render("main");
     const release = session.retain();

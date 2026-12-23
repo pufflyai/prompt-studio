@@ -4,7 +4,8 @@ import { findField, formatFieldText } from "../collection-view/collection-view-f
 import { filterRowsByView } from "../collection-view/collection-view-filter";
 import { searchRows } from "../collection-view/collection-view-search";
 import { sortRowsByView } from "../collection-view/collection-view-sort";
-import type { BoardColumnConfig } from "./kanban-renderer";
+import type { BoardCardParts } from "./board-layout";
+import type { BoardColumnConfig, KanbanRendererProps } from "./kanban-renderer";
 import { type KanbanActionErrorHandler, runKanbanAction } from "./kanban-renderer-action";
 import type { KanbanRendererBoardColumn, KanbanRendererBoardGroup } from "./kanban-renderer-board";
 import { groupRows, type KanbanRendererColumnGroup } from "./kanban-renderer-grouping";
@@ -73,6 +74,7 @@ export const narrowKanbanRows = <TRow extends KanbanRendererRow>(input: NarrowKa
 };
 
 interface BuildKanbanBoardColumnsInput<TRow extends KanbanRendererRow> {
+  renderCard?: KanbanRendererProps<TRow>["renderCard"];
   presorted?: boolean;
   grouped: KanbanRendererColumnGroup[];
   settings: KanbanRendererSettings;
@@ -92,7 +94,8 @@ interface BuildKanbanBoardColumnsInput<TRow extends KanbanRendererRow> {
 /** Sorts order cards inside each column; columns keep the grouping field's order. */
 export const buildKanbanBoardColumns = <TRow extends KanbanRendererRow>(input: BuildKanbanBoardColumnsInput<TRow>) => {
   const { grouped, settings, sorts, fields, attributes, search, columnTotals } = input;
-  const { getBoardColumnConfig, getRowContextMenuActions, onAttributeChange, onActionError, onRowClick } = input;
+  const { renderCard, getBoardColumnConfig, getRowContextMenuActions, onAttributeChange, onActionError, onRowClick } =
+    input;
   const displayProperties = settings.displayProperties.filter((property) => property !== "id");
   const showsId = settings.displayProperties.includes("id");
   const columnField = findAttribute(attributes, settings.columnGrouping);
@@ -106,6 +109,9 @@ export const buildKanbanBoardColumns = <TRow extends KanbanRendererRow>(input: B
         return {
           eyebrow: showsId ? rowEyebrow(row) : undefined,
           title: row.title,
+          renderContent: renderCard
+            ? (body: import("react").ReactNode, parts: BoardCardParts) => renderCard(row as TRow, body, parts)
+            : undefined,
           highlight: search,
           badges: collectDisplayBadges(row, attributes, displayProperties),
           customSlots: collectDisplayCustomSlots(row, attributes, displayProperties),

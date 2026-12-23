@@ -3,7 +3,7 @@ export { isKanbanRowResource, mergeKanbanViewRowActions } from "./use-kanban-row
 import { Box, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import {
-  KanbanRenderer,
+  Board,
   type KanbanRendererProps,
   KanbanRendererSkeleton,
   useKanbanRendererStore,
@@ -40,6 +40,7 @@ import { useRendererPages } from "../use-renderer-pages";
 import { useRendererRead } from "../use-renderer-read";
 import { useRendererViews } from "../use-renderer-views";
 import { ViewToolbarActions } from "../view-toolbar-actions";
+import { boardComposition } from "./board-composition";
 import { bindKanbanColumnAction, bindKanbanRowWrites, isPlannerTicketsBoard } from "./kanban-move";
 import type { ReactRegisteredKanbanRendererContribution } from "./kanban-presentation";
 import { loadKanbanRows, resolveKanbanQueryPresentation } from "./kanban-query-result";
@@ -142,7 +143,7 @@ const useAcceptedRows = (accepted: KanbanReadResult | undefined, visible: boolea
 
 export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, placement, Renderer = KanbanRenderer } = props;
+  const { workbench, placement, Renderer = Board } = props;
   useEffect(() => () => setWorkbenchSelection(workbench, placement.instanceId), [workbench, placement.instanceId]);
   const createDraftAuthority = useOperationAuthority(workbench);
   const pageParams = usePageParams(workbench, placement);
@@ -175,10 +176,8 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     { filter, sorts },
     contribution,
   );
-  const pageAttributes = useKanbanPageAttributes(
-    rendererQueryKey([contribution.id, contribution.queryScope, resource]),
-    declaredAttributes,
-  );
+  const schemaKey = rendererQueryKey([contribution.id, contribution.queryScope, resource]);
+  const pageAttributes = useKanbanPageAttributes(schemaKey, declaredAttributes);
   const pages = useRendererPages<KanbanRendererRow>({
     identity: rendererQueryKey([
       contribution.id,
@@ -318,7 +317,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
         emptyTitle={contribution.emptyTitle}
         emptyDescription={contribution.emptyDescription}
         getBoardColumnConfig={presentation.getBoardColumnConfig}
-        hideToolbar={contribution.hideToolbar}
+        {...boardComposition(contribution)}
         onRowClick={contribution.onRowActivate || rows.some(hasKanbanRowTarget) ? handleOpenRow : undefined}
         onActionError={(error, action) => reportUserActionError(workbench, action, error)}
         {...bindKanbanRowWrites(contribution, mutations.submit)}

@@ -227,7 +227,6 @@ export type {
   ControlsApplyInput,
   ControlsQueryResult,
   ControlsRendererContribution,
-  ControlsRendererImplementation,
   ControlsRendererLayout,
   ControlsRendererRefreshEvent,
   ControlsRendererRegistry,

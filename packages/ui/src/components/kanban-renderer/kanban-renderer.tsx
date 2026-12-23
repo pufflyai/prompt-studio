@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { KanbanRendererMove, ViewFilterGroup, ViewFilterRule, ViewSort } from "@pstdio/sdk/extensions";
 import { type ReactNode, useState } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
@@ -6,8 +5,8 @@ import type { CollectionPageControl } from "../collection-view/collection-page";
 import { withTitleField } from "../collection-view/collection-view-fields";
 import { countFilterRules } from "../collection-view/collection-view-filter";
 import { emptyGroupKey } from "../collection-view/collection-view-grouping";
-
 import { useCollectionViews } from "../collection-view/use-collection-views";
+import { type BoardCardParts, BoardFrame, type BoardParts } from "./board-layout";
 import type { KanbanActionErrorHandler } from "./kanban-renderer-action";
 import type { KanbanRendererBoardColumn, KanbanRendererBoardColumnAction } from "./kanban-renderer-board";
 import { buildKanbanBoardColumns, narrowKanbanRows } from "./kanban-renderer-board-columns";
@@ -49,6 +48,10 @@ export interface BoardColumnConfig {
 
 /** Switchable list/board renderer for rows with typed attributes, filtering, grouping, and ordering. */
 export interface KanbanRendererProps<TRow extends KanbanRendererRow = KanbanRendererRow> {
+  /** Place the live parts in a custom layout. Keep the dialog mounted to support creation. */
+  children?: (parts: BoardParts) => ReactNode;
+  /** Compose a card body inside the existing drag, selection, menu and keyboard boundary. */
+  renderCard?: (row: TRow, content: ReactNode, parts: BoardCardParts) => ReactNode;
   extensionLaneAvailable?: boolean;
   renderLane?: (columns: KanbanRendererBoardColumn[], eligibleKeys: string[]) => ReactNode;
   /** Temporary rules for boards whose provider returns all rows. */
@@ -141,7 +144,7 @@ const groupRendererRows = (
   );
 };
 
-export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRendererProps<TRow>) => {
+export const useBoardParts = <TRow extends KanbanRendererRow>(props: KanbanRendererProps<TRow>) => {
   const {
     rows,
     storageKey,
@@ -236,6 +239,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           search: resultSearch,
           columnTotals: resultSearch.trim() ? columnTotals : undefined,
           getBoardColumnConfig,
+          renderCard: props.renderCard,
           getRowContextMenuActions,
           onAttributeChange,
           onActionError,
@@ -253,86 +257,94 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
     onReorder,
   });
 
-  return (
-    <Stack data-testid="kanban-renderer" height="100%" minH="0" gap="0" background="bg" overflow="hidden">
-      {hideToolbar ? null : (
-        <KanbanRendererToolbar
-          schemaUnavailable={contentPlaceholder != null}
-          extensionLaneAvailable={props.extensionLaneAvailable}
-          itemLabel={props.itemLabel}
-          rows={rows}
-          page={props.page}
-          storageKey={storageKey}
-          attributes={attributes}
-          defaultSettings={defaultSettings}
-          defaultFilter={defaultFilter}
-          defaultSorts={defaultSorts}
-          search={search}
-          onSearchChange={setSearch}
-          searchResultLabel={
-            resultSearch.trim()
-              ? `${props.page?.result?.filteredTotal ?? visibleRows.length} of ${pageTotal(props.page?.result?.total, filteredRows)}`
-              : undefined
-          }
-          viewsSource={viewsSource}
-          defaultViews={defaultViews}
-          defaultActiveViewId={defaultActiveViewId}
-          leading={toolbarLeading}
-          actions={toolbarActions}
-        />
-      )}
-
-      <KanbanRendererContent
-        manualOrder={sorts.length === 0 && Boolean(onMove || onReorder)}
-        renderLane={bindLaneColumns(props.renderLane, settings.columnGrouping, attributes)}
-        contentPlaceholder={contentPlaceholder}
-        sourceCount={pageTotal(props.page?.result?.total, rows)}
-        filteredCount={pageTotal(props.page?.result?.total, filteredRows)}
-        visibleCount={visibleRows.length}
-        search={resultSearch}
-        ruleCount={countFilterRules(filter)}
-        onClearSearch={() => setSearch("")}
-        onEditFilter={hideToolbar ? undefined : () => setOpenMenu("filter")}
-        viewMode={settings.viewMode}
-        boardColumns={boardColumns}
-        swimlanes={buildSwimlanes(settings, attributes, visibleRows, boardColumns)}
-        swimlaneKey={JSON.stringify([
-          activeViewId,
-          settings.swimlanes !== "extension" && settings.swimlanes?.field,
-          settings.columnGrouping,
-          settings.rowGrouping,
-        ])}
-        pendingCreations={props.pendingCreations}
-        listItems={listItems}
-        listExpandedGroups={expandedGroups}
-        selectedRowId={selectedRowId}
-        emptyState={emptyState}
-        emptyTitle={emptyTitle}
-        emptyDescription={emptyDescription}
-        onBoardMoveItem={handleBoardMoveItem}
-        onBoardMoveToGroup={handleBoardMoveToGroup}
-        onCreateRow={createRow && onCreateRow ? setCreateColumnId : undefined}
-        onColumnAction={onColumnAction}
-        onListExpandedGroupChange={setExpandedGroup}
-        listKey={`${settings.columnGrouping}:${settings.rowGrouping}`}
-        onLoadMore={props.page?.result?.cursor ? props.page.onLoadMore : undefined}
-        loadingMore={props.page?.loading}
-        pageCursor={props.page?.result?.cursor}
-      />
-      {createRow && onCreateRow && createColumnId ? (
-        <KanbanRendererCreateDialog
-          open
-          columnId={createColumnId}
-          columnAttributeId={settings.columnGrouping === NO_GROUPING ? undefined : settings.columnGrouping}
-          attributes={attributes}
-          config={createRow}
-          key={props.createDraftAuthority}
-          draftKey={JSON.stringify([storageKey, props.createDraftAuthority, activeViewId, filter])}
-          filter={filter}
-          onClose={() => setCreateColumnId(null)}
-          onSubmit={onCreateRow}
-        />
-      ) : null}
-    </Stack>
+  const toolbar = hideToolbar ? null : (
+    <KanbanRendererToolbar
+      schemaUnavailable={contentPlaceholder != null}
+      extensionLaneAvailable={props.extensionLaneAvailable}
+      itemLabel={props.itemLabel}
+      rows={rows}
+      page={props.page}
+      storageKey={storageKey}
+      attributes={attributes}
+      defaultSettings={defaultSettings}
+      defaultFilter={defaultFilter}
+      defaultSorts={defaultSorts}
+      search={search}
+      onSearchChange={setSearch}
+      searchResultLabel={
+        resultSearch.trim()
+          ? `${props.page?.result?.filteredTotal ?? visibleRows.length} of ${pageTotal(props.page?.result?.total, filteredRows)}`
+          : undefined
+      }
+      viewsSource={viewsSource}
+      defaultViews={defaultViews}
+      defaultActiveViewId={defaultActiveViewId}
+      leading={toolbarLeading}
+      actions={toolbarActions}
+    />
   );
+  const content = (
+    <KanbanRendererContent
+      manualOrder={sorts.length === 0 && Boolean(onMove || onReorder)}
+      renderLane={bindLaneColumns(props.renderLane, settings.columnGrouping, attributes)}
+      contentPlaceholder={contentPlaceholder}
+      sourceCount={pageTotal(props.page?.result?.total, rows)}
+      filteredCount={pageTotal(props.page?.result?.total, filteredRows)}
+      visibleCount={visibleRows.length}
+      search={resultSearch}
+      ruleCount={countFilterRules(filter)}
+      onClearSearch={() => setSearch("")}
+      onEditFilter={hideToolbar ? undefined : () => setOpenMenu("filter")}
+      viewMode={settings.viewMode}
+      boardColumns={boardColumns}
+      swimlanes={buildSwimlanes(settings, attributes, visibleRows, boardColumns)}
+      swimlaneKey={JSON.stringify([
+        activeViewId,
+        settings.swimlanes !== "extension" && settings.swimlanes?.field,
+        settings.columnGrouping,
+        settings.rowGrouping,
+      ])}
+      pendingCreations={props.pendingCreations}
+      listItems={listItems}
+      listExpandedGroups={expandedGroups}
+      selectedRowId={selectedRowId}
+      emptyState={emptyState}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
+      onBoardMoveItem={handleBoardMoveItem}
+      onBoardMoveToGroup={handleBoardMoveToGroup}
+      onCreateRow={createRow && onCreateRow ? setCreateColumnId : undefined}
+      onColumnAction={onColumnAction}
+      onListExpandedGroupChange={setExpandedGroup}
+      listKey={`${settings.columnGrouping}:${settings.rowGrouping}`}
+      onLoadMore={props.page?.result?.cursor ? props.page.onLoadMore : undefined}
+      loadingMore={props.page?.loading}
+      pageCursor={props.page?.result?.cursor}
+    />
+  );
+  const dialog =
+    createRow && onCreateRow && createColumnId ? (
+      <KanbanRendererCreateDialog
+        open
+        columnId={createColumnId}
+        columnAttributeId={settings.columnGrouping === NO_GROUPING ? undefined : settings.columnGrouping}
+        attributes={attributes}
+        config={createRow}
+        key={props.createDraftAuthority}
+        draftKey={JSON.stringify([storageKey, props.createDraftAuthority, activeViewId, filter])}
+        filter={filter}
+        onClose={() => setCreateColumnId(null)}
+        onSubmit={onCreateRow}
+      />
+    ) : null;
+  return { toolbar, content, dialog } satisfies BoardParts;
 };
+
+export const Board = <TRow extends KanbanRendererRow>(props: KanbanRendererProps<TRow>) => {
+  const parts = useBoardParts(props);
+  if (props.children) return <>{props.children(parts)}</>;
+  return <BoardFrame parts={parts} />;
+};
+
+/** Compatibility export for existing views. */
+export const KanbanRenderer = Board;

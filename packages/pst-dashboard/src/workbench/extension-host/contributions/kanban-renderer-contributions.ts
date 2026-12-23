@@ -314,6 +314,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
           emptyTitle: localize(record.emptyTitle, ""),
           emptyDescription: localize(record.emptyDescription, ""),
           hideToolbar: record.hideToolbar,
+          layout: record.layout,
           createCommandId: record.createRow?.commandId,
           createRow: toCreateRowConfig(record, localize),
           ...body,

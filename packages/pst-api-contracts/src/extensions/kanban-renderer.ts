@@ -177,6 +177,15 @@ export const extensionKanbanRendererRecordSchema = extensionRendererRecordBaseSc
   defaultViews: z.array(kanbanRendererSavedViewSchema).optional(),
   defaultActiveViewId: z.string().optional(),
   hideToolbar: z.boolean().optional(),
+  layout: z
+    .object({
+      toolbar: z.enum(["top", "bottom"]),
+      card: z
+        .array(z.enum(["heading", "title", "properties"]))
+        .length(3)
+        .refine((parts) => new Set(parts).size === 3),
+    })
+    .optional(),
 });
 
 export const extensionCommandPaletteResourceRecordSchema = z.object({

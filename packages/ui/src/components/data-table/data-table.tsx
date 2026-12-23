@@ -168,6 +168,92 @@ const DatasetDataTable = (props: DataTableProps) => {
   const moveColumn = (activeColumnId: string, overColumnId: string) =>
     setSettings({ columnOrder: reorderDataTableColumns(view.orderedColumnKeys, activeColumnId, overColumnId) });
 
+  const toolbar = props.showToolbar !== false && (
+    <DataTableHeader
+      itemLabel={props.itemLabel}
+      view={view}
+      viewsSource={props.viewsSource}
+      actions={props.toolbarActions}
+      displayControl={
+        <DataTableDisplayMenu
+          columns={view.attributes}
+          sortControl={<DisplaySortControl fields={view.attributes} sorts={sorts} onSortsChange={changeSort} />}
+          settings={settings}
+          statsAvailable={Boolean(columnStats)}
+          onSettingsChange={setSettings}
+          onColumnVisibilityChange={(columnId, visible) =>
+            setSettings({ hiddenColumns: toggleHiddenDataTableColumn(settings.hiddenColumns, columnId, visible) })
+          }
+          onColumnReorder={moveColumn}
+        />
+      }
+    />
+  );
+  const content =
+    props.contentPlaceholder != null || nothingShown ? (
+      <Box flex="1" minH="0" overflow="auto">
+        {props.contentPlaceholder ?? (
+          <CollectionViewEmptyState search={view.deferredSearch} onClearSearch={() => view.setSearch("")} />
+        )}
+      </Box>
+    ) : (
+      <DataTableGrid
+        page={props.page}
+        // Built from React state, so the toolbar updates on every selection change. Reading the selection
+        // from the stable table object inside the grid would let the React Compiler cache an empty list.
+        selectedRecords={[
+          ...retainSelectedRows(
+            selection.rows,
+            rowSelection,
+            new Map(shownRows.map((row) => [row.id, row.sourceRow])),
+          ).values(),
+        ]}
+        table={table}
+        columns={dataTableLayoutColumns(columns)}
+        columnIds={view.visibleColumnKeys}
+        onMoveColumn={moveColumn}
+        columnWidths={columnWidths}
+        entries={page.entries}
+        collapsed={collapsed}
+        onToggleGroup={(key) => {
+          const next = toggleGroup(collapsed, key);
+          if (props.page) props.page.onCollapsedGroupsChange([...next]);
+          else setCollapse({ key: collapseKey, groups: [...next] });
+        }}
+        settings={settings}
+        data={data}
+        fieldMenu={fieldMenu}
+        selectionActions={enableSelection ? selectionActions : undefined}
+        noBorder={noBorder}
+        fullWidth={fullWidth}
+        onRowClick={onRowClick}
+        isRowInteractive={isRowInteractive}
+        activeRowId={activeRowId}
+        columnDescriptions={columnDescriptions}
+        columnStats={columnStats}
+        columnRenderers={columnRenderers}
+        enableRowActivation={enableRowActivation}
+        getCellContextMenuActions={getCellContextMenuActions}
+      />
+    );
+  const pagination =
+    page.pageCount > 1 ? (
+      <PaginationFooter
+        pageCount={page.pageCount}
+        navigationIndex={props.page ? Math.floor(props.page.request.offset / props.page.request.limit) : undefined}
+        loading={props.page?.loading}
+        pageIndex={page.page}
+        pageSize={pageSize}
+        pageSizeOptions={pageSizeOptions}
+        onPageChange={setPageIndex}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPageIndex(0);
+        }}
+      />
+    ) : null;
+  if (props.children) return <>{props.children({ toolbar, content, pagination })}</>;
+
   return (
     <Flex
       aria-busy={props.page?.loading}
@@ -179,88 +265,9 @@ const DatasetDataTable = (props: DataTableProps) => {
       width="100%"
       overflow="hidden"
     >
-      {props.showToolbar !== false && (
-        <DataTableHeader
-          itemLabel={props.itemLabel}
-          view={view}
-          viewsSource={props.viewsSource}
-          actions={props.toolbarActions}
-          displayControl={
-            <DataTableDisplayMenu
-              columns={view.attributes}
-              sortControl={<DisplaySortControl fields={view.attributes} sorts={sorts} onSortsChange={changeSort} />}
-              settings={settings}
-              statsAvailable={Boolean(columnStats)}
-              onSettingsChange={setSettings}
-              onColumnVisibilityChange={(columnId, visible) =>
-                setSettings({ hiddenColumns: toggleHiddenDataTableColumn(settings.hiddenColumns, columnId, visible) })
-              }
-              onColumnReorder={moveColumn}
-            />
-          }
-        />
-      )}
-      {props.contentPlaceholder != null || nothingShown ? (
-        <Box flex="1" minH="0" overflow="auto">
-          {props.contentPlaceholder ?? (
-            <CollectionViewEmptyState search={view.deferredSearch} onClearSearch={() => view.setSearch("")} />
-          )}
-        </Box>
-      ) : (
-        <DataTableGrid
-          page={props.page}
-          // Built from React state, so the toolbar updates on every selection change. Reading the selection
-          // from the stable table object inside the grid would let the React Compiler cache an empty list.
-          selectedRecords={[
-            ...retainSelectedRows(
-              selection.rows,
-              rowSelection,
-              new Map(shownRows.map((row) => [row.id, row.sourceRow])),
-            ).values(),
-          ]}
-          table={table}
-          columns={dataTableLayoutColumns(columns)}
-          columnIds={view.visibleColumnKeys}
-          onMoveColumn={moveColumn}
-          columnWidths={columnWidths}
-          entries={page.entries}
-          collapsed={collapsed}
-          onToggleGroup={(key) => {
-            const next = toggleGroup(collapsed, key);
-            if (props.page) props.page.onCollapsedGroupsChange([...next]);
-            else setCollapse({ key: collapseKey, groups: [...next] });
-          }}
-          settings={settings}
-          data={data}
-          fieldMenu={fieldMenu}
-          selectionActions={enableSelection ? selectionActions : undefined}
-          noBorder={noBorder}
-          fullWidth={fullWidth}
-          onRowClick={onRowClick}
-          isRowInteractive={isRowInteractive}
-          activeRowId={activeRowId}
-          columnDescriptions={columnDescriptions}
-          columnStats={columnStats}
-          columnRenderers={columnRenderers}
-          enableRowActivation={enableRowActivation}
-          getCellContextMenuActions={getCellContextMenuActions}
-        />
-      )}
-      {page.pageCount > 1 ? (
-        <PaginationFooter
-          pageCount={page.pageCount}
-          navigationIndex={props.page ? Math.floor(props.page.request.offset / props.page.request.limit) : undefined}
-          loading={props.page?.loading}
-          pageIndex={page.page}
-          pageSize={pageSize}
-          pageSizeOptions={pageSizeOptions}
-          onPageChange={setPageIndex}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setPageIndex(0);
-          }}
-        />
-      ) : null}
+      {toolbar}
+      {content}
+      {pagination}
     </Flex>
   );
 };

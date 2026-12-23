@@ -19,14 +19,12 @@ const view = {
 };
 const metadata = { ...emptyWorkbenchExtensionMetadata, views: [view] };
 const render = (core: WorkbenchCore, resource = "thread") =>
-  getWorkbenchRenderers(core)
-    .getRenderer(view.id)!
-    .render({
-      workbench: core,
-      instance: { instanceId: resource, panelId: view.id, closable: true, resource: { type: "session", id: resource } },
-      panel: { id: view.id, title: "Chat", region: "main", rendererId: view.id },
-      refresh() {},
-    }) as ReactElement<{ session: ChatSession; Host: { boundCore: WorkbenchCore } }>;
+  getWorkbenchRenderers(core).getRenderer(view.id)!.render!({
+    workbench: core,
+    instance: { instanceId: resource, panelId: view.id, closable: true, resource: { type: "session", id: resource } },
+    panel: { id: view.id, title: "Chat", region: "main", rendererId: view.id },
+    refresh() {},
+  }) as ReactElement<{ session: ChatSession; Host: { boundCore: WorkbenchCore } }>;
 
 test("clean chat returns reuse accepted empty data and reconcile one hidden invalidation", async () => {
   let reads = 0;

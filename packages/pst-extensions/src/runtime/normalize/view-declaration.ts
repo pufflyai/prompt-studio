@@ -1,6 +1,7 @@
 import {
   chatRendererSnapshotSchema,
   controlValuesSchema,
+  extensionKanbanRendererRecordSchema,
   extensionTreeRendererRecordSchema,
   localizableStringSchema,
   packageAssetDescriptorSchema,
@@ -100,6 +101,7 @@ const body = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("kanban"),
+      layout: extensionKanbanRendererRecordSchema.shape.layout,
       ...native,
       supportsFieldsOnly: z.boolean().optional(),
       query: callbackSchema,

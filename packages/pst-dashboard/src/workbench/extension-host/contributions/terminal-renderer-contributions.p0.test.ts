@@ -31,9 +31,9 @@ const metadata: WorkbenchExtensionMetadata = {
 };
 
 const nativeView = (w: WorkbenchCore) => {
-  const element = getWorkbenchRenderers(w)
-    .getRenderer(viewId)!
-    .render({ workbench: w } as WorkbenchPanelRenderInput) as { props: { nativeView: { ownerId: string } } };
+  const element = getWorkbenchRenderers(w).getRenderer(viewId)!.render!({
+    workbench: w,
+  } as WorkbenchPanelRenderInput) as { props: { nativeView: { ownerId: string } } };
   return element.props.nativeView;
 };
 
@@ -249,7 +249,7 @@ test("failed shared registration invalidates newly created owners and retains ex
   let captured: (() => unknown) | undefined;
   const unsubscribe = workbench.views.store.subscribe(() => {
     const renderer = getWorkbenchRenderers(workbench).getRenderer(added.id);
-    if (renderer) captured = () => renderer.render({ workbench } as WorkbenchPanelRenderInput);
+    if (renderer) captured = () => renderer.render!({ workbench } as WorkbenchPanelRenderInput);
   });
   try {
     expect(() =>
@@ -275,9 +275,7 @@ test("a replaced terminal owner keys a fresh panel session", async () => {
   const input = { workbench, projectId: "project", metadata, terminalRendererOwners: owners, executeCommand() {} };
   let registration = registerWorkbenchExtensionContributions(input);
   const element = () =>
-    getWorkbenchRenderers(workbench)
-      .getRenderer(viewId)!
-      .render({ workbench } as WorkbenchPanelRenderInput) as {
+    getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({ workbench } as WorkbenchPanelRenderInput) as {
       key: string;
       props: { nativeView: { ownerId: string } };
     };
@@ -404,7 +402,7 @@ test("unopened project terminal owners release observation and keep only bounded
     const registration = registerWorkbenchExtensionContributions({ ...input, projectId: `project-${index}` });
     if (index === 0) {
       const renderer = getWorkbenchRenderers(workbench).getRenderer(viewId)!;
-      firstRender = () => renderer.render({ workbench } as WorkbenchPanelRenderInput);
+      firstRender = () => renderer.render!({ workbench } as WorkbenchPanelRenderInput);
     }
     registration.dispose();
   }
@@ -446,7 +444,7 @@ test("failed pending admissions in departed projects release watchers and restor
       });
       if (!index) {
         const renderer = getWorkbenchRenderers(workbench).getRenderer(viewId)!;
-        firstRender = () => renderer.render({ workbench } as WorkbenchPanelRenderInput);
+        firstRender = () => renderer.render!({ workbench } as WorkbenchPanelRenderInput);
       }
       outcomes.push(
         workbench.terminal
