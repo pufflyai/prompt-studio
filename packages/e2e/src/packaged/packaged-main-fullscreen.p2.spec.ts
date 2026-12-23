@@ -91,6 +91,9 @@ test("packaged Main fullscreen exits with Escape and resets on reload", async ()
     await homePage(page).click();
     await page.keyboard.press("Escape");
     await expect(enter).toBeFocused();
+    // Fullscreen keyboard checks below expect a closed Side Panel, so Escape leaves fullscreen.
+    await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
+    await expect(attachedSide).toBeHidden();
     await enter.click();
     await page.reload();
     await expect(enter).toBeVisible();

@@ -239,9 +239,37 @@ test("a reorderable row dropped outside every tree reaches the host's outside-dr
     const source = renderer!.root.find(
       (element) => typeof element.props.onDragEnd === "function" && element.props.draggable === true,
     );
-    source.props.onDragEnd({ dataTransfer: { dropEffect: "move" }, clientX: 1, clientY: 2 });
-    source.props.onDragEnd({ dataTransfer: { dropEffect: "none" }, clientX: 300, clientY: 40 });
-    expect(drops).toEqual(["session@300,40"]);
+    let hit = "DIV";
+    const page = Object.assign(new EventTarget(), { elementFromPoint: () => ({ tagName: hit }) });
+    const target = { ownerDocument: page, offsetHeight: 28 };
+    const dataTransfer = { setData() {}, getData: () => "", dropEffect: "none", effectAllowed: "" };
+    const drag = () => source.props.onDragStart({ currentTarget: target, dataTransfer });
+    const end = (x: number, y: number) =>
+      source.props.onDragEnd({ currentTarget: target, dataTransfer, clientX: x, clientY: y });
+    const release = (x: number, y: number, claimed = false) => {
+      const over = new Event("dragover", { cancelable: true });
+      if (claimed) over.preventDefault();
+      page.dispatchEvent(over);
+      if (over.defaultPrevented && !claimed)
+        page.dispatchEvent(Object.assign(new Event("drop", { cancelable: true }), { clientX: x, clientY: y }));
+    };
+    // A release on the page outside every tree is a drop the host receives.
+    drag();
+    release(300, 40);
+    end(300, 40);
+    // A drop zone that claims the drag keeps it, and Escape outside a frame cancels without a drop.
+    drag();
+    release(5, 5, true);
+    end(5, 5);
+    drag();
+    end(6, 6);
+    // Frames swallow drag events, so a release over one is only seen when the drag ends.
+    hit = "IFRAME";
+    drag();
+    end(7, 8);
+    // Once the drag ends, the page no longer accepts it.
+    release(9, 9);
+    expect(drops).toEqual(["session@300,40", "session@7,8"]);
   } finally {
     await act(async () => renderer?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;

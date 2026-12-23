@@ -61,8 +61,6 @@ interface TreeViewCustomizationOptions {
   allowGroups?: boolean;
   groupScope?: TreeGroupScope;
   openVisibility?: () => void;
-  /** The renderer saves moves itself, so saved local row orders do not apply. */
-  rendererOwnsOrder?: boolean;
 }
 
 const toStringLabel = (label: ReactNode, fallback: string) => (typeof label === "string" ? label : fallback);
@@ -245,7 +243,7 @@ const customizeTree = (
   ]);
   const orderedSectionsBySlot: Record<TreeViewSlot, TreeListSection[]> = { header: [], content: [], footer: [] };
   const orderedAllSections = withGroupControls(
-    applyTreeListOrder(sourceSections, sectionOrder, options?.rendererOwnsOrder ? {} : activeNodeOrder, groups),
+    applyTreeListOrder(sourceSections, sectionOrder, activeNodeOrder, groups),
     orderForCurrentLevel,
   );
   for (const section of orderedAllSections) {

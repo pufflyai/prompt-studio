@@ -62,13 +62,11 @@ const treeCustomizationOptions = (
   isSidenav: boolean,
   groupScope: TreeGroupScope | undefined,
   openVisibility: () => void,
-  rendererOwnsOrder: boolean,
 ) => ({
   pinnedOnlyNodeIds: pinnedOnlyNodeIds(sections),
   allowGroups: isSidenav,
   groupScope,
   openVisibility,
-  rendererOwnsOrder,
 });
 
 const useSidenavContextActions = (
@@ -195,13 +193,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     `${treeViewId}:${projectId ?? "global"}`,
     regions,
     treeVisibilityIcons,
-    treeCustomizationOptions(
-      [...header, ...body, ...footer],
-      isSidenav,
-      groupScope,
-      () => setVisibilityOpen(true),
-      Boolean(moveNode),
-    ),
+    treeCustomizationOptions([...header, ...body, ...footer], isSidenav, groupScope, () => setVisibilityOpen(true)),
   );
   useSidenavContextActions(
     props.placement?.instanceId ?? treeViewId,
@@ -260,7 +252,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
             Boolean(node.target.resource),
         ),
       ));
-  // Rows of a renderer that saves moves drag natively to its move handler; local sorting would only fake an order.
   const treeControls = {
     draggable: tabDrag,
     onToggleSection: toggleSection,

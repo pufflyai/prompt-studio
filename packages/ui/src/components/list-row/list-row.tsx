@@ -118,13 +118,13 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   };
 
   const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
-    onClick?.(event);
-    if (event.defaultPrevented) return;
-
+    // A disabled row ignores clicks, as a disabled button would.
     if (isDisabled) {
       event.preventDefault();
       return;
     }
+    onClick?.(event);
+    if (event.defaultPrevented) return;
     handleActivate();
   };
 

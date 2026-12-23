@@ -17,18 +17,23 @@ const widgetEnabled = () =>
   (getInstallationSettings().pending().sessions_widget_enabled ?? readConfirmedSettings()?.sessions_widget_enabled) ===
   true;
 
-/** While the flag is off the widget stays hidden and G S keeps opening the Sessions page. */
+/**
+ * While the flag is off the widget stays hidden and G S keeps opening the Sessions page. The flag acts only while the
+ * Sessions provider declares the widget, so a provider without it keeps its navigation item and its own G S page.
+ */
 export const registerSessionsWidgetFlag = (ctx: WorkbenchModuleContext) => {
   let pageShortcut: Disposable | undefined;
   const sync = () => {
-    const enabled = widgetEnabled();
+    const declared = Boolean(ctx.statusBar.getItem(widgetId));
+    const enabled = declared && widgetEnabled();
     ctx.statusBar.setItemHidden(widgetId, !enabled);
     ctx.context.set(sessionsWidgetContextKey, enabled);
-    if (enabled) {
+    if (enabled || !declared) {
       pageShortcut?.dispose();
       pageShortcut = undefined;
       return;
     }
+    // The provider binds G S to the widget, so while it is hidden the host restores G S for the page.
     pageShortcut ??= ctx.keybindings.registerKeybinding({
       action: { kind: "page", page: sessionBrowser.pages.sessions },
       keybinding: "S",
@@ -37,10 +42,17 @@ export const registerSessionsWidgetFlag = (ctx: WorkbenchModuleContext) => {
     });
   };
   sync();
-  const unsubscribe = getInstallationSettings().subscribe(sync);
+  const unsubscribeSettings = getInstallationSettings().subscribe(sync);
+  let items = ctx.statusBar.store.getState().items;
+  const unsubscribeItems = ctx.statusBar.store.subscribe((state) => {
+    if (state.items === items) return;
+    items = state.items;
+    sync();
+  });
   return {
     dispose() {
-      unsubscribe();
+      unsubscribeSettings();
+      unsubscribeItems();
       pageShortcut?.dispose();
     },
   };

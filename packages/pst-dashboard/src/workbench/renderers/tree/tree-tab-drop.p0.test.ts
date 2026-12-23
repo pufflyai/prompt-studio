@@ -83,7 +83,7 @@ test("dropping a session row on the Side panel body opens it as a Side tab, as o
   const { w } = createResourceViewerFixture();
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   const hit = {
-    closest: (selector: string) => (selector === "[data-workbench-panel]" ? hit : null),
+    closest: (selector: string) => (selector.includes('[data-workbench-panel="side"]') ? hit : null),
     getAttribute: (name: string) => (name === "data-workbench-panel" ? "side" : null),
   };
   Object.defineProperty(globalThis, "document", { configurable: true, value: { elementFromPoint: () => hit } });

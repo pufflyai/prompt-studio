@@ -28,6 +28,8 @@ describe("createStatusBarRegistry", () => {
     });
     registry.registerItem({ id: "flags", viewId: "flags", popoverViewId: "flags", slot: "trailing" });
     const meter = registry.registerItem({ id: "meter", viewId: "meter", slot: "trailing" });
+    expect(() => registry.openItem("sessions")).toThrow("no popover");
+    const drawn = ["sessions", "flags", "meter"].map((id) => registry.markItemRendered(id));
     registry.openItem("sessions");
     expect(registry.store.getState().openItemId).toBe("sessions");
     registry.setItemOpen("flags", true);
@@ -44,6 +46,9 @@ describe("createStatusBarRegistry", () => {
     registry.openItem("sessions");
     registry.listItems();
     expect(registry.store.getState().openItemId).toBe("sessions");
+    // A popover closes when no status bar draws its item any more.
+    drawn[0].dispose();
+    expect(registry.store.getState().openItemId).toBeUndefined();
   });
 
   test("ignores a drop whose destination owner was removed", () => {

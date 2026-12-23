@@ -7,13 +7,19 @@ import {
   type MouseEvent,
   type DragEvent as ReactDragEvent,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
 } from "react";
 import { ListRow } from "../list-row/list-row";
 import { nativeReorderMotion } from "../primitives/reorder-motion";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
-import { readDraggedTreeNodeId, TreeListDropOutsideContext, writeDraggedTreeNodeId } from "./tree-list-drag";
+import {
+  acceptOutsideDrops,
+  readDraggedTreeNodeId,
+  TreeListDropOutsideContext,
+  writeDraggedTreeNodeId,
+} from "./tree-list-drag";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
 import { hasExpandableChildren, isActiveNode, isInList, isNavigableNode } from "./tree-list-model";
 import { TreeMovePreview } from "./tree-list-move-preview";
@@ -100,6 +106,8 @@ const NodeRow = (props: TreeListNodeRowProps) => {
   const dropOutside = useContext(TreeListDropOutsideContext);
   const rowRef = useRef<HTMLElement>(null);
   const restoreFocus = useRef(false);
+  const stopOutsideDrops = useRef<() => void>(undefined);
+  useEffect(() => () => stopOutsideDrops.current?.(), []);
   useLayoutEffect(() => {
     if (node.inlineInput || !restoreFocus.current) return;
     restoreFocus.current = false;
@@ -150,6 +158,21 @@ const NodeRow = (props: TreeListNodeRowProps) => {
     preview?.start(node.id, event.currentTarget.offsetHeight);
     writeDraggedTreeNodeId(event.dataTransfer, node.id);
     event.dataTransfer.effectAllowed = "move";
+    stopOutsideDrops.current?.();
+    stopOutsideDrops.current =
+      onMoveNode && dropOutside
+        ? acceptOutsideDrops(event.currentTarget.ownerDocument, node.id, dropOutside)
+        : undefined;
+  };
+
+  const handleDragEnd = (event: ReactDragEvent<HTMLElement>) => {
+    stopOutsideDrops.current?.();
+    stopOutsideDrops.current = undefined;
+    // Frames such as extension pages swallow drag events, so a release over one only shows up here. Escape over a
+    // frame looks the same, which is the one case a cancelled drag still opens the row.
+    if (!dropOutside || event.dataTransfer.dropEffect !== "none") return;
+    const hit = event.currentTarget.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+    if (hit?.tagName === "IFRAME") dropOutside(node.id, { x: event.clientX, y: event.clientY });
   };
 
   const positionAt = (event: ReactDragEvent<HTMLElement>) => {
@@ -238,15 +261,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
       position="relative"
       draggable={Boolean(onMoveNode && node.canDrag)}
       onDragStart={node.canDrag ? handleDragStart : undefined}
-      onDragEnd={
-        onMoveNode && node.canDrag && dropOutside
-          ? (event) => {
-              // No tree row or surface accepted the drop, so the host may open it, for example as a tab.
-              if (event.dataTransfer.dropEffect === "none")
-                dropOutside(node.id, { x: event.clientX, y: event.clientY });
-            }
-          : undefined
-      }
+      onDragEnd={onMoveNode && node.canDrag && dropOutside ? handleDragEnd : undefined}
       onDragOver={onMoveNode ? handleDragOver : undefined}
       onDrop={onMoveNode ? handleDrop : undefined}
       onDragLeave={(event) => {

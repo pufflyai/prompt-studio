@@ -57,6 +57,12 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
   useEffect(() => {
     if (!shown || isDragging) workbench.statusBar.setItemOpen(id, false);
   }, [shown, isDragging, workbench, id]);
+  // A shortcut can open only a popover whose trigger is on screen.
+  useEffect(() => {
+    if (!shown) return;
+    const rendered = workbench.statusBar.markItemRendered(id);
+    return () => rendered.dispose();
+  }, [shown, workbench, id]);
   const ids = items.filter((entry) => entry.slot === item?.slot).map((entry) => entry.id);
   const drag = useDraggable({ id, disabled: !sortable });
   const target = useDroppable({ id, disabled: !sortable, data: { slot: item?.slot, itemId: id } });

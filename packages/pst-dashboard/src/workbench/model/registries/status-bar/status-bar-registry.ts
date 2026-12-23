@@ -28,6 +28,8 @@ export interface WorkbenchStatusBarRegistryState {
   openItemId?: string;
   /** Items a host setting hides, kept by id so they stay hidden when their owner registers later. */
   hiddenItemIds?: Record<string, true>;
+  /** How many mounted status bars draw each item. A mode's own status chrome or Main fullscreen can leave it undrawn. */
+  renderedItemIds?: Record<string, number>;
 }
 
 export interface WorkbenchStatusBarPersistenceAdapter {
@@ -50,6 +52,8 @@ export interface WorkbenchStatusBarRegistry {
   /** Open a visible item's popover, for example from a keyboard shortcut. */
   openItem(id: string): void;
   canOpenItem(id: string): boolean;
+  /** Record that a status bar draws the item, until disposed. Only a drawn item's popover can open. */
+  markItemRendered(id: string): Disposable;
   setItemOpen(id: string, open: boolean): void;
   setItemHidden(id: string, hidden: boolean): void;
 }
@@ -93,9 +97,14 @@ export const createStatusBarRegistry = (input: CreateWorkbenchStatusBarRegistryI
   };
 
   const canOpenItem = (id: string) => {
-    const { items, hiddenItemIds } = store.getState();
+    const { items, hiddenItemIds, renderedItemIds } = store.getState();
     const item = items[id];
-    return Boolean(item?.popoverViewId) && !hiddenItemIds?.[id] && item?.isVisible?.() !== false;
+    return (
+      Boolean(item?.popoverViewId) &&
+      !hiddenItemIds?.[id] &&
+      item?.isVisible?.() !== false &&
+      (renderedItemIds?.[id] ?? 0) > 0
+    );
   };
 
   const moveItem = (id: string, slot: WorkbenchStatusBarSlot, position?: WorkbenchStatusBarPosition) => {
@@ -162,6 +171,24 @@ export const createStatusBarRegistry = (input: CreateWorkbenchStatusBarRegistryI
     },
 
     canOpenItem,
+
+    markItemRendered(id) {
+      const count = (change: number) => {
+        const { renderedItemIds = {}, openItemId } = store.getState();
+        const next = (renderedItemIds[id] ?? 0) + change;
+        const { [id]: _count, ...rest } = renderedItemIds;
+        store.setState(
+          {
+            renderedItemIds: next > 0 ? { ...rest, [id]: next } : rest,
+            openItemId: next <= 0 && openItemId === id ? undefined : openItemId,
+          },
+          false,
+          change > 0 ? "renderItem" : "unrenderItem",
+        );
+      };
+      count(1);
+      return createDisposable(() => count(-1));
+    },
 
     setItemHidden(id, hidden) {
       const { hiddenItemIds = {}, openItemId } = store.getState();

@@ -66,14 +66,8 @@ export const verifyExtensionModeSessionRestore = async (page: Page, projectId: s
   const showSide = controls.getByRole("button", { name: "Show Side Panel", exact: true });
   await expect(showSide.or(controls.getByRole("button", { name: "Hide Side Panel", exact: true }))).toBeVisible();
   if (await showSide.isVisible()) await showSide.click();
+  // The mode places its own chat in Side.
   const side = page.getByTestId("workbench-side-panel-attached");
-  const add = side
-    .locator('[data-workbench-panel-header="side"]')
-    .getByRole("button", { name: "Add panel", exact: true });
-  // Before the extension catalog arrives, + opens the sole built-in terminal directly.
-  await expect(add).toHaveAttribute("aria-haspopup", "menu");
-  await add.click();
-  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
   const composer = side.locator('[data-testid="content-editable"][contenteditable="true"]:visible');
   await expect(composer).toBeVisible();
   await composer.fill("Keep this extension mode draft after reload");

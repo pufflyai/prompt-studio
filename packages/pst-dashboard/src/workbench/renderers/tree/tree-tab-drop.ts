@@ -51,18 +51,11 @@ const mainPageTabTarget = (
 };
 const treeTabItemTarget = (
   workbench: WorkbenchCore,
-  intent: Exclude<NavigationTarget, { kind: "compound" }>,
+  target: Exclude<NavigationTarget, { kind: "compound" }>,
   region: WorkbenchPanelRegion,
   state: PageState | null = workbench.pages.store.getState(),
   setRegion = true,
 ) => {
-  // A panel row dropped on Main's tabs opens its resource page, as when it is dropped on the Main body.
-  const resolved =
-    intent.kind === "panel" && region === "main" && setRegion
-      ? panelResourcePageTarget(workbench, intent.panel, intent.resource)
-      : intent;
-  if (!resolved || resolved.kind === "compound") return;
-  const target: Exclude<NavigationTarget, { kind: "compound" }> = resolved;
   if (target.kind === "panel") {
     const { open: _open, ...panel } = target;
     return {
@@ -85,6 +78,11 @@ const treeTabItemTarget = (
 };
 
 export const treeTabTarget = (workbench: WorkbenchCore, target: NavigationTarget, region: WorkbenchPanelRegion) => {
+  if (target.kind === "panel" && region === "main") {
+    // A panel row dropped on Main's tabs opens its resource page, as when it is dropped on the Main body.
+    const page = panelResourcePageTarget(workbench, target.panel, target.resource);
+    return page && page.kind !== "compound" ? treeTabItemTarget(workbench, page, region) : undefined;
+  }
   if (target.kind !== "compound") return treeTabItemTarget(workbench, target, region);
   if (region !== "main") return;
   const state = workbench.pages.store.getState();
@@ -132,7 +130,9 @@ export const createTreeTabDropHandler =
     // A drop on a panel's body counts as a drop on its header: Main opens the page, other panels open a tab.
     const region = header
       ? (tray ?? header.getAttribute("data-workbench-panel-header"))
-      : element?.closest("[data-workbench-panel]")?.getAttribute("data-workbench-panel");
+      : element
+          ?.closest('[data-workbench-panel="main"], [data-workbench-panel="side"], [data-workbench-panel="secondary"]')
+          ?.getAttribute("data-workbench-panel");
     if (region === "main" && !tray) return openTreePage(workbench, node);
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;

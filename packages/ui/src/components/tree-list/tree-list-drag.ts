@@ -21,3 +21,31 @@ export const readDraggedTreeNodeId = (dataTransfer: TreeNodeDataTransfer) =>
 export const TreeListDropOutsideContext = createContext<
   ((nodeId: string, point: { x: number; y: number }) => boolean) | undefined
 >(undefined);
+
+type DropOutside = (nodeId: string, point: { x: number; y: number }) => boolean;
+
+/**
+ * While a row is dragged, lets the page outside every tree accept the drop and hands it to the host. A drag cancelled
+ * with Escape, or released where a tree row refuses it, produces no drop and so opens nothing. Returns the cleanup.
+ */
+export const acceptOutsideDrops = (target: EventTarget, nodeId: string, dropOutside: DropOutside) => {
+  const over = (event: Event) => {
+    // A tree row, a tree background or another drop zone that accepts the drag has already claimed it.
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    const { dataTransfer } = event as DragEvent;
+    if (dataTransfer) dataTransfer.dropEffect = "move";
+  };
+  const drop = (event: Event) => {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    const { clientX: x, clientY: y } = event as DragEvent;
+    dropOutside(nodeId, { x, y });
+  };
+  target.addEventListener("dragover", over);
+  target.addEventListener("drop", drop);
+  return () => {
+    target.removeEventListener("dragover", over);
+    target.removeEventListener("drop", drop);
+  };
+};
