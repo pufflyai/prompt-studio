@@ -61,3 +61,19 @@ export const requireMatchingProvenance = (current: CiProvenance, candidate: CiPr
   )
     throw new Error("Merged build inputs differ from tested candidate");
 };
+
+export type WorkflowSource = {
+  event: string;
+  head_sha: string;
+  head_branch: string | null;
+  actor: { login: string } | null;
+};
+
+// A bot enqueue can suppress merge_group. Only its dispatch on the actual
+// queue branch can substitute, and all artifact and gate checks still apply.
+export const isQueueRun = (run: WorkflowSource, sha: string) =>
+  run.event === "merge_group" ||
+  (run.event === "workflow_dispatch" &&
+    run.actor?.login === "github-actions[bot]" &&
+    run.head_sha === sha &&
+    /^gh-readonly-queue\/main\/pr-\d+-[0-9a-f]{40}$/.test(run.head_branch ?? ""));
