@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { act, create as createRenderer, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, floatingSidePanelPreferences } from "../../model";
-import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
+import { sidePanelPreferences } from "../../model/controllers/side-panel/side-panel-preferences";
 import { workbenchText } from "../../model/shared/localization";
 import { useFloatingPanelGesture } from "./use-floating-panel-gesture";
 import { useSidePanelPosition } from "./use-side-panel-position";
@@ -28,7 +28,7 @@ test("the alignment menu offers distinct directions and selects the center", asy
     await act(async () => {
       await position.actions.find((action) => action.label === workbenchText("statusAlignCenter"))!.onClick();
     });
-    expect(workbench.preferences.getValue(sidePanelBubblePreferences.alignment)).toBe("center");
+    expect(workbench.preferences.getValue(sidePanelPreferences.alignment)).toBe("center");
     expect(position.actions.filter((action) => action.isSelected).map((action) => action.key)).toEqual(["center"]);
   } finally {
     await act(async () => renderer?.unmount());
@@ -61,7 +61,7 @@ for (const action of ["move", "resize", "align"] as const) {
       },
     } as unknown as HTMLDivElement;
     const workbench = createWorkbench();
-    const preference = action === "align" ? sidePanelBubblePreferences.alignment : floatingSidePanelPreferences.frame;
+    const preference = action === "align" ? sidePanelPreferences.alignment : floatingSidePanelPreferences.frame;
     const original = workbench.preferences.getValue(preference);
     let current!: ReturnType<typeof useFloatingPanelGesture>;
     let snap!: ReturnType<typeof useSidePanelPosition>;

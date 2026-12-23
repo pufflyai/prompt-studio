@@ -54,6 +54,7 @@ export function toWorkbenchNavigationTarget(
   if (target.kind === "href") return target;
   if (target.kind === "page") return target.resource && input.region ? { ...target, region: input.region } : target;
   if (target.kind === "dialog") return target;
+  if (target.kind === "status") return target;
   if (target.kind === "viewer") return target;
   if (target.kind === "panel") return { ...target, ...(input.region ? { region: input.region } : {}) };
   return {

@@ -5,6 +5,7 @@ import { useBenchmarks, useOpenLink } from "../webview/client";
 import { healthAutomationChanged, healthChanged } from "./events";
 import { HealthView } from "./health-view";
 
+const refreshInterval = 5 * 60_000;
 const historyKey = ["release-health"];
 const historyEvents = [healthChanged, healthAutomationChanged];
 
@@ -18,18 +19,22 @@ export const HealthPage = () => {
     refreshOn: { client, events: historyEvents },
   });
   const refresh = useMutation({
-    mutationFn: () => client.commands["release-health.sync"](),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: historyKey }),
+    mutationFn: (releasesOnly: boolean) => client.commands["release-health.sync"]({ releasesOnly }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: historyKey }),
   });
   const requestRefresh = refresh.mutate;
-  const resetRefresh = refresh.reset;
-  const shouldCollect = history.isSuccess && !history.data.sync && !history.data.syncedAt;
+  const lastRefresh = history.data?.sync?.finishedAt ?? history.data?.syncedAt;
+  const idle = history.isSuccess && !history.data.syncing && !refresh.isPending;
+  // The host suspends effects while the view is hidden. Recheck freshness on return.
   useEffect(() => {
-    if (history.data?.syncedAt) resetRefresh();
-  }, [history.data?.syncedAt, resetRefresh]);
-  useEffect(() => {
-    if (shouldCollect) requestRefresh();
-  }, [shouldCollect, requestRefresh]);
+    if (!idle) return;
+    const age = lastRefresh ? Math.max(0, Date.now() - Date.parse(lastRefresh)) : refreshInterval;
+    const timer = setTimeout(
+      () => requestRefresh(Boolean(lastRefresh)),
+      refresh.isError ? refreshInterval : Math.max(0, refreshInterval - age),
+    );
+    return () => clearTimeout(timer);
+  }, [idle, lastRefresh, refresh.isError, requestRefresh]);
   return (
     <HealthView
       today={new Date().toISOString().slice(0, 10)}
@@ -47,7 +52,7 @@ export const HealthPage = () => {
       syncedAt={history.data?.syncedAt}
       error={refresh.error?.message ?? history.error?.message ?? history.data?.error}
       refreshing={history.isLoading || refresh.isPending || Boolean(history.data?.syncing)}
-      onRefresh={() => refresh.mutate()}
+      onRefresh={() => refresh.mutate(false)}
       onOpen={(url) => void open(url)}
     />
   );

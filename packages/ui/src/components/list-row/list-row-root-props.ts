@@ -48,10 +48,11 @@ const createRowBackgroundProps = (input: {
   hoverBg: ListRowProps["hoverBg"];
   tone: NonNullable<ListRowProps["tone"]>;
   variant: ListRowProps["variant"];
+  isDisabled: boolean;
 }) => ({
   bg: input.isSelected ? input.selectedBg : "transparent",
   _hover: (() => {
-    if (input.variant === "empty-state") return { bg: "transparent" };
+    if (input.variant === "empty-state" || input.isDisabled) return { bg: "transparent" };
     if (input.isSelected) return { bg: input.selectedBg };
     if (input.tone === "danger")
       return {
@@ -61,7 +62,7 @@ const createRowBackgroundProps = (input: {
       };
     return { bg: input.hoverBg };
   })(),
-  _active: input.variant === "empty-state" ? { bg: "transparent" } : { bg: input.selectedBg },
+  _active: input.variant === "empty-state" || input.isDisabled ? { bg: "transparent" } : { bg: input.selectedBg },
 });
 
 const rowLabelIds = (labelId: string, hasEndContent: boolean) =>
@@ -87,7 +88,6 @@ export const createListRowRootProps = (input: {
   isDisabled: boolean;
   variant: ListRowProps["variant"];
 }) => {
-  const interactiveCursor = input.isDisabled ? "not-allowed" : "pointer";
   const props: ListRowRootProps = {
     "aria-labelledby": input.rootProps["aria-label"] ? undefined : rowLabelIds(input.labelId, input.hasEndContent),
     "aria-describedby": input.hasDescription ? `${input.labelId}-description` : undefined,
@@ -111,7 +111,7 @@ export const createListRowRootProps = (input: {
     pl: input.paddingLeft,
     borderRadius: input.variant === "full-width" || input.variant === "collection" ? "0" : "xs",
     ...(input.rowRole?.startsWith("menuitem") ? {} : createRowBackgroundProps(input)),
-    cursor: input.variant === "empty-state" ? "default" : interactiveCursor,
+    cursor: input.variant === "empty-state" || input.isDisabled ? "default" : "pointer",
     overflow: "hidden",
     textAlign: "left",
     color: "inherit",

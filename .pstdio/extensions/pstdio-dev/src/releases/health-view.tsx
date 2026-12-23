@@ -38,6 +38,7 @@ export const HealthView = (props: HealthViewProps) => {
     bugOriginCoverage,
     publications,
     publicationsError,
+    syncedAt,
     error,
     refreshing,
     onRefresh,
@@ -58,6 +59,7 @@ export const HealthView = (props: HealthViewProps) => {
     hourlyMerges: pullRequestMergesHourly,
     publications: publications ?? [],
   });
+  const incomplete = selectedRuns.filter((run) => run.errors.length);
   const runEmptyTitle = runs.length ? "No release runs in this range" : "No release results yet";
 
   return (
@@ -77,6 +79,11 @@ export const HealthView = (props: HealthViewProps) => {
             <RefreshCw aria-hidden />
             Refresh
           </Button>
+          {syncedAt ? (
+            <Text textStyle="label/XS" color="fg.muted">
+              Last checked {new Date(syncedAt).toLocaleString()}
+            </Text>
+          ) : null}
           <SelectMenu
             label="Range"
             icon={<CalendarDays />}
@@ -119,6 +126,12 @@ export const HealthView = (props: HealthViewProps) => {
         {error ? (
           <AlertMessage status="error" title="Release results could not be refreshed">
             {error}
+          </AlertMessage>
+        ) : null}
+        {incomplete.length ? (
+          <AlertMessage status="warning" title="Some release results are incomplete">
+            {incomplete.length} of {selectedRuns.length} runs have missing or stale evidence. See Release runs for
+            details.
           </AlertMessage>
         ) : null}
         {publicationsError ? (
