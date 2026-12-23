@@ -94,20 +94,44 @@ jobs:
               *) echo "ci_passed ended with $result"; exit 1 ;;
             esac
           done
-          gh pr merge "$pr" --match-head-commit "$HEAD_SHA"
-          # Keep the shared branch stable until GitHub merges or removes this exact PR.
+          # Enqueue the checked head directly. Repository auto-merge is disabled.
+          number=${pr##*/}
+          id=$(gh pr view "$number" --json id --jq .id)
+          # shellcheck disable=SC2016
+          gh api graphql -f id="$id" -f sha="$HEAD_SHA" -f query='
+            mutation($id: ID!, $sha: GitObjectID!) {
+              enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $sha}) {
+                mergeQueueEntry { id }
+              }
+            }'
+          # Bot enqueues can suppress merge_group. Validate each new synthetic head once.
+          checked=""
           while true; do
-            # GraphQL binds its own variables.
+            sleep 30
             # shellcheck disable=SC2016
-            state=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="${pr##*/}" -f query='
+            entry=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$number" -f query='
               query($owner: String!, $name: String!, $number: Int!) {
                 repository(owner: $owner, name: $name) {
-                  pullRequest(number: $number) { state mergeQueueEntry { id } }
+                  pullRequest(number: $number) {
+                    state
+                    mergeQueueEntry { headCommit { oid } }
+                  }
                 }
-              }' --jq '.data.repository.pullRequest | if .mergeQueueEntry then "QUEUED" else .state end')
-            case "$state" in
-              MERGED) break ;;
-              QUEUED) sleep 30 ;;
-              *) echo "Version PR left the queue without merging"; exit 1 ;;
-            esac
+              }' --jq '.data.repository.pullRequest')
+            if [[ "$(jq -r .state <<< "$entry")" == MERGED ]]; then break; fi
+            if [[ "$(jq -r .mergeQueueEntry <<< "$entry")" == null ]]; then
+              echo "Version PR left the queue without merging"
+              exit 1
+            fi
+            sha=$(jq -r '.mergeQueueEntry.headCommit.oid // empty' <<< "$entry")
+            if [[ -z "$sha" || "$sha" == "$checked" ]]; then continue; fi
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-and-build.yml/runs?head_sha=$sha" \
+              --jq '[.workflow_runs[] | select(.event == "merge_group" or .event == "workflow_dispatch")] | length')
+            if [[ "$runs" == 0 ]]; then
+              refs=$(git ls-remote --heads origin "refs/heads/gh-readonly-queue/main/pr-$number-*")
+              ref=$(awk -v sha="$sha" '$1 == sha {sub("^refs/heads/", "", $2); print $2; exit}' <<< "$refs")
+              if [[ -z "$ref" ]]; then continue; fi
+              gh workflow run test-and-build.yml --ref "$ref" -f profile=merge_queue -f source_sha="$sha"
+            fi
+            checked=$sha
           done
