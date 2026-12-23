@@ -9,6 +9,16 @@ const sections = [
   { id: "empty", label: "Empty", nodes: [] },
 ];
 
+test("a section with children dropped immediately before its neighbor stays still", () => {
+  expect(
+    treeListPreview(sections, {
+      id: "section:examples",
+      height: 64,
+      target: { kind: "section", id: "empty", edge: "before" },
+    }),
+  ).toBeNull();
+});
+
 test("a row moving into another tree makes space before the destination", () => {
   const drag = { id: "search", height: 32, target: { kind: "node", id: "scribble", edge: "before" } } as const;
   const preview = treeListPreview(sections, drag)!;

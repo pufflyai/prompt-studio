@@ -11,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { DragImage } from "@pstdio/ui";
+import { DragImage, DropPlaceholder } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabPosition } from "../../model";
@@ -207,11 +207,12 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
 
 export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; visible?: boolean }) => {
   const { region, visible = true } = props;
-  const { activeId, drop, destinations } = useTabDrag();
+  const { activeId, activeTitle, drop, destinations } = useTabDrag();
   const id = useId();
   const dragging = Boolean(activeId && visible);
   const allowed = dragging && Boolean(destinations?.includes(region));
   const { setNodeRef } = useDroppable({ id, data: { region }, disabled: !allowed });
+  const idleStyle = allowed ? "tabDropZone" : undefined;
   const highlighted = allowed && drop?.region === region && !drop.panelPosition;
   return (
     <Box
@@ -225,8 +226,10 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       // destination. Native file drops still reach the guest outside tab drags.
       pointerEvents={dragging ? "auto" : "none"}
       visibility={dragging ? "visible" : "hidden"}
-      layerStyle={highlighted ? "tabDropZone" : undefined}
-    />
+      layerStyle={highlighted ? "dropZone.active" : idleStyle}
+    >
+      {highlighted && !drop.widgetId ? <DropPlaceholder title={activeTitle} /> : null}
+    </Box>
   );
 };
 

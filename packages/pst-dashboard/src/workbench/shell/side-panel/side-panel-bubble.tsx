@@ -25,7 +25,7 @@ export const SidePanelBubble = (props: SidePanelBubbleProps) => {
   const position = useSidePanelPosition(workbench, "6");
   return (
     <>
-      <SidePanelDropTargets alignment={position.dropAlignment} bottom={bottom} surface="bubble" />
+      <SidePanelDropTargets source={buttonRef} alignment={position.dropAlignment} bottom={bottom} surface="bubble" />
       <ResourceContextMenu actions={position.actions}>
         <BubbleButton
           ref={buttonRef}

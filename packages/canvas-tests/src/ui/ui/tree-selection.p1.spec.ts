@@ -61,6 +61,7 @@ test("dragging selected tree rows makes room for the entire selection", async ({
   });
   await target.dispatchEvent("dragover", { ...point, dataTransfer: transfer });
   await expect.poll(async () => (await target.boundingBox())!.y).toBeLessThan(before.y - before.height * 1.5);
+  await expect(frame.locator("[data-drop-placeholder]")).toHaveText(["Layer b", "Layer c"]);
   await target.dispatchEvent("drop", { ...point, dataTransfer: transfer });
   await expect(frame.getByRole("option")).toHaveText(["Layer a", "Layer d", "Layer b", "Layer c"]);
 });

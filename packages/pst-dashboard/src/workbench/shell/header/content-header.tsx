@@ -125,6 +125,7 @@ export const WorkbenchContentHeader = (props: {
                 reorderable={controls.length > 1}
                 flexible={horizontal && control.id === "contribution"}
                 shift={shift(index)}
+                placeholder={shift.placeholder(index)}
                 gap="2xs"
               >
                 <Box

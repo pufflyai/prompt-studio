@@ -208,6 +208,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                   dirty={dirty && view.id === activeViewId}
                   reorderable={reorderable}
                   shift={shift(index)}
+                  placeholder={shift.placeholder(index)}
                   onMove={(direction) => {
                     const neighbor = views[index + (direction === "previous" ? -1 : 1)];
                     if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");

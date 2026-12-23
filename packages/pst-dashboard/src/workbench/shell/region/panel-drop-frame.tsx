@@ -1,5 +1,6 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
+import { DropPlaceholder } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { WorkbenchCore } from "../../model";
@@ -73,9 +74,7 @@ const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string 
           borderColor="bg.drop/40"
           color="fg.muted"
         >
-          <Text textStyle="label/XS/medium" truncate>
-            {activeTitle}
-          </Text>
+          <DropPlaceholder title={activeTitle} />
         </Flex>
       </Flex>
     </Flex>
@@ -85,7 +84,7 @@ const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string 
 const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
   const { edge, region, panel } = props;
   const { drop } = useTabDrag();
-  const { setNodeRef } = useDroppable({
+  const { setNodeRef, isOver } = useDroppable({
     id: `edge:${panel ? "panel" : "tab"}:${region}:${edge}`,
     data: panel ? { panelRegion: region, position: edge } : { region, panelPosition: edge },
   });
@@ -95,6 +94,8 @@ const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
     <>
       <Box
         ref={setNodeRef}
+        aria-hidden
+        layerStyle={isOver ? "dropZone.active" : "panelDropPreview"}
         data-workbench-edge-hit={targetId}
         data-workbench-edge-position={edge}
         position="absolute"

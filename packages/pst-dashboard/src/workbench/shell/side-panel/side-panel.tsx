@@ -175,7 +175,11 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
           onOpen={onOpen}
         />
       ) : null}
-      <SidePanelDropTargets alignment={position.dropAlignment} bottom={floatingPanelBottom(bottomOffset)} />
+      <SidePanelDropTargets
+        source={panelRef}
+        alignment={position.dropAlignment}
+        bottom={floatingPanelBottom(bottomOffset)}
+      />
       {/* Both presentation slots stay connected so hiding cannot release a live iframe. */}
       <BubblePanel
         ref={panelRef}

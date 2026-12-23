@@ -2,6 +2,7 @@ import { Box, HStack, IconButton, Stack, Text, useSlotRecipe } from "@chakra-ui/
 import { useDraggable } from "@dnd-kit/core";
 import { GripVertical, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { DropPlaceholder } from "@/components/primitives/drag-image";
 import { reorderMotion } from "@/components/primitives/reorder-motion";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
@@ -11,6 +12,7 @@ interface QueuedFollowUpRowProps {
   item: QueuedFollowUp;
   index: number;
   shift: number;
+  placeholder?: "before" | "after";
   source: boolean;
   lifted: boolean;
   destination?: string;
@@ -84,6 +86,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
           if (!disabled && !(event.target as Element).closest("button")) onEdit?.(item);
         }}
       >
+        {props.placeholder ? <DropPlaceholder edge={props.placeholder} /> : null}
         {readOnly ? null : (
           <IconButton
             ref={drag.setActivatorNodeRef}

@@ -2,7 +2,7 @@ import { Box, Stack, type StackProps } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { Component, Fragment, type MouseEvent as ReactMouseEvent, useContext } from "react";
 import { shallow } from "zustand/shallow";
-import { ReorderOverlay } from "../primitives/drag-image";
+import { DropPlaceholder, ReorderOverlay } from "../primitives/drag-image";
 import type { TreeListProps } from "./tree-list";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode, TreeListSection } from "./tree-list.types";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
@@ -124,11 +124,13 @@ const SectionContent = (props: SortableSectionGroupProps) => {
     onRowFocus,
   } = props;
 
+  const emptyPlaceholder = preview?.placeholder?.id === toSectionDragId(section.id) ? <DropPlaceholder /> : null;
   return (
     <SortableHost
       id={toSectionDragId(section.id)}
       disabled={section.canReorder === false}
-      preview={null}
+      section
+      preview={showEmptyDropZone ? null : preview}
       handle="child"
       highlighted={preview?.groupId === section.id ? preview.groupInsets : undefined}
     >
@@ -163,7 +165,11 @@ const SectionContent = (props: SortableSectionGroupProps) => {
             </Box>
           ) : null}
           {/* An empty bare section is invisible until a drag starts; then it offers a row-sized drop zone. */}
-          {showEmptyDropZone ? <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="" /> : null}
+          {showEmptyDropZone ? (
+            <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="">
+              {emptyPlaceholder}
+            </Box>
+          ) : null}
           <TreeListReveal open={!headerRow || headerRow.expanded}>
             <TreeListNodes
               sectionId={section.id}

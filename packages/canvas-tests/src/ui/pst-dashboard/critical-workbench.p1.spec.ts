@@ -29,6 +29,36 @@ test("status details preload and retain their state across closing and reopening
   await expect(preview.getByRole("button", { name: "Activity checked 1 times" })).toBeVisible();
 });
 
+test("a status widget previews its final position and Escape removes the preview", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#ReorderableItems",
+    undefined,
+    1120,
+  );
+  const widget = preview.locator('[data-status-bar-item="Performance"]');
+  const start = (await widget.boundingBox())!;
+  const center = (await preview.locator('[data-status-bar-drop-slot="center"]').boundingBox())!;
+  const placeholder = preview.locator("[data-drop-placeholder]");
+  const drag = async () => {
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(center.x + center.width / 4, center.y + center.height / 2, { steps: 12 });
+    await expect(placeholder).toBeVisible();
+  };
+  await drag();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(placeholder).toHaveCount(0);
+  await expect.poll(async () => (await widget.boundingBox())!.x).toBeCloseTo(start.x, 0);
+  await drag();
+  const destination = (await placeholder.boundingBox())!;
+  await page.mouse.up();
+  await expect(widget).toHaveAttribute("data-status-bar-slot", "center");
+  await expect.poll(async () => (await widget.boundingBox())!.x).toBeCloseTo(destination.x, 0);
+  await expect(placeholder).toHaveCount(0);
+});
+
 // Critical: switching projects must not leak the preceding project's mutable view state.
 test("switching projects starts project views fresh", async ({ page }) => {
   const preview = await openCanvasPreview(
@@ -89,9 +119,13 @@ test("floating Side Panel swaps resize handles for snap targets during a drag", 
   await page.mouse.move(x - 30, y, { steps: 3 });
   const dropTarget = preview.locator('[data-drop-surface="panel"][data-drop-active]');
   await expect(dropTarget).toBeVisible();
+  const placeholder = preview.locator("[data-drop-placeholder]");
+  await expect(placeholder).toBeVisible();
+  expect((await placeholder.boundingBox())!.width).toBeCloseTo((await panel.boundingBox())!.width, 0);
   await expect(handles).toHaveCount(0);
   await page.mouse.up();
   await expect(dropTarget).toHaveCount(0);
+  await expect(placeholder).toHaveCount(0);
   await expect(handles.first()).toBeVisible();
 });
 
@@ -172,10 +206,16 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   await page.mouse.move(box.x + box.width - 80, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 92, box.y + box.height / 2, { steps: 3 });
-  const target = (await preview.locator('[data-workbench-edge-hit="panel-right"]').boundingBox())!;
+  const edge = preview.locator('[data-workbench-edge-hit="panel-right"]');
+  await expect(edge).toHaveCSS("border-right-width", "1px");
+  await expect.poll(async () => (await header.boundingBox())!.x).toBeCloseTo(box.x, 0);
+  const target = (await edge.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
   await expect.poll(async () => (await source.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
+  const placeholder = preview.locator("[data-drop-placeholder]");
+  await expect(placeholder).toHaveCSS("opacity", "0.5");
   await page.mouse.up();
+  await expect(placeholder).toHaveCount(0);
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   await expect(side.getByRole("tab")).toHaveCount(2);
   await expect(source).toHaveCount(0);
@@ -210,6 +250,7 @@ test("single Bottom tabs use tab destinations while Side is closed", async ({ pa
     preview.locator('[data-workbench-edge-hit="secondary"][data-workbench-edge-position="right"]'),
   ).toHaveCount(0);
   await preview.locator('[data-workbench-edge-hit="side"][data-workbench-edge-position="right"]').hover();
+  await expect(preview.locator("[data-drop-placeholder]")).toContainText((await tab.textContent())!);
   await page.mouse.up();
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   await expect(side.getByRole("tab")).toHaveCount(2);

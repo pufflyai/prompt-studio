@@ -21,7 +21,9 @@ export const treeListPreview = (sections: TreeListSection[], drag: TreeDrag | nu
   const { target, id, height } = drag;
   const { positions, slot, groupId, groupEnd } = previewPositions(sections, target);
   const source = positions.get(id) ?? Infinity;
-  if (source === Infinity && slot === Infinity) return null;
+  // The slot after a dragged section follows all its children.
+  const children = sections.find((section) => toSectionDragId(section.id) === id)?.nodes.length ?? 0;
+  if (slot === source || slot === source + 1 + children) return null;
   const offset = (key: string) => reorderShift(positions.get(key) ?? Infinity, source, slot) * height;
   // The drop boxes stay stationary, but the highlight must include the
   // displaced header and the new insertion space at either end.
@@ -29,7 +31,11 @@ export const treeListPreview = (sections: TreeListSection[], drag: TreeDrag | nu
     top: groupId ? offset(toSectionDragId(groupId)) : 0,
     bottom: groupId && source >= groupEnd ? -height : 0,
   };
-  return { offset, groupId, groupInsets };
+  const placeholder =
+    slot !== Infinity
+      ? { id: target.kind === "node" ? target.id : toSectionDragId(target.id), edge: target.edge }
+      : undefined;
+  return { offset, groupId, groupInsets, placeholder };
 };
 
 export type TreeListPreview = ReturnType<typeof treeListPreview>;

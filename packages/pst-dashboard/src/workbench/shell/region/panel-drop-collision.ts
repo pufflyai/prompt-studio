@@ -1,5 +1,7 @@
 import type { CollisionDetection, UniqueIdentifier } from "@dnd-kit/core";
 
+export const PANEL_LIFT_DISTANCE = 16;
+
 interface Point {
   x: number;
   y: number;
@@ -29,7 +31,7 @@ export const resolvePanelDropTarget = (pointer: Point, origin: Point, targets: P
 /** The pointer can approach an insertion anywhere in its layout, including over a live view. */
 export const panelDropCollision = (args: Parameters<CollisionDetection>[0], origin: Point | undefined) => {
   const pointer = args.pointerCoordinates;
-  if (!pointer || !origin) return [];
+  if (!pointer || !origin || Math.hypot(pointer.x - origin.x, pointer.y - origin.y) < PANEL_LIFT_DISTANCE) return [];
   const targets = args.droppableContainers
     .filter((container) => container.data.current?.panelRegion === args.active.data.current?.panelRegion)
     .flatMap((container) => {

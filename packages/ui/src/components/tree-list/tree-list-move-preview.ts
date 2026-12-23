@@ -64,7 +64,7 @@ export const treeMoveLayout = (tree: TreeListProps, source?: { id: string; heigh
     if (row.kind === "node" && row.parentNodeId && moving.has(row.parentNodeId)) moving.add(row.node.id);
   }
   if (!moving.has(target.id)) previewSelection(rows, moving, source.height, target, offsets);
-  return { expandedNodeIds, offsets };
+  return { expandedNodeIds, offsets, moving };
 };
 
 export const useTreeMovePreview = (tree: TreeListProps) => {

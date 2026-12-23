@@ -2,6 +2,7 @@ import { Box, type StackProps } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useCombinedRefs } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
+import { DropPlaceholder } from "../primitives/drag-image";
 import type { TreeListPreview } from "./tree-list-preview";
 import { toGapDragId } from "./tree-list-reorder";
 
@@ -15,6 +16,7 @@ interface SortableHostProps {
   id: string;
   disabled?: boolean;
   preview: TreeListPreview;
+  section?: boolean;
   // Rows are their own drag handle; a section is dragged by its header only.
   handle: "self" | "child";
   // A group the dragged row drops into.
@@ -29,6 +31,7 @@ export const SortableHost = (props: SortableHostProps) => {
   const drag = useDraggable({ id, disabled });
   const drop = useDroppable({ id, resizeObserverConfig: { updateMeasurementsFor: [] } });
   const offset = preview?.offset(id);
+  const placeholder = preview?.placeholder?.id === id ? preview.placeholder.edge : undefined;
   const setNodeRef = useCombinedRefs(drag.setNodeRef, drop.setNodeRef);
   return (
     <Box
@@ -54,12 +57,23 @@ export const SortableHost = (props: SortableHostProps) => {
       }
     >
       <Box
-        transform={offset ? `translateY(${offset}px)` : undefined}
-        pointerEvents={preview || drag.isDragging ? "none" : undefined}
+        position="relative"
+        transform={!props.section && offset ? `translateY(${offset}px)` : undefined}
+        pointerEvents={(!props.section && preview) || drag.isDragging ? "none" : undefined}
         transition={preview ? "transform {durations.fast} {easings.enter}" : undefined}
         _motionReduce={{ transition: "none" }}
       >
         {children(drag.listeners)}
+        {placeholder ? (
+          <Box
+            position="absolute"
+            inset="0"
+            pointerEvents="none"
+            transform={props.section && offset ? `translateY(${offset}px)` : undefined}
+          >
+            <DropPlaceholder edge={placeholder === "inside" ? "after" : placeholder} />
+          </Box>
+        ) : null}
       </Box>
     </Box>
   );

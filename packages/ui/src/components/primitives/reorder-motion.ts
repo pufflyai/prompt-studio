@@ -14,9 +14,11 @@ export const reorderPreview = (
 ) => {
   const source = items.findIndex((item) => item.id === activeId);
   const target = items.findIndex((item) => item.id === drop?.id);
-  if (source < 0 || target < 0) return () => 0;
   const slot = target + Number(drop?.edge === "after");
-  return (index: number) => reorderShift(index, source, slot);
+  const valid = source >= 0 && target >= 0 && (slot < source || slot > source + 1);
+  const shift = (index: number) => (valid ? reorderShift(index, source, slot) : 0);
+  shift.placeholder = (index: number) => (valid && target === index ? drop?.edge : undefined);
+  return shift;
 };
 
 interface DragMotion {

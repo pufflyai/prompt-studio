@@ -11,7 +11,7 @@ export { ContentPlaceholder, Label as ContentPlaceholderLabel } from "./content-
 export { CopyButton, type CopyButtonProps } from "./copy-button";
 export type { DocumentParticipant, DocumentParticipantsProps } from "./document-participants";
 export { DocumentParticipants, documentParticipantColors } from "./document-participants";
-export { DragImage } from "./drag-image";
+export { DragImage, DropPlaceholder } from "./drag-image";
 export { DropIndicator } from "./drop-indicator";
 export type { EmptyStateProps } from "./empty-state";
 export { EmptyState } from "./empty-state";

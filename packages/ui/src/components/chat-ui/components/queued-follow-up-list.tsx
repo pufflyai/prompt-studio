@@ -221,6 +221,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
               item={item}
               index={index}
               shift={shift(index)}
+              placeholder={shift.placeholder(index)}
               lifted={!showAction && currentSource?.id === item.id}
               source={currentSource?.id === item.id}
               destination={destination?.item?.id === item.id ? destination.kind : undefined}

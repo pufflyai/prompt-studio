@@ -10,7 +10,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
+import { DropPlaceholder, Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
@@ -108,6 +108,7 @@ export const WorkbenchStatusBarItems = (props: {
   const [activeId, setActiveId] = useState<string>();
   const [drop, setDrop] = useState<StatusBarDrop>();
   const layout = useStatusBarLayout(items, activeId, drop);
+  const destination = activeId && layout.preview?.offsets[activeId];
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
@@ -164,6 +165,11 @@ export const WorkbenchStatusBarItems = (props: {
               destination={drop?.slot}
             />
           ))}
+          {activeId && typeof destination === "number" && destination !== layout.offsets[activeId] ? (
+            <Box position="absolute" left={`${destination}px`} top="0" pointerEvents="none">
+              <DropPlaceholder />
+            </Box>
+          ) : null}
           {placements.map((placement) => (
             <UiScopeActivity
               key={placement.widgetId}

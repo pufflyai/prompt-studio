@@ -1,5 +1,7 @@
 import { useDndContext, useDndMonitor } from "@dnd-kit/core";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { PANEL_LIFT_DISTANCE } from "./panel-drop-collision";
 
 interface Delta {
   x: number;
@@ -64,24 +66,39 @@ function liftPanel(slot: HTMLElement, frame: HTMLElement, region: string) {
 export const PanelDragMotion = () => {
   const { activeNode, active, over } = useDndContext();
   const region = active?.data.current?.panelRegion;
+  const [detached, setDetached] = useState(false);
   const delta = useRef({ x: 0, y: 0 });
   const lifted = useRef<ReturnType<typeof liftPanel> | undefined>(undefined);
   useDndMonitor({
     onDragMove: (event) => {
       if (!event.active.data.current?.panelRegion) return;
       delta.current = event.delta;
+      if (!detached && Math.hypot(event.delta.x, event.delta.y) >= PANEL_LIFT_DISTANCE) setDetached(true);
       lifted.current?.move(event.delta);
     },
+    onDragCancel: () => setDetached(false),
+    onDragEnd: () => setDetached(false),
     onDragStart: () => {
       delta.current = { x: 0, y: 0 };
     },
   });
   const edge = over?.data.current?.position;
   useLayoutEffect(() => {
-    if (!region || !activeNode || edge) return;
+    if (!region || !activeNode) return;
     const slot = panelSlot(region, activeNode);
     const frame = slot?.parentElement;
     if (!frame || !slot) return;
+    if (edge) {
+      // The arrangement already puts the live view at the destination.
+      const opacity = slot.style.opacity;
+      slot.dataset.dropPlaceholder = "";
+      slot.style.opacity = "0.5";
+      return () => {
+        delete slot.dataset.dropPlaceholder;
+        slot.style.opacity = opacity;
+      };
+    }
+    if (!detached) return;
     const panel = liftPanel(slot, frame, region);
     lifted.current = panel;
     panel.move(delta.current);
@@ -89,6 +106,6 @@ export const PanelDragMotion = () => {
       lifted.current = undefined;
       panel.reset();
     };
-  }, [activeNode, region, edge]);
+  }, [activeNode, region, edge, detached]);
   return null;
 };

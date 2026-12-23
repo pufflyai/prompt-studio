@@ -11,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Portal, reorderMotion } from "@pstdio/ui";
+import { DropPlaceholder, Portal, reorderMotion } from "@pstdio/ui";
 import { type ReactNode, useRef, useState } from "react";
 import type { ActionBarDropEdge } from "./action-bar-order";
 
@@ -81,6 +81,7 @@ interface SortableActionBarItemProps {
   flexible?: boolean;
   horizontal: boolean;
   shift: number;
+  placeholder?: "before" | "after";
   gap: "xs" | "2xs";
   children: ReactNode;
 }
@@ -119,6 +120,7 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
         if (event.currentTarget.contains(event.target as Node)) drag.listeners?.onTouchStart?.(event);
       }}
     >
+      {props.placeholder ? <DropPlaceholder edge={props.placeholder} horizontal={horizontal} gap={gap} /> : null}
       {children}
     </Box>
   );

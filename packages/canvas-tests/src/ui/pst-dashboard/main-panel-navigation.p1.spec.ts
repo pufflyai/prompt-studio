@@ -30,7 +30,9 @@ test("the navigation header moves Main and preserves its live content", async ({
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 12, { steps: 3 });
   const hit = preview.locator('[data-workbench-edge-hit="panel-bottom"]');
   await expect(hit).toBeVisible();
-  // The live panel must move with the grab, including before a destination wins.
+  // Targets appear before the live panel lifts, then the panel follows the grab.
+  await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 28, { steps: 3 });
   await expect.poll(async () => (await nav.boundingBox())!.y).toBeGreaterThan(start.y + 5);
   const target = (await hit.boundingBox())!;
   const moveToBottom = () => page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });

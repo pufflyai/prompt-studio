@@ -15,6 +15,7 @@ test("a header entry moves into an empty body and opens a side tab by dragging",
   await expect(body).toBeVisible();
   const end = (await body.boundingBox())!;
   await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+  await expect(body.locator("[data-drop-placeholder]")).toContainText("Sessions");
   await page.mouse.up();
   await expect(
     preview.getByRole("listbox").nth(1).getByRole("option", { name: "Sessions", exact: true }),
@@ -230,9 +231,13 @@ test("navigation rows move out of the way and Escape restores their positions", 
   await expect.poll(async () => (await notes.boundingBox())!.y).toBeLessThan(end.y - end.height / 2);
   const image = preview.locator("[data-ui-scope] [data-drag-image]");
   await expect(image).toContainText("Sessions");
+  const placeholder = preview.locator("[data-drop-placeholder]");
+  await expect(placeholder).toContainText("Sessions");
+  await expect.poll(async () => (await placeholder.boundingBox())!.y).toBeCloseTo(end.y, 0);
   await expect.poll(async () => (await image.boundingBox())!.y).toBeGreaterThan(start.y + start.height / 2);
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(image).toHaveCount(0);
+  await expect(placeholder).toHaveCount(0);
   await expect.poll(async () => (await notes.boundingBox())!.y).toBeCloseTo(end.y, 0);
 });

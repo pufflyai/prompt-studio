@@ -211,6 +211,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
               reorderable={reorderable}
               horizontal={horizontal}
               shift={shift(index)}
+              placeholder={shift.placeholder(index)}
               gap="xs"
             >
               {"items" in item ? (
