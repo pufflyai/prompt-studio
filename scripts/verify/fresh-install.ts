@@ -43,7 +43,7 @@ export const freshInstallArgs = (
   const configPath = join(directory, "fresh-install.bunfig.toml");
   const releaseConfig = JSON.parse(readFileSync(join(root, ".changeset/config.json"), "utf8")) as { fixed: string[][] };
   const ownPackages = releaseConfig.fixed.flat().filter((name) => name.startsWith("@pstdio/"));
-  const exceptions = approvedReleases(consumer, records, now);
+  const exceptions = approvedReleases(consumer.replaceAll("\\", "/"), records, now);
   writeFileSync(
     configPath,
     `[install]\nminimumReleaseAgeExcludes = ${JSON.stringify([...ownPackages, ...exceptions])}\n`,
