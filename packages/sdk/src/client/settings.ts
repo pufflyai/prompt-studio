@@ -6,7 +6,7 @@ type SettingsRequestOptions = Pick<RequestOptions, "signal">;
 export type SettingsClient = {
   /** The inbox, machine-token and session limit settings retire in API 0.7. */
   get(options?: SettingsRequestOptions): Promise<Settings>;
-  /** Only teams_enabled and managed_extensions_enabled remain writable in API 0.7. */
+  /** API 0.7 supports team, managed extension and Sessions widget preferences. */
   update(input: UpdateSettingsInput, options?: SettingsRequestOptions): Promise<Settings>;
 };
 
