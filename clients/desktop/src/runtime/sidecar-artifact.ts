@@ -92,7 +92,7 @@ const readBinaryChecksum = async (path: string, signal?: AbortSignal) => {
   const file = await open(path, "r");
   try {
     // Native Electron buffer allocation is expensive; reuse one bounded buffer for the whole binary.
-    const buffer = Buffer.allocUnsafe(64 * 1024);
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
     while (true) {
       signal?.throwIfAborted();
       const { bytesRead } = await file.read(buffer, 0, buffer.length, null);
@@ -115,7 +115,58 @@ type ValidateSidecarArtifactInput = {
   readVersion?: (path: string, signal?: AbortSignal) => string | null | Promise<string | null>;
 };
 
-export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInput) => {
+// Read the binary alongside Electron initialization. Only the first launch can
+// consume this digest and only for the same unmodified file. Discovery still
+// decides whether to launch and no executable runs before verification.
+const fileIdentity = (path: string) => {
+  const stat = statSync(path, { bigint: true });
+  return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
+};
+
+const prepareChecksum = async (input: ValidateSidecarArtifactInput, signal: AbortSignal) => {
+  const { executable } = resolveSidecarTarget(input.platform, input.arch);
+  const path = join(input.resourcesPath, "bin", executable);
+  const identity = fileIdentity(path);
+  return { identity, digest: await readBinaryChecksum(path, signal) };
+};
+
+export const createSidecarVerification = (input: Omit<ValidateSidecarArtifactInput, "signal">) => {
+  const controller = new AbortController();
+  let pending: ReturnType<typeof prepareChecksum> | undefined;
+  return {
+    prepare() {
+      pending = prepareChecksum(input, controller.signal);
+      // A warm attach may never need the binary. Report errors on actual launch.
+      return pending.catch(() => undefined);
+    },
+    discard() {
+      controller.abort();
+      pending = undefined;
+    },
+    async resolve(signal: AbortSignal) {
+      const current = pending;
+      pending = undefined;
+      if (!current) return validateSidecarArtifact({ ...input, signal });
+      signal.throwIfAborted();
+      const cancel = () => controller.abort();
+      signal.addEventListener("abort", cancel, { once: true });
+      try {
+        const prepared = await current.catch(() => undefined);
+        signal.throwIfAborted();
+        return await validate({ ...input, signal }, prepared);
+      } finally {
+        signal.removeEventListener("abort", cancel);
+      }
+    },
+  };
+};
+
+export const validateSidecarArtifact = (input: ValidateSidecarArtifactInput) => validate(input);
+
+const validate = async (
+  input: ValidateSidecarArtifactInput,
+  prepared?: Awaited<ReturnType<typeof prepareChecksum>>,
+) => {
   const target = resolveSidecarTarget(input.platform, input.arch);
   const binDir = join(input.resourcesPath, "bin");
   const binaryPath = join(binDir, target.executable);
@@ -146,7 +197,10 @@ export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInpu
     );
   }
 
-  const checksum = await readBinaryChecksum(binaryPath, input.signal);
+  const checksum =
+    prepared && fileIdentity(binaryPath) === prepared.identity
+      ? prepared.digest
+      : await readBinaryChecksum(binaryPath, input.signal);
   if (checksum !== manifest.checksum) {
     throw new DesktopSidecarError(
       "checksum_mismatch",
@@ -164,3 +218,11 @@ export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInpu
 
   return binaryPath;
 };
+
+export const packagedSidecarVerification = (appVersion: string) =>
+  createSidecarVerification({
+    resourcesPath: process.resourcesPath,
+    platform: process.platform,
+    arch: process.arch,
+    appVersion,
+  });
