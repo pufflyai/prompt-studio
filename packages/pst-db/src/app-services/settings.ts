@@ -9,6 +9,7 @@ const defaults = {
   machine_tokens_enabled: false,
   teams_enabled: false,
   managed_extensions_enabled: false,
+  sessions_widget_enabled: false,
   max_concurrent_sessions: null as number | null,
 };
 const scope = and(
@@ -71,6 +72,7 @@ export const readSqliteStoredSettings = (db: CoreClient) => {
     machine_tokens_enabled: (values.get("machine_tokens_enabled") ?? false) as boolean,
     teams_enabled: values.get("teams_enabled") === true,
     managed_extensions_enabled: values.get("managed_extensions_enabled") === true,
+    sessions_widget_enabled: values.get("sessions_widget_enabled") === true,
     max_concurrent_sessions: (values.get("max_concurrent_sessions") ?? null) as number | null,
   };
 };
