@@ -19,7 +19,7 @@ export const resolveResourceActionMenu = (
   return {
     workbench,
     menuPath,
-    inline:includeContent?viewActions(workbench,{resource}):[],
+    inline: includeContent ? viewActions(workbench, { resource }) : [],
     context: { resource },
     onRequestParams: onRequestParams ?? (({ request }) => workbench.commandPalette.requestParams(request)),
     group: { id: `resource:${resource.extensionId ?? "pstdio"}:${resource.type}`, label: kind?.label ?? resource.type },
