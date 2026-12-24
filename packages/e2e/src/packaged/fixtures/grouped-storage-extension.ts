@@ -6,22 +6,19 @@ import {
   defineHook,
   defineResourceKind,
   params,
+  type RecordCommit,
   resourceEvents,
-  type StorageGroup,
 } from "@pstdio/sdk/extensions";
-
-import { cloudAcceptanceCommands } from "./cloud-acceptance-commands";
 import { collectionObservation, offlineCollection } from "./collection-observation-command";
+import { indexedRows, queryRecords } from "./grouped-storage-queries";
 
 const read = defineCommand({
   id: "read",
   title: "Read shared notes",
   async run(ctx) {
     const records = ctx.storage.records;
-    return {
-      note: await records.read(records.id("note")),
-      caption: await records.read(records.id("caption")),
-    };
+    const [note, caption] = await records.getMany(["note", "caption"]);
+    return { note, caption };
   },
 });
 const documents = defineArtifactMount({ id: "documents", path: "documents", label: "Documents" });
@@ -55,7 +52,7 @@ const commit = defineCommand({
   id: "commit",
   title: "Save shared notes",
   mutating: true,
-  params: { group: params.json<StorageGroup, { required: true }>({ required: true }) },
+  params: { group: params.json<RecordCommit, { required: true }>({ required: true }) },
   run: (ctx, { group }) => ctx.storage.records.commit(group),
 });
 
@@ -72,18 +69,18 @@ const checkReadCache = defineCommand({
   mutating: true,
   async run(ctx) {
     const records = ctx.storage.records;
-    const before = await records.read(records.id("caption"));
-    await ctx.storage.set("fixed", { saved: true });
+    const before = await records.get("caption");
+    await records.commit({ operationId: "fixed", edits: [{ id: "fixed", kind: "value", replace: { saved: true } }] });
     for (let index = 0; index < 20; index++) {
-      const recordId = records.id(`unrelated-${index}`);
+      const recordId = `unrelated-${index}`;
       await records.commit({
         operationId: `unrelated-${index}`,
-        edits: [{ recordId, expectedRevision: (await records.read(recordId)).revision, replace: index }],
+        edits: [{ id: recordId, kind: "value", replace: { index } }],
       });
     }
     const reads = [];
     for (let repeat = 0; repeat < 3; repeat++)
-      reads.push({ record: await records.read(before.recordId), legacy: await ctx.storage.get("fixed") });
+      reads.push({ record: await records.get("caption"), fixed: (await records.get("fixed"))?.value });
     return { before, reads };
   },
 });
@@ -92,7 +89,8 @@ const allocate = defineCommand({
   id: "allocate",
   title: "Allocate identity",
   mutating: true,
-  run: (ctx) => ctx.resources.allocate({ kind: "note" }),
+  run: (ctx) =>
+    ctx.resources.allocate({ kind: "note", operationId: "allocate", record: { kind: "note", value: { body: "" } } }),
 });
 const identity = defineCommand({
   id: "identity",
@@ -130,56 +128,27 @@ const seedQueryRecords = defineCommand({
     ctx.storage.records.commit({
       operationId: "seed-query-records",
       edits: [3, 1, 2].map((rank) => ({
-        recordId: ctx.storage.records.id(`indexed-${rank}`),
+        id: `indexed-${rank}`,
+        kind: "item",
         replace: { state: "ready", rank, body: rank === 1 ? "full \ud800 value" : "full\u0000value" },
       })),
     }),
 });
-const queryRecords = defineCommand({
-  id: "query-records",
-  title: "Read selected records",
-  async run(ctx) {
-    const records = ctx.storage.records;
-    const request = {
-      index: "ready",
-      where: {
-        all: [
-          { field: "state", op: "equalsIgnoreCase" as const, value: "READY" },
-          { not: { field: "rank", op: "lt" as const, value: 1 } },
-        ],
-      },
-      limit: 2,
-    };
-    const page = await records.query(request);
-    return {
-      page,
-      next: await records.query({ ...request, cursor: page.cursor! }),
-      rows: await records.readMany(page.records.map((row) => row.recordId)),
-      count: await records.aggregate({ index: "ready", where: request.where }),
-      scalarText: await records.query({
-        index: "ready",
-        fields: ["rank"],
-        where: { field: "rank", op: "textContains", value: "2" },
-      }),
-    };
-  },
-});
 export default defineExtension({
-  storage: { records: { text: [{ prefix: "shape", fields: ["/body"] }] } },
-  artifactMounts: [documents],
-  storageIndexes: [
-    {
-      name: "ready",
-      fields: { state: { path: ["state"], type: "string" }, rank: { path: ["rank"], type: "number" } },
-      equality: ["state"],
-      orderBy: [{ field: "rank", direction: "asc" }],
+  storage: {
+    kinds: {
+      note: { text: ["/body"] },
+      value: {},
+      item: {},
+      observation: {},
     },
-  ],
+    readModels: [indexedRows],
+  },
+  artifactMounts: [documents],
   resourceKinds: [defineResourceKind({ id: "note", prefix: "NR" })],
   commands: [
     collectionObservation,
     offlineCollection,
-    ...cloudAcceptanceCommands,
     read,
     writeFile,
     readFile,

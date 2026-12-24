@@ -107,7 +107,7 @@ const searched = op(
       op(
         "and",
         inValues({ parameter: "searchFields" }, { literal: field }),
-        op("textContains", { field }, { parameter: "needle" }),
+        op("textContains", { field: field === "rank" ? "rankText" : field }, { parameter: "needle" }),
       ),
     ),
   ),
@@ -135,7 +135,13 @@ export const pagedRows: RecordReadModelBundle = {
   models: {
     rows: {
       kinds: ["row"],
-      fields: { ...fields, matches: flag(matches), searched: flag(searched), visible: flag(visible) },
+      fields: {
+        ...fields,
+        rankText: { type: "string", role: "key", path: ["rank"], derive: { kind: "string" } },
+        matches: flag(matches),
+        searched: flag(searched),
+        visible: flag(visible),
+      },
     },
   },
   plans: { ...plans, total: select([status], "matches"), groups: select([status], "searched") },

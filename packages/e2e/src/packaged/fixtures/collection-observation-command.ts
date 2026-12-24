@@ -1,17 +1,31 @@
-import { defineCommand, params } from "@pstdio/sdk/extensions";
+import { defineCommand, type JsonObject, params, type Records } from "@pstdio/sdk/extensions";
+
+const update = async (records: Records, id: string, at: string, set: JsonObject) => {
+  const result = await records.commit({
+    operationId: records.ids.create(),
+    localGuards: [{ id, at }],
+    edits: [{ kind: "observation", id, set }],
+  });
+  return result.state !== "refused";
+};
 
 export const collectionObservation = defineCommand({
   id: "collection-observation",
   title: "Exercise observed collection updates",
+  mutating: true,
   async run(ctx) {
-    const collection = ctx.storage.collection<{ title: string; position?: string }>("observations");
-    await collection.put("a", { title: "Original" });
-    const old = (await collection.read("a"))!;
-    await collection.update("a", { title: "Newer title" });
-    const stale = await collection.updateIfUnchanged("a", old.revision, { ...old.value, position: "position" });
-    const current = (await collection.read("a"))!;
-    const saved = await collection.updateIfUnchanged("a", current.revision, { ...current.value, position: "position" });
-    return { stale, saved, migrationAllowed: await ctx.storage.canMigrate(), value: await collection.get("a") };
+    const { records } = ctx.storage;
+    const id = "observation-a";
+    await records.commit({
+      operationId: "observation-seed",
+      edits: [{ id, kind: "observation", replace: { title: "Original" } }],
+    });
+    const old = (await records.get(id))!;
+    await update(records, id, old.at, { "/title": "Newer title" });
+    const stale = await update(records, id, old.at, { "/title": old.value.title, "/position": "position" });
+    const current = (await records.get(id))!;
+    const saved = await update(records, id, current.at, { "/position": "position" });
+    return { stale, saved, migrationAllowed: await records.canMigrate(), value: (await records.get(id))?.value };
   },
 });
 
@@ -21,19 +35,21 @@ export const offlineCollection = defineCommand({
   mutating: true,
   params: { action: params.text({ required: true }) },
   async run(ctx, { action }) {
-    const collection = ctx.storage.collection<{ title: string; track: string; updatedAt: string }>(
-      "offline-observations",
-    );
-    if (action === "seed") await collection.put("a", { title: "Original", track: "api", updatedAt: "before" });
+    const { records } = ctx.storage;
+    const id = "offline-a";
+    if (action === "seed")
+      await records.commit({
+        operationId: "offline-seed",
+        edits: [{ id, kind: "observation", replace: { title: "Original", track: "api", updatedAt: "before" } }],
+      });
     let saved: boolean | undefined;
     if (action === "left" || action === "right") {
-      const current = (await collection.read("a"))!;
-      saved = await collection.updateIfUnchanged("a", current.revision, {
-        ...current.value,
-        ...(action === "left" ? { title: "Edited" } : { track: "ui" }),
-        updatedAt: action,
+      const current = (await records.get(id))!;
+      saved = await update(records, id, current.at, {
+        ...(action === "left" ? { "/title": "Edited" } : { "/track": "ui" }),
+        "/updatedAt": action,
       });
     }
-    return { value: await collection.get("a"), ...(saved === undefined ? {} : { saved }) };
+    return { value: (await records.get(id))?.value, ...(saved === undefined ? {} : { saved }) };
   },
 });
