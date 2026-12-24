@@ -24,7 +24,8 @@ export const verifyPageSessionTab = async (page: Page, sideTab: Locator) => {
   await expect(tab).toHaveAttribute("aria-selected", "false");
   await tab.focus();
   await page.keyboard.press("Shift+F10");
-  await expect(page.getByRole("menuitem", { name: "Switch session", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move to Side", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Switch session", exact: true })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   await expect(sideTab).toBeVisible();
   await navigatePackagedPage(page, workspaceUrl);

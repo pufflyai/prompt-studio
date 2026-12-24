@@ -112,7 +112,7 @@ export const expectPackagedStreamingMotion = async (
   const newSession = side.getByRole("tab", { name: "New session", exact: true });
   await expect(openSession.or(newSession)).toBeVisible();
   if (await openSession.isVisible()) await openSession.click();
-  await newSession.click({ button: "right" });
+  await newSession.click();
   await switchSession(page, "Motion replay");
   await side.getByRole("tab", { name: "Motion replay", exact: true }).dblclick();
   const transcript = page.getByRole("log").filter({ visible: true }).first();

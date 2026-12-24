@@ -1,11 +1,13 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { folderProjectInput } from "./folder-project";
+import { openViewActions, viewAction } from "./view-actions";
 
 export const fakeHarnessId = "pstdio.workbench-fixture.harness.fake";
 
 export const switchSession = async (page: Page, title: string) => {
-  await page.getByRole("menuitem", { name: "Switch session", exact: true }).click();
+  await openViewActions(page, "side");
+  await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   const search = picker.getByRole("textbox");
   await expect(search).toBeFocused();
@@ -65,9 +67,11 @@ export const openSessionsInOneSidePanelTab = async (page: Page, request: APIRequ
   await page.goto(`/projects/${project.id}/`);
   const header = await showSideSession(page);
   const switchTab = async (from: string, to: string) => {
-    await header.getByRole("tab", { name: from, exact: true }).click({ button: "right" });
-    if (to === "New session") await page.getByRole("menuitem", { name: "New session", exact: true }).click();
-    else await switchSession(page, to);
+    await header.getByRole("tab", { name: from, exact: true }).click();
+    if (to === "New session") {
+      await openViewActions(page, "side");
+      await viewAction(page, "New session", "side").click();
+    } else await switchSession(page, to);
     await expect(header.getByRole("tab", { name: to, exact: true })).toBeVisible();
   };
   await expect(header.getByRole("tab", { name: "New session", exact: true })).toBeVisible();

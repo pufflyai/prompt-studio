@@ -1,3 +1,4 @@
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import {
   createResourceActionsProject,
@@ -60,8 +61,9 @@ test("a session's state updates its resource icon across navigation, breadcrumb,
     await expect(row.locator(`[aria-label="${label}"]`)).toBeVisible();
     await expect(tab.locator(`[aria-label="${label}"]`)).toBeVisible();
   }
-  await tab.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Switch session", exact: true }).click();
+  await tab.click();
+  await openViewActions(page, "side");
+  await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   await picker.getByRole("textbox").fill(title);
   await expect(picker.getByRole("img", { name: "Session status: failed" })).toBeVisible();

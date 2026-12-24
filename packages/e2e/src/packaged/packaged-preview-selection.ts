@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { selectMenuAction } from "../helpers/menu-actions";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { type RuntimeDescriptor, runtimeAuthorization, signInBrowser } from "./packaged-serve-helpers";
 import { createPackagedSessionWorkspace } from "./packaged-session-workspace";
@@ -42,8 +43,9 @@ export const verifyPackagedPreviewSelection = async (page: Page, projectId: stri
       await expect(choice.or(newSession).filter({ visible: true }).first()).toBeVisible();
       if (await choice.isVisible()) await selectMenuAction(isolated, "New session");
       await expect(newSession).toHaveAttribute("aria-selected", "true");
-      await newSession.click({ button: "right" });
-      await isolated.getByRole("menuitem", { name: "Switch session", exact: true }).click();
+      await newSession.click();
+      await openViewActions(isolated, "side");
+      await viewAction(isolated, "Switch session", "side").click();
       const picker = isolated.getByRole("dialog", { name: "Switch session", exact: true });
       await picker.getByRole("textbox").fill(title);
       await picker.getByRole("textbox").press("Enter");

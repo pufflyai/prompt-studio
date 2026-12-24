@@ -66,10 +66,9 @@ const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceNa
   await page.goBack();
   await expect(page).toHaveURL(workspaceUrl);
   await expect(preview).toBeVisible();
-  await preview.focus();
-  await page.keyboard.press("Shift+F10");
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
+  await preview.click();
+  await openViewActions(page, "side");
+  await viewAction(page, "New session", "side").click();
 };
 
 const setTerminalNavigationState = async (page: Page, terminalInput: Locator) => {
