@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { folderProjectInput } from "../helpers/folder-project";
-import { viewAction } from "../helpers/view-actions";
+import { inlineActions, openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 
@@ -89,18 +89,22 @@ test("exports the displayed saved version as an interactive offline HTML file an
         }),
       }),
     );
-    await expect(frame.getByRole("button", { name: "Export HTML", exact: true })).toHaveCount(0);
-    const exportFromMenu = async () => {
-      await page.locator("[data-view-location]:visible").click();
+    const exportDisplayedRevision = async () => {
+      await openViewActions(page);
       await expect(viewAction(page, "Rename artifact…")).toBeVisible();
       await expect(viewAction(page, "Delete artifact…")).toBeVisible();
-      await page.getByRole("menuitem", { name: "Export HTML", exact: true }).click();
+      // Installed releases use the scoped resource action. Updated readers own the button.
+      if (await inlineActions(page).count()) {
+        await frame.getByRole("button", { name: "Export HTML", exact: true }).click();
+      } else {
+        await page.getByRole("menuitem", { name: "Export HTML", exact: true }).click();
+      }
     };
-    await exportFromMenu();
+    await exportDisplayedRevision();
     await expect(frame.getByText(/Export unavailable/)).toBeVisible();
     await page.unroute(route);
     const downloaded = page.waitForEvent("download");
-    await exportFromMenu();
+    await exportDisplayedRevision();
     const file = await downloaded;
     expect(file.suggestedFilename()).toBe("Audit report.html");
     const destination = join(repo, "exported.html");

@@ -1,6 +1,17 @@
 import { expect, test } from "bun:test";
 import { defineCommand, defineExtension, defineView, workbenchResourceKinds } from "../index";
-import { Action, Column, Panel, renderView } from "./index";
+import {
+  Action,
+  Column,
+  Live,
+  NavigationAction,
+  Panel,
+  renderGroup,
+  renderTreeRow,
+  renderView,
+  Section,
+  TreeAction,
+} from "./index";
 
 const open = defineCommand({ id: "open", title: "Open", async run() {} });
 const editor = defineView({ id: "editor", title: "Editor", body: { kind: "terminal", session: async () => ({}) } });
@@ -42,8 +53,6 @@ test("content must compose exactly one body and cannot inject DOM", () => {
   expect(() => renderView(editor, (body) => <main>{body}</main>)).toThrow();
 });
 
-import { Live, NavigationAction, Section } from "./index";
-
 test("live children are part of the view and can read a resource without any tab", async () => {
   const source = renderView(editor, (body) => (
     <>
@@ -70,4 +79,15 @@ test("live children are part of the view and can read a resource without any tab
   });
   expect(snapshot?.content[0].rows[0].label).toBe("clicked");
   expect(snapshot).not.toHaveProperty("menu");
+});
+
+test("row controls keep their own command context and group controls require a target", () => {
+  const row = renderTreeRow(<TreeAction id="open" label="Open" command={open.ref} params={{ fileId: "clicked" }} />);
+  expect(row.contextMenuActions).toEqual([
+    { id: "open", label: "Open", command: open.ref, params: { fileId: "clicked" } },
+  ]);
+  const action = { kind: "command", target: { command: open.ref } } as const;
+  const group = renderGroup(<NavigationAction id="open" label="Open" disabled action={action} />);
+  expect(group.contextMenuActions).toEqual([{ id: "open", label: "Open", disabled: true, action }]);
+  expect(() => renderGroup(<NavigationAction id="empty" label="No target" />)).toThrow("navigation target");
 });

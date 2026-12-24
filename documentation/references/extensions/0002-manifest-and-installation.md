@@ -577,7 +577,6 @@ export default defineExtension({
   commands: [createTicket],
   views: [],
   pages: [],
-  viewMenus: [],
   placements: [],
   navigationItems: [],
   modes: [],

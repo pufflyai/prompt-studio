@@ -95,7 +95,7 @@ Declare every capability before calling it. `GuestHost.call` checks names, param
 ## Add resource actions to a tree row
 
 Declare the resource represented by a row separately from the page it opens. The host resolves that resource's
-registered menu actions, so a tree does not need its own copy of ticket or workspace actions.
+actions from the owning view. A tree can reuse the same ticket or workspace actions.
 
 ```ts
 const resource = { type: "ticket", id: ticket.id, label: ticket.title };
@@ -113,19 +113,17 @@ Include the page's declared parent in the target when it requires one.
 For a file displayed inside a ticket page, the destination and action subject differ. Keep the ticket page
 target and supply commands that receive the specific file IDs:
 
-```ts
+```tsx
+import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
+
 const node: TreeNode = {
   id: file.id,
   label: file.name,
   target: ticketDocumentTarget,
-  contextMenuActions: [
-    {
-      id: "delete",
-      label: "Delete",
-      command: deleteTicketFileCommand.ref,
-      params: { ticketId: ticket.id, fileId: file.id },
-    },
-  ],
+  ...renderTreeRow(
+    <TreeAction id="delete" label="Delete" command={deleteTicketFileCommand.ref}
+      params={{ ticketId: ticket.id, fileId: file.id }} />
+  ),
 };
 ```
 
@@ -147,7 +145,7 @@ const node = {
 } satisfies TreeNode;
 ```
 
-Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Use the existing `sessionSlots` menu refs to contribute session commands. The host supplies the row resource as command context and preserves it when collecting parameters.
+Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Render `<Action subject={workbenchResourceKinds.session} command={rename.ref} />` inside the view with `renderView`. The host supplies the row resource as command context and preserves it when collecting parameters.
 
 ## Share a filtered page
 
