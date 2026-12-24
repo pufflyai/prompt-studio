@@ -60,7 +60,7 @@ export const saveAmendment = async (
     throw new Error("Applied amendments cannot be edited. Create another amendment.");
   const amendment = prepareAmendment(book, snapshot, {
     ...input,
-    id: input.id ?? plannedId ?? ctx.storage.records.ids.create(),
+    id: input.id ?? plannedId ?? ctx.storage.ids.create(),
     createdAt: previous?.value?.createdAt,
   });
   await saveRecord(
@@ -203,12 +203,12 @@ export const amendmentCommands = {
     mutating: true,
     params: { id: params.text({ required: true }) },
     async run(ctx, { id }) {
-      const { value, record } = await readRecord<Amendment>(ctx.storage, "suggestion", id);
+      const { value } = await readRecord<Amendment>(ctx.storage, "suggestion", id);
       if (!value) throw new Error("Amendment not found.");
       if (value.application && !value.appliedRevision)
         throw new Error("Application is pending. Retry Apply or cancel the application first.");
       if (value.appliedRevision) throw new Error("Applied history cannot be discarded.");
-      await deleteRecord(ctx.storage, "suggestion", id, record.revision);
+      await deleteRecord(ctx.storage, "suggestion", id);
       await announce(ctx, value.workspaceId);
       return { id };
     },

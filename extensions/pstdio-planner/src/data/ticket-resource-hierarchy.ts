@@ -1,7 +1,7 @@
 import type { JsonObject } from "@pstdio/sdk/extensions";
+import { preparePlannerIndexes } from "./storage-indexes";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-page";
-import { ticketQuerySummary } from "./ticket-query-summary";
+import { ticketQuerySummary, ticketSummaryFields } from "./ticket-query-summary";
 import { type TicketSummary, ticketSummary } from "./ticket-summary";
 
 export type TicketParentLookup = Map<string, TicketSummary>;
@@ -15,6 +15,7 @@ export const readTicketParentLookup = async (
   );
   const visited = new Set(selected.keys());
   let pending = [...lookup.values()];
+  let prepared = false;
   while (pending.length > 0) {
     const ids = new Set(
       pending.flatMap((ticket) => (ticket.parentId && !visited.has(ticket.parentId) ? [ticket.parentId] : [])),
@@ -23,24 +24,21 @@ export const readTicketParentLookup = async (
     for (const id of ids) visited.add(id);
     pending = [];
     const keys = [...ids];
+    if (keys.length && !prepared) {
+      await preparePlannerIndexes(ctx.storage);
+      prepared = true;
+    }
     for (let offset = 0; offset < keys.length; offset += 100) {
-      const ids = keys.slice(offset, offset + 100);
-      const [page, identities] = await Promise.all([
-        ticketOrderPage(ctx.storage, "selected", 0, 300, { ids }),
-        ctx.resources.identityMany({ kind: "ticket", ids }),
-      ]);
-      const numbers = new Map(
-        identities.flatMap((identity) => (identity ? [[identity.id, identity.shorthand] as const] : [])),
-      );
-      const parents = new Map<string, TicketSummary>();
-      for (const { fields } of page.rows) {
-        const id = String(fields.logical);
-        const shorthand = numbers.get(id);
-        if (!shorthand || (parents.has(id) && !fields.importedId)) continue;
-        const summary = ticketQuerySummary({ ...fields, id, shorthand });
-        if (summary) parents.set(id, summary);
+      const page = await ctx.storage.records.query({
+        index: "ticket-view",
+        where: { field: "id", op: "in", value: keys.slice(offset, offset + 100) },
+        fields: ticketSummaryFields,
+        limit: 100,
+      });
+      for (const row of page.records) {
+        const summary = ticketQuerySummary(row.fields);
+        if (summary) pending.push(summary);
       }
-      pending.push(...parents.values());
     }
     for (const ticket of pending) lookup.set(ticket.id, ticket);
   }
@@ -85,13 +83,14 @@ const createTicketResourceIdentity = (
   };
 };
 
-export const ticketLineage = <T extends { id: string; parentId?: string | null }>(
-  ticket: T,
-  parentLookup: ReadonlyMap<string, T>,
+export const resolveTicketHierarchy = (
+  ticket: TicketSummary,
+  parentLookup: TicketParentLookup = new Map(),
+  extensionId = "pstdio.planner",
 ) => {
   const lineage = [];
   const visitedTicketIds = new Set<string>();
-  let current: T | undefined = ticket;
+  let current: TicketSummary | undefined = ticket;
 
   while (current && !visitedTicketIds.has(current.id)) {
     lineage.push(current);
@@ -99,15 +98,7 @@ export const ticketLineage = <T extends { id: string; parentId?: string | null }
     current = current.parentId ? parentLookup.get(current.parentId) : undefined;
   }
 
-  return lineage.reverse();
-};
-
-export const resolveTicketHierarchy = (
-  ticket: TicketSummary,
-  parentLookup: TicketParentLookup = new Map(),
-  extensionId = "pstdio.planner",
-) => {
-  const lineage = ticketLineage(ticket, parentLookup);
+  lineage.reverse();
   const identity = createTicketResourceIdentity(lineage, lineage.length - 1, extensionId);
   // Menus read the state of the open or clicked ticket. When expressions only match
   // equal values, so the state is always present.

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "../data/collections";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
-
+import { plannerStorageIndexes } from "../data/storage-indexes";
 import { countStorageWrites } from "../data/storage-writes.fixture";
 import { putTicket } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
@@ -11,7 +11,7 @@ import { discloseParent, parentLaneOptions, queryParentLane } from "./parent-lan
 import { queryTicketLaneRowsCommand, readTicketLaneDetailsCommand } from "./query-ticket-lane-rows";
 
 test("pages eligible parent tickets and counts direct children outside the selected tag option", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   let sequence = 0;
   const add = async (id: string, fields: Partial<Ticket> = {}) => {
@@ -92,7 +92,7 @@ test("pages eligible parent tickets and counts direct children outside the selec
 });
 
 test("uses an existing multi-select tag and clears the lane after its option is removed", async () => {
-  const { storage, counter } = countStorageWrites(plannerStorage());
+  const { storage, counter } = countStorageWrites(createMemoryStorage());
   const ctx = makeCommandContext({ storage, params: {} });
   const options = [
     { id: "initiative", name: "Initiative", color: "blue", sortOrder: 0, icon: null, description: null },
@@ -123,15 +123,14 @@ test("uses an existing multi-select tag and clears the lane after its option is 
   });
   expect(counter.writes).toBe(0);
 
-  const models = storage.records.readModels;
-  const project = models.project.bind(models);
+  const query = storage.records.query.bind(storage.records);
   let deleting = true;
-  models.project = async (input) => {
-    if (deleting && input.fields?.includes("logical")) {
+  storage.records.query = async (input) => {
+    if (deleting && input.index === "ticket-view" && input.fields?.includes("id")) {
       deleting = false;
       await putTag(storage, { ...tag, options: [options[1]!] });
     }
-    return project(input);
+    return query(input);
   };
   expect(await queryTicketLaneRowsCommand.run(ctx, scope)).toMatchObject({ rows: [], baseRule: undefined });
   await putTag(storage, tag);
@@ -140,11 +139,10 @@ test("uses an existing multi-select tag and clears the lane after its option is 
 
   // Sync restores the configured option just after its missing definition was read.
   ctx.settings.get = async () => "initiative";
-  const query = storage.records.query.bind(storage.records);
   let restoring = true;
   storage.records.query = async (input) => {
     const page = await query(input);
-    if (restoring && input.kind === "ticket-tags") {
+    if (restoring && input.index === "definitions:ticket-tags") {
       restoring = false;
       await putTag(storage, tag);
     }
@@ -158,7 +156,7 @@ test("uses an existing multi-select tag and clears the lane after its option is 
 });
 
 test("the built-in lane finds parents without a tag and retains nested parents as direct children", async () => {
-  const { storage, counter } = countStorageWrites(plannerStorage());
+  const { storage, counter } = countStorageWrites(createMemoryStorage());
   const ctx = makeCommandContext({ storage, params: {} });
   for (const [id, parentId] of [
     ["root", null],
@@ -211,8 +209,8 @@ test("the built-in lane finds parents without a tag and retains nested parents a
 });
 
 test("opening a saved lane does not seed project data or migrate records", async () => {
-  const { storage, counter } = countStorageWrites(plannerStorage());
-
+  const { storage, counter } = countStorageWrites(createMemoryStorage());
+  await storage.records.defineIndexes(plannerStorageIndexes());
   const ctx = makeCommandContext({ storage, params: {} });
   const input = {
     projectId: ctx.projectId,
@@ -228,29 +226,23 @@ test("opening a saved lane does not seed project data or migrate records", async
 });
 
 test("a concurrent sync restarts a first lane read but invalidates a continuation", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await seedDefaultStatuses(storage);
   const ctx = makeCommandContext({ storage, params: {} });
-  const models = storage.records.readModels;
-  const project = models.project.bind(models);
-  const sync = (synced: boolean) =>
-    storage.records.commit({
-      operationId: storage.records.ids.create(),
-      edits: [{ id: "synced", kind: "setting", replace: { synced } }],
-    });
+  const query = storage.records.query.bind(storage.records);
   let pending = true;
-  models.project = async (input) => {
-    if (pending && input.fields?.includes("title")) {
+  storage.records.query = async (input) => {
+    if (pending && input.index === "ticket-view" && input.revision && input.fields?.includes("title")) {
       pending = false;
-      await sync(true);
+      await storage.set("synced", true);
     }
-    return project(input);
+    return query(input);
   };
   const page = await queryTicketLaneRowsCommand.run(ctx, { sorts: [{ attributeId: "created", direction: "desc" }] });
   expect(page?.rows).toEqual([]);
   const lookup = { revision: page!.revision, rowId: "missing" };
   expect(await queryTicketLaneRowsCommand.run(ctx, lookup)).toMatchObject({ rows: [], revision: page!.revision });
-  await sync(false);
+  await storage.set("synced", false);
   await expect(queryTicketLaneRowsCommand.run(ctx, lookup)).rejects.toThrow("stale");
   await expect(queryTicketLaneRowsCommand.run(ctx, { revision: page!.revision })).rejects.toThrow("stale");
 });

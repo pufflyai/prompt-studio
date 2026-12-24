@@ -3,7 +3,6 @@ import { PocketCoderError } from "./connection";
 import type { EnvironmentCleanupInput } from "./environment-cleanup";
 import { persistResult } from "./result-persistence";
 import { runError } from "./run-result";
-import { runSlot, saveRun } from "./run-store";
 import type { RunDeps, RunRecord, RunSummary } from "./runs";
 
 // These explicit rejections happen before dispatch. A generic outage or lost
@@ -43,9 +42,16 @@ export async function saveSubmissionFailure(
 }
 
 async function saveFailureSummary(deps: RunDeps, record: RunRecord, summary: RunSummary) {
+  const recordId = deps.store.records.id(`run:${record.runId}`);
   while (true) {
-    const current = await runSlot(deps.store, record.runId);
-    if (!current.row || current.run?.summary) return;
-    if (current.run && (await saveRun(current, { ...current.run, summary }))) return;
+    const current = await deps.store.records.read(recordId);
+    if (!current.exists || current.deleted || (current.value as unknown as RunRecord)?.summary) return;
+    if (
+      await deps.store.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId, expectedRevision: current.revision, set: { "/summary": { ...summary } } }],
+      })
+    )
+      return;
   }
 }

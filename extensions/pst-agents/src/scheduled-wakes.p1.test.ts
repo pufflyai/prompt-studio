@@ -5,10 +5,22 @@ import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsReconcile, runsRetry } from "./commands";
 import { editorViews } from "./editors";
 import { runsStop } from "./history-commands";
+import {
+  agentIndex,
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  identityIndex,
+  learningIndex,
+  memoryIndex,
+  postIndex,
+  runIndex,
+  scheduledWakeIndex,
+} from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun, refreshRun, runKind } from "./runs";
 import { scheduledWakeCompletionHook } from "./scheduled-wake-replies";
 import {
@@ -18,7 +30,6 @@ import {
   retryScheduledWake,
   scheduleWake,
 } from "./scheduled-wakes";
-import { address } from "./storage";
 import { planOpening } from "./supervisor-defaults";
 
 function dispatch(ctx: CommandContext, wakeId: string, jobId = "job-1") {
@@ -50,6 +61,19 @@ async function fixture() {
     ...f.ctx.invocation,
     authority: { version: 1, projectId: f.ctx.projectId, deviceId: "device", subject: null },
   };
+  await f.ctx.storage.records.defineIndexes([
+    agentIndex,
+    runIndex,
+    routineIndex,
+    occurrenceIndex,
+    channelApprovalIndex,
+    externalWorkspaceIndex,
+    identityIndex,
+    memoryIndex,
+    learningIndex,
+    postIndex,
+    scheduledWakeIndex,
+  ]);
   const jobs = new Map<string, AutomationRun>();
   const jobKeys = new Map<string, AutomationRun>();
   const enqueued: Parameters<typeof f.ctx.automation.enqueue>[0][] = [];
@@ -111,7 +135,7 @@ test("scheduling a wake preserves the original time, task and profile without st
     "original time and task",
   );
   expect(enqueuedWakeParams(f.enqueued)).toEqual([{ wakeId: wake.wakeId }]);
-  expect((await loadAgent(f.ctx.storage, f.agent.id)).record.rev).toBe(before.record.rev);
+  expect((await loadAgent(f.ctx.storage, f.agent.id)).record.revision).toBe(before.record.revision);
   await expect(dispatch(f.ctx, wake.wakeId)).rejects.toThrow("not due");
   await configureAgent(f.ctx, {
     agentId: f.agent.id,
@@ -779,15 +803,15 @@ test("a scheduled refusal cannot overwrite another worker's submission claim", a
   const ownerRun = await readRun(f.ctx.storage, wakeId);
   const storage = f.ctx.storage;
   const commit = storage.records.commit;
-
+  const compare = storage.records.commitIfCurrent;
   const markSubmission = async (group: Parameters<typeof commit>[0]) => {
     const refusal = group.edits.find(
-      (edit) => "replace" in edit && "replace" in edit && edit.replace.status === "refused",
+      ({ replace }) => replace && typeof replace === "object" && "status" in replace && replace.status === "refused",
     );
     if (!refusal) return;
     await commit({
       operationId: crypto.randomUUID(),
-      edits: [{ id: refusal.id, kind: refusal.kind, set: { "/submissionStarted": true } }],
+      edits: [{ recordId: refusal.recordId, set: { "/submissionStarted": true } }],
     });
     f.receipts.set(ownerRun.admissionKey!, {
       key: ownerRun.admissionKey!,
@@ -803,7 +827,10 @@ test("a scheduled refusal cannot overwrite another worker's submission claim", a
     await markSubmission(group);
     return commit(group);
   };
-
+  storage.records.commitIfCurrent = async (group) => {
+    await markSubmission(group);
+    return compare(group);
+  };
   await runsRetry.run(f.ctx, { runId: wakeId });
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
 });
@@ -836,19 +863,19 @@ test("a dismissal committed during submission claim prevents the host call", asy
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   const storage = f.ctx.storage;
-  const commit = storage.records.commit;
-  storage.records.commit = async (group) => {
+  const commit = storage.records.commitIfCurrent;
+  storage.records.commitIfCurrent = async (group) => {
     const result = await commit(group);
-    const claim = group.edits.find((edit) => "set" in edit && edit.set?.["/submissionStarted"] === true);
+    const claim = group.edits.find(({ set }) => set?.["/submissionStarted"] === true);
     if (claim) {
       // Another process can dismiss the wake while this worker holds its local admission lock.
       const { record: profile } = await loadAgent(storage, f.agent.id);
-      const run = await storage.records.get(claim.id);
+      const run = await storage.records.read(claim.recordId);
       await commit({
         operationId: crypto.randomUUID(),
         edits: [
-          { id: profile.id, kind: profile.kind, set: { "/activeRunId": null } },
-          { id: run!.id, kind: run!.kind, set: { "/status": "abandoned" } },
+          { recordId: profile.recordId, expectedRevision: profile.revision, set: { "/activeRunId": null } },
+          { recordId: run.recordId, expectedRevision: run.revision, set: { "/status": "abandoned" } },
         ],
       });
     }
@@ -1179,7 +1206,7 @@ for (const retainedSession of [false, true]) {
     const release = Promise.withResolvers<void>();
     const commit = f.ctx.storage.records.commit;
     f.ctx.storage.records.commit = async (group) => {
-      if (group.edits.some((edit) => edit.id.includes("scheduled-wake:"))) {
+      if (group.edits.some((edit) => edit.recordId.includes("scheduled-wake:"))) {
         held.resolve();
         await release.promise;
       }
@@ -1251,9 +1278,9 @@ for (const action of ["cancel", "delete"] as const) {
     const f = await fixture();
     const held = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const commit = f.ctx.storage.records.commit;
-    f.ctx.storage.records.commit = async (group) => {
-      if (group.edits.some((edit) => "set" in edit && edit.set?.["/reservation"])) {
+    const commit = f.ctx.storage.records.commitIfCurrent;
+    f.ctx.storage.records.commitIfCurrent = async (group) => {
+      if (group.edits.some((edit) => edit.set?.["/reservation"])) {
         held.resolve();
         await release.promise;
       }
@@ -1336,7 +1363,7 @@ test("cancellation also closes an attempt saved after reading the wake", async (
   const release = Promise.withResolvers<void>();
   const commit = f.ctx.storage.records.commit;
   f.ctx.storage.records.commit = async (group) => {
-    if (group.edits.some((edit) => "delete" in edit)) {
+    if (group.edits.some((edit) => edit.deleted)) {
       held.resolve();
       await release.promise;
     }
@@ -1469,11 +1496,7 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
   const release = Promise.withResolvers<void>();
   const commit = f.ctx.storage.records.commit;
   f.ctx.storage.records.commit = async (group) => {
-    if (
-      group.edits.some(
-        (edit) => edit.id === address(f.ctx.storage.records, `run:${wakeId}`) && "replace" in edit && edit.replace,
-      )
-    ) {
+    if (group.edits.some((edit) => edit.recordId === f.ctx.storage.records.id(`run:${wakeId}`) && edit.replace)) {
       held.resolve();
       await release.promise;
     }

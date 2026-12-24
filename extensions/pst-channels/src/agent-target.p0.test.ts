@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { fenceAgentBinding, resolveAgentRequest, resolveAgentTarget } from "./agent-target";
-import { channelsStorage } from "./channels-storage.fixture";
 import type { Binding, Inbound } from "./inbound-store";
 
 const installation = { agentId: "agent-a", appId: "A123", teamId: "T123", channelId: "C123" };
@@ -30,7 +29,7 @@ const binding: Binding = {
   agentTarget: { agentId: installation.agentId, revision: "approved" },
 };
 const context = (execute: CommandContext["commands"]["execute"]) =>
-  makeCommandContext({ storage: channelsStorage(), params: {}, overrides: { commands: { execute } } });
+  makeCommandContext({ storage: createMemoryStorage(), params: {}, overrides: { commands: { execute } } });
 
 test("fails closed for missing or incompatible providers and different audience receipts", async () => {
   const absent = context(

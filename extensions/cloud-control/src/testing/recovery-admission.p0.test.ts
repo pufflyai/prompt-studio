@@ -5,7 +5,7 @@ import { startCollection } from "./collection";
 import { recoverEnvironmentCleanup, rememberEnvironmentCleanup } from "./environment-cleanup";
 import { claimEnvironment } from "./environments";
 import { rememberRunLog } from "./run-log";
-import { createRunStorage, seedRun } from "./run-storage-fixture";
+import { createRunStorage } from "./run-storage-fixture";
 import type { RunRecord } from "./runs";
 
 test("background recovery prioritizes lifecycle work and leaves admission room for a new launch", async () => {
@@ -58,7 +58,7 @@ test("background recovery prioritizes lifecycle work and leaves admission room f
   });
   for (let index = 0; index < 100; index++) {
     const runId = `collect-${String(index).padStart(3, "0")}`;
-    await seedRun(store, `run:${runId}`, record(runId));
+    await store.set(`run:${runId}`, record(runId));
   }
   for (let index = 0; index < 9; index++) {
     const runId = `cleanup-${index}`;
@@ -66,7 +66,7 @@ test("background recovery prioritizes lifecycle work and leaves admission room f
     await claimEnvironment(store, environmentId, runId);
     await rememberEnvironmentCleanup(store, { runId, environmentId, stop: true });
     const logId = `log-${index}`;
-    await seedRun(store, `run:${logId}`, {
+    await store.set(`run:${logId}`, {
       ...record(logId),
       summary: {
         runId: logId,
@@ -81,7 +81,7 @@ test("background recovery prioritizes lifecycle work and leaves admission room f
     await rememberRunLog(store, logId);
   }
   await recoverEnvironmentCleanup.run(ctx, {});
-  await seedRun(store, "run:direct", record("direct"));
+  await store.set("run:direct", record("direct"));
   await expect(startCollection(ctx, "direct")).resolves.toBeString();
   const background = queued.slice(0, -1).map((job) => (typeof job.command === "string" ? job.command : job.command.id));
   expect(background).toEqual([

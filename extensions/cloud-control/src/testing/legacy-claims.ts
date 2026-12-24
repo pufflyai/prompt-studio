@@ -1,22 +1,20 @@
 import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { workQueue } from "../cloud-records";
 import { connectionApi } from "./connection";
 import { hasEnvironmentCleanup, rememberEnvironmentCleanup } from "./environment-cleanup";
 import { type Claim, durableClaim, listEnvironments } from "./environments";
-import { runSlot } from "./run-store";
 import type { RunRecord } from "./runs";
 
 type LegacyContext = Pick<ExtensionContextBase, "storage" | "logger"> &
   Partial<Pick<ExtensionContextBase, "connections" | "projectId">>;
 
 export async function handoffLegacyRun(store: ExtensionStorageApi, environmentId: string, runId: string) {
-  const run = (await runSlot(store, runId)).run;
+  const run = await store.get<RunRecord>(`run:${runId}`);
   if (!run || run.environmentId !== environmentId) return false;
-  const claims = workQueue<Claim>(store, "environment-claims");
+  const claims = store.collection<Claim>("environment-claims");
   while (true) {
-    const current = await claims.open(environmentId);
+    const current = await claims.read(environmentId);
     if (current?.value.runId !== runId || !current.value.legacy) return true;
-    if (await claims.revise(current, durableClaim(runId))) return true;
+    if (await claims.updateIfUnchanged(environmentId, current.revision, durableClaim(runId))) return true;
   }
 }
 
@@ -52,23 +50,23 @@ async function reconcileTerminalClaim(store: ExtensionStorageApi, claim: Claim, 
     (summary.status === "timed_out" && summary.error)
   )
     return;
-  const claims = workQueue<Claim>(store, "environment-claims");
-  const current = await claims.open(run.environmentId);
+  const claims = store.collection<Claim>("environment-claims");
+  const current = await claims.read(run.environmentId);
   if (!current || current.value.runId !== claim.runId || !expiredLease(current.value)) return;
   const cleanup = { environmentId: run.environmentId, runId: run.runId, stop: true };
   if (await hasEnvironmentCleanup(store, cleanup)) return;
   if (run.stopAfterRun) await rememberEnvironmentCleanup(store, cleanup);
-  else await claims.release(current);
+  else await claims.deleteIfValue(run.environmentId, current.value);
 }
 
 export async function recoverLegacyClaims(ctx: LegacyContext) {
-  const claims = workQueue<Claim>(ctx.storage, "environment-claims");
+  const claims = ctx.storage.collection<Claim>("environment-claims");
   const orphans = new Set<string>();
-  for (const claim of await claims.entries()) {
+  for (const claim of await claims.list()) {
     if (claim.legacy) {
       await rememberOrphan(ctx.storage, claim.legacy.environmentId, claim.runId);
     } else if (expiredLease(claim)) {
-      const run = (await runSlot(ctx.storage, claim.runId)).run;
+      const run = await ctx.storage.get<RunRecord>(`run:${claim.runId}`);
       if (run) await reconcileTerminalClaim(ctx.storage, claim, run);
       else orphans.add(claim.runId);
     }
@@ -77,7 +75,7 @@ export async function recoverLegacyClaims(ctx: LegacyContext) {
   // Inventory supplies keys without interpreting the storage's opaque addresses.
   const inventory = await listEnvironments(connectionApi(ctx.connections), ctx.projectId, true);
   for (const environment of inventory) {
-    const current = await claims.open(environment.id);
+    const current = await claims.read(environment.id);
     if (
       !current ||
       !orphans.has(current.value.runId) ||
@@ -87,9 +85,9 @@ export async function recoverLegacyClaims(ctx: LegacyContext) {
       current.value.until > Date.now()
     )
       continue;
-    if ((await runSlot(ctx.storage, current.value.runId)).run) continue;
+    if (await ctx.storage.get(`run:${current.value.runId}`)) continue;
     const fenced = { ...durableClaim(current.value.runId), legacy: { environmentId: environment.id } };
-    if (!(await claims.revise(current, fenced))) continue;
+    if (!(await claims.updateIfUnchanged(environment.id, current.revision, fenced))) continue;
     await rememberOrphan(ctx.storage, environment.id, current.value.runId);
   }
 }

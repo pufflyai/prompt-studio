@@ -21,7 +21,7 @@ export const createZiplineIssue = defineCommand({
     const status = selectedStatus === "" || selectedStatus == null ? "Backlog" : selectedStatus;
     if (!["Backlog", "In progress", "Done"].includes(String(status))) throw new Error("Unknown issue status");
     const issue: ZiplineIssue = {
-      id: `ZIP-${ctx.storage.records.ids.create()}`,
+      id: `ZIP-${ctx.storage.ids.create()}`,
       title,
       summary: input.summary?.trim() ?? "",
       status: status as IssueStatus,

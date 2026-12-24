@@ -1,10 +1,9 @@
-import { migratePlannerStorage } from "./migrate-storage";
 import { findStoredTicket } from "./resolve";
-import { readReviewLinkProjections } from "./review-link-projections";
+import { readReviewLinkProjections, reviewLinkProjectionFields } from "./review-link-projections";
+import { preparePlannerIndexes } from "./storage-indexes";
 import { normalizeTicketDependencies } from "./ticket-dependencies";
 import type { TicketContext } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-page";
-
+import { ticketQuerySummary, ticketSummaryFields } from "./ticket-query-summary";
 import type { Ticket } from "./types";
 
 type DependencyTicket = Pick<
@@ -30,29 +29,25 @@ const dependencyTicket = ({
 });
 
 const readDependencySummaries = async (ctx: TicketContext, ids: string[]) => {
-  const [page, identities] = await Promise.all([
-    ticketOrderPage(ctx.storage, "dependencies", 0, 300, { ids }),
-    ctx.resources.identityMany({ kind: "ticket", ids }),
-  ]);
-  const numbers = new Map(
-    identities.flatMap((identity) => (identity ? [[identity.id, identity.shorthand] as const] : [])),
-  );
-  const summaries = new Map<string, DependencyTicket>();
-  for (const { fields } of page.rows) {
-    const id = String(fields.logical);
-    const shorthand = numbers.get(id);
-    if (!shorthand || (summaries.has(id) && !fields.importedId)) continue;
-    summaries.set(id, {
-      id,
-      shorthand,
-      statusId: typeof fields.statusId === "string" ? fields.statusId : null,
-      updatedAt: typeof fields.updatedAt === "string" ? fields.updatedAt : "",
-      dependsOn: Array.isArray(fields.dependsOn) ? fields.dependsOn.filter((value) => typeof value === "string") : [],
-      reviewLinks: readReviewLinkProjections(fields),
-      blockedReason: typeof fields.blockedReason === "string" ? fields.blockedReason : undefined,
-    });
-  }
-  return [...summaries.values()];
+  const page = await ctx.storage.records.query({
+    index: "ticket-view",
+    where: { field: "id", op: "in", value: ids },
+    fields: [...ticketSummaryFields, ...reviewLinkProjectionFields, "blockedReason"],
+    limit: 100,
+    orderBy: [],
+  });
+  return page.records.flatMap(({ fields }) => {
+    const summary = ticketQuerySummary(fields);
+    return summary
+      ? [
+          {
+            ...summary,
+            reviewLinks: readReviewLinkProjections(fields),
+            blockedReason: typeof fields.blockedReason === "string" ? fields.blockedReason : undefined,
+          },
+        ]
+      : [];
+  });
 };
 
 // Records which ticket ID each reference resolved to, so callers match shorthands the same way.
@@ -95,7 +90,7 @@ export const readTicketDependencyClosure = async (ctx: TicketContext, ref: strin
   const seen = new Set<string>();
   const resolved = new Map<string, string>();
   let pending = selected ? [selected] : [];
-  await migratePlannerStorage(ctx);
+  await preparePlannerIndexes(ctx.storage);
   while (pending.length) {
     const refs = nextReferences(pending, tickets, seen);
     pending = [];

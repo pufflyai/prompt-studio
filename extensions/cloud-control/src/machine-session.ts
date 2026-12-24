@@ -1,5 +1,4 @@
 import { type CommandContext, sessionBrowser } from "@pstdio/sdk/extensions";
-import { preference, savePreference } from "./cloud-records";
 import type { ControllerMachine } from "./machines";
 
 const relayHarness = "pstdio.harness-codex.harness.codex";
@@ -23,7 +22,7 @@ export async function connectRelaySession(ctx: CommandContext, instanceId: strin
     throw new Error("The machine’s Prompt Studio device is offline. Start its relay connection and try again.");
 
   const key = `machine-session:${instanceId}:${machine.id}`;
-  const sessionId = await preference<string>(ctx.storage, key);
+  const sessionId = await ctx.storage.get<string>(key);
   const existing = sessionId ? await ctx.sessions.get(sessionId) : null;
   if (existing?.agent === relayHarness) return existing;
 
@@ -32,7 +31,7 @@ export async function connectRelaySession(ctx: CommandContext, instanceId: strin
     ...target,
     harness: { harnessId: relayHarness },
   });
-  await savePreference(ctx.storage, key, session.id);
+  await ctx.storage.set(key, session.id);
   return session;
 }
 

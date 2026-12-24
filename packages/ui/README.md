@@ -38,7 +38,9 @@ Import `LazyMarkdownEditor` from `@pstdio/ui/lazy-markdown-editor` when a host r
 an editor before opening a document. This entry loads the editor when mounted; the
 `./rich-text` entry also exports the eager editor and its supporting tools. Import
 `ChatSkeleton` from `@pstdio/ui/chat-skeleton` to show a session loading state
-without loading the conversation and editor implementation.
+without loading the conversation and editor implementation. Hosts that register
+link handlers at startup can import `parseChatLink` and `isGuessedChatLink` from
+`@pstdio/ui/chat-links` before mounting a conversation.
 
 Code and diff editors follow the active theme preference, including live theme previews.
 Themes can supply a `monacoTheme` palette. Otherwise, the editors use the built-in

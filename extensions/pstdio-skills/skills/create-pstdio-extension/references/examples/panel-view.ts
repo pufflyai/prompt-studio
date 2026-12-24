@@ -1,4 +1,3 @@
-import { projectRecordId } from "@pstdio/sdk/data";
 import {
   type CommandContext,
   defineCommand,
@@ -17,25 +16,19 @@ import {
 const note = defineResourceKind({ id: "note", label: "Note" });
 const draft = defineResourceKind({ id: "note-draft", label: "Draft" });
 export const notePage = { kind: "page", id: "note" } as const;
-async function save(ctx: CommandContext, kind: "note" | "draft", value: { id: string; title: string; type: string }) {
-  const { records } = ctx.storage;
-  const id = projectRecordId(records.projectId, `${kind}/${value.id}`);
-  const result = await records.commit({
-    operationId: records.ids.create(),
-    conditional: true,
-    localGuards: [{ id, at: null }],
-    edits: [{ kind, id, replace: value }],
+const save = (ctx: CommandContext, key: string, value: { id: string; title: string; type: string }) =>
+  ctx.storage.records.commit({
+    operationId: ctx.storage.ids.create(),
+    edits: [{ recordId: ctx.storage.records.id(key), replace: value }],
   });
-  if (result.state === "refused") throw new Error("Could not create note.");
-}
 
 export const createNote = defineCommand({
   id: "create-note",
   title: "Save note",
   params: { title: params.text({ required: true }) },
   async run(ctx, input) {
-    const id = ctx.storage.records.ids.create();
-    await save(ctx, "note", { id, title: input.title, type: note.id });
+    const id = ctx.storage.ids.create();
+    await save(ctx, `note/${id}`, { id, title: input.title, type: note.id });
     const resource = { type: note.id, id, label: input.title };
     // A resource-free Main composer changes page. A draft viewer keeps its current owner.
     ctx.navigation.open({
@@ -52,8 +45,8 @@ const newViewer = defineCommand({
   id: "new-viewer",
   title: "New note viewer",
   async run(ctx) {
-    const id = ctx.storage.records.ids.create();
-    await save(ctx, "draft", { id, title: "New note", type: draft.id });
+    const id = ctx.storage.ids.create();
+    await save(ctx, `draft/${id}`, { id, title: "New note", type: draft.id });
     ctx.navigation.open({
       kind: "panel",
       panel: { kind: "placement", id: "notes" },
@@ -65,14 +58,7 @@ const newViewer = defineCommand({
 const tab: PlacementTabPresentation = {
   async query(ctx, input) {
     const from = input.renderer.resource;
-    const rows = [];
-    let after: string | undefined;
-    do {
-      const page = await ctx.storage.records.query({ kind: "note", limit: 50, orderBy: "id", desc: true, after });
-      rows.push(...page.rows);
-      after = page.next ?? undefined;
-    } while (after);
-    const notes = rows.flatMap((record) => {
+    const notes = (await ctx.storage.records.list()).flatMap((record) => {
       const value = record.value;
       if (
         !value ||
@@ -145,12 +131,6 @@ const detail = definePage({
   slots: [],
 });
 export default defineExtension({
-  storage: {
-    kinds: {
-      note: { upgrade: { prefix: "note/" }, text: ["/title"], indexes: [{ orderBy: ["id"] }] },
-      draft: { upgrade: { prefix: "draft/" }, text: ["/title"] },
-    },
-  },
   resourceKinds: [note, draft],
   views: [editor],
   pages: [home, detail],

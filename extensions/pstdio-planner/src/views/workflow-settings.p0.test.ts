@@ -1,16 +1,16 @@
 import { expect, test } from "bun:test";
 import type { ControlParam } from "@pstdio/sdk/extensions";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { automationPolicyCommand } from "../commands/automation-policy";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { statusesCollection } from "../data/collections";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { selectedReviewHarness } from "../data/review-harness";
 import { emptyWorkflowStatuses, readCompletedStatusIds } from "../data/workflow-statuses";
 import { queryWorkflowSettings, saveWorkflowSettings } from "./workflow-settings";
 
 test("an unconfigured project uses the built-in workflow statuses and an automation limit of eight", async () => {
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: { settings: { all: async () => ({}), get: async () => undefined } },
   });
@@ -27,7 +27,7 @@ test("an unconfigured project uses the built-in workflow statuses and an automat
 });
 
 test("native workflow controls expose current status IDs, icons, colors, and saved selections", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const selections = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"] };
   const settings: Record<string, unknown> = { "workflow.statuses": selections };
   const ctx = makeCommandContext({
@@ -64,7 +64,7 @@ test("native workflow controls expose current status IDs, icons, colors, and sav
 test("workflow settings save a paused automation limit and preserve deliberately cleared statuses", async () => {
   const settings: Record<string, unknown> = {};
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       settings: {
@@ -91,7 +91,7 @@ test("workflow settings save a paused automation limit and preserve deliberately
 test("the reviewer model stays unselected until chosen, and turning the review off returns to the default", async () => {
   const settings: Record<string, unknown> = { "workflow.statuses": emptyWorkflowStatuses() };
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       settings: {
@@ -130,7 +130,7 @@ test("the reviewer model stays unselected until chosen, and turning the review o
 test("workflow settings keep the target branch as free text", async () => {
   const settings: Record<string, unknown> = { "implementation.defaultTargetBranch": "origin/old-release" };
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       settings: {

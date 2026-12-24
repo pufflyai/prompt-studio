@@ -1,10 +1,9 @@
 import { expect, jest, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { resolvePrs, resolveRuns } from "./commands";
-import { githubStorage } from "./github-storage.fixture";
 
 const context = () =>
-  makeCommandContext({ storage: githubStorage(), params: {}, overrides: { extensionId: "pstdio.github" } });
+  makeCommandContext({ storage: createMemoryStorage(), params: {}, overrides: { extensionId: "pstdio.github" } });
 const refs = (type: string, ids: number[]) =>
   ids.map((n) => ({
     type,
@@ -124,7 +123,7 @@ test("concurrent resolutions share status reads within a project, never across p
   await resolveRuns.run(ctx, { resources });
   expect(calls).toBe(1);
   const other = makeCommandContext({
-    storage: githubStorage(),
+    storage: createMemoryStorage(),
     params: {},
     projectId: "unrelated",
     overrides: { extensionId: "pstdio.github" },

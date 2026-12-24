@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
 
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { workspaceArgs } from "./archive-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { listTicketFilesTreeCommand } from "./ticket-files";
@@ -14,7 +14,7 @@ const treeParams = (ticket: { id: string; shorthand: string }) => ({
 
 describe("ticket files tree empty sections", () => {
   test("keeps creation available while hiding empty linked-resource groups", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
 
     const sections = await listTicketFilesTreeCommand.run(
@@ -35,7 +35,7 @@ describe("ticket files tree workspace metadata", () => {
     false,
     true,
   ])("shows only explicit workspace links when the default folder is linked: %s", async (linked) => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
     const home = {
       id: "project-folder",
@@ -61,7 +61,7 @@ describe("ticket files tree workspace metadata", () => {
   });
 
   test("adds workspace metadata to ticket-linked workspace resource nodes", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const parent = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Parent" } })));
     const ticket = await createTicketCommand.run(
       ...(await workspaceArgs({ storage, params: { title: "Child", parentId: parent.id } })),

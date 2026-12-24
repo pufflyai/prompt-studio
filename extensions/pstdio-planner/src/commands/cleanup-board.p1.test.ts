@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { saveOwnedTemplate } from "../data/template-store";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createSessionResource, makeCommandContext } from "./command-context.fixture";
@@ -10,7 +9,7 @@ test("starts project cleanup with the selected model and editable prompt, withou
   const navigations: unknown[] = [];
   const session = createSessionResource();
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resource: { type: "ticket", id: "unrelated-ticket" },

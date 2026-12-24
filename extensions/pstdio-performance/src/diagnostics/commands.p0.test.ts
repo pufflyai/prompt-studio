@@ -5,18 +5,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { createDiagnosticCommands } from "./commands";
 import { captureFiles } from "./files";
 import { diagnosticRunning } from "./types";
 
 type Run = NonNullable<Awaited<ReturnType<CommandContext["automation"]["get"]>>>;
-const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
 const directories: string[] = [];
 afterEach(async () => {
-  for (const fixture of fixtures) await fixture.close();
-  fixtures.clear();
   await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 const setup = async (diagnostics?: CommandContext["diagnostics"]) => {
@@ -29,10 +25,8 @@ const setup = async (diagnostics?: CommandContext["diagnostics"]) => {
   let rejectAdmission = false;
   const extraRuns = new Map<string, Run>();
   let beforeRead: ((id: string) => Promise<void>) | undefined;
-  const fixture = createMemoryRecords({ kinds: {} });
-  fixtures.add(fixture);
   const context = makeCommandContext({
-    storage: fixture.storage,
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       extensionId: "pstdio.pstdio-performance",

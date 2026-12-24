@@ -2,8 +2,6 @@ import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/ex
 import { resolveAgentTarget } from "./agent-target";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import { queueRetirement, retireBinding } from "./binding-retirement";
-import { channelPage } from "./channel-model";
-import { commitChannels } from "./channel-records";
 import { slackChannelId, slackUserId } from "./gateway-protocol";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
 import { requireSession } from "./session-target";
@@ -128,7 +126,8 @@ const sourceConnectionGuard = async (ctx: CommandContext, revision: string, scop
   if (!(await isSlackConnected(ctx, value))) throw new Error(connectBeforeAdding);
   // Ordered commits check only explicit paths. A concurrent disconnect must reject the entire addition.
   return {
-    slot: record,
+    recordId: record.recordId,
+    expectedRevision: revision,
     set: {
       "/desired": value.desired,
       "/health": value.health,
@@ -154,12 +153,16 @@ const saveBindingChange = async (
       ? await sourceConnectionGuard(ctx, connectionRevision, next.teamId, observed.value)
       : undefined;
   if (guard || audience) {
-    const accepted = await commitChannels(ctx.storage, [
-      ...(guard ? [guard] : []),
-      ...(audience ? [audience] : []),
-      { slot: observed.record, replace: next },
-    ]);
-    if (!accepted) throw new Error("Slack changed. Check the connection and try again.");
+    const result = await ctx.storage.records.commit({
+      operationId: ctx.storage.ids.create(),
+      edits: [
+        ...(guard ? [guard] : []),
+        ...(audience ? [audience] : []),
+        { recordId: observed.record.recordId, expectedRevision: observed.record.revision, replace: next },
+      ],
+    });
+    if (result.state === "refused" || result.state === "needs-attention")
+      throw new Error("Slack changed. Check the connection and try again.");
   } else if (!(await writeBinding(ctx.storage, next, observed.record))) {
     throw new Error("The binding changed. Reload it first.");
   }
@@ -346,8 +349,8 @@ const listBindings = defineCommand({
   cli: { path: ["bindings", "list"] },
   params: { cursor: params.text({ label: l10n("destinations.cursor", "Page cursor") }) },
   async run(ctx, { cursor }) {
-    const result = await channelPage(ctx.storage, "bindings", {}, 50, cursor);
-    return { items: result.rows.map(({ fields }) => fields), nextCursor: result.after ?? null };
+    const result = await ctx.storage.records.query({ index: "slack-bindings", limit: 50, cursor });
+    return { items: result.records.map(({ fields }) => fields), nextCursor: result.cursor };
   },
 });
 

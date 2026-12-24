@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { terminals } from "./resources";
 import { openTerminal } from "./terminal";
-import { terminalStorage } from "./terminal-storage.test-fixture";
 
 test("terminal search finds an opened tab by its name, identity and workspace", async () => {
   const workspace = {
@@ -15,21 +14,14 @@ test("terminal search finds an opened tab by its name, identity and workspace", 
     rootPath: "/workspace",
   };
   const ctx = makeCommandContext({
-    storage: terminalStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       projectId: "project",
       extensionId: "pstdio.pstdio-terminal",
       workspaceId: workspace.id,
       workspaces: { get: async () => workspace, list: async () => [workspace] },
-      resources: {
-        allocate: async ({ kind, record, operationId }) => {
-          expect(operationId).toBeTruthy();
-          expect(record.kind).toBe("terminal");
-          expect(record.value.workspaceId).toBeString();
-          return { kind, aliases: [], id: "terminal-two", shorthand: "TE-2" };
-        },
-      },
+      resources: { allocate: async () => ({ id: "terminal-two", shorthand: "TE-2" }) },
     },
   });
   const resource = await openTerminal.run(ctx, {});

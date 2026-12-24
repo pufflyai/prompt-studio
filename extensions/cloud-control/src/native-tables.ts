@@ -1,5 +1,4 @@
 import { accountEvents, defineView, l10n } from "@pstdio/sdk/extensions";
-import { preference } from "./cloud-records";
 import { refresh } from "./commands";
 import { deployedConnection, deployedName, deployedStatus, workspaceAccess } from "./deployed-controller";
 import { launchInstance } from "./instance-commands";
@@ -268,7 +267,7 @@ export const machinesView = defineView({
       if (!id) return { rows: [] };
       const instances = instancesFor(ctx.projectId);
       if ((await instances.get(id)).state !== "running") return { rows: [] };
-      const dismissed = new Set((await preference<string[]>(ctx.storage, `dismissed-machines:${id}`)) ?? []);
+      const dismissed = new Set((await ctx.storage.get<string[]>(`dismissed-machines:${id}`)) ?? []);
       const machines = await instances.items<ControllerMachine>(id, "/v1/workspaces");
       const watches = await Promise.allSettled(
         machines.filter((machine) => !dismissed.has(machine.id)).map((machine) => ensureMachineWatch(ctx, id, machine)),

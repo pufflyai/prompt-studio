@@ -1,5 +1,4 @@
 import { type CommandContext, defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
-import { preference, workQueue } from "../cloud-records";
 import { readSavedLog, runDeps } from "./context";
 import { resumeEnvironmentCleanups } from "./environment-cleanup";
 import { changed } from "./events";
@@ -66,14 +65,14 @@ export async function startCollection(
   resumeInterrupted = false,
   recoverSavedResult = false,
 ) {
-  const links = workQueue<{ jobId: string }>(ctx.storage, "run-collectors");
+  const links = ctx.storage.collection<{ jobId: string }>("run-collectors");
   while (true) {
     const record = await readRun(ctx.storage, runId);
     if (!record.summary && !record.pendingResult && (await readRunSetup(ctx.storage, record)))
       throw new Error("Run setup is still in progress. Wait with runs show before collecting it.");
-    const current = await links.open(runId);
+    const current = await links.read(runId);
     // Existing projects used a plain KV link; migrate it when a new job is admitted.
-    const priorId = current?.value.jobId ?? (await preference<string>(ctx.storage, `collector:${runId}`));
+    const priorId = current?.value.jobId ?? (await ctx.storage.get<string>(`collector:${runId}`));
     const prior = priorId ? await ctx.automation.get(priorId) : undefined;
     if (keepCollector(prior, resumeInterrupted, recoverSavedResult)) return prior!.id;
     const job = await ctx.automation.enqueue({
@@ -82,8 +81,8 @@ export async function startCollection(
       key: `remote-tests:collect:${runId}:${priorId ?? "first"}`,
     });
     const saved = current
-      ? await links.revise(current, { jobId: job.id })
-      : await links.reserve(runId, { jobId: job.id });
+      ? await links.updateIfUnchanged(runId, current.revision, { jobId: job.id })
+      : await links.createIfAbsent(runId, { jobId: job.id });
     // New admissions return queued; terminal replies replay an earlier admission.
     const replay =
       ["failed", "cancelled", "rejected"].includes(job.status) || (recoverSavedResult && job.status === "succeeded");

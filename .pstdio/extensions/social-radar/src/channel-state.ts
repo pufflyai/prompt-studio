@@ -1,17 +1,11 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { addRadar, radarItems, readRadar, reviseRadar } from "./radar-records";
 import type { Run } from "./schemas";
 
+// Presence means paused. Deleting the record resumes the channel without rewriting its settings.
+export const pausedChannelsOf = (ctx: ExtensionContextBase) =>
+  ctx.storage.collection<{ id: string }>("paused-channels");
 export const pausedChannelIds = async (ctx: ExtensionContextBase) =>
-  new Set((await radarItems(ctx, "paused-channels")).filter((item) => item.paused !== false).map((item) => item.id));
-
-export async function savePause(ctx: ExtensionContextBase, id: string, paused: boolean) {
-  // Older records only carried an ID. A false value leaves this channel reusable.
-  const kind = "paused-channels";
-  const previous = await readRadar(ctx, kind, id);
-  if (previous) await reviseRadar(ctx, kind, previous, { id, paused });
-  else if (paused) await addRadar(ctx, kind, { id, paused });
-}
+  new Set((await pausedChannelsOf(ctx).list()).map((channel) => channel.id));
 // Runs come newest first. The newest finished run that tried the channel decides, so a run that reads it clears the mark.
 export const needsLogin = (runs: Run[], channelId: string) => {
   const skip = (run: Run) => run.skippedSites?.find((item) => item.site === channelId);

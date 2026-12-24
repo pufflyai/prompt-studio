@@ -100,7 +100,7 @@ The root element's `data-theme` attribute is `light` or `dark`, and `prefers-col
 
 ## Limits
 
-- Pages accepts `.html` and `.htm` files in UTF-8. Put scripts, styles, and images inside the HTML file. Pages does not run a build step, a server, a Markdown renderer, or React source code.
+- Pages accepts `.html` and `.htm` files in UTF-8, up to 16 MiB. Put scripts, styles, and images inside the HTML file. Pages does not run a build step, a server, a Markdown renderer, or React source code.
 - The title comes from the page's first `<title>`, or from the file name when there is none. The emoji and the version label are optional.
 - A published page runs in a locked-down frame. Its scripts run, but it cannot reach Prompt Studio, read the dashboard, make network requests, submit forms, or open other pages. Links and redirects to other sites are blocked.
 - Commands that update or read an artifact accept only the URL that `publish` returned, not a full browser address.

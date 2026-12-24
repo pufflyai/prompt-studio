@@ -1,11 +1,10 @@
 import type { JsonObject } from "@pstdio/sdk/extensions";
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { addFoundThread, addRadar, radarItems, readRadar, reviseRadar, threadSummaries } from "../radar-records";
 import { requireRunning } from "../run-lifecycle";
 import { isNewPost, type NewPost, saveThread, type Thread, threadStatus, updateThread } from "../schemas";
 import { readSettings } from "../settings";
 import { channelNames, mediaRuleOf } from "../sites";
-import { changed, requireThread } from "../store";
+import { changed, ideasOf, requireThread, threadsOf } from "../store";
 import { canonicalThreadUrl, threadId } from "../urls";
 import { pruneThreadImages, requireThreadImages } from "./thread-images";
 
@@ -25,17 +24,17 @@ export const saveThreadCommand = defineCommand({
     const foundAt = new Date().toISOString();
     if ("kind" in data) {
       const id = crypto.randomUUID();
-      await addRadar(ctx, "threads", { ...data, id, status: "idea", foundAt });
+      await threadsOf(ctx).put(id, { ...data, id, status: "idea", foundAt });
       await changed(ctx, id);
       return { id, created: true };
     }
     const url = canonicalThreadUrl(data.url);
     // A published new post keeps its own id, so a search that finds it again must not save it twice.
-    const posted = (await threadSummaries(ctx, { "/value/url": url })).find(isNewPost);
+    const posted = (await threadsOf(ctx).list()).find((thread) => isNewPost(thread) && thread.url === url);
     if (posted) return { id: posted.id, created: false };
     const id = threadId(url);
     if (data.snapshot) await requireThreadImages(ctx, id, data.snapshot);
-    const created = await addFoundThread(ctx, { ...data, url, id, status: "new", foundAt });
+    const created = await threadsOf(ctx).createIfAbsent(id, { ...data, url, id, status: "new", foundAt });
     if (created) await changed(ctx, id);
     return { id, created };
   },
@@ -56,7 +55,7 @@ export const updateThreadCommand = defineCommand({
     if (patch.snapshot) {
       // Reply ideas point at snapshot comments, so a refreshed snapshot must keep those comments.
       const kept = new Set(patch.snapshot.comments.map((comment) => comment.id));
-      const ideas = await radarItems(ctx, "ideas", { "/value/threadId": id });
+      const ideas = await ideasOf(ctx).list();
       const lost = ideas.find(
         (idea) => idea.threadId === id && idea.replyTo && idea.status !== "dismissed" && !kept.has(idea.replyTo),
       );
@@ -64,7 +63,7 @@ export const updateThreadCommand = defineCommand({
       await requireThreadImages(ctx, id, patch.snapshot);
     }
     const outcomeCheckedAt = patch.outcome ? new Date().toISOString() : thread.outcomeCheckedAt;
-    await reviseRadar(ctx, "threads", thread, { ...thread, ...patch, outcomeCheckedAt } as Thread);
+    await threadsOf(ctx).update(id, { ...thread, ...patch, outcomeCheckedAt } as Thread);
     if (patch.snapshot) await pruneThreadImages(ctx, id, patch.snapshot);
     await changed(ctx, id);
     return { id };
@@ -90,22 +89,22 @@ export const setThreadStatus = defineCommand({
     if (value === "idea" && !isNewPost(thread)) throw new Error("Only a new post is an idea.");
     if (value === "new" && isNewPost(thread)) throw new Error("A new post is an idea, not a found thread.");
     if (value !== "answered") {
-      await reviseRadar(ctx, "threads", thread, { ...thread, status: value });
+      await threadsOf(ctx).update(id, { ...thread, status: value });
       await changed(ctx, id);
       return { id };
     }
     const answeredAt = new Date().toISOString();
     if (!isNewPost(thread)) {
-      await reviseRadar(ctx, "threads", thread, { ...thread, status: value, answeredAt });
+      await threadsOf(ctx).update(id, { ...thread, status: value, answeredAt });
       await changed(ctx, id);
       return { id };
     }
     if (!url) throw new Error("Paste the link of the post you published.");
     const link = canonicalThreadUrl(url);
-    if ((await threadSummaries(ctx, { "/value/url": link })).length)
+    if ((await threadsOf(ctx).list()).some((saved) => saved.url === link))
       throw new Error("This link is already saved as a thread.");
     const posted: NewPost = { ...thread, status: value, answeredAt, url: link };
-    await reviseRadar(ctx, "threads", thread, posted);
+    await threadsOf(ctx).update(id, posted);
     await changed(ctx, id);
     return { id };
   },
@@ -120,7 +119,7 @@ export const recordOutcome = defineCommand({
     const thread = await requireThread(ctx, input.threadId);
     if (thread.status !== "answered") throw new Error("Only an answered thread has an outcome.");
     if (!input.outcome.trim()) throw new Error("Write an outcome note.");
-    await reviseRadar(ctx, "threads", thread, {
+    await threadsOf(ctx).update(thread.id, {
       ...thread,
       outcome: input.outcome.trim(),
       outcomeCheckedAt: new Date().toISOString(),
@@ -157,12 +156,12 @@ export const getThread = defineCommand({
   params: { id: params.text({ required: true }) },
   async run(ctx, { id }) {
     const thread = await requireThread(ctx, id);
-    const ideas = await radarItems(ctx, "ideas", { "/value/threadId": id });
+    const ideas = (await ideasOf(ctx).list()).filter((idea) => idea.threadId === id);
     ideas.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     // basedOn mixes thread ids with commit SHAs and changeset names; only saved threads have titles.
     const sourceTitles: Record<string, string> = {};
     for (const source of isNewPost(thread) ? (thread.basedOn ?? []) : []) {
-      const found = await readRadar(ctx, "threads", source);
+      const found = await threadsOf(ctx).get(source);
       if (found) sourceTitles[source] = found.title;
     }
     const { channels } = await readSettings(ctx.settings);

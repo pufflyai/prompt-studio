@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import type { StoredTicketAttachment } from "../data/types";
@@ -60,7 +59,7 @@ const ticketDocumentTarget = (
 
 describe("ticket files tree commands", () => {
   test("files open below the ticket body while keeping the ticket ancestry", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
     const ticket = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { title: "Child", parentId: parent.id } }),
@@ -82,7 +81,7 @@ describe("ticket files tree commands", () => {
     expect(target).not.toHaveProperty("parent.resource.metadata.documentId");
   });
   test("the body uses the default document route to avoid duplicate history", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const sections = await listTicketFilesTreeCommand.run(
       ...makeCommandArgs({
@@ -96,7 +95,7 @@ describe("ticket files tree commands", () => {
     expect(sections[0].nodes[0].target).not.toHaveProperty("resource.metadata.documentId");
   });
   test("returns a native tree section for the ticket body and editable files", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Write a haiku" } }));
     const file = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -163,7 +162,7 @@ describe("ticket files tree commands", () => {
   });
 
   test("deleting the open file re-targets the page to the ticket body", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const file = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -193,7 +192,7 @@ describe("ticket files tree commands", () => {
   });
 
   test("deleting another file keeps the open document", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const open = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "open.md" } }),
@@ -215,7 +214,7 @@ describe("ticket files tree commands", () => {
   });
 
   test("marks the selected document so the host highlights it", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const file = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -233,7 +232,7 @@ describe("ticket files tree commands", () => {
   });
 
   test("appends image attachments to the Files section and skips non-image attachments", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
 
     const makeAttachment = (name: string, mimeType: string): StoredTicketAttachment => ({

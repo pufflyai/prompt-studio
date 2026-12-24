@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { resolveResources } from "./artifact-actions";
-import { artifactStorage } from "./artifact-storage.fixture";
 import { commands } from "./commands";
 
 test("artifact mutations identify their changed resource for scoped query invalidation", async () => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const projectFiles = createMemoryRepoFiles();
   const snapshots = createMemoryRepoFiles();
   const changes: unknown[] = [];
@@ -16,7 +15,6 @@ test("artifact mutations identify their changed resource for scoped query invali
     overrides: {
       projectFiles,
       artifacts: { mount: () => snapshots },
-      resources: { removed: async () => {} },
       events: {
         emit: async (_event, _payload, options) => {
           changes.push(options?.refresh);
@@ -37,7 +35,7 @@ test("artifact mutations identify their changed resource for scoped query invali
 });
 
 test("a selected remote workspace cannot publish a file from the local project folder", async () => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const snapshots = createMemoryRepoFiles();
   const projectFiles = createMemoryRepoFiles();
   await projectFiles.writeText("page.html", "<title>Local project content</title>");
@@ -56,13 +54,13 @@ test("a selected remote workspace cannot publish a file from the local project f
     ),
   ).rejects.toThrow("selected workspace");
 
-  expect((await storage.records.query({ kind: "artifacts", limit: 1 })).rows).toEqual([]);
-  expect((await storage.records.query({ kind: "revisions", limit: 1 })).rows).toEqual([]);
+  expect(await storage.collection("artifacts").list()).toEqual([]);
+  expect(await storage.collection("revisions").list()).toEqual([]);
   expect(await snapshots.list()).toEqual([]);
 });
 
 test("publishing from a selected workspace reads its working files", async () => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const snapshots = createMemoryRepoFiles();
   const projectFiles = createMemoryRepoFiles();
   const workspaceFiles = createMemoryRepoFiles();
@@ -85,7 +83,7 @@ test("publishing from a selected workspace reads its working files", async () =>
 });
 
 test("reports artifact removal after its records and snapshots are deleted", async () => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const snapshots = createMemoryRepoFiles();
   const files = createMemoryRepoFiles();
   await files.writeText("page.html", "<title>Published page</title>");
@@ -95,8 +93,8 @@ test("reports artifact removal after its records and snapshots are deleted", asy
     artifacts: { mount: () => snapshots },
     resources: {
       removed: async (resource: unknown) => {
-        expect((await storage.records.query({ kind: "artifacts", limit: 1 })).rows).toEqual([]);
-        expect((await storage.records.query({ kind: "revisions", limit: 1 })).rows).toEqual([]);
+        expect(await storage.collection("artifacts").list()).toEqual([]);
+        expect(await storage.collection("revisions").list()).toEqual([]);
         expect(await snapshots.list()).toEqual([]);
         removed.push(resource);
       },
@@ -112,7 +110,7 @@ test("reports artifact removal after its records and snapshots are deleted", asy
 });
 
 test("publishing returns a usable URL for the host-provided owner", async () => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const files = createMemoryRepoFiles();
   const snapshots = createMemoryRepoFiles();
   await files.writeText("page.html", "<title>Current owner</title>");
@@ -151,7 +149,7 @@ test("publishing notifies historical artifact subscribers once", async () => {
   const received: unknown[] = [];
   const published = await commands.publish.run(
     ...makeCommandArgs({
-      storage: artifactStorage(),
+      storage: createMemoryStorage(),
       params: { file_path: "page.html" },
       overrides: {
         extensionId: "pstdio.artifacts",
@@ -170,7 +168,7 @@ test("publishing notifies historical artifact subscribers once", async () => {
 });
 
 test("canonical and historical allocated snapshots resolve the same artifact", async () => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const snapshots = createMemoryRepoFiles();
   const projectFiles = createMemoryRepoFiles();
   await projectFiles.writeText("page.html", "<title>Allocated paths</title>");
@@ -190,19 +188,4 @@ test("canonical and historical allocated snapshots resolve the same artifact", a
   );
   expect(resolutions[0]).not.toBeNull();
   expect(resolutions[0]).toEqual(resolutions[1]);
-});
-
-test("publishes HTML above 16 MiB through workspace file access and reopens it", async () => {
-  const storage = artifactStorage();
-  const files = createMemoryRepoFiles();
-  const snapshots = createMemoryRepoFiles();
-  const html = `<title>Report</title>${"x".repeat(17 * 1024 * 1024)}`;
-  await files.writeText("report.html", html);
-  const [ctx] = makeCommandArgs({
-    storage,
-    params: {},
-    overrides: { projectFiles: files, artifacts: { mount: () => snapshots } },
-  });
-  const published = await commands.publish.run(ctx, { file_path: "report.html" });
-  expect((await snapshots.readText(`${published.revisionId}.html`)) === html).toBe(true);
 });

@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { withReviews } from "./review-query-indexes";
+import { pendingReviewRequest } from "./review-query-indexes";
+import { preparePlannerIndexes } from "./storage-indexes";
 import { normalizeTicketDependencies } from "./ticket-dependencies";
 import { readTicketDependencyClosure } from "./ticket-dependency-reads";
 import { readCompletedStatusIds } from "./workflow-statuses";
@@ -48,21 +49,24 @@ const walkDependencies = (target: ClosureTicket, tickets: ClosureTicket[], resol
 };
 
 const readOpenRequestIds = async (ctx: ReadinessContext, ticketIds: string[]) => {
+  await preparePlannerIndexes(ctx.storage);
   const ids: string[] = [];
   for (let offset = 0; offset < ticketIds.length; offset += 100) {
-    await withReviews(
-      ctx.storage,
-      "open",
-      { ticketIds: ticketIds.slice(offset, offset + 100) },
-      async (models, selection) => {
-        let after: import("@pstdio/sdk/extensions").RecordModelCursor | undefined;
-        do {
-          const page = await models.project({ selection, limit: 100, after });
-          for (const { fields, id } of page.rows) ids.push(typeof fields.logical === "string" ? fields.logical : id);
-          after = page.after;
-        } while (after);
-      },
-    );
+    let cursor: string | undefined;
+    do {
+      const page = await ctx.storage.records.query({
+        index: "review-request-state",
+        where: {
+          all: [{ field: "ticketId", op: "in", value: ticketIds.slice(offset, offset + 100) }, pendingReviewRequest],
+        },
+        fields: ["id"],
+        limit: 100,
+        cursor,
+      });
+      // An unreadable record may lack its ID; it still needs a person.
+      for (const { fields, recordId } of page.records) ids.push(typeof fields.id === "string" ? fields.id : recordId);
+      cursor = page.cursor ?? undefined;
+    } while (cursor);
   }
   return ids;
 };

@@ -35,21 +35,23 @@ import { restoreWorking } from "./working-inbox";
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
   const { record, value } = await readBinding(ctx.storage, event.channelId);
-  if (!record.row || !value || value.generation !== event.generation || !allowsInbound(value, event)) return;
-  return {
-    binding: value,
-    bindingRevision: record.revision,
-    precondition: { recordId: record.id, revision: record.row.at },
-  };
+  if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
+  return { binding: value, precondition: { recordId: record.recordId, revision: record.revision } };
 };
 
 type MatchedBinding = NonNullable<Awaited<ReturnType<typeof matchingBinding>>>;
 
-const recordRefusedAdmission = async (ctx: CommandContext, event: Inbound, previous: string, error: unknown) => {
+const recordRefusedAdmission = async (
+  ctx: CommandContext,
+  event: Inbound,
+  previous: MatchedBinding["precondition"],
+  error: unknown,
+) => {
   if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
   const current = await matchingBinding(ctx, event);
   if (!current) await setInboundStatus(ctx, event, "skipped", "binding_changed");
-  else if (current.bindingRevision === previous) await setInboundStatus(ctx, event, "failed", "admission_refused");
+  else if (current.precondition.revision === previous.revision)
+    await setInboundStatus(ctx, event, "failed", "admission_refused");
   return null;
 };
 
@@ -87,7 +89,7 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
 const getAdmission = async (
   ctx: InboundContext,
   event: Inbound,
-  { binding, precondition, bindingRevision }: MatchedBinding,
+  { binding, precondition }: MatchedBinding,
   deviceId: string,
   allow: () => Promise<boolean>,
   // Confirms the audience, then prepares the shared files. Null leaves the request for a later pass.
@@ -125,7 +127,7 @@ const getAdmission = async (
         prompt,
         ...(attachments.length ? { attachments } : {}),
       })
-      .catch((error: unknown) => recordRefusedAdmission(ctx, event, bindingRevision, error));
+      .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
   }
   if (!binding.harness)
     throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
@@ -144,7 +146,7 @@ const getAdmission = async (
       prompt,
       ...(attachments.length ? { attachments } : {}),
     })
-    .catch((error: unknown) => recordRefusedAdmission(ctx, event, bindingRevision, error));
+    .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
 };
 
 // Losing the gateway hands the event to the next worker. Only a changed binding denies a write.
@@ -336,7 +338,7 @@ export const drainInbound = async (
     ctx.logger.warn("Could not restore Slack working status."),
   );
   const handled = new Set<string>();
-  for (const { fields } of items.rows) {
+  for (const { fields } of items.records) {
     if (
       typeof fields.id !== "string" ||
       typeof fields.conversationId !== "string" ||
@@ -369,5 +371,5 @@ export const drainInbound = async (
     }
   }
   // Pending requests include running agent replies, which the gateway keeps polling quickly.
-  return items.rows.length > 0;
+  return items.records.length > 0;
 };

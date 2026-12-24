@@ -35,7 +35,7 @@ const readFiles = (input: Incoming) => {
       return;
     const name = "name" in item ? item.name : undefined;
     if (name !== undefined && !opaque(name)) return;
-    files.push({ id: item.id, ...(name === undefined ? {} : { name }) });
+    files.push({ id: item.id, name });
   }
   return files;
 };

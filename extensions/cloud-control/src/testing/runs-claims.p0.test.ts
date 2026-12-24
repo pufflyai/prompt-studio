@@ -2,13 +2,12 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { workQueue } from "../cloud-records";
 import { RunnerSignInChangedBeforeDispatch } from "./cloud-runner";
 import type { Api } from "./connection";
 import { cleanupRunEnvironment } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
 import { localProcess } from "./process-fixture";
-import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
+import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
 import { checkRun, listRuns, type RunDeps, startRun } from "./runs";
 
 let root: string;
@@ -24,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
-function runDeps(api: Api, store: ReturnType<typeof createRunStorage>) {
+function runDeps(api: Api, store: ReturnType<typeof createMemoryStorage>) {
   return {
     projectId: "project",
     api,
@@ -54,7 +53,7 @@ function runDeps(api: Api, store: ReturnType<typeof createRunStorage>) {
 test("Cloud rejects an unsupported run duration before provisioning", async () => {
   const deps = runDeps(async () => {
     throw new Error("The controller should not be called");
-  }, createRunStorage());
+  }, createMemoryStorage());
   await expect(
     startRun(
       {
@@ -68,7 +67,7 @@ test("Cloud rejects an unsupported run duration before provisioning", async () =
 
 const branchInputs = [{ ref: "HEAD" }, { branchTemplate: true }, { kind: "preview" as const }];
 const checkBranchClaim = async (input: (typeof branchInputs)[number]) => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const provisioning = Promise.withResolvers<void>();
   const ready = Promise.withResolvers<void>();
   const requests: string[] = [];
@@ -140,7 +139,7 @@ test.each([
   { branchTemplate: true, otherOwner: false },
   { branchTemplate: true, otherOwner: true },
 ])("unacknowledged submissions preserve workspace ownership (%j)", async ({ branchTemplate, otherOwner }) => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const requests: string[] = [];
   const server = Bun.serve({
     port: 0,
@@ -193,7 +192,7 @@ test.each([
 });
 
 test.each(["synchronous", "asynchronous"])("an accepted run survives notification failure (%s)", async (mode) => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const requests: string[] = [];
   const api: Api = async ({ method, path }) => {
     requests.push(`${method} ${path}`);
@@ -220,7 +219,7 @@ test.each(["synchronous", "asynchronous"])("an accepted run survives notificatio
 });
 
 test("a recovered setup cannot submit after its original caller resumes", async () => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const entered = Promise.withResolvers<void>();
   const ready = Promise.withResolvers<void>();
   let submissions = 0;
@@ -242,10 +241,10 @@ test("a recovered setup cannot submit after its original caller resumes", async 
   const deps = runDeps(api, store);
   const pending = startRun(deps, { root, environmentId: "env" });
   await entered.promise;
-  const claims = workQueue<{ runId: string; setup?: { until: number; stop: boolean } }>(store, "environment-claims");
-  const claim = await claims.lookup("env");
+  const claims = store.collection<{ runId: string; setup?: { until: number; stop: boolean } }>("environment-claims");
+  const claim = await claims.get("env");
   expect(claim?.setup?.until).toBeGreaterThan(Date.now());
-  await seedWork(store, "environment-claims", "env", { runId: claim!.runId, setup: { until: 0, stop: false } });
+  await claims.put("env", { runId: claim!.runId, setup: { until: 0, stop: false } });
   ready.resolve();
   await expect(pending).rejects.toThrow("setup");
   expect(submissions).toBe(0);
@@ -253,11 +252,11 @@ test("a recovered setup cannot submit after its original caller resumes", async 
 });
 
 test("submission acknowledgement preserves a concurrently collected result", async () => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const api: Api = async ({ path }) => {
     if (path.endsWith("/requests")) {
       const record = (await listRuns(store))[0]!;
-      await seedRun(store, `run:${record.runId}`, {
+      await store.set(`run:${record.runId}`, {
         ...record,
         summary: {
           runId: record.runId,
@@ -285,11 +284,11 @@ test("submission acknowledgement preserves a concurrently collected result", asy
 });
 
 test("a lost submission reply preserves a concurrently saved timeout", async () => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const api: Api = async ({ path }) => {
     if (path.endsWith("/requests")) {
       const record = (await listRuns(store))[0]!;
-      await seedRun(store, `run:${record.runId}`, {
+      await store.set(`run:${record.runId}`, {
         ...record,
         summary: {
           runId: record.runId,
@@ -319,7 +318,7 @@ test("a lost submission reply preserves a concurrently saved timeout", async () 
 });
 
 test("a lost accepted submission reply keeps a reused workspace claimed until the exact request finishes", async () => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   let submissions = 0;
   const api: Api = async ({ path }) => {
     if (path.endsWith("/requests")) {
@@ -360,10 +359,10 @@ test("a lost accepted submission reply keeps a reused workspace claimed until th
 });
 
 test.each([true, false])("an accepted run survives failure to persist acknowledgement (reused=%s)", async (reused) => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const commit = store.records.commit;
   store.records.commit = async (group) => {
-    if (group.edits.some((edit) => "set" in edit && edit.set?.["/submissionPending"] === false))
+    if (group.edits.some((edit) => edit.set?.["/submissionPending"] === false))
       throw new Error("Acknowledgement write unavailable");
     return commit(group);
   };
@@ -389,14 +388,14 @@ test("refuses to reuse a workspace still managed by the previous installation", 
       metadata: { purpose: "remote-testing", pstdio_project_id: "project" },
     } as never;
   };
-  const deps = runDeps(api, createRunStorage());
+  const deps = runDeps(api, createMemoryStorage());
 
   await expect(startRun(deps, { root, environmentId: "legacy" })).rejects.toThrow("Cloud Workspaces");
   expect(calls).toEqual(["GET /v1/workspaces/legacy"]);
 });
 
 test.each([true, false])("losing login during URL signing releases setup ownership (reused: %s)", async (reuse) => {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const requests: string[] = [];
   const deps = runDeps(async ({ path }) => {
     requests.push(path);

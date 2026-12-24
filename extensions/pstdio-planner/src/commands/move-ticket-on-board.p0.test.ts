@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ticketsCollection } from "../data/ticket-context.fixture";
+
 import { withWriteGuard } from "../data/write-guard";
-import { seedPlan } from "../milestones/plan.fixture";
 import { milestonePlacements } from "../milestones/store";
 import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -126,7 +126,7 @@ test("creating a ticket during an append move cannot save the same position", as
 test("milestone, status, and order save as one move and one completed event", async () => {
   const f = await ticketMoveFixture();
   const [first, hidden, last] = f.tickets;
-  await seedPlan(f.storage, { deadlines: [preview], order: [] });
+  await f.storage.set("timeline.plan", { deadlines: [preview], order: [] });
   await moveTicketOnBoard(f.ctx, {
     rowId: last.id,
     attributes: { status: "done", milestone: preview.id },
@@ -142,7 +142,7 @@ test("milestone, status, and order save as one move and one completed event", as
 test("an unchanged milestone keeps the plan and saves only the other values", async () => {
   const f = await ticketMoveFixture();
   const [first] = f.tickets;
-  await seedPlan(f.storage, { deadlines: [preview], order: [] });
+  await f.storage.set("timeline.plan", { deadlines: [preview], order: [] });
   await moveTicketOnBoard(f.ctx, { rowId: first.id, attributes: { milestone: preview.id } });
   const plan = await milestonePlacements(f.storage).get(first.id);
   f.writes.length = 0;
@@ -156,7 +156,7 @@ test("an unchanged milestone keeps the plan and saves only the other values", as
 test("a busy plan rejects a milestone move before changing the ticket", async () => {
   const f = await ticketMoveFixture();
   const [first, , last] = f.tickets;
-  await seedPlan(f.storage, { deadlines: [preview], order: [] });
+  await f.storage.set("timeline.plan", { deadlines: [preview], order: [] });
   await withWriteGuard(f.ctx, "plan", async () => {
     await expect(
       moveTicketOnBoard(f.ctx, {

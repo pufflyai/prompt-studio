@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { createWorkspaceCommand } from "./ticket-actions";
 
 test("creates a ticket workspace with the chosen provider and accepts pending cloud provisioning", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Cloud notes" } }));
   const creations: unknown[] = [];
   const workspace = {

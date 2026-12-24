@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { cloudSlot, writeCloud } from "./cloud-records";
 import { diagnosticError } from "./command-diagnostics";
 import {
   createDeployedWorkspace,
@@ -47,29 +46,41 @@ function launchTemplate(template: string, expectedCloudSignIn?: string) {
   return { name, version, reference: `${name}@${version}`, expectedCloudSignIn: selectedSignIn ?? expectedCloudSignIn };
 }
 
-function launchRecord(access: WorkspaceAccess, template: string, name: string) {
+function launchRecord(ctx: CommandContext, access: WorkspaceAccess, template: string, name: string) {
   const account = workspaceAccountKey(access);
   if (!account || !usesCloudAccount(access)) return;
   const identity = createHash("sha256")
     .update(JSON.stringify([account, access.session.deviceId, template, name]))
     .digest("base64url");
-  return `pending-workspace-launch:${identity}`;
+  return ctx.storage.records.id(`pending-workspace-launch:${identity}`);
 }
 
 async function clearLaunchRecord(ctx: CommandContext, recordId: string | undefined, key: string) {
   if (!recordId) return;
-  const current = await cloudSlot(ctx.storage, "settings", recordId);
-  if (current.row?.value.key === key) await writeCloud(current, {});
+  const records = ctx.storage.records;
+  const current = await records.read(recordId);
+  const value = current.value;
+  if (current.deleted || !value || typeof value !== "object" || !("key" in value) || value.key !== key) return;
+  await records.commitIfCurrent({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId, expectedRevision: current.revision, deleted: true }],
+  });
 }
 
 async function reserveLaunchKey(ctx: CommandContext, recordId: string | undefined, proposedKey: string) {
   if (!recordId) return proposedKey;
+  const records = ctx.storage.records;
   for (let attempt = 0; attempt < 5; attempt++) {
     ctx.signal.throwIfAborted();
-    const current = await cloudSlot(ctx.storage, "settings", recordId);
-    const key = current.row?.value.key;
-    if (typeof key === "string") return key;
-    if (await writeCloud(current, { key: proposedKey })) return proposedKey;
+    const current = await records.read(recordId);
+    const value = current.value;
+    if (!current.deleted && value && typeof value === "object" && "key" in value && typeof value.key === "string")
+      return value.key;
+    const saved = await records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: current.revision, replace: { key: proposedKey }, deleted: false }],
+    });
+    if (saved.state !== "refused") return proposedKey;
   }
   throw new Error("Could not save this workspace launch. Try again.");
 }
@@ -95,7 +106,7 @@ export const launchDeployedWorkspace = defineCommand({
     if (!/^[a-zA-Z0-9_-]{1,200}$/.test(requestedKey)) throw new Error("Invalid workspace launch request ID.");
     const access = await workspaceAccess(ctx, template.expectedCloudSignIn);
     const workspaceName = input.name?.trim() ?? "";
-    const record = launchRecord(access, template.reference, workspaceName);
+    const record = launchRecord(ctx, access, template.reference, workspaceName);
     const key = await reserveLaunchKey(ctx, record, requestedKey);
     const externalId = workspaceName || `lab-${key}`;
     const machine = await createDeployedWorkspace(
@@ -129,7 +140,7 @@ export const acknowledgeDeployedLaunch = defineCommand({
   async run(ctx, { template, name, requestId, expectedCloudSignIn }) {
     const selected = launchTemplate(template, expectedCloudSignIn);
     const access = await workspaceAccess(ctx, selected.expectedCloudSignIn);
-    await clearLaunchRecord(ctx, launchRecord(access, selected.reference, name?.trim() ?? ""), requestId);
+    await clearLaunchRecord(ctx, launchRecord(ctx, access, selected.reference, name?.trim() ?? ""), requestId);
     return { acknowledged: true };
   },
 });

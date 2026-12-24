@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { listTicketFilesTreeCommand } from "./ticket-files";
 
 describe("ticket files tree sub-ticket section", () => {
   test("lists child tickets as sub-tickets in the ticket resource tree", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
     const child = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { title: "Child", parentId: parent.id } }),

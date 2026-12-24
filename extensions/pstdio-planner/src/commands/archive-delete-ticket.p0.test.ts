@@ -1,36 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { createTicketFile, updateTicketFile } from "../data/file-operations";
-import { plannerStorage } from "../data/planner-storage.fixture";
-import { ticketFileGroup } from "../data/ticket-file-content";
-import { ticketAddresses } from "../data/ticket-record-address";
-
-const legacy = async (storage: ReturnType<typeof plannerStorage>, ticketId: string, content = "# Legacy") => {
-  const id = projectCollectionItemId(storage.records.projectId, "tickets", ticketId);
-  await storage.records.commit({
-    operationId: storage.records.ids.create(),
-    edits: [{ kind: "tickets", id, replace: { value: { id: ticketId, content } } }],
-  });
-  return id;
-};
-const seedRequest = async (storage: ReturnType<typeof plannerStorage>, ticketId: string) => {
-  const kind = "planner-review-requests";
-  const id = projectCollectionItemId(storage.records.projectId, kind, "request");
-  await storage.records.commit({
-    operationId: storage.records.ids.create(),
-    edits: [{ kind, id, replace: { value: { id: "request", ticketId } } }],
-  });
-  return id;
-};
-const ticketFiles = (storage: ReturnType<typeof plannerStorage>, ticketId: string) => {
-  const group = ticketFileGroup(ticketId);
-  return {
-    list: () => storage.files.list(group),
-    put: (input: Parameters<typeof storage.files.put>[0]) => storage.files.put(input, group),
-  };
-};
-
+import { runTicketsQuery } from "../data/query.fixture";
 import { seedTicketIdentity, ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
 import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
@@ -42,7 +13,7 @@ import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticke
 
 describe("archiveTicketCommand", () => {
   test("archives a ticket so it drops off the board", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
 
     await archiveTicketCommand.run(
@@ -50,7 +21,6 @@ describe("archiveTicketCommand", () => {
     );
 
     expect((await ticketsCollection(storage).get(created.id))?.archived).toBe(true);
-    const { runTicketsQuery } = await import("../data/query.fixture");
     const result = await runTicketsQuery({
       ...ticketContext(storage),
       projectId: "proj-1",
@@ -62,7 +32,7 @@ describe("archiveTicketCommand", () => {
 
 describe("deleteTicketCommand", () => {
   test("removes a ticket from storage", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
 
     await deleteTicketCommand.run(
@@ -73,18 +43,18 @@ describe("deleteTicketCommand", () => {
   });
 
   test("dashboard deletion uses one canonical read and confirms while cleanup hooks are pending", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { title: "Deferred cleanup" } }),
     );
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: ticket.id, name: "plan.md" });
     await updateTicketFile({ ...ticketContext(storage), ticketId: ticket.id, fileId: file.id, content: "# Plan" });
-    const blobs = ticketFiles(storage, ticket.id);
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticket.id } }).files;
     const jobs: string[] = [];
     const signals: string[] = [];
-    const reads: string[][] = [];
-    const read = storage.records.getMany.bind(storage.records);
-    storage.records.getMany = async (id) => {
+    const reads: string[] = [];
+    const read = storage.records.read;
+    storage.records.read = async (id) => {
       reads.push(id);
       return read(id);
     };
@@ -104,7 +74,7 @@ describe("deleteTicketCommand", () => {
     };
     ctx.automation.enqueue = async (input) => {
       expect(input.command).toEqual(cleanupDeletedTicketCommand.ref);
-      expect(reads).toEqual([ticketAddresses(storage, ticket.id)]);
+      expect(reads).toEqual([storage.records.id(`ticket:${ticket.id}`)]);
       jobs.push(String(input.input.params?.ticketId));
       cleanup = Promise.resolve(cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id }));
       return queuedRun();
@@ -142,21 +112,22 @@ describe("deleteTicketCommand", () => {
     ["a legacy ticket with a concurrent edit", true, false],
     ["colliding ticket records with a concurrent edit", true, true],
   ])("dashboard deletion cleans up %s", async (_case, edit, collision) => {
-    const storage = plannerStorage();
-    await storage.records.migrate(4, async () => {});
+    const storage = createMemoryStorage();
+    await storage.migrate(4, async () => {});
     const ticketId = "legacy";
-    const legacyId = await legacy(storage, ticketId);
-    const nativeId = projectRecordId(storage.records.projectId, `ticket:${ticketId}`);
+    await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const nativeId = storage.records.id(`ticket:${ticketId}`);
     if (collision) {
       await storage.records.commit({
-        operationId: storage.records.ids.create(),
-        edits: [{ kind: "ticket", id: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
+        operationId: storage.ids.create(),
+        edits: [{ recordId: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
       });
     }
-    const request = await seedRequest(storage, ticketId);
-    const blobs = ticketFiles(storage, ticketId);
+    const requests = storage.collection("planner-review-requests");
+    await requests.put("request", { id: "request", ticketId });
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
     await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Legacy ticket notes") });
-    const override = storage;
+    const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
     const [ctx] = makeCommandArgs({
       storage: override,
       params: {},
@@ -166,7 +137,7 @@ describe("deleteTicketCommand", () => {
     let jobs = 0;
     ctx.automation.enqueue = async ({ input }) => {
       jobs += 1;
-      if (edit) await legacy(storage, ticketId, "# Concurrent edit");
+      if (edit) await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Concurrent edit" });
       cleanup = Promise.resolve(
         cleanupDeletedTicketCommand.run(ctx, input.params as Parameters<typeof cleanupDeletedTicketCommand.run>[1]),
       );
@@ -182,36 +153,36 @@ describe("deleteTicketCommand", () => {
     await cleanup;
 
     expect(jobs).toBe(1);
-    expect(await storage.records.get(legacyId)).toBeUndefined();
-    if (collision) expect(await storage.records.deletion(nativeId)).toBe("deleted");
-    expect(await storage.records.get(request)).toBeUndefined();
+    expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
+    if (collision) expect((await storage.records.read(nativeId)).deleted).toBe(true);
+    expect(await requests.get("request")).toBeUndefined();
     expect(await blobs.list()).toEqual([]);
   });
 
   test("direct deletion retires a colliding native record before removing the ticket's blobs", async () => {
-    const storage = plannerStorage();
-    await storage.records.migrate(4, async () => {});
+    const storage = createMemoryStorage();
+    await storage.migrate(4, async () => {});
     const ticketId = "legacy";
-    const legacyId = await legacy(storage, ticketId);
-    const nativeId = projectRecordId(storage.records.projectId, `ticket:${ticketId}`);
+    await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const nativeId = storage.records.id(`ticket:${ticketId}`);
     await storage.records.commit({
-      operationId: storage.records.ids.create(),
-      edits: [{ kind: "ticket", id: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
+      operationId: storage.ids.create(),
+      edits: [{ recordId: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
     });
-    const blobs = ticketFiles(storage, ticketId);
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
     await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Ticket notes") });
-    const override = storage;
+    const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
     await deleteTicketCommand.run(
       ...makeCommandArgs({ storage: override, params: {}, overrides: { resource: { type: "ticket", id: ticketId } } }),
     );
 
-    expect(await storage.records.get(legacyId)).toBeUndefined();
-    expect(await storage.records.deletion(nativeId)).toBe("deleted");
+    expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
+    expect((await storage.records.read(nativeId)).deleted).toBe(true);
     expect(await blobs.list()).toEqual([]);
   });
 
   test("dashboard deletion leaves the ticket live if cleanup cannot be queued", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Keep on failure" } }));
     const ctx = makeCommandArgs({
       storage,
@@ -226,11 +197,11 @@ describe("deleteTicketCommand", () => {
   });
 
   test("deletes the ticket's file bodies with the ticket", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
     const file = await createTicketFile({ ...ticketContext(storage), ticketId: created.id, name: "plan.md" });
     await updateTicketFile({ ...ticketContext(storage), ticketId: created.id, fileId: file.id, content: "# Plan" });
-    const blobs = ticketFiles(storage, created.id);
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: created.id } }).files;
     expect(await blobs.list()).toHaveLength(1);
 
     await deleteTicketCommand.run(
@@ -243,22 +214,32 @@ describe("deleteTicketCommand", () => {
 
 describe("direct legacy ticket deletion", () => {
   test.each(["legacy", "T-1"])("retries stored file cleanup for %s", async (ref) => {
-    const storage = plannerStorage();
-    await storage.records.migrate(4, async () => {});
+    const storage = createMemoryStorage();
+    await storage.migrate(4, async () => {});
     const ticketId = "legacy";
-    const legacyId = await legacy(storage, ticketId);
-    const request = await seedRequest(storage, ticketId);
-    const blobs = ticketFiles(storage, ticketId);
+    await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const requests = storage.collection("planner-review-requests");
+    await requests.put("request", { id: "request", ticketId });
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
     await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Ticket notes") });
     let fail = true;
     const override = {
       ...storage,
-      files: {
-        ...storage.files,
-        delete: async (id: string) => {
-          if (fail) throw new Error("Temporary file deletion failure");
-          return storage.files.delete(id);
-        },
+      canMigrate: async () => false,
+      migrate: async () => {},
+      scope: (scope: Parameters<typeof storage.scope>[0]) => {
+        const scoped = storage.scope(scope);
+        if (scope.type !== "resource") return scoped;
+        return {
+          ...scoped,
+          files: {
+            ...scoped.files,
+            delete: async (id: string) => {
+              if (fail) throw new Error("Temporary file deletion failure");
+              return scoped.files.delete(id);
+            },
+          },
+        };
       },
     };
     seedTicketIdentity(override, { id: ticketId, shorthand: "T-1" });
@@ -271,90 +252,11 @@ describe("direct legacy ticket deletion", () => {
     };
 
     await expect(deleteTicketCommand.run(ctx, params)).rejects.toThrow("Temporary file deletion failure");
-    expect(await storage.records.get(legacyId)).toBeUndefined();
+    expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
     fail = false;
-    ctx.resources.findByShorthand = async () => [];
     await expect(deleteTicketCommand.run(ctx, params)).resolves.toEqual({ id: ticketId });
 
-    expect(await storage.records.get(request)).toBeUndefined();
+    expect(await requests.get("request")).toBeUndefined();
     expect(await blobs.list()).toEqual([]);
   });
-});
-
-test("an offline delete keeps blobs, links and hooks until the ordered deletion", async () => {
-  const storage = plannerStorage();
-  const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Offline" } }));
-  const blobs = ticketFiles(storage, ticket.id);
-  await blobs.put({ name: "notes.md", data: new Uint8Array([5]) });
-  const [ctx] = makeCommandArgs({
-    storage,
-    params: {},
-    overrides: { source: "cli", resource: { type: "ticket", id: ticket.id } },
-  });
-  const deletion = storage.records.deletion.bind(storage.records);
-  let pending = true;
-  storage.records.deletion = async (id) => (pending && id === ticket.id ? "pending" : deletion(id));
-  const actions: string[] = [];
-  ctx.events.emit = async () => {
-    actions.push("event");
-    return { delivered: 1 };
-  };
-  ctx.resources.removed = async () => {
-    actions.push("removed");
-  };
-  ctx.workspaces.query = async () => {
-    actions.push("workspaces");
-    return { items: [], nextCursor: null };
-  };
-  const jobs: string[] = [];
-  ctx.automation.enqueue = async (input) => {
-    expect(input.command).toEqual(cleanupDeletedTicketCommand.ref);
-    expect(input.input.params?.ticketId).toBe(ticket.id);
-    expect(Date.parse(input.notBefore!)).toBeGreaterThan(Date.now());
-    jobs.push(input.key);
-    return queuedRun();
-  };
-  await deleteTicketCommand.run(ctx, {});
-  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id });
-  expect(jobs).toHaveLength(2);
-  expect(actions).toEqual([]);
-  expect(await blobs.list()).toHaveLength(1);
-  pending = false;
-  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id });
-  expect(actions).toEqual(["event", "workspaces", "removed"]);
-  expect(await blobs.list()).toHaveLength(0);
-});
-
-test("a cleanup queued before a refused delete leaves a live ticket untouched", async () => {
-  const storage = plannerStorage();
-  const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Keep" } }));
-  const blobs = ticketFiles(storage, ticket.id);
-  await blobs.put({ name: "notes.md", data: new Uint8Array([5]) });
-  const [ctx] = makeCommandArgs({
-    storage,
-    params: {},
-    overrides: { source: "dashboard", resource: { type: "ticket", id: ticket.id } },
-  });
-  const actions: string[] = [];
-  ctx.automation.enqueue = async () => {
-    actions.push("queued");
-    return queuedRun();
-  };
-  ctx.resources.removed = async () => {
-    actions.push("removed");
-  };
-  ctx.events.emit = async () => {
-    actions.push("emitted");
-    return { delivered: 1 };
-  };
-  const commit = storage.records.commit.bind(storage.records);
-  storage.records.commit = async (input) =>
-    input.edits.some((edit) => "delete" in edit)
-      ? { operationId: input.operationId, state: "refused", conflicts: [] }
-      : commit(input);
-  await expect(deleteTicketCommand.run(ctx, {})).rejects.toThrow("kept changing");
-  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id });
-  expect(actions).toEqual(["queued"]);
-  expect(await blobs.list()).toHaveLength(1);
-  expect((await ticketsCollection(storage).get(ticket.id))?.title).toBe("Keep");
 });

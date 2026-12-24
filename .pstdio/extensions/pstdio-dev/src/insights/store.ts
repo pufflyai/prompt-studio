@@ -1,5 +1,4 @@
-import { projectRecordId } from "@pstdio/sdk/data";
-import { type ExtensionContextBase, eventRef, savedViewsKind } from "@pstdio/sdk/extensions";
+import { type ExtensionContextBase, eventRef, type StorageRecordIndex } from "@pstdio/sdk/extensions";
 import type { FailureMode, Outcome, Remediation } from "./taxonomy";
 
 export const extensionId = "pstdio.dev";
@@ -59,60 +58,60 @@ const indexedStrings = [
 ] as const;
 const indexedNumbers = ["userTurns", "corrections", "toolCalls", "toolFailures", "durationMinutes"] as const;
 
-export const insightKinds = {
-  view: savedViewsKind,
-  analysis: {
-    upgrade: { prefix: "analysis:" },
-    indexes: [{ orderBy: ["/sessionCreatedAt"] }],
-    text: ["/title", "/evidence", "/lesson", "/earlierLesson", "/remediationTarget"],
+export const analysisIndex: StorageRecordIndex = {
+  name: "session-analyses",
+  fields: {
+    kind: { path: ["kind"], type: "string" },
+    needsReview: { path: ["needsReview"], type: "boolean" },
+    ...Object.fromEntries(indexedStrings.map((field) => [field, { path: [field], type: "string" as const }])),
+    ...Object.fromEntries(indexedNumbers.map((field) => [field, { path: [field], type: "number" as const }])),
   },
-  reviewer: { upgrade: { prefix: "reviewer:" } },
+  equality: ["kind"],
+  orderBy: [{ field: "sessionCreatedAt", direction: "desc" }],
 };
-const summaryFields = [...indexedStrings, ...indexedNumbers, "needsReview"] as const;
 
 export type AnalysisRow = Pick<Analysis, (typeof indexedStrings)[number] | (typeof indexedNumbers)[number]> & {
   needsReview: boolean;
 };
 
-const recordKey = (ctx: ExtensionContextBase, sessionId: string) =>
-  projectRecordId(ctx.storage.records.projectId, `analysis:${sessionId}`);
-const reviewerKey = (ctx: ExtensionContextBase, sessionId: string) =>
-  projectRecordId(ctx.storage.records.projectId, `reviewer:${sessionId}`);
+const storageOf = (ctx: ExtensionContextBase) => ctx.storage.scope({ type: "project" });
+const recordKey = (sessionId: string) => `analysis:${sessionId}`;
+const reviewerKey = (sessionId: string) => `reviewer:${sessionId}`;
+
+const asObject = (value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 /** Reads every analysis summary through the index, one bounded page at a time. */
 export const listAnalysisRows = async (ctx: ExtensionContextBase, signal?: AbortSignal) => {
-  const records = ctx.storage.records;
+  const records = storageOf(ctx).records;
   const rows: AnalysisRow[] = [];
   let cursor: string | undefined;
   do {
     signal?.throwIfAborted();
     const page = await records.query({
-      kind: "analysis",
-      orderBy: "/sessionCreatedAt",
-      desc: true,
+      index: analysisIndex.name,
+      where: { field: "kind", op: "eq", value: "analysis" },
+      fields: Object.keys(analysisIndex.fields),
       limit: 100,
-      after: cursor,
+      ...(cursor ? { cursor } : {}),
     });
-    for (const { value } of page.rows)
-      rows.push(Object.fromEntries(summaryFields.map((field) => [field, value[field]])) as AnalysisRow);
-    cursor = page.next ?? undefined;
+    for (const record of page.records) rows.push(record.fields as unknown as AnalysisRow);
+    cursor = page.cursor ?? undefined;
   } while (cursor);
   return rows;
 };
 
 /** Reads stored analyses with the revision each was read at, so a later save can detect newer reviews. */
 export const readAnalysisRecords = async (ctx: ExtensionContextBase, sessionIds: string[]) => {
-  const storage = ctx.storage;
+  const storage = storageOf(ctx);
   const found = new Map<string, { analysis: Analysis; revision: string }>();
   for (let start = 0; start < sessionIds.length; start += 100) {
     const batch = sessionIds.slice(start, start + 100);
-    const records = await storage.records.getMany(batch.map((id) => recordKey(ctx, id)));
+    const records = await storage.records.readMany(batch.map((id) => storage.records.id(recordKey(id))));
     records.forEach((record, index) => {
-      const value = record?.value;
-      if (record?.kind !== "analysis" || value?.kind !== "analysis") return;
-      const { hasEarlierLesson, ...analysis } = value;
-      if (hasEarlierLesson === false) delete analysis.earlierLesson;
-      found.set(batch[index]!, { analysis: analysis as Analysis, revision: record.at });
+      const value = asObject(record.value);
+      if (record.exists && !record.deleted && value?.kind === "analysis")
+        found.set(batch[index]!, { analysis: value as Analysis, revision: record.revision });
     });
   }
   return found;
@@ -124,26 +123,17 @@ export const readAnalyses = async (ctx: ExtensionContextBase, sessionIds: string
 export const readAnalysis = async (ctx: ExtensionContextBase, sessionId: string) =>
   (await readAnalyses(ctx, [sessionId])).get(sessionId);
 
-// Clearing a collaborative text field preserves its history. An empty earlier
-// lesson can still mean an agent reviewed the session, so retain presence separately.
-const analysisValue = (analysis: Analysis) => ({
-  ...analysis,
-  earlierLesson: analysis.earlierLesson ?? "",
-  hasEarlierLesson: analysis.earlierLesson !== undefined,
-});
 export const saveAnalyses = async (ctx: ExtensionContextBase, analyses: Analysis[]) => {
-  const storage = ctx.storage;
+  const storage = storageOf(ctx);
   for (let start = 0; start < analyses.length; start += 25) {
     const batch = analyses.slice(start, start + 25);
-    const outcome = await storage.records.commit({
-      operationId: crypto.randomUUID(),
+    await storage.records.commit({
+      operationId: storage.ids.create(),
       edits: batch.map((analysis) => ({
-        kind: "analysis",
-        id: recordKey(ctx, analysis.sessionId),
-        replace: analysisValue(analysis),
+        recordId: storage.records.id(recordKey(analysis.sessionId)),
+        replace: analysis,
       })),
     });
-    if (outcome.state === "refused") throw new Error("Could not save session analyses.");
   }
   if (analyses.length) await ctx.events.emit(analysesChanged, { sessionIds: analyses.map((a) => a.sessionId) });
 };
@@ -158,19 +148,28 @@ export const saveScannedAnalyses = async (
   analyses: Analysis[],
   observed: ReadonlyMap<string, { revision: string }>,
 ) => {
-  const storage = ctx.storage;
+  const storage = storageOf(ctx);
   const saved: Analysis[] = [];
+  const created = analyses.filter((analysis) => !observed.has(analysis.sessionId));
+  const stillMissing = created.length
+    ? await readAnalysisRecords(
+        ctx,
+        created.map((a) => a.sessionId),
+      )
+    : new Map();
   for (const analysis of analyses) {
-    const id = recordKey(ctx, analysis.sessionId);
+    const recordId = storage.records.id(recordKey(analysis.sessionId));
     const revision = observed.get(analysis.sessionId)?.revision;
-    const outcome = await storage.records.commit({
-      operationId: crypto.randomUUID(),
-      observed: revision,
-      conditional: true,
-      localGuards: [{ id, at: revision ?? null }],
-      edits: [{ kind: "analysis", id, replace: analysisValue(analysis) }],
-    });
-    if (outcome.state === "refused") continue;
+    if (revision === undefined) {
+      if (stillMissing.has(analysis.sessionId)) continue;
+      await storage.records.commit({ operationId: storage.ids.create(), edits: [{ recordId, replace: analysis }] });
+    } else {
+      const outcome = await storage.records.commitIfCurrent({
+        operationId: storage.ids.create(),
+        edits: [{ recordId, replace: analysis, expectedRevision: revision }],
+      });
+      if (!outcome) continue;
+    }
     saved.push(analysis);
   }
   if (saved.length) await ctx.events.emit(analysesChanged, { sessionIds: saved.map((a) => a.sessionId) });
@@ -179,22 +178,21 @@ export const saveScannedAnalyses = async (
 
 /** Review sessions this extension started. Scans skip them so the reviewer does not grade itself. */
 export const rememberReviewerSession = async (ctx: ExtensionContextBase, sessionId: string) => {
-  const storage = ctx.storage;
-  const outcome = await storage.records.commit({
-    operationId: crypto.randomUUID(),
-    edits: [{ kind: "reviewer", id: reviewerKey(ctx, sessionId), replace: { kind: "reviewer", sessionId } }],
+  const storage = storageOf(ctx);
+  await storage.records.commit({
+    operationId: storage.ids.create(),
+    edits: [{ recordId: storage.records.id(reviewerKey(sessionId)), replace: { kind: "reviewer", sessionId } }],
   });
-  if (outcome.state === "refused") throw new Error("Could not save the reviewer session.");
 };
 
 export const reviewerSessionIds = async (ctx: ExtensionContextBase, sessionIds: string[]) => {
-  const storage = ctx.storage;
+  const storage = storageOf(ctx);
   const reviewers = new Set<string>();
   for (let start = 0; start < sessionIds.length; start += 100) {
     const batch = sessionIds.slice(start, start + 100);
-    const records = await storage.records.getMany(batch.map((id) => reviewerKey(ctx, id)));
+    const records = await storage.records.readMany(batch.map((id) => storage.records.id(reviewerKey(id))));
     records.forEach((record, index) => {
-      if (record?.kind === "reviewer") reviewers.add(batch[index]!);
+      if (record.exists && !record.deleted) reviewers.add(batch[index]!);
     });
   }
   return reviewers;

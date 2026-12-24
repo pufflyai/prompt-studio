@@ -3,13 +3,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { preference, savePreference } from "./cloud-records";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { createInstances } from "./instances";
 import { localMachineFixture } from "./local-machine.test-fixture";
 import { createMachineCommands } from "./machine-commands";
 import { createSelectionCommands, instanceRowId } from "./selection-commands";
-import { createRunStorage } from "./testing/run-storage-fixture";
 
 test.each([
   false,
@@ -32,24 +30,18 @@ test.each([
       join(directory, "owner.json"),
       JSON.stringify({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
     );
-    const storage = createRunStorage();
+    const storage = createMemoryStorage();
     const ctx = makeCommandContext({
       storage,
       projectId: "test",
       params: {},
       overrides: { extensionId: "pstdio.cloud-control" },
     });
-    await savePreference(storage, `dismissed-machines:${instance}`, ["previously-deleted"]);
-    const save = storage.records.commit.bind(storage.records);
-    storage.records.commit = async (group) => {
-      if (
-        failSave &&
-        group.edits.some(
-          (edit) => "replace" in edit && Array.isArray(edit.replace.value) && edit.replace.value.includes(ids[0]),
-        )
-      )
-        throw new Error("Storage save failed");
-      return save(group);
+    await storage.set(`dismissed-machines:${instance}`, ["previously-deleted"]);
+    const save = storage.set.bind(storage);
+    storage.set = async (key, value) => {
+      if (failSave && Array.isArray(value) && value.includes(ids[0])) throw new Error("Storage save failed");
+      await save(key, value);
     };
     const instances = createInstances(root);
     const machineReads = Promise.withResolvers<void>();
@@ -66,7 +58,7 @@ test.each([
     const deletion = commands.deleteSelectedMachines.run(ctx, { rowIds: ids.map((id) => instanceRowId(instance, id)) });
     if (failSave) await expect(deletion).rejects.toThrow("Storage save failed");
     else await deletion;
-    expect((await preference<string[]>(storage, `dismissed-machines:${instance}`))?.sort()).toEqual(
+    expect((await storage.get<string[]>(`dismissed-machines:${instance}`))?.sort()).toEqual(
       [...(failSave ? ids.slice(1) : ids), "previously-deleted"].sort(),
     );
   } finally {
@@ -88,7 +80,7 @@ test("canceling Delete stops its changes read and preserves the machine row", as
       change_cursor: 1,
     });
   });
-  const storage = createRunStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { signal: controller.signal } });
   try {
     let reachedTerminalChanges = false;
@@ -106,7 +98,7 @@ test("canceling Delete stops its changes read and preserves the machine row", as
     })).deleteMachine;
     await expect(command.run(ctx, { instance: f.ref.instanceId, machineId: f.ref.machineId })).rejects.toThrow();
     expect(reachedTerminalChanges).toBe(true);
-    expect(await preference(storage, `dismissed-machines:${f.ref.instanceId}`)).toBeUndefined();
+    expect(await storage.get(`dismissed-machines:${f.ref.instanceId}`)).toBeUndefined();
   } finally {
     await f.close();
   }
@@ -124,7 +116,7 @@ test("canceling Delete stops waiting for the machine and keeps its row", async (
     return Response.json({ id: f.ref.machineId, state: "running", change_cursor: 0 });
   });
   const cancel = new AbortController();
-  const storage = createRunStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, projectId: "test", params: {}, overrides: { signal: cancel.signal } });
   try {
     const { deleteMachine } = createMachineCommands(() => f.ref.instances);
@@ -132,7 +124,7 @@ test("canceling Delete stops waiting for the machine and keeps its row", async (
     await waiting.promise;
     cancel.abort();
     await expect(deletion).rejects.toThrow();
-    expect(await preference(storage, `dismissed-machines:${f.ref.instanceId}`)).toBeUndefined();
+    expect(await storage.get(`dismissed-machines:${f.ref.instanceId}`)).toBeUndefined();
   } finally {
     await f.close();
   }

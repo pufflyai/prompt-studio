@@ -37,13 +37,13 @@ export const SkillMenu = (props: SkillMenuProps) => {
   }, [selectedPath]);
   const target = (file: string): NavigationTarget => ({
     kind: "page",
-    page: { kind: "page", extensionId: "pstdio.skill-browser", id: "skill" },
+    page: { kind: "page", extensionId: "pstdio.pstdio-skill-browser", id: "skill" },
     resource: {
       type: "skill",
       id: skill.id,
       label: skill.title || skill.name,
       projectId: skill.project_id,
-      extensionId: "pstdio.skill-browser",
+      extensionId: "pstdio.pstdio-skill-browser",
     },
     params: { file },
   });

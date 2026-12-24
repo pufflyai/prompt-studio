@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { sessionStorage } from "./session-storage.test-fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { nativeSubmissionIndex } from "./native-submission";
 import { approvalSnapshot, watchConversation } from "./watch";
 
 const session = {
@@ -40,7 +40,7 @@ test("an idle or ended native stream retains view resources until disposal witho
   let done = false;
   const events: unknown[] = [];
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -93,7 +93,7 @@ test("an idle or ended native stream retains view resources until disposal witho
 test("a closed presentation channel releases retained resources when publishing fails", async () => {
   let closed = 0;
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       stream: {
@@ -137,7 +137,7 @@ test("live reply patches keep 67 unchanged 4KiB history messages in the native o
     value: { ...messages[67]!, parts: [{ type: "text" as const, text: "two" }] },
   };
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -223,7 +223,7 @@ test("canonical steering acknowledgment clears the held queue entry before live 
     ],
   };
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -288,7 +288,7 @@ test("an empty queue checkpoint does not replay the accumulated live transcript"
   const frames: import("@pstdio/sdk/extensions").ChatRendererEvent[] = [];
   const queue = { requests: [], activeRunStartedAt: null, steeringAvailable: false, steeringUnavailableReason: null };
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -343,7 +343,7 @@ test("cancelling while presence and queue reads are pending owns both rejections
       controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
     });
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -376,7 +376,7 @@ test("a saved read-only queue checkpoint yields to the next editable online owne
   let closed = 0;
   let changed: (() => void) | undefined;
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -434,7 +434,7 @@ test("a draft view keeps its declared shared watch until disposal without retain
   let retained = 0;
   let ended = false;
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -477,7 +477,7 @@ test("a late queue refresh cannot overwrite a newer stream steering capability",
   let closed = 0;
   let changed: (() => void) | undefined;
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,
@@ -555,7 +555,7 @@ test("queue failures remain visible across background task state changes", async
   const notices: unknown[] = [];
   const idleTurn = { backgroundTasks: [{ id: "watch", description: "Watch the extension for changes" }] };
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,

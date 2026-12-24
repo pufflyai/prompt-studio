@@ -1,7 +1,7 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { AgentRun } from "./run-schema";
 import type { loadRun } from "./runs";
-import { saveRecords } from "./storage";
+import { requireSaved, saveRecords } from "./storage";
 export const isTerminalRequest = (run: AgentRun) =>
   run.requestStatus === "completed" || run.requestStatus === "failed" || run.requestStatus === "cancelled";
 
@@ -29,7 +29,8 @@ export async function saveRunRefusal(
   if (run.status === "abandoned") return;
   const edits = [
     {
-      target: record,
+      recordId: record.recordId,
+      expectedRevision: record.revision,
       replace: {
         ...run,
         status: "refused",
@@ -37,6 +38,11 @@ export async function saveRunRefusal(
       },
     },
   ];
+  if (run.triggerKind === "scheduled") {
+    // Refusal must not erase a concurrent worker's submission claim.
+    requireSaved(await ctx.storage.records.commitIfCurrent({ operationId: crypto.randomUUID(), edits }));
+    return;
+  }
   await saveRecords(ctx.storage, edits);
 }
 
@@ -62,7 +68,9 @@ export async function recordExpired(
     reason: expiredRunReason,
     sessionId: null,
   };
-  await saveRecords(ctx.storage, [{ target: saved.record, replace: updated }]);
+  await saveRecords(ctx.storage, [
+    { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: updated },
+  ]);
   return updated;
 }
 

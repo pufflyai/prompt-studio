@@ -1,27 +1,22 @@
-import { projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { plannerStorageIndexes } from "./storage-indexes";
 
-export const cleanupLegacyWorkspaceStatus = async ({ records }: ExtensionStorageApi) => {
-  for (const kind of ["workspace-status-definitions", "workspace-status-values"]) {
+const definitions = "workspace-status-definitions";
+const initialized = "workspace-status-definitions-initialized";
+const values = "workspace-status-values";
+
+export const cleanupLegacyWorkspaceStatus = async (storage: ExtensionStorageApi) => {
+  // This migration step only removes obsolete workspace metadata. Ticket migration
+  // is owned by migratePlannerStorage, which also calls this step during admission.
+  await storage.records.defineIndexes(plannerStorageIndexes());
+  for (const collection of [definitions, values])
     for (;;) {
-      const page = await records.query({ kind, limit: 100 });
-      if (!page.rows.length) break;
-      const result = await records.commit({
-        operationId: records.ids.create(),
-        conditional: true,
-        observed: page.at,
-        edits: page.rows.map(({ id }) => ({ kind, id, delete: true as const })),
+      const page = await storage.records.query({ index: `cleanup:${collection}`, fields: [], limit: 100 });
+      if (!page.records.length) break;
+      await storage.records.commit({
+        operationId: storage.ids.create(),
+        edits: page.records.map(({ recordId }) => ({ recordId, deleted: true })),
       });
-      if (result.state === "refused") throw new Error("Workspace status changed during cleanup");
     }
-  }
-  const marker = await records.get(projectRecordId(records.projectId, "workspace-status-definitions-initialized"));
-  if (!marker) return;
-  const result = await records.commit({
-    operationId: records.ids.create(),
-    conditional: true,
-    observed: marker.at,
-    edits: [{ id: marker.id, kind: marker.kind, delete: true }],
-  });
-  if (result.state === "refused") throw new Error("Workspace status marker changed during cleanup");
+  await storage.delete(initialized);
 };

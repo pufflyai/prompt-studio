@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putStatus, statusesCollection } from "./collections";
-import { plannerStorage } from "./planner-storage.fixture";
 import { DEFAULT_STATUSES } from "./seed";
 import {
   createTicketStatus,
@@ -28,7 +28,7 @@ const ticket = (overrides: Partial<Ticket>): Ticket => ({
 
 describe("ticket status operations", () => {
   test("readTicketStatuses seeds and returns defaults sorted", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
 
     const { statuses } = await readTicketStatuses(storage);
 
@@ -36,7 +36,7 @@ describe("ticket status operations", () => {
   });
 
   test("createTicketStatus appends a new column after the defaults", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
 
     const created = await createTicketStatus({ ...ticketContext(storage), name: "Blocked", color: "red" });
 
@@ -46,7 +46,7 @@ describe("ticket status operations", () => {
   });
 
   test("updateTicketStatus renames without losing column actions", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const [first] = (await readTicketStatuses(storage)).statuses;
 
     const updated = await updateTicketStatus({
@@ -60,7 +60,7 @@ describe("ticket status operations", () => {
   });
 
   test("updateTicketStatus persists a new sort order for reordering", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const [first] = (await readTicketStatuses(storage)).statuses;
 
     const updated = await updateTicketStatus({ ...ticketContext(storage), statusId: first.id, sortOrder: 99 });
@@ -70,7 +70,7 @@ describe("ticket status operations", () => {
   });
 
   test("updateTicketStatus updates the per-column action flags", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const [first] = (await readTicketStatuses(storage)).statuses;
 
     const updated = await updateTicketStatus({
@@ -88,7 +88,7 @@ describe("ticket status operations", () => {
   });
 
   test("createTicketStatus accepts optional action flags", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
 
     const created = await createTicketStatus({
       ...ticketContext(storage),
@@ -104,7 +104,7 @@ describe("ticket status operations", () => {
   });
 
   test("deleteTicketStatus reassigns its tickets to the default column", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { statuses } = await readTicketStatuses(storage);
     const removed = statuses.find((status) => !status.isDefault)!;
     const fallback = statuses.find((status) => status.isDefault)!;
@@ -118,7 +118,7 @@ describe("ticket status operations", () => {
   });
 
   test("setDefaultStatus moves the default flag to the target column", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
 
     const { statuses } = await setDefaultStatus({ ...ticketContext(storage), statusId: "ready" });
 
@@ -128,14 +128,14 @@ describe("ticket status operations", () => {
   });
 
   test("setDefaultStatus throws for an unknown status", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await expect(setDefaultStatus({ ...ticketContext(storage), statusId: "ghost" })).rejects.toThrow(
       /Unknown ticket status/,
     );
   });
 
   test("reorderTicketStatuses persists the requested order", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { statuses } = await readTicketStatuses(storage);
     const reversed = statuses.map((status) => status.id).reverse();
 
@@ -145,7 +145,7 @@ describe("ticket status operations", () => {
   });
 
   test("reorderTicketStatuses appends omitted statuses with unique sort orders", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { statuses } = await readTicketStatuses(storage);
     const omitted = await putStatus(storage, {
       ...statuses[0],

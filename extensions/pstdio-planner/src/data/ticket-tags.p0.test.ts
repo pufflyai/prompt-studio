@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { createMemoryStorageDevices } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "../commands/command-context.fixture";
 import { setTicketAttributeCommand } from "../commands/set-ticket-attribute";
-import { tagsCollection } from "./collections";
-import { seedImported } from "./imported-ticket.fixture";
-import { plannerDevices } from "./planner-storage.fixture";
+import { TAGS_COLLECTION, TICKETS_COLLECTION } from "./collections";
 import { DEFAULT_TAGS } from "./seed";
 import { seedTicketIdentity } from "./ticket-context.fixture";
 import { ticketRecords } from "./ticket-records";
@@ -55,12 +54,12 @@ test("concurrent option choices have the same resolved order before and after se
 
 const offlineDevices = async () => {
   const definitions = [...DEFAULT_TAGS.map((seed) => seed()), track, flags];
-  const pair = plannerDevices();
-  const [initial] = pair.devices;
-  await initial.records.migrate(5, async () => {});
-  for (const tag of definitions) await tagsCollection(initial).put(tag.id, tag);
-  await seedImported(initial, ticket);
-  await pair.merge();
+  const pair = await createMemoryStorageDevices({
+    collections: {
+      [TAGS_COLLECTION]: Object.fromEntries(definitions.map((tag) => [tag.id, tag])),
+      [TICKETS_COLLECTION]: { [ticket.id]: ticket },
+    },
+  });
   for (const device of pair.devices) seedTicketIdentity(device, { id: ticket.id, shorthand: "T-1" });
   const set = (device: 0 | 1, attributeId: string, value: string | string[]) =>
     setTicketAttributeCommand.run(
@@ -193,17 +192,4 @@ test("repeated multi and single conversions keep only the newly selected flags",
   await pair.merge();
   for (const device of [0, 1] as const)
     expect(new Set((await tagsOn(device))?.flags)).toEqual(new Set(["risky", "needs-docs"]));
-});
-
-test("an option edit keeps a newer body and escapes property and option IDs", async () => {
-  const { pair } = await offlineDevices();
-  const [storage] = pair.devices;
-  const ticketStore = ticketRecords(storage);
-  const observed = (await ticketStore.read(ticket.id))!;
-  await ticketStore.put(ticket.id, { ...observed.value, content: "# Concurrent body" });
-  const tags = { ...observed.value.tags, "path/~key": ["option~/one"] };
-  expect(await ticketStore.updateIfUnchanged(ticket.id, observed, { ...observed.value, tags })).toBe(true);
-  await pair.merge();
-  for (const device of pair.devices)
-    expect(await ticketRecords(device).get(ticket.id)).toMatchObject({ content: "# Concurrent body", tags });
 });

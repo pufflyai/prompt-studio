@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { act } from "./actions";
-import { sessionStorage } from "./session-storage.test-fixture";
 
 test("Open workspace follows the configured public opener", async () => {
   const opened: unknown[] = [];
@@ -11,7 +10,7 @@ test("Open workspace follows the configured public opener", async () => {
     resource: { type: "workspace", id: "remote-workspace" },
   };
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resources: { resolveOpenings: async () => [{ resource: { type: "workspace", id: "remote-workspace" }, target }] },
@@ -55,7 +54,7 @@ const created = {
 test("new-session handoff retires the source draft receipt while follow-ups await their own canonical echo", async () => {
   const opened: unknown[] = [];
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       sessions: { create: async () => created, followup: async () => {} },
@@ -108,7 +107,7 @@ for (const replaced of [false, true]) {
         queuePosition: position,
       }));
       const ctx = makeCommandContext({
-        storage: sessionStorage(),
+        storage: createMemoryStorage(),
         params: {},
         overrides: {
           sessions: {

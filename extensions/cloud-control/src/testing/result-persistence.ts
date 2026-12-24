@@ -3,7 +3,7 @@ import { rememberEnvironmentCleanup } from "./environment-cleanup";
 import { releaseEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
 import { runLogTail } from "./run-result";
-import { runSlot, saveRun, UnknownRunError } from "./run-store";
+import { UnknownRunError } from "./run-store";
 import type { RunCollectionDeps, RunRecord, RunSummary } from "./runs";
 
 type ResultDeps = Pick<RunCollectionDeps, "store" | "changed" | "readSavedLog">;
@@ -38,9 +38,10 @@ export async function finishPendingResult(
   record: RunRecord,
   known?: RunSummary,
 ): Promise<RunSummary> {
+  const recordId = deps.store.records.id(`run:${record.runId}`);
   while (true) {
-    const current = await runSlot(deps.store, record.runId);
-    const value = current.run;
+    const current = await deps.store.records.read(recordId);
+    const value = current.value as unknown as RunRecord;
     const pending = value?.pendingResult;
     if (!pending) {
       if (value?.summary) return value.summary;
@@ -48,7 +49,10 @@ export async function finishPendingResult(
     }
     if (!value.summary) {
       const summary = await checkpointSummary(deps, value, known);
-      const saved = await saveRun(current, { ...value, summary });
+      const saved = await deps.store.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId, expectedRevision: current.revision, set: { "/summary": summary } }],
+      });
       if (!saved) continue;
     }
     // A rejection checkpoint owns the summary-to-cleanup crash interval. Keep it
@@ -60,11 +64,13 @@ export async function finishPendingResult(
         stop: true,
       });
     if (pending.release) await releaseEnvironment(deps.store, value.environmentId, value.runId);
-    const latest = await runSlot(deps.store, record.runId);
-    const latestValue = latest.run;
+    const latest = await deps.store.records.read(recordId);
+    const latestValue = latest.value as unknown as RunRecord;
     if (latestValue?.pendingResult?.id !== pending.id) continue;
-    const { pendingResult: _completed, ...completed } = latestValue;
-    const cleared = await saveRun(latest, completed);
+    const cleared = await deps.store.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: latest.revision, unset: ["/pendingResult"] }],
+    });
     if (!cleared) continue;
     await notifyRunChange(deps);
     return latestValue.summary!;
@@ -79,6 +85,7 @@ export async function persistResult(
   signal?: AbortSignal,
   cleanup?: { stop: boolean },
 ) {
+  const recordId = deps.store.records.id(`run:${record.runId}`);
   const { tail: _tail, ...metadata } = summary;
   const pendingResult = { id: crypto.randomUUID(), summary: metadata, release, ...(cleanup ? { cleanup } : {}) };
   // Definitive rejection has no remote receipt. Save its visible outcome and
@@ -87,16 +94,27 @@ export async function persistResult(
   const rejection = cleanup ? { summary } : {};
   while (true) {
     signal?.throwIfAborted();
-    const current = await prepareResultStorage(() => runSlot(deps.store, record.runId), signal);
-    const value = current.run;
-    if (!current.row && (await current.records.deletion(current.id)))
-      throw new Error("The remote test run was removed before its result could be saved.");
+    const current = await prepareResultStorage(() => deps.store.records.read(recordId), signal);
+    const value = current.value as unknown as RunRecord;
+    if (current.deleted) throw new Error("The remote test run was removed before its result could be saved.");
     if (value?.pendingResult) return finishPendingResult(deps, value);
     if (value?.summary) return value.summary;
-    const saved = await prepareResultStorage(
-      () => saveRun(current, { ...(value ?? record), pendingResult, ...rejection }),
-      signal,
-    );
+    const saved = await prepareResultStorage(async () => {
+      if (!current.exists) {
+        await deps.store.set(`run:${record.runId}`, { ...record, pendingResult, ...rejection });
+        return true;
+      }
+      return deps.store.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [
+          {
+            recordId,
+            expectedRevision: current.revision,
+            set: { "/pendingResult": pendingResult, ...(cleanup ? { "/summary": { ...summary } } : {}) },
+          },
+        ],
+      });
+    }, signal);
     if (saved) break;
   }
   return finishPendingResult(deps, record, summary);

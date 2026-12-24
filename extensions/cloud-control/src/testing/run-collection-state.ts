@@ -1,7 +1,6 @@
 import { completedResult, prepareResultStorage } from "./result-persistence";
 import { readRunReceipt, runDeadline } from "./run-deadline";
 import type { Receipt } from "./run-result";
-import { runSlot } from "./run-store";
 import type { RunCollectionDeps, RunRecord } from "./runs";
 import { readRunSetup, recoverRunSetup } from "./setup-claims";
 
@@ -15,7 +14,7 @@ export async function readCollectionState(
     await recoverRunSetup(deps.store, record.environmentId, record.runId);
     const setup = await readRunSetup(deps.store, record);
     // Read saved admission metadata last on every retry, after setup/owner reads.
-    const latest = (await runSlot(deps.store, record.runId)).run ?? record;
+    const latest = (await deps.store.get<RunRecord>(`run:${record.runId}`)) ?? record;
     return { record: latest, setup };
   };
   const state = await (retryTransient ? prepareResultStorage(readState, signal) : readState());

@@ -1,6 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
-import { channelSlot } from "./channel-records";
 import type { ReplyFile } from "./contracts";
 import {
   type Delivery,
@@ -42,8 +41,8 @@ export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, re
   // Stream and multipart replies share segment ids. A stream is whole only once Slack accepted its stop.
   const first = digestOf([event.conversationId, requestId, 0]);
   const stored = (await readDelivery(ctx.storage, first)).value as { streamAction?: string } | undefined;
-  const legacy = await channelSlot(ctx.storage, `reply-stream/${first}`);
-  if (stored?.streamAction || legacy.row) return delivered(digestOf([event.conversationId, requestId, "stop"]));
+  const legacy = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${first}`));
+  if (stored?.streamAction || legacy.exists) return delivered(digestOf([event.conversationId, requestId, "stop"]));
   if (answer === undefined && event.replyFiles) answer = (await draftReply(ctx, event)).message;
   if (answer === undefined) return false;
   const plan = await replySegments(ctx, event, requestId, shorten(answer, maxSlackReplyLength));

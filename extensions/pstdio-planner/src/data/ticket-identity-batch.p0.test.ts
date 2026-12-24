@@ -1,19 +1,15 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { resolveTicketResourcesCommand } from "../commands/resolve-ticket-resources";
 import { ticketsCollection } from "./collections";
-import { plannerStorage } from "./planner-storage.fixture";
 
 for (const surface of ["selected records", "resources"] as const) {
   test(`${surface} reads current identities in batches of at most 100`, async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ctx = makeCommandContext({ storage, params: {} });
-    const { records } = storage;
+    const records = storage.collection("tickets");
     const ids = Array.from({ length: 205 }, (_, index) => `ticket-${index}`);
-    await records.commit({
-      operationId: records.ids.create(),
-      edits: ids.map((id) => ({ kind: "ticket", id, replace: { id, title: id } })),
-    });
+    for (const id of ids) await records.put(id, { id, title: id });
     const batches: string[][] = [];
     ctx.resources.identity = async () => {
       throw new Error("A ticket list must batch its identity reads");

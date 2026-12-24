@@ -5,7 +5,6 @@ import {
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
-import { catalogIds, catalogKinds } from "./src/catalog";
 import {
   findMergedPrs,
   importCi,
@@ -18,7 +17,7 @@ import {
   targetFor,
 } from "./src/commands";
 import { pullRequestsChanged, runsChanged } from "./src/events";
-import { parsePullRequest, parseRun, pullRequestResource, runResource } from "./src/identity";
+import { type GithubIdentity, parsePullRequest, parseRun, pullRequestResource, runResource } from "./src/identity";
 import { link } from "./src/link";
 import { list } from "./src/list";
 import { readStatuses } from "./src/status";
@@ -48,11 +47,11 @@ const discovery = (id: "pull-requests" | "ci-runs") => {
       const query = input.query?.trim().toLowerCase() ?? "";
       const url = parse(query);
       const terms = query.split(/\s+/);
-      const identities = url ? [url.id] : catalogIds(ctx.storage, id);
+      const identities = url ? [url] : await ctx.storage.collection<GithubIdentity>(id).list();
       const matches = [];
-      for await (const identity of identities) {
+      for (const identity of identities) {
         if (matches.length >= Math.min(input.limit ?? 50, 50)) break;
-        const parsed = parse(identity);
+        const parsed = parse(identity.id);
         if (!parsed) continue;
         const ref = resource(parsed, ctx.projectId);
         const searchText = `${ref.label} ${ref.id}`.toLowerCase();
@@ -77,7 +76,6 @@ const discovery = (id: "pull-requests" | "ci-runs") => {
   });
 };
 export default defineExtension({
-  storage: { kinds: catalogKinds },
   defaultLocale: "en",
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [findMergedPrs, importPr, readPrs, resolvePrs, importCi, readCi, resolveRuns, list, link, resolveOpening],

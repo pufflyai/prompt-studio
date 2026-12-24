@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { statusesCollection } from "../data/collections";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { emptyWorkflowStatuses } from "../data/workflow-statuses";
 import { makeCommandContext } from "./command-context.fixture";
 import { readWorkflowStatusesCommand, saveWorkflowStatusesCommand } from "./workflow-statuses";
 
 const setup = async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const settings: Record<string, unknown> = {};
   const ctx = makeCommandContext({
     storage,

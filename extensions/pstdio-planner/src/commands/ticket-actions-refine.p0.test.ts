@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { refineTicketCommand } from "./ticket-actions";
@@ -19,7 +18,7 @@ describe("refineTicketCommand", () => {
 
     await refineTicketCommand.run(
       ...makeCommandArgs({
-        storage: plannerStorage(),
+        storage: createMemoryStorage(),
         params: { context: "Tighten the acceptance criteria." },
         overrides: {
           resource: { type: "ticket", id: "PS-304" },
@@ -65,7 +64,7 @@ describe("refineTicketCommand", () => {
   });
 
   test("uses the ticket shorthand when setup receives a stored ticket id", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const sessions: unknown[] = [];
 

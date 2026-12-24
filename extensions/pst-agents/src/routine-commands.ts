@@ -1,6 +1,5 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { activityPage } from "./activity-model";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { deleteRoutine, deleteRoutineBatch } from "./delete-routine";
 import { supervisorId } from "./profiles";
@@ -15,7 +14,7 @@ import {
   reconcileRoutine,
 } from "./routines";
 import { hash } from "./runs";
-import { address, agentKey, markdownFile, readRecordPage } from "./storage";
+import { agentKey, readRecordPage } from "./storage";
 
 const routineId = params.text({ required: true, label: "Routine" });
 const expectedRevision = params.text({ required: true, label: "Current revision" });
@@ -91,7 +90,7 @@ const list = defineCommand({
     await ownedAgent(ctx, input.agentId);
     return readRecordPage(ctx.storage, "routines", {
       ...input,
-      where: { agentId: input.agentId },
+      where: { field: "agentId", op: "eq", value: input.agentId },
     });
   },
 });
@@ -102,20 +101,13 @@ export const show = defineCommand({
   params: { routineId },
   async run(ctx, input) {
     const { records } = ctx.storage;
-    const record = await records.get(address(records, routineKey(input.routineId)));
+    const record = await records.read(records.id(routineKey(input.routineId)));
     // A queued alert needs a permanent denial, not a transient lookup failure.
     const deleted = { id: input.routineId, enabled: false, deleted: true } as const;
-    if (!record) {
-      if ((await records.deletion(address(records, routineKey(input.routineId)))) === "deleted") return deleted;
-      throw new Error("Routine not found.");
-    }
+    if (record.deleted) return deleted;
     const { routine, agent } = await loadStoredRoutine(ctx, input.routineId, record);
     if (routine.deleting) return { ...deleted, deleting: true } as const;
-    return {
-      ...routine,
-      agentEnabled: agent.enabled,
-      prompt: await readRoutinePrompt(ctx.storage, markdownFile(record)),
-    };
+    return { ...routine, agentEnabled: agent.enabled, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
   },
 });
 export const pause = defineCommand({
@@ -144,7 +136,7 @@ const history = defineCommand({
     await loadRoutine(ctx, input.routineId);
     return readRecordPage(ctx.storage, "routine-occurrences", {
       ...input,
-      where: { routineId: input.routineId },
+      where: { field: "routineId", op: "eq", value: input.routineId },
     });
   },
 });
@@ -170,8 +162,8 @@ const worker = defineCommand({
         await dispatchOccurrence(ctx, routineId, routine.nextDueAt);
     } catch (error) {
       // Deletion can win at any point after the scheduler queued this ID.
-      const record = await ctx.storage.records.get(address(ctx.storage.records, routineKey(routineId)));
-      if (record) {
+      const record = await ctx.storage.records.read(ctx.storage.records.id(routineKey(routineId)));
+      if (!record.deleted) {
         const saved = await loadStoredRoutine(ctx, routineId, record);
         if (!saved.routine.deleting) throw error;
         if ((await ctx.account.projectSyncStatus()).state === "local") await deleteRoutineBatch(ctx, saved);
@@ -211,9 +203,31 @@ export const tick = defineCommand({
     const routineIds = new Set<string>();
     let cursor: string | undefined;
     do {
-      const due = await activityPage(ctx.storage.records, local ? "local" : "due", { deviceId, now }, 50, cursor);
-      for (const row of due.rows) routineIds.add(String(row.fields.id));
-      cursor = due.after;
+      const due = await ctx.storage.records.query({
+        cursor,
+        index: "routines",
+        fields: ["id"],
+        limit: 50,
+        where: {
+          all: [
+            { field: "deviceId", op: "eq", value: deviceId },
+            {
+              any: [
+                ...(local ? [{ field: "deleting", op: "eq" as const, value: true }] : []),
+                { field: "active", op: "eq", value: true },
+                {
+                  all: [
+                    { field: "enabled", op: "eq", value: true },
+                    { field: "nextDueAt", op: "lte", value: now },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      for (const row of due.records) routineIds.add(String(row.fields.id));
+      cursor = due.cursor ?? undefined;
     } while (cursor);
     const ids = [...routineIds];
     for (let offset = 0; offset < ids.length; offset += batchSize) {

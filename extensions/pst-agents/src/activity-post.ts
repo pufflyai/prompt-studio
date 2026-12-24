@@ -10,10 +10,10 @@ import {
 import { z } from "zod";
 import { AgentOff } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, agentSchema, loadAgent, profileGeneration, profileSlot, projectSupervisor } from "./profiles";
+import { agentRef, agentSchema, loadAgent, projectSupervisor } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { loadRun } from "./run-schema";
-import { hash, markdownFile, newItem, readMarkdown, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { agentKey, hash, readMarkdown, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 type Request = { sessionId: string; requestId: string };
 const denied = () => Object.assign(new Error("Post from the current Supervisor request."), { code: "access_denied" });
@@ -32,12 +32,18 @@ function caller(ctx: CommandContext) {
 
 async function currentRun(ctx: CommandContext, subject: ReturnType<typeof caller>) {
   const page = await ctx.storage.records.query({
-    kind: "agent-runs",
-    where: { sessionId: subject.sessionId, requestId: subject.requestId },
+    index: "agent-runs",
+    where: {
+      all: [
+        { field: "sessionId", op: "eq", value: subject.sessionId },
+        { field: "requestId", op: "eq", value: subject.requestId },
+      ],
+    },
+    fields: ["id"],
     limit: 2,
   });
-  if (page.rows.length !== 1) return;
-  const run = (await loadRun(ctx.storage, String(page.rows[0]!.value.id)))?.run;
+  if (page.records.length !== 1) return;
+  const run = (await loadRun(ctx.storage, String(page.records[0].fields.id)))?.run;
   if (
     !run ||
     run.projectId !== ctx.projectId ||
@@ -102,10 +108,10 @@ const posts = z.array(
 type Post = z.infer<typeof posts>[number];
 async function readThread(ctx: ExtensionContextBase, agentId: string, request: Request) {
   const key = await hash(JSON.stringify([agentId, request.sessionId, request.requestId]));
-  const slot = newItem(ctx.storage.records, `activity-posts:${key}`);
-  const record = await ctx.storage.records.get(slot.id);
-  const items = record ? posts.parse(JSON.parse(await readMarkdown(ctx.storage, markdownFile(record)))) : [];
-  return { target: record ?? slot, items };
+  const record = await ctx.storage.records.read(ctx.storage.records.id(`activity-posts:${key}`));
+  const items =
+    record.exists && !record.deleted ? posts.parse(JSON.parse(await readMarkdown(ctx.storage, record.asset))) : [];
+  return { record, items };
 }
 export async function readPosts(
   ctx: ExtensionContextBase,
@@ -119,12 +125,8 @@ export async function readPosts(
 }
 
 async function append(ctx: ExtensionContextBase, agentId: string, request: Request, post: Post) {
-  let profile = await loadAgent(ctx.storage, agentId);
-  const generation = profileGeneration(profile.agent);
   for (;;) {
-    if (profileGeneration(profile.agent) !== generation) throw denied();
-    if (!profile.agent.enabled) throw new AgentOff();
-    const { target, items } = await readThread(ctx, agentId, request);
+    const { record, items } = await readThread(ctx, agentId, request);
     const prior = items.find((item) => item.id === post.id);
     if (prior) {
       if (prior.text !== post.text) throw new Error("This post key already has a different message.");
@@ -132,11 +134,12 @@ async function append(ctx: ExtensionContextBase, agentId: string, request: Reque
     }
     const asset = await stageMarkdown(ctx.storage, JSON.stringify([...items, post]));
     try {
-      await saveRecords(ctx.storage, [{ target, replace: { agentId }, asset }], [profile.record]);
+      await saveRecords(ctx.storage, [
+        { recordId: record.recordId, expectedRevision: record.revision, replace: { agentId }, asset },
+      ]);
       break;
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
-      profile = await loadAgent(ctx.storage, agentId);
     }
   }
   await changed(ctx, agentId);
@@ -169,8 +172,8 @@ export const activityPost = defineCommand({
 });
 
 async function mirrorAgent(ctx: ExtensionContextBase, id: string) {
-  const { record } = await profileSlot(ctx.storage, id);
-  if (!record || record.value.retired) return;
+  const record = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
+  if (!record.exists || record.deleted) return;
   return agentSchema.parse(record.value);
 }
 

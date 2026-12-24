@@ -1,7 +1,6 @@
 import type { CanvasBuildManifest } from "@pstdio/canvas";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import type { CanvasItem } from "./canvas-model";
-import { canvasStorage } from "./canvas-storage.fixture";
 
 // A build as `pstdio-canvas` writes it: three frames in one canvas, one in another, and one
 // canvas that failed.
@@ -54,7 +53,7 @@ export const testManifest = (): CanvasBuildManifest => ({
 });
 
 export const testContext = async (manifest: CanvasBuildManifest | null = testManifest()) => {
-  const ctx = makeCommandContext({ storage: canvasStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
   const files = ctx.artifacts.mount("build");
   if (manifest) await files.writeText("manifest.json", JSON.stringify(manifest));
   return { ctx, files };

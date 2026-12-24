@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { getTicketCommand } from "./get-ticket";
 import { changeKeyboardStatus, keyboardStatusOptions } from "./keyboard-status";
 
 test("keyboard status updates only the explicitly chosen ticket through the normal mutation", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const a = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "A" } }));
   const b = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "B" } }));
   const options = await keyboardStatusOptions.run(...makeCommandArgs({ storage, params: {} }));

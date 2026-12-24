@@ -4,7 +4,7 @@ import { ensureTicketStorage } from "../data/read-migrated-tickets";
 import { resolveStatusId, resolveTagOptionIds, resolveTicketId } from "../data/resolve";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { withTicketOrder } from "../data/ticket-order";
-import { ticketValue } from "../data/ticket-records";
+import { ticketRecord, ticketRecordId } from "../data/ticket-records";
 import { assertOneTagValue, ticketTagsFromIds } from "../data/ticket-tags";
 import type { StoredTicket } from "../data/types";
 import { emitPlannerTicketsChanged } from "../events";
@@ -27,12 +27,14 @@ export interface ImportedTicket {
 }
 
 const MAX_TICKETS = 1000;
-// Pack independent components into small saves. The host applies the structured
-// metadata budget and persists the declared Markdown and title fields separately.
+// Bounded save groups keep each records.commit under the 4 MiB group limit.
 const GROUP_TICKETS = 100;
-const GROUP_METADATA_BYTES = 2 * 1024 * 1024;
-const metadataBytes = ({ content: _content, title: _title, ...metadata }: StoredTicket) =>
-  new TextEncoder().encode(JSON.stringify(metadata)).byteLength;
+const GROUP_BYTES = 1024 * 1024;
+const MAX_TICKET_BYTES = 200 * 1024;
+// Below the 4 MiB group limit, leaving room for record metadata.
+const MAX_COMPONENT_BYTES = 3 * 1024 * 1024;
+
+const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as never;
 
 // Existing tickets cannot name new ones, so only links between imported keys can form a cycle.
 const rejectCycles = (tickets: ImportedTicket[], next: (ticket: ImportedTicket) => string[], kind: string) => {
@@ -117,6 +119,9 @@ const validateTicket = (ticket: ImportedTicket) => {
   if (!ticket.title && !ticket.content) throw new Error(`Ticket "${ticket.key}" needs a title or content.`);
   if (ticket.links !== undefined && !(Array.isArray(ticket.links) && ticket.links.every(validLink)))
     throw new Error(`Ticket "${ticket.key}" needs exactly one workspace or session in each link.`);
+  // One ticket is one record, and a record holds at most 256 KiB, including the derived title.
+  if (new TextEncoder().encode(JSON.stringify({ ...ticket, ...ticketText(ticket) })).length > MAX_TICKET_BYTES)
+    throw new Error(`Ticket "${ticket.key}" is larger than ${MAX_TICKET_BYTES / 1024} KiB.`);
 };
 
 const validate = (tickets: unknown) => {
@@ -131,6 +136,15 @@ const validate = (tickets: unknown) => {
   }
   rejectCycles(tickets as ImportedTicket[], (ticket) => ticket.dependsOn ?? [], "dependency");
   rejectCycles(tickets as ImportedTicket[], (ticket) => (ticket.parent ? [ticket.parent] : []), "parent");
+  for (const component of saveComponents(tickets as ImportedTicket[])) {
+    const members = component.map((index) => (tickets as ImportedTicket[])[index]!);
+    const bytes = members.reduce(
+      (sum, ticket) => sum + new TextEncoder().encode(JSON.stringify({ ...ticket, ...ticketText(ticket) })).length,
+      0,
+    );
+    if (bytes > MAX_COMPONENT_BYTES)
+      throw new Error(`Tickets that name each other (${members[0]!.key} and others) must fit in one save of 3 MiB.`);
+  }
   return tickets as ImportedTicket[];
 };
 
@@ -188,29 +202,34 @@ const resolveInputs = async (ctx: CommandContext, tickets: ImportedTicket[]) => 
   targets: await resolveTargets(ctx, tickets),
 });
 
-const saveGroups = async (
-  ctx: CommandContext,
-  components: StoredTicket[][],
-  saved: Map<string, { id: string; shorthand: string }>,
-) => {
+const allocate = async (ctx: CommandContext, count: number) => {
+  const identities: { id: string; shorthand: string }[] = [];
+  for (let offset = 0; offset < count; offset += 100)
+    identities.push(...(await ctx.resources.allocateMany({ kind: "ticket", count: Math.min(100, count - offset) })));
+  return identities;
+};
+
+const saveGroups = async (ctx: CommandContext, components: StoredTicket[][], progress: { ids: string[] }) => {
   let group: StoredTicket[] = [];
   let bytes = 0;
   const flush = async () => {
     if (!group.length) return;
-    const identities = await ctx.resources.allocateMany({
-      kind: "ticket",
-      operationId: ctx.storage.records.ids.create(),
-      records: group.map((ticket) => ({ id: ticket.id, record: { kind: "ticket", value: ticketValue(ticket) } })),
+    const outcome = await ctx.storage.records.commit({
+      operationId: ctx.storage.ids.create(),
+      edits: group.map((ticket) => ({
+        recordId: ticketRecordId(ctx.storage, ticket.id),
+        replace: json(ticketRecord(ticket)),
+      })),
     });
-    for (const { id, shorthand } of identities) saved.set(id, { id, shorthand });
+    if (outcome.state === "refused") throw new Error("Relay order refused a group of tickets.");
+    progress.ids.push(...group.map((ticket) => ticket.id));
     group = [];
     bytes = 0;
   };
   // A component stays in one save even when it alone is larger than a usual group.
   for (const component of components) {
-    const size = component.reduce((sum, ticket) => sum + metadataBytes(ticket), 0);
-    if (group.length && (group.length + component.length > GROUP_TICKETS || bytes + size > GROUP_METADATA_BYTES))
-      await flush();
+    const size = component.reduce((sum, ticket) => sum + new TextEncoder().encode(JSON.stringify(ticket)).length, 0);
+    if (group.length && (group.length + component.length > GROUP_TICKETS || bytes + size > GROUP_BYTES)) await flush();
     group.push(...component);
     bytes += size;
   }
@@ -263,21 +282,20 @@ export const importTicketsCommand = defineCommand({
       for (const tag of tagDefinitions) assertOneTagValue(tag, ids);
       return ticketTagsFromIds(tagDefinitions, ids);
     });
-    // Resolve links with caller-selected IDs, then create each ticket and its number together.
-    const ids = new Map(tickets.map((ticket) => [ticket.key, ctx.storage.records.ids.create()]));
-    const identities = new Map<string, { id: string; shorthand: string }>();
+    const identities = await allocate(ctx, tickets.length);
+    const ids = new Map(tickets.map((ticket, index) => [ticket.key, identities[index]!.id]));
     const reference = (value: string) => ids.get(value) ?? resolved.existing.get(value)!;
     const now = new Date().toISOString();
-
+    const progress = { ids: [] as string[] };
     try {
       await withTicketOrder(ctx, async () => {
         await ensureTicketStorage(ctx);
         let position = await appendTicketPositionFromStorage(ctx.storage);
         const stored: StoredTicket[] = [];
         for (const [index, ticket] of tickets.entries()) {
-          position = ctx.storage.records.positions.between(position ?? null, null);
+          position = ctx.storage.positions.between(position);
           stored.push({
-            id: ids.get(ticket.key)!,
+            id: identities[index]!.id,
             ...ticketText(ticket),
             statusId: resolved.status(ticket.status),
             tags: tags[index]!,
@@ -296,14 +314,14 @@ export const importTicketsCommand = defineCommand({
         await saveGroups(
           ctx,
           saveComponents(tickets).map((component) => component.map((index) => stored[index]!)),
-          identities,
+          progress,
         );
       });
       await addLinks(ctx, tickets, ids, resolved.targets);
     } catch (error) {
       // Saved groups stay; name them so a retry can leave them out and point at their IDs.
       const keys = new Map([...ids].map(([key, id]) => [id, key]));
-      const saved = [...identities.keys()].map((id) => `${keys.get(id)}=${id}`);
+      const saved = progress.ids.map((id) => `${keys.get(id)}=${id}`);
       throw new Error(
         `The ticket import stopped after saving ${saved.length} of ${tickets.length} tickets` +
           (saved.length ? ` (${saved.join(", ")})` : "") +
@@ -315,7 +333,7 @@ export const importTicketsCommand = defineCommand({
       await emitPlannerTicketsChanged(ctx, {}).catch(() => undefined);
     }
     return {
-      tickets: Object.fromEntries(tickets.map((ticket) => [ticket.key, identities.get(ids.get(ticket.key)!)!])),
+      tickets: Object.fromEntries(tickets.map((ticket, index) => [ticket.key, identities[index]!])),
     };
   },
 });

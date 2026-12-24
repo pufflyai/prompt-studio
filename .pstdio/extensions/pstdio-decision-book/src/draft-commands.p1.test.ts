@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
-import { makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { commands } from "./commands";
 import { draftChapterFor } from "./forms";
 import { serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { type Amendment, type Draft, listRecords, readRecord, saveRecord } from "./records";
-import { bookStorage } from "./records.fixture";
 
 test("authoring writes persist the exact submitted draft in its own workspace and chapter", async () => {
-  const storage = bookStorage();
+  const storage = createMemoryStorage();
   const workspaces = ["first", "second"].map((id) => ({
     id,
     rootPath: "/workspace",
@@ -65,7 +64,7 @@ test("authoring writes persist the exact submitted draft in its own workspace an
 });
 
 test("invalid references leave a rule draft editable before and after reservation", async () => {
-  const storage = bookStorage();
+  const storage = createMemoryStorage();
   const workspaceId = "workspace";
   const chapter = 1;
   const mode = "rule";
@@ -148,7 +147,7 @@ test.each([
   true,
   false,
 ])("a racing submission check accepts only the same confirmed chapter draft (%s)", async (same) => {
-  const original = bookStorage();
+  const original = createMemoryStorage();
   const workspaceId = "workspace";
   const chapter = draftChapterFor("chapter", 1);
   const submissionId = "submitted-chapter";
@@ -166,7 +165,7 @@ test.each([
     ...original,
     records: {
       ...original.records,
-      async get(id: Parameters<typeof original.records.get>[0]) {
+      async read(id: Parameters<typeof original.records.read>[0]) {
         if (++reading === 2) {
           await saveRecord(original, "draft", {
             ...draft,
@@ -174,7 +173,7 @@ test.each([
             submissionStatus: "confirmed",
           });
         }
-        return original.records.get(id);
+        return original.records.read(id);
       },
     },
   };

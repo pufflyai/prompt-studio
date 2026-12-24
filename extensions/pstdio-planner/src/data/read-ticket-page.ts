@@ -1,12 +1,9 @@
 import { setImmediate } from "node:timers/promises";
-import type { CommandContext, RecordModelReadAt } from "@pstdio/sdk/extensions";
+import type { CommandContext } from "@pstdio/sdk/extensions";
 
 const staleRevision = (error: unknown) =>
   error instanceof Error &&
-  (error.message === "model_read_stale" ||
-    error.message === "model_source_changed" ||
-    ("code" in error && (error.code === "model_read_stale" || error.code === "model_source_changed")) ||
-    error.message === "Query revision is stale; restart the query" ||
+  (error.message === "Query revision is stale; restart the query" ||
     error.message === "Collection query revision is stale; restart the query");
 
 export const readStableTicketPage = async <T>(pinned: boolean, read: () => Promise<T>, signal?: AbortSignal) => {
@@ -28,7 +25,7 @@ export const readStableTicketPage = async <T>(pinned: boolean, read: () => Promi
   }
 };
 
-export const readTicketPage = <T extends { revision: RecordModelReadAt }>(
+export const readTicketPage = <T extends { revision: string }>(
   ctx: Pick<CommandContext, "storage" | "signal">,
   cursor: string | undefined,
   read: () => Promise<T>,
@@ -38,7 +35,13 @@ export const readTicketPage = <T extends { revision: RecordModelReadAt }>(
     async () => {
       const page = await read();
       ctx.signal.throwIfAborted();
-      await ctx.storage.records.readModels.validate({ at: page.revision }, { signal: ctx.signal });
+      await ctx.storage.records.query({
+        index: "ticket-view",
+        fields: [],
+        limit: 1,
+        orderBy: [],
+        revision: page.revision,
+      });
       return page;
     },
     ctx.signal,

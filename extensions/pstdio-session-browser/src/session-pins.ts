@@ -1,4 +1,3 @@
-import { projectRecordId } from "@pstdio/sdk/data";
 import {
   defineCommand,
   type ExtensionContextBase,
@@ -7,123 +6,140 @@ import {
   eventRef,
   l10n,
   params,
-  type RecordEdit,
+  type StorageGroup,
+  type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
 
 export const sessionPinsChanged = eventRef<{ projectId: string }>({
-  extensionId: "pstdio.session-browser",
+  extensionId: "pstdio.pstdio-session-browser",
   id: "pins.changed",
 });
 
-const pinKey = (ctx: ExtensionContextBase, id: string) => projectRecordId(ctx.projectId, `pin:${id}`);
-export const readSessionPins = async (ctx: ExtensionContextBase, sessions: Pick<ExtensionSession, "id">[]) => {
-  const pinned = new Map<string, boolean>();
-  for (let start = 0; start < sessions.length; start += 100) {
-    const batch = sessions.slice(start, start + 100);
-    const rows = await ctx.storage.records.getMany(batch.map(({ id }) => pinKey(ctx, id)));
-    batch.forEach(({ id }, index) => {
-      pinned.set(id, rows[index]?.value.pinned === true);
-    });
-  }
-  return pinned;
+export const sessionPinsIndex: StorageRecordIndex = {
+  name: "pinned-sessions",
+  fields: {
+    sessionId: { path: ["pinnedSessionId"], type: "string" },
+    pinned: { path: ["pinned"], type: "boolean" },
+    order: { path: ["order"], type: "number" },
+  },
+  equality: ["pinned"],
+  // Pins saved before ordering existed have no order and list after ordered pins.
+  orderBy: [
+    { field: "order", direction: "asc" },
+    { field: "sessionId", direction: "asc" },
+  ],
 };
-
+const recordValue = (value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+const pinKey = (storage: ExtensionStorageApi, id: string) => storage.records.id(`pin:${id}`);
+export const readSessionPins = async (ctx: ExtensionContextBase, sessions: Pick<ExtensionSession, "id">[]) => {
+  const storage = ctx.storage.scope({ type: "project" });
+  const records = await storage.records.readMany(sessions.map((session) => pinKey(storage, session.id)));
+  const byId = new Map(records.map((record) => [record.recordId, record]));
+  return new Map(
+    sessions.map((session) => [session.id, recordValue(byId.get(pinKey(storage, session.id))?.value).pinned === true]),
+  );
+};
 interface Pin {
   sessionId: string;
   order?: number;
+  revision?: string;
 }
 
-const appendPins = (pins: Pin[], rows: { value: Record<string, unknown> }[], mode: string) => {
-  for (const { value } of rows) {
-    if (typeof value.pinnedSessionId !== "string") continue;
-    const order = typeof value.order === "number" ? value.order : undefined;
-    if (mode !== "legacy" && order === undefined) mode = "mixed";
-    else pins.push({ sessionId: value.pinnedSessionId, order });
-  }
-  return mode;
+// The index can be older than the values and revisions returned by readMany.
+const comparePins = (left: Pin, right: Pin) => {
+  const a = left.order ?? Infinity;
+  const b = right.order ?? Infinity;
+  if (a !== b) return a - b;
+  if (left.sessionId === right.sessionId) return 0;
+  return left.sessionId < right.sessionId ? -1 : 1;
 };
 
-// SQLite sorts missing orders first. Defer that prefix until the numbered pins have been shown.
 const readPinPage = async (storage: ExtensionStorageApi, cursor?: string) => {
-  const pins: Pin[] = [];
-  let observed: string | undefined;
-  let mode = cursor?.split(":", 1)[0] ?? "ordered";
-  let after = cursor?.slice(cursor.indexOf(":") + 1) || undefined;
-  let nextCursor: string | undefined;
-  while (pins.length < 50) {
-    const legacy = mode === "legacy";
-    const page = await storage.records.query({
-      kind: "pin",
-      where: legacy ? { "/pinned": true, "/order": null } : { "/pinned": true },
-      orderBy: legacy ? "id" : "/order",
-      limit: 50 - pins.length,
-      after,
-    });
-    observed ??= page.at;
-    mode = appendPins(pins, page.rows, mode);
-    after = page.next ?? undefined;
-    if (!after && mode === "mixed") mode = "legacy";
-    else if (!after) break;
-    if (pins.length === 50) nextCursor = `${mode}:${after ?? ""}`;
-  }
-  return { pins, observed, nextCursor };
-};
-
-const pinOrder = async (ctx: ExtensionContextBase, sessionId: string, placement?: SessionPinPlacement) => {
-  const first = await readPinPage(ctx.storage);
-  const current = first.pins;
-  let cursor = first.nextCursor;
-  while (cursor) {
-    const page = await readPinPage(ctx.storage, cursor);
-    current.push(...page.pins);
-    cursor = page.nextCursor;
-  }
-  const source = current.find((pin) => pin.sessionId === sessionId);
-  const pins = current.filter((pin) => pin.sessionId !== sessionId);
-  let at = 0;
-  if (placement) {
-    const neighbour = "before" in placement ? placement.before : placement.after;
-    const found = pins.findIndex((pin) => pin.sessionId === neighbour);
-    if (found < 0) return;
-    at = "before" in placement ? found : found + 1;
-  }
-  pins.splice(at, 0, source ?? { sessionId });
-  const edits: RecordEdit[] = [];
-  pins.forEach((pin, order) => {
-    if (pin.order === order) return;
-    const id = pinKey(ctx, pin.sessionId);
-    if (!source && pin.sessionId === sessionId)
-      edits.push({ id, kind: "pin", replace: { pinnedSessionId: sessionId, pinned: true, order } });
-    else edits.push({ id, kind: "pin", set: { "/order": order } });
+  const page = await storage.records.query({
+    index: sessionPinsIndex.name,
+    where: { field: "pinned", op: "eq", value: true },
+    limit: 50,
+    ...(cursor ? { cursor } : {}),
   });
-  return { edits, conditional: true, observed: first.observed };
+  const records = await storage.records.readMany(page.records.map((record) => record.recordId));
+  const pins: Pin[] = [];
+  for (const record of records) {
+    const value = recordValue(record.value);
+    if (value.pinned !== true || typeof value.pinnedSessionId !== "string") continue;
+    pins.push({
+      sessionId: value.pinnedSessionId,
+      order: typeof value.order === "number" ? value.order : undefined,
+      revision: record.revision,
+    });
+  }
+  return { pins, nextCursor: page.cursor ?? undefined };
 };
 
+const readPinOrder = async (storage: ExtensionStorageApi) => {
+  const pins: Pin[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await readPinPage(storage, cursor);
+    pins.push(...page.pins);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return pins.sort(comparePins);
+};
 /** Where a pinned session goes: next to another pinned session, or first when no neighbour is given. */
 export type SessionPinPlacement = { before: string } | { after: string };
 export const setSessionPinned = async (
   ctx: ExtensionContextBase,
   input: { sessionId: string; pinned: boolean; placement?: SessionPinPlacement },
 ) => {
+  const storage = ctx.storage.scope({ type: "project" });
   const session = await ctx.sessions.get(input.sessionId);
   if (!session || session.archived) throw new Error("Session not found.");
-  const { records } = ctx.storage;
-  // Retry one local race against the new order. Never recreate an unpinned neighbour.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const change = input.pinned
-      ? await pinOrder(ctx, session.id, input.placement)
-      : {
-          edits: [
-            { id: pinKey(ctx, session.id), kind: "pin", replace: { pinnedSessionId: session.id, pinned: false } },
-          ],
-        };
-    if (!change?.edits.length) return;
-    const result = await records.commit({ operationId: records.ids.create(), ...change });
-    if (result.state === "refused") continue;
-    await ctx.events.emit(sessionPinsChanged, { projectId: ctx.projectId });
-    return;
+  const edits: StorageGroup["edits"] = [];
+  if (!input.pinned)
+    edits.push({ recordId: pinKey(storage, session.id), replace: { pinnedSessionId: session.id, pinned: false } });
+  else {
+    const current = await readPinOrder(storage);
+    const source = current.find((pin) => pin.sessionId === session.id);
+    const pins = current.filter((pin) => pin.sessionId !== session.id);
+    const { placement } = input;
+    let at = 0;
+    if (placement) {
+      const neighbour = "before" in placement ? placement.before : placement.after;
+      const found = pins.findIndex((pin) => pin.sessionId === neighbour);
+      if (found < 0) return;
+      at = "before" in placement ? found : found + 1;
+    }
+    pins.splice(at, 0, source ?? { sessionId: session.id });
+    // Renumber only the pins whose position changed; this also gives older unordered pins a place.
+    pins.forEach((pin, order) => {
+      if (pin.order === order) return;
+      const recordId = pinKey(storage, pin.sessionId);
+      // An order change must never restore a pin removed by another client.
+      if (pin.revision) edits.push({ recordId, expectedRevision: pin.revision, set: { "/order": order } });
+      else edits.push({ recordId, replace: { pinnedSessionId: pin.sessionId, pinned: true, order } });
+    });
   }
-  throw new Error("The pinned sessions changed. Check the list and try again.");
+  await savePinEdits(ctx, storage, edits);
+};
+
+const savePinEdits = async (ctx: ExtensionContextBase, storage: ExtensionStorageApi, edits: StorageGroup["edits"]) => {
+  for (let start = 0; start < edits.length; start += 100) {
+    try {
+      const result = await storage.records.commit({
+        operationId: storage.ids.create(),
+        edits: edits.slice(start, start + 100),
+      });
+      if (result.state === "refused") throw new Error(result.reason ?? "Could not save pinned sessions.");
+    } catch (error) {
+      if (start === 0) throw error;
+      await ctx.events.emit(sessionPinsChanged, { projectId: ctx.projectId });
+      throw new Error("Only part of the pinned session order was saved. Check the list and try again.", {
+        cause: error,
+      });
+    }
+  }
+  await ctx.events.emit(sessionPinsChanged, { projectId: ctx.projectId });
 };
 
 export const pinSession = defineCommand({
@@ -142,8 +158,9 @@ export const readPinnedSessions = async (
   filter?: string,
   cursor?: string,
 ) => {
-  const { pins, nextCursor } = await readPinPage(ctx.storage, cursor);
-  const sessions = await Promise.all(pins.map((pin) => ctx.sessions.get(pin.sessionId)));
+  const storage = ctx.storage.scope({ type: "project" });
+  const { pins, nextCursor } = await readPinPage(storage, cursor);
+  const sessions = await Promise.all(pins.sort(comparePins).map((pin) => ctx.sessions.get(pin.sessionId)));
   return {
     items: sessions
       .filter((session) => session != null)

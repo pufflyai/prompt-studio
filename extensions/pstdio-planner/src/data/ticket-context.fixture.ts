@@ -1,10 +1,14 @@
 import type { ExtensionStorageApi, ResourceIdentity } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import {
+  connectMemoryQueryResources,
+  createMemoryStorage,
+  type MemoryStorageOptions,
+  makeCommandContext,
+} from "@pstdio/sdk/testing";
 import { ticketsCollection as collection, putTicket as put } from "./collections";
-import { ticketAnchors } from "./ticket-anchors.fixture";
 import { withTicketIdentities } from "./ticket-identity";
-import { ticketOrderPage } from "./ticket-order-page";
-import { ticketRecords } from "./ticket-records";
+import { TICKET_KEY_PREFIX, TICKETS_COLLECTION } from "./ticket-record-address";
+import { readTicketTags, type StoredTicketRecord } from "./ticket-tag-storage";
 import type { Ticket } from "./types";
 
 const seeded = new WeakMap<ExtensionStorageApi, Map<string, ResourceIdentity>>();
@@ -31,42 +35,16 @@ export const seedTicketIdentity = (
   });
 };
 
-export const ticketContext = (storage: ExtensionStorageApi, prefix = "T") => {
+export const ticketContext = (storage: ExtensionStorageApi) => {
   const ctx = makeCommandContext({
     storage,
     params: {},
-    projectId: storage.records.projectId,
+    resourcePrefixes: { ticket: "T" },
     overrides: { extensionId: "planner" },
   });
   const core = ctx.resources;
-  const allocateMany: typeof core.allocateMany = async ({ kind, records, operationId }) => {
-    const identities = identitiesFor(storage);
-    const start = [...identities.values()].filter((item) => item.kind === kind).length;
-    const edits = records.map(({ id, idPrefix, record }) => ({
-      id: id ?? storage.records.ids.create(idPrefix),
-      kind: record.kind,
-      replace: record.value,
-    }));
-    const saved = await storage.records.commit({ operationId, conditional: true, edits });
-    if (saved.state === "refused") throw new Error("Allocation refused");
-    return edits.map(({ id }, index) => {
-      const identity = {
-        kind,
-        id,
-        aliases: [],
-        shorthand: `${kind === "ticket" ? prefix : "RP"}-${start + index + 1}`,
-      };
-      identities.set(id, identity);
-      return identity;
-    });
-  };
   ctx.resources = {
     ...core,
-    ...ticketAnchors(storage),
-    allocateMany,
-    allocate: async ({ kind, operationId, ...record }) =>
-      (await allocateMany({ kind, operationId, records: [record] }))[0]!,
-    removed: async () => {},
     identity: async (input) => identitiesFor(storage).get(input.id) ?? core.identity(input),
     identityMany: async ({ kind, ids }) => {
       const values = await core.identityMany({ kind, ids });
@@ -79,7 +57,7 @@ export const ticketContext = (storage: ExtensionStorageApi, prefix = "T") => {
       ...(await core.findByShorthand(input)).filter(({ id }) => !identitiesFor(storage).has(id)),
     ],
   };
-
+  connectMemoryQueryResources(storage, ctx.resources);
   return { storage, resources: ctx.resources };
 };
 
@@ -92,22 +70,8 @@ export const ticketsCollection = (storage: ExtensionStorageApi) => {
   const records = collection(ctx);
   return {
     ...records,
-    list: async () => {
-      const tickets = [];
-      const seen = new Set<string>();
-      for (let offset = 0; ; offset += 100) {
-        const { rows } = await ticketOrderPage(storage, "ordered", offset);
-        for (const { fields } of rows) {
-          const id = String(fields.logical);
-          if (seen.has(id)) continue;
-          seen.add(id);
-          const row = await ticketRecords(storage).get(id);
-          if (row) tickets.push(row);
-        }
-        if (rows.length < 100) break;
-      }
-      return withTicketIdentities(ctx, tickets);
-    },
+    list: async () =>
+      withTicketIdentities(ctx, (await storage.collection<StoredTicketRecord>("tickets").list()).map(readTicketTags)),
     put: async (id: string, ticket: Ticket) => {
       seedTicketIdentity(storage, ticket);
       await records.put(id, ticket);
@@ -123,4 +87,19 @@ export const ticketsCollection = (storage: ExtensionStorageApi) => {
       return true;
     },
   };
+};
+
+/**
+ * A project already on storage version 5: each ticket is a record, and the deprecated collection
+ * redirects to them. Seeding records skips the one-time move of large ticket sets.
+ */
+export const createTicketRecordStorage = async (tickets: Ticket[], options: MemoryStorageOptions = {}) => {
+  const storage = createMemoryStorage({
+    ...options,
+    kv: { ...options.kv, ...Object.fromEntries(tickets.map((ticket) => [`${TICKET_KEY_PREFIX}${ticket.id}`, ticket])) },
+  });
+  await storage.migrate(5, (_previous, migration) =>
+    migration.moveCollection(TICKETS_COLLECTION, { keyPrefix: TICKET_KEY_PREFIX }).then(() => undefined),
+  );
+  return storage;
 };

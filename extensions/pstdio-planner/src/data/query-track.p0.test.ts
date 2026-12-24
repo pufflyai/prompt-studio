@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "./collections";
-import { plannerStorage } from "./planner-storage.fixture";
 import { runTicketsQuery } from "./query.fixture";
 import { putTicket, ticketContext } from "./ticket-context.fixture";
 import type { StoredTag, Ticket } from "./types";
@@ -35,7 +35,7 @@ describe("runTicketsQuery with an unusual Track tag", () => {
     ["multi-select", [track()]],
     ["ambiguous", [track({ type: "single_select" }), track({ type: "single_select", sortOrder: 51 })]],
   ])("returns active and archived tickets when Track is %s", async (_case, tags) => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     for (const tag of tags) await putTag(storage, tag);
     await putTicket(storage, ticket({ shorthand: "T-1", tags: { [tags[0].id]: ["track-product", "track-platform"] } }));
     await putTicket(

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
@@ -11,7 +10,7 @@ import { updateTicketCommand } from "./update-ticket";
 
 describe("get/update ticket commands", () => {
   test("publishes the saved ticket change so other clients can refresh", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Original" } }));
     const events: unknown[] = [];
 
@@ -35,7 +34,7 @@ describe("get/update ticket commands", () => {
   });
 
   test("getTicket returns the stored ticket or null", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
 
     const found = await getTicketCommand.run(...makeCommandArgs({ storage, params: { id: created.id } }));
@@ -46,7 +45,7 @@ describe("get/update ticket commands", () => {
   });
 
   test("updateTicket re-derives the title from the saved content", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { content: "# Original\n\nold" } }),
     );
@@ -64,7 +63,7 @@ describe("get/update ticket commands", () => {
   });
 
   test("updateTicket throws for an unknown ticket", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await expect(
       updateTicketCommand.run(...makeCommandArgs({ storage, params: { id: "missing", content: "x" } })),
     ).rejects.toThrow(/Unknown ticket "missing"/);
@@ -73,7 +72,7 @@ describe("get/update ticket commands", () => {
 
 describe("updateTicket server-side resolution", () => {
   test("resolves status name, tag names, and parent shorthand", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await seedDefaultStatuses(storage);
     await seedDefaultTags(storage);
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
@@ -92,7 +91,7 @@ describe("updateTicket server-side resolution", () => {
   });
 
   test("unlinks the parent and sets a blocked reason", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await seedDefaultStatuses(storage);
     const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
     const child = await createTicketCommand.run(
@@ -109,7 +108,7 @@ describe("updateTicket server-side resolution", () => {
   });
 
   test("throws when the status name is unknown", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await seedDefaultStatuses(storage);
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
 
@@ -120,7 +119,7 @@ describe("updateTicket server-side resolution", () => {
 });
 
 describe("updateTicket dependencies", () => {
-  const seedDependents = async (storage: ReturnType<typeof plannerStorage>) => {
+  const seedDependents = async (storage: ReturnType<typeof createMemoryStorage>) => {
     const first = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "First" } }));
     const second = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Second" } }));
     const ticket = await createTicketCommand.run(
@@ -130,7 +129,7 @@ describe("updateTicket dependencies", () => {
   };
 
   test("replaces the whole dependency set", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { first, ticket } = await seedDependents(storage);
 
     const updated = await updateTicketCommand.run(
@@ -141,7 +140,7 @@ describe("updateTicket dependencies", () => {
   });
 
   test("clears the dependency set on request", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { first, second, ticket } = await seedDependents(storage);
     expect(ticket.dependsOn).toEqual([first.id, second.id]);
 
@@ -153,7 +152,7 @@ describe("updateTicket dependencies", () => {
   });
 
   test("keeps dependencies when the update does not mention them", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await seedDefaultStatuses(storage);
     const { first, second, ticket } = await seedDependents(storage);
 
@@ -165,7 +164,7 @@ describe("updateTicket dependencies", () => {
   });
 
   test("names an unknown dependency shorthand and keeps the stored set", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { first, second, ticket } = await seedDependents(storage);
 
     await expect(

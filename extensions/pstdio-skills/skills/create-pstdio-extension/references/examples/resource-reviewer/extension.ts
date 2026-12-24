@@ -88,7 +88,6 @@ const palette = defineCommandPaletteResource({
 });
 
 export default defineExtension({
-  storage: { kinds: { reviews: { text: ["/value/heading"] } } },
   commands: Object.values(commands),
   resourceKinds: [itemKind],
   pages: [rootPage, page],

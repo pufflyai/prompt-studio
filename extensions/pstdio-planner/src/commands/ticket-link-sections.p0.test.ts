@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { loadTicketLinkedResources } from "../data/ticket-linked-resources";
 import type { Ticket } from "../data/types";
-import { makeCommandContext } from "./command-context.fixture";
 import { sessionRecord } from "./session-record.fixture";
 import {
   mergeTicketLinkSections,
@@ -37,7 +36,7 @@ test("parent and dependencies navigate to tickets and dependencies link back", (
 });
 test("ticket resource navigation merges bidirectional session links without empty groups or duplicates", async () => {
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: { extensionId: "pstdio.planner" },
   });
@@ -73,7 +72,7 @@ test("ticket navigation queries canonical project-scoped links", async () => {
   const { listTicketFilesTree } = await import("./ticket-files");
   const { makeCommandContext: plannerContext } = await import("./command-context.fixture");
   const ctx = plannerContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: { title: "Ticket" },
     overrides: { extensionId },
   });

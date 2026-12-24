@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import type { TreeNode } from "@pstdio/sdk/extensions";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { sessionRecord } from "./session-record.fixture";
@@ -9,7 +8,7 @@ import { listTicketFilesTree } from "./ticket-files";
 import { listTicketFilesPage } from "./ticket-files-page";
 
 test("ticket history and arbitrary related resources load only their visible page", async () => {
-  const ctx = makeCommandContext({ storage: plannerStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
   const ticket = await createTicketCommand.run(ctx, { title: "Selected" });
   const history = Array.from({ length: 205 }, (_, index) =>
     sessionRecord({ id: `session-${index}`, title: `Session ${index}`, status: "completed" }),

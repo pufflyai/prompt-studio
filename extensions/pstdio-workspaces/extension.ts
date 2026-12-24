@@ -1,10 +1,4 @@
-import {
-  defineExtension,
-  defineKeybinding,
-  defineViewMenu,
-  packageAsset,
-  savedViewsKind,
-} from "@pstdio/sdk/extensions";
+import { defineExtension, defineKeybinding, defineViewMenu, packageAsset } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
@@ -28,7 +22,6 @@ import { workspaceSessionTrees } from "./src/workspace-sessions";
 
 const target = { kind: "page" as const, page: workspaces.ref };
 export default defineExtension({
-  storage: { kinds: { view: savedViewsKind } },
   defaultLocale: "en",
   translations: {
     fr: packageAsset("./l10n/fr.json", import.meta.url),

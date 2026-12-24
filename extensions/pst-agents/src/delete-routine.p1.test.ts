@@ -1,16 +1,19 @@
 import { expect, test } from "bun:test";
 import { activityList, activityOpen, routinesList, uiCommandMap } from "./agent-ui";
+import { agentIndex, runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
 import { routineCommands, tick } from "./routine-commands";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadOccurrence, occurrenceKey } from "./routine-store";
 import { createRoutine, dispatchOccurrence, pauseRoutine, readRoutine, reconcileRoutine } from "./routines";
 import { loadRun } from "./runs";
-import { newItem, saveRecords } from "./storage";
+import { saveRecords } from "./storage";
 import { projectStatusCheck } from "./supervisor-defaults";
 
 async function setup() {
   const f = await routineFixture();
   const { ctx, agent } = f;
+  await ctx.storage.records.defineIndexes([agentIndex, runIndex, routineIndex, occurrenceIndex]);
   const list = async () => (await routinesList.run(ctx, { agentId: agent.id })).items;
   const routine = (await list()).find((item) => item.name === projectStatusCheck.name)!;
   const remove = (expectedRevision = routine.revision) =>
@@ -60,7 +63,7 @@ async function longHistory() {
   await saveRecords(
     ctx.storage,
     ids.map((id) => ({
-      target: newItem(ctx.storage.records, occurrenceKey(id)),
+      recordId: ctx.storage.records.id(occurrenceKey(id)),
       replace: {
         id,
         routineId: routine.id,
@@ -75,12 +78,11 @@ async function longHistory() {
 
 async function remaining(ctx: Awaited<ReturnType<typeof setup>>["ctx"], id: string) {
   const rows = await ctx.storage.records.query({
-    kind: "routine-occurrences",
-    orderBy: "dueAt",
-    where: { routineId: id },
-    limit: 100,
+    index: occurrenceIndex.name,
+    fields: ["id"],
+    where: { field: "routineId", op: "eq", value: id },
   });
-  return rows.rows.length;
+  return rows.records.length;
 }
 
 test("deletion completes long histories without scheduled automation", async () => {
@@ -92,13 +94,13 @@ test("deletion completes long histories without scheduled automation", async () 
 async function interrupted() {
   const { ctx, agent, routine, list, remove } = await longHistory();
   const { records } = ctx.storage;
-  const commit = records.commit;
-  records.commit = async (group) => {
+  const commit = records.commitIfCurrent;
+  records.commitIfCurrent = async (group) => {
     await commit(group);
     throw new Error("Interrupted after first batch");
   };
   await expect(remove()).rejects.toThrow("Interrupted");
-  records.commit = commit;
+  records.commitIfCurrent = commit;
   expect(await list()).toMatchObject([{ id: routine.id, revision: routine.revision, deleting: true, enabled: false }]);
   const cli = routineCommands.find((command) => command.id === "routines.list")!;
   expect(await cli.run(ctx, { agentId: agent.id } as never)).toMatchObject({
@@ -140,9 +142,9 @@ test("a worker finishing the last batch during a foreground delete is a success"
   const { ctx, routine, remove } = await longHistory();
   const worker = routineCommands.find((command) => command.id === "routines.dispatch")!;
   const { records } = ctx.storage;
-  const commit = records.commit;
+  const commit = records.commitIfCurrent;
   let commits = 0;
-  records.commit = async (group) => {
+  records.commitIfCurrent = async (group) => {
     if (++commits === 2) await worker.run(ctx, { routineId: routine.id } as never);
     return commit(group);
   };
@@ -160,7 +162,7 @@ for (const command of ["ui.routines.list", "routines.list", "routines.history"])
       const id = crypto.randomUUID();
       await saveRecords(ctx.storage, [
         {
-          target: newItem(records, occurrenceKey(id)),
+          recordId: records.id(occurrenceKey(id)),
           replace: {
             id,
             routineId: routine.id,
@@ -174,7 +176,7 @@ for (const command of ["ui.routines.list", "routines.list", "routines.history"])
     const query = records.query.bind(records);
     records.query = async (input) => {
       const page = await query(input);
-      if (input.kind === (history ? "routine-occurrences" : "routines")) {
+      if (input.index === (history ? occurrenceIndex : routineIndex).name) {
         records.query = query;
         await remove();
       }
@@ -201,8 +203,8 @@ test("shared projects retain routines and cannot begin deletion", async () => {
 test("enabling sync stops cleanup between batches and during scheduler recovery", async () => {
   const { ctx, remove, routine } = await longHistory();
   const { records } = ctx.storage;
-  const commit = records.commit;
-  records.commit = async (group) => {
+  const commit = records.commitIfCurrent;
+  records.commitIfCurrent = async (group) => {
     const saved = await commit(group);
     ctx.account.projectSyncStatus = async () => ({ state: "synced", offlineReady: true }) as never;
     return saved;
@@ -219,7 +221,7 @@ test("sync starting during occurrence reads prevents the first destructive write
   const query = records.query.bind(records);
   records.query = async (input) => {
     const page = await query(input);
-    if (input.kind === "routine-occurrences")
+    if (input.index === occurrenceIndex.name)
       ctx.account.projectSyncStatus = async () => ({ state: "synced", offlineReady: true }) as never;
     return page;
   };

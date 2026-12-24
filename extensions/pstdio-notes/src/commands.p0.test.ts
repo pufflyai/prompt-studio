@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { createNoteCommand, type resolveNoteOpeningCommand } from "./commands";
-import { noteStorage } from "./note-storage.fixture";
 import { listNotes, readNote } from "./notes";
 import { noteTarget } from "./pages";
 
@@ -12,7 +11,7 @@ test("the palette creates and opens an empty note immediately", async () => {
   const mount = createMemoryRepoFiles();
   const opened: unknown[] = [];
   const ctx = makeCommandContext({
-    storage: noteStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       artifacts: { mount: () => mount },
@@ -45,7 +44,7 @@ for (const files of ["read", "write"] as const) {
   test(`linked notes resolve their compound opening with ${files} access`, async () => {
     const mount = createMemoryRepoFiles();
     const ctx = makeCommandContext({
-      storage: noteStorage(),
+      storage: createMemoryStorage(),
       params: {},
       overrides: {
         artifacts: { mount: () => mount },

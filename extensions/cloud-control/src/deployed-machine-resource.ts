@@ -1,5 +1,4 @@
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
-import { cloudSlot, writeCloud } from "./cloud-records";
 import { usesCloudAccount, type WorkspaceAccess, workspaceAccountKey, workspaceSignIn } from "./deployed-controller";
 import { cloudMachineResourceId } from "./lab-navigation";
 import { type ControllerMachine, isTerminal } from "./machines";
@@ -55,14 +54,14 @@ export function projectDeployedMachineResource(
 // Scope the last operation failure to the machine's account-specific resource ID.
 type MachineOperation = "stop" | "remove";
 const actionRecord = (ctx: Pick<ExtensionContextBase, "storage">, id: string) =>
-  cloudSlot(ctx.storage, "settings", `machine-action-error:${id}`);
+  ctx.storage.records.id(`machine-action-error:${id}`);
 export const machineActionReason = async (
   ctx: Pick<ExtensionContextBase, "storage">,
   id: string,
   machine: ControllerMachine,
 ) => {
-  const current = await actionRecord(ctx, id);
-  const operation = current.row?.value.value;
+  const current = await ctx.storage.records.read(actionRecord(ctx, id));
+  const operation = current.deleted ? undefined : current.value;
   let failure: string | undefined;
   if (operation === "remove") failure = "Could not remove this workspace.";
   if (operation === "stop" && !isTerminal(machine)) failure = "Could not confirm workspace shutdown.";
@@ -74,9 +73,15 @@ export const recordMachineAction = async (
   operation: MachineOperation | null,
 ) => {
   try {
-    const slot = await actionRecord(ctx, id);
-    if (!operation && !slot.row?.value.value) return;
-    await writeCloud(slot, operation ? { value: operation } : {});
+    const records = ctx.storage.records;
+    const recordId = actionRecord(ctx, id);
+    const current = await records.read(recordId);
+    if (!operation && (current.deleted || current.value == null)) return;
+    const edit = { recordId, expectedRevision: current.revision };
+    await records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [operation ? { ...edit, replace: operation, deleted: false } : { ...edit, deleted: true }],
+    });
   } catch {
     ctx.logger.warn("Could not update machine action state.", { id });
   }

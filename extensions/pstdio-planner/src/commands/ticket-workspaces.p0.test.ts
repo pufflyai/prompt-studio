@@ -1,14 +1,13 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ExtensionWorkspace } from "@pstdio/sdk/extensions";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { workspaceArgs } from "./archive-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { ticketWorktreesListCommand, ticketWorktreesRemoveAllCommand } from "./ticket-workspaces";
 
 describe("ticketWorktreesRemoveAllCommand", () => {
   test("uses workspace lifecycle cleanup and preserves workspace records", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Cleanup" } })));
     const removeWorktree = mock(async () => ({ removed: true }));
 
@@ -43,7 +42,7 @@ test.each([
   "list",
   "remove-all",
 ] as const)("ticket worktrees %s includes Git worktrees and excludes other providers", async (command) => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(
     ...(await workspaceArgs({ storage, params: { title: "Provider ownership" } })),
   );
@@ -90,7 +89,7 @@ test.each([
 });
 
 test("bulk worktree cleanup refuses shared worktrees before removing any workspace", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "One" } })));
   const anchor = { type: "ticket", id: ticket.id, shorthand: ticket.shorthand };
   const exclusive: ExtensionWorkspace = {

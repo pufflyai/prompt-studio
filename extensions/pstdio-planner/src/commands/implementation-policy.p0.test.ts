@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import extension from "../../extension";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
 import { implementationPolicyCommand } from "./implementation-policy";
 
@@ -14,7 +14,7 @@ describe("implementation workflow policy", () => {
     );
     const result = await implementationPolicyCommand.run(
       ...makeCommandArgs({
-        storage: plannerStorage(),
+        storage: createMemoryStorage(),
         params: {},
         overrides: { settings: { all: async () => settings } },
       }),
@@ -30,7 +30,7 @@ describe("implementation workflow policy", () => {
   ])("reads independent choices: review=%s, PR=%s", async (adversarialReview, openPr) => {
     const result = await implementationPolicyCommand.run(
       ...makeCommandArgs({
-        storage: plannerStorage(),
+        storage: createMemoryStorage(),
         params: {},
         overrides: {
           settings: {

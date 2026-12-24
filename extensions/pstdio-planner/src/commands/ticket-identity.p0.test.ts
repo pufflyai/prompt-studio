@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 
 test("deleted tickets do not free identities and concurrent creates are distinct", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const create = () => createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
   const first = await create();
   await ticketsCollection(storage).delete(first.id);

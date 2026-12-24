@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { saveAmendment } from "./amendments";
 import { conflictCommands } from "./conflict-commands";
 import { conflictsFor } from "./conflicts";
@@ -12,7 +12,6 @@ import { tabProposal } from "./decisions";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
-import { bookStorage } from "./records.fixture";
 import { requestChanges } from "./request-changes";
 
 async function fixture(root: string, build: () => unknown) {
@@ -29,7 +28,7 @@ async function fixture(root: string, build: () => unknown) {
   };
 
   const [ctx] = makeCommandArgs({
-    storage: bookStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       invocation: { source: "dashboard" },

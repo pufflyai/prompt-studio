@@ -1,15 +1,39 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { agentStorage } from "./agent-storage.fixture";
-import { learningPolicyKey } from "./indexes";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import {
+  agentIndex,
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  identityIndex,
+  learningIndex,
+  learningPolicyKey,
+  memoryIndex,
+  postIndex,
+  runIndex,
+  scheduledWakeIndex,
+} from "./indexes";
 import { readMemory } from "./memory";
 import { createAgent, loadAgent, readIdentity } from "./profiles";
 import { cleanupHistory, deleteAgent } from "./retention";
 import { retentionCommands } from "./retention-commands";
-import { address, identityKey, memoryKey, newItem, runKey, saveRecords, stageMarkdown } from "./storage";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
+import { identityKey, memoryKey, runKey, saveRecords, stageMarkdown } from "./storage";
 
 async function fixture() {
-  const storage = agentStorage();
+  const storage = createMemoryStorage();
+  await storage.records.defineIndexes([
+    routineIndex,
+    occurrenceIndex,
+    channelApprovalIndex,
+    externalWorkspaceIndex,
+    learningIndex,
+    postIndex,
+    agentIndex,
+    identityIndex,
+    memoryIndex,
+    runIndex,
+    scheduledWakeIndex,
+  ]);
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -34,12 +58,12 @@ async function fixture() {
     const revision = `history-${i.toString().padStart(3, "0")}`;
     await saveRecords(storage, [
       {
-        target: newItem(storage.records, identityKey(revision)),
+        recordId: storage.records.id(identityKey(revision)),
         replace: { agentId: agent.id, createdAt: new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString() },
         asset,
       },
       {
-        target: newItem(storage.records, memoryKey(revision)),
+        recordId: storage.records.id(memoryKey(revision)),
         replace: {
           agentId: agent.id,
           revision,
@@ -60,7 +84,7 @@ test("cleanup bounds history while preserving current content and every retained
   const { ctx, storage, agent } = await fixture();
   await saveRecords(storage, [
     {
-      target: newItem(storage.records, runKey("pin")),
+      recordId: storage.records.id(runKey("pin")),
       replace: {
         id: "pin",
         agentId: agent.id,
@@ -75,9 +99,9 @@ test("cleanup bounds history while preserving current content and every retained
   expect(first.removed).toBe(30);
   expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
   expect((await readMemory(storage, agent.id)).markdown).toBe("");
-  expect(await storage.records.get(address(storage.records, identityKey("history-000")))).toBeDefined();
-  expect(await storage.records.get(address(storage.records, memoryKey("history-001")))).toBeDefined();
-  expect(await storage.records.deletion(address(storage.records, memoryKey("history-000")))).toBe("deleted");
+  expect(await storage.records.read(storage.records.id(identityKey("history-000")))).toMatchObject({ deleted: false });
+  expect(await storage.records.read(storage.records.id(memoryKey("history-001")))).toMatchObject({ deleted: false });
+  expect(await storage.records.read(storage.records.id(memoryKey("history-000")))).toMatchObject({ deleted: true });
   expect(await cleanupHistory(ctx, agent.id, now)).toMatchObject({ removed: 0 });
 });
 
@@ -91,15 +115,16 @@ test("age expiry keeps old current revisions", async () => {
 
 test("a concurrent publication fences cleanup before it can delete a newly current snapshot", async () => {
   const { ctx, storage, agent } = await fixture();
-  const commit = storage.records.commit.bind(storage.records);
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
   let changed = false;
-  storage.records.commit = async (group) => {
+  storage.records.commitIfCurrent = async (group) => {
     if (!changed) {
       changed = true;
       const current = await loadAgent(storage, agent.id);
       await saveRecords(storage, [
         {
-          target: current.record,
+          recordId: current.record.recordId,
+          expectedRevision: current.record.revision,
           set: { "/identityRevision": "history-000" },
         },
       ]);
@@ -117,40 +142,35 @@ test("owner deletion is repeatable and removes associations without deleting hos
   expect(
     (
       await storage.records.query({
-        kind: "identity-revisions",
-        limit: 200,
-        orderBy: "createdAt",
-        where: { agentId: agent.id },
+        index: "identity-revisions",
+        fields: [],
+        where: { field: "agentId", op: "eq", value: agent.id },
       })
-    ).rows,
+    ).records,
   ).toHaveLength(0);
   expect(
     (
       await storage.records.query({
-        kind: "memory-revisions",
-        limit: 200,
-        orderBy: "createdAt",
-        where: { agentId: agent.id },
+        index: "memory-revisions",
+        fields: [],
+        where: { field: "agentId", op: "eq", value: agent.id },
       })
-    ).rows,
+    ).records,
   ).toHaveLength(0);
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
 });
 
 test("deleting a Supervisor erases records left by removed memory proposals", async () => {
   const { ctx, storage, agent } = await fixture();
-  const review = address(storage.records, "learning:review");
-  const policy = address(storage.records, learningPolicyKey(agent.id));
+  const review = storage.records.id("learning:review");
+  const policy = storage.records.id(learningPolicyKey(agent.id));
   await saveRecords(storage, [
-    {
-      target: newItem(storage.records, "learning:review"),
-      replace: { id: "review", agentId: agent.id, createdAt: "2026-01-01T00:00:00Z" },
-    },
-    { target: newItem(storage.records, learningPolicyKey(agent.id)), replace: { agentId: agent.id, enabled: true } },
+    { recordId: review, replace: { id: "review", agentId: agent.id, createdAt: "2026-01-01T00:00:00Z" } },
+    { recordId: policy, replace: { agentId: agent.id, enabled: true } },
   ]);
   await deleteAgent(ctx, agent.id, agent.configRevision);
-  expect(await storage.records.deletion(review)).toBe("deleted");
-  expect(await storage.records.deletion(policy)).toBe("deleted");
+  expect((await storage.records.read(review)).deleted).toBe(true);
+  expect((await storage.records.read(policy)).deleted).toBe(true);
 });
 
 test("converted projects cannot clean or erase agent records", async () => {
@@ -162,15 +182,15 @@ test("converted projects cannot clean or erase agent records", async () => {
 
 test("deletion resumes after interruption and blocks new edits while its sweep is pending", async () => {
   const { ctx, storage, agent } = await fixture();
-  const commit = storage.records.commit.bind(storage.records);
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
   let calls = 0;
-  storage.records.commit = async (group) => {
-    if (group.edits.some((edit) => "delete" in edit) && ++calls === 2) throw new Error("Interrupted cleanup");
+  storage.records.commitIfCurrent = async (group) => {
+    if (++calls === 2) throw new Error("Interrupted cleanup");
     return commit(group);
   };
   await expect(deleteAgent(ctx, agent.id, agent.configRevision)).rejects.toThrow("Interrupted cleanup");
   await expect(loadAgent(storage, agent.id)).rejects.toThrow("deletion is in progress");
-  storage.records.commit = commit;
+  storage.records.commitIfCurrent = commit;
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
 });
 
@@ -179,11 +199,12 @@ test("an unresolved submission prevents owner deletion and leaves its pinned rev
   const current = await loadAgent(storage, agent.id);
   await saveRecords(storage, [
     {
-      target: current.record,
+      recordId: current.record.recordId,
+      expectedRevision: current.record.revision,
       set: { "/activeRunId": "uncertain" },
     },
     {
-      target: newItem(storage.records, runKey("uncertain")),
+      recordId: storage.records.id(runKey("uncertain")),
       replace: {
         id: "uncertain",
         projectId: ctx.projectId,
@@ -255,7 +276,7 @@ test("deletion preserves every resumable session past the newest page, including
     const id = `retained-${index}`;
     await saveRecords(storage, [
       {
-        target: newItem(storage.records, runKey(id)),
+        recordId: storage.records.id(runKey(id)),
         replace: {
           id,
           projectId: ctx.projectId,
@@ -276,7 +297,8 @@ test("deletion preserves every resumable session past the newest page, including
   const profile = await loadAgent(storage, agent.id);
   await saveRecords(storage, [
     {
-      target: profile.record,
+      recordId: profile.record.recordId,
+      expectedRevision: profile.record.revision,
       set: { "/activeRunId": "retained-104" },
     },
   ]);
@@ -286,27 +308,28 @@ test("deletion preserves every resumable session past the newest page, including
   expect(
     (
       await storage.records.query({
-        kind: "agent-runs",
+        index: "agent-runs",
         limit: 200,
-        orderBy: "createdAt",
-        where: { agentId: agent.id },
+        fields: [],
+        where: { field: "agentId", op: "eq", value: agent.id },
       })
-    ).rows,
+    ).records,
   ).toHaveLength(105);
   expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
 });
 
 test("a wake admitted during deletion preflight fences erase before any receipt or snapshot is removed", async () => {
   const { ctx, storage, agent } = await fixture();
-  const commit = storage.records.commit.bind(storage.records);
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
   let injected = false;
-  storage.records.commit = async (group) => {
+  storage.records.commitIfCurrent = async (group) => {
     if (!injected) {
       injected = true;
       const current = await loadAgent(storage, agent.id);
       await saveRecords(storage, [
         {
-          target: current.record,
+          recordId: current.record.recordId,
+          expectedRevision: current.record.revision,
           set: { "/activeRunId": "concurrent-wake" },
         },
       ]);
@@ -325,7 +348,7 @@ async function retainedRun(
 ) {
   await saveRecords(ctx.storage, [
     {
-      target: newItem(ctx.storage.records, runKey("lifetime")),
+      recordId: ctx.storage.records.id(runKey("lifetime")),
       replace: {
         id: "lifetime",
         projectId: ctx.projectId,
@@ -349,14 +372,14 @@ test("host follow-up after the final preflight cannot release a session's durabl
   await retainedRun(ctx, agent);
   let status = "completed";
   ctx.sessions.get = async (id) => ({ id, status }) as never;
-  const commit = storage.records.commit.bind(storage.records);
-  storage.records.commit = async (group) => {
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (group) => {
     status = "in_progress";
     return commit(group);
   };
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
   expect(status).toBe("in_progress");
-  expect(await storage.records.get(address(storage.records, runKey("lifetime")))).toBeDefined();
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: false });
   expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
   expect((await readMemory(storage, agent.id, agent.memoryRevision)).markdown).toBe("");
 });
@@ -378,7 +401,7 @@ test("agent deletion cannot delete a host session as the project becomes shared"
   await expect(deleteAgent(ctx, agent.id, agent.configRevision)).rejects.toThrow("local single-owner");
   expect(converted).toBe(true);
   expect(deletes).toBe(0);
-  expect(await storage.records.get(address(storage.records, runKey("lifetime")))).toBeDefined();
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: false });
   expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
   expect((await readMemory(storage, agent.id, agent.memoryRevision)).markdown).toBe("");
 });
@@ -394,7 +417,7 @@ test("an idle completed host session keeps its pins until that exact session is 
   expect(await list.run(ctx, {} as never)).toMatchObject({ items: [] });
   ctx.sessions.get = async () => null;
   expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
-  expect(await storage.records.deletion(address(storage.records, runKey("lifetime")))).toBe("deleted");
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: true });
 });
 
 test("deletion fences an already-read wake even while submitted session pins keep the profile alive", async () => {
@@ -411,7 +434,7 @@ test("deletion fences an already-read wake even while submitted session pins kee
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
   storage.records.commit = async (group) => {
-    if (group.edits.some((edit) => "set" in edit && edit.set?.["/activeRunId"] !== undefined)) {
+    if (group.edits.some(({ set }) => set?.["/activeRunId"] !== undefined)) {
       entered.resolve();
       await resume.promise;
     }
@@ -463,22 +486,20 @@ test("a host that protects a reachable root reports the block without undoing ag
 
 test("an unapproved snapshot left by removed memory proposals expires with ordinary history", async () => {
   const { ctx, storage, agent } = await fixture();
-  const recordId = address(storage.records, memoryKey("candidate"));
+  const recordId = storage.records.id(memoryKey("candidate"));
   await saveRecords(storage, [
-    {
-      target: newItem(storage.records, memoryKey("candidate")),
-      replace: { agentId: agent.id, createdAt: "2026-01-01T00:00:00Z", pendingLearning: true },
-    },
+    { recordId, replace: { agentId: agent.id, createdAt: "2026-01-01T00:00:00Z", pendingLearning: true } },
   ]);
   await cleanupHistory(ctx, agent.id, now);
-  expect(await storage.records.deletion(recordId)).toBe("deleted");
+  expect((await storage.records.read(recordId)).deleted).toBe(true);
 });
 
 test("an external session in a bound workspace retains its snapshots after receipt expiry", async () => {
   const { ctx, storage, agent } = await fixture();
+  const recordId = storage.records.id("external-workspace:outside");
   await saveRecords(storage, [
     {
-      target: newItem(storage.records, "external-workspace:outside"),
+      recordId,
       replace: {
         key: "outside",
         agentId: agent.id,
@@ -503,7 +524,7 @@ test("a retired channel workspace removed after refusal does not block deletion"
   const { ctx, storage, agent } = await fixture();
   await saveRecords(storage, [
     {
-      target: newItem(storage.records, "external-workspace:refused"),
+      recordId: storage.records.id("external-workspace:refused"),
       replace: { key: "refused", agentId: agent.id, workspaceId: "gone", retired: true },
     },
   ]);

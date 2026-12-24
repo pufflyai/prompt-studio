@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { sessionStorage } from "./session-storage.test-fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { nativeSubmissionIndex } from "./native-submission";
 import { watchConversation } from "./watch";
 
 const session = {
@@ -40,7 +40,7 @@ test("a failed refresh cancels its live subscription and releases retained resou
   let subscriptionSignal: AbortSignal | undefined;
   let changed: (() => void) | undefined;
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     params: {},
     overrides: {
       signal: controller.signal,

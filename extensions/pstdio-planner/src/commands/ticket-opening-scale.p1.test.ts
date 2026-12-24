@@ -1,14 +1,10 @@
 import { expect, test } from "bun:test";
-import { projectCollectionItemId } from "@pstdio/sdk/data";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { withDerivedTicketState } from "../data/collections";
 import { migratePlannerStorage } from "../data/migrate-storage";
-import { createTicketRecordStorage, plannerStorage } from "../data/planner-storage.fixture";
 import { readReviewRequestPage } from "../data/review-request-storage";
-import { testAtScale } from "../data/scale.fixture";
 import { observeTicketRecords } from "../data/storage-reads.fixture";
-import { seedTicketIdentity } from "../data/ticket-context.fixture";
-import { navigationModel } from "../data/ticket-order-model";
-import { ticketValue } from "../data/ticket-records";
+import { createTicketRecordStorage, seedTicketIdentity } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
 import { makeCommandContext } from "./command-context.fixture";
 import { getTicketContent } from "./get-ticket-content";
@@ -29,24 +25,13 @@ const ticket = (id: string, extra: Partial<Ticket> = {}): Ticket => ({
 });
 
 test("unreadable requests retain attention and other collections never become requests", async () => {
-  const storage = plannerStorage();
-  const { records } = storage;
-  await records.commit({
-    operationId: records.ids.create(),
-    edits: [
-      {
-        kind: "planner-review-requests",
-        id: projectCollectionItemId(records.projectId, "planner-review-requests", "broken"),
-        replace: { value: { ticketId: "selected" } },
-      },
-      {
-        kind: "planner-attempts",
-        id: projectCollectionItemId(records.projectId, "planner-attempts", "attempt"),
-        replace: { value: { id: "attempt", ticketId: "selected" } },
-      },
-    ],
+  const storage = createMemoryStorage({
+    collections: {
+      "planner-review-requests": { broken: { ticketId: "selected" } },
+      "planner-attempts": { attempt: { id: "attempt", ticketId: "selected" } },
+    },
   });
-  const selected = await readReviewRequestPage(storage, "selected");
+  const selected = await readReviewRequestPage(storage, { field: "ticketId", op: "eq", value: "selected" });
   expect(selected.requests).toEqual([]);
   expect(selected.errors).toHaveLength(1);
 });
@@ -57,14 +42,20 @@ test("opening properties resolves only normalized linked dependencies for depend
     dependsOn: [" PREREQUISITE "],
     blockedReason: "Complete T-1 before implementing this dependent contract.",
   });
-  const storage = await createTicketRecordStorage([prerequisite, selected]);
+  const storage = createMemoryStorage({ collections: { tickets: { prerequisite, selected } } });
+  for (const row of [prerequisite, selected]) seedTicketIdentity(storage, row);
+  // The project's one-time storage upgrade may list its small legacy collections; properties must not.
   await migratePlannerStorage({ storage });
-  const observed = observeTicketRecords(storage);
-  storage.records = observed.storage.records;
+  const collection = storage.collection.bind(storage);
+  storage.collection = <T>(name: string) => ({
+    ...collection<T>(name),
+    list: async () => {
+      throw new Error("Properties must not load all tickets");
+    },
+  });
   const ctx = makeCommandContext({ storage, params: {} });
   expect((await withDerivedTicketState(ctx, selected)).blockedReason).toBeNull();
   expect((await withDerivedTicketState(ctx, { ...selected, dependsOn: [" t-1 "] })).blockedReason).toBeNull();
-  expect(observed.scans).toEqual([]);
 });
 
 test("related titles use current synced content and missing identities are excluded before paging", async () => {
@@ -76,12 +67,8 @@ test("related titles use current synced content and missing identities are exclu
       content: "# Updated by another device\n\nBody",
     }),
   );
-  const storage = plannerStorage();
-  const { records } = storage;
-  await records.migrate(5, async () => {});
-  await records.commit({
-    operationId: records.ids.create(),
-    edits: [selected, ...children].map((ticket) => ({ kind: "ticket", id: ticket.id, replace: ticketValue(ticket) })),
+  const storage = createMemoryStorage({
+    collections: { tickets: Object.fromEntries([selected, ...children].map((row) => [row.id, row])) },
   });
   seedTicketIdentity(storage, selected);
   seedTicketIdentity(storage, children[100]);
@@ -102,7 +89,10 @@ test("ticket relationship pages retain every child and dependent without duplica
     }),
   );
   const rows = [selected, ...children, ticket("scalar", { dependsOn: selected.id })];
-  const storage = await createTicketRecordStorage(rows);
+  const storage = createMemoryStorage({
+    collections: { tickets: Object.fromEntries(rows.map((row) => [row.id, row])) },
+  });
+  for (const row of rows) seedTicketIdentity(storage, row);
   const ctx = makeCommandContext({ storage, params: {} });
   const renderer = { rendererId: "ticket-files", resource: { type: "ticket", id: selected.id } };
   const sections = await listTicketFilesTree(ctx, { renderer });
@@ -124,47 +114,52 @@ test("ticket relationship pages retain every child and dependent without duplica
   }
 });
 
-testAtScale(
-  "opening a ticket with 5,000 records reads only its content and related navigation data",
-  async () => {
-    const selected = ticket("selected", { parentId: "parent", dependsOn: ["dependency"] });
-    const related = [
-      selected,
-      ticket("parent"),
-      ticket("dependency"),
-      ticket("child", { parentId: selected.id }),
-      ticket("dependent", { dependsOn: [selected.id] }),
-      ticket("legacy", { dependsOn: selected.shorthand }),
-      ticket("archived-child", { parentId: selected.id, archived: true }),
-    ];
-    const rows = [...related, ...Array.from({ length: 5000 - related.length }, (_, index) => ticket(`other-${index}`))];
-    const storage = await createTicketRecordStorage(rows);
-    for (const row of related) seedTicketIdentity(storage, row);
-    const index = await storage.records.readModels.prepare({ bundle: navigationModel.id });
-    await index.close();
-    return { storage, selected };
-  },
-  async ({ storage, selected }) => {
-    const tickets = observeTicketRecords(storage);
-    storage.records = tickets.storage.records;
-    const ctx = makeCommandContext({ storage, params: {} });
-    const resource = { type: "ticket", id: selected.id };
-    expect(await getTicketContent(ctx, { resource })).toMatchObject({ content: selected.content });
-    const sections = await listTicketFilesTree(ctx, { renderer: { rendererId: "ticket-files", resource } });
-    expect(sections.find(({ id }) => id === "parent")?.nodes[0].resource?.id).toBe("parent");
-    expect(sections.find(({ id }) => id === "depends-on")?.nodes[0].resource?.id).toBe("dependency");
-    expect(sections.find(({ id }) => id === "sub-tickets")?.nodes.map((node) => node.resource?.id)).toEqual(["child"]);
-    expect(
-      sections
-        .find(({ id }) => id === "required-by")
-        ?.nodes.map((node) => node.resource?.id)
-        .sort(),
-    ).toEqual(["dependent", "legacy"]);
-    expect(tickets.reads.filter((id) => id.startsWith("other-"))).toEqual([]);
-    expect(
-      tickets.scans.filter((kind) =>
-        ["ticket", "tickets", "planner-review-requests", "planner-review-request-outcomes"].includes(kind),
-      ),
-    ).toEqual([]);
-  },
-);
+test("opening a ticket with 5,000 records reads only its content and related navigation data", async () => {
+  const selected = ticket("selected", { parentId: "parent", dependsOn: ["dependency"] });
+  const related = [
+    selected,
+    ticket("parent"),
+    ticket("dependency"),
+    ticket("child", { parentId: selected.id }),
+    ticket("dependent", { dependsOn: [selected.id] }),
+    ticket("legacy", { dependsOn: selected.shorthand }),
+    ticket("archived-child", { parentId: selected.id, archived: true }),
+  ];
+  const rows = [...related, ...Array.from({ length: 5000 - related.length }, (_, index) => ticket(`other-${index}`))];
+  const storage = await createTicketRecordStorage(rows);
+  for (const row of related) seedTicketIdentity(storage, row);
+  const tickets = observeTicketRecords(storage);
+  storage.records = tickets.storage.records;
+  const collection = storage.collection.bind(storage);
+  const reads: string[] = [];
+  storage.collection = <T>(name: string) => {
+    const records = collection<T>(name);
+    return {
+      ...records,
+      get: async (id: string) => {
+        reads.push(`${name}/${id}`);
+        return records.get(id);
+      },
+      list: async () => {
+        if (["tickets", "planner-review-requests", "planner-review-request-outcomes"].includes(name))
+          throw new Error(`Opening a ticket must not list ${name}`);
+        return records.list();
+      },
+    };
+  };
+  const ctx = makeCommandContext({ storage, params: {} });
+  const resource = { type: "ticket", id: selected.id };
+  expect(await getTicketContent(ctx, { resource })).toMatchObject({ content: selected.content });
+  const sections = await listTicketFilesTree(ctx, { renderer: { rendererId: "ticket-files", resource } });
+  expect(sections.find(({ id }) => id === "parent")?.nodes[0].resource?.id).toBe("parent");
+  expect(sections.find(({ id }) => id === "depends-on")?.nodes[0].resource?.id).toBe("dependency");
+  expect(sections.find(({ id }) => id === "sub-tickets")?.nodes.map((node) => node.resource?.id)).toEqual(["child"]);
+  expect(
+    sections
+      .find(({ id }) => id === "required-by")
+      ?.nodes.map((node) => node.resource?.id)
+      .sort(),
+  ).toEqual(["dependent", "legacy"]);
+  reads.push(...tickets.reads.map((id) => `tickets/${id}`));
+  expect(reads.filter((read) => read.startsWith("tickets/other-"))).toEqual([]);
+});

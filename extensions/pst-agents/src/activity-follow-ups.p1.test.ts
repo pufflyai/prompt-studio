@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { activityAnswers } from "./activity-answers";
 import { activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
+import { runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
-import { address } from "./storage";
 import { mergeActivity } from "./ui/model";
 
 const plan =
@@ -24,6 +24,7 @@ const answer = (id: string, text: string) => ({
 
 test("Activity includes Sessions follow-ups and their own answers between Supervisor submissions", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Check" });
   const first = receipts.get(root.admissionKey!)!;
@@ -75,6 +76,7 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
 
 test("Activity shows channel messages without Slack instructions and keeps unanswered messages visible", async () => {
   const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const session = {
     ...(await ctx.sessions.get("s1"))!,
     id: "s1",
@@ -117,12 +119,12 @@ test("Activity shows channel messages without Slack instructions and keeps unans
 test("an alert reply stays in the routine thread and never exposes the automated prompt", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
+  await ctx.storage.records.defineIndexes([runIndex]);
   const root = await activitySubmit.run(ctx, { agentId, key: "run", prompt: "Internal routine instructions" });
-  const saved = await ctx.storage.records.get(address(ctx.storage.records, `run:${root.id}`));
+  const saved = await ctx.storage.records.read(ctx.storage.records.id(`run:${root.id}`));
   await ctx.storage.records.commit({
     operationId: crypto.randomUUID(),
-    localGuards: [{ id: saved!.id, at: saved!.at }],
-    edits: [{ id: saved!.id, kind: saved!.kind, set: { "/triggerKind": "routine" } }],
+    edits: [{ recordId: saved.recordId, expectedRevision: saved.revision, set: { "/triggerKind": "routine" } }],
   });
   const first = receipts.get(root.admissionKey!)!;
   first.status = "completed";
@@ -164,6 +166,7 @@ test.each([
 ])("a completed Activity submission keeps its direct answer with missing or replaced message IDs (replaced %s)", async (replaced) => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
+  await ctx.storage.records.defineIndexes([runIndex]);
   const root = await activitySubmit.run(ctx, { agentId, key: "direct", prompt: "Can we go?" });
   const receipt = receipts.get(root.admissionKey!)!;
   receipt.status = "completed";
@@ -197,6 +200,7 @@ test.each([
 test("queued messages do not turn progress into a direct answer or duplicate a submitted prompt", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
+  await ctx.storage.records.defineIndexes([runIndex]);
   const submit = ctx.sessions.submissions.submit;
   ctx.sessions.submissions.submit = async (input) => {
     const receipt = await submit(input);
@@ -242,6 +246,7 @@ test("Activity distinguishes a temporarily unreadable linked session from an emp
 
 test("a session waiting for capacity keeps the answer to the last completed message", async () => {
   const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const session = {
     ...(await ctx.sessions.get("s1"))!,
     id: "s1",
@@ -267,6 +272,7 @@ test("a session waiting for capacity keeps the answer to the last completed mess
 test("a refused Activity attempt cannot hide the same message sent successfully in Sessions", async () => {
   const { ctx, agent, receipts, inputs } = await routineFixture();
   const agentId = agent.id;
+  await ctx.storage.records.defineIndexes([runIndex]);
   const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
   const receipt = receipts.get(root.admissionKey!)!;
   receipt.status = "completed";
@@ -295,6 +301,7 @@ test("a refused Activity attempt cannot hide the same message sent successfully 
 test("an unavailable receipt keeps the manual answer for its saved request in both Activity reads", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
+  await ctx.storage.records.defineIndexes([runIndex]);
   const root = await activitySubmit.run(ctx, { agentId, key: "missing", prompt: "Check" });
   const receipt = receipts.get(root.admissionKey!)!;
   const session = (await ctx.sessions.get(receipt.sessionId))!;

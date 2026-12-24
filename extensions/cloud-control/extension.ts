@@ -9,7 +9,6 @@ import {
   packageAsset,
 } from "@pstdio/sdk/extensions";
 import { catalogView } from "./src/catalog-view";
-import { cloudStorage } from "./src/cloud-records";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { deployedConnection, deployedSettings } from "./src/deployed-controller";
@@ -45,6 +44,7 @@ import { createBranchTemplate, openPromptStudio, runPromptStudio } from "./src/t
 import { commands as testingCommands } from "./src/testing/commands";
 import { templatePublisher, connection as testRunnerConnection } from "./src/testing/connection";
 import { recoverEnvironmentCleanup } from "./src/testing/environment-cleanup";
+import { runRecoveryIndex } from "./src/testing/run-recovery";
 import { settingsSchema as testingSettings } from "./src/testing/settings";
 import { previewWorkspace } from "./src/testing/workspace-preview";
 import {
@@ -135,7 +135,7 @@ export default defineExtension({
       ...testingSettings,
     },
   },
-  storage: cloudStorage,
+  storageIndexes: [runRecoveryIndex],
   connections: [deployedConnection, testRunnerConnection, templatePublisher],
   schedules: [
     defineSchedule({

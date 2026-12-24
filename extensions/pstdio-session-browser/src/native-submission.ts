@@ -1,16 +1,25 @@
-import { projectRecordId } from "@pstdio/sdk/data";
-import type { ChatDraft, ExtensionContextBase, HarnessOperation } from "@pstdio/sdk/extensions";
+import type { ChatDraft, ExtensionContextBase, HarnessOperation, StorageRecordIndex } from "@pstdio/sdk/extensions";
 
 export const nativeSubmissionObservationId = (ctx: ExtensionContextBase, id: string) =>
-  projectRecordId(ctx.projectId, `native-inputs:${id}`);
-
-// A single session marker covers new, updated and deleted submissions.
+  ctx.storage.records.id(`native-inputs:${id}`);
+// Future submissions have new record IDs. One session anchor changes atomically with their history.
 const nativeSubmissionChange = (ctx: ExtensionContextBase, id: string, operationId: string) => ({
-  id: nativeSubmissionObservationId(ctx, id),
-  kind: "native-inputs",
+  recordId: nativeSubmissionObservationId(ctx, id),
   set: { "/operationId": operationId },
 });
 
+export const nativeSubmissionIndex: StorageRecordIndex = {
+  name: "native-inputs",
+  fields: {
+    sessionId: { path: ["sessionId"], type: "string" },
+    // A retained native owner receives only the failed input it submitted.
+    draftClientId: { path: ["draftClientId"], type: "string" },
+    state: { path: ["state"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+  },
+  equality: ["sessionId", "draftClientId"],
+  orderBy: [{ field: "createdAt", direction: "desc" }],
+};
 interface NativeSubmission {
   sessionId: string;
   draftClientId?: string;
@@ -64,40 +73,34 @@ export const saveNativeSubmission = async (
     createdAt: new Date().toISOString(),
     state: started ? "pending" : "confirmed",
   };
-  const recordId = projectRecordId(ctx.projectId, `native-input:${ctx.storage.records.ids.create()}`);
-  const operationId = ctx.storage.records.ids.create();
-  const result = await ctx.storage.records.commit({
+  const recordId = ctx.storage.records.id(`native-input:${ctx.storage.ids.create()}`);
+  const operationId = ctx.storage.ids.create();
+  await ctx.storage.records.commit({
     operationId,
-    edits: [
-      { id: recordId, kind: "native-input", replace: { ...submission } },
-      nativeSubmissionChange(ctx, id, operationId),
-    ],
+    edits: [{ recordId, replace: { ...submission } }, nativeSubmissionChange(ctx, id, operationId)],
   });
-  if (result.state === "refused") {
-    await ctx.storage.files.delete(file.id);
-    throw new Error("Could not save this input.");
-  }
   return recordId;
 };
 /** The newest submitted native input of a conversation. */
 export const readNativeSubmissions = async (ctx: ExtensionContextBase, id: string) => {
   const page = await ctx.storage.records.query({
-    kind: "native-input",
-    where: { "/sessionId": id },
-    orderBy: "/createdAt",
-    desc: true,
+    index: nativeSubmissionIndex.name,
+    where: { field: "sessionId", op: "eq", value: id },
     limit: 1,
   });
+  const records = await ctx.storage.records.readMany(page.records.map((row) => row.recordId));
   return Promise.all(
-    page.rows.map(async (record) => {
-      const value = record.value as unknown as NativeSubmission;
-      if (!value || typeof value.fileId !== "string" || value.sessionId !== id)
-        throw new Error("The saved native input needs recovery. Its record has been kept.");
-      const body = JSON.parse(
-        new TextDecoder().decode(await ctx.storage.files.getBytes(value.fileId)),
-      ) as NativeSubmissionBody;
-      return { recordId: record.id, value, body };
-    }),
+    records
+      .filter((record) => record.exists && !record.deleted)
+      .map(async (record) => {
+        const value = record.value as unknown as NativeSubmission;
+        if (!value || typeof value.fileId !== "string" || value.sessionId !== id)
+          throw new Error("The saved native input needs recovery. Its record has been kept.");
+        const body = JSON.parse(
+          new TextDecoder().decode(await ctx.storage.files.getBytes(value.fileId)),
+        ) as NativeSubmissionBody;
+        return { recordId: record.recordId, value, body };
+      }),
   );
 };
 export const updateNativeSubmission = async (
@@ -106,28 +109,22 @@ export const updateNativeSubmission = async (
   update: Partial<Pick<NativeSubmission, "state" | "hidden" | "requestStarted">>,
   sessionId?: string,
 ) => {
-  const record = await ctx.storage.records.get(recordId);
-  if (!record) return;
-  if (record.kind !== "native-input") throw new Error("Invalid submitted input.");
+  const record = await ctx.storage.records.read(recordId);
+  if (!record.exists || record.deleted) return;
   const value = { ...(record.value as unknown as NativeSubmission), ...update };
   if (sessionId && value.sessionId !== sessionId)
     throw new Error("This submitted input does not belong to this conversation.");
-  const operationId = ctx.storage.records.ids.create();
+  const operationId = ctx.storage.ids.create();
   const changed = nativeSubmissionChange(ctx, value.sessionId, operationId);
-  const remove = value.hidden && (value.state === "confirmed" || value.state === "recovered");
-  const result = await ctx.storage.records.commit({
+  if (value.hidden && (value.state === "confirmed" || value.state === "recovered")) {
+    await ctx.storage.records.commit({ operationId, edits: [{ recordId, deleted: true }, changed] });
+    await ctx.storage.files.delete(value.fileId);
+    return;
+  }
+  await ctx.storage.records.commit({
     operationId,
-    conditional: true,
-    observed: record.at,
-    edits: [
-      remove
-        ? { id: recordId, kind: "native-input", delete: true }
-        : { id: recordId, kind: "native-input", replace: { ...value } },
-      changed,
-    ],
+    edits: [{ recordId, replace: { ...value } }, changed],
   });
-  if (result.state === "refused") throw new Error("This submitted input changed. Try again.");
-  if (remove) await ctx.storage.files.delete(value.fileId);
 };
 
 /** Read after the native records so an older observation cannot settle a newly submitted input. */
@@ -139,15 +136,20 @@ export const isCurrentNativeObservation = async (
 
 const readPendingNativeSubmissions = async (ctx: ExtensionContextBase, id: string) => {
   const page = await ctx.storage.records.query({
-    kind: "native-input",
-    where: { "/sessionId": id, "/state": "pending" },
-    orderBy: "/createdAt",
-    desc: true,
+    index: nativeSubmissionIndex.name,
+    where: {
+      all: [
+        { field: "sessionId", op: "eq", value: id },
+        { field: "state", op: "eq", value: "pending" },
+      ],
+    },
     limit: 100,
   });
-  return page.rows.flatMap((record) => {
-    const value = record.value as unknown as NativeSubmission;
-    return value.sessionId === id && value.state === "pending" ? [{ recordId: record.id, value }] : [];
+  return (await ctx.storage.records.readMany(page.records.map((row) => row.recordId))).flatMap((record) => {
+    const value = record.value as unknown as NativeSubmission | undefined;
+    return record.exists && !record.deleted && value?.sessionId === id && value.state === "pending"
+      ? [{ recordId: record.recordId, value }]
+      : [];
   });
 };
 

@@ -3,11 +3,11 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import { actorFromSource } from "./actors";
 import { notifyRequestActivity } from "./request-activity";
 import { findTicket } from "./resolve";
-import { withReviews } from "./review-query-indexes";
 import { keepOwnedRequest, publishRequestChange } from "./review-request-service";
 import { readReviewRequest, reviewRequestsCollection } from "./review-request-storage";
 import type { ReviewRequest, ReviewRequestReason } from "./review-request-types";
 import { parseRequestBody } from "./review-request-validation";
+import { preparePlannerIndexes } from "./storage-indexes";
 import { readWorkflowStatuses, usableWorkflowStatuses } from "./workflow-statuses";
 
 export interface CreateReviewRequestInput {
@@ -38,25 +38,36 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
 
   // Workflow producers retry; an open request with the same handoff key is the same request.
   if (input.reason) {
-    const selected = await withReviews(
-      ctx.storage,
-      "existing",
-      {
-        ticketId: ticket.id,
-        reason: input.reason,
-        workspaceId: input.workspaceId ?? null,
-        relatedSessionId: input.sessionId ?? null,
+    await preparePlannerIndexes(ctx.storage);
+    const selected = await ctx.storage.records.query({
+      index: "review-request-state",
+      fields: ["id"],
+      limit: 1,
+      orderBy: [
+        { field: "requestedAt", direction: "asc" },
+        { field: "id", direction: "asc" },
+      ],
+      where: {
+        all: [
+          { field: "ticketId", op: "eq", value: ticket.id },
+          { field: "valid", op: "eq", value: true },
+          { field: "reason", op: "eq", value: input.reason },
+          { field: "workspaceId", op: "eq", value: input.workspaceId ?? null },
+          { field: "relatedSessionId", op: "eq", value: input.sessionId ?? null },
+          {
+            not: { exists: { index: "review-outcome-state", on: [{ sourceField: "id", relatedField: "requestKey" }] } },
+          },
+        ],
       },
-      (models, selection) => models.project({ selection, limit: 1 }),
-    );
-    const id = selected.rows[0]?.fields.logical;
+    });
+    const id = selected.records[0]?.fields.id;
     if (typeof id === "string") {
       await notifyRequestActivity(ctx, id);
       return (await readReviewRequest(ctx.storage, id))!;
     }
   }
 
-  const requestId = ctx.storage.records.ids.create();
+  const requestId = ctx.storage.ids.create();
 
   const request: ReviewRequest = {
     id: requestId,

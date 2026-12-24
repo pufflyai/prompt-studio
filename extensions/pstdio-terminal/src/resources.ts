@@ -1,4 +1,3 @@
-import { projectRecordId } from "@pstdio/sdk/data";
 import { defineCommandPaletteResource, l10n, type ResourceRef, viewDataEvents } from "@pstdio/sdk/extensions";
 import { terminalPlacement, terminalResource } from "./terminal";
 
@@ -21,8 +20,7 @@ export const terminals = defineCommandPaletteResource({
     const items = [];
     for (const workspace of workspaces) {
       const label = workspace.name ?? workspace.shorthand ?? "Project";
-      const saved = await ctx.storage.records.get(projectRecordId(ctx.projectId, `last-terminal:${workspace.id}`));
-      const resource = (saved?.value as ResourceRef | undefined) ?? {
+      const resource = (await ctx.storage.get<ResourceRef>(`last-terminal:${workspace.id}`)) ?? {
         type: terminalResource.id,
         id: `workspace:${workspace.id}`,
         projectId: ctx.projectId,

@@ -1,8 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { loadAgent, profileGeneration, requireDevice } from "./profiles";
+import { loadAgent, requireDevice } from "./profiles";
 import { hash } from "./runs";
-import { address } from "./storage";
 
 const channelsSupervisor = "pstdio.channels.command.supervise";
 const channelsRetirement = "pstdio.channels.command.prepare-binding-approval";
@@ -67,14 +66,7 @@ export const requireCaller = (ctx: CommandContext, kind: "channels" | "binding")
 
 export const policyAddress = async (ctx: CommandContext, target: Installation) => {
   const key = await hash(JSON.stringify([target.agentId, target.appId, target.teamId, target.channelId]));
-  const legacy = address(ctx.storage.records, `external-policy:${key}`);
-  const deletion = await ctx.storage.records.deletion(legacy);
-  if (!deletion) return legacy;
-  if (deletion === "pending") throw unavailable();
-  // Preserve the channel's original address until the first erase. Later
-  // profiles have distinct lifetimes and must never revive an old approval.
-  const { agent } = await loadAgent(ctx.storage, target.agentId);
-  return address(ctx.storage.records, `external-policy:${key}:${profileGeneration(agent)}`);
+  return ctx.storage.records.id(`external-policy:${key}`);
 };
 
 // A public, read-only identifier, never a credential. Only the verified Channels
@@ -99,8 +91,8 @@ export const sourceRevision = async (
 export const currentTarget = async (ctx: CommandContext, input: TargetRequest) => {
   const { agent } = await loadAgent(ctx.storage, input.agentId);
   await requireDevice(ctx, agent);
-  const record = await ctx.storage.records.get(await policyAddress(ctx, input));
-  const fence = record ? policySchema.parse(record.value) : undefined;
+  const record = await ctx.storage.records.read(await policyAddress(ctx, input));
+  const fence = record.exists && !record.deleted ? policySchema.parse(record.value) : undefined;
   if (input.bindingGeneration < (fence?.minimumBindingGeneration ?? 0)) throw unavailable();
   const legacy = fence?.enabled && fence.revision === input.revision && fence.deviceId === agent.deviceId;
   if (!legacy && input.revision !== (await sourceRevision(ctx, input, agent))) throw unavailable();

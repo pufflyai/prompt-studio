@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { ExtensionSession, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { agentStorage } from "./agent-storage.fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { activityList } from "./agent-ui";
 import { memoryApply } from "./commands";
 import { editorViews } from "./editors";
+import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
@@ -23,7 +23,8 @@ async function fixture(harness = codex) {
   let fail = false;
   const receipts = new Map<string, SessionSubmissionReceipt>();
   let status: ExtensionSession["status"] = "in_progress";
-  const storage = agentStorage();
+  const storage = createMemoryStorage();
+  await storage.records.defineIndexes([agentIndex, memoryIndex, runIndex]);
   const ctx = makeCommandContext({
     projectId: workspace.projectId,
     storage,
@@ -108,21 +109,18 @@ describe("approved project knowledge", () => {
   test("finds the new agent and its initial memory through the project’s indexed pages", async () => {
     const { ctx, agent } = await fixture();
     const profiles = await ctx.storage.records.query({
-      kind: "agents",
-      limit: 100,
-      where: { deviceId: agent.deviceId },
-      orderBy: "name",
+      index: "agents",
+      where: { field: "deviceId", op: "eq", value: agent.deviceId },
+      fields: ["id", "harness", "model"],
     });
-    expect(profiles.rows.map(({ value }) => value)).toMatchObject([
-      { id: agent.id, harness: { harnessId: codex.harnessId, model: codex.model } },
+    expect(profiles.records.map(({ fields }) => fields)).toEqual([
+      { id: agent.id, harness: codex.harnessId, model: codex.model },
     ]);
     const revisions = await ctx.storage.records.query({
-      kind: "memory-revisions",
-      limit: 100,
-      where: { agentId: agent.id },
-      orderBy: "createdAt",
+      index: "memory-revisions",
+      where: { field: "agentId", op: "eq", value: agent.id },
     });
-    expect(revisions.rows).toHaveLength(1);
+    expect(revisions.records).toHaveLength(1);
   });
 
   test("saves long memory without a document character cap", async () => {

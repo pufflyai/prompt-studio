@@ -1,6 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryAllowed } from "./authorization";
-import { channelPage } from "./channel-model";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { monitorGateway } from "./gateway-monitor";
 import type { InboundContext } from "./inbound-status";
@@ -21,12 +20,25 @@ import {
 import { legacyAlertAllowed } from "./supervisor-alerts";
 
 const lookupPending = async (ctx: CommandContext, status: "queued" | "failed", teamId: string) =>
-  channelPage(
-    ctx.storage,
-    status === "queued" ? "queued" : "retryable",
-    status === "queued" ? { teamId } : { teamId, retryAt: Date.now() },
-    20,
-  );
+  ctx.storage.records.query({
+    index: "deliveries",
+    where: {
+      all: [
+        { field: "teamId", op: "eq", value: teamId },
+        { field: "status", op: "eq", value: status },
+        { field: "grantRevision", op: "notEmpty" },
+        ...(status === "failed"
+          ? [
+              { field: "retryAt", op: "notEmpty" as const },
+              { field: "retryAt", op: "lte" as const, value: Date.now() },
+            ]
+          : []),
+      ],
+    },
+    orderBy: [{ field: "createdAt", direction: "asc" }],
+    fields: ["id"],
+    limit: 20,
+  });
 
 const busyPause = 500;
 const idlePause = 5000;
@@ -98,10 +110,12 @@ export const outboundWorker = async (
       lookupPending(ctx, "queued", running.teamId),
       lookupPending(ctx, "failed", running.teamId),
     ]);
-    const busy = reconciled || inboundPending || queued.rows.length > 0 || retryable.rows.length > 0;
+    const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     const pending = new Set(
-      [...queued.rows, ...retryable.rows].flatMap(({ fields }) => (typeof fields.id === "string" ? [fields.id] : [])),
+      [...queued.records, ...retryable.records].flatMap(({ fields }) =>
+        typeof fields.id === "string" ? [fields.id] : [],
+      ),
     );
     monitor?.batch(pending);
     for (const id of pending) {

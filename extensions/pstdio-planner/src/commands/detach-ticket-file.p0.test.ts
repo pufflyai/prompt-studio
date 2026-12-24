@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketFilesDir } from "../data/draft-storage";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketsCollection } from "../data/ticket-context.fixture";
-import { ticketFileGroup } from "../data/ticket-file-content";
 import { readTicketImageCheckout } from "../data/ticket-image-checkout";
 import { attachTicketFileCommand } from "./attach-ticket-file";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -15,7 +13,7 @@ import { saveTicketCommand } from "./save-ticket";
 import { writeTicketCommand } from "./write-ticket";
 
 const ticketWithTwoImages = async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await seedDefaultStatuses(storage);
   await seedDefaultTags(storage);
   const projectFiles = createMemoryRepoFiles();
@@ -91,13 +89,10 @@ test("an unknown attachment name changes nothing and points to list-ticket-files
 test("repeating a detach by name does not remove a second attachment with the same stored name", async () => {
   const { storage, args, shorthand, ticket } = await ticketWithTwoImages();
   const { id: ticketId } = await ticket();
-  const files = storage.files;
+  const files = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
   const uploads = [];
   for (const byte of [7, 8]) {
-    const blob = await files.put(
-      { name: "shot.png", data: new Uint8Array([byte]), mimeType: "image/png" },
-      ticketFileGroup(ticketId),
-    );
+    const blob = await files.put({ name: "shot.png", data: new Uint8Array([byte]), mimeType: "image/png" });
     const ref = { ...blob, hash: blob.hash ?? String(byte) };
     await attachTicketFileCommand.run(...makeCommandArgs({ storage, params: { ticketId, ref } }));
     uploads.push(ref.id);

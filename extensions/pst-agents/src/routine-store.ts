@@ -3,7 +3,8 @@ import type {
   ExtensionContextBase,
   ExtensionSession,
   ExtensionStorageApi,
-  RecordView,
+  StorageGroup,
+  StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
@@ -11,14 +12,7 @@ import { loadAgent, requireDevice } from "./profiles";
 import { routinePrompt, routineSchema } from "./routine-config";
 import type { AgentRun } from "./run-schema";
 import { routineKey } from "./stage-routine";
-import {
-  address,
-  readMarkdown,
-  metadata as recordMetadata,
-  requireRecord,
-  type SupervisorEdit,
-  saveRecords,
-} from "./storage";
+import { readMarkdown, requireRecord, saveRecords } from "./storage";
 
 export { routineKey };
 export const occurrenceKey = (id: string) => `occurrence:${id}`;
@@ -41,12 +35,12 @@ export async function readRoutinePrompt(storage: ExtensionStorageApi, asset: Ass
   return routinePrompt.parse(payload.prompt);
 }
 
-export async function loadStoredRoutine(ctx: ExtensionContextBase, id: string, current?: RecordView) {
+export async function loadStoredRoutine(ctx: ExtensionContextBase, id: string, current?: StorageRecord) {
   const record = requireRecord(
-    current ?? (await ctx.storage.records.get(address(ctx.storage.records, routineKey(id)))),
+    current ?? (await ctx.storage.records.read(ctx.storage.records.id(routineKey(id)))),
     "Routine not found.",
   );
-  const routine = routineSchema.parse(recordMetadata(record));
+  const routine = routineSchema.parse(record.value);
   const { agent } = await loadAgent(ctx.storage, routine.agentId);
   await requireDevice(ctx, agent);
   return { record, routine, agent };
@@ -60,17 +54,20 @@ export async function readRoutine(ctx: ExtensionContextBase, id: string) {
   return (await loadRoutine(ctx, id)).routine;
 }
 export async function loadOccurrence(ctx: ExtensionContextBase, id: string) {
-  const record = await ctx.storage.records.get(address(ctx.storage.records, occurrenceKey(id)));
-  return record ? { record, occurrence: occurrenceSchema.parse(record.value) } : null;
+  const record = await ctx.storage.records.read(ctx.storage.records.id(occurrenceKey(id)));
+  return record.exists && !record.deleted ? { record, occurrence: occurrenceSchema.parse(record.value) } : null;
 }
 export async function updateOccurrence(
   ctx: ExtensionContextBase,
   saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>,
   patch: Partial<Occurrence>,
-  edits: SupervisorEdit[] = [],
+  edits: StorageGroup["edits"] = [],
 ) {
   const updated = { ...saved.occurrence, ...patch };
-  await saveRecords(ctx.storage, [...edits, { target: saved.record, replace: updated }]);
+  await saveRecords(ctx.storage, [
+    ...edits,
+    { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: updated },
+  ]);
   const { routine } = await loadRoutine(ctx, saved.occurrence.routineId);
   await changed(ctx, routine.agentId).catch(() => undefined);
   return updated;
@@ -101,5 +98,5 @@ export async function routineAdmissionGuard(ctx: ExtensionContextBase, run: Agen
     error.name = "SessionCreateRefused";
     throw error;
   }
-  return { preconditions: [{ recordId: current.record.id, revision: current.record.at }] };
+  return { preconditions: [{ recordId: current.record.recordId, revision: current.record.revision }] };
 }

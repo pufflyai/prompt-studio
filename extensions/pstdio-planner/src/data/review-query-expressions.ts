@@ -1,14 +1,5 @@
-import type { RecordModelExpression } from "@pstdio/sdk/extensions";
+import type { StorageExpression as Expression } from "@pstdio/sdk/extensions";
 
-type Operator = Extract<RecordModelExpression, { op: string }>["op"];
-// Review validation uses the parameter-free subset supported by both stored
-// predicates and the public expression evaluator.
-type Expression =
-  | { literal: string | number | boolean | null }
-  | { variable: string }
-  | { get: Expression; key: string | Expression }
-  | { op: Operator; args: Expression[] }
-  | { each: Expression; as: string; mode: "every" | "some" | "map"; where: Expression };
 export const literal = (literal: string | number | boolean | null): Expression => ({ literal });
 export const get = (get: Expression, key: string | Expression): Expression => ({ get, key });
 export const operation = (op: Extract<Expression, { op: string }>["op"], ...args: Expression[]): Expression => ({
@@ -105,8 +96,8 @@ export const validOutcomeHeaderExpression = all(
 );
 
 // Evaluated with the outcome as the current index and its canonical request as parent.
-const requestBody = get(get(variable("parentValue"), "value"), "request");
-const response = get(get(root, "value"), "response");
+const requestBody: Expression = { field: "body", up: 1 };
+const response: Expression = { field: "response" };
 const requestedQuestions = get(requestBody, "questions");
 const answers = get(response, "answers");
 const requestedQuestion = variable("requestedQuestion");

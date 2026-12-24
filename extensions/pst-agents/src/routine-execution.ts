@@ -7,7 +7,6 @@ import {
   updateOccurrence,
 } from "./routine-store";
 import { AgentBusy, loadRun, retrySavedRun, wakeAgent, wakeRunId } from "./runs";
-import { markdownFile } from "./storage";
 
 const working = new Set<string>();
 
@@ -54,7 +53,7 @@ async function executeSavedOccurrence(ctx: CommandContext, initial: SavedOccurre
   if (!current.routine.enabled || current.routine.revision !== saved.occurrence.revision) {
     return updateOccurrence(ctx, saved, { status: "cancelled", reason: "routine_changed" });
   }
-  const prompt = await readRoutinePrompt(ctx.storage, markdownFile(saved.record));
+  const prompt = await readRoutinePrompt(ctx.storage, saved.record.asset);
   ctx.signal.throwIfAborted();
   current = await loadRoutine(ctx, saved.occurrence.routineId);
   if (!current.routine.enabled || current.routine.revision !== saved.occurrence.revision) {

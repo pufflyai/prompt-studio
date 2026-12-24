@@ -3,9 +3,9 @@ import {
   defineCommand,
   l10n,
   params,
-  type RecordView,
   type SessionSubmissionInput,
   type SessionSubmissionReceipt,
+  type StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
@@ -23,9 +23,9 @@ import {
   unavailable,
 } from "./external-policy";
 import { externalWorkspace, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
-import { agentRef, agentSchema, loadAgent, profileSlot, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { agentRef, agentSchema, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
-import { address, StaleRevision, sameRecord, saveRecords } from "./storage";
+import { agentKey, StaleRevision, saveRecords } from "./storage";
 
 // Normalize the public address once. Legacy keys remain stable for policy and receipt recovery.
 const parseAddress = <T extends { teamId: string; channelId: string; threadId?: string; address?: unknown }>({
@@ -68,15 +68,16 @@ const installationParams = {
 
 const savePolicy = (
   ctx: CommandContext,
-  record: RecordView | { id: string; kind: string; at: null },
-  agent: RecordView,
+  record: StorageRecord,
+  agent: StorageRecord,
   policy: z.infer<typeof policySchema>,
 ) =>
   saveRecords(ctx.storage, [
-    { target: record, replace: policy },
+    { recordId: record.recordId, expectedRevision: record.revision, deleted: false, replace: policy },
     // The host checks this revision within the queue transaction.
     {
-      target: agent,
+      recordId: agent.recordId,
+      expectedRevision: agent.revision,
       set: { "/externalPolicyRevision": crypto.randomUUID() },
     },
   ]);
@@ -94,23 +95,18 @@ export const retireExternalBinding = defineCommand({
     const parsed = parseAddress(fields);
     const input = installationSchema.parse(parsed.fields);
     const next = z.number().int().positive().parse(generation);
-    const id = await policyAddress(ctx, input);
-    const record = await ctx.storage.records.get(id);
-    const policy = record ? policySchema.parse(record.value) : undefined;
+    const record = await ctx.storage.records.read(await policyAddress(ctx, input));
+    const policy = record.exists && !record.deleted ? policySchema.parse(record.value) : undefined;
     const fenced = { contractVersion: parsed.contractVersion, fenced: true as const };
     if (next <= (policy?.minimumBindingGeneration ?? 0)) return fenced;
-    const { record: savedAgent } = await profileSlot(ctx.storage, input.agentId);
-    if (!savedAgent || savedAgent.value.retired) return fenced;
+    const savedAgent = await ctx.storage.records.read(ctx.storage.records.id(agentKey(input.agentId)));
+    if (!savedAgent.exists || savedAgent.deleted) return fenced;
     const agent = agentSchema.parse(savedAgent.value);
     await requireDevice(ctx, agent);
     if (caller.deviceId !== agent.deviceId) throw unavailable();
 
     if (revision !== policy?.revision && revision !== (await sourceRevision(ctx, input, agent))) return fenced;
-    await savePolicy(ctx, record ?? { id, kind: "channel-approvals", at: null }, savedAgent, {
-      ...input,
-      deviceId: agent.deviceId,
-      minimumBindingGeneration: next,
-    });
+    await savePolicy(ctx, record, savedAgent, { ...input, deviceId: agent.deviceId, minimumBindingGeneration: next });
     return fenced;
   },
 });
@@ -155,10 +151,12 @@ const recoverSuperseded = async (
   ctx: CommandContext,
   input: TargetRequest,
   key: string,
-  guards: Array<RecordView | undefined>,
+  guards: Array<{ recordId: string; revision: string } | undefined>,
   conflict: Error,
 ) => {
-  const reads = guards.map(async (guard) => guard && !sameRecord(guard, await ctx.storage.records.get(guard.id)));
+  const reads = guards.map(
+    async (guard) => guard && (await ctx.storage.records.read(guard.recordId)).revision !== guard.revision,
+  );
   if (!(await Promise.all(reads)).some(Boolean)) throw conflict;
   await currentTarget(ctx, input);
   return ctx.sessions.submissions.get({ key });
@@ -178,7 +176,7 @@ const submit = async (
   if (!prompt.trim() || prompt.includes("\0") || /[\uD800-\uDFFF]/u.test(prompt)) throw unavailable();
   return withEnabledAgent(ctx, input.agentId, async ({ agent: saved, record }) => {
     const agent = await currentTarget(ctx, input);
-    const precondition = { recordId: record.id, revision: record.at };
+    const precondition = { recordId: record.recordId, revision: record.revision };
     const admit = (
       target: SessionSubmissionInput["target"],
       workspace?: Awaited<ReturnType<typeof externalWorkspace>>,
@@ -194,10 +192,10 @@ const submit = async (
         })
         .catch(async (error: unknown) => {
           if (error instanceof Error && error.message === "idempotency_conflict")
-            return recoverSuperseded(ctx, input, scope.key, [record, workspace?.record], error);
+            return recoverSuperseded(ctx, input, scope.key, [precondition, workspace?.guard], error);
           if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
           const { record: current } = await requireEnabledAgent(ctx, input.agentId);
-          if (!sameRecord(record, current)) {
+          if (current.revision !== precondition.revision) {
             await currentTarget(ctx, input);
             return null;
           }
@@ -224,7 +222,7 @@ const submit = async (
       ctx,
       scope.key,
       { agentId: saved.id, identityRevision: saved.identityRevision, memoryRevision: saved.memoryRevision },
-      record,
+      precondition,
     ).catch((error: unknown) => {
       // A newer attempt owns the folder; this event stays queued for retry.
       if (error instanceof SnapshotChanged) return null;
@@ -285,9 +283,9 @@ const resolveExternal = async (
     ]),
   );
   const key = `external-agent:${await hash(JSON.stringify([audiencePartition, input.eventId]))}`;
-  const threadId = address(ctx.storage.records, `external-thread:${audiencePartition}`);
-  const captured = await ctx.storage.records.get(threadId);
-  const thread = captured ? threadSchema.parse(captured.value) : undefined;
+  const address = ctx.storage.records.id(`external-thread:${audiencePartition}`);
+  const captured = await ctx.storage.records.read(address);
+  const thread = captured.exists && !captured.deleted ? threadSchema.parse(captured.value) : undefined;
 
   const receipt =
     (await ctx.sessions.submissions.get({ key })) ??
@@ -302,7 +300,8 @@ const resolveExternal = async (
   if (!thread) {
     await saveRecords(ctx.storage, [
       {
-        target: captured ?? { id: threadId, kind: "external-thread", at: null },
+        recordId: address,
+        expectedRevision: captured.revision,
         // Only a session created for this conversation can safely accept steering.
         // Recovered and legacy associations may share a private routine session.
         replace: {
@@ -315,8 +314,8 @@ const resolveExternal = async (
     ]).catch(async (error: unknown) => {
       if (!(error instanceof StaleRevision)) throw error;
       // Another attempt for this thread saved first; it must name the same session.
-      const saved = await ctx.storage.records.get(threadId);
-      if (!saved || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
+      const saved = await ctx.storage.records.read(address);
+      if (saved.deleted || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
     });
   }
   if (!thread || operation !== "read") await changed(ctx, agent.id).catch(() => undefined);

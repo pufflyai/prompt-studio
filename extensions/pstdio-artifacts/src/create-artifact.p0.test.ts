@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import type { CommandContext, NavigationTarget } from "@pstdio/sdk/extensions";
-import { makeCommandArgs } from "@pstdio/sdk/testing";
-import { artifactStorage } from "./artifact-storage.fixture";
+import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { commands } from "./commands";
 import { libraryTarget } from "./contracts";
 
@@ -9,7 +8,7 @@ test("artifact creation opens the existing library creation choices", async () =
   const opened: NavigationTarget[] = [];
   await commands["open-creation"].run(
     ...makeCommandArgs({
-      storage: artifactStorage(),
+      storage: createMemoryStorage(),
       params: {},
       overrides: { navigation: { open: (target) => opened.push(target) } },
     }),
@@ -47,7 +46,7 @@ test.each(["brief", "diagram"])("starts and opens a project creation session for
   };
   const result = await commands["start-creation"].run(
     ...makeCommandArgs({
-      storage: artifactStorage(),
+      storage: createMemoryStorage(),
       params: { example },
       overrides: {
         workspaceId: "workspace-one",
@@ -80,7 +79,7 @@ test("a failed session creation does not open a missing session", async () => {
   await expect(
     commands["start-creation"].run(
       ...makeCommandArgs({
-        storage: artifactStorage(),
+        storage: createMemoryStorage(),
         params: { example: "brief" },
         overrides: {
           sessions: {

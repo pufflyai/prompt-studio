@@ -89,7 +89,9 @@ const list = defineCommand({
     const { deviceId } = await ctx.workspaces.getDevice();
     const result = await readRecordPage(ctx.storage, "agents", {
       ...input,
-      where: { deviceId },
+      where: {
+        all: [{ field: "deviceId", op: "eq", value: deviceId }, { not: { field: "deleting", op: "eq", value: true } }],
+      },
     });
     return { ...result, items: result.items.map((item) => agentSchema.parse(item)) };
   },
@@ -163,7 +165,12 @@ const memoryHistory = defineCommand({
     return readRecordPage(ctx.storage, "memory-revisions", {
       limit: input.limit,
       cursor: input.cursor,
-      where: { agentId: input.agentId },
+      where: {
+        all: [
+          { field: "agentId", op: "eq", value: input.agentId },
+          { field: "visible", op: "eq", value: true },
+        ],
+      },
     });
   },
 });
@@ -222,7 +229,7 @@ const runsList = defineCommand({
     const data = await readRecordPage(ctx.storage, "agent-runs", {
       limit: input.limit,
       cursor: input.cursor,
-      where: { agentId: input.agentId },
+      where: { field: "agentId", op: "eq", value: input.agentId },
     });
     const ids = data.items.map((item) => z.object({ id: z.string() }).parse(item).id);
     return { items: await Promise.all(ids.map((id) => readRun(ctx.storage, id))), nextCursor: data.nextCursor };

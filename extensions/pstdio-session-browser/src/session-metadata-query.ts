@@ -36,19 +36,15 @@ export const createSessionMetadataQuery = (
       ready = observation.then(() => {});
       // Admission can reject after the last reader leaves. Keep the original rejection for reads.
       void ready.catch(() => {});
-      const stop = ctx.storage.records.watch(
-        { kind: "native-inputs", where: { id: nativeSubmissionObservationId(ctx, id) }, limit: 1 },
-        // An empty initial window is the baseline. Markers are only ever upserted.
-        ({ seq, rows }) => {
-          if (seq > 1 || rows.length) changed("storage");
-        },
-        { signal },
-      );
+      const storage = ctx.storage.observe(() => changed("storage"), {
+        recordIds: [nativeSubmissionObservationId(ctx, id)],
+        signal,
+      });
       return () => {
         // The signal owns metadata cleanup, including setup that has not returned its handle yet.
         // Calling a returned close after abort can race the host revoking that callback.
         controller.abort();
-        stop();
+        storage.close();
       };
     },
     async read(signal) {

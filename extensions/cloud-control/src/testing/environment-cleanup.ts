@@ -5,7 +5,6 @@ import {
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
-import { workQueue } from "../cloud-records";
 import { recoveryApi } from "./cloud-runner";
 import { resumeUnfinishedCollection } from "./collection";
 import { type Api, canRetryControllerRequest, waitForControllerPoll } from "./connection";
@@ -14,7 +13,6 @@ import { changed, notifyRunChange } from "./events";
 import { handoffLegacyRun, recoverLegacyClaims } from "./legacy-claims";
 import { budgetedRecovery, RecoveryBudgetExhausted, recoveryOrder } from "./recovery-budget";
 import { resumeRunLogs } from "./run-log";
-import { runSlot } from "./run-store";
 import { recoverSetupClaims } from "./setup-claims";
 import { hasRecoverableCreations, recoverWorkspaceCreations } from "./workspace-creation";
 
@@ -26,35 +24,35 @@ export interface EnvironmentCleanupInput {
 }
 type CleanupIntent = EnvironmentCleanupInput & { jobId?: string; afterTimeout?: boolean };
 const cleanupId = (input: EnvironmentCleanupInput) => `${input.runId}:${input.environmentId}`;
-const cleanupIntents = (store: ExtensionStorageApi) => workQueue<CleanupIntent>(store, "environment-cleanups");
+const cleanupIntents = (store: ExtensionStorageApi) => store.collection<CleanupIntent>("environment-cleanups");
 
 export async function rememberEnvironmentCleanup(
   store: ExtensionStorageApi,
   input: EnvironmentCleanupInput,
   afterTimeout = false,
 ) {
-  await cleanupIntents(store).reserve(cleanupId(input), {
+  await cleanupIntents(store).createIfAbsent(cleanupId(input), {
     ...input,
     ...(afterTimeout ? { afterTimeout: true } : {}),
   });
 }
 
 export async function hasEnvironmentCleanup(store: ExtensionStorageApi, input: EnvironmentCleanupInput) {
-  return Boolean(await cleanupIntents(store).lookup(cleanupId(input)));
+  return Boolean(await cleanupIntents(store).get(cleanupId(input)));
 }
 
 async function cleanupResultState(store: ExtensionStorageApi, input: EnvironmentCleanupInput) {
-  const intent = await cleanupIntents(store).lookup(cleanupId(input));
+  const intent = await cleanupIntents(store).get(cleanupId(input));
   if (!intent?.afterTimeout) return "ready";
-  const run = (await runSlot(store, input.runId)).run;
+  const run = await store.get<{ summary?: { status: string } }>(`run:${input.runId}`);
   if (!run?.summary) return "wait";
   return run.summary.status === "timed_out" ? "ready" : "skip";
 }
 
 async function forgetCleanup(store: ExtensionStorageApi, input: EnvironmentCleanupInput) {
   const intents = cleanupIntents(store);
-  const current = await intents.lookup(cleanupId(input));
-  if (current) await intents.releaseMatching(cleanupId(input), current);
+  const current = await intents.get(cleanupId(input));
+  if (current) await intents.deleteIfValue(cleanupId(input), current);
 }
 
 async function stillOwnsCleanup(store: ExtensionStorageApi, input: EnvironmentCleanupInput) {
@@ -184,19 +182,19 @@ async function resumeCleanup(
 ) {
   const intents = cleanupIntents(ctx.storage);
   while (true) {
-    const current = await intents.open(id);
+    const current = await intents.read(id);
     if (!current) return;
     const { environmentId, runId, stop, orphan, jobId } = current.value;
     const priorId = jobId ?? knownFirst?.id;
-    const claim = await workQueue<{ runId: string }>(ctx.storage, "environment-claims").lookup(environmentId);
+    const claim = await ctx.storage.collection<{ runId: string }>("environment-claims").get(environmentId);
     if (claim?.runId !== runId) {
-      await intents.release(current);
+      await intents.deleteIfValue(id, current.value);
       return;
     }
     const resultState = await cleanupResultState(ctx.storage, current.value);
     if (resultState === "wait") return;
     if (resultState === "skip") {
-      await intents.release(current);
+      await intents.deleteIfValue(id, current.value);
       return;
     }
     const prior = await priorCleanupJob(ctx, priorId, knownFirst);
@@ -206,7 +204,7 @@ async function resumeCleanup(
       input: { params: { environmentId, runId, stop, ...(orphan ? { orphan: true } : {}) } },
       key: `remote-tests:cleanup:${runId}:${environmentId}:${priorId ?? "first"}`,
     });
-    const saved = await intents.revise(current, { ...current.value, jobId: job.id });
+    const saved = await intents.updateIfUnchanged(id, current.revision, { ...current.value, jobId: job.id });
     if (!saved || resumableCleanup(job)) continue;
     return;
   }
@@ -228,7 +226,7 @@ export async function resumeEnvironmentCleanups(
   for (const intent of await recoveryOrder(
     ctx.storage,
     "cleanup",
-    await cleanupIntents(ctx.storage).entries(),
+    await cleanupIntents(ctx.storage).list(),
     cleanupId,
   )) {
     try {

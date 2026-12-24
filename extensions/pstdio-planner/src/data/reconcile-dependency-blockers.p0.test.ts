@@ -42,9 +42,8 @@ test("keeps a new independent blocker edited after reconciliation listed the tic
     ...child,
     blockedReason: `Complete ${parent.shorthand} before implementing this dependent contract.`,
   });
-  const models = storage.records.readModels;
-  const query = models.project.bind(models);
-  models.project = async (input) => {
+  const query = storage.records.query.bind(storage.records);
+  storage.records.query = async (input) => {
     const selected = await query(input);
     await collection.put(child.id, { ...child, title: "Edited", blockedReason: "Needs contract-owner approval" });
     return selected;

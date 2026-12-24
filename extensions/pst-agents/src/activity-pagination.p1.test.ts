@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
 import { CommandOutcomeError } from "@pstdio/sdk/extensions";
 import { activityList, activitySubmit } from "./agent-ui";
+import { runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
 import { readPages } from "./ui/model";
 
 test("loading older Activity restarts the requested window when a new message invalidates the cursor", async () => {
   const { ctx, agent } = await routineFixture();
   const agentId = agent.id;
+  await ctx.storage.records.defineIndexes([runIndex]);
   let threadId: string | undefined;
   async function send(index: number) {
     const run = await activitySubmit.run(ctx, { agentId, threadId, key: String(index), prompt: String(index) });

@@ -1,16 +1,15 @@
 import { expect, test } from "bun:test";
 import { DEFAULT_OUT } from "@pstdio/canvas";
 import type { ArtifactMount } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
-import { canvasStorage } from "./canvas-storage.fixture";
 import { commands } from "./commands";
 import { canvasResources } from "./resources";
 import { testManifest } from "./test-build";
 
 const foundations = "src/foundations.canvas.tsx";
 const context = (projectFiles: Partial<ArtifactMount> | undefined) => {
-  const ctx = makeCommandContext({ storage: canvasStorage(), params: {} });
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
   const base = ctx.artifacts.mount("build");
   return Object.assign(ctx, {
     projectFiles,

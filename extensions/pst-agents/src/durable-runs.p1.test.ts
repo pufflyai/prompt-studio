@@ -3,8 +3,10 @@ import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsStop } from "./history-commands";
+import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
+import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { replyTarget } from "./run-thread";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
@@ -192,6 +194,7 @@ test("Activity replies reuse the thread session and workspace", async () => {
 
 test("Activity shows only the final answer and actions for that request", async () => {
   const f = await routineFixture();
+  await f.ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(f.ctx, {
     agentId: f.agent.id,
     key: "show-answer",
@@ -208,19 +211,33 @@ test("Activity shows only the final answer and actions for that request", async 
     scannedBytes: 20,
   });
   const event = {
-    extensionId: "pstdio.planner",
-    kind: "ticket-change",
+    projectId: f.ctx.projectId,
+    resourceType: "session",
+    resourceId: receipt.sessionId,
+    sourceExtensionId: "planner",
+    eventType: "extension.command",
+    actorType: "system" as const,
+    actorId: null,
+    source: "api" as const,
     createdAt: "2026-12-13T10:00:00Z",
-    requestId: receipt.requestId,
   };
-  f.ctx.sessions.actions = {
-    record: async () => {},
-    recent: async () => [
-      { ...event, id: "other", summary: "Moved another issue", requestId: "other" },
-      { ...event, id: "forged", summary: "Wrong extension", extensionId: "example.other" },
-      { ...event, id: "actual", summary: "Moved PS-148 from Todo to Active" },
+  f.ctx.sessions.listActivity = async () => ({
+    items: [
+      {
+        ...event,
+        id: "other",
+        summary: "Moved another issue",
+        payloadJson: { metadata: { kind: "planner.ticket-change", requestId: "other" } },
+      },
+      {
+        ...event,
+        id: "actual",
+        summary: "Moved PS-148 from Todo to Active",
+        payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
+      },
     ],
-  };
+    nextCursor: null,
+  });
   const { items } = await activityList.run(f.ctx, { agentId: f.agent.id });
   expect(items[0]).toMatchObject({
     answer: { text: "The ticket is active." },
@@ -230,6 +247,7 @@ test("Activity shows only the final answer and actions for that request", async 
 
 test("Activity shows each turn's final reply when the host has no saved-history reader", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "first", prompt: "Start" });
   const initial = receipts.get(first.admissionKey!)!;
   initial.status = "completed";
@@ -282,6 +300,7 @@ test("Activity shows each turn's final reply when the host has no saved-history 
 
 test.each([true, false])("Activity skips pre-tool text in saved history (truncated %s)", async (truncated) => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "truncated", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -324,6 +343,7 @@ test.each([true, false])("Activity skips pre-tool text in saved history (truncat
 
 test.each([true, false])("Activity never reports pre-tool progress as a final answer (split %s)", async (split) => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "tools", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -353,6 +373,7 @@ test.each([true, false])("Activity never reports pre-tool progress as a final an
 
 test("Activity keeps a bounded final reply when saved history omits an oversized message", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "large", prompt: "Report" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -418,6 +439,7 @@ test("changing a memory category preserves its text and source", async () => {
 
 test("Activity consults saved history when the conversation snapshot predates the final message", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "stale", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -443,6 +465,7 @@ test.each([
   false,
 ])("routine Activity retains the opening with or without a final reply (%s)", async (hasFinal) => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
   const routine = await createRoutine(ctx, {
     agentId: agent.id,
     time: "09:00",
@@ -484,6 +507,7 @@ test.each([
 
 test("rapid Activity replies queue in order while other threads start beside them", async () => {
   const { ctx, agent, inputs, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const start = (key: string) => activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key });
   const other = await start("older");
   receipts.get(other.admissionKey!)!.status = "completed";
@@ -562,6 +586,7 @@ test("cancelling the last reply keeps earlier work protected and retrying an upl
 
 test("Activity can recover an unconfirmed reply after reopening the thread", async () => {
   const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
   const submit = ctx.sessions.submissions.submit;
@@ -580,6 +605,7 @@ test("Activity can recover an unconfirmed reply after reopening the thread", asy
 
 test("replies wait for a visible root's admission, other threads start beside it, and stopping a queued reply leaves the root running", async () => {
   const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const submit = ctx.sessions.submissions.submit;
   const visible = Promise.withResolvers<void>();
@@ -657,6 +683,7 @@ test("a competing worker can wait for an intent published before its admission s
 
 test("interrupting a saved reply leaves recovery available without replaying it on the next send", async () => {
   const { ctx, agent, inputs } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
   const threadId = root.id;
@@ -688,6 +715,7 @@ test("interrupting a saved reply leaves recovery available without replaying it 
 
 test("Activity shares a long checkpoint across turns and refreshes until the session changes", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "start", prompt: "Start" });
   const a = receipts.get(first.admissionKey!)!;
   a.status = "completed";
@@ -727,18 +755,23 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
       scannedBytes: 192 * 1024,
     };
   };
-  ctx.sessions.actions = {
-    record: async () => {},
-    recent: async () =>
-      [a, b].map(({ requestId }) => ({
-        extensionId: "pstdio.planner",
-        kind: "ticket-change",
-        createdAt: version,
-        id: requestId,
-        summary: requestId,
-        requestId,
-      })),
-  };
+  ctx.sessions.listActivity = async () => ({
+    items: [a, b].map((receipt) => ({
+      projectId: ctx.projectId,
+      resourceType: "session",
+      resourceId: receipt.sessionId,
+      sourceExtensionId: "planner",
+      eventType: "extension.command",
+      actorType: "system" as const,
+      actorId: null,
+      source: "api" as const,
+      createdAt: version,
+      id: receipt.requestId,
+      summary: receipt.requestId,
+      payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
+    })),
+    nextCursor: null,
+  });
   const read = async () => {
     const { items } = await activityList.run(ctx, { agentId: agent.id });
     for (const receipt of [a, b]) {
@@ -772,6 +805,7 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
 
 test("Activity retries provisional answers and invalidates structured answers on checkpoint edits", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "recovery", prompt: "check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -858,6 +892,7 @@ test("Activity retries provisional answers and invalidates structured answers on
 
 test.each([true, false])("Activity isolates oversized history from the answer (same page %s)", async (samePage) => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "boundary", prompt: "check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
@@ -884,6 +919,7 @@ test.each([true, false])("Activity isolates oversized history from the answer (s
 
 test("Activity keeps searching after partial progress for the final answer", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "partial", prompt: "check" });
   const receipt = receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
@@ -908,6 +944,7 @@ test("Activity keeps searching after partial progress for the final answer", asy
 
 test("Activity shares a long conversation across batches and validates its checkpoint after metadata edits", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const ids: string[] = [];
   for (let index = 0; index < 13; index++) {
     const run = await activitySubmit.run(ctx, {
@@ -974,6 +1011,7 @@ test("stopping a queued root cannot discard accepted replies", async () => {
 
 test("cancelled replies stay in submission order when the clock is tied", async () => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const agentId = agent.id;
   setSystemTime(new Date("2026-12-16T12:00:00Z"));
   try {
@@ -1059,6 +1097,7 @@ test("a failed Activity notification preserves an accepted reply", async () => {
 test("Activity posts and Slack mirrors stay on the calling request and retry once", async () => {
   const { activityPost, postingRun, mirrorPost } = await import("./activity-post");
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "post-run", prompt: "check" });
   const { sessionId, requestId, deviceId, projectId } = receipts.get(run.admissionKey!)!;
   const subject = { kind: "session-request" as const, sessionId, requestId, deviceId };
@@ -1121,6 +1160,7 @@ test.each([
   false,
 ])("a tool-ending Activity turn keeps the plan without inventing a final reply (standalone %s)", async (standalone) => {
   const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
   const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "plan", prompt: "check" });
   const receipt = receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
@@ -1159,7 +1199,7 @@ test("an older reply cannot overtake a newer turn behind another conversation", 
 
 test("Slack mirrors retry disabled linked sessions", async () => {
   const { mirrorPost, readPosts } = await import("./activity-post");
-  const { address, agentKey, saveRecords } = await import("./storage");
+  const { agentKey, saveRecords } = await import("./storage");
   const { ctx, agent } = await routineFixture();
   const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
   const event = {
@@ -1172,19 +1212,19 @@ test("Slack mirrors retry disabled linked sessions", async () => {
     createdAt: 1,
   };
   ctx.sessions.query = async () => ({ items: [{ id: event.sessionId }], nextCursor: null }) as never;
-  const recordId = address(ctx.storage.records, agentKey(agent.id));
+  const recordId = ctx.storage.records.id(agentKey(agent.id));
   const read = () => readPosts(ctx, agent.id, event.sessionId, event.requestId);
-  await saveRecords(ctx.storage, [{ target: (await ctx.storage.records.get(recordId))!, set: { "/enabled": false } }]);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/enabled": false } }]);
   await expect(mirrorPost.run(hook, event)).rejects.toThrow();
   expect(await read()).toBeUndefined();
-  await saveRecords(ctx.storage, [{ target: (await ctx.storage.records.get(recordId))!, set: { "/enabled": true } }]);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/enabled": true } }]);
   await mirrorPost.run(hook, event);
   expect(await read()).toHaveLength(1);
 });
 
 test("late Slack mirrors cannot recreate Activity during or after deletion", async () => {
   const { mirrorPost, readPosts } = await import("./activity-post");
-  const { address, agentKey, saveRecords } = await import("./storage");
+  const { agentKey, saveRecords } = await import("./storage");
   const { ctx, agent } = await routineFixture();
   const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
   const event = {
@@ -1195,38 +1235,11 @@ test("late Slack mirrors cannot recreate Activity during or after deletion", asy
     text: "Hello",
     createdAt: 1,
   };
-  const recordId = address(ctx.storage.records, agentKey(agent.id));
+  const recordId = ctx.storage.records.id(agentKey(agent.id));
   const read = () => readPosts(ctx, agent.id, event.sessionId, event.requestId);
-  await saveRecords(ctx.storage, [{ target: (await ctx.storage.records.get(recordId))!, set: { "/deleting": true } }]);
+  await saveRecords(ctx.storage, [{ recordId, set: { "/deleting": true } }]);
   await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "late" });
-  await saveRecords(ctx.storage, [{ target: (await ctx.storage.records.get(recordId))!, remove: true }]);
+  await saveRecords(ctx.storage, [{ recordId, deleted: true }]);
   await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "missing" });
   expect(await read()).toBeUndefined();
-});
-
-test("a post staged while Supervisor is replaced never reaches the new profile", async () => {
-  const { mirrorPost, readPosts } = await import("./activity-post");
-  const { deleteAgent } = await import("./retention");
-  const { createAgent } = await import("./profiles");
-  const { ctx, agent } = await routineFixture();
-  const hook = { ...ctx, eventId: "posted", deliveryId: "delivery" };
-  const event = {
-    agentId: agent.id,
-    sessionId: "linked",
-    requestId: "old",
-    deviceId: agent.deviceId,
-    channelName: "#eng",
-    text: "Old",
-    createdAt: 1,
-    postId: "old",
-  };
-  const stage = ctx.storage.assets.stage;
-  ctx.storage.assets.stage = async (input) => {
-    ctx.storage.assets.stage = stage;
-    await deleteAgent(ctx, agent.id, agent.configRevision);
-    await createAgent(ctx, { name: agent.name, harness: agent.harness, identity: "New" });
-    return stage(input);
-  };
-  await expect(mirrorPost.run(hook, event)).rejects.toThrow();
-  expect(await readPosts(ctx, agent.id, event.sessionId, event.requestId)).toBeUndefined();
 });

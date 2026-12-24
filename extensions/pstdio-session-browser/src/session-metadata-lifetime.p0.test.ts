@@ -20,7 +20,7 @@ test.each([
     "    signal.addEventListener('abort', () => aborted++, {once:true});",
     "    return admission.promise;",
     "  } },",
-    "  storage: { records: { watch: () => () => storageCloses++ } },",
+    "  storage: { records: {id: value => value}, observe: () => ({close: () => storageCloses++}) },",
     "};",
     "const metadata = createSessionMetadataQuery(ctx, 'session', () => ({queue:0, run:0}));",
     "const release = metadata.observe(() => {});",

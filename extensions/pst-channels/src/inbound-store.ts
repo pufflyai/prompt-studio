@@ -1,7 +1,5 @@
-import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import type { ExtensionStorageApi, StoragePredicate, StorageRecord } from "@pstdio/sdk/extensions";
 import { outboundRoot } from "./alert-thread";
-import { activeStatuses, channelPage } from "./channel-model";
-import { type ChannelSlot, channelSlot, commitChannels } from "./channel-records";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
 import { queueChanged, save, schemaValue, stageDeliveryPayload } from "./store";
 import type { ThreadConversation } from "./thread-conversation";
@@ -83,7 +81,29 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   /** Slack asked to slow down while this file was read. */
   fileRetry?: { slackFileId: string; attempts: number; retryAt: number };
 };
+const tasksInProgress = ["queued", "submitting", "submitted", "replying"] satisfies InboundStatus[];
+const unfinished: StoragePredicate = {
+  any: [
+    { field: "status", op: "in", value: tasksInProgress },
+    {
+      all: [
+        { field: "status", op: "eq", value: "uncertain" },
+        {
+          exists: {
+            index: "slack-bindings",
+            on: [
+              { sourceField: "channelId", relatedField: "channelId" },
+              { sourceField: "generation", relatedField: "generation" },
+            ],
+            where: { field: "enabled", op: "eq", value: true },
+          },
+        },
+      ],
+    },
+  ],
+};
 export const maxPending = 100;
+export { inboxIndexes } from "./inbox-indexes";
 
 const sha = (parts: string[]) => Bun.CryptoHasher.hash("sha256", JSON.stringify(parts), "hex");
 const deferredRootAge = 10 * 60 * 1000;
@@ -96,71 +116,76 @@ const conversationId = (message: SlackMessage, generation: number) =>
 
 export const readBinding = async (storage: ExtensionStorageApi, channelId: string) => {
   const key = channelId.startsWith("@") ? sha([channelId]) : channelId;
-  const record = await channelSlot(storage, `binding/${key}`);
+  const record = await storage.records.read(storage.records.id(`binding/${key}`));
   return { record, value: schemaValue<Binding>(record) };
 };
 
-export const writeBinding = async (storage: ExtensionStorageApi, next: Binding, observed?: ChannelSlot) =>
+export const writeBinding = async (storage: ExtensionStorageApi, next: Binding, observed?: StorageRecord) =>
   save(storage, observed ?? (await readBinding(storage, next.channelId)).record, next);
 
 export const readInbound = async (storage: ExtensionStorageApi, id: string) => {
-  const record = await channelSlot(storage, `ingress/${id}`);
+  const record = await storage.records.read(storage.records.id(`ingress/${id}`));
   return { record, value: schemaValue<Inbound>(record) };
 };
 
-export const writeInbound = (storage: ExtensionStorageApi, observed: ChannelSlot, next: Inbound) =>
+export const writeInbound = (storage: ExtensionStorageApi, observed: StorageRecord, next: Inbound) =>
   save(storage, observed, next);
 
-export function pendingInbound(
+const readyForWorker: StoragePredicate = {
+  any: [
+    { field: "status", op: "in", value: tasksInProgress },
+    {
+      all: [
+        { field: "status", op: "eq", value: "uncertain" },
+        {
+          exists: {
+            index: "deliveries",
+            on: [{ sourceField: "waitingForDeliveryId", relatedField: "id" }],
+            where: { field: "status", op: "in", value: ["delivered", "abandoned"] },
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const pendingInbound = (
   storage: ExtensionStorageApi,
   limit: number,
-  conversationId?: string,
+  conversation?: string,
   cursor?: string,
   teamId?: string,
-) {
-  if (conversationId && teamId)
-    return channelPage(storage, "teamConversationReady", { conversationId, teamId }, limit, cursor);
-  if (conversationId) return channelPage(storage, "conversationReady", { conversationId }, limit, cursor);
-  if (teamId) return channelPage(storage, "teamReady", { teamId }, limit, cursor);
-  return channelPage(storage, "ready", {}, limit, cursor);
-}
+) =>
+  storage.records.query({
+    index: "slack-inbox",
+    where: {
+      all: [
+        readyForWorker,
+        ...(teamId ? [{ field: "teamId", op: "eq" as const, value: teamId }] : []),
+        ...(conversation ? [{ field: "conversationId", op: "eq" as const, value: conversation }] : []),
+      ],
+    },
+    fields: ["id", "conversationId"],
+    limit,
+    cursor,
+  });
 
-// An uncertain request only occupies a slot while its original binding is active.
-async function atCapacity(storage: ExtensionStorageApi, teamId: string) {
-  const bindings = new Map<string, Binding | undefined>();
-  const bindingFor = async (channel: string) => {
-    if (!bindings.has(channel)) bindings.set(channel, (await readBinding(storage, channel)).value);
-    return bindings.get(channel);
-  };
-  let count = 0;
-  let cursor: string | undefined;
-  do {
-    const page = await channelPage(storage, "capacity", { teamId }, maxPending, cursor);
-    // Below the limit, even counting every uncertain delivery leaves room.
-    if (!page.after && count + page.rows.length < maxPending) return false;
-    for (const { fields } of page.rows) {
-      if (fields.status === "uncertain") {
-        const value = await bindingFor(String(fields.channelId));
-        if (!value?.enabled || value.generation !== fields.generation) continue;
-      }
-      if (++count >= maxPending) return true;
-    }
-    cursor = page.after;
-  } while (cursor);
-  return false;
-}
-
-export const inboundUnfinished = (status: InboundStatus) =>
-  (activeStatuses as readonly InboundStatus[]).includes(status);
+export const inboundUnfinished = (status: InboundStatus) => (tasksInProgress as InboundStatus[]).includes(status);
 
 export const replyIsWaiting = async (storage: ExtensionStorageApi, event: Inbound) => {
-  const earlier = await channelPage(
-    storage,
-    "earlier",
-    { conversationId: event.conversationId, createdAt: event.createdAt },
-    1,
-  );
-  return earlier.rows.length > 0;
+  const earlier = await storage.records.query({
+    index: "slack-inbox",
+    where: {
+      all: [
+        { field: "conversationId", op: "eq", value: event.conversationId },
+        { field: "status", op: "eq", value: "uncertain" },
+        { field: "createdAt", op: "lt", value: event.createdAt },
+      ],
+    },
+    fields: ["id"],
+    limit: 1,
+  });
+  return earlier.records.length > 0;
 };
 
 export const allowsInbound = (
@@ -174,7 +199,7 @@ export const allowsInbound = (
   (binding.allowEveryone === true || binding.senderIds.includes(message.senderId));
 
 const deferredRoots = async (storage: ExtensionStorageApi) => {
-  const record = await channelSlot(storage, "slack-deferred-roots");
+  const record = await storage.records.read(storage.records.id("slack-deferred-roots"));
   const value = schemaValue<{ schema: 1; roots: { id: string; expiresAt: number }[] }>(record);
   return { record, roots: (value?.roots ?? []).filter(({ expiresAt }) => expiresAt > Date.now()) };
 };
@@ -197,7 +222,7 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
     const thread = await readThread(storage, conversationId(message, generation));
     if (thread.value) return "accept";
     const pending = await pendingInbound(storage, 1, conversationId(message, generation));
-    return pending.rows.length ? "accept" : "ignored";
+    return pending.records.length ? "accept" : "ignored";
   }
   if (message.messageTs === message.threadTs) {
     return message.channelId.startsWith("D") || message.kind === "app_mention" ? "accept" : "ignored";
@@ -207,7 +232,7 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   if (root.value && !root.value.tooLong) return "accept";
   // A mention can arrive halfway through a conversation. Record only its
   // timestamp so subsequent replies can queue even before a session exists.
-  const anchor = await channelSlot(storage, `slack-mention/${rootId}`);
+  const anchor = await storage.records.read(storage.records.id(`slack-mention/${rootId}`));
   const first = schemaValue<{ schema: 1; messageTs: string }>(anchor);
   if (first && atOrAfter(message.messageTs, first.messageTs)) return "accept";
   if (message.kind === "app_mention") return { anchor, rootId };
@@ -248,12 +273,12 @@ const inboundAsset = (storage: ExtensionStorageApi, message: SlackMessage) =>
 const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage, generation?: number) => {
   if (generation === undefined) return { edits: [] };
   const key = sha([message.teamId, message.appId, message.eventId]);
-  const receipt = await channelSlot(storage, `received/${key}`);
+  const receipt = await storage.records.read(storage.records.id(`received/${key}`));
   const digest = sha([JSON.stringify(message)]);
   const prior = schemaValue<{ schema: 1; digest: string }>(receipt);
   if (prior) return { decision: prior.digest === digest ? ("persisted" as const) : ("ignored" as const) };
   return {
-    edits: [{ slot: receipt, replace: { schema: 1, digest } }],
+    edits: [{ recordId: receipt.recordId, expectedRevision: receipt.revision, replace: { schema: 1, digest } }],
   };
 };
 
@@ -281,9 +306,15 @@ export const acceptInbound = async (
   if (disposition === "retry" || disposition === "ignored") return disposition;
   const newMention = disposition === "accept" || message.tooLong ? undefined : disposition;
   const rootId = message.messageTs === message.threadTs ? id : newMention?.rootId;
-  const clock = await channelSlot(storage, "slack-inbox-clock");
+  const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
-  if (await atCapacity(storage, message.teamId)) {
+  const pending = await storage.records.query({
+    index: "slack-inbox",
+    where: { all: [unfinished, { field: "teamId", op: "eq", value: message.teamId }] },
+    fields: ["id"],
+    limit: maxPending,
+  });
+  if (pending.records.length >= maxPending) {
     if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
@@ -303,27 +334,28 @@ export const acceptInbound = async (
   };
   // Commit the inbox event and its order together so concurrent arrivals cannot
   // claim the same position or bypass the pending limit.
-  const accepted = await commitChannels(
-    storage,
-    [
+  const outcome = await storage.records.commit({
+    operationId: storage.ids.create(),
+    edits: [
       {
-        slot: clock,
+        recordId: clock.recordId,
+        expectedRevision: clock.revision,
         replace: { schema: 1, lastAcceptedAt: next.createdAt },
       },
       ...(!newMention
         ? []
         : [
             {
-              slot: newMention.anchor,
+              recordId: newMention.anchor.recordId,
+              expectedRevision: newMention.anchor.revision,
               replace: { schema: 1, messageTs: message.messageTs },
             },
           ]),
       ...replay.edits,
-      { slot: existing.record, replace: next, asset },
+      { recordId: existing.record.recordId, expectedRevision: existing.record.revision, replace: next, asset },
     ],
-    [record],
-  );
-  if (accepted) {
+  });
+  if (outcome.state !== "refused" && outcome.state !== "needs-attention") {
     queueChanged();
     return "persisted";
   }
@@ -333,11 +365,11 @@ export const acceptInbound = async (
 };
 
 export const readThread = async (storage: ExtensionStorageApi, id: string) => {
-  const record = await channelSlot(storage, `slack-thread/${id}`);
+  const record = await storage.records.read(storage.records.id(`slack-thread/${id}`));
   return { record, value: schemaValue<ThreadConversation>(record) };
 };
 
-export const writeThread = (storage: ExtensionStorageApi, observed: ChannelSlot, conversation: ThreadConversation) =>
+export const writeThread = (storage: ExtensionStorageApi, observed: StorageRecord, conversation: ThreadConversation) =>
   save(storage, observed, conversation);
 
 export const threadRoot = async (
@@ -345,6 +377,6 @@ export const threadRoot = async (
   event: Pick<SlackMessage, "appId" | "teamId" | "channelId" | "threadTs">,
 ) => {
   const id = sha([event.appId, event.teamId, event.channelId, event.threadTs]);
-  const record = await channelSlot(storage, `slack-thread-root/${id}`);
+  const record = await storage.records.read(storage.records.id(`slack-thread-root/${id}`));
   return { record, value: schemaValue<{ schema: 1; generation: number; sessionId: string }>(record) };
 };

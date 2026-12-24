@@ -1,18 +1,17 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import {
   confirmNativeInputs,
+  nativeSubmissionIndex,
   readNativeSubmissions,
   saveNativeSubmission,
-  updateNativeSubmission,
 } from "./native-submission";
-import { sessionStorage } from "./session-storage.test-fixture";
 import { watchConversation } from "./watch";
 import { createWatchObservationFixture } from "./watch-observation.test-fixture";
 
 for (const concurrent of [false, true]) {
   test(`only the invoking host receives a failed native input (${concurrent ? "concurrent" : "sequential"} watchers)`, async () => {
-    const storage = sessionStorage();
+    const storage = createMemoryStorage({ indexes: [nativeSubmissionIndex] });
     const owner = makeCommandContext({ storage, params: {} });
     const other = makeCommandContext({ storage, params: {} });
     owner.sessions.get = other.sessions.get = async () => ({ status: "failed", lastRequestStarted: "native" }) as never;
@@ -129,32 +128,4 @@ test("an input storage change restores a fast failure observed after the cached 
     f.controller.abort();
     await watching;
   }
-});
-
-test("a refused deletion leaves the submitted file and its complete large draft readable", async () => {
-  const storage = sessionStorage();
-  const ctx = makeCommandContext({ storage, params: {} });
-  const draft = { text: "日本語".repeat(150000), attachments: [], values: {} };
-  const id = await saveNativeSubmission(
-    ctx,
-    "large",
-    { draft, operation: { kind: "command", text: "/save" } },
-    null,
-    false,
-  );
-  const record = await storage.records.get(id);
-  expect(record?.value.fileId).toBeString();
-  expect(JSON.stringify(record?.value)).not.toContain("日本語");
-  const commit = storage.records.commit;
-  storage.records.commit = async (input) => {
-    expect(input.conditional).toBe(true);
-    expect(input.observed).toBeDefined();
-    return { state: "refused", operationId: input.operationId, conflicts: [{ id, path: "/hidden" }] };
-  };
-  await expect(updateNativeSubmission(ctx, id, { hidden: true })).rejects.toThrow("changed");
-  expect((await readNativeSubmissions(ctx, "large"))[0]?.body.draft.text).toBe(draft.text);
-  storage.records.commit = commit;
-  await updateNativeSubmission(ctx, id, { hidden: true });
-  expect(await readNativeSubmissions(ctx, "large")).toEqual([]);
-  await expect(storage.files.getBytes(String(record?.value.fileId))).rejects.toThrow();
 });

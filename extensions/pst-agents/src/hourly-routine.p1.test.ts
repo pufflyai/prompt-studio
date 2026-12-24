@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import { routineFixture } from "./routine.test-fixture";
 import { tick } from "./routine-commands";
 import { nextOccurrence } from "./routine-config";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { cancelUpcoming, configureRoutine, createRoutine, pauseRoutine } from "./routines";
-import { markdownFile, newItem, saveRecords } from "./storage";
+import { saveRecords } from "./storage";
 import { projectStatusCheck, supervisorInstructions } from "./supervisor-defaults";
 
 test("legacy hourly checks advance one hour on the boundary and across a date change", () => {
@@ -14,9 +15,10 @@ test("legacy hourly checks advance one hour on the boundary and across a date ch
 
 test("new Supervisor gets a four-hour project check and skips survive edits and pause", async () => {
   const { ctx, agent } = await routineFixture();
-  const { rows: records } = await ctx.storage.records.query({ kind: "routines", limit: 100 });
+  await ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
+  const { records } = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
   expect(records).toHaveLength(1);
-  const { routine, record } = await loadRoutine(ctx, String(records[0]!.value.id));
+  const { routine, record } = await loadRoutine(ctx, String(records[0]!.fields.id));
   expect(routine).toMatchObject({
     name: projectStatusCheck.name,
     cadence: "every-four-hours",
@@ -24,7 +26,7 @@ test("new Supervisor gets a four-hour project check and skips survive edits and 
     overlap: "skip",
     agentId: agent.id,
   });
-  expect(await readRoutinePrompt(ctx.storage, markdownFile(record))).toBe(projectStatusCheck.prompt);
+  expect(await readRoutinePrompt(ctx.storage, record.asset)).toBe(projectStatusCheck.prompt);
   const { nextDueAt } = await cancelUpcoming(ctx, agent.id, routine.id, routine.nextDueAt);
   expect(Date.parse(nextDueAt) - Date.parse(routine.nextDueAt)).toBe(14400000);
   await expect(
@@ -50,11 +52,12 @@ test("new Supervisor gets a four-hour project check and skips survive edits and 
 test("one tick schedules all due pages and leaves the future scheduled check alone", async () => {
   const { ctx } = await routineFixture();
   const { storage } = ctx;
+  await storage.records.defineIndexes([routineIndex, occurrenceIndex]);
   const ids = Array.from({ length: 61 }, (_, i) => `due-${i}`);
   for (const id of ids) {
     await saveRecords(storage, [
       {
-        target: newItem(storage.records, `routine:${id}`),
+        recordId: storage.records.id(`routine:${id}`),
         replace: { id, deviceId: "device", enabled: true, active: false, nextDueAt: "2020-01-01T00:00:00.000Z" },
       },
     ]);

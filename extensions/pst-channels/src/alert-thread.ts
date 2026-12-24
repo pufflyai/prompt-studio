@@ -1,5 +1,4 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { channelPage } from "./channel-model";
 import type { Binding } from "./inbound-store";
 import type { SlackMessage } from "./slack-ingress";
 import { connectionDeliveryGeneration, readConnection, readDelivery } from "./store";
@@ -18,12 +17,18 @@ export function alertSource(binding: Binding) {
 async function alertOccurrence(storage: ExtensionStorageApi, binding: Binding, message: SlackMessage) {
   const source = alertSource(binding);
   if (!source) return;
-  const { rows: records } = await channelPage(
-    storage,
-    "occurrence",
-    { receipt: message.threadTs, alertSource: source },
-    2,
-  );
+  const { records } = await storage.records.query({
+    index: "deliveries",
+    where: {
+      all: [
+        { field: "receipt", op: "eq", value: message.threadTs },
+        { field: "alertSource", op: "eq", value: source },
+        { field: "status", op: "eq", value: "delivered" },
+      ],
+    },
+    fields: ["id"],
+    limit: 2,
+  });
   const id = records[0]?.fields.id;
   if (records.length !== 1 || typeof id !== "string") return;
   if (/^alert-[a-f0-9]{64}$/.test(id)) return { alertOccurrenceId: id.slice(6) };
@@ -37,24 +42,37 @@ async function alertOccurrence(storage: ExtensionStorageApi, binding: Binding, m
 async function legacySourceMatches(storage: ExtensionStorageApi, binding: Binding, createdAt: number) {
   if (binding.agentTarget?.agentId !== "project-agent" || binding.agentTarget.revision.startsWith("source:"))
     return false;
-  const { rows: records } = await channelPage(
-    storage,
-    "source",
-    { channelId: binding.channelId, generation: binding.generation, createdAt },
-    1,
-  );
+  const { records } = await storage.records.query({
+    index: "slack-inbox",
+    where: {
+      all: [
+        { field: "channelId", op: "eq", value: binding.channelId },
+        { field: "generation", op: "eq", value: binding.generation },
+        { field: "createdAt", op: "lt", value: createdAt },
+      ],
+    },
+    fields: ["id"],
+    limit: 1,
+  });
   return records.length === 1;
 }
 
 // Ordinary sends have no routine occurrence. Only a confirmed root on this connection can start a request.
 async function sentRoot(storage: ExtensionStorageApi, binding: Binding, revision: string, message: SlackMessage) {
   if (!binding.agentTarget) return;
-  const { rows: records } = await channelPage(
-    storage,
-    "root",
-    { receipt: message.threadTs, targetTeam: binding.teamId, targetChannel: binding.channelId },
-    2,
-  );
+  const { records } = await storage.records.query({
+    index: "deliveries",
+    where: {
+      all: [
+        { field: "receipt", op: "eq", value: message.threadTs },
+        { field: "targetTeam", op: "eq", value: binding.teamId },
+        { field: "targetChannel", op: "eq", value: binding.channelId },
+        { field: "status", op: "eq", value: "delivered" },
+      ],
+    },
+    fields: ["id"],
+    limit: 2,
+  });
   const id = records[0]?.fields.id;
   if (records.length !== 1 || typeof id !== "string" || !/^(send|post)-[a-f0-9]{64}$/.test(id)) return;
   const { value: delivery } = await readDelivery(storage, id);

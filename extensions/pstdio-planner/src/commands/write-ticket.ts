@@ -1,5 +1,5 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { allocateTicket } from "../data/collections";
+import { putTicket } from "../data/collections";
 import {
   requireTicketDraftFiles,
   ticketMarkdownPath,
@@ -11,6 +11,7 @@ import { ensureTicketStorage } from "../data/read-migrated-tickets";
 import { resolveStatusId, resolveTagOptionIds, resolveTicketId } from "../data/resolve";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketTagsForIds } from "../data/tag-cardinality";
+import { allocateTicketIdentity } from "../data/ticket-identity";
 import { withTicketOrder } from "../data/ticket-order";
 
 // `pst pstdio.planner write-ticket`: create a draft ticket in extension storage and lay down its
@@ -37,6 +38,7 @@ export const writeTicketCommand = defineCommand({
 
     const defaultStatus = statuses.find((status) => status.isDefault) ?? statuses[0];
     const now = new Date().toISOString();
+    const { id } = await allocateTicketIdentity(ctx);
 
     const statusId =
       commandParams.status !== undefined
@@ -49,7 +51,8 @@ export const writeTicketCommand = defineCommand({
     const ticket = await withTicketOrder(ctx, async () => {
       await ensureTicketStorage(ctx);
       const position = await appendTicketPositionFromStorage(ctx.storage);
-      return allocateTicket(ctx, {
+      return putTicket(ctx, {
+        id,
         title: commandParams.title,
         content: `# ${commandParams.title}\n`,
         statusId,

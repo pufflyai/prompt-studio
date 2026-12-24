@@ -1,14 +1,16 @@
-import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import type { ExtensionStorageApi, ExtensionStorageMigration } from "@pstdio/sdk/extensions";
 import type { ScribbleDocument } from "./apps/scribble-data";
-import { labKey, legacyChanges, seedRecords } from "./lab-records";
-import { scribbleKey, scribblePageFields } from "./scribble-page-record";
-import { applyStateChanges } from "./state-changes";
+import { scribblePageEdit, scribblePageFields } from "./scribble-page-record";
+import { applyStateChanges, type StateChange } from "./state-changes";
 import { documentMarkdown, exampleDefaults } from "./state-defaults";
 
-export const migrateScribblePageRecords = async (storage: ExtensionStorageApi) => {
-  const changes = await legacyChanges(storage, "scribble");
-  const old = await storage.records.get(labKey(storage, "scribble.pages"));
-  if (!changes.length && !old) return;
+export const migrateScribblePageRecords = async (
+  storage: ExtensionStorageApi,
+  migration: ExtensionStorageMigration,
+) => {
+  const changes = await storage.collection<StateChange>("examples:scribble").list();
+  const old = await storage.records.read(storage.records.id("scribble.pages"));
+  if (!changes.length && !old.exists) return;
   const state = applyStateChanges(
     exampleDefaults.scribble,
     changes.sort((a, b) => a.path.length - b.path.length),
@@ -22,28 +24,25 @@ export const migrateScribblePageRecords = async (storage: ExtensionStorageApi) =
       },
     ]),
   );
-  if (old)
+  if (old.shared?.kind === "map")
     Object.assign(
       entries,
-      (old.value.$legacyMap ?? old.value) as unknown as Record<
-        string,
-        { document: ScribbleDocument; position: string }
-      >,
+      old.shared.value as unknown as Record<string, { document: ScribbleDocument; position: string }>,
     );
-  await seedRecords(
-    storage,
-    Object.values(entries).map(({ document, position }) => ({
-      kind: "scribble.page",
-      id: scribbleKey(storage, document.id),
-      replace: {
-        kind: "scribble.page",
-        ...scribblePageFields(
+  // Retain the input so retrying the same migration operation cannot overwrite later page edits.
+  await storage.records.commit({
+    operationId: migration.id("scribble-page-records"),
+    edits: Object.values(entries).map(({ document, position }) =>
+      scribblePageEdit(
+        storage,
+        document.id,
+        scribblePageFields(
           document,
           position,
           state.contentById[document.id] ?? documentMarkdown(document),
           state.favoriteIds.includes(document.id),
         ),
-      },
-    })),
-  );
+      ),
+    ),
+  });
 };

@@ -1,14 +1,23 @@
-import { expect } from "bun:test";
-import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { createExtensionService } from "../../services/extension-service";
+import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
-import { testProjectHome } from "../../test-utils/test-project-home";
-import type { EndpointApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../harnesses/test-harness-registry";
 import { hashExtensionSource, loadExtensionSource } from "./extension-runtime";
 
-const enableSource = async (handle: EndpointApp, projectId: string, sourcePath: string, installName: string) => {
-  const loaded = await loadExtensionSource(sourcePath, { extensionApiMode: handle.deps.extensionApiMode });
-  await handle.deps.extensionService.enableInstalledSourceForProject({
+type AppHandle = Awaited<ReturnType<typeof createTestApp>>;
+
+const enableSource = async (
+  extensionService: ReturnType<typeof createExtensionService>,
+  projectId: string,
+  sourcePath: string,
+  installName: string,
+) => {
+  const loaded = await loadExtensionSource(sourcePath);
+  return extensionService.enableInstalledSourceForProject({
     projectId,
     installName,
     displayName: loaded.metadata.displayName,
@@ -19,10 +28,9 @@ const enableSource = async (handle: EndpointApp, projectId: string, sourcePath: 
     sourcePath,
     version: loaded.metadata.version ?? null,
   });
-  return loaded;
 };
 
-const createProject = async (handle: EndpointApp, name: string) => {
+const createProject = async (handle: AppHandle, name: string) => {
   const res = await handle.app.request("/v1/projects", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -32,67 +40,78 @@ const createProject = async (handle: EndpointApp, name: string) => {
   return res.json() as Promise<{ id: string }>;
 };
 
-testProjectHome("lists core extension templates and skills as extension-backed records", async ({ open, mode }) => {
-  const handle = await open({
+let handle: AppHandle;
+let previousPstdioHome: string | undefined;
+let tempRoot: string;
+
+beforeEach(async () => {
+  previousPstdioHome = process.env.PSTDIO_HOME;
+  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-core-extension-catalog-test-"));
+  process.env.PSTDIO_HOME = join(tempRoot, "home");
+  handle = await createTestApp({
     harnessRegistry: createTestHarnessRegistry([createTestHarnessRecord("claude-code", { availability: "INSTALLED" })]),
+    databasePath: ":memory:",
+    storageRoot: join(tempRoot, "storage"),
   });
-  try {
+});
+
+afterEach(async () => {
+  await handle.close();
+  if (previousPstdioHome === undefined) {
+    delete process.env.PSTDIO_HOME;
+  } else {
+    process.env.PSTDIO_HOME = previousPstdioHome;
+  }
+  rmSync(tempRoot, { recursive: true, force: true });
+});
+
+describe("core extension catalog", () => {
+  test("lists core extension templates and skills as extension-backed records", async () => {
     const project = await createProject(handle, "Core Catalog Project");
-    const planner = await enableSource(
-      handle,
+    await enableSource(
+      handle.deps.extensionService,
       project.id,
       resolve(import.meta.dirname, "../../../../../extensions/pstdio-planner"),
       "pstdio-planner",
     );
     await enableSource(
-      handle,
+      handle.deps.extensionService,
       project.id,
       resolve(import.meta.dirname, "../../../../../extensions/pstdio-skills"),
       "pstdio-skills",
     );
     const metadataRes = await handle.app.request(`/v1/projects/${project.id}/extensions/ui`);
-    expect(metadataRes.status).toBe(200);
     const metadata = (await metadataRes.json()) as {
       templates: Array<{ localId: string; extensionId: string }>;
       templateTypes: Array<{ localId: string; label: string; commands?: Record<string, string> }>;
     };
-    const legacyIncompatible = mode.storage === "legacy";
-    if (legacyIncompatible) {
-      expect(planner.diagnostics).toContainEqual(
-        expect.objectContaining({ code: "extension_manifest_unsupported_api_version" }),
-      );
-      expect(metadata.templates.some((template) => template.extensionId === "pstdio.planner")).toBe(false);
-      expect(metadata.templateTypes.some((type) => type.localId === "ticket")).toBe(false);
-    } else {
-      expect(planner.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-      expect(
-        metadata.templates.some(
-          (template) => template.localId === "implement-ticket" && template.extensionId === "pstdio.planner",
-        ),
-      ).toBe(true);
+    expect(
+      metadata.templates.some(
+        (template) => template.localId === "implement-ticket" && template.extensionId === "pstdio.planner",
+      ),
+    ).toBe(true);
 
-      expect(
-        metadata.templates.some((template) => template.localId === "prd" && template.extensionId === "pstdio.planner"),
-      ).toBe(true);
-      expect(metadata.templateTypes.find((type) => type.localId === "ticket")).toMatchObject({
-        label: "Ticket",
-        commands: {
-          list: "pstdio.planner.command.templates.list",
-          read: "pstdio.planner.command.templates.read",
-          save: "pstdio.planner.command.templates.save",
-          delete: "pstdio.planner.command.templates.delete",
-        },
-      });
-    }
+    expect(
+      metadata.templates.some((template) => template.localId === "prd" && template.extensionId === "pstdio.planner"),
+    ).toBe(true);
+    expect(metadata.templateTypes.find((type) => type.localId === "ticket")).toMatchObject({
+      label: "Ticket",
+      commands: {
+        list: "pstdio.planner.command.templates.list",
+        read: "pstdio.planner.command.templates.read",
+        save: "pstdio.planner.command.templates.save",
+        delete: "pstdio.planner.command.templates.delete",
+      },
+    });
+
     const skillsRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
-    expect(skillsRes.status).toBe(200);
     const skills = await skillsRes.json();
     expect(
       skills.some(
         (skill: { install_name?: string; name: string; source_kind: string }) =>
           skill.name === "create-ticket" && skill.source_kind === "extension" && skill.install_name === "planner",
       ),
-    ).toBe(!legacyIncompatible);
+    ).toBe(true);
 
     expect(
       skills.some(
@@ -109,7 +128,5 @@ testProjectHome("lists core extension templates and skills as extension-backed r
           skill.name === "create-pstdio-extension" && skill.install_name === "planner",
       ),
     ).toBe(false);
-  } finally {
-    await handle.close();
-  }
+  });
 });

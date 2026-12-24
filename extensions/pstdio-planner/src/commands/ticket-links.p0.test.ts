@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionWorkspace, ResourceAnchor } from "@pstdio/sdk/extensions";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { seedWorkspaceLinks } from "./archive-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -11,7 +10,7 @@ import { linkTicketCommand, unlinkTicketCommand } from "./ticket-links";
 import { ticketWorkspacesCommand } from "./ticket-workspaces";
 
 const setup = async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const tickets = await Promise.all(
     ["One", "Two"].map((title) => createTicketCommand.run(...makeCommandArgs({ storage, params: { title } }))),
   );

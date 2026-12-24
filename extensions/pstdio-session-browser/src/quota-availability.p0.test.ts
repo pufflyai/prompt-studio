@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { quotaAvailability } from "./quota-availability";
-import { sessionStorage } from "./session-storage.test-fixture";
 
 const harnessId = "example.native.harness.agent";
 const snapshot = (limits: unknown[], enabled = true) =>
   makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       commands: {

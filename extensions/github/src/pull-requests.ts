@@ -1,8 +1,7 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { saveIdentity } from "./catalog";
 import { pullRequestsChanged } from "./events";
 import { evidenceReader, githubJson, requireKnownHost } from "./github-process";
-import { parsePullRequest, pullRequestResource } from "./identity";
+import { type GithubIdentity, parsePullRequest, pullRequestResource } from "./identity";
 
 export { parsePullRequest, pullRequestResource };
 
@@ -34,7 +33,7 @@ export const importPullRequest = async (
 ) => {
   const identity = parsePullRequest(url);
   if (!identity) throw new Error("Use a GitHub pull request URL.");
-  const created = await saveIdentity(ctx.storage, "pull-requests", identity);
+  const created = await ctx.storage.collection<GithubIdentity>("pull-requests").createIfAbsent(identity.id, identity);
   if (created) await ctx.events.emit(pullRequestsChanged, { id: identity.id });
   return pullRequestResource(identity, ctx.projectId);
 };

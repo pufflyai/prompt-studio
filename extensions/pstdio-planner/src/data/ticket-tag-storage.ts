@@ -1,14 +1,8 @@
-import { resolveSelectedValues } from "@pstdio/sdk/extensions";
+import { resolveSelectedValues, type StorageSelection } from "@pstdio/sdk/extensions";
 import { tagValueIds } from "./ticket-tags";
 import type { StoredTicket, StoredTicketTags } from "./types";
 
-interface TagSelection {
-  type: "single" | "multi";
-  value?: string | null;
-  options?: Record<string, boolean>;
-  replacedValue?: string | null;
-  replacedOptions?: Record<string, boolean>;
-}
+type TagSelection = StorageSelection;
 
 export interface StoredTicketRecord extends StoredTicket {
   tagSelections?: Record<string, TagSelection>;

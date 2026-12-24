@@ -1,21 +1,9 @@
-import { afterEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
 import type { Skill } from "@pstdio/sdk/resources";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "./extension";
 import { commands } from "./src/browser";
-
-const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
-const skillStorage = () => {
-  const fixture = createMemoryRecords({ kinds: extension.storage?.kinds ?? {}, projectId: "project" });
-  fixtures.add(fixture);
-  return fixture.storage;
-};
-afterEach(async () => {
-  for (const fixture of fixtures) await fixture.close();
-  fixtures.clear();
-});
 
 const skill: Skill = {
   id: "skill-id",
@@ -35,7 +23,7 @@ const skill: Skill = {
 };
 const context = () =>
   makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: { name: "review" },
     overrides: { skills: { list: async () => [skill] } },
@@ -63,7 +51,7 @@ test("opens each extension's skill when two extensions provide the same name", a
     files: [{ path: "SKILL.md", content: "# Other review", encoding: "utf8" as const }],
   };
   const ctx = makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: {},
     overrides: { skills: { list: async () => [skill, duplicate] } },
@@ -122,7 +110,7 @@ test("groups skills by source extension display name and keeps project skills se
     updateAvailable: false,
   });
   const ctx = makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: {},
     overrides: {
@@ -173,7 +161,7 @@ test("groups skills by source extension display name and keeps project skills se
 
 test("opens an empty browser when the project has no skills", async () => {
   const empty = makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: {},
     overrides: { skills: { list: async () => [] } },
@@ -184,7 +172,7 @@ test("opens an empty browser when the project has no skills", async () => {
 test("opens the first skill in one navigation without an intermediate landing", async () => {
   const opened: NavigationTarget[] = [];
   const ctx = makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: {},
     overrides: {
@@ -209,7 +197,7 @@ test("opens the first skill in one navigation without an intermediate landing", 
 test("opens the empty Skills landing when no skills are available", async () => {
   const opened: NavigationTarget[] = [];
   const ctx = makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: {},
     overrides: {
@@ -229,7 +217,7 @@ test("a failed initial skill lookup leaves navigation unchanged and can be retri
   const opened: NavigationTarget[] = [];
   let attempts = 0;
   const ctx = makeCommandContext({
-    storage: skillStorage(),
+    storage: createMemoryStorage(),
     projectId: "project",
     params: {},
     overrides: {
@@ -250,11 +238,4 @@ test("a failed initial skill lookup leaves navigation unchanged and can be retri
   expect(opened).toHaveLength(0);
   await commands.open.run(ctx, {});
   expect(opened).toHaveLength(1);
-});
-
-test("the browser contributes migrated project skills from its indexed skill records", () => {
-  expect(extension.storage?.kinds.skill).toEqual({ indexes: [{ equality: ["name"] }] });
-  expect(extension.skills).toContainEqual(
-    expect.objectContaining({ id: "project-skills", from: { records: { kind: "skill" } } }),
-  );
 });

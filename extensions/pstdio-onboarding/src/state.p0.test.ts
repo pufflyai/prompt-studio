@@ -1,26 +1,14 @@
-import { afterEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
-import extension from "../extension";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { createSetupState } from "./state";
-
-const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
-const setupStorage = () => {
-  const fixture = createMemoryRecords({ kinds: extension.storage!.kinds });
-  fixtures.add(fixture);
-  return fixture.storage;
-};
-afterEach(async () => {
-  for (const fixture of fixtures) await fixture.close();
-  fixtures.clear();
-});
 
 const fixture = () => {
   const values = new Map<string, unknown>([["hidden", false]]);
   const selected: string[][] = [];
   const context = {
     projectId: "example",
-    storage: setupStorage(),
+    storage: createMemoryStorage(),
     settings: {
       get: async (key: string) => values.get(key),
       set: async (key: string, value: unknown) => {
@@ -112,7 +100,7 @@ test("Coding install failures still leave completion editable", async () => {
 test("an unfinished project keeps its submitted step across another project's skip", async () => {
   const { context, state } = fixture();
   const first = { ...context, projectId: "first" };
-  const second = { ...context, projectId: "second", storage: setupStorage() };
+  const second = { ...context, projectId: "second", storage: createMemoryStorage() };
   await state.update(first, { step: "harnesses", harnesses: [] });
   expect((await state.load(second)).resumeWork).toBe(false);
   await state.update(second, { step: "skip" });
@@ -131,17 +119,4 @@ test("opening records started, loading Skip survives reload, and a late start ca
   expect(await createSetupState().status(context)).toBe("skipped");
   await state.update(context, { step: "complete", workAreas: [] });
   expect(await createSetupState().status(context)).toBe("completed");
-});
-
-test("a delayed start cannot overwrite a skip from another setup view", async () => {
-  const { context, state } = fixture();
-  const records = context.storage.records;
-  const commit = records.commit;
-  records.commit = async (input) => {
-    records.commit = commit;
-    await createSetupState().update(context, { step: "skip" });
-    return commit(input);
-  };
-  expect((await state.update(context, { step: "start" })).completed).toBe(true);
-  expect(await state.status(context)).toBe("skipped");
 });

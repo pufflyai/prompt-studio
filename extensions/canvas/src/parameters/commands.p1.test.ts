@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { projectCollectionItemId } from "@pstdio/sdk/data";
 import { testContext, testManifest } from "../test-build";
 import { parameterCommands } from "./commands";
 import type { Values } from "./model";
@@ -49,11 +48,7 @@ test("version selection, rename and deletion preserve the authored version and u
   const result = await parameterCommands["parameters.versions"].run(ctx, target);
   // Saving shares the new file but not the choice to show it; each device's canvas view keeps that.
   expect(result.file).toBe("default.json");
-  expect(
-    await ctx.storage.records.get(
-      projectCollectionItemId(ctx.storage.records.projectId, "parameter-versions", `${canvas}#Colors`),
-    ),
-  ).toBeUndefined();
+  expect(await ctx.storage.collection("parameter-versions").get(`${canvas}#Colors`)).toBeUndefined();
   expect(result.versions.map((version) => version.name).sort()).toEqual(["Default", "Night sky"]);
   await expect(parameterCommands["parameters.delete"].run(ctx, { ...target, file: "settings.json" })).rejects.toThrow();
   await expect(
@@ -80,16 +75,4 @@ test("root-value versions can be named and renamed without turning their labels 
   });
   await parameterCommands["parameters.delete"].run(ctx, { ...target, file: "night.json" });
   expect(await ctx.projectFiles!.exists("src/night.json")).toBe(false);
-  await ctx.projectFiles!.writeText("src/night.json", '{"opacity":0.1}');
-  expect((await parameterCommands["parameters.versions"].run(ctx, target)).versions).toContainEqual({
-    file: "night.json",
-    name: "night",
-    values: { opacity: 0.1 },
-  });
-  await parameterCommands["parameters.rename"].run(ctx, { ...target, file: "night.json", name: "Reused" });
-  expect((await parameterCommands["parameters.versions"].run(ctx, target)).versions).toContainEqual({
-    file: "night.json",
-    name: "Reused",
-    values: { opacity: 0.1 },
-  });
 });

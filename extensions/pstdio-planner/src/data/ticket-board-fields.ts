@@ -3,7 +3,7 @@ import { byDate, readMilestones } from "../milestones/store";
 import { buildTicketAttributes } from "./mappers";
 import { migratePlannerStorage } from "./migrate-storage";
 import { seedDefaultStatuses, seedDefaultTags } from "./seed";
-import { ticketColumnModel } from "./ticket-order-model";
+import { preparePlannerIndexes } from "./storage-indexes";
 import type { TicketQueryContext } from "./ticket-view-selection";
 
 export const readTicketBoardFields = async (ctx: TicketQueryContext) => {
@@ -13,7 +13,8 @@ export const readTicketBoardFields = async (ctx: TicketQueryContext) => {
     seedDefaultStatuses(ctx.storage),
     readMilestones(ctx.storage),
   ]);
-  const revision = await boardRevision(ctx);
+  await preparePlannerIndexes(ctx.storage);
+  const { revision } = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
   return {
     rows: [],
     // Fields-only queries select no records; keep the paged envelope at the real index revision.
@@ -23,14 +24,4 @@ export const readTicketBoardFields = async (ctx: TicketQueryContext) => {
       ...ticketPlanningAttributes([...plan.deadlines].sort(byDate)),
     ],
   };
-};
-
-export const boardRevision = async (ctx: Pick<TicketQueryContext, "storage">) => {
-  const models = ctx.storage.records.readModels;
-  const prepared = await models.prepare({ bundle: ticketColumnModel.id });
-  try {
-    return (await models.select({ binding: prepared.binding, plan: "active" })).at;
-  } finally {
-    await prepared.close();
-  }
 };

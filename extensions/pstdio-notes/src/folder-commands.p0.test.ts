@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { createFolderCommand, renameFolderCommand } from "./folder-commands";
 import { listFolders } from "./folders";
-import { noteStorage } from "./note-storage.fixture";
 
 test("simultaneous folder creation cannot reserve the same project name twice", async () => {
   const mount = createMemoryRepoFiles();
-  const storage = noteStorage();
+  const storage = createMemoryStorage();
   const overrides = { artifacts: { mount: () => mount } };
   const results = await Promise.allSettled(
     ["Research", " research "].map((title) =>

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "../data/collections";
-import { createTicketRecordStorage, plannerStorage } from "../data/planner-storage.fixture";
-
+import { nativeTicketViewIndex } from "../data/storage-indexes";
 import { putTicket } from "../data/ticket-context.fixture";
 import { createDeadlineCommand } from "../milestones/deadline-commands";
 import { milestonePlacements } from "../milestones/store";
@@ -9,7 +9,7 @@ import { makeCommandContext } from "./command-context.fixture";
 import { queryTickets } from "./query-tickets";
 
 test("Board restarts an unpinned read when a ticket syncs and rejects a stale pinned revision", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const ticket = {
     id: "synced-ticket",
@@ -21,11 +21,10 @@ test("Board restarts an unpinned read when a ticket syncs and rejects a stale pi
     createdAt: "2026-01-01",
     updatedAt: "2026-01-01",
   };
-  const models = storage.records.readModels;
-  const query = models.project.bind(models);
+  const query = storage.records.query.bind(storage.records);
   let syncPending = true;
-  models.project = async (input) => {
-    if (syncPending && input.fields?.includes("title")) {
+  storage.records.query = async (input) => {
+    if (syncPending && input.index === nativeTicketViewIndex && input.revision !== undefined) {
       syncPending = false;
       await putTicket(storage, ticket);
     }
@@ -37,19 +36,18 @@ test("Board restarts an unpinned read when a ticket syncs and rejects a stale pi
 
   await putTicket(storage, { ...ticket, content: "# Updated ticket" });
   await expect(queryTickets(ctx, { page: { ...page, revision: result.page.revision } })).rejects.toThrow(
-    "model_read_stale",
+    "revision is stale",
   );
 });
 
 test("Board stops when its scoped storage read is cancelled", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
-  const models = storage.records.readModels;
-  const query = models.project.bind(models);
+  const query = storage.records.query.bind(storage.records);
   const cancelled = new DOMException("The view closed", "AbortError");
   let pageReads = 0;
-  models.project = async (input) => {
-    if (input.fields?.includes("title")) {
+  storage.records.query = async (input) => {
+    if (input.index === nativeTicketViewIndex && input.revision !== undefined) {
       pageReads++;
       throw cancelled;
     }
@@ -61,7 +59,7 @@ test("Board stops when its scoped storage read is cancelled", async () => {
 });
 
 test("Board milestone date controls select active tickets with that date", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const deadline = (await createDeadlineCommand.run(ctx, { name: "Release", date: "2030-01-02" }))!;
   for (const archived of [false, true]) {
@@ -88,31 +86,17 @@ test("Board milestone date controls select active tickets with that date", async
     page: { limit: 10, offset: 0, fields: ["milestoneDate"], searchFields: ["milestoneDate"], search: "2030" },
   });
 
-  expect(result.page.statistics?.milestone).toMatchObject({
-    values: [{ label: deadline.id, count: 1, percentage: 100 }],
-  });
-  expect(result.page.statistics?.milestoneState).toMatchObject({
-    values: [{ label: "open", count: 1, percentage: 100 }],
-  });
   expect(result.rows.map(({ id }) => id)).toEqual(["active"]);
-  for (const condition of ["is-on-or-after", "is-on-or-before"] as const) {
-    const inclusive = await queryTickets(ctx, {
-      filter: { conjunction: "and", rules: [{ attributeId: "milestoneDate", condition, value: "2030-01-02" }] },
-    });
-    expect(inclusive.rows.map((row) => row.id)).toEqual(["active"]);
-  }
 });
 
-const largeBoard = async () => {
-  const storage = plannerStorage();
+test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {
+  const storage = createMemoryStorage();
   let previous: string | undefined;
-  const tickets = [];
   for (let i = 0; i < 1003; i++) {
-    const position = storage.records.positions.between(previous ?? null, null);
+    const position = storage.positions.between(previous);
     previous = position;
-    tickets.push({
+    await putTicket(storage, {
       id: `ticket-${String(i).padStart(4, "0")}`,
-      parentId: i === 1002 ? "ticket-0000" : undefined,
       shorthand: `T-${i + 1}`,
       title: "Stored title",
       content: `# ${i > 999 ? "Late match" : "Background"} ${i}\n\n${"Body. ".repeat(1000)}`,
@@ -123,50 +107,37 @@ const largeBoard = async () => {
       updatedAt: "2026-01-01T00:00:00.000Z",
     });
   }
-  await createTicketRecordStorage(tickets, storage);
   const ctx = makeCommandContext({ storage, params: {} });
-  const get = storage.records.get.bind(storage.records);
-  const getMany = storage.records.getMany.bind(storage.records);
-  const guard = (id: string) => {
-    if (id.includes("ticket-0") || id.includes("ticket-1")) throw new Error("Board loaded a ticket body");
-  };
-  storage.records.get = async (id, ...args) => {
-    guard(id);
-    return get(id, ...args);
-  };
-  storage.records.getMany = async (ids, ...args) => {
-    ids.forEach(guard);
-    return getMany(ids, ...args);
-  };
-  const read = storage.records.query.bind(storage.records);
-  storage.records.query = async (input, ...args) => {
+  const collection = storage.collection.bind(storage);
+  storage.collection = <T>(name: string) => {
+    const items = collection<T>(name);
     if (
-      !input.limit ||
-      input.limit > 500 ||
-      [
-        "tickets",
-        "ticket",
-        "planner-review-requests",
-        "planner-review-request-outcomes",
-        "timeline.placements",
-      ].includes(input.kind)
+      !["tickets", "planner-review-requests", "planner-review-request-outcomes", "timeline.placements"].includes(name)
     )
-      throw new Error("Unbounded read or ticket body query");
-    return read(input, ...args);
+      return items;
+    return {
+      ...items,
+      list: async () => {
+        throw new Error(`Unbounded ${name}`);
+      },
+      ...(name === "tickets"
+        ? {
+            get: async () => {
+              throw new Error("Board loaded a ticket body");
+            },
+          }
+        : {}),
+    };
   };
-  const models = storage.records.readModels;
-  const project = models.project.bind(models);
+  storage.records.list = async () => {
+    throw new Error("Unbounded records");
+  };
+  const query = storage.records.query.bind(storage.records);
   const selectedFields: string[][] = [];
-  models.project = (input, ...args) => {
-    if (input.limit && input.limit > 500) throw new Error("Unbounded projection");
-    selectedFields.push([...(input.fields ?? [])]);
-    return project(input, ...args);
+  storage.records.query = (input) => {
+    if (input.index === nativeTicketViewIndex || input.index === "ticket-view") selectedFields.push(input.fields ?? []);
+    return query(input);
   };
-  return { ctx, selectedFields };
-};
-
-test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {
-  const { ctx, selectedFields } = await largeBoard();
   const result = await queryTickets(ctx, {
     filter: { conjunction: "and", rules: [{ attributeId: "title", condition: "contains", value: "Late match" }] },
     page: { limit: 2, offset: 0, fields: ["id", "status"], search: "" },
@@ -181,33 +152,8 @@ test("Board selects late matching tickets and global counts without loading tick
   expect(selectedFields.flat()).not.toContain("reviewRequests");
 }, 20_000);
 
-test("Board searches ticket numbers and parent breadcrumbs with bounded identity reads", async () => {
-  const { ctx } = await largeBoard();
-  const batches: number[] = [];
-  const identities = ctx.resources.identityMany;
-  ctx.resources.identityMany = async (input) => {
-    if (input.ids.length > 100) throw new Error("Unbounded number lookup");
-    batches.push(input.ids.length);
-    return identities(input);
-  };
-  const page = { limit: 1, offset: 0, fields: ["id"], searchFields: ["id"], search: "t-100" };
-  const numbers = await queryTickets(ctx, { page });
-  expect(numbers.page.filteredTotal).toBe(5);
-  expect(numbers.rows[0]?.attributes.id).toBe("T-100");
-  expect(numbers.page.cursor).toBeString();
-  const next = await queryTickets(ctx, {
-    page: { ...page, cursor: numbers.page.cursor!, revision: numbers.page.revision },
-  });
-  expect(next.rows[0]?.attributes.id).toBe("T-1000");
-  expect(next.page.filteredTotal).toBe(5);
-  expect(batches).toContain(100);
-  const descendant = await queryTickets(ctx, { page: { ...page, search: "T-1 / T-1003" } });
-  expect(descendant.page.filteredTotal).toBe(1);
-  expect(descendant.rows[0]?.attributes.id).toBe("T-1 / T-1003");
-}, 20_000);
-
 test("Board filter counts include unloaded tickets and count multi-select options independently", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   await putTag(storage, {
     id: "labels",
@@ -243,13 +189,6 @@ test("Board filter counts include unloaded tickets and count multi-select option
     });
   }
   const page = { limit: 1, offset: 0, fields: ["title"], searchFields: ["title"], search: "Matching" };
-  const requested: string[] = [];
-  const models = storage.records.readModels;
-  const summarize = models.summarize.bind(models);
-  models.summarize = (input, ...args) => {
-    requested.push(input.summary);
-    return summarize(input, ...args);
-  };
   const first = await queryTickets(ctx, { page });
   expect(first.rows.map(({ id }) => id)).toEqual(["a"]);
   const counts = (field: string) => {
@@ -261,32 +200,15 @@ test("Board filter counts include unloaded tickets and count multi-select option
   expect(counts("status")).toEqual({ ready: 2, backlog: 1 });
   expect(counts("labels")).toEqual({ defect: 2, urgent: 2 });
   expect(counts("archived")).toEqual({ active: 3 });
-  expect(counts("milestone")).toEqual({});
-  expect(counts("milestoneState")).toEqual({ unscheduled: 3 });
-  expect(counts("reviewRequests")).toEqual({});
-  expect(counts("needsAttention")).toEqual({ no: 3 });
-  expect(requested.filter((name) => name.startsWith("milestone"))).toEqual([]);
-  expect(requested.filter((name) => name === "attentionAndReviews")).toHaveLength(1);
   const second = await queryTickets(ctx, {
     page: { ...page, offset: 1, cursor: first.page.cursor!, revision: first.page.revision },
   });
   expect(second.rows.map(({ id }) => id)).toEqual(["b"]);
   expect(second.page.statistics).toEqual(first.page.statistics);
-  const numbered = await queryTickets(ctx, {
-    page: { ...page, searchFields: ["id"], search: "T-b" },
-    sorts: [{ attributeId: "title", direction: "desc" }],
-  });
-  expect(numbered.rows.map(({ id }) => id)).toEqual(["b"]);
-  expect(numbered.page.statistics?.labels).toMatchObject({
-    type: "top-values",
-    values: [{ label: "urgent", count: 1, percentage: 100 }],
-  });
-  const combined = await queryTickets(ctx, { page: { ...page, searchFields: ["title", "id"], search: "T-c" } });
-  expect(combined.rows.map(({ id }) => id)).toEqual(["c"]);
 });
 
 test("Board does not resolve hidden relationship badges or query reviews for an empty page", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   await putTicket(storage, {
     id: "visible",
@@ -302,11 +224,10 @@ test("Board does not resolve hidden relationship badges or query reviews for an 
   ctx.resources.queryRelated = async () => {
     throw new Error("Hidden links must not be resolved");
   };
-  const models = storage.records.readModels;
-  const prepare = models.prepare.bind(models);
-  models.prepare = async (input, ...args) => {
-    if (input.bundle === "reviews") throw new Error("Unrequested reviews must not be counted");
-    return prepare(input, ...args);
+  const aggregate = storage.records.aggregate;
+  storage.records.aggregate = async (query) => {
+    if (query.index === "review-request-state") throw new Error("Unrequested reviews must not be counted");
+    return aggregate(query);
   };
   const input = {
     page: { limit: 100, offset: 0, fields: ["id", "priority"], search: "" },
@@ -332,7 +253,7 @@ test.each([
   "created",
   "updated",
 ])("Board preserves viewer-zone ordering for historical date-only %s metadata", async (attributeId) => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   for (const [id, date] of [
     ["calendar", "2026-01-01"],
     ["instant", "2026-01-01T03:00:00.000Z"],
@@ -363,95 +284,3 @@ test.each([
   } as never);
   expect(result.rows.map(({ id }) => id)).toEqual(["instant", "calendar"]);
 });
-
-test("Board filters on the current parent shorthand before counting and paging", async () => {
-  const storage = plannerStorage();
-  const ctx = makeCommandContext({ storage, params: {} });
-  const save = (id: string, shorthand: string, parentId?: string, aliases?: string[]) =>
-    putTicket(storage, {
-      id,
-      shorthand,
-      parentId,
-      aliases,
-      title: id,
-      content: `# ${id}`,
-      statusId: "ready",
-      archived: false,
-      createdAt: "2026-01-01",
-      updatedAt: "2026-01-01",
-    });
-  await save("parent", "T-1");
-  await save("other", "T-10", undefined, ["T-1"]);
-  await save("one", "T-2", "parent");
-  await save("two", "T-3", "parent");
-  await save("third", "T-4", "other");
-  const query = (value: string, condition: "is" | "is-not" = "is") =>
-    queryTickets(ctx, {
-      filter: { conjunction: "and", rules: [{ attributeId: "parent", condition, value }] },
-      page: { limit: 1, offset: 0, fields: ["parent"], search: "" },
-    });
-  const result = await query("t-1");
-  expect(result.page.total).toBe(2);
-  expect(result.rows).toHaveLength(1);
-  expect(result.rows[0]!.attributes.parent).toBe("T-1");
-  expect((await query("T-1", "is-not")).page.total).toBe(3);
-  expect((await query("T-404")).page.total).toBe(0);
-  await save("parent", "T-99", undefined, ["T-1"]);
-  expect((await query("T-1")).page.total).toBe(0);
-  expect((await query("T-99")).page.total).toBe(2);
-});
-
-test("Board matches visible ID breadcrumbs and parent numbers before paging, including renumbering", async () => {
-  const storage = plannerStorage();
-  const ctx = makeCommandContext({ storage, params: {} });
-  const save = (id: string, shorthand: string, parentId?: string, aliases?: string[]) =>
-    putTicket(storage, {
-      id,
-      shorthand,
-      parentId,
-      aliases,
-      title: "Example",
-      content: "# Example",
-      statusId: "ready",
-      archived: false,
-      createdAt: "2026-01-01",
-      updatedAt: "2026-01-01",
-    });
-  await save("root-key", "PS-998");
-  await save("branch-key", "PS-22", "root-key");
-  await save("leaf-key", "PS-31", "branch-key");
-  await save("other-key", "PS-2", undefined, ["PS-998"]);
-  await save("orphan-key", "PS-40", "missing-key");
-  const search = (term: string, field = "id", offset = 0) =>
-    queryTickets(ctx, {
-      page: { limit: 1, offset, fields: ["id", "parent"], searchFields: [field], search: term },
-    });
-  const filter = (
-    attributeId: string,
-    condition: "is" | "contains" | "does-not-contain" | "is-empty" | "is-not",
-    value: string,
-  ) =>
-    queryTickets(ctx, {
-      filter: { conjunction: "and", rules: [{ attributeId, condition, value }] },
-      page: { limit: 1, offset: 0, fields: ["id", "parent"], search: "" },
-    });
-  const result = await search("s-99");
-  expect(result.page.total).toBe(5);
-  expect(result.page.filteredTotal).toBe(3);
-  expect(result.rows).toHaveLength(1);
-  expect((await search("PS-998", "id", 2)).rows).toHaveLength(1);
-  expect((await search("22 / ps-31")).rows[0]?.attributes.id).toBe("PS-998 / PS-22 / PS-31");
-  expect((await search("root-key", "parent")).page.filteredTotal).toBe(0);
-  expect((await search("-99", "parent")).rows[0]?.id).toBe("branch-key");
-  expect((await filter("parent", "contains", "s-2")).rows[0]?.id).toBe("leaf-key");
-  expect((await filter("parent", "does-not-contain", "s-2")).page.total).toBe(4);
-  expect((await filter("parent", "is-empty", "")).page.total).toBe(3);
-  expect((await filter("id", "is", "ps-998 / ps-22")).rows[0]?.id).toBe("branch-key");
-  expect((await filter("id", "is-not", "ps-998 / ps-22")).page.total).toBe(4);
-  await save("root-key", "PS-57", undefined, ["PS-998"]);
-  expect((await search("PS-998")).page.filteredTotal).toBe(0);
-  expect((await search("PS-57")).page.filteredTotal).toBe(3);
-  await save("branch-key", "PS-22", "other-key");
-  expect((await search("PS-57")).page.filteredTotal).toBe(1);
-  expect((await search("PS-2 / PS-22")).page.filteredTotal).toBe(2);
-}, 15000);

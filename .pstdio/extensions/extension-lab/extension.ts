@@ -11,13 +11,11 @@ import marmalade from "./src/examples/marmalade";
 import pigeon from "./src/examples/pigeon";
 import scribble from "./src/examples/scribble";
 import zipline from "./src/examples/zipline";
-import { labKinds } from "./src/lab-records";
 import { commands } from "./src/state-commands";
 import { createZiplineIssue } from "./src/zipline-commands";
 
 const examples = [scribble, boombox, zipline, pigeon, kiln, marmalade];
 export default defineExtension({
-  storage: { kinds: labKinds },
   defaultLocale: "en",
   commands: [createZiplineIssue, ...Object.values(commands), ...Object.values(marmaladeCommands), ...scribble.commands],
   modes: examples.flatMap((example) => example.modes),

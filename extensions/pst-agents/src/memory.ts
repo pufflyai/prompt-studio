@@ -3,13 +3,9 @@ import { z } from "zod";
 import { memoryCategories } from "./memory-categories";
 import { loadAgent } from "./profiles";
 import {
-  address,
-  markdownFile,
   memoryKey,
-  newItem,
   normalizeMarkdown,
   readMarkdown,
-  metadata as recordMetadata,
   requireRecord,
   StaleRevision,
   saveRecords,
@@ -66,12 +62,12 @@ type Entry = z.infer<typeof entryInput>;
 export async function readMemory(storage: ExtensionStorageApi, agentId: string, revision?: string) {
   const selected = revision ?? (await loadAgent(storage, agentId)).agent.memoryRevision;
   const record = requireRecord(
-    await storage.records.get(address(storage.records, memoryKey(selected))),
+    await storage.records.read(storage.records.id(memoryKey(selected))),
     "Memory revision not found.",
   );
-  const metadata = revisionSchema.parse(recordMetadata(record));
+  const metadata = revisionSchema.parse(record.value);
   if (metadata.agentId !== agentId) throw new Error("Memory revision not found.");
-  const markdown = await readMarkdown(storage, markdownFile(record));
+  const markdown = await readMarkdown(storage, record.asset);
   let start = 0;
   const entries = metadata.entries.map(({ length, ...entry }) => {
     const content = markdown.slice(start, start + length);
@@ -167,8 +163,8 @@ async function publishMemory(
     asset,
   } = prepared;
   await saveRecords(storage, [
-    { target: record, set: { "/memoryRevision": metadata.revision } },
-    { target: newItem(storage.records, memoryKey(metadata.revision)), replace: metadata, asset },
+    { recordId: record.recordId, expectedRevision: record.revision, set: { "/memoryRevision": metadata.revision } },
+    { recordId: storage.records.id(memoryKey(metadata.revision)), replace: metadata, asset },
   ]);
   return prepared.result;
 }

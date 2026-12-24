@@ -4,6 +4,7 @@ import { saveTicketContent } from "./commands/save-ticket-content";
 import { ticketsCollection } from "./data/collections";
 import { selectedDocumentFromResource, TICKET_BODY_DOCUMENT } from "./data/document-selection";
 import { readTicketFileContent } from "./data/ticket-file-content";
+import { TICKETS_COLLECTION, ticketRecordId } from "./data/ticket-record-address";
 import { ticketRecords } from "./data/ticket-records";
 
 export const ticketText = defineTextSource({
@@ -14,7 +15,10 @@ export const ticketText = defineTextSource({
       const observed = await ticketRecords(ctx.storage).read(ticketId);
       if (!observed) throw new Error("Ticket unavailable");
       return {
-        source: { kind: "record", recordId: observed.recordId, field: observed.field },
+        // The host carries the original text binding across the collection move.
+        source: observed.legacy
+          ? { kind: "collection", collection: TICKETS_COLLECTION, id: ticketId, field: "/content" }
+          : { kind: "record", recordId: ticketRecordId(ctx.storage, ticketId), field: "/content" },
         content: observed.value.content,
         editable: true,
       };
@@ -25,7 +29,7 @@ export const ticketText = defineTextSource({
     if (!file) throw new Error(`Document unavailable: ${documentId}`);
     return {
       source: { kind: "blob", id: file.blobId, identity: JSON.stringify([ticket.id, file.id]) },
-      content: await readTicketFileContent(ctx.storage, file),
+      content: await readTicketFileContent(ctx.storage, ticket.id, file),
       editable: true,
     };
   },

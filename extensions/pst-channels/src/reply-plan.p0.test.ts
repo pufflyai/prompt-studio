@@ -1,11 +1,9 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { projectRecordId } from "@pstdio/sdk/data";
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { commandRef } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { channelsStorage } from "./channels-storage.fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { type DeliveryTransport, type PostResult, resolveDelivery, type SlackStreamAction } from "./delivery";
-import { acceptInbound, type Binding, inboundId, readInbound, writeBinding } from "./inbound-store";
+import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
@@ -15,7 +13,15 @@ import { recoverReaction } from "./reaction-recovery";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
 import { maxSlackReplyLength, planReplySegments } from "./reply-segments";
 import type { SlackMessage } from "./slack-ingress";
-import { type Connection, deliveryJournal, readConnection, save, stageDeliveryPayload, writeConnection } from "./store";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  readConnection,
+  save,
+  stageDeliveryPayload,
+  writeConnection,
+} from "./store";
 import { react, reactionRoutes } from "./task-reaction";
 import { replyId } from "./task-reply";
 import { maxRequestPromptLength, slackRequest } from "./thread-reply";
@@ -88,7 +94,7 @@ const setup = async ({
   replyMode?: Binding["replyMode"];
   session?: "new" | "existing";
 } = {}) => {
-  const storage = channelsStorage();
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
   const { agentTarget: _agent, ...source } = binding;
   const target = session === "new" ? { harness: { harnessId: "agent" } } : { sessionId: "native-session" };
   await writeBinding(storage, {
@@ -750,10 +756,10 @@ test("receipt IDs recover the opening without user request metadata", async () =
 });
 
 // Fails the next save that marks a delivery delivered, after Slack accepted its post.
-const failNextDeliveredSave = (storage: ReturnType<typeof channelsStorage>, status = "delivered") => {
-  const commit = storage.records.commit.bind(storage.records);
+const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>, status = "delivered") => {
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
   let armed = true;
-  storage.records.commit = async (input) => {
+  storage.records.commitIfCurrent = async (input) => {
     const delivered = input.edits.some(
       (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === status,
     );
@@ -1010,22 +1016,22 @@ test("an answer too long to save whole is shortened to the largest reply format"
   };
   // The decided answer is kept in file storage, never inline in its record.
   const commit = storage.records.commit.bind(storage.records);
-  const decisions: { id: string; replace?: { [key: string]: unknown } }[] = [];
+  const decisions: { recordId: string; replace?: unknown; asset?: unknown }[] = [];
   storage.records.commit = (group) => {
-    decisions.push(...group.edits.filter((edit) => "replace" in edit && edit.id.includes("reply-answer/")));
+    decisions.push(...group.edits.filter((edit) => edit.recordId.includes("reply-answer/")));
     return commit(group);
   };
   finish("completed", [...planned, long]);
   await drain(4);
   expect(decisions).toHaveLength(1);
-  expect(decisions[0]?.replace?.$asset).toBeTruthy();
+  expect(decisions[0]?.asset).toBeTruthy();
   expect(JSON.stringify(decisions[0]?.replace)).not.toContain("bbbb");
   expect((decisions[0]?.replace as { size: number }).size).toBeLessThanOrEqual(maxSlackReplyLength);
   // The request's final status removes the decision and its file.
   expect((await inbound())?.status).toBe("completed");
-  const id = decisions[0]!.id;
-  expect(await storage.records.deletion(id)).toBeDefined();
-  expect(await storage.records.get(id)).toBeUndefined();
+  const removed = await storage.records.read(decisions[0]!.recordId);
+  expect(removed.deleted).toBe(true);
+  expect(removed.asset).toBeNull();
   expect(posts.length).toBeGreaterThan(2);
   expect(posts.at(-1)?.endsWith("…")).toBe(true);
 });
@@ -1104,10 +1110,10 @@ test("a long unsettled opening is remembered by digest, so its record stays smal
   ];
   await drain(2);
   const planId = planStepIds((await inbound())!, requestId).plan;
-  const saved = await storage.records.get(projectRecordId(storage.records.projectId, `reply-plan-opening/${planId}`));
+  const saved = await storage.records.read(storage.records.id(`reply-plan-opening/${planId}`));
   // Storage refuses a record this large, so the opening could never settle by waiting.
-  expect(saved).toBeDefined();
-  expect(JSON.stringify(saved?.value).length).toBeLessThan(200);
+  expect(saved.exists).toBe(true);
+  expect(JSON.stringify(saved.value).length).toBeLessThan(200);
 });
 
 test("the answer below a plan comes from one transcript read", async () => {

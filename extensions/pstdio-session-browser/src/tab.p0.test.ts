@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { copySessionNickname } from "./copy-session-nickname";
 import { newInViewer } from "./navigation";
-import { sessionStorage } from "./session-storage.test-fixture";
 import { sessionPromptTitle, submitMessage } from "./submit-message";
 import { conversationTab } from "./tab";
 
@@ -16,7 +15,7 @@ test("New session in an existing viewer starts a draft immediately with its work
     device: { id: "laptop", ownerId: "owner", name: "Laptop" },
   };
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resource,
@@ -55,7 +54,7 @@ test("a saved tab keeps its nickname when its title changes and it is reopened",
   const resource = { type: "session", id: "019a6810-f835-7000-8000-000000000001", extensionId: "pstdio" };
   const openTab = (title: string) => {
     const ctx = makeCommandContext({
-      storage: sessionStorage(),
+      storage: createMemoryStorage(),
       params: {},
       overrides: { sessions: { get: async () => ({ id: resource.id, title }) as never } },
     });
@@ -68,7 +67,7 @@ test("a saved tab keeps its nickname when its title changes and it is reopened",
 test("a draft gets a nickname only after it becomes a saved session", async () => {
   const id = "019a6810-f835-7000-8000-000000000002";
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: { sessions: { get: async () => ({ id, title: "Newly saved session" }) as never } },
   });
@@ -84,7 +83,7 @@ test("sending an upgrade draft links the conversation to that review", async () 
     return { id: "session", title: "Review changes", status: "in_progress" } as never;
   };
   const requests: unknown[] = [];
-  const ctx = makeCommandContext({ storage: sessionStorage(), params: {}, overrides: { sessions: { create } } });
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {}, overrides: { sessions: { create } } });
   const id = "0abaa3c9-c145-472d-8e02-88d7bd3e231b";
   const draft = {
     type: "session-draft",
@@ -128,7 +127,7 @@ test.each([
 ])("New session preserves device context for $name", async ({ resource, session, deviceId }) => {
   const opened: Array<{ resource?: { metadata?: Record<string, unknown> } }> = [];
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resource,

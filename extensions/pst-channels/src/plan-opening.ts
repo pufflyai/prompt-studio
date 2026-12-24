@@ -1,5 +1,4 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { channelSlot } from "./channel-records";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import type { Inbound } from "./inbound-store";
 import { save, schemaValue } from "./store";
@@ -121,7 +120,7 @@ export const readOpening = async (
   receipt: SessionSubmissionReceipt,
   messages: ConversationMessages,
 ) => {
-  const record = await channelSlot(ctx.storage, `reply-plan-opening/${id}`);
+  const record = await ctx.storage.records.read(ctx.storage.records.id(`reply-plan-opening/${id}`));
   // Only a digest is kept, so a long opening still fits in a record.
   const digestOf = (text: string) => Bun.CryptoHasher.hash("sha256", text, "hex");
   const last = schemaValue<{ schema: 1; digest?: string; seenAt: number }>(record);
@@ -147,7 +146,7 @@ export const planStepIds = (event: Inbound, requestId: string) => ({
   stoppedNote: digestOf([event.conversationId, requestId, "plan-stopped-note"]),
 });
 
-export const planSkipped = (ctx: CommandContext, id: string) => channelSlot(ctx.storage, `reply-plan-skipped/${id}`);
+export const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);
 
 // On recovered transcripts the request marker can be missing. Only use the receipt's
 // own assistant messages, and never promote later progress over a missing first step.

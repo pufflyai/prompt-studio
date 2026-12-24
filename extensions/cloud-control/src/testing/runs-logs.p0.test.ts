@@ -1,8 +1,7 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { activeRun, claimEnvironment } from "./environments";
 import { localProcess } from "./process-fixture";
-import { createRunStorage } from "./run-storage-fixture";
-import { runSlot } from "./run-store";
+import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
 import { awaitRun, checkRun, type RunDeps, type RunRecord } from "./runs";
 import { gcsStorage } from "./storage";
 
@@ -36,7 +35,7 @@ async function fixture() {
         outcome: { finalResponse: 'REMOTE_TEST_RESULT {"exitCode":0,"durationMs":10,"timedOut":false}' },
       } as T;
     },
-    store: createRunStorage(),
+    store: createMemoryStorage(),
     process: localProcess,
     cleanupEnvironment: async () => {},
     settings: {
@@ -70,7 +69,7 @@ test.each(["network", "503"])("completed collection recovers a transient log dow
   expect(summary).toMatchObject({ status: "passed", logPath: "run.log", tail: "finished\nall tests passed" });
   expect(downloads).toBe(2);
   expect(calls()).toEqual({ reads: 1, stops: 1 });
-  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
+  expect(await deps.store.get("run:run")).toMatchObject({ summary });
   expect(await activeRun(deps.store, "env")).toBeNull();
 });
 
@@ -79,7 +78,7 @@ test.each([401, 403])("collection surfaces permanent log authentication failure 
   fetchSpy.mockImplementation(async () => new Response("Sign in again", { status }));
   await expect(awaitRun(deps, record)).rejects.toThrow(`HTTP ${status}`);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
-  expect((await runSlot(deps.store, "run")).run).toBeUndefined();
+  expect(await deps.store.get("run:run")).toBeUndefined();
 });
 
 test("a missing uploaded log still saves the terminal result and releases the claim", async () => {
@@ -87,7 +86,7 @@ test("a missing uploaded log still saves the terminal result and releases the cl
   fetchSpy.mockImplementation(async () => new Response(null, { status: 404 }));
   const summary = await awaitRun(deps, record);
   expect(summary).toMatchObject({ status: "passed", logPath: null, tail: "" });
-  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
+  expect(await deps.store.get("run:run")).toMatchObject({ summary });
   expect(await activeRun(deps.store, "env")).toBeNull();
 });
 
@@ -114,7 +113,7 @@ test("aborting a transient log wait preserves the reason and stops downloading",
   controller.abort(reason);
   await expect(waiting).rejects.toBe(reason);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
-  expect((await runSlot(deps.store, "run")).run).toBeUndefined();
+  expect(await deps.store.get("run:run")).toBeUndefined();
 });
 
 test("credential acquisition failures surface without retrying the download", async () => {
@@ -174,6 +173,6 @@ test.each([
       : {}) as T;
   fetchSpy.mockImplementation(async () => new Response(null, { status: 404 }));
   expect(await awaitRun(deps, record)).toMatchObject({ status: "error", error, logPath: null });
-  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary: { status: "error", error } });
+  expect(await deps.store.get("run:run")).toMatchObject({ summary: { status: "error", error } });
   expect(await activeRun(deps.store, "env")).toBeNull();
 });

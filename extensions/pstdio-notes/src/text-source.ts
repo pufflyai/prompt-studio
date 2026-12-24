@@ -18,8 +18,7 @@ export const noteText = defineTextSource({
   },
   async project(ctx, { params: { noteId }, content }) {
     if (!(await notesFileAccess(ctx)).writable) throw new Error("This note is read only.");
-    // The host may have already committed the text or retried this projection.
-    const changed = await writeNoteSource(ctx.artifacts.mount(documents.id), noteId, content);
-    if (changed) await ctx.events.emit(notesChanged, { noteId });
+    await writeNoteSource(ctx.artifacts.mount(documents.id), noteId, content);
+    await ctx.events.emit(notesChanged, { noteId });
   },
 });

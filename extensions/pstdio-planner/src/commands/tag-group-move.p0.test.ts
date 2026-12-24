@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketRecords } from "../data/ticket-records";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -8,7 +7,7 @@ import { setTicketAttributeCommand } from "./set-ticket-attribute";
 import { createTagOptionCommand, createTicketTagCommand, updateTicketTagCommand } from "./ticket-tags";
 
 test("a stale lane destination does not clear an existing tag value", async () => {
-  const [ctx] = makeCommandArgs({ storage: plannerStorage(), params: {} });
+  const [ctx] = makeCommandArgs({ storage: createMemoryStorage(), params: {} });
   const tag = await createTicketTagCommand.run(ctx, { name: "Team" });
   const option = await createTagOptionCommand.run(ctx, { tagId: tag.id, name: "Product" });
   const ticket = await createTicketCommand.run(ctx, { title: "Work", tagIds: [option.id] });
@@ -24,7 +23,7 @@ test("a stale lane destination does not clear an existing tag value", async () =
 });
 
 test("a lane drop rejects a tag changed to multi-select after the view loaded", async () => {
-  const [ctx] = makeCommandArgs({ storage: plannerStorage(), params: {} });
+  const [ctx] = makeCommandArgs({ storage: createMemoryStorage(), params: {} });
   const tag = await createTicketTagCommand.run(ctx, { name: "Team" });
   const first = await createTagOptionCommand.run(ctx, { tagId: tag.id, name: "Product" });
   const second = await createTagOptionCommand.run(ctx, { tagId: tag.id, name: "Platform" });

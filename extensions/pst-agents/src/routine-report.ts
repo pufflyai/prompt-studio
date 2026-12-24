@@ -1,9 +1,8 @@
-import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { CommandContext, StorageGroup } from "@pstdio/sdk/extensions";
 import { confirmedReply } from "./activity-details";
 import { type AgentRun, isMatchingRunReceipt, loadRun } from "./run-schema";
-import type { SupervisorEdit } from "./storage";
 
-export async function retainRoutineReply(ctx: CommandContext, run: AgentRun, edits: SupervisorEdit[]) {
+export async function retainRoutineReply(ctx: CommandContext, run: AgentRun, edits: StorageGroup["edits"]) {
   if (!run.admissionKey || run.triggerKind !== "routine") return;
   const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
   if (!isMatchingRunReceipt(run, receipt) || !receipt.assistantMessageIds.length) return;
@@ -15,7 +14,8 @@ export async function retainRoutineReply(ctx: CommandContext, run: AgentRun, edi
   const saved = await loadRun(ctx.storage, run.id);
   if (!saved) return;
   edits.push({
-    target: saved.record,
+    recordId: saved.record.recordId,
+    expectedRevision: saved.record.revision,
     set: { ...(answer ? { "/routineReply": answer } : {}), ...(opening ? { "/opening": opening } : {}) },
   });
 }

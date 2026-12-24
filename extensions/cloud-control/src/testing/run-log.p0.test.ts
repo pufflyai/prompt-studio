@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
 import type { ExtensionAutomationApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
-import { workQueue } from "../cloud-records";
 import { collectSavedRunLog, enqueueRunLog, resumeRunLogs } from "./run-log";
-import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
-import { runSlot } from "./run-store";
+import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
 import type { RunRecord } from "./runs";
 
 async function fixture() {
-  const store = createRunStorage();
+  const store = createMemoryStorage();
   const record: RunRecord = {
     runId: "run",
     environmentId: "env",
@@ -30,7 +28,7 @@ async function fixture() {
       error: "retained diagnostic",
     },
   };
-  await seedRun(store, "run:run", record);
+  await store.set("run:run", record);
   const queued: Parameters<ExtensionAutomationApi["enqueue"]>[0][] = [];
   type Job = NonNullable<Awaited<ReturnType<ExtensionAutomationApi["get"]>>>;
   const jobs = new Map<string, Job>();
@@ -79,14 +77,14 @@ test("a timeout log is backfilled after cleanup without changing the saved outco
     },
     "run",
   );
-  expect((await runSlot(f.store, "run")).run).toMatchObject({
+  expect(await f.store.get("run:run")).toMatchObject({
     summary: {
       ...f.record.summary,
       logPath: "run.log",
       tail: "test reached timeout\nfull diagnostic",
     },
   });
-  expect(await workQueue(f.store, "pending-run-logs").lookup("run")).toBeUndefined();
+  expect(await f.store.collection("pending-run-logs").get("run")).toBeUndefined();
 });
 
 test("interrupted log collection resumes without depending on workspace ownership", async () => {
@@ -98,7 +96,7 @@ test("interrupted log collection resumes without depending on workspace ownershi
   await resumeRunLogs(f.ctx);
   expect(f.queued).toHaveLength(2);
   expect(f.queued[1]?.key).toBe("remote-tests:log:run:job-0");
-  expect((await runSlot(f.store, "run")).run?.summary).toEqual(f.record.summary);
+  expect((await f.store.get<RunRecord>("run:run"))?.summary).toEqual(f.record.summary);
 });
 
 test("an unavailable log download preserves both the timeout and recovery intent", async () => {
@@ -122,13 +120,13 @@ test("an unavailable log download preserves both the timeout and recovery intent
       "run",
     ),
   ).rejects.toBe(failure);
-  expect((await runSlot(f.store, "run")).run?.summary).toEqual(f.record.summary);
-  expect(await workQueue(f.store, "pending-run-logs").lookup("run")).toMatchObject({ runId: "run" });
+  expect((await f.store.get<RunRecord>("run:run"))?.summary).toEqual(f.record.summary);
+  expect(await f.store.collection("pending-run-logs").get("run")).toMatchObject({ runId: "run" });
 });
 
 test("a late uploaded timeout log survives an initial missing-object response", async () => {
   const f = await fixture();
-  await seedWork(f.store, "pending-run-logs", "run", { runId: "run", missingUntil: Date.now() + 30_000 });
+  await f.store.collection("pending-run-logs").put("run", { runId: "run", missingUntil: Date.now() + 30_000 });
   let downloads = 0;
   await collectSavedRunLog(
     {
@@ -141,7 +139,7 @@ test("a late uploaded timeout log survives an initial missing-object response", 
     },
     "run",
   );
-  expect((await runSlot(f.store, "run")).run?.summary).toMatchObject({
+  expect((await f.store.get<RunRecord>("run:run"))?.summary).toMatchObject({
     status: "timed_out",
     durationMs: 60000,
     logPath: "run.log",
@@ -151,7 +149,7 @@ test("a late uploaded timeout log survives an initial missing-object response", 
 
 test("expired missing-log recovery makes one final read and retains the timeout", async () => {
   const f = await fixture();
-  await seedWork(f.store, "pending-run-logs", "run", { runId: "run", missingUntil: Date.now() - 1 });
+  await f.store.collection("pending-run-logs").put("run", { runId: "run", missingUntil: Date.now() - 1 });
   let downloads = 0;
   await collectSavedRunLog(
     {
@@ -170,8 +168,8 @@ test("expired missing-log recovery makes one final read and retains the timeout"
     "run",
   );
   expect(downloads).toBe(1);
-  expect(await workQueue(f.store, "pending-run-logs").lookup("run")).toBeUndefined();
-  expect((await runSlot(f.store, "run")).run?.summary).toEqual(f.record.summary);
+  expect(await f.store.collection("pending-run-logs").get("run")).toBeUndefined();
+  expect((await f.store.get<RunRecord>("run:run"))?.summary).toEqual(f.record.summary);
 });
 
 test.each([
@@ -180,19 +178,10 @@ test.each([
 ])("durable log recovery advances a non-retryable local write failure (%s)", async (stage) => {
   const f = await fixture();
   await enqueueRunLog(f.ctx, "run");
-  const commit = f.store.records.commit;
+  const commit = f.store.records.commitIfCurrent;
   let unavailable = true;
-  f.store.records.commit = async (group) => {
-    if (
-      unavailable &&
-      stage === "CAS" &&
-      group.edits.some(
-        (edit) =>
-          edit.kind === "runs" &&
-          "replace" in edit &&
-          (edit.replace.summary as { logPath?: string } | undefined)?.logPath,
-      )
-    )
+  f.store.records.commitIfCurrent = async (group) => {
+    if (unavailable && stage === "CAS" && group.edits.some((edit) => edit.set?.["/summary/logPath"]))
       throw new Error("Local log metadata unavailable");
     return commit(group);
   };
@@ -219,11 +208,11 @@ test.each([
   expect(f.queued).toHaveLength(2);
   expect(f.queued[1]?.key).toBe("remote-tests:log:run:job-0");
   await collectSavedRunLog(deps, "run");
-  expect((await runSlot(f.store, "run")).run?.summary).toMatchObject({
+  expect((await f.store.get<RunRecord>("run:run"))?.summary).toMatchObject({
     status: "timed_out",
     durationMs: 60000,
     logPath: "run.log",
     tail: "retained log",
   });
-  expect(await workQueue(f.store, "pending-run-logs").lookup("run")).toBeUndefined();
+  expect(await f.store.collection("pending-run-logs").get("run")).toBeUndefined();
 });

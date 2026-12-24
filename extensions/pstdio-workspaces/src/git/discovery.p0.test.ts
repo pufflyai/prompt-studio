@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { workspaceStorage } from "../workspace-storage.test-fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { discoverGitWorkspace } from "./discovery";
 import { gitFixture } from "./git.test-fixture";
 
@@ -68,7 +67,7 @@ test("Git choice discovery tolerates an invalid user branch sort configuration",
 
 test("Git discovery hides the provider when the executable is missing", async () => {
   const ctx = makeCommandContext({
-    storage: workspaceStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       workspaces: { getDefault: async () => ({ id: "home", executionKind: "local", rootPath: "/example" }) },

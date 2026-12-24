@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { parsePageUrl } from "@pstdio/sdk/extensions";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { ticketDocumentPage } from "../data/ticket-page-target";
@@ -16,7 +15,7 @@ const singleLink = (result: Awaited<ReturnType<typeof documentLinkCommand.run>>)
 };
 
 test("saved document links resolve shorthand and file names to stable IDs", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Links" } }));
   const file = await createTicketFileCommand.run(
     ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "research.md" } }),
@@ -49,7 +48,7 @@ test("saved document links resolve shorthand and file names to stable IDs", asyn
 });
 
 test("menu links use the bound document and unselected ticket links open the body", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Links" } }));
   const file = await createTicketFileCommand.run(
     ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -69,7 +68,7 @@ test("menu links use the bound document and unselected ticket links open the bod
 });
 
 test("a deleted or foreign saved document cannot produce a link", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Links" } }));
   const other = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Other" } }));
   const file = await createTicketFileCommand.run(
@@ -97,7 +96,7 @@ test("a deleted or foreign saved document cannot produce a link", async () => {
 });
 
 test("duplicate file names require a document ID instead of choosing another file", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Links" } }));
   const files = [];
   for (let index = 0; index < 2; index++) {

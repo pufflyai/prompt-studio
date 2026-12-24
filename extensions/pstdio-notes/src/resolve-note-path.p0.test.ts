@@ -1,15 +1,21 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
-import { noteStorage } from "./note-storage.fixture";
+import {
+  createMemoryStorage as createIdStorage,
+  createMemoryRepoFiles,
+  createMemoryStorage,
+  makeCommandArgs,
+} from "@pstdio/sdk/testing";
 import { createNote } from "./notes";
 import { resolveNotePathCommand } from "./resolve-note-path";
 import { note } from "./resource-kinds";
+
+const coreIds = createIdStorage().ids;
 
 const fixture = () => {
   const mount = createMemoryRepoFiles();
   const workspace = { provider_state: "ready", files: "write" };
   const [ctx] = makeCommandArgs({
-    storage: noteStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       artifacts: { mount: () => mount },
@@ -31,7 +37,7 @@ const fixture = () => {
 
 test("note content paths open the note editor and other files stay workspace files", async () => {
   const { mount, claim, resolve } = fixture();
-  const created = await createNote(mount, noteStorage().records.ids.create(), "Launch plan");
+  const created = await createNote(mount, coreIds.create(), "Launch plan");
 
   expect(claim.prefix).toBe(".pstdio/extension-storage/pstdio.notes/documents/");
   expect(resolveNotePathCommand.id).toBe(claim.resolve.id);
@@ -49,7 +55,7 @@ test("note content paths open the note editor and other files stay workspace fil
 
 test("note paths follow the default workspace's file access", async () => {
   const { mount, workspace, resolve } = fixture();
-  const created = await createNote(mount, noteStorage().records.ids.create(), "Launch plan");
+  const created = await createNote(mount, coreIds.create(), "Launch plan");
 
   workspace.files = "read";
   expect(await resolve(`${created.id}/content.md`)).toMatchObject({ resource: { metadata: { writable: false } } });
@@ -59,12 +65,12 @@ test("note paths follow the default workspace's file access", async () => {
 
 test("canonical and historical allocated note paths resolve the same note", async () => {
   const { mount, resolve } = fixture();
-  const created = await createNote(mount, noteStorage().records.ids.create(), "Renamed note");
+  const created = await createNote(mount, coreIds.create(), "Renamed note");
   // The public claim also admits the new allocation before the manifest itself is renamed.
   const prefix = ".pstdio/extension-storage/pstdio.notes/documents/";
   expect(note.paths?.some((claim) => claim.prefix === prefix)).toBe(true);
   const [ctx] = makeCommandArgs({
-    storage: noteStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       artifacts: { mount: () => mount },

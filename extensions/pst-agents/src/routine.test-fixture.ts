@@ -1,10 +1,11 @@
 import type { SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { agentStorage } from "./agent-storage.fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { agentIndex } from "./indexes";
 import { createAgent } from "./profiles";
 
 export async function routineFixture() {
-  const storage = agentStorage();
+  const storage = createMemoryStorage();
+  await storage.records.defineIndexes([agentIndex]);
   const receipts = new Map<string, SessionSubmissionReceipt>();
   const inputs: SessionSubmissionInput[] = [];
   let loseResponse = false;
@@ -45,7 +46,8 @@ export async function routineFixture() {
             if (!receipt) {
               const guards = [...(input.precondition ? [input.precondition] : []), ...(input.preconditions ?? [])];
               for (const guard of guards) {
-                if (!storage.checkSubmission(guard)) {
+                const record = await storage.records.read(guard.recordId);
+                if (!record.exists || record.deleted || record.revision !== guard.revision) {
                   const error = new Error("The saved state changed before session admission.");
                   error.name = "SessionCreateRefused";
                   throw error;
@@ -94,7 +96,6 @@ export async function routineFixture() {
   return {
     ctx,
     agent,
-    checkSubmission: storage.checkSubmission,
     receipts,
     inputs,
     workspaces,

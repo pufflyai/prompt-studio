@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { listJobTemplates, removeJobTemplate, saveJobTemplate } from "./job-templates";
-import { createRunStorage } from "./run-storage-fixture";
 
 test("users can create, edit and remove project templates without a deployment or login", async () => {
   const files = createMemoryRepoFiles();
   const ctx = makeCommandContext({
-    storage: createRunStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: { projectFiles: files, workspaceFiles: undefined },
   });

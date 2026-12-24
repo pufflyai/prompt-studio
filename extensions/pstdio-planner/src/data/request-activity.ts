@@ -5,9 +5,9 @@ import {
   eventRef,
   projectEvents,
 } from "@pstdio/sdk/extensions";
-import { withReviews } from "./review-query-indexes";
 import { reviewOutcomesCollection, reviewRequestsCollection } from "./review-request-storage";
 import type { ReviewOutcome, ReviewRequest } from "./review-request-types";
+import { preparePlannerIndexes } from "./storage-indexes";
 import { ticketRecords } from "./ticket-records";
 import { withQueuedWriteGuard } from "./write-guard";
 
@@ -40,13 +40,13 @@ export const flushRequestActivity = (ctx: ActivityContext, requestId: string) =>
       if (!open || !(await ticketRecords(ctx.storage).get(open.value.ticketId))) return;
       if (open.value.activityPending) {
         await publishRequestActivity(ctx, open.value, "open", openedText(open.value));
-        await requests.updateIfUnchanged(requestId, open.observed, { ...open.value, activityPending: false });
+        await requests.updateIfUnchanged(requestId, open.revision, { ...open.value, activityPending: false });
       }
       const outcomes = reviewOutcomesCollection(ctx.storage);
       const close = await outcomes.read(requestId);
       if (close?.value.activityPending) {
         await publishRequestActivity(ctx, open.value, "closed", closedText(open.value, close.value));
-        await outcomes.updateIfUnchanged(requestId, close.observed, { ...close.value, activityPending: false });
+        await outcomes.updateIfUnchanged(requestId, close.revision, { ...close.value, activityPending: false });
       }
     } catch (error) {
       ctx.logger.warn("Could not publish the request to ticket Activity", {
@@ -63,19 +63,28 @@ export const requestActivityHook = defineHook({
 });
 
 export const recoverRequestActivity = async (ctx: ActivityContext) => {
-  for (const plan of ["requestActivity", "outcomeActivity"] as const) {
-    let after = "";
+  await preparePlannerIndexes(ctx.storage);
+  for (const index of ["review-request-pending-activity", "review-outcome-pending-activity"]) {
+    let lastId: string | undefined;
     for (;;) {
-      const page = await withReviews(ctx.storage, plan, { after }, (models, selection) =>
-        models.project({ selection, limit: 100 }),
-      );
-      if (!page.rows.length) break;
-      for (const { fields } of page.rows) {
-        if (typeof fields.key !== "string") throw new Error("Invalid review activity key");
-        after = fields.key;
-        await flushRequestActivity(ctx, after);
-      }
-      if (page.rows.length < 100) break;
+      const page = await ctx.storage.records.query({
+        index,
+        where: {
+          all: [
+            { field: "pending", op: "eq", value: true },
+            { field: "requestId", op: "notEmpty" },
+            ...(lastId ? [{ field: "requestId", op: "gt" as const, value: lastId }] : []),
+          ],
+        },
+        fields: ["requestId"],
+        limit: 100,
+      });
+      const ids = page.records
+        .map(({ fields }) => fields.requestId)
+        .filter((id): id is string => typeof id === "string");
+      if (!ids.length) break;
+      for (const id of ids) await flushRequestActivity(ctx, id);
+      lastId = ids.at(-1);
     }
   }
 };

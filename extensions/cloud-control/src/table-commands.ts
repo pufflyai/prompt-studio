@@ -1,5 +1,4 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { preference } from "./cloud-records";
 import { importTemplates } from "./commands";
 import { catalogTemplateParam, publishTemplate } from "./instance-commands";
 import { instancesFor } from "./instances";
@@ -8,8 +7,7 @@ import { providerParams } from "./machines";
 import { machineActionsSlot } from "./resources";
 
 const instanceId = async (ctx: CommandContext) => {
-  const id =
-    ctx.resource?.type === "instance" ? ctx.resource.id : await preference<string>(ctx.storage, "selected-instance");
+  const id = ctx.resource?.type === "instance" ? ctx.resource.id : await ctx.storage.get<string>("selected-instance");
   if (!id) throw new Error("Choose a PocketCoder instance.");
   return id;
 };

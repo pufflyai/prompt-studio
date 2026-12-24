@@ -1,7 +1,6 @@
 import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { fenceAgentBinding } from "./agent-target";
 import { channelError, requireTaskAuthority } from "./authorization";
-import { channelPage } from "./channel-model";
 import { readBinding, writeBinding } from "./inbound-store";
 import { channelsChanged, readConnection } from "./store";
 
@@ -47,14 +46,19 @@ export const queueRetirement = (ctx: ExtensionContextBase, channelId: string, ge
   ctx.automation.enqueue({
     command: commandRef,
     input: { params: { channelId, generation } },
-    key: ctx.storage.records.ids.create(),
+    key: ctx.storage.ids.create(),
   });
 
 export const reconcileBindingRetirements = async (ctx: ExtensionContextBase) => {
   const active = await ctx.automation.list({ commandId: commandRef, status: ["queued", "running"], limit: 1 });
   if (active.length) return;
-  const pending = await channelPage(ctx.storage, "retiring", {}, 20);
-  for (const { fields } of pending.rows) {
+  const pending = await ctx.storage.records.query({
+    index: "slack-bindings",
+    where: { field: "retiringGeneration", op: "exists" },
+    fields: ["channelId", "generation"],
+    limit: 20,
+  });
+  for (const { fields } of pending.records) {
     if (typeof fields.channelId !== "string" || typeof fields.generation !== "number") continue;
     await queueRetirement(ctx, fields.channelId, fields.generation);
   }

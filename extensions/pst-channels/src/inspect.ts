@@ -1,5 +1,4 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { channelPage } from "./channel-model";
 import { conversationProblem } from "./conversation-problems";
 
 const cursor = params.text({ label: l10n("destinations.cursor", "Page cursor") });
@@ -9,10 +8,15 @@ export const conversations = defineCommand({
   cli: { path: ["conversations", "list"] },
   params: { cursor, locale: params.text({ label: l10n("conversations.locale", "Language") }) },
   async run(ctx, { cursor, locale }) {
-    const { rows: records, after } = await channelPage(ctx.storage, "conversations", {}, 50, cursor);
+    const { records, cursor: nextCursor } = await ctx.storage.records.query({
+      index: "slack-inbox",
+      fields: ["id", "channelId", "threadTs", "status", "diagnostic", "sessionId", "priorSessionId"],
+      cursor,
+      limit: 50,
+    });
     return {
       items: records.map(({ fields }) => ({ ...fields, diagnostic: conversationProblem(fields.diagnostic, locale) })),
-      nextCursor: after ?? null,
+      nextCursor,
     };
   },
 });

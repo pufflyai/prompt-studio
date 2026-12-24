@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { l10n } from "@pstdio/sdk/extensions";
-import { plannerStorage } from "../../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { readTicketStatuses } from "../../data/status-operations";
 import { readTicketTags } from "../../data/tag-operations";
 import type { Ticket } from "../../data/types";
@@ -33,7 +32,7 @@ const propertyParam = (params: WireParam[], id: string) => {
 };
 
 const seed = async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const { statuses } = await readTicketStatuses(storage);
   const { tags } = await readTicketTags(storage);
   return { statuses, tags };

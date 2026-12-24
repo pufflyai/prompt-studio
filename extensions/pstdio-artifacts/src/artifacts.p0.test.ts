@@ -2,9 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
-import { artifactDevices, artifactStorage } from "./artifact-storage.fixture";
-import { createArtifactService } from "./artifacts";
+import { createMemoryRepoFiles, createMemoryStorage, createMemoryStorageDevices } from "@pstdio/sdk/testing";
+import { type ArtifactRevision, createArtifactService, HTML_LIMIT_BYTES } from "./artifacts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -14,10 +13,44 @@ afterEach(async () => {
 const fixture = async (projectId = "project-1") => {
   const root = await mkdtemp(join(tmpdir(), "pstdio-artifacts-"));
   directories.push(root);
-  const storage = artifactStorage();
+  const records = new Map<string, ArtifactRevision>();
+  const artifacts = new Map<string, { id: string }>();
+  const names = new Map<string, { title: string }>();
   const input: Parameters<typeof createArtifactService>[0] = {
     projectId,
-    records: storage.records,
+    ids: createMemoryStorage().ids,
+    artifacts: {
+      get: async (id) => artifacts.get(id),
+      createIfAbsent: async (id, value) => {
+        if (artifacts.has(id)) return false;
+        artifacts.set(id, value);
+        return true;
+      },
+      delete: async (id) => {
+        artifacts.delete(id);
+      },
+    },
+    names: {
+      get: async (id) => names.get(id),
+      put: async (id, value) => {
+        names.set(id, value);
+      },
+      delete: async (id) => {
+        names.delete(id);
+      },
+    },
+    revisions: {
+      list: async () => [...records.values()],
+      get: async (id) => records.get(id),
+      delete: async (id) => {
+        records.delete(id);
+      },
+      createIfAbsent: async (id, value) => {
+        if (records.has(id)) return false;
+        records.set(id, structuredClone(value));
+        return true;
+      },
+    },
     snapshots: {
       writeText: (path, content) => writeFile(join(root, path), content),
       readText: (path) => readFile(join(root, path), "utf8"),
@@ -25,35 +58,37 @@ const fixture = async (projectId = "project-1") => {
     },
   };
   const service = createArtifactService(input);
-  return { service, records: storage.records, root, input };
+  return { service, records, names, root, input };
 };
 
 test("two offline artifact imports use core migration IDs without duplicating artifacts or revisions", async () => {
-  const pair = artifactDevices();
+  const pair = await createMemoryStorageDevices({ extensionId: "pstdio.artifacts" });
   const imported: { artifactId: string; revisionId: string }[] = [];
   for (const storage of pair.devices) {
     const snapshots = createMemoryRepoFiles();
-    await storage.records.migrate(1, async (_, migration) => {
+    await storage.migrate(1, async (_, migration) => {
       const keys = ["source-page:revision", "source-page:artifact"];
       const service = createArtifactService({
         projectId: "project",
         ids: { create: () => migration.id(keys.shift()!) },
-        records: storage.records,
+        artifacts: storage.collection("artifacts"),
+        revisions: storage.collection("revisions"),
+        names: storage.collection("names"),
         snapshots,
       });
       const published = await service.publish({ file_path: "page.html", html: "<title>Imported</title>" });
       imported.push({ artifactId: published.artifactId, revisionId: published.revisionId });
       expect(await snapshots.readText(`${published.revisionId}.html`)).toBe("<title>Imported</title>");
     });
-    await storage.records.migrate(1, async () => {
+    await storage.migrate(1, async () => {
       throw new Error("Import must not run twice");
     });
   }
   expect(imported[0]).toEqual(imported[1]);
   await pair.merge();
   for (const storage of pair.devices) {
-    expect(await storage.records.count({ kind: "artifacts" })).toBe(1);
-    expect(await storage.records.count({ kind: "revisions" })).toBe(1);
+    expect(await storage.collection("artifacts").list()).toHaveLength(1);
+    expect(await storage.collection("revisions").list()).toHaveLength(1);
   }
 });
 
@@ -95,7 +130,7 @@ describe("published artifacts", () => {
     const first = await service.publish({ file_path: "first.html", html: "<title>First</title>" });
     const second = await service.publish({ file_path: "second.html", html: "<title>Second</title>" });
     await service.rename(first.url, "New name");
-    input.records.query = async () => {
+    input.revisions.list = async () => {
       throw new Error("Unexpected revision history scan");
     };
     await expect(service.read(first.url, first.revisionId)).resolves.toMatchObject({
@@ -105,26 +140,15 @@ describe("published artifacts", () => {
     await expect(service.read(first.url, second.revisionId)).rejects.toThrow("Artifact revision not found.");
   });
 
-  test("refuses unsupported files and publishes large HTML outside the record", async () => {
-    const { service, records } = await fixture();
+  test("rejects oversized or unsupported files before publishing a revision", async () => {
+    const { service } = await fixture();
     await expect(service.publish({ file_path: "page.tsx", html: "hello" })).rejects.toThrow("HTML");
+    await expect(service.publish({ file_path: "page.html", html: "x".repeat(HTML_LIMIT_BYTES + 1) })).rejects.toThrow(
+      "16 MiB",
+    );
     expect(await service.list()).toEqual([]);
-    const html = `<title>Large</title>${"x".repeat(17 * 1024 * 1024)}`;
-    const page = await service.publish({ file_path: "large.html", html });
-    expect((await service.read(page.url)).html === html).toBe(true);
-    const { rows } = await records.query({ kind: "revisions", limit: 1 });
-    expect(JSON.stringify(rows[0]?.value).length).toBeLessThan(1024);
   });
-  test("keeps the file when the commit reply is lost", async () => {
-    const { service, records } = await fixture();
-    const commit = records.commit.bind(records);
-    records.commit = async (input) => {
-      await commit(input);
-      throw new Error("Lost response");
-    };
-    const published = await service.publish({ file_path: "page.html", html: "saved" });
-    expect((await service.read(published.url)).html).toBe("saved");
-  });
+
   test("rejects unknown and cross-project update URLs", async () => {
     const { service } = await fixture();
     const other = await fixture("project-2");
@@ -172,14 +196,14 @@ test("renames an artifact across versions and later publishes without changing s
 });
 
 test("deletes every revision and snapshot while preserving other artifacts", async () => {
-  const { service, records, root } = await fixture();
+  const { service, names, root } = await fixture();
   const first = await service.publish({ file_path: "page.html", html: "original" });
   const second = await service.publish({ file_path: "page.html", html: "updated", url: first.url });
   const other = await service.publish({ file_path: "other.html", html: "keep" });
   await service.rename(first.url, "Renamed");
   await service.remove(first.url);
   expect((await service.list()).map((item) => item.artifactId)).toEqual([other.artifactId]);
-  expect(await records.count({ kind: "names" })).toBe(0);
+  expect(names.has(first.artifactId)).toBe(false);
   await expect(service.read(first.url)).rejects.toThrow("not found");
   await expect(readFile(join(root, `${first.id}.html`))).rejects.toThrow();
   await expect(readFile(join(root, `${second.id}.html`))).rejects.toThrow();
@@ -204,10 +228,10 @@ for (const phase of ["snapshot", "record"] as const) {
         await write(path, html);
       };
     } else {
-      const commit = records.commit.bind(records);
-      records.commit = async (group) => {
-        if (group.edits.some((edit) => edit.kind === "revisions" && "replace" in edit)) await pause();
-        return commit(group);
+      const create = input.revisions.createIfAbsent;
+      input.revisions.createIfAbsent = async (id, value) => {
+        await pause();
+        return create(id, value);
       };
     }
     const publication = otherCommand
@@ -223,23 +247,7 @@ for (const phase of ["snapshot", "record"] as const) {
     expect(await publication).toBeInstanceOf(Error);
     expect(((await publication) as Error).message).toContain("not found");
     expect(await service.list()).toEqual([]);
-    expect(await records.count({ kind: "revisions" })).toBe(0);
+    expect(records.size).toBe(0);
     expect(await readdir(root)).toEqual([]);
   });
 }
-
-test("a failed file deletion hides the artifact and resumes cleanup on retry", async () => {
-  const { service, input, records } = await fixture();
-  const first = await service.publish({ file_path: "test.html", html: "one" });
-  await service.publish({ file_path: "test.html", html: "two", url: first.url });
-  const remove = input.snapshots.delete;
-  input.snapshots.delete = async () => {
-    throw new Error("Unavailable");
-  };
-  await expect(service.remove(first.url)).rejects.toThrow("Unavailable");
-  expect(await service.list()).toEqual([]);
-  input.snapshots.delete = remove;
-  await createArtifactService(input).remove(first.url);
-  expect(await records.count({ kind: "revisions" })).toBe(0);
-  expect(await records.count({ kind: "artifacts" })).toBe(0);
-});

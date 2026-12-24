@@ -12,7 +12,6 @@ const setup = defineView({
   },
 });
 export default defineExtension({
-  storage: { kinds: { setup: { upgrade: { prefix: "setup" } } } },
   defaultLocale: "en",
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),

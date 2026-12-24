@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { act } from "./actions";
-import { sessionStorage } from "./session-storage.test-fixture";
+import { nativeSubmissionIndex } from "./native-submission";
 import { readSnapshot } from "./snapshot";
 
 test("saved-session snapshot offers reply fork and dispatch preserves its completed message ID", async () => {
@@ -16,7 +16,7 @@ test("saved-session snapshot offers reply fork and dispatch preserves its comple
   const ctx = makeCommandContext({
     params: {},
     projectId: "p",
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
     overrides: {
       workspaces: { list: async () => [] },
       account: { devices: async () => [] },

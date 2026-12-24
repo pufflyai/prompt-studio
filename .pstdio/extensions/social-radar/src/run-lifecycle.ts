@@ -1,9 +1,8 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { z } from "zod";
-import { addRadar, radarItems, readRadar, reviseRadar, threadSummaries } from "./radar-records";
 import { finishRun, isNewPost, type Run } from "./schemas";
 import { readSettings } from "./settings";
-import { changed, qualifiedPageRef, runRef } from "./store";
+import { changed, qualifiedPageRef, runRef, runsOf, threadsOf } from "./store";
 import { plural } from "./text";
 
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
@@ -20,7 +19,7 @@ export const serializeRun = async <T>(ctx: ExtensionContextBase, operation: () =
   }
 };
 export const requireRun = async (ctx: ExtensionContextBase, id: string) => {
-  const run = await readRadar(ctx, "runs", id);
+  const run = await runsOf(ctx).get(id);
   if (!run) throw new Error("Run not found.");
   return run;
 };
@@ -47,13 +46,14 @@ const notify = (ctx: ExtensionContextBase, run: Run, title: string) =>
   });
 const failRun = async (ctx: ExtensionContextBase, run: Run, reason: string) => {
   const failed = { ...run, status: "failed" as const, failureReason: reason, finishedAt: new Date().toISOString() };
-  await reviseRadar(ctx, "runs", run, failed);
+  await runsOf(ctx).update(run.id, failed);
   await changed(ctx, run.id);
   await notify(ctx, failed, "Social radar run failed");
 };
 export const startRun = (ctx: ExtensionContextBase) =>
   serializeRun(ctx, async () => {
-    for (const run of await radarItems(ctx, "runs")) {
+    const runs = runsOf(ctx);
+    for (const run of await runs.list()) {
       if (run.status !== "running") continue;
       const session = run.sessionId ? await ctx.sessions.get(run.sessionId) : null;
       if (session?.status && activeStatuses.has(session.status))
@@ -63,19 +63,18 @@ export const startRun = (ctx: ExtensionContextBase) =>
     const { agent } = await readSettings(ctx.settings);
     const now = new Date();
     const run: Run = { id: crypto.randomUUID(), status: "running", sessionId: "", startedAt: now.toISOString() };
-    await addRadar(ctx, "runs", run);
+    await runs.put(run.id, run);
     try {
       const session = await ctx.sessions.create({
         title: `Social radar ${now.toLocaleDateString("sv-SE")}`,
         prompt: `Use the social-radar skill. Run id: ${run.id}. Start with pst social-radar get-context --runId ${run.id}. Save results through social-radar commands. Finish with pst social-radar finish-run. Read only: never post, reply, like, follow, or send messages.`,
         harness: agent,
       });
-      const started = await requireRun(ctx, run.id);
-      await reviseRadar(ctx, "runs", started, { ...started, sessionId: session.id });
+      await runs.update(run.id, { ...run, sessionId: session.id });
       await changed(ctx, run.id);
       return { runId: run.id, sessionId: session.id };
     } catch (error) {
-      await failRun(ctx, await requireRun(ctx, run.id), error instanceof Error ? error.message : String(error));
+      await failRun(ctx, run, error instanceof Error ? error.message : String(error));
       throw error;
     }
   });
@@ -92,18 +91,18 @@ export const completeRun = (ctx: ExtensionContextBase, input: unknown) =>
       if (count > channel.budget) throw new Error(`Search budget exceeded for ${site}.`);
     }
     const done: Run = { ...run, ...data, status: "done", finishedAt: new Date().toISOString() };
-    const found = (await threadSummaries(ctx, { "/value/runId": run.id })).filter((item) => !isNewPost(item));
+    const found = (await threadsOf(ctx).list()).filter((item) => item.runId === run.id && !isNewPost(item));
     const mentions = found.filter((item) => !isNewPost(item) && item.mention).length;
     // Notify before marking the run done, so a failed notification can be retried by finishing again.
     await notify(ctx, done, `Social radar: ${plural(mentions, "mention")}, ${plural(found.length, "thread")}`);
-    await reviseRadar(ctx, "runs", run, done);
+    await runsOf(ctx).update(run.id, done);
     await changed(ctx, run.id);
     return { runId: run.id };
   });
 /** A session that ends while its run is still running never called finish-run. */
 export const sessionEnded = (ctx: ExtensionContextBase, sessionId: string, reason: string) =>
   serializeRun(ctx, async () => {
-    for (const run of await radarItems(ctx, "runs")) {
+    for (const run of await runsOf(ctx).list()) {
       if (run.status === "running" && run.sessionId === sessionId) await failRun(ctx, run, reason);
     }
   });

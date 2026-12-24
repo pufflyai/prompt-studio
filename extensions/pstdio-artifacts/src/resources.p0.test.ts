@@ -1,23 +1,17 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
-import { artifactStorage } from "./artifact-storage.fixture";
+import { createMemoryRepoFiles, createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { commands } from "./commands";
 import { artifactTarget } from "./contracts";
 import { artifactResources } from "./resources";
 
 const fixture = (projectId = "project-one") => {
-  const storage = artifactStorage();
+  const storage = createMemoryStorage();
   const files = createMemoryRepoFiles();
   const snapshots = createMemoryRepoFiles();
   const [ctx] = makeCommandArgs({
     storage,
     params: {},
-    overrides: {
-      resources: { removed: async () => {} },
-      projectId,
-      projectFiles: files,
-      artifacts: { mount: () => snapshots },
-    },
+    overrides: { projectId, projectFiles: files, artifacts: { mount: () => snapshots } },
   });
   const publish = async (title: string, url?: string) => {
     await files.writeText("page.html", `<title>${title}</title>`);

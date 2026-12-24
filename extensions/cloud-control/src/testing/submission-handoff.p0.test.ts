@@ -10,9 +10,8 @@ import { cleanupEnvironmentCommand, enqueueEnvironmentCleanup, recoverEnvironmen
 import { activeRun, claimEnvironment, releaseEnvironment } from "./environments";
 import { localProcess } from "./process-fixture";
 import { unfinishedRuns } from "./run-recovery";
-import { createRunStorage, seedWork } from "./run-storage-fixture";
-import { runSlot } from "./run-store";
-import { listRuns, type RunDeps, startRun } from "./runs";
+import { createRunStorage } from "./run-storage-fixture";
+import { listRuns, type RunDeps, type RunRecord, startRun } from "./runs";
 
 const commandId = (command: Parameters<ExtensionAutomationApi["enqueue"]>[0]["command"]) =>
   typeof command === "string" ? command : command.id;
@@ -90,7 +89,7 @@ test.each([
       },
     },
   });
-  const commit = store.records.commit;
+  const collection = store.collection.bind(store);
   let injected = false;
   const interrupt = async () => {
     injected = true;
@@ -101,18 +100,27 @@ test.each([
     }
     throw new Error("Handoff storage unavailable");
   };
-  store.records.commit = async (group) => {
-    const handoff = group.edits.some((edit) =>
-      kept
-        ? edit.kind === "environment-claims" && "replace" in edit && edit.replace.released
-        : edit.kind === "environment-cleanups",
-    );
-    if (!injected && handoff) {
-      if (failure === "before handoff") return interrupt();
-      await commit(group);
-      return interrupt();
-    }
-    return commit(group);
+  store.collection = <T>(name: string) => {
+    const current = collection<T>(name);
+    return {
+      ...current,
+      createIfAbsent: async (id: string, value: T) => {
+        if (!kept && !injected && name === "environment-cleanups") {
+          if (failure === "before handoff") return interrupt();
+          await current.createIfAbsent(id, value);
+          return interrupt();
+        }
+        return current.createIfAbsent(id, value);
+      },
+      deleteIfValue: async (id: string, value: T) => {
+        if (kept && !injected && name === "environment-claims") {
+          if (failure === "before handoff") return interrupt();
+          await current.deleteIfValue(id, value);
+          return interrupt();
+        }
+        return current.deleteIfValue(id, value);
+      },
+    };
   };
   const deps: RunDeps = {
     projectId: "project",
@@ -142,7 +150,7 @@ test.each([
   const unfinished = [];
   for await (const record of unfinishedRuns(store)) unfinished.push(record.runId);
   expect(unfinished).toEqual([saved.runId]);
-  await seedWork(store, "run-collectors", saved.runId, { jobId: failed.id });
+  await store.collection("run-collectors").put(saved.runId, { jobId: failed.id });
   await recoverEnvironmentCleanup.run(ctx, {});
   expect(queued.some((job) => commandId(job.command) === "runs.collect")).toBe(true);
   // Execute the jobs the actual sweep admitted, including direct cleanup admitted
@@ -156,7 +164,7 @@ test.each([
     job.status = "succeeded";
   }
   await recoverEnvironmentCleanup.run(ctx, {});
-  const recovered = (await runSlot(store, `${saved.runId}`)).run;
+  const recovered = await store.get<RunRecord>(`run:${saved.runId}`);
   expect(recovered?.summary).toEqual(saved.summary);
   expect(recovered?.pendingResult).toBeUndefined();
   expect(await activeRun(store, "env")).toBe(failure === "replaced claim" ? "replacement" : null);

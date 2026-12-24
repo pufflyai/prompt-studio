@@ -3,7 +3,7 @@ import { loadAgent, requireDevice } from "./profiles";
 import { currentAdmissionOwner } from "./run-owner";
 import { readRunWorkspaceSessions } from "./run-workspace";
 import { type AgentRun, loadRun, projectRunStatus, runKind } from "./runs";
-import { saveRecords } from "./storage";
+import { requireSaved } from "./storage";
 export async function reconcileRun(ctx: CommandContext, id: string, decision: "adopt" | "abandon") {
   const saved = await loadRun(ctx.storage, id);
   if (!saved) throw new Error("Run not found.");
@@ -22,13 +22,19 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
     status: result ? "submitted" : "abandoned",
     sessionId: result?.id ?? null,
   } satisfies AgentRun;
-  await saveRecords(ctx.storage, [
-    {
-      target: profile,
-      set: { "/activeRunId": result ? id : null },
-    },
-    { target: record, replace: updated },
-  ]);
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: profile.recordId,
+          expectedRevision: profile.revision,
+          set: { "/activeRunId": result ? id : null },
+        },
+        { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
+      ],
+    }),
+  );
   return updated;
 }
 

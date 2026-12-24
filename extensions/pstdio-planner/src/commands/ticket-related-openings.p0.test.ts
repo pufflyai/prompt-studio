@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionSessionQuery } from "@pstdio/sdk/extensions";
-import { plannerStorage } from "../data/planner-storage.fixture";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "./command-context.fixture";
 import { sessionRecord } from "./session-record.fixture";
 import { ticketRelatedOpeningsCommand } from "./ticket-related-openings";
@@ -26,7 +25,7 @@ const session = sessionRecord({
 test("ticket opening selects its latest non-archived linked session as a Side preview", async () => {
   const queries: (ExtensionSessionQuery | undefined)[] = [];
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resource: { type: "ticket", id: "ticket-1" },
@@ -64,7 +63,7 @@ test("ticket opening selects its latest non-archived linked session as a Side pr
 
 test("tickets without a linked session have no automatic opening", async () => {
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resource: { type: "ticket", id: "empty" },
@@ -76,7 +75,7 @@ test("tickets without a linked session have no automatic opening", async () => {
 
 test("unrelated resource contexts do not query sessions", async () => {
   const ctx = makeCommandContext({
-    storage: plannerStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       resource: { type: "workspace", id: "workspace" },

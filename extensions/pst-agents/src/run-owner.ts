@@ -1,7 +1,7 @@
-import type { ExtensionContextBase, RecordView } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, StorageRecord } from "@pstdio/sdk/extensions";
 import { type Agent, requireProfileGeneration } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
-import { hash, metadata as recordMetadata, saveRecords } from "./storage";
+import { hash, requireSaved } from "./storage";
 
 export class WakeAdmissionOwnerMismatch extends Error {}
 
@@ -37,13 +37,17 @@ export const unconfirmedScheduledAdmission =
 
 export async function beginScheduledAdmission(
   ctx: ExtensionContextBase,
-  { record, run }: { record: RecordView; run: AgentRun },
+  { record, run }: { record: StorageRecord; run: AgentRun },
 ) {
   if (run.submissionStarted) throw new Error(unconfirmedScheduledAdmission);
   // Submission keys are account-scoped. Once a request may have crossed the host boundary,
   // only an exact receipt can resolve it. A missing receipt cannot justify another submission.
-  await saveRecords(ctx.storage, [{ target: record, set: { "/submissionStarted": true } }]);
-  const current = await ctx.storage.records.get(record.id);
-  if (!current) throw new Error("Run not found.");
-  return { record: current, run: runSchema.parse(recordMetadata(current)) };
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId: record.recordId, expectedRevision: record.revision, set: { "/submissionStarted": true } }],
+    }),
+  );
+  const current = await ctx.storage.records.read(record.recordId);
+  return { record: current, run: runSchema.parse(current.value) };
 }

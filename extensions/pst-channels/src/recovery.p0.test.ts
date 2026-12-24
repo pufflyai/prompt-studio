@@ -1,17 +1,16 @@
 import { expect, jest, test } from "bun:test";
-import { projectRecordId } from "@pstdio/sdk/data";
 import type { AutomationRun } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
-import { channelsStorage } from "./channels-storage.fixture";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import { cancelConnectionEdit, editConnection } from "./connection-edit";
 import type { Delivery } from "./delivery";
 import { monitorGateway } from "./gateway-monitor";
-import { readBinding, writeBinding } from "./inbound-store";
+import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import {
   type Connection,
+  channelIndexes,
   deliveryJournal,
   readConnection,
   readDestination,
@@ -44,7 +43,7 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
 });
 
 const setup = async (value?: Connection, previousRun = automationRun("terminal", "succeeded")) => {
-  const storage = channelsStorage();
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
   if (value) await writeConnection(storage, (await readConnection(storage)).record, value);
   const local = value ?? baseConnection;
   const runs: string[] = [];
@@ -635,9 +634,9 @@ test("unreadable setup records leave the connection status and disconnect contro
     { ...baseConnection, health: "verified", inboundAppId: "A123" },
     automationRun("terminal", "running"),
   );
-  const read = storage.records.get.bind(storage.records);
-  const failed = projectRecordId(storage.records.projectId, "destination/default");
-  storage.records.get = async (id) => {
+  const read = storage.records.read.bind(storage.records);
+  const failed = storage.records.id("destination/default");
+  storage.records.read = async (id) => {
     if (id === failed) throw new Error("storage unavailable");
     return read(id);
   };
@@ -736,9 +735,9 @@ test("the supervisor keeps its gateway lease during slow work only while it owns
   });
   const blocked = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
-  const query = storage.records.readModels.select.bind(storage.records.readModels);
-  storage.records.readModels.select = async (input) => {
-    if (input.plan === "interrupted") {
+  const query = storage.records.query.bind(storage.records);
+  storage.records.query = async (input) => {
+    if (input.index === "deliveries") {
       blocked.resolve();
       await resume.promise;
     }
@@ -802,9 +801,9 @@ test.each([
       return [] as never;
     };
   }
-  const query = storage.records.readModels.select.bind(storage.records.readModels);
-  storage.records.readModels.select = async (input) => {
-    if (phase === "deliveries" && input.plan === "queued") await stall();
+  const query = storage.records.query.bind(storage.records);
+  storage.records.query = async (input) => {
+    if (input.index === phase) await stall();
     return query(input);
   };
   const controller = new AbortController();
@@ -830,7 +829,7 @@ test.each([
       ["start", "starting", "workspace"].includes(phase) ? "starting" : "verified",
     );
     expect(JSON.stringify(logs)).toContain("offline");
-    storage.records.readModels.select = query;
+    storage.records.query = query;
     await connectionCommands.reconcile.run(ctx, {});
     expect(runs).toHaveLength(1);
     expect((await readConnection(storage)).value).toMatchObject({ generation: 2, deliveryGeneration: 1 });
@@ -901,21 +900,19 @@ test.each([
   const controller = new AbortController();
   Object.assign(ctx, { signal: controller.signal });
   const resume = Promise.withResolvers<void>();
-  const commit = storage.records.commit.bind(storage.records);
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
   let interrupted = false;
   let restoring = true;
-  storage.records.commit = async (input) => {
-    const edit = input.edits[0];
-    const value = edit && "replace" in edit ? edit.replace : undefined;
-    const state = value?.status;
-    const health = value?.health;
+  storage.records.commitIfCurrent = async (input) => {
+    const state = (input.edits[0]?.replace as Delivery | undefined)?.status;
+    const health = (input.edits[0]?.replace as Connection | undefined)?.health;
     if (!interrupted && phase === "offline-error" && health === "offline") {
       interrupted = true;
       throw new Error("offline update failed");
     }
     if (!interrupted && phase === "refused" && state === "queued") {
       interrupted = true;
-      return { state: "refused", operationId: input.operationId, conflicts: [] };
+      return null;
     }
     if (((phase === "restore" && !interrupted) || (phase === "cleanup" && restoring)) && state === "queued") {
       interrupted = true;
@@ -975,10 +972,9 @@ test.each([
   jest.useFakeTimers();
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
-    // Let asynchronous record reads settle between heartbeats without extending the stall deadline.
-    for (let elapsed = 0; elapsed < 390_000; elapsed += 1_000) {
+    for (let i = 0; i < 26; i++) {
       await new Promise<void>((resolve) => setImmediate(resolve));
-      jest.advanceTimersByTime(1_000);
+      jest.advanceTimersByTime(15_000);
     }
     expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
     if (["claim", "restore", "offline-error", "refused", "cleanup"].includes(phase)) expect(interrupted).toBe(true);
@@ -1022,8 +1018,8 @@ test("shutdown restores a claim that commits after cleanup first reads the queue
   const monitor = monitorGateway(ctx, baseConnection, "gateway", "revision");
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
-  const commit = storage.records.commit.bind(storage.records);
-  storage.records.commit = async (input) => {
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (input) => {
     entered.resolve();
     await resume.promise;
     return commit(input);
@@ -1059,13 +1055,12 @@ test.each([
     );
   }
   rememberUnsent("terminal", previous);
-  const commit = storage.records.commit.bind(storage.records);
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
   const blocked = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
-  storage.records.commit = async (input) => {
-    const edit = input.edits[0];
-    if (edit && "replace" in edit && edit.replace.id === previous.id) {
-      if (failure === "refused") return { state: "refused", operationId: input.operationId, conflicts: [] };
+  storage.records.commitIfCurrent = async (input) => {
+    if ((input.edits[0]?.replace as Delivery)?.id === previous.id) {
+      if (failure === "refused") return null;
       blocked.resolve();
       await resume.promise;
     }
@@ -1083,7 +1078,7 @@ test.each([
     await sweep;
     expect(await journal.read("alert-b")).toMatchObject({ status: "uncertain" });
     expect(await journal.read(previous.id)).toMatchObject({ status: "sending" });
-    storage.records.commit = commit;
+    storage.records.commitIfCurrent = commit;
     await connectionCommands.reconcile.run(ctx, {});
     expect(await journal.read(previous.id)).toMatchObject({ status: "queued", attempts: 0 });
   } finally {

@@ -105,7 +105,7 @@ async function saveResolution(
   const before = findRule(book.rules, p.ref)!;
   const after = { ...before, statement: before.statement.replace(p.conflict, () => p.choice) };
   const amendment = prepareAmendment(book, snapshot, {
-    id: ctx.storage.records.ids.create(),
+    id: ctx.storage.ids.create(),
     title: p.question,
     reason: p.rationale || p.context || p.choice,
     operations: [{ type: "AMEND", before, after }],

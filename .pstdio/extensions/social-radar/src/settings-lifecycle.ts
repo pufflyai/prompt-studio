@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { pausedChannelIds, savePause } from "./channel-state";
+import { pausedChannelsOf } from "./channel-state";
 import { type RadarSettings, readSettings, settingsSchema, writeSettings } from "./settings";
 import { changed } from "./store";
 
@@ -18,8 +18,9 @@ export const serializeSettings = async <T>(ctx: ExtensionContextBase, operation:
 export const changeSettings = (ctx: ExtensionContextBase, update: (settings: RadarSettings) => unknown) =>
   serializeSettings(ctx, async () => {
     const data = settingsSchema.parse(update(await readSettings(ctx.settings)));
-    for (const id of await pausedChannelIds(ctx)) {
-      if (!data.channels.some((channel) => channel.id === id)) await savePause(ctx, id, false);
+    const paused = pausedChannelsOf(ctx);
+    for (const channel of await paused.list()) {
+      if (!data.channels.some((configured) => configured.id === channel.id)) await paused.delete(channel.id);
     }
     const saved = await writeSettings(ctx.settings, data);
     await changed(ctx);

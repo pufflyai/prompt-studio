@@ -1,46 +1,140 @@
-import type { RecordKindDeclarations } from "@pstdio/sdk/extensions";
-import { activityModel } from "./activity-model";
+import type { StorageRecordIndex } from "@pstdio/sdk/extensions";
 
+export const agentIndex = {
+  name: "agents",
+  keyPrefix: "agent:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    name: { path: ["name"], type: "string" },
+    enabled: { path: ["enabled"], type: "boolean" },
+    deviceId: { path: ["deviceId"], type: "string" },
+    deleting: { path: ["deleting"], type: "boolean" },
+    harness: { path: ["harness", "harnessId"], type: "string" },
+    model: { path: ["harness", "model"], type: "string" },
+  },
+  equality: ["deviceId", "id"],
+  orderBy: [{ field: "name", direction: "asc" }],
+} satisfies StorageRecordIndex;
+
+export const runIndex = {
+  name: "agent-runs",
+  keyPrefix: "run:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+    status: { path: ["status"], type: "string" },
+    sessionId: { path: ["sessionId"], type: "string" },
+    requestId: { path: ["requestId"], type: "string" },
+    promptHash: { path: ["promptHash"], type: "string" },
+    triggerKind: { path: ["triggerKind"], type: "string" },
+    identityRevision: { path: ["identityRevision"], type: "string" },
+    memoryRevision: { path: ["memoryRevision"], type: "string" },
+    threadId: { path: ["threadId"], type: "string" },
+    admissionKey: { path: ["admissionKey"], type: "string" },
+    harness: { path: ["harness"], type: "string" },
+    model: { path: ["model"], type: "string" },
+  },
+  equality: ["agentId", "identityRevision", "memoryRevision", "sessionId", "requestId", "threadId", "id"],
+  orderBy: [
+    { field: "createdAt", direction: "desc" },
+    { field: "id", direction: "desc" },
+  ],
+} satisfies StorageRecordIndex;
+
+export const memoryIndex = {
+  name: "memory-revisions",
+  keyPrefix: "memory:",
+  fields: {
+    key: { path: [], type: "string", derive: { kind: "collectionKey" } },
+    agentId: { path: ["agentId"], type: "string" },
+    // Hides unapproved snapshots left by removed memory proposals from memory history.
+    visible: {
+      path: ["pendingLearning"],
+      type: "boolean",
+      derive: {
+        kind: "expression",
+        expression: { op: "not", args: [{ op: "eq", args: [{ variable: "value" }, { literal: true }] }] },
+      },
+    },
+    createdAt: { path: ["createdAt"], type: "string" },
+  },
+  equality: ["agentId", "visible"],
+  orderBy: [{ field: "createdAt", direction: "desc" }],
+} satisfies StorageRecordIndex;
+
+export const identityIndex = {
+  ...memoryIndex,
+  name: "identity-revisions",
+  keyPrefix: "identity:",
+} satisfies StorageRecordIndex;
+
+export const externalWorkspaceIndex = {
+  name: "external-workspaces",
+  keyPrefix: "external-workspace:",
+  fields: {
+    key: { path: ["key"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    identityRevision: { path: ["identityRevision"], type: "string" },
+    memoryRevision: { path: ["memoryRevision"], type: "string" },
+  },
+  equality: ["agentId", "identityRevision", "memoryRevision"],
+  orderBy: [{ field: "key", direction: "asc" }],
+} satisfies StorageRecordIndex;
+
+export const channelApprovalIndex = {
+  name: "channel-approvals",
+  keyPrefix: "external-policy:",
+  fields: {
+    agentId: { path: ["agentId"], type: "string" },
+    channelId: { path: ["channelId"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "channelId", direction: "asc" }],
+} satisfies StorageRecordIndex;
+
+// Keep wake keys with Supervisor history so retrying an old key cannot run a new task.
+export const scheduledWakeIndex = {
+  name: "scheduled-wakes",
+  keyPrefix: "scheduled-wake:",
+  fields: {
+    key: { path: ["key"], type: "string" },
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    deviceId: { path: ["deviceId"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+  },
+  equality: ["agentId", "deviceId"],
+  orderBy: [{ field: "createdAt", direction: "desc" }],
+} satisfies StorageRecordIndex;
+
+// Records left by the removed memory proposals feature. The index stays so deleting a Supervisor still erases them.
+export const learningIndex = {
+  name: "agent-learning",
+  keyPrefix: "learning:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    policyRevision: { path: ["policyRevision"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+    mode: { path: ["mode"], type: "string" },
+    cancellationPending: { path: ["cancellationPending"], type: "boolean" },
+    state: { path: ["state"], type: "string" },
+  },
+  equality: ["agentId", "policyRevision", "state", "cancellationPending"],
+  orderBy: [
+    { field: "createdAt", direction: "desc" },
+    { field: "id", direction: "desc" },
+  ],
+} satisfies StorageRecordIndex;
 export const learningPolicyKey = (agentId: string) => `learning-policy:${agentId}`;
-
-const byAgent = { equality: ["agentId"] };
-const history = { indexes: [{ ...byAgent, orderBy: ["createdAt"] }] };
-const pins = ["identityRevision", "memoryRevision"].map((pointer) => ({ equality: ["agentId", pointer] }));
-
-export const supervisorStorage = {
-  kinds: {
-    agents: {
-      upgrade: { prefix: "agent:" },
-      indexes: [{ orderBy: ["name"] }, { equality: ["deviceId"], orderBy: ["name"] }],
-    },
-    "identity-revisions": { upgrade: { prefix: "identity:" }, ...history },
-    "memory-revisions": { upgrade: { prefix: "memory:" }, ...history },
-    "activity-posts": { upgrade: { prefix: "activity-posts:" }, indexes: [byAgent] },
-    "agent-runs": {
-      upgrade: { prefix: "run:" },
-      indexes: [
-        ...history.indexes,
-        ...pins,
-        { equality: ["sessionId", "requestId"] },
-        { equality: ["sessionId"], orderBy: ["createdAt"] },
-      ],
-    },
-    routines: { upgrade: { prefix: "routine:" }, indexes: [{ ...byAgent, orderBy: ["nextDueAt"] }] },
-    "routine-occurrences": {
-      upgrade: { prefix: "occurrence:" },
-      indexes: [{ equality: ["routineId"], orderBy: ["dueAt"] }],
-    },
-    "scheduled-wakes": {
-      upgrade: { prefix: "scheduled-wake:" },
-      indexes: [byAgent, { equality: ["deviceId"], orderBy: ["createdAt"] }],
-    },
-    "wake-owner": { upgrade: { prefix: "wake-owner:" } },
-    "external-workspaces": { upgrade: { prefix: "external-workspace:" }, indexes: [byAgent, ...pins] },
-    "external-thread": { upgrade: { prefix: "external-thread:" } },
-    "channel-approvals": { upgrade: { prefix: "external-policy:" }, indexes: [byAgent] },
-    // Retain cleanup for the removed learning feature.
-    "agent-learning": { upgrade: { prefix: "learning:" }, indexes: [byAgent] },
-    "learning-policy": { upgrade: { prefix: "learning-policy:" } },
-  } satisfies RecordKindDeclarations,
-  readModels: [activityModel],
-};
+export const postIndex = {
+  name: "activity-posts",
+  keyPrefix: "activity-posts:",
+  fields: {
+    key: { path: [], type: "string", derive: { kind: "collectionKey" } },
+    agentId: { path: ["agentId"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "key", direction: "asc" }],
+} satisfies StorageRecordIndex;

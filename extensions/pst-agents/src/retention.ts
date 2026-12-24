@@ -1,13 +1,20 @@
-import type { ExtensionContextBase, RecordView } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, StorageQueryRecord, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { learningPolicyKey } from "./indexes";
-import { type Agent, agentSchema, loadAgent, profileSlot, requireDevice, requireLocalProject } from "./profiles";
+import {
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  learningIndex,
+  learningPolicyKey,
+  scheduledWakeIndex,
+} from "./indexes";
+import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { isExpired } from "./run-expiry";
 import { isMatchingRunReceipt } from "./run-schema";
 import { readRunWorkspaceSessions } from "./run-workspace";
 import { readRun, runRef } from "./runs";
 import { cancelSavedWakeJobs, wakeOwnerRecord } from "./scheduled-wake-store";
-import { address, identityKey, memoryKey, requireRecord, StaleRevision, saveRecords } from "./storage";
+import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
 
 // Deleting shared history needs a separate retention policy. Keep cleanup local-only.
 async function requireRetentionOwner(ctx: ExtensionContextBase, agent: Agent) {
@@ -24,13 +31,25 @@ const histories = [
   { index: "memory-revisions", pointer: "memoryRevision", prefix: "memory:", key: memoryKey },
 ] as const;
 
-async function guardedDelete(ctx: ExtensionContextBase, profile: RecordView, records: RecordView[]) {
+async function guardedDelete(ctx: ExtensionContextBase, profile: StorageRecord, records: StorageRecord[]) {
   // Every admission and head edit changes the profile. Compare it in the same local
   // owner lock as deletion so a newly published current version or receipt wins.
-  await saveRecords(
-    ctx.storage,
-    records.map((target) => ({ target, remove: true })),
-    [profile],
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: profile.recordId,
+          expectedRevision: profile.revision,
+          set: { "/activeRunId": agentSchema.parse(profile.value).activeRunId },
+        },
+        ...records.map((record) => ({
+          recordId: record.recordId,
+          expectedRevision: record.revision,
+          deleted: true,
+        })),
+      ],
+    }),
   );
 }
 
@@ -40,37 +59,40 @@ async function collectCandidate(
   ctx: ExtensionContextBase,
   history: History,
   agent: Agent,
-  item: RecordView,
+  item: StorageQueryRecord,
   recent: Set<string>,
   now: Date,
 ) {
-  const record = item;
-  const recordId = record.id;
-  if (recordId === address(ctx.storage.records, history.key(agent[history.pointer]))) return;
+  const { recordId, fields } = item;
+  if (recordId === ctx.storage.records.id(history.key(agent[history.pointer]))) return;
+  const record = await ctx.storage.records.read(recordId);
+  if (!record.exists || record.deleted) return;
   const info = revisionInfo.parse(record.value);
   if (info.agentId !== agent.id) throw new Error("History owner changed. Reload before cleanup.");
   if (recent.has(recordId) && Date.parse(info.createdAt) >= now.getTime() - historyDays * 86400_000) return;
+  const key = z.string().parse(fields.key);
+  if (!key.startsWith(history.prefix)) throw new Error("History identity changed. Reload before cleanup.");
   if (!(await revisionIsUnpinned(ctx, history, agent, item))) return "pinned";
   return record;
 }
 
 async function findCandidates(ctx: ExtensionContextBase, history: History, agent: Agent, now: Date) {
   // Unapproved snapshots left by removed memory proposals expire with ordinary history.
-  const query = { kind: history.index, where: { agentId: agent.id }, orderBy: "createdAt", desc: true };
-  const newest = await ctx.storage.records.query({ ...query, limit: historyCount });
-  const recent = new Set(newest.rows.map(({ id }) => id));
-  const records: RecordView[] = [];
+  const where = { field: "agentId", op: "eq" as const, value: agent.id };
+  const newest = await ctx.storage.records.query({ index: history.index, where, limit: historyCount, fields: [] });
+  const recent = new Set(newest.records.map(({ recordId }) => recordId));
+  const records: StorageRecord[] = [];
   let cursor: string | undefined;
   let pinned = 0;
   do {
-    const page = await ctx.storage.records.query({ ...query, limit: 100, after: cursor });
-    for (const item of page.rows) {
+    const page = await ctx.storage.records.query({ index: history.index, where, limit: 100, fields: ["key"], cursor });
+    for (const item of page.records) {
       const candidate = await collectCandidate(ctx, history, agent, item, recent, now);
       if (candidate === "pinned") pinned++;
       else if (candidate) records.push(candidate);
       if (records.length === batchSize) break;
     }
-    cursor = page.next ?? undefined;
+    cursor = page.cursor ?? undefined;
   } while (cursor && records.length < batchSize);
   return { records, pinned };
 }
@@ -100,60 +122,58 @@ async function ensureResolvedRuns(ctx: ExtensionContextBase, agent: Agent) {
   let cursor: string | undefined;
   do {
     const page = await ctx.storage.records.query({
-      kind: "agent-runs",
-      orderBy: "createdAt",
-      desc: true,
+      index: "agent-runs",
       limit: 100,
-      after: cursor,
-      where: { agentId: agent.id },
+      fields: ["id"],
+      cursor,
+      where: { field: "agentId", op: "eq", value: agent.id },
     });
-    for (const { value: fields } of page.rows) {
+    for (const { fields } of page.records) {
       const run = await readRun(ctx.storage, z.string().parse(fields.id));
       if (run.status === "uncertain" || run.status === "submitting")
         throw new Error("Review and resolve the uncertain run before deleting the agent.");
     }
-    cursor = page.next ?? undefined;
+    cursor = page.cursor ?? undefined;
   } while (cursor);
 }
 
 async function sweepErasedRecords(
   ctx: ExtensionContextBase,
-  profile: RecordView,
+  profile: StorageRecord,
   index: string,
-  canRemove: (record: RecordView) => Promise<boolean>,
+  canRemove: (record: StorageRecord, item: StorageQueryRecord) => Promise<boolean>,
 ) {
   const agent = agentSchema.parse(profile.value);
   let removed = 0;
   while (true) {
-    const records: RecordView[] = [];
+    const records: StorageRecord[] = [];
     let cursor: string | undefined;
     let retained = 0;
     do {
       const page = await ctx.storage.records.query({
-        kind: index,
+        index,
         limit: 100,
-        after: cursor,
-        where: { agentId: agent.id },
-        ...(["identity-revisions", "memory-revisions", "agent-runs"].includes(index) && {
-          orderBy: "createdAt",
-          desc: true,
-        }),
+        fields: index === "agent-runs" ? [] : ["key"],
+        cursor,
+        where: { field: "agentId", op: "eq", value: agent.id },
       });
-      for (const record of page.rows) {
-        if (await canRemove(record)) records.push(record);
+      for (const item of page.records) {
+        const record = await ctx.storage.records.read(item.recordId);
+        if (await canRemove(record, item)) records.push(record);
         else retained++;
         if (records.length === batchSize) break;
       }
-      cursor = page.next ?? undefined;
+      cursor = page.cursor ?? undefined;
     } while (cursor && records.length < batchSize);
     if (!records.length) return { removed, retained };
     await requireRetentionOwner(ctx, agent);
     await guardedDelete(ctx, profile, records);
     removed += records.length;
+    profile = await ctx.storage.records.read(profile.recordId);
   }
 }
 
-async function canRemoveRun(ctx: ExtensionContextBase, record: RecordView) {
+async function canRemoveRun(ctx: ExtensionContextBase, record: StorageRecord) {
   const { id } = z.object({ id: z.string() }).parse(record.value);
   const run = await readRun(ctx.storage, id);
   if (run.status === "uncertain" || run.status === "submitting") throw new Error("Resolve the uncertain run first.");
@@ -177,49 +197,53 @@ async function canRemoveRun(ctx: ExtensionContextBase, record: RecordView) {
   return (await ctx.sessions.get(run.sessionId)) === null;
 }
 
-async function revisionIsUnpinned(ctx: ExtensionContextBase, history: History, agent: Agent, item: RecordView) {
-  const key = z
-    .tuple([z.literal("project"), z.literal(ctx.storage.records.projectId), z.literal("kv"), z.string()])
-    .parse(JSON.parse(item.id))[3];
+async function revisionIsUnpinned(ctx: ExtensionContextBase, history: History, agent: Agent, item: StorageQueryRecord) {
+  const key = z.string().parse(item.fields.key);
   if (!key.startsWith(history.prefix)) throw new Error("History identity changed. Reload before cleanup.");
-  for (const kind of ["agent-runs", "external-workspaces"]) {
+  for (const index of ["agent-runs", externalWorkspaceIndex.name]) {
     const pins = await ctx.storage.records.query({
-      kind,
+      index,
+      fields: [],
       limit: 1,
-      where: { agentId: agent.id, [history.pointer]: key.slice(history.prefix.length) },
+      where: {
+        all: [
+          { field: "agentId", op: "eq", value: agent.id },
+          { field: history.pointer, op: "eq", value: key.slice(history.prefix.length) },
+        ],
+      },
     });
-    if (pins.rows.length) return false;
+    if (pins.records.length) return false;
   }
   return true;
 }
 
 // The canonical id is reused after deletion. Remove its scheduled work and
 // permissions before releasing it, including prompts retained by past occurrences.
-async function eraseSettings(ctx: ExtensionContextBase, profile: RecordView, agent: Agent) {
+async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, agent: Agent) {
   const { records } = ctx.storage;
   let removed = 0;
   async function erase(index: string, value: string) {
     while (true) {
       const page = await records.query({
-        kind: index,
+        index,
         limit: batchSize,
-        ...(index === "routine-occurrences"
-          ? { orderBy: "dueAt", where: { routineId: value } }
-          : { where: { agentId: value }, ...(index === "routines" && { orderBy: "nextDueAt" }) }),
+        fields: index === routineIndex.name ? ["id"] : [],
+        where: { field: index === occurrenceIndex.name ? "routineId" : "agentId", op: "eq", value },
       });
-      const batch = page.rows;
-      if (!batch.length) return;
-      if (index === "routines") {
-        for (const row of batch) await erase("routine-occurrences", z.string().parse(row.value.id));
+      if (!page.records.length) return;
+      const batch = await Promise.all(page.records.map((row) => records.read(row.recordId)));
+      if (index === routineIndex.name) {
+        for (const row of page.records) await erase(occurrenceIndex.name, z.string().parse(row.fields.id));
       }
       await requireRetentionOwner(ctx, agent);
       await guardedDelete(ctx, profile, batch);
       removed += batch.length;
+      profile = await records.read(profile.recordId);
     }
   }
-  for (const index of ["routines", "channel-approvals", "agent-learning"]) await erase(index, agent.id);
-  const policy = await records.get(address(records, learningPolicyKey(agent.id)));
-  if (policy) {
+  for (const index of [routineIndex, channelApprovalIndex, learningIndex]) await erase(index.name, agent.id);
+  const policy = await records.read(records.id(learningPolicyKey(agent.id)));
+  if (policy.exists && !policy.deleted) {
     await requireRetentionOwner(ctx, agent);
     await guardedDelete(ctx, profile, [policy]);
     removed++;
@@ -229,10 +253,10 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: RecordView, age
 
 /** Explicit erase can resume from the deleting profile after interruption. */
 export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, expectedRevision: string) {
-  let { record: profile } = await profileSlot(ctx.storage, agentId);
+  let profile = await ctx.storage.records.read(ctx.storage.records.id(agentKey(agentId)));
   await requireLocalProject(ctx);
-  if (!profile) throw new Error("Supervisor not found.");
-  if (profile.value.retired) return { deleted: true, removed: 0, retainedRuns: 0, assetsCollected: false };
+  if (!profile.exists) throw new Error("Supervisor not found.");
+  if (profile.deleted) return { deleted: true, removed: 0, retainedRuns: 0, assetsCollected: false };
   const agent = agentSchema.parse(profile.value);
   await requireRetentionOwner(ctx, agent);
   if (agent.configRevision !== expectedRevision) throw new StaleRevision();
@@ -241,20 +265,25 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
     await requireRetentionOwner(ctx, agent);
     const wakeOwner = await wakeOwnerRecord(ctx.storage, agent);
     await requireRetentionOwner(ctx, agent);
-    await saveRecords(ctx.storage, [
-      { target: profile, set: { "/deleting": true } },
-      { target: requireRecord(wakeOwner, "Wake owner unavailable."), remove: true },
-    ]);
+    requireSaved(
+      await ctx.storage.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [
+          { recordId: profile.recordId, expectedRevision: profile.revision, set: { "": { ...agent, deleting: true } } },
+          { recordId: wakeOwner.recordId, expectedRevision: wakeOwner.revision, deleted: true },
+        ],
+      }),
+    );
+    profile = await ctx.storage.records.read(profile.recordId);
   }
-  profile = requireRecord(await ctx.storage.records.get(profile.id), "Supervisor not found.");
   const settings = await eraseSettings(ctx, profile, agent);
-
+  profile = await ctx.storage.records.read(profile.recordId);
   const runs = await sweepErasedRecords(ctx, profile, "agent-runs", (record) => canRemoveRun(ctx, record));
-
+  profile = await ctx.storage.records.read(profile.recordId);
   // A Slack session has a host receipt even when the worker lost the response.
   // Receipts can expire or become invisible after a sign-in. Check the bound workspace as well.
-  const external = await sweepErasedRecords(ctx, profile, "external-workspaces", async (record) => {
-    const key = z.string().parse(record.value.key);
+  const external = await sweepErasedRecords(ctx, profile, externalWorkspaceIndex.name, async (record, item) => {
+    const key = z.string().parse(item.fields.key);
     const receipt = await ctx.sessions.submissions.get({ key }).catch((error: unknown) => {
       if (error instanceof Error && error.message === "expired_submission_key") return null;
       throw error;
@@ -269,23 +298,30 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
       throw error;
     }
   });
+  profile = await ctx.storage.records.read(profile.recordId);
   const posts = await sweepErasedRecords(ctx, profile, "activity-posts", async () => true);
   let removed = posts.removed + runs.removed + settings + external.removed;
   for (const history of histories) {
-    const swept = await sweepErasedRecords(ctx, profile, history.index, (item) =>
+    profile = await ctx.storage.records.read(profile.recordId);
+    const swept = await sweepErasedRecords(ctx, profile, history.index, (_record, item) =>
       revisionIsUnpinned(ctx, history, agent, item),
     );
     removed += swept.removed;
   }
-
-  const wakes = await sweepErasedRecords(ctx, profile, "scheduled-wakes", async (record) => {
+  profile = await ctx.storage.records.read(profile.recordId);
+  const wakes = await sweepErasedRecords(ctx, profile, scheduledWakeIndex.name, async (record) => {
     await cancelSavedWakeJobs(ctx, record);
     return true;
   });
   removed += wakes.removed;
   const retainedRuns = runs.retained + external.retained;
   if (retainedRuns) return { deleted: false, removed, retainedRuns, assetsCollected: false };
-
-  await saveRecords(ctx.storage, [{ target: profile, replace: { retired: true } }]);
+  profile = await ctx.storage.records.read(profile.recordId);
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId: profile.recordId, expectedRevision: profile.revision, deleted: true }],
+    }),
+  );
   return { deleted: true, removed, retainedRuns: 0, assetsCollected: false };
 }

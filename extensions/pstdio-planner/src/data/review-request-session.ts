@@ -27,25 +27,6 @@ const sessionPrompt = (shorthand: string, input: Pick<ReviewRequest, "title" | "
     "Saving a response does not perform the requested action. Use the matching Planner command for that.",
   ].join("\n\n");
 
-// The request payload keeps its imported collection address. Sessions link to the public request ID.
-const ensureRequestAnchor = async (ctx: CommandContext, request: ReviewRequest) => {
-  const { records } = ctx.storage;
-  const { id, ticketId } = request;
-  const kind = "planner-review-request";
-  let anchor = await records.get(id);
-  if (!anchor) {
-    await records.commit({
-      operationId: crypto.randomUUID(),
-      conditional: true,
-      localGuards: [{ id, at: null }],
-      edits: [{ kind, id, set: { "/ticketId": ticketId } }],
-    });
-    anchor = await records.get(id);
-  }
-  if (anchor?.kind !== kind || anchor.value.ticketId !== ticketId)
-    throw new Error("Could not link this review request.");
-};
-
 const startReviewRequestSession = async (ctx: CommandContext, requestId: string) => {
   const stored = await reviewRequestsCollection(ctx.storage).get(requestId);
   if (!stored) throw new Error(`Unknown review request "${requestId}".`);
@@ -71,7 +52,6 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
     ? await ctx.sessions.get(request.context.relatedSessionId)
     : null;
   const reusable = relatedSession && canReuseSession(relatedSession, ticket.id) ? relatedSession : null;
-  await ensureRequestAnchor(ctx, request);
   const session =
     reusable ??
     (await ctx.sessions.create({
@@ -99,7 +79,7 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
   for (let attempt = 0; attempt < 5; attempt++) {
     const latest = await requests.read(request.id);
     if (!latest) throw new Error("The request was removed.");
-    const linked = await requests.updateIfUnchanged(request.id, latest.observed, {
+    const linked = await requests.updateIfUnchanged(request.id, latest.revision, {
       ...latest.value,
       context: { ...latest.value.context, sessionId: session.id },
     });

@@ -1,5 +1,4 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { type CloudSlot, cloudSlot, writeCloud } from "./cloud-records";
 import {
   expectedCloudSignInParam,
   getDeployed,
@@ -22,24 +21,39 @@ export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess
 async function dismissMachine(
   ctx: CommandContext,
   target: ReturnType<typeof deployedMachineIdentity>,
-  key: string,
-  existing: CloudSlot,
+  recordId: string,
+  existing: Awaited<ReturnType<CommandContext["storage"]["records"]["read"]>>,
 ) {
+  const records = ctx.storage.records;
   const checkSuperseded = async () => {
-    const current = await cloudSlot(ctx.storage, "settings", key);
-    if (current.row?.value.value === true) return false;
+    const current = await records.read(recordId);
+    if (!current.deleted && current.value === true) return false;
     throw new Error("Machine removal was superseded");
   };
   const operationId = crypto.randomUUID();
-  // Only true means link cleanup finished. A claim can be retried after a crash.
-  if (!(await writeCloud(existing, { value: operationId }, operationId))) return checkSuperseded();
-  const claim = await cloudSlot(ctx.storage, "settings", key);
-  if (claim.row?.value.value !== operationId) return checkSuperseded();
+  // The operation ID marks a retryable claim. Only true means link cleanup finished.
+  const saved = await records.commit({
+    operationId,
+    edits: [{ recordId, expectedRevision: existing.revision, replace: operationId, deleted: false }],
+  });
+  if (saved.state === "refused" || saved.state === "needs-attention")
+    throw new Error(saved.reason ?? "Cannot save dismissal");
+  const claim = await records.read(recordId);
+  if (claim.value !== operationId) return checkSuperseded();
   try {
     await ctx.resources.removed(target);
-    if (!(await writeCloud(claim, { value: true }))) return checkSuperseded();
+    const completed = await records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: claim.revision, replace: true }],
+    });
+    if (!completed) return checkSuperseded();
+    if (completed.state === "refused" || completed.state === "needs-attention")
+      throw new Error(completed.reason ?? "Cannot complete dismissal");
   } catch (error) {
-    await writeCloud(claim, {});
+    await records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: claim.revision, deleted: true }],
+    });
     throw error;
   }
   return true;
@@ -64,11 +78,13 @@ export const deployedSelectionWorker = defineCommand({
         const target = deployedMachineIdentity(ctx, machineId, access);
         try {
           const key = dismissedDeployedMachineKey(machineId, access);
-          const existing = remove ? await cloudSlot(ctx.storage, "settings", key) : undefined;
-          if (existing?.row?.value.value === true) return;
+          const records = ctx.storage.records;
+          const recordId = records.id(key);
+          const existing = remove ? await records.read(recordId) : undefined;
+          if (existing && !existing.deleted && existing.value === true) return;
           const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
           if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
-          if (existing && !(await dismissMachine(ctx, target, key, existing))) return;
+          if (existing && !(await dismissMachine(ctx, target, recordId, existing))) return;
           await recordMachineAction(ctx, target.id, null);
           await ctx.events.emit(changed, {});
         } catch (error) {

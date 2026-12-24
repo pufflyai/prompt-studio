@@ -1,11 +1,10 @@
 import { defineCommand, params, workbenchPanels } from "@pstdio/sdk/extensions";
 import { pausedChannelIds } from "../channel-state";
-import { radarItems, threadSummaries } from "../radar-records";
 import { completeRun, requireRun, startRun } from "../run-lifecycle";
 import { finishRun, isNewPost, type Thread } from "../schemas";
 import { readSettings } from "../settings";
 import { mediaRuleOf } from "../sites";
-import { newest } from "../store";
+import { ideasOf, newest, runsOf, threadsOf } from "../store";
 import { localDay } from "../text";
 
 const day = 86_400_000;
@@ -53,7 +52,7 @@ export const getContext = defineCommand({
     const settings = await readSettings(ctx.settings);
     const paused = await pausedChannelIds(ctx);
     const finished = newest(
-      (await radarItems(ctx, "runs")).filter((item) => item.status === "done"),
+      (await runsOf(ctx).list()).filter((item) => item.status === "done"),
       (item) => item.startedAt,
     );
     // A run that skipped a channel did not read it, so the channel keeps its earlier window.
@@ -61,7 +60,7 @@ export const getContext = defineCommand({
       finished.find((item) => item.searches?.[channelId] && !item.skippedSites?.some((skip) => skip.site === channelId))
         ?.startedAt ?? new Date(Date.now() - day).toISOString();
     const today = localDay(run.startedAt);
-    const threads = await threadSummaries(ctx);
+    const threads = await threadsOf(ctx).list();
     // Follow up for a week after answering, at most once a day, so old answers stop costing searches.
     const followUps = threads
       .filter(
@@ -101,10 +100,10 @@ export const listDigest = defineCommand({
   cli: true,
   params: { runId: params.text() },
   async run(ctx, { runId }) {
-    const runs = newest(await radarItems(ctx, "runs"), (item) => item.startedAt);
+    const runs = newest(await runsOf(ctx).list(), (item) => item.startedAt);
     const run = runId ? await requireRun(ctx, runId) : (runs[0] ?? null);
-    const threads = run ? await radarItems(ctx, "threads", { "/value/runId": run.id }) : [];
-    const ideas = run ? await radarItems(ctx, "ideas", { "/value/runId": run.id }) : [];
+    const threads = (await threadsOf(ctx).list()).filter((thread) => thread.runId === run?.id);
+    const ideas = (await ideasOf(ctx).list()).filter((idea) => idea.runId === run?.id);
     return { run, threads, ideas };
   },
 });
@@ -114,7 +113,7 @@ export const listAnswered = defineCommand({
   title: "Read answered threads",
   cli: true,
   async run(ctx) {
-    const answered = await threadSummaries(ctx, { "/value/status": "answered" });
+    const answered = (await threadsOf(ctx).list()).filter((thread) => thread.status === "answered");
     return { threads: newest(answered, (thread) => thread.answeredAt ?? "").map(answeredSummary) };
   },
 });

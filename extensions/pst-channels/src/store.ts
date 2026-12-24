@@ -8,10 +8,9 @@ import {
   type ExtensionContextBase,
   type ExtensionStorageApi,
   eventRef,
-  type JsonObject,
+  type StorageRecord,
+  type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
-import { channelPage } from "./channel-model";
-import { audienceRevision, type ChannelSlot, channelSlot, commitChannels } from "./channel-records";
 import { type Delivery, type DeliveryJournal, recoverDelivery } from "./delivery";
 import { slackLinks } from "./slack-links";
 
@@ -66,38 +65,98 @@ export type Destination = {
 
 export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string; filesReleased?: true };
 
-export const schemaValue = <T>(slot: ChannelSlot) => {
-  if (!slot.row) return;
-  const { $asset, channelRevision, ...value } = slot.row.value;
-  if (value.schema !== 1) throw new Error("This Channels record belongs to an unsupported storage version.");
+export const channelIndexes: StorageRecordIndex[] = [
+  {
+    name: "providers",
+    keyPrefix: "provider/",
+    orderBy: [{ field: "teamId", direction: "asc" }],
+    fields: { teamId: { path: ["teamId"], type: "string" } },
+  },
+  {
+    name: "destinations",
+    keyPrefix: "destination/",
+    orderBy: [{ field: "alias", direction: "asc" }],
+    fields: {
+      alias: { path: ["alias"], type: "string" },
+      channelName: { path: ["channelName"], type: "string" },
+      channelId: { path: ["channelId"], type: "string" },
+      teamId: { path: ["teamId"], type: "string" },
+    },
+  },
+  {
+    name: "deliveries",
+    keyPrefix: "delivery/",
+    orderBy: [{ field: "createdAt", direction: "desc" }],
+    equality: ["status", "id", "receipt", "uploadTs", "alertSource", "inboundId", "mirrorPending"],
+    alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
+    fields: {
+      id: { path: ["id"], type: "string" },
+      teamId: { path: ["target", "teamId"], type: "string" },
+      destination: { path: ["destination"], type: "string" },
+      revision: { path: ["revision"], type: "number" },
+      status: { path: ["status"], type: "string" },
+      grantRevision: { path: ["grantRevision"], type: "string" },
+      mirrorPending: { path: ["mirrorPending"], type: "boolean" },
+      inboundId: { path: ["post", "inboundId"], type: "string" },
+      targetTeam: { path: ["target", "teamId"], type: "string" },
+      targetChannel: { path: ["target", "channelId"], type: "string" },
+      alertSource: { path: ["alertSource"], type: "string" },
+      receipt: { path: ["receipt"], type: "string" },
+      uploadTs: { path: ["uploadTs"], type: "string" },
+      streamAction: { path: ["streamAction"], type: "string" },
+      error: { path: ["error"], type: "string" },
+      retryAt: { path: ["retryAt"], type: "number" },
+      createdAt: { path: ["createdAt"], type: "number" },
+    },
+  },
+];
+
+export const schemaValue = <T>(record: StorageRecord) => {
+  if (!record.exists || record.deleted) return;
+  const { value } = record;
+  if (!value || typeof value !== "object" || !("schema" in value) || value.schema !== 1) {
+    throw new Error("This Channels record belongs to an unsupported storage version.");
+  }
   return value as T;
 };
 
-export const save = (
+export const save = async (
   storage: ExtensionStorageApi,
-  slot: ChannelSlot,
-  replace: JsonObject,
+  record: StorageRecord,
+  next: NonNullable<StorageRecord["value"]>,
   asset?: AssetReference | null,
-) => commitChannels(storage, [{ slot, replace, asset }]);
+) => {
+  const operationId = storage.ids.create();
+  const edit = {
+    recordId: record.recordId,
+    expectedRevision: record.revision,
+    replace: next,
+    ...(asset !== undefined ? { asset } : {}),
+  };
+  const outcome = record.exists
+    ? await storage.records.commitIfCurrent({ operationId, edits: [edit] })
+    : await storage.records.commit({ operationId, edits: [edit] });
+  return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
+};
 
 export const connectionKey = "slack-connection";
 
 export const readConnection = async (storage: ExtensionStorageApi, scope = "") => {
   const key = scope.startsWith("@") ? `provider/${scope.slice(1).split("/")[0]}` : connectionKey;
-  const record = await channelSlot(storage, key);
+  const record = await storage.records.read(storage.records.id(key));
   return { record, value: schemaValue<Connection>(record) };
 };
 
-export const writeConnection = (storage: ExtensionStorageApi, observed: ChannelSlot, next: Connection) =>
+export const writeConnection = (storage: ExtensionStorageApi, observed: StorageRecord, next: Connection) =>
   save(storage, observed, next);
 
 export const readDestination = async (storage: ExtensionStorageApi, alias: string) => {
-  const record = await channelSlot(storage, `destination/${alias}`);
+  const record = await storage.records.read(storage.records.id(`destination/${alias}`));
   return { record, value: schemaValue<Destination>(record) };
 };
 
-export const writeDestination = (storage: ExtensionStorageApi, observed: ChannelSlot, next: Destination) =>
-  save(storage, observed, { ...next, fromSource: false, audienceRevision: storage.records.ids.create() });
+export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
+  save(storage, observed, { ...next, fromSource: false, audienceRevision: storage.ids.create() });
 
 // Stage a new destination for the same commit as the binding. Removing the source also stops these deliveries.
 export const prepareSourceAudience = async (
@@ -106,8 +165,17 @@ export const prepareSourceAudience = async (
   channelId: string,
   channelName?: string,
 ) => {
-  const saved = await storage.records.query({ kind: "destinations", where: { teamId, channelId }, limit: 1 });
-  if (saved.rows.length) return;
+  const saved = await storage.records.query({
+    index: "destinations",
+    where: {
+      all: [
+        { field: "teamId", op: "eq", value: teamId },
+        { field: "channelId", op: "eq", value: channelId },
+      ],
+    },
+    limit: 1,
+  });
+  if (saved.records.length) return;
   const first = await readDestination(storage, "default");
   let alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
   if (first.value && teamId.startsWith("@"))
@@ -115,40 +183,39 @@ export const prepareSourceAudience = async (
   let previous = alias === "default" ? first : await readDestination(storage, alias);
   // A user may have reassigned the original alias. Keep its existing audience.
   if (previous.value) {
-    alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.records.ids.create(), "hex").slice(0, 20)}`;
+    alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.ids.create(), "hex").slice(0, 20)}`;
     previous = await readDestination(storage, alias);
   }
   if (previous.value) throw new Error("The Slack destination changed. Check the channel and try again.");
   return {
-    slot: previous.record,
+    recordId: previous.record.recordId,
+    expectedRevision: previous.record.revision,
     replace: {
       schema: 1,
       alias,
       teamId,
       channelId,
       fromSource: true,
-      audienceRevision: storage.records.ids.create(),
+      audienceRevision: storage.ids.create(),
       ...(channelName ? { channelName } : {}),
     } satisfies Destination,
   };
 };
 
-export async function listDestinations(storage: ExtensionStorageApi, after?: string) {
-  const { rows, next } = await storage.records.query({ kind: "destinations", orderBy: "alias", limit: 50, after });
-  return {
-    rows: rows.map((row) => {
-      const { alias, channelName, channelId, teamId } = row.value;
-      return { alias, channelName, channelId, teamId, revision: audienceRevision(row) };
-    }),
-    next,
-  };
-}
+export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>
+  storage.records.query({ index: "destinations", limit: 50, cursor });
 
 export const listDeliveries = (storage: ExtensionStorageApi, cursor?: string) =>
-  channelPage(storage, "deliveries", {}, 50, cursor);
+  storage.records.query({
+    index: "deliveries",
+    where: { field: "createdAt", op: "exists" },
+    orderBy: [{ field: "createdAt", direction: "desc" }],
+    limit: 50,
+    cursor,
+  });
 
 export const readDelivery = async (storage: ExtensionStorageApi, id: string) => {
-  const record = await channelSlot(storage, `delivery/${id}`);
+  const record = await storage.records.read(storage.records.id(`delivery/${id}`));
   const value = schemaValue<StoredDelivery | { schema: 1; available: true }>(record);
   return { record, value: value && "status" in value ? value : undefined };
 };
@@ -209,7 +276,7 @@ export const stageDelivery = async (
 
 export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: string) => {
   const payload = await storage.assets.stage({
-    operationId: storage.records.ids.create(),
+    operationId: storage.ids.create(),
     source: new Blob([text], { type: "text/markdown" }),
   });
   await storage.assets.verifyComplete([payload]);
@@ -253,14 +320,21 @@ export const reconcileInterruptedDeliveries = async (
   const ids: string[] = [];
   let cursor: string | undefined;
   do {
-    const page = await channelPage(storage, "interrupted", {}, 50, cursor)
+    const page = await storage.records
+      .query({
+        index: "deliveries",
+        where: { field: "status", op: "eq", value: "sending" },
+        fields: ["id"],
+        limit: 50,
+        cursor,
+      })
       // Another writer made the cursor stale. The rest waits for the next pass.
       .catch((error: unknown) => {
         if (!cursor) throw error;
-        return { rows: [], after: undefined };
+        return { records: [], cursor: null };
       });
-    for (const { fields } of page.rows) if (typeof fields.id === "string") ids.push(fields.id);
-    cursor = page.after;
+    for (const { fields } of page.records) if (typeof fields.id === "string") ids.push(fields.id);
+    cursor = page.cursor ?? undefined;
   } while (cursor);
   let changed = false;
   const journal = deliveryJournal(storage);
@@ -277,9 +351,9 @@ export const connections = async (ctx: ExtensionContextBase) => {
   const scopes = [""];
   let cursor: string | undefined;
   do {
-    const page = await ctx.storage.records.query({ kind: "providers", orderBy: "teamId", limit: 50, after: cursor });
-    for (const row of page.rows) if (typeof row.value.teamId === "string") scopes.push(row.value.teamId);
-    cursor = page.next ?? undefined;
+    const page = await ctx.storage.records.query({ index: "providers", limit: 50, cursor });
+    for (const row of page.records) if (typeof row.fields.teamId === "string") scopes.push(row.fields.teamId);
+    cursor = page.cursor ?? undefined;
   } while (cursor);
   return scopes;
 };

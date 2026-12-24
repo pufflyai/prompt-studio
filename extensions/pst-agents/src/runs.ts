@@ -58,16 +58,7 @@ import {
   UnresolvedRun,
 } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
-import {
-  address,
-  hash,
-  newItem,
-  metadata as recordMetadata,
-  runKey,
-  StaleRevision,
-  saveRecords,
-  stageMarkdown,
-} from "./storage";
+import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 import { planOpening } from "./supervisor-defaults";
 
 export const runKind = "persistent-agent-run";
@@ -141,7 +132,9 @@ async function saveReceipt(
   if (run.targetSessionId) delete updated.reason;
   if (JSON.stringify(run) !== JSON.stringify(updated)) {
     try {
-      await saveRecords(ctx.storage, [{ target: saved.record, replace: updated }]);
+      await saveRecords(ctx.storage, [
+        { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: updated },
+      ]);
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
       const current = (await loadRun(ctx.storage, run.id))!;
@@ -248,7 +241,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
       const submission = {
         ...(await routineAdmissionGuard(ctx, run)),
         key,
-        precondition: { recordId: record.id, revision: record.at },
+        precondition: { recordId: record.recordId, revision: record.revision },
         prompt: planOpening + (await loadTask(ctx.storage, saved)),
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
@@ -314,11 +307,10 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
     trigger.kind === "scheduled" ? scheduledWakeRunId(agent.id, request.key) : wakeRunId(agent.id, request.key),
     hash(prompt),
   ]);
-  const previous = await ctx.storage.records.get(address(ctx.storage.records, runKey(id)));
-  if (!previous && (await ctx.storage.records.deletion(address(ctx.storage.records, runKey(id)))))
-    throw new Error("This task key was erased. Start a new task with a new key.");
-  if (previous) {
-    const existing = { record: previous, run: runSchema.parse(recordMetadata(previous)) };
+  const previous = await ctx.storage.records.read(ctx.storage.records.id(runKey(id)));
+  if (previous.deleted) throw new Error("This task key was erased. Start a new task with a new key.");
+  if (previous.exists) {
+    const existing = { record: previous, run: runSchema.parse(previous.value) };
     checkRepeatedWake(existing.run, promptHash, request);
     return admitSavedRun(ctx, existing);
   }
@@ -337,10 +329,14 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
   try {
     await saveRecords(ctx.storage, [
       {
-        target: record,
-        set: { "/activeRunId": id },
+        recordId: record.recordId,
+        expectedRevision: record.revision,
+        set:
+          trigger.kind === "scheduled"
+            ? { "": { ...(record.value as Agent), activeRunId: id } }
+            : { "/activeRunId": id },
       },
-      { target: newItem(ctx.storage.records, runKey(id)), replace: receipt, asset },
+      { recordId: previous.recordId, expectedRevision: previous.revision, replace: receipt, asset },
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;

@@ -1,24 +1,22 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
-import { plannerStorage } from "../data/planner-storage.fixture";
+import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
 import { seedWorkspaceLinks } from "./archive-context.fixture";
 import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { getTicketCommand } from "./get-ticket";
 
 test("ticket records store the core ID and reads use its current number", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const ticket = await createTicketCommand.run(ctx, { title: "Offline ticket" });
-  const stored = (await storage.records.get(ticket.id))?.value;
-  expect(stored?.id).toBe(ticket.id);
+  const stored = await storage.collection("tickets").get(ticket.id);
   expect(stored).not.toHaveProperty("shorthand");
   ctx.resources.identity = async () => ({ id: ticket.id, kind: "ticket", shorthand: "T-2", aliases: ["T-1"] });
   expect(await getTicketCommand.run(ctx, { id: ticket.id })).toMatchObject({ id: ticket.id, shorthand: "T-2" });
 });
 
 test("an old number uses core aliases and a shared alias returns every ticket", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
@@ -39,7 +37,7 @@ test("an old number uses core aliases and a shared alias returns every ticket", 
 test("a shared alias path opens all matching tickets", async () => {
   const { resolveTicketPathCommand } = await import("./resolve-ticket-path");
   const { ticketMarkdownPath } = await import("../data/draft-storage");
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
@@ -65,7 +63,7 @@ test("read commands show every ticket matched by a shared alias", async () => {
   const { documentLinkCommand } = await import("./document-link");
   const { ticketWorkspacesCommand } = await import("./ticket-workspaces");
   const { queryTicketResources } = await import("./query-ticket-resources");
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { projectFiles: createMemoryRepoFiles() } });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
@@ -108,7 +106,7 @@ test("read commands show every ticket matched by a shared alias", async () => {
 test("saving a ticket keeps relationships whose old number became a shared alias", async () => {
   const { pullTicketCommand } = await import("./pull-ticket");
   const { saveTicketCommand } = await import("./save-ticket");
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { projectFiles: createMemoryRepoFiles() } });
   const parent = await createTicketCommand.run(ctx, { title: "Parent" });
   const dependency = await createTicketCommand.run(ctx, { title: "Dependency" });
@@ -131,13 +129,13 @@ test("saving a ticket keeps relationships whose old number became a shared alias
   ctx.resources.findByShorthand = async ({ shorthand }) =>
     identities.filter((entry) => entry.shorthand === shorthand || entry.aliases.includes(shorthand));
   await saveTicketCommand.run(ctx, { id: child.id });
-  expect((await storage.records.get(child.id))?.value).toMatchObject({
+  expect(await storage.collection("tickets").get(child.id)).toMatchObject({
     parentId: parent.id,
     dependsOn: [dependency.id],
   });
   const { updateTicketCommand } = await import("./update-ticket");
   await updateTicketCommand.run(ctx, { id: child.id, parent: parent.shorthand, dependsOn: [dependency.shorthand] });
-  expect((await storage.records.get(child.id))?.value).toMatchObject({
+  expect(await storage.collection("tickets").get(child.id)).toMatchObject({
     parentId: parent.id,
     dependsOn: [dependency.id],
   });
@@ -145,7 +143,7 @@ test("saving a ticket keeps relationships whose old number became a shared alias
 
 test("a number shared by two linked tickets needs a ticket ID to keep one link", async () => {
   const { updateTicketCommand } = await import("./update-ticket");
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
@@ -165,7 +163,7 @@ test("a number shared by two linked tickets needs a ticket ID to keep one link",
 
 test("a synced ticket whose core number has not arrived yet stays hidden instead of failing reads", async () => {
   const { listTicketsCommand } = await import("./list-tickets");
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const shown = await createTicketCommand.run(ctx, { title: "Has a number" });
   const waiting = await createTicketCommand.run(ctx, { title: "Number not synced yet" });

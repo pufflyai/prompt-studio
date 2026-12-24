@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import { plannerStorage } from "../data/planner-storage.fixture";
-import { ticketRecords } from "../data/ticket-records";
-
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { seedWorkspaceLinks } from "./archive-context.fixture";
 import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -9,7 +7,7 @@ import { deleteUnusedLinkedWorkspaces } from "./ticket-workspace-cleanup";
 import { ticketWorkspacesCommand, ticketWorktreesRemoveAllCommand } from "./ticket-workspaces";
 
 test("workspace discovery pages ticket links and cleanup preflights later pages", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const ticket = await createTicketCommand.run(ctx, { title: "Selected" });
   const removed: string[] = [];
@@ -49,10 +47,10 @@ test("workspace discovery pages ticket links and cleanup preflights later pages"
 });
 
 test("workspace cleanup continues after an early failure and protects foreign owners", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   const ticket = await createTicketCommand.run(ctx, { title: "Archived" });
-  await ticketRecords(storage).put(ticket.id, { ...ticket, archived: true });
+  await storage.collection("tickets").put(ticket.id, { ...ticket, archived: true });
   const workspaces = Array.from({ length: 205 }, (_, index) => ({
     id: `workspace-${String(index).padStart(3, "0")}`,
     anchors_json: [{ type: "ticket", id: ticket.id }],

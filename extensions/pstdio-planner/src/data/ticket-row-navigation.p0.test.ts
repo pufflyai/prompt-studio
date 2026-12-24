@@ -1,15 +1,15 @@
 import { expect, test } from "bun:test";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs, makeCommandContext } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
 import { createPlannerUi } from "../ui-contributions";
-import { plannerStorage } from "./planner-storage.fixture";
 import { runTicketsQuery } from "./query.fixture";
 import { reviewRequestsCollection } from "./review-request-storage";
 import { ticketContext } from "./ticket-context.fixture";
 
 test("ticket rows open their content even when a review request needs attention", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Navigation" } }));
   const query = () => runTicketsQuery({ ...ticketContext(storage), projectId: "proj-1" });
   expect((await query()).rows[0]?.target).toMatchObject({
@@ -39,11 +39,10 @@ test("ticket rows open their content even when a review request needs attention"
 });
 
 test("ticket activation navigates synchronously while review storage is unavailable", () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const pendingRead = new Promise<never>(() => {});
-  storage.records.get = () => pendingRead;
-  storage.records.getMany = () => pendingRead;
-  storage.records.readModels.prepare = () => pendingRead;
+  const collection = storage.collection.bind(storage);
+  storage.collection = <T>(name: string) => ({ ...collection<T>(name), list: () => pendingRead });
   const opened: NavigationTarget[] = [];
   const ctx = makeCommandContext({
     storage,

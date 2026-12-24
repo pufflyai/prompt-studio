@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExtensionWorkspace } from "@pstdio/sdk/extensions";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { sessionPresentation } from "./session-presentation";
-import { workspaceStorage } from "./workspace-storage.test-fixture";
 
 const selected: ExtensionWorkspace = {
   id: "a",
@@ -11,7 +10,7 @@ const selected: ExtensionWorkspace = {
 };
 const context = (workspace: ExtensionWorkspace | undefined = selected) =>
   makeCommandContext({
-    storage: workspaceStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       workspaces: {

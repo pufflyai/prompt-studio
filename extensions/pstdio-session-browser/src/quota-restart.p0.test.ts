@@ -1,7 +1,6 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { restartAfterQuotaReset, scheduleQuotaRestart } from "./quota-restart";
-import { sessionStorage } from "./session-storage.test-fixture";
 
 afterEach(() => setSystemTime());
 const fixture = () => {
@@ -28,7 +27,7 @@ const fixture = () => {
     { id: "error", role: "system", parts: [{ type: "error", errorType: "other", message: "Usage limit exceeded" }] },
   ];
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       sessions: {

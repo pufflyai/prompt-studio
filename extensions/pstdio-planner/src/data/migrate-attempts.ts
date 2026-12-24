@@ -1,14 +1,12 @@
-import { projectRecordId } from "@pstdio/sdk/data";
 import {
   accountEvents,
   defineHook,
   type ExtensionContextBase,
   projectEvents,
-  type RecordEdit,
-  type Records,
-  type RecordView,
+  type StorageQueryRecord,
+  type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
-import { attemptPage, legacyCollections } from "./attempt-model";
+import { preparePlannerIndexes } from "./storage-indexes";
 import { isDeletedTicket, ticketRecords } from "./ticket-records";
 import { withQueuedWriteGuard } from "./write-guard";
 
@@ -23,6 +21,39 @@ interface LegacyAttempt {
     reviews?: { verdict?: string | null; state?: string; reviewedHeadSha?: string }[];
   }[];
 }
+
+const legacyCollections = [
+  "planner-attempts",
+  "planner-attempts-v1-backup",
+  "planner-attempt-events",
+  "planner-review-threads",
+  "planner-review-comments",
+  "planner-attempt-selections",
+  "planner-review-launch-claims",
+  "planner-merge-completions",
+];
+const legacyIndex = (collection: string) => `legacy:${collection}`;
+
+// Auto Build kept its dispatches and pull request notifications in per-supervisor scopes.
+const autoBuildScopeIndex = "legacy:auto-build-supervisor";
+const legacyAutoBuildKeys = ["auto-build", "auto-build-supervisor"];
+
+export const legacyAttemptIndexes: StorageRecordIndex[] = [
+  ...legacyCollections.map((collection) => ({
+    name: legacyIndex(collection),
+    collection,
+    fields: {
+      ticketId: { path: ["ticketId"], type: "string" as const },
+      value: { path: [], type: "object" as const },
+    },
+    ...(collection === "planner-attempts" ? { orderBy: [{ field: "ticketId", direction: "asc" as const }] } : {}),
+  })),
+  {
+    name: autoBuildScopeIndex,
+    prefix: '["auto-build-supervisor",',
+    fields: { key: { path: [], type: "string", derive: { kind: "collectionKey" } } },
+  },
+];
 
 const summaryLine = (attempt: LegacyAttempt) => {
   const name = attempt.workspaceShorthand ?? attempt.workspaceId ?? "workspace";
@@ -40,6 +71,8 @@ const summaryLine = (attempt: LegacyAttempt) => {
 
 type MigrationContext = Pick<ExtensionContextBase, "storage" | "resources" | "activity" | "extensionId" | "projectId">;
 
+const progressScope = { type: "planner-migration", id: "attempts" };
+
 // The key carries a hash of the summary: a rerun with the same attempts republishes the same entry,
 // while an attempt synced in from an older device publishes a new entry instead of reusing the key.
 const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: string[]) => {
@@ -55,109 +88,124 @@ const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: st
   return true;
 };
 
-const attemptsKind = "planner-attempts";
-const checkpointKind = "attempt-checkpoint";
+const attemptIndex = legacyIndex("planner-attempts");
+type SummarizedAttempt = Pick<StorageQueryRecord, "recordId" | "revision">;
+type MigrationProgress = MigrationContext["storage"];
 
-const signature = async (row: RecordView) => {
-  const data = JSON.stringify(row.value);
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
-};
-const readTicketAttempts = async (records: Records, ticketId: string) => {
-  const rows: RecordView[] = [];
-  let after: string | undefined;
+const readTicketAttempts = async (ctx: MigrationContext, ticketId: string) => {
+  const records: (SummarizedAttempt & { line: string })[] = [];
+  let cursor: string | undefined;
   do {
-    const page = await records.query({ kind: attemptsKind, where: { "/value/ticketId": ticketId }, limit: 100, after });
-    rows.push(...page.rows);
-    after = page.next ?? undefined;
-  } while (after);
-  return rows;
+    const page = await ctx.storage.records.query({
+      index: attemptIndex,
+      where: { field: "ticketId", op: "eq", value: ticketId },
+      fields: ["value"],
+      limit: 100,
+      cursor,
+    });
+    for (const { recordId, revision, fields } of page.records)
+      records.push({ recordId, revision, line: summaryLine(fields.value as LegacyAttempt) });
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  return records;
 };
-const drop = ({ id, kind }: RecordView): RecordEdit => ({ id, kind, delete: true });
-const save = async (records: Records, edits: RecordEdit[], observed?: string) => {
-  const result = await records.commit({ operationId: records.ids.create(), edits, conditional: true, observed });
-  if (result.state === "refused") throw new Error("Planner attempt data changed during cleanup. Retry the migration.");
-};
-// Journal bounded pages together after Activity accepts the complete summary.
-// Each page retires atomically with the exact attempt versions it covered.
-const remember = async (records: Records, rows: RecordView[]) => {
-  const edits: RecordEdit[] = [];
-  for (let start = 0; start < rows.length; start += 100) {
-    const entries = await Promise.all(
-      rows.slice(start, start + 100).map(async (row) => ({ id: row.id, rev: row.rev, digest: await signature(row) })),
+
+const deleteSummarizedAttempts = async (ctx: MigrationContext, summarized: SummarizedAttempt[]) => {
+  for (let offset = 0; offset < summarized.length; offset += 100) {
+    const page = summarized.slice(offset, offset + 100);
+    const current = await Promise.all(page.map(({ recordId }) => ctx.storage.records.read(recordId)));
+    const edits = page.flatMap(({ recordId, revision }, index) =>
+      current[index]?.revision === revision ? [{ recordId, expectedRevision: revision, deleted: true }] : [],
     );
-    edits.push({ id: records.ids.create(), kind: checkpointKind, replace: { entries } });
-  }
-  await save(records, edits);
-};
-
-const finishCheckpoint = async (records: Records, checkpoint: RecordView) => {
-  const entries = checkpoint.value.entries as { id: string; rev: number; digest: string }[];
-  const rows = await records.getMany(entries.map((entry) => entry.id));
-  const edits: RecordEdit[] = [drop(checkpoint)];
-  for (const [index, row] of rows.entries()) {
-    const saved = entries[index];
-    if (row?.kind === attemptsKind && row.rev === saved.rev && (await signature(row)) === saved.digest)
-      edits.push(drop(row));
-  }
-  await save(records, edits, rows.find((row) => row)?.at ?? checkpoint.at);
-};
-
-const migrateLegacyAttempts = async (ctx: MigrationContext) => {
-  const { records } = ctx.storage;
-  let after = "";
-  while (true) {
-    const {
-      rows: [checkpoint],
-    } = await records.query({ kind: checkpointKind, limit: 1 });
-    if (checkpoint) {
-      await finishCheckpoint(records, checkpoint);
-      continue;
+    if (!edits.length) continue;
+    const saved = await ctx.storage.records.commitIfCurrent({ operationId: crypto.randomUUID(), edits });
+    if (saved?.state === "refused" || saved?.state === "needs-attention") {
+      throw new Error(saved.reason ?? "Could not remove summarized attempts.");
     }
-    const {
-      rows: [next],
-    } = await attemptPage(records, after);
-    const ticketId = next?.fields.ticketId;
+  }
+};
+
+// Journal only versions covered by a published summary. A crash can resume deletion
+// without rebuilding a partial summary. New or changed records receive their own summary.
+const migrateLegacyAttempts = async (ctx: MigrationContext, progress: MigrationProgress) => {
+  const checkpointId = progress.records.id("summarized-attempts");
+  let deferredThrough: string | undefined;
+  while (true) {
+    const checkpoint = await progress.records.read(checkpointId);
+    if (checkpoint.exists && !checkpoint.deleted) {
+      await deleteSummarizedAttempts(ctx, checkpoint.value as unknown as SummarizedAttempt[]);
+      await progress.records.commit({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId: checkpointId, deleted: true }],
+      });
+    }
+    const { records } = await ctx.storage.records.query({
+      index: attemptIndex,
+      where: deferredThrough
+        ? { field: "ticketId", op: "gt", value: deferredThrough }
+        : { field: "ticketId", op: "notEmpty" },
+      fields: ["ticketId"],
+      limit: 1,
+    });
+    const ticketId = records[0]?.fields.ticketId;
     if (typeof ticketId !== "string") return;
-    const rows = await readTicketAttempts(records, ticketId);
-    if (!rows.length) continue;
+    const attempts = await readTicketAttempts(ctx, ticketId);
+    if (!attempts.length) continue;
     const ready = await publishSummary(
       ctx,
       ticketId,
-      rows.map((row) => summaryLine(row.value.value as LegacyAttempt)),
+      attempts.map(({ line }) => line),
     );
-    if (ready) await remember(records, rows);
-    else after = ticketId;
+    if (!ready) {
+      // Ticket data and identity can arrive in a different sync batch. Process the other tickets now.
+      deferredThrough = ticketId;
+      continue;
+    }
+    await progress.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: checkpointId,
+          replace: attempts.map(({ recordId, revision }) => ({ recordId, revision })),
+          deleted: false,
+        },
+      ],
+    });
   }
 };
 
-const removeObsolete = async (records: Records) => {
-  for (;;) {
-    const { rows, observed } = await attemptPage(records);
-    if (!rows.length) break;
-    await save(
-      records,
-      rows.map(({ id }) => ({ id, kind: attemptsKind, delete: true })),
-      observed,
-    );
-  }
-  for (const kind of [...legacyCollections.slice(1), "legacy-auto-build"]) {
-    for (;;) {
-      const { rows, at } = await records.query({ kind, limit: 100 });
-      if (!rows.length) break;
-      await save(records, rows.map(drop), at);
-    }
-  }
-  const ids = ["auto-build", "auto-build-supervisor"].map((key) => projectRecordId(records.projectId, key));
-  const rows = (await records.getMany(ids)).filter((row): row is RecordView => row?.kind === "setting");
-  if (rows.length) await save(records, rows.map(drop), rows[0]!.at);
+const deletePage = async (ctx: MigrationContext, index: string) => {
+  const page = await ctx.storage.records.query({ index, fields: [], limit: 100 });
+  if (!page.records.length) return false;
+  await ctx.storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: page.records.map(({ recordId }) => ({ recordId, deleted: true })),
+  });
+  return true;
 };
+
+const legacyIndexes = [...legacyCollections.slice(1).map(legacyIndex), autoBuildScopeIndex];
 
 export const migrateAttempts = (ctx: MigrationContext) =>
   withQueuedWriteGuard(ctx, "migrate-attempts", async () => {
-    if (!(await ctx.storage.records.canMigrate())) return;
-    await migrateLegacyAttempts(ctx);
-    await removeObsolete(ctx.storage.records);
+    if (!(await ctx.storage.canMigrate())) return;
+    await preparePlannerIndexes(ctx.storage);
+    const progress = ctx.storage.scope(progressScope);
+    await migrateLegacyAttempts(ctx, progress);
+    // Remove unowned attempt records without touching any valid rows that synced in late.
+    let records: StorageQueryRecord[];
+    do {
+      ({ records } = await ctx.storage.records.query({
+        index: attemptIndex,
+        where: { field: "ticketId", op: "empty" },
+        fields: [],
+        limit: 100,
+      }));
+      if (records.length) await deleteSummarizedAttempts(ctx, records);
+    } while (records.length);
+    for (const index of legacyIndexes) while (await deletePage(ctx, index));
+    for (const key of legacyAutoBuildKeys)
+      if ((await ctx.storage.get(key)) !== undefined) await ctx.storage.delete(key);
   });
 
 export const migrateAttemptsHook = defineHook({

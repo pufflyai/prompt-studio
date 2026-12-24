@@ -1,87 +1,122 @@
 import { expect, test } from "bun:test";
-import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
-import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import type { JsonObject } from "@pstdio/sdk/extensions";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
-import { migratePlannerStorage } from "./migrate-storage";
-import { plannerStorage } from "./planner-storage.fixture";
-import { listOwnedTemplates, readOwnedTemplate, saveOwnedTemplate } from "./template-store";
+import { listOwnedTemplates, readOwnedTemplate } from "./template-store";
 
-// Supported homes already use project collections. Import preserves the collection
-// address and the file ID, including any preference applied by the old extension.
-const imported = async (storage: ExtensionStorageApi, key: string, name = key) => {
-  const { records, files } = storage;
-  const file = await files.put({ name: `${key}.md`, data: new TextEncoder().encode(key) });
-  const id = projectCollectionItemId(records.projectId, "templates", key);
-  await records.commit({
-    operationId: records.ids.create(),
-    edits: [{ kind: "templates", id, replace: { value: { name, title: key, type: "prompt", blobId: file.id } } }],
+const source = (records: JsonObject[]) => ({ version: "0027-before-removal", records });
+const template = (id: string, name: string, type = "prompt") => ({
+  id,
+  project_id: "proj-1",
+  name,
+  template_type: type,
+  file_id: id,
+  created_at: "2026-01-01",
+  updated_at: "2026-01-01",
+  deleted_at: null,
+});
+
+test("pstdio-planner imports its old content, preferences, and defaults through public storage", async () => {
+  const storage = createMemoryStorage({
+    legacyData: {
+      templates: source([template("file", "custom_template"), template("other", "other_owner", "report")]),
+      extension_template_preferences: source([
+        {
+          template_key: "custom_template",
+          enabled: true,
+          display_name_override: "Preferred",
+          metadata_json: { pinned: true },
+        },
+      ]),
+      project_template_defaults: source([{ template_type: "prompt", source: "project_template", template_id: "file" }]),
+    },
   });
-  return { id, file };
-};
-test("an upgrade preserves a custom file, preference and default without copying the Markdown", async () => {
-  const storage = plannerStorage();
-  const { records } = storage;
-  const name = "custom-template";
-  const { id, file } = await imported(storage, name);
-  await records.commit({
-    operationId: "preferences",
-    edits: [
-      {
-        kind: "template-preferences",
-        id: projectCollectionItemId(records.projectId, "template-preferences", name),
-        replace: { value: { enabled: true, displayName: "Preferred", metadata: { pinned: true } } },
+  let reads = 0;
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      files: {
+        readText: async () => {
+          reads++;
+          return "Original content";
+        },
       },
-      { kind: "setting", id: projectRecordId(records.projectId, "template-defaults"), replace: { prompt: name } },
-    ],
+      packageFiles: { readText: async () => "Shipped" },
+    },
   });
-  const ctx = makeCommandContext({ storage, params: {} });
-  const original = await records.get(id);
-  await migratePlannerStorage(ctx);
-  expect(await readOwnedTemplate(ctx, name)).toMatchObject({
+  expect(await readOwnedTemplate(ctx, "custom-template")).toMatchObject({
+    content: "Original content",
     title: "Preferred",
-    content: name,
     type: "prompt",
-    source: "project",
   });
-  expect((await listOwnedTemplates(ctx, "prompt"))[0]?.name).toBe(name);
-  expect((await records.get(id))?.rev).toBe(original?.rev);
-  expect((await storage.files.list()).map((row) => row.id)).toEqual([file.id]);
+  expect((await listOwnedTemplates(ctx))[0].name).toBe("custom-template");
+  expect(await storage.get<Record<string, string>>("template-defaults")).toEqual({ prompt: "custom-template" });
+  expect(await readOwnedTemplate(ctx, "custom-template")).toMatchObject({ content: "Original content" });
+  expect(reads).toBe(1);
+  expect(await storage.collection("templates").get("other-owner")).toBeUndefined();
 });
 
-test("an unavailable file can be retried without reverting an edit to another imported template", async () => {
-  const storage = plannerStorage();
-  const ctx = makeCommandContext({ storage, params: {} });
-  await imported(storage, "first");
-  const { file } = await imported(storage, "second");
-  const get = storage.files.getBytes;
-  storage.files.getBytes = async (id) => {
-    if (id === file.id) throw new Error("Source unavailable");
-    return get(id);
-  };
+test("pstdio-planner retries an interrupted import and preserves newer extension records", async () => {
+  const storage = createMemoryStorage({
+    legacyData: {
+      templates: source([template("first", "first"), template("second", "second")]),
+    },
+  });
+  let interrupted = true;
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      files: {
+        readText: async (id) => {
+          if (id === "second" && interrupted) throw new Error("Source unavailable");
+          return id;
+        },
+      },
+      packageFiles: { readText: async () => "Shipped" },
+    },
+  });
   await expect(readOwnedTemplate(ctx, "second")).rejects.toThrow("Source unavailable");
-  await saveOwnedTemplate(ctx, { name: "first", title: "New title", content: "Newer", type: "prompt" });
-  storage.files.getBytes = get;
-  await migratePlannerStorage(ctx);
+  const first = await storage.collection<Record<string, unknown>>("templates").get("first");
+  await storage.collection("templates").put("first", { ...first, title: "Newer title" });
+  interrupted = false;
   expect(await readOwnedTemplate(ctx, "second")).toMatchObject({ content: "second" });
-  expect(await readOwnedTemplate(ctx, "first")).toMatchObject({ content: "Newer", title: "New title" });
+  expect(await readOwnedTemplate(ctx, "first")).toMatchObject({ content: "first", title: "Newer title" });
 });
 
-test("distinct imported names keep their original collection addresses", async () => {
-  const storage = plannerStorage();
+test("pstdio-planner rejects colliding legacy names before writing destination records", async () => {
+  const storage = createMemoryStorage({
+    legacyData: {
+      templates: source([template("one", "same_name"), template("two", "same-name")]),
+    },
+  });
   const ctx = makeCommandContext({ storage, params: {} });
-  for (const name of ["same_name", "same-name"]) await imported(storage, name);
-  await migratePlannerStorage(ctx);
-  for (const name of ["same_name", "same-name"]) expect((await readOwnedTemplate(ctx, name))?.content).toBe(name);
+  await expect(readOwnedTemplate(ctx, "same-name")).rejects.toThrow("colliding");
+  expect(await storage.collection("templates").list()).toEqual([]);
 });
 
-test("a conflicting stored name cannot shadow or replace another template", async () => {
-  const storage = plannerStorage();
+test("pstdio-planner preserves newer preferences and defaults during import", async () => {
+  const storage = createMemoryStorage({
+    legacyData: {
+      extension_template_preferences: source([
+        { template_key: "custom_template", enabled: true, display_name_override: "Old title" },
+      ]),
+      project_template_defaults: source([
+        { template_type: "prompt", source: "extension_template", template_key: "old_default" },
+      ]),
+    },
+  });
+  await storage.collection("template-preferences").put("custom-template", {
+    enabled: false,
+    displayName: "New title",
+  });
+  await storage.set("template-defaults", { prompt: "new-default" });
   const ctx = makeCommandContext({ storage, params: {} });
-  await imported(storage, "first");
-  const { file } = await imported(storage, "second", "first");
-  await expect(listOwnedTemplates(ctx)).rejects.toThrow("address");
-  await expect(readOwnedTemplate(ctx, "second")).rejects.toThrow("address");
-  await expect(saveOwnedTemplate(ctx, { name: "second", type: "prompt", content: "New" })).rejects.toThrow("address");
-  expect((await readOwnedTemplate(ctx, "first"))?.content).toBe("first");
-  expect(new TextDecoder().decode(await storage.files.getBytes(file.id))).toBe("second");
+  await readOwnedTemplate(ctx, "missing");
+  expect(await storage.collection("template-preferences").get("custom-template")).toEqual({
+    enabled: false,
+    displayName: "New title",
+  });
+  expect(await storage.get<Record<string, string>>("template-defaults")).toEqual({ prompt: "new-default" });
 });

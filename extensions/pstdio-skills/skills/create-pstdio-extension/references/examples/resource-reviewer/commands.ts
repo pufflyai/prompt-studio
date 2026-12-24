@@ -1,4 +1,3 @@
-import { projectCollectionItemId } from "@pstdio/sdk/data";
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { catalog, defaultSettings, type ReviewSettings, settingsChanged } from "./catalog";
 
@@ -10,10 +9,7 @@ const read = defineCommand({
   title: l10n("review.read", "Read review settings"),
   params: { id: itemParam() },
   async run(ctx, { id }) {
-    const { records } = ctx.storage;
-    const row = await records.get(projectCollectionItemId(records.projectId, "reviews", id));
-    const saved = row?.value.value as ReviewSettings | undefined;
-    return saved ?? defaultSettings(id);
+    return (await ctx.storage.collection<ReviewSettings>("reviews").get(id)) ?? defaultSettings(id);
   },
 });
 
@@ -27,13 +23,7 @@ const update = defineCommand({
   },
   async run(ctx, { id, heading, showDetails }) {
     const settings: ReviewSettings = { heading, showDetails };
-    const { records } = ctx.storage;
-    const key = projectCollectionItemId(records.projectId, "reviews", id);
-    const result = await records.commit({
-      operationId: records.ids.create(),
-      edits: [{ id: key, kind: "reviews", replace: { value: { ...settings } } }],
-    });
-    if (result.state === "refused") throw new Error("Could not save review.");
+    await ctx.storage.collection<ReviewSettings>("reviews").put(id, settings);
     await ctx.events.emit(settingsChanged, { id });
     return settings;
   },

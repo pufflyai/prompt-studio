@@ -212,78 +212,25 @@ const firstSegment = (value: string) => {
   }
 };
 
-// From 0.49 onwards documents reference an external state file and an integer owner.
-// Resolve stable owner IDs without opening the running PGlite database.
-const documentOwners = async (dir: string, table: ClassRow) => {
-  const owners = new Map<number, string>();
-  await scanTuples(await relationFiles(dir, table.filenode), (page, bytes, offset, length) => {
-    try {
-      const start = offset + bytes[offset + 22]!;
-      const project = readVarlena(page, bytes, start + 4);
-      const extension = readVarlena(page, bytes, project.end);
-      if (extension.end > offset + length || !extension.text) return;
-      const id = page.getInt32(start, true);
-      const previous = owners.get(id);
-      owners.set(id, previous && previous !== extension.text ? "?" : extension.text);
-    } catch {
-      // A concurrent page write can leave a partial tuple.
-    }
-  });
-  return owners;
-};
-
-const readFileReference = (
-  page: DataView,
-  bytes: Uint8Array,
-  start: number,
-  end: number,
-  owners: Map<number, string>,
-) => {
-  const key = readVarlena(page, bytes, start + 12);
-  const type = readVarlena(page, bytes, key.end);
-  if (!type.text || !["local", "shared", "room"].includes(type.text)) return;
-  const revisions = (type.end + 7) & ~7;
-  const hash = readVarlena(page, bytes, revisions + 16);
-  const position = (hash.end + 7) & ~7;
-  if (position + 8 > end) return;
-  const size = Number(page.getBigInt64(position, true));
-  if (!Number.isSafeInteger(size) || size < 0) return;
-  const owner = owners.get(page.getInt32(start + 8, true)) ?? "?";
-  return { owner, kind: type.text, size };
-};
-
-const readStoredDocument = (page: DataView, bytes: Uint8Array, start: number, end: number) => {
-  const workbench = readVarlena(page, bytes, start);
-  const extension = readVarlena(page, bytes, workbench.end);
-  const document = readVarlena(page, bytes, extension.end);
-  const state = readVarlena(page, bytes, document.end);
-  if (state.end > end) return;
-  const owner = firstSegment(extension.text ?? "?");
-  const kind = firstSegment(document.text ?? "?");
-  return { owner, kind, size: state.size };
-};
-
+/** Groups `storage_documents` state bytes by owner and document kind, live versus dead. */
 export const readDocumentGroups = async (dataDir: string, dir: string, byOid: Map<number, ClassRow>) => {
-  const relation = (name: string) => [...byOid.values()].find((row) => row.name === name && row.kind === "r");
-  const current = relation("documents");
-  const table = current ?? relation("storage_documents");
+  const table = [...byOid.values()].find((row) => row.name === "storage_documents" && row.kind === "r");
   if (!table) return [];
-  const ownerTable = relation("owners");
-  const owners = current && ownerTable ? await documentOwners(dir, ownerTable) : new Map<number, string>();
   const commits = createCommitLog(dataDir);
   const tuples: { xmin: number; xmax: number; mask: number; owner: string; kind: string; size: number }[] = [];
-  await scanTuples(await relationFiles(dir, table.filenode), (page, bytes, offset, length) => {
+  await scanTuples(await relationFiles(dir, table.filenode), (page, bytes, offset) => {
     try {
-      const start = offset + bytes[offset + 22]!;
-      const document = current
-        ? readFileReference(page, bytes, start, offset + length, owners)
-        : readStoredDocument(page, bytes, start, offset + length);
-      if (!document) return;
+      const workbench = readVarlena(page, bytes, offset + bytes[offset + 22]!);
+      const extension = readVarlena(page, bytes, workbench.end);
+      const document = readVarlena(page, bytes, extension.end);
+      const state = readVarlena(page, bytes, document.end);
       tuples.push({
         xmin: page.getUint32(offset, true),
         xmax: page.getUint32(offset + 4, true),
         mask: page.getUint16(offset + 20, true),
-        ...document,
+        owner: firstSegment(extension.text ?? "?"),
+        kind: firstSegment(document.text ?? "?"),
+        size: state.size,
       });
     } catch {
       // A page written while it is read can be torn; skip the tuple rather than guess.

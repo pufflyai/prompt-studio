@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
-import { projectRecordId } from "@pstdio/sdk/data";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { browse, browsePage, pinDroppedSession, search } from "./browse";
 import { sessionNickname } from "./session-nickname";
-import { setSessionPinned } from "./session-pins";
-import { sessionStorage } from "./session-storage.test-fixture";
+import { sessionPinsIndex, setSessionPinned } from "./session-pins";
 
 test("activity-ordered sessions keep date headings unique when older requests finish or change today", async () => {
   const today = new Date();
@@ -27,7 +25,7 @@ test("activity-ordered sessions keep date headings unique when older requests fi
     ...session,
   }));
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: { sessions: { query: async () => ({ items: items as never, nextCursor: null }) } },
   });
@@ -47,7 +45,7 @@ test("activity-ordered sessions keep date headings unique when older requests fi
 test("browsing and search use bounded public queries, workspace scope and cursor pages", async () => {
   const queries: unknown[] = [];
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: {
       sessions: {
@@ -84,7 +82,7 @@ test("browsing and search use bounded public queries, workspace scope and cursor
 
 test("workspace sessions keep the contextual page and open chat in shared Side preview", async () => {
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: {
       sessions: {
@@ -115,7 +113,7 @@ test("project history pages preserve ordering and date identities through exhaus
     updatedAt: "2026-11-09T10:00:00Z",
   }));
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: {
       sessions: {
@@ -160,7 +158,7 @@ test("session resource search follows cursors beyond the public 200-row page lim
     updatedAt: "2026-11-06T00:00:00Z",
   }));
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: {
       sessions: {
@@ -199,7 +197,7 @@ test("session rows distinguish running sessions from drafts and preserve resourc
     { status: "completed", lastRequestStarted: null, lastRequestEnded: null },
   ];
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: {
       sessions: {
@@ -240,7 +238,7 @@ test("session rows distinguish running sessions from drafts and preserve resourc
 test("a session outside recent results is searchable by nickname and lists only its title", async () => {
   const nickname = sessionNickname("older");
   const ctx = makeCommandContext({
-    storage: sessionStorage(),
+    storage: createMemoryStorage(),
     params: {},
     overrides: {
       sessions: {
@@ -282,7 +280,7 @@ test("pinned sessions reorder by drop position and unpin when dragged out of Pin
     status: "completed",
     updatedAt: new Date().toISOString(),
   }));
-  const storage = sessionStorage();
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -302,12 +300,10 @@ test("pinned sessions reorder by drop position and unpin when dragged out of Pin
   const row = async (id: string) =>
     (await browse(ctx, { renderer })).flatMap((section) => section.nodes).find((node) => node.id === id)!;
   // A legacy pin from before ordering existed has no order and still lists.
-  const legacy = ctx.storage;
+  const legacy = ctx.storage.scope({ type: "project" });
   await legacy.records.commit({
-    operationId: legacy.records.ids.create(),
-    edits: [
-      { kind: "pin", id: projectRecordId(ctx.projectId, "pin:d"), replace: { pinnedSessionId: "d", pinned: true } },
-    ],
+    operationId: legacy.ids.create(),
+    edits: [{ recordId: legacy.records.id("pin:d"), replace: { pinnedSessionId: "d", pinned: true } }],
   });
   expect(await pinnedIds()).toEqual(["d"]);
 

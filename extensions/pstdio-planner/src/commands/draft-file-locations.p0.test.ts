@@ -2,9 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketFilesDir, ticketMarkdownPath } from "../data/draft-storage";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -19,7 +18,7 @@ afterEach(async () => {
 });
 
 test("ticket file listing and pulling reject unsafe stored names before exposing paths or writing files", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const projectFiles = createMemoryRepoFiles();
   const now = new Date().toISOString();
   await ticketsCollection(storage).put("ticket-1", {
@@ -46,7 +45,7 @@ test("ticket file listing and pulling reject unsafe stored names before exposing
 });
 
 test("nested ticket files survive saving, listing and pulling", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const projectFiles = createMemoryRepoFiles();
   const { shorthand } = await writeTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Nested files" }, overrides: { projectFiles } }),
@@ -68,7 +67,7 @@ test("nested ticket files survive saving, listing and pulling", async () => {
 test("ticket draft commands return usable project paths when the selected workspace is elsewhere", async () => {
   const root = await mkdtemp(join(tmpdir(), "ticket-draft-location-"));
   roots.push(root);
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const memory = createMemoryRepoFiles();
   const projectRoot = join(root, "project");
   const projectFiles = {
@@ -116,7 +115,7 @@ test.each([
   "remote",
   "missing",
 ])("ticket draft creation rejects a %s default target before changing data", async (target) => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const projectFiles = createMemoryRepoFiles();
   await expect(
     writeTicketCommand.run(

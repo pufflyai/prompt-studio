@@ -1,16 +1,16 @@
+import { readCollectionPage } from "@pstdio/sdk/data";
 import type { KanbanRendererQueryParams } from "@pstdio/sdk/extensions";
 import { attentionPanelTarget } from "../attention-panel";
 import { createTicketRowMapper, statusToColumnConfig } from "./mappers";
-import { readBoardPage } from "./read-board-page";
 import { readStableTicketPage } from "./read-ticket-page";
-import { readReviewLinkProjections } from "./review-link-projections";
+import { readReviewLinkProjections, reviewLinkProjectionFields } from "./review-link-projections";
 import { readReviewCounts } from "./review-query-counts";
 import {
   REVIEW_REQUEST_ITEMS_ATTRIBUTE,
   reviewRequestCountSummary,
   reviewSummaryBadgeItems,
 } from "./review-request-summary";
-
+import { readTicketFilterStatistics } from "./ticket-filter-statistics";
 import {
   appendLegacyPullRequestBadges,
   loadTicketLinkedResources,
@@ -18,10 +18,10 @@ import {
   TICKET_LINKED_RESOURCES_ATTRIBUTE,
 } from "./ticket-linked-resources";
 import { ticketPageTarget } from "./ticket-page-target";
-import { numberedSummaries } from "./ticket-query-summary";
+import { ticketQuerySummary } from "./ticket-query-summary";
 import { plannerOwnerFor, readTicketParentLookup } from "./ticket-resource-hierarchy";
-
-import { prepareTicketViewQuery, type TicketQueryContext } from "./ticket-view-selection";
+import { ticketViewComputedFields } from "./ticket-view-fields";
+import { prepareTicketViewQuery, type TicketQueryContext, type TicketViewSelection } from "./ticket-view-selection";
 
 const reviewRequestState = (archived: boolean, counts?: { pending: number; answered: number }) => {
   if (archived) return "";
@@ -30,23 +30,43 @@ const reviewRequestState = (archived: boolean, counts?: { pending: number; answe
   return "";
 };
 
+type TicketViewScope = Awaited<ReturnType<typeof prepareTicketViewQuery>>["scope"];
+
+// Do not inspect relationships belonging only to unselected attributes.
+const pageComputedFields = (scope: TicketViewScope) =>
+  ticketViewComputedFields(scope.computed ?? {}, [
+    ...(scope.fields ?? Object.keys(scope.computed ?? {})).map((field) => ({ field })),
+    ...(scope.groups ?? []).map(({ indexField }) => ({ field: indexField })),
+    scope.where,
+    scope.search,
+    scope.visible,
+    scope.orderBy,
+  ]);
+
 export const readTicketViewPage = async (
   ctx: TicketQueryContext,
   input: Partial<KanbanRendererQueryParams>,
-
+  selection: TicketViewSelection = {},
   displayFields?: readonly string[],
   includeFilterStatistics = false,
 ) => {
-  const prepared = await prepareTicketViewQuery(ctx, input);
-  const { tags, statuses, attributes } = prepared;
+  const prepared = await prepareTicketViewQuery(ctx, input, selection);
+  const { scope, tags, statuses, attributes } = prepared;
   const requested = (fields: string[]) => !displayFields || fields.some((field) => displayFields.includes(field));
   const showLinkedResources = requested([TICKET_LINKED_RESOURCES_ATTRIBUTE, TICKET_LINKED_RESOURCE_ITEMS_ATTRIBUTE]);
-
+  if (showLinkedResources && scope.fields) scope.fields = [...scope.fields, ...reviewLinkProjectionFields];
   const showReviews = requested(["reviewRequests", REVIEW_REQUEST_ITEMS_ATTRIBUTE]);
-  const selected = await readBoardPage(ctx, prepared, input, { showLinkedResources, includeFilterStatistics });
-  const tickets = await numberedSummaries(ctx, selected.records);
-  const extensionId = plannerOwnerFor(ctx);
-  const [links, parents, reviews] = await Promise.all([
+  // The same bounded review counts supply the card badges and the selected attribute.
+  const reuseReviewCounts = showReviews && scope.fields?.includes("reviewRequests");
+  if (reuseReviewCounts) scope.fields = scope.fields?.filter((field) => field !== "reviewRequests");
+  // Filter statistics read the shared scope later and still need every filterable field.
+  const selected = await readCollectionPage(ctx.storage, { ...scope, computed: pageComputedFields(scope) });
+  const tickets = selected.records.flatMap(({ fields }) => {
+    const ticket = ticketQuerySummary(fields);
+    return ticket ? [ticket] : [];
+  });
+  const extensionId = selection.owner ?? plannerOwnerFor(ctx);
+  const [links, parents, reviews, statistics] = await Promise.all([
     showLinkedResources
       ? loadTicketLinkedResources(
           ctx.resources,
@@ -55,9 +75,10 @@ export const readTicketViewPage = async (
       : undefined,
     readTicketParentLookup(ctx, new Map(tickets.map((ticket) => [ticket.id, ticket]))),
     readReviewCounts(ctx.storage, showReviews ? tickets.map(({ id }) => id) : []),
+    includeFilterStatistics ? readTicketFilterStatistics(ctx.storage, prepared, selected.page) : undefined,
   ]);
-  const projections = new Map(selected.records.map(({ fields }) => [String(fields.logical), fields]));
-  if (showReviews) {
+  const projections = new Map(selected.records.map(({ fields }) => [String(fields.id), fields]));
+  if (reuseReviewCounts) {
     for (const ticket of tickets) {
       projections.get(ticket.id)!.reviewRequests = reviewRequestState(ticket.archived, reviews.get(ticket.id));
     }
@@ -84,7 +105,7 @@ export const readTicketViewPage = async (
       target: ticketPageTarget(row.resource),
       attributes: {
         ...row.attributes,
-
+        id: fields.breadcrumb,
         milestone: fields.milestone,
         milestoneDate: fields.milestoneDate,
         milestoneState: fields.milestoneState,
@@ -100,10 +121,18 @@ export const readTicketViewPage = async (
   const result = {
     rows,
     attributes,
-    page: selected.page,
+    page: statistics ? { ...selected.page, statistics } : selected.page,
     boardColumnConfigs: Object.fromEntries(statuses.map((status) => [status.id, statusToColumnConfig(status)])),
   };
-  await ctx.storage.records.readModels.validate({ at: prepared.revision });
+  // An empty selection has no subsequent relationship reads to reconcile with its page revision.
+  if (tickets.length)
+    await ctx.storage.records.query({
+      index: "ticket-view",
+      fields: [],
+      limit: 0,
+      orderBy: [],
+      revision: prepared.revision,
+    });
   return { ...prepared, result, tickets, projections, reviews, parents };
 };
 
@@ -115,6 +144,6 @@ export const queryTicketPage = (
 ) =>
   readStableTicketPage(
     input.page?.cursor !== undefined || input.page?.revision !== undefined,
-    async () => (await readTicketViewPage(ctx, input, input.page?.fields, includeFilterStatistics)).result,
+    async () => (await readTicketViewPage(ctx, input, {}, input.page?.fields, includeFilterStatistics)).result,
     signal,
   );

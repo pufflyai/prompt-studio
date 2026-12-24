@@ -22,7 +22,7 @@ export const createDeadlineCommand = defineCommand({
   async run(ctx, { date, name }) {
     return withWriteGuard(ctx, "plan", async () => {
       const plan = await readMilestones(ctx.storage);
-      const deadline = { id: ctx.storage.records.ids.create(), date, ...(name ? { name } : {}) };
+      const deadline = { id: ctx.storage.ids.create(), date, ...(name ? { name } : {}) };
       const next = addDeadline(plan, deadline);
       await saveMilestones(ctx, next);
       return next.deadlines.find(({ id }) => id === deadline.id);

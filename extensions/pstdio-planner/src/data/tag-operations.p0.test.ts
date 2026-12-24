@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { createTicketFile, deleteTicketFile } from "./file-operations";
-import { plannerStorage } from "./planner-storage.fixture";
-
+import { ticketIdOfRecord } from "./storage-reads.fixture";
 import {
   applyTagDraft,
   createTagOption,
@@ -13,7 +13,7 @@ import {
   updateTicketTag,
 } from "./tag-operations";
 import { putTicket, ticketContext } from "./ticket-context.fixture";
-import { ticketRecords } from "./ticket-records";
+import { TICKETS_COLLECTION } from "./ticket-records";
 import type { Ticket } from "./types";
 
 const ticket = (overrides: Partial<Ticket>): Ticket => ({
@@ -31,7 +31,7 @@ const ticket = (overrides: Partial<Ticket>): Ticket => ({
 
 describe("tag operations", () => {
   test("seeds default tags and exposes sorted options", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
 
     expect(tags.map((tag) => tag.name)).toEqual(["Priority", "Type", "Complexity"]);
@@ -39,7 +39,7 @@ describe("tag operations", () => {
   });
 
   test("setTicketTags stores the flat tag option ids by tag", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const created = await putTicket(storage, ticket({ tags: { "default-priority": "default-priority-low" } }));
 
     const updated = await setTicketTags({
@@ -52,7 +52,7 @@ describe("tag operations", () => {
   });
 
   test("create and update a tag option with icon and description", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
     const priority = tags[0]!;
 
@@ -80,7 +80,7 @@ describe("tag operations", () => {
   });
 
   test("updateTicketTag persists a new sort order", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
     const flags = tags.at(-1)!;
 
@@ -91,7 +91,7 @@ describe("tag operations", () => {
   });
 
   test("updateTagOption persists a new sort order for reordering", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
     const priority = tags[0]!;
     const created = await createTagOption({
@@ -108,7 +108,7 @@ describe("tag operations", () => {
   });
 
   test("deleting a tag option strips it from tickets", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
     const priority = tags[0]!;
     const option = await createTagOption({
@@ -126,7 +126,7 @@ describe("tag operations", () => {
   });
 
   test("applyTagDraft commits type, creates, updates, and deletes in one tag write", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
     const priority = tags[0]!;
     const renameTarget = priority.options[0]!;
@@ -158,7 +158,7 @@ describe("tag operations", () => {
   });
 
   test("applyTagDraft rejects without writing when the tag does not exist", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
 
     await expect(
       applyTagDraft({
@@ -176,7 +176,7 @@ describe("tag operations", () => {
   });
 
   test("deleting a tag removes its value from tickets", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     const { tags } = await readTicketTags(storage);
     const priority = tags[0]!;
     const optionId = priority.options[0]!.id;
@@ -197,13 +197,12 @@ describe("tag operations", () => {
     ["deleting a tag option", {}],
     ["deleting the tag", {}],
   ] as const)("%s keeps a ticket edit made during the change", async (change, expectedTags) => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await readTicketTags(storage);
     const created = await putTicket(storage, ticket({ tags: { "default-priority": "default-priority-high" } }));
-    const records = ticketRecords(storage);
-    const models = storage.records.readModels;
-    const query = models.project.bind(models);
-    models.project = async (input) => {
+    const records = storage.collection<Ticket>(TICKETS_COLLECTION);
+    const query = storage.records.query.bind(storage.records);
+    storage.records.query = async (input) => {
       const selected = await query(input);
       await records.put(created.id, { ...(await records.get(created.id))!, content: "Edited elsewhere" });
       return selected;
@@ -226,7 +225,7 @@ describe("tag operations", () => {
   // Only changeTicketFiles changes a ticket's file list, so a bulk tag change must not write back
   // a file list it read before a file change.
   test("changing a tag type keeps a file deleted while the change runs", async () => {
-    const storage = plannerStorage();
+    const storage = createMemoryStorage();
     await readTicketTags(storage);
     const created = await putTicket(storage, ticket({ tags: { "default-priority": "default-priority-high" } }));
     const ctx = ticketContext(storage);
@@ -239,9 +238,9 @@ describe("tag operations", () => {
         ...storage,
         records: {
           ...storage.records,
-          async getMany(ids) {
-            const record = await storage.records.getMany(ids);
-            if (!deletion && ids.includes(created.id)) {
+          async read(recordId, ...rest) {
+            const record = await storage.records.read(recordId, ...rest);
+            if (!deletion && ticketIdOfRecord(recordId)) {
               deletion = deleteTicketFile({ ...ctx, ticketId: created.id, fileId: file.id });
               await Promise.race([deletion, Bun.sleep(20)]);
             }

@@ -17,7 +17,7 @@ const checkDashboard = (
     writeFileSync(file, content);
   };
   try {
-    const dev = DEVELOPMENT_ONLY_WORKSPACE_DEPS["pst-dashboard"] ?? [];
+    const dev = DEVELOPMENT_ONLY_WORKSPACE_DEPS["pst-dashboard"];
     write("package.json", JSON.stringify({ workspaces: [dashboard] }));
     write("bun.lock", JSON.stringify({ packages: {} }));
     write(

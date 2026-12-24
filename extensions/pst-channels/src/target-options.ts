@@ -63,11 +63,11 @@ export const postOptions = defineCommand({
     let cursor: string | undefined;
     do {
       const page = await listDestinations(ctx.storage, cursor);
-      for (const fields of page.rows) {
+      for (const { fields } of page.records) {
         if (fields.teamId === connection.teamId && typeof fields.alias === "string")
           options.push({ id: fields.alias, label: [fields.alias, fields.channelName ?? fields.channelId].join(" · ") });
       }
-      cursor = page.next ?? undefined;
+      cursor = page.cursor ?? undefined;
     } while (cursor);
     return options;
   },

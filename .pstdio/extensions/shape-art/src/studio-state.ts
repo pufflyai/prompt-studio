@@ -1,4 +1,3 @@
-import { projectRecordId } from "@pstdio/sdk/data";
 import type { ControlValue, ExtensionContextBase, JsonObject } from "@pstdio/sdk/extensions";
 import { defaultRecipe, recipeSchema } from "./art/recipe";
 import { studioChanged } from "./events";
@@ -6,8 +5,8 @@ import { readPiece } from "./pieces/pieces";
 import { applyChange } from "./view/recipe-controls";
 
 export const readStudio = async (ctx: ExtensionContextBase) => {
-  const record = await ctx.storage.records.get(projectRecordId(ctx.projectId, "studio"));
-  const value = record?.value ?? {};
+  const record = await ctx.storage.records.read(ctx.storage.records.id("studio"));
+  const value = (record.value ?? {}) as JsonObject;
   return {
     selected: typeof value.selected === "string" ? value.selected : "new",
     id: typeof value.id === "string" ? value.id : "untitled",
@@ -17,17 +16,15 @@ export const readStudio = async (ctx: ExtensionContextBase) => {
 export type StudioDraft = Awaited<ReturnType<typeof readStudio>>;
 
 export const writeStudio = async (ctx: ExtensionContextBase, patch: JsonObject) => {
-  const result = await ctx.storage.records.commit({
-    operationId: ctx.storage.records.ids.create(),
+  await ctx.storage.records.commit({
+    operationId: ctx.storage.ids.create(),
     edits: [
       {
-        id: projectRecordId(ctx.projectId, "studio"),
-        kind: "studio",
+        recordId: ctx.storage.records.id("studio"),
         set: Object.fromEntries(Object.entries(patch).map(([key, value]) => [`/${key}`, value])),
       },
     ],
   });
-  if (result.state === "refused") throw new Error("The recipe changed. Reload it and try again.");
   await ctx.events.emit(studioChanged, {});
 };
 

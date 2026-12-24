@@ -2,15 +2,15 @@ import type {
   CommandContext,
   ExtensionContextBase,
   ExtensionSessionQuery,
-  RecordView,
   ResourceRef,
+  StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { sessionTarget } from "./navigation";
 import { type AgentRun, runSchema } from "./run-schema";
-import { metadata as recordMetadata, StaleRevision, saveRecords } from "./storage";
+import { StaleRevision, saveRecords } from "./storage";
 
-type SavedRun = { record: RecordView; run: AgentRun };
+type SavedRun = { record: StorageRecord; run: AgentRun };
 
 export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anchor: ResourceRef) {
   const { run } = saved;
@@ -45,16 +45,16 @@ export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anc
   try {
     await saveRecords(ctx.storage, [
       {
-        target: saved.record,
+        recordId: saved.record.recordId,
+        expectedRevision: saved.record.revision,
         set: { "/contextWorkspaceId": workspace.id },
       },
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
   }
-  const record = await ctx.storage.records.get(saved.record.id);
-  if (!record) throw new Error("Run not found.");
-  const current = runSchema.parse(recordMetadata(record));
+  const record = await ctx.storage.records.read(saved.record.recordId);
+  const current = runSchema.parse(record.value);
   if (!current.contextWorkspaceId) throw new Error("The run workspace could not be saved.");
   if (!existing && current.contextWorkspaceId !== workspace.id) {
     await ctx.workspaces.delete(workspace.id).catch(() => undefined);

@@ -158,7 +158,6 @@ export const createPlannerUi = (baseUrl: string) => {
     icon: "square-kanban",
     body: {
       kind: "kanban",
-      views: { kind: "view" },
       queryMode: "paged",
       initialPageSize: 50,
       attributes: [...buildTicketAttributes([]), ...ticketPlanningAttributes([])],

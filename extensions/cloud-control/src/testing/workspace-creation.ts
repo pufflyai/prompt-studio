@@ -1,6 +1,5 @@
 import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { workQueue } from "../cloud-records";
-import { bindRunner, type RunnerBinding, recoveryApi } from "./cloud-runner";
+import { type RunnerBinding, recoveryApi, runnerKey } from "./cloud-runner";
 import type { Api } from "./connection";
 import {
   type Claim,
@@ -30,11 +29,11 @@ type Creation = {
   abandoned?: true;
 };
 type CreationDeps = { binding?: RunnerBinding; api: Api; store: ExtensionStorageApi; projectId: string };
-const creations = (store: ExtensionStorageApi) => workQueue<Creation>(store, "workspace-creations");
+const creations = (store: ExtensionStorageApi) => store.collection<Creation>("workspace-creations");
 const needsRecovery = (intent: Creation) => intent.abandoned || intent.leaseUntil <= Date.now();
 
 export async function hasRecoverableCreations(store: ExtensionStorageApi) {
-  return (await creations(store).entries()).some(needsRecovery);
+  return (await creations(store).list()).some(needsRecovery);
 }
 
 export async function createTrackedEnvironment(
@@ -52,9 +51,9 @@ export async function createTrackedEnvironment(
   const purpose = input.purpose ?? "remote-testing";
   const externalId = `${purpose}-${input.runId}`;
   const intent: Creation = { externalId, runId: input.runId, purpose, leaseUntil: Date.now() + CREATION_LEASE_MS };
-  if (deps.binding) await bindRunner(deps.store, input.runId, deps.binding);
+  if (deps.binding) await deps.store.set(runnerKey(input.runId), deps.binding);
   const pending = creations(deps.store);
-  if (!(await pending.reserve(externalId, intent))) throw new Error("Workspace creation is already recorded.");
+  if (!(await pending.createIfAbsent(externalId, intent))) throw new Error("Workspace creation is already recorded.");
   try {
     signal?.throwIfAborted();
     if (Date.now() >= intent.leaseUntil) throw new Error("Workspace creation expired before submission.");
@@ -81,8 +80,8 @@ export async function createTrackedEnvironment(
     if (Date.now() >= intent.leaseUntil) throw new Error("Workspace creation was already recovered.");
     await input.adopt?.(environment);
     signal?.throwIfAborted();
-    if (!(await pending.releaseMatching(externalId, intent))) {
-      if (input.adopt && !(await pending.lookup(externalId)))
+    if (!(await pending.deleteIfValue(externalId, intent))) {
+      if (input.adopt && !(await pending.get(externalId)))
         await releaseEnvironment(deps.store, environment.id, intent.runId);
       throw new Error("Workspace creation was already recovered.");
     }
@@ -95,12 +94,13 @@ export async function createTrackedEnvironment(
 }
 
 async function abandonCreation(pending: ReturnType<typeof creations>, externalId: string) {
-  const current = await pending.open(externalId);
-  if (current && !current.value.abandoned) await pending.revise(current, { ...current.value, abandoned: true });
+  const current = await pending.read(externalId);
+  if (current && !current.value.abandoned)
+    await pending.updateIfUnchanged(externalId, current.revision, { ...current.value, abandoned: true });
 }
 
 export async function isCreatingEnvironment(store: ExtensionStorageApi, environment: Environment) {
-  return Boolean(environment.external_id && (await creations(store).lookup(environment.external_id)));
+  return Boolean(environment.external_id && (await creations(store).get(environment.external_id)));
 }
 
 async function findCreatedEnvironment(deps: CreationDeps, intent: Creation, signal?: AbortSignal) {
@@ -122,19 +122,20 @@ async function findCreatedEnvironment(deps: CreationDeps, intent: Creation, sign
 
 async function recoverCreation(deps: CreationDeps, candidate: Creation, signal?: AbortSignal) {
   const pending = creations(deps.store);
-  const current = await pending.open(candidate.externalId);
+  const current = await pending.read(candidate.externalId);
   if (!current || !needsRecovery(current.value)) return false;
   const intent = { ...current.value, abandoned: true } as const;
   // Fence the launcher before making any controller call. A successful handoff removes this record.
-  if (!current.value.abandoned && !(await pending.revise(current, intent))) return false;
+  if (!current.value.abandoned && !(await pending.updateIfUnchanged(intent.externalId, current.revision, intent)))
+    return false;
   const environment = await findCreatedEnvironment(deps, intent, signal);
   if (!environment) {
     // An aborted create can become visible after the first inventory read.
     if (Date.now() >= intent.leaseUntil + TRANSFER_ALLOWANCE_SECONDS * 1000)
-      await pending.releaseMatching(intent.externalId, intent);
+      await pending.deleteIfValue(intent.externalId, intent);
     return false;
   }
-  const claim = await workQueue<Claim>(deps.store, "environment-claims").lookup(environment.id);
+  const claim = await deps.store.collection<Claim>("environment-claims").get(environment.id);
   if (!claim || (claim.runId === intent.runId && claim.setup)) {
     const observed = canCancel.includes(environment.state)
       ? await stopEnvironment(deps.api, environment.id, signal)
@@ -142,9 +143,9 @@ async function recoverCreation(deps: CreationDeps, candidate: Creation, signal?:
     // The controller can requeue a provisioning workspace while handling its cancel.
     if (!stoppingOrEnded(observed.state)) return false;
     await releaseEnvironment(deps.store, environment.id, intent.runId);
-    return pending.releaseMatching(intent.externalId, intent);
+    return pending.deleteIfValue(intent.externalId, intent);
   }
-  await pending.releaseMatching(intent.externalId, intent);
+  await pending.deleteIfValue(intent.externalId, intent);
   return false;
 }
 
@@ -164,7 +165,7 @@ export async function recoverWorkspaceCreations(
     };
     return recoverCreation(deps, intent, ctx.signal);
   }
-  const pending = (await creations(ctx.storage).entries()).filter(needsRecovery);
+  const pending = (await creations(ctx.storage).list()).filter(needsRecovery);
   let changed = false;
   for (let offset = 0; offset < pending.length; offset += RECOVERY_CONCURRENCY) {
     ctx.signal?.throwIfAborted();

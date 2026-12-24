@@ -1,5 +1,5 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { pausedChannelIds, savePause } from "../channel-state";
+import { pausedChannelIds, pausedChannelsOf } from "../channel-state";
 import { readSettings } from "../settings";
 import { serializeSettings } from "../settings-lifecycle";
 import { changed } from "../store";
@@ -19,7 +19,9 @@ export const setChannelPaused = defineCommand({
     serializeSettings(ctx, async () => {
       const settings = await readSettings(ctx.settings);
       if (!settings.channels.some((channel) => channel.id === id)) throw new Error(`${id} is not a channel.`);
-      await savePause(ctx, id, paused);
+      const channels = pausedChannelsOf(ctx);
+      if (paused) await channels.put(id, { id });
+      else await channels.delete(id);
       await changed(ctx, id);
       return { id, paused };
     }),

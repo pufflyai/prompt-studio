@@ -28,7 +28,7 @@ export async function enqueueWake(
       : await ctx.automation.enqueue(wakeAutomationInput(wakeId, reserved.notBefore ?? at, attempt));
   if (job.id !== knownJob?.id) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
   const { wake } = await readScheduledWake(ctx.storage, wakeId);
-  if (!wake || wake.cancelled || !(await readWakeOwner(ctx.storage, wake))) {
+  if (!wake || wake.cancelled || (await readWakeOwner(ctx.storage, wake)).deleted) {
     await cancelWakeJob(ctx, job.id);
     throw new Error("This wake was cancelled before scheduling finished.");
   }

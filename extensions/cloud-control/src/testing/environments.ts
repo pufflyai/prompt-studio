@@ -1,5 +1,4 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { workQueue } from "../cloud-records";
 import type { Api } from "./connection";
 
 // A test environment is one PocketCoder workspace of the configured template.
@@ -103,21 +102,21 @@ export async function claimEnvironment(
   runId: string,
   setup?: Omit<NonNullable<Claim["setup"]>, "environmentId">,
 ) {
-  const claims = workQueue<Claim>(store, "environment-claims");
-  const current = await claims.lookup(id);
+  const claims = store.collection<Claim>("environment-claims");
+  const current = await claims.get(id);
   if (current) return current.runId === runId;
-  return claims.reserve(id, {
+  return claims.createIfAbsent(id, {
     ...durableClaim(runId),
     ...(setup ? { setup: { ...setup, environmentId: id } } : {}),
   });
 }
 
 export async function releaseEnvironment(store: ExtensionStorageApi, id: string, runId: string) {
-  const claims = workQueue<Claim>(store, "environment-claims");
+  const claims = store.collection<Claim>("environment-claims");
   while (true) {
-    const current = await claims.open(id);
-    if (current?.value.runId !== runId) return;
-    if (await claims.release(current)) return;
+    const current = await claims.get(id);
+    if (current?.runId !== runId) return;
+    if (await claims.deleteIfValue(id, current)) return;
   }
 }
 
@@ -126,7 +125,7 @@ export async function ownsEnvironment(store: ExtensionStorageApi, id: string, ru
 }
 
 export async function activeRun(store: ExtensionStorageApi, id: string) {
-  const claim = await workQueue<Claim>(store, "environment-claims").lookup(id);
+  const claim = await store.collection<Claim>("environment-claims").get(id);
   return claim?.runId ?? null;
 }
 

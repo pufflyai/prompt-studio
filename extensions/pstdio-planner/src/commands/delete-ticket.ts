@@ -1,9 +1,9 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { ticketsCollection } from "../data/collections";
 import { findStoredTicket } from "../data/resolve";
-import { cleanupEdit, clearCleanup, findCleanup, readCleanup } from "../data/ticket-deletion";
 import { deleteTicketBlobs } from "../data/ticket-file-content";
 import { isLegacyTicketAddress } from "../data/ticket-record-address";
-import { ticketDeletionState, ticketRecords } from "../data/ticket-records";
+import { isDeletedTicket, ticketRecords } from "../data/ticket-records";
 import { queueTicketWrite } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged } from "../events";
 import { ticketMenuSlots } from "../resource-kinds";
@@ -11,30 +11,25 @@ import { ticketRefFromCommandContext } from "./ticket-command-ref";
 
 import { deleteUnusedLinkedWorkspaces } from "./ticket-workspace-cleanup";
 
-const finishDeletion = async (ctx: CommandContext, ticketId: string, legacyRecordId?: string, attempt = 0) => {
-  const state = await ticketDeletionState(ctx.storage, ticketId);
-  if (state === "pending") {
-    // A local delete can still be refused by relay ordering. Keep all linked data and
-    // schedule another check without holding the command queue or a worker open.
-    const delay = Math.min(900, 15 * 2 ** Math.max(0, attempt));
-    await ctx.automation.enqueue({
-      command: cleanupDeletedTicketCommand.ref,
-      key: `delete-cleanup:${ctx.storage.records.ids.create()}`,
-      notBefore: new Date(Date.now() + delay * 1000).toISOString(),
-      input: { params: { ticketId, attempt: attempt + 1, ...(legacyRecordId ? { legacyRecordId } : {}) } },
-    });
-    return;
+const cleanupRecordId = (ctx: CommandContext, ticketId: string) =>
+  ctx.storage.records.id(`legacy-delete-cleanup:${ticketId}`);
+
+const readLegacyCleanup = async (ctx: CommandContext, ticketId: string) => {
+  const record = await ctx.storage.records.read(cleanupRecordId(ctx, ticketId));
+  if (record.exists && !record.deleted && typeof record.value === "string") {
+    return { ticketId, record, legacyRecordId: record.value };
   }
-  if (state !== "deleted") return;
-  const cleanup = await readCleanup(ctx, ticketId);
-  const legacy = cleanup?.legacyRecordId ?? legacyRecordId;
-  await emitPlannerTicketsChanged(ctx, { ticketId, deleted: true, ...(legacy ? { legacyRecordId: legacy } : {}) });
-  await deleteTicketBlobs(ctx.storage, ticketId);
-  // Discover linked workspaces before removing the ticket's anchor links.
-  const warning = await deleteUnusedLinkedWorkspaces(ctx, [{ id: ticketId }], true);
-  await ctx.resources.removed({ type: "ticket", id: ticketId });
-  if (cleanup) await clearCleanup(ctx, cleanup.record);
-  return warning;
+};
+
+const findLegacyCleanup = async (ctx: CommandContext, ref: string) => {
+  const direct = await readLegacyCleanup(ctx, ref);
+  if (direct) return direct;
+  const identities = await ctx.resources.findByShorthand({ kind: "ticket", shorthand: ref.trim().toUpperCase() });
+  const matches = (await Promise.all(identities.map(({ id }) => readLegacyCleanup(ctx, id)))).filter(
+    (match) => match !== undefined,
+  );
+  if (matches.length > 1) throw new Error(`Several deleted tickets match "${ref}". Use a ticket ID.`);
+  return matches[0];
 };
 
 export const cleanupDeletedTicketCommand = defineCommand({
@@ -42,10 +37,17 @@ export const cleanupDeletedTicketCommand = defineCommand({
   title: "Clean up deleted ticket",
   mutating: true,
   automation: true,
-  params: { ticketId: params.text({ required: true }), legacyRecordId: params.text(), attempt: params.number() },
-  async run(ctx, { ticketId, legacyRecordId, attempt }) {
-    const warning = await queueTicketWrite(ticketId, () => finishDeletion(ctx, ticketId, legacyRecordId, attempt));
-    if (warning) throw new Error(warning);
+  params: { ticketId: params.text({ required: true }), legacyRecordId: params.text() },
+  async run(ctx, { ticketId, legacyRecordId }) {
+    await queueTicketWrite(ticketId, async () => {
+      if (!(await isDeletedTicket(ctx.storage, ticketId, legacyRecordId))) return;
+      await emitPlannerTicketsChanged(ctx, { ticketId, deleted: true, ...(legacyRecordId ? { legacyRecordId } : {}) });
+      // The linked workspaces are discovered before removing the ticket's anchor links.
+      const warning = await deleteUnusedLinkedWorkspaces(ctx, [{ id: ticketId }], true);
+      await ctx.resources.removed({ type: "ticket", id: ticketId });
+      await deleteTicketBlobs(ctx.storage, ticketId);
+      if (warning) throw new Error(warning);
+    });
   },
 });
 
@@ -79,7 +81,7 @@ export const deleteTicketCommand = defineCommand({
                 ...(isLegacyTicketAddress(ctx.storage, ref, recordId) ? { legacyRecordId: recordId } : {}),
               },
             },
-            key: `delete-cleanup:${ctx.storage.records.ids.create()}`,
+            key: `delete-cleanup:${ctx.storage.ids.create()}`,
           });
         }),
       );
@@ -87,19 +89,37 @@ export const deleteTicketCommand = defineCommand({
       return { id: ref };
     }
     const ticket = await findStoredTicket(ctx, ref);
-    const cleanup = ticket?.id === ref ? undefined : await findCleanup(ctx, ref);
+    let cleanup = ticket?.id === ref ? undefined : await findLegacyCleanup(ctx, ref);
     if (ticket && cleanup && ticket.id !== cleanup.ticketId) {
       throw new Error(`Ticket "${ref}" also matches a deletion in progress. Use a ticket ID.`);
     }
     const id = ticket?.id ?? cleanup?.ticketId ?? ref;
-    const warning = await queueTicketWrite(id, async () => {
-      if (ticket || (!cleanup && (await ticketRecords(ctx.storage).get(id)))) {
-        await ticketRecords(ctx.storage).delete(id, async (recordId) => cleanupEdit(ctx, id, ref, recordId));
-      } else if (!cleanup && !(await ticketDeletionState(ctx.storage, id))) {
-        throw new Error(`Unknown ticket "${ref}"`);
-      }
-      return finishDeletion(ctx, id);
+    await ticketsCollection(ctx).delete(id, async (recordId) => {
+      if (!isLegacyTicketAddress(ctx.storage, id, recordId)) return;
+      // The collection index cannot look up a tombstone if synchronous cleanup has to be retried.
+      const saved = await ctx.storage.records.commit({
+        operationId: ctx.storage.ids.create(),
+        edits: [{ recordId: cleanupRecordId(ctx, id), replace: recordId, deleted: false }],
+      });
+      if (saved.state === "refused" || saved.state === "needs-attention")
+        throw new Error(saved.reason ?? "Could not save legacy ticket cleanup");
+      cleanup = await readLegacyCleanup(ctx, id);
+      if (!cleanup) throw new Error(`Could not read cleanup for ticket ${id}`);
     });
+    const warning = ticket || cleanup ? await deleteUnusedLinkedWorkspaces(ctx, [{ id }], true) : undefined;
+    await emitPlannerTicketsChanged(ctx, {
+      ticketId: id,
+      deleted: true,
+      ...(cleanup ? { legacyRecordId: cleanup.legacyRecordId } : {}),
+    });
+    await ctx.resources.removed({ type: "ticket", id });
+    if (cleanup) {
+      const { recordId, revision } = cleanup.record;
+      await ctx.storage.records.commitIfCurrent({
+        operationId: ctx.storage.ids.create(),
+        edits: [{ recordId, expectedRevision: revision, deleted: true }],
+      });
+    }
     if (warning) await ctx.notify.toast({ type: "warning", message: warning });
     return { id, ...(warning ? { warning } : {}) };
   },

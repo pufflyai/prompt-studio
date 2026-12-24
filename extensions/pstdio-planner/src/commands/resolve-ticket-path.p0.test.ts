@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { ticketFilesDir, ticketMarkdownPath } from "../data/draft-storage";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { resourceLinkTarget } from "../data/resource-link-target";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
@@ -25,11 +25,22 @@ const storedTicket = (id: string, shorthand: string, extra: Partial<Ticket> = {}
 // Counts full reads of the ticket list on a real in-memory storage.
 const countTicketLists = (storage: ExtensionStorageApi) => {
   let lists = 0;
-  const query = storage.records.query;
-  storage.records.query = (input) => {
-    if (["ticket", "tickets"].includes(input.kind) && !input.where) lists++;
-    return query(input);
-  };
+  const collection = storage.collection.bind(storage);
+  storage.collection = ((name: string) => {
+    const target = collection(name);
+    if (name !== "tickets") return target;
+    return new Proxy(target, {
+      get: (value, key) => {
+        if (key === "list")
+          return () => {
+            lists += 1;
+            return value.list();
+          };
+        const member = Reflect.get(value, key);
+        return typeof member === "function" ? member.bind(value) : member;
+      },
+    });
+  }) as typeof storage.collection;
   return {
     lists: () => lists,
     reset: () => {
@@ -42,7 +53,7 @@ const resolver = (storage: ExtensionStorageApi, projectId: string) => (path: str
   resolveTicketPathCommand.run(...makeCommandArgs({ storage, projectId, params: { path, workspaceId: "workspace" } }));
 
 test("a multi-match ticket path keeps all explicit pins when opened as a resource link", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(storage, storedTicket("first", "T-1"));
   await putTicket(storage, storedTicket("second", "T-1"));
   const result = await resolver(storage, "multiple-project")(ticketMarkdownPath("T-1"));
@@ -59,7 +70,7 @@ test("a multi-match ticket path keeps all explicit pins when opened as a resourc
 });
 
 test("ticket paths and their parents resolve without reading every ticket", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(storage, storedTicket("parent", "T-1", { title: "Epic" }));
   await putTicket(storage, storedTicket("child", "T-2", { parentId: "parent" }));
   const counter = countTicketLists(storage);
@@ -77,7 +88,7 @@ test("ticket paths and their parents resolve without reading every ticket", asyn
 });
 
 test("new tickets resolve without reading every ticket", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(storage, storedTicket("first", "T-1"));
   const counter = countTicketLists(storage);
   const resolve = resolver(storage, "new-ticket-project");
@@ -90,7 +101,7 @@ test("new tickets resolve without reading every ticket", async () => {
 });
 
 test("concurrent lookups use core without reading every ticket", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(storage, storedTicket("one", "T-1"));
   await putTicket(storage, storedTicket("two", "T-2"));
   const counter = countTicketLists(storage);
@@ -101,14 +112,14 @@ test("concurrent lookups use core without reading every ticket", async () => {
 });
 
 test("a parent cycle stops the parent walk", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(storage, storedTicket("a", "T-1", { parentId: "b" }));
   await putTicket(storage, storedTicket("b", "T-2", { parentId: "a" }));
   expect(await resolver(storage, "cycle-project")(ticketMarkdownPath("T-1"))).toMatchObject({ resource: { id: "a" } });
 });
 
 test("a renumbered ticket no longer answers to its old shorthand", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(storage, storedTicket("ticket", "T-1"));
   const resolve = resolver(storage, "renumber-project");
   expect(await resolve(ticketMarkdownPath("T-1"))).toMatchObject({ resource: { id: "ticket" } });
@@ -118,7 +129,7 @@ test("a renumbered ticket no longer answers to its old shorthand", async () => {
 });
 
 test("ticket draft paths open the ticket and saved file paths select the document", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ticket = storedTicket("ticket-1", "T-1", {
     files: [{ id: "notes", name: "notes.md", blobId: "unused", createdAt: "2026-10-16", updatedAt: "2026-10-16" }],
   });
@@ -138,7 +149,7 @@ test("ticket draft paths open the ticket and saved file paths select the documen
 });
 
 test("canonical and historical allocated ticket paths resolve the same ticket and file", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await putTicket(
     storage,
     storedTicket("same-ticket", "T-1", {

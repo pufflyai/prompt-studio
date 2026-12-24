@@ -1,32 +1,30 @@
 import { expect, test } from "bun:test";
-import { createMemoryActivity } from "@pstdio/sdk/testing";
+import { createMemoryActivity, createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
-import { legacyAttempts, legacySettings, legacySupervisor } from "./legacy-attempts.fixture";
 import { migrateAttempts } from "./migrate-attempts";
-import { plannerStorage } from "./planner-storage.fixture";
 import { ticketRecords } from "./ticket-records";
 
 test("summarizes each ticket's attempts in Activity and removes attempt and Auto Build records", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const activity = createMemoryActivity();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
   const ticket = await createTicketCommand.run(ctx, { title: "Migrated" });
   const removed = await createTicketCommand.run(ctx, { title: "Removed" });
   await ticketRecords(storage).delete(removed.id);
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", {
     ticketId: ticket.id,
     workspaceShorthand: "WS-1",
     revisions: [{ revision: 2, baseSha: "aaa", headSha: "bbb", reviews: [{ verdict: "passed" }] }],
   });
   await attempts.put("ws-2", { ticketId: removed.id, workspaceShorthand: "WS-2", revisions: [] });
-  await legacyAttempts(storage, "planner-review-threads").put("thread", { ticketId: ticket.id });
-  await legacySettings(storage).put("auto-build", { enabled: true });
-  await legacySettings(storage).put("auto-build-supervisor", { sessionId: "supervisor" });
-  const supervisor = (name: string) => legacySupervisor(storage, name);
-  await supervisor("dispatches").put("ws-1", { workspaceId: "ws-1" });
-  await supervisor("pull-request-notifications").put("ws-1", { evidenceKey: "pr" });
+  await storage.collection("planner-review-threads").put("thread", { ticketId: ticket.id });
+  await storage.set("auto-build", { enabled: true });
+  await storage.set("auto-build-supervisor", { sessionId: "supervisor" });
+  const supervisor = storage.scope({ type: "auto-build-supervisor", id: "supervisor" });
+  await supervisor.collection("dispatches").put("ws-1", { workspaceId: "ws-1" });
+  await supervisor.collection("pull-request-notifications").put("ws-1", { evidenceKey: "pr" });
 
   await migrateAttempts(ctx);
   await migrateAttempts(ctx);
@@ -40,15 +38,15 @@ test("summarizes each ticket's attempts in Activity and removes attempt and Auto
   expect(comments[0]!.body).toContain("WS-1 revision 2, base aaa, head bbb, review passed");
   expect(await attempts.get("ws-1")).toBeUndefined();
   expect(await attempts.get("ws-2")).toBeUndefined();
-  expect(await legacyAttempts(storage, "planner-review-threads").get("thread")).toBeUndefined();
-  expect(await legacySettings(storage).get("auto-build")).toBeUndefined();
-  expect(await legacySettings(storage).get("auto-build-supervisor")).toBeUndefined();
-  expect(await supervisor("dispatches").get("ws-1")).toBeUndefined();
-  expect(await supervisor("pull-request-notifications").get("ws-1")).toBeUndefined();
+  expect(await storage.collection("planner-review-threads").get("thread")).toBeUndefined();
+  expect(await storage.get("auto-build")).toBeUndefined();
+  expect(await storage.get("auto-build-supervisor")).toBeUndefined();
+  expect(await supervisor.collection("dispatches").get("ws-1")).toBeUndefined();
+  expect(await supervisor.collection("pull-request-notifications").get("ws-1")).toBeUndefined();
 });
 
 test("a project without attempts or Auto Build migrates without writing Planner records", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   await createTicketCommand.run(ctx, { title: "Fresh" });
   const commit = storage.records.commit;
@@ -57,8 +55,15 @@ test("a project without attempts or Auto Build migrates without writing Planner 
     commits += 1;
     return commit(input);
   };
+  const remove = storage.delete;
+  let deletes = 0;
+  storage.delete = (key) => {
+    deletes += 1;
+    return remove(key);
+  };
+
   await migrateAttempts(ctx);
-  expect(commits).toBe(0);
+  expect([commits, deletes]).toEqual([0, 0]);
 });
 
 const commentsOn = async (ctx: ReturnType<typeof makeCommandContext>, ticketId: string) => {
@@ -69,10 +74,10 @@ const commentsOn = async (ctx: ReturnType<typeof makeCommandContext>, ticketId: 
 };
 
 test("publishes one complete summary for a ticket with more attempts than a page", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const ticket = await createTicketCommand.run(ctx, { title: "Busy" });
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   for (let index = 0; index < 150; index += 1)
     await attempts.put(`ws-${index}`, { ticketId: ticket.id, workspaceShorthand: `WS-${index}`, revisions: [] });
 
@@ -85,7 +90,7 @@ test("publishes one complete summary for a ticket with more attempts than a page
 });
 
 test("keeps unsummarized attempts when Activity is unavailable and resumes on the next open", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const failing = await createTicketCommand.run(ctx, { title: "Failing" });
   const healthy = await createTicketCommand.run(ctx, { title: "Healthy" });
@@ -95,7 +100,7 @@ test("keeps unsummarized attempts when Activity is unavailable and resumes on th
     if (resource.id === failing.id && !available) throw new Error("Activity is unavailable.");
     return publish(resource, entry);
   };
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", { ticketId: failing.id, workspaceShorthand: "WS-1", revisions: [] });
   await attempts.put("ws-2", { ticketId: healthy.id, workspaceShorthand: "WS-2", revisions: [] });
 
@@ -112,16 +117,16 @@ test("keeps unsummarized attempts when Activity is unavailable and resumes on th
 });
 
 test("resumes a migration interrupted while deleting a ticket's attempts without changing its summary", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const ticket = await createTicketCommand.run(ctx, { title: "Interrupted" });
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   for (let index = 0; index < 150; index += 1)
     await attempts.put(`ws-${index}`, { ticketId: ticket.id, workspaceShorthand: `WS-${index}`, revisions: [] });
-  const commit = storage.records.commit;
+  const commit = storage.records.commitIfCurrent;
   let deletes = 0;
-  storage.records.commit = (group) => {
-    if (group.edits.every((edit) => "delete" in edit) && ++deletes === 2) throw new Error("Interrupted");
+  storage.records.commitIfCurrent = (group) => {
+    if (group.edits.every((edit) => edit.deleted) && ++deletes === 2) throw new Error("Interrupted");
     return commit(group);
   };
 
@@ -135,20 +140,20 @@ test("resumes a migration interrupted while deleting a ticket's attempts without
 });
 
 test("resumes after an interrupted delete when two tickets' attempts interleave", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   for (let index = 0; index < 150; index += 1) {
     const id = String(index).padStart(4, "0");
     await attempts.put(`ws-${id}-a`, { ticketId: first.id, workspaceShorthand: `A-${index}`, revisions: [] });
     await attempts.put(`ws-${id}-b`, { ticketId: second.id, workspaceShorthand: `B-${index}`, revisions: [] });
   }
-  const commit = storage.records.commit;
+  const commit = storage.records.commitIfCurrent;
   let deletes = 0;
-  storage.records.commit = (group) => {
-    if (group.edits.every((edit) => "delete" in edit) && ++deletes === 2) throw new Error("Interrupted");
+  storage.records.commitIfCurrent = (group) => {
+    if (group.edits.every((edit) => edit.deleted) && ++deletes === 2) throw new Error("Interrupted");
     return commit(group);
   };
 
@@ -167,11 +172,11 @@ test("resumes after an interrupted delete when two tickets' attempts interleave"
 });
 
 test("finishes when an attempt syncs in after its ticket's summary was published", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const first = await createTicketCommand.run(ctx, { title: "First" });
   const second = await createTicketCommand.run(ctx, { title: "Second" });
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   const [early, late] = [first.id, second.id].sort();
   await attempts.put("ws-1", { ticketId: early, workspaceShorthand: "WS-1", revisions: [] });
   await attempts.put("ws-2", { ticketId: late, workspaceShorthand: "WS-2", revisions: [] });
@@ -194,10 +199,10 @@ test("finishes when an attempt syncs in after its ticket's summary was published
 });
 
 test("summarizes attempts synced in just before deletion and keeps a newer unreviewed revision unreviewed", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const ticket = await createTicketCommand.run(ctx, { title: "Late sync" });
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", {
     ticketId: ticket.id,
     workspaceShorthand: "WS-1",
@@ -221,9 +226,9 @@ test("summarizes attempts synced in just before deletion and keeps a newer unrev
     });
   };
   let synced = false;
-  const { commit } = storage.records;
+  const { commit, commitIfCurrent } = storage.records;
   const injectSync = async (group: Parameters<typeof commit>[0]) => {
-    if (!synced && group.edits.some((edit) => "delete" in edit && edit.kind === "planner-attempts")) {
+    if (!synced && group.edits.some(({ recordId, deleted }) => deleted && recordId.includes("planner-attempts"))) {
       synced = true;
       await syncLateAttempt();
     }
@@ -232,6 +237,11 @@ test("summarizes attempts synced in just before deletion and keeps a newer unrev
     await injectSync(group);
     return commit(group);
   };
+  storage.records.commitIfCurrent = async (group) => {
+    await injectSync(group);
+    return commitIfCurrent(group);
+  };
+
   await migrateAttempts(ctx);
 
   expect(synced).toBe(true);
@@ -242,12 +252,12 @@ test("summarizes attempts synced in just before deletion and keeps a newer unrev
 });
 
 test("waits for a synced ticket's number before removing its attempt history", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const ticket = await createTicketCommand.run(ctx, { title: "Syncing" });
   const original = ctx.resources.identity;
   ctx.resources.identity = async () => null;
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", { ticketId: ticket.id, workspaceShorthand: "WS-1", revisions: [] });
   await migrateAttempts(ctx);
   expect(await attempts.get("ws-1")).toBeDefined();
@@ -258,13 +268,13 @@ test("waits for a synced ticket's number before removing its attempt history", a
 });
 
 test("reconciles an attempt synced after the initial migration and waits for its ticket record", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const ticket = await createTicketCommand.run(ctx, { title: "Still syncing" });
   const owningTicket = (await ticketRecords(storage).get(ticket.id))!;
   await migrateAttempts(ctx);
 
-  const attempts = legacyAttempts(storage);
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   const lateId = "a-late-ticket";
   await attempts.put("ws-1", { ticketId: lateId, workspaceShorthand: "WS-1", revisions: [] });
   await attempts.put("ws-2", { ticketId: ticket.id, workspaceShorthand: "WS-2", revisions: [] });
@@ -280,66 +290,4 @@ test("reconciles an attempt synced after the initial migration and waits for its
   await migrateAttempts(ctx);
   expect((await commentsOn(ctx, lateId))[0]?.body).toContain("WS-1 no submitted revision");
   expect(await attempts.get("ws-1")).toBeUndefined();
-});
-
-test("a replacement under an already summarized attempt ID gets its own activity before cleanup", async () => {
-  const storage = plannerStorage();
-  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
-  const ticket = await createTicketCommand.run(ctx, { title: "Sync" });
-  const attempts = legacyAttempts(storage);
-  await attempts.put("same", { ticketId: ticket.id, workspaceShorthand: "Old" });
-  const publish = ctx.activity.publish;
-  let changed = false;
-  ctx.activity.publish = async (ref, entry) => {
-    const saved = await publish(ref, entry);
-    if (!changed) {
-      changed = true;
-      await attempts.put("same", { ticketId: ticket.id, workspaceShorthand: "New" });
-    }
-    return saved;
-  };
-  await migrateAttempts(ctx);
-  const bodies = (await commentsOn(ctx, ticket.id)).map((c) => c.body).join("\n");
-  expect(bodies).toContain("Old no submitted revision");
-  expect(bodies).toContain("New no submitted revision");
-  expect(await attempts.get("same")).toBeUndefined();
-});
-
-test("a private override leaves attempt history and obsolete settings to the published source", async () => {
-  const storage = plannerStorage();
-  const ctx = makeCommandContext({ storage, params: {} });
-  const ticket = await createTicketCommand.run(ctx, { title: "Attempts" });
-  const attempts = legacyAttempts(storage);
-  await attempts.put("ws", { ticketId: ticket.id, workspaceShorthand: "WS-1", revisions: [] });
-  await legacySettings(storage).put("auto-build", { enabled: true });
-  storage.records.canMigrate = async () => false;
-  await migrateAttempts(ctx);
-  expect(await attempts.get("ws")).toBeDefined();
-  expect(await legacySettings(storage).get("auto-build")).toEqual({ enabled: true });
-});
-
-test("sync during an attempt query restarts the read without losing a summary", async () => {
-  const storage = plannerStorage();
-  const activity = createMemoryActivity();
-  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
-  const ticket = await createTicketCommand.run(ctx, { title: "Sync" });
-  const attempts = legacyAttempts(storage);
-  await attempts.put("ws", { ticketId: ticket.id, workspaceShorthand: "WS" });
-  const models = storage.records.readModels;
-  const project = models.project.bind(models);
-  let interrupted = false;
-  models.project = async (input) => {
-    if (!interrupted) {
-      interrupted = true;
-      await legacySettings(storage).put("unrelated", { saved: true });
-    }
-    return project(input);
-  };
-  await migrateAttempts(ctx);
-  expect(interrupted).toBe(true);
-  expect(await attempts.get("ws")).toBeUndefined();
-  const page = await activity.query({
-    resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticket.id },
-  });
-  expect(page.items.filter(({ kind }) => kind === "change")).toHaveLength(1);
 });

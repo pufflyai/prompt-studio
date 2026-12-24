@@ -1,5 +1,4 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { preference, savePreference } from "./cloud-records";
 import { instancesFor } from "./instances";
 import type { LabSnapshot, LabTemplate } from "./lab-model";
 import { instancesPageRef, instanceTarget } from "./lab-navigation";
@@ -14,7 +13,7 @@ export function createLabCommands(getInstances = instancesFor) {
     async run(ctx) {
       const controller = getInstances(ctx.projectId);
       const instances = await controller.list();
-      const saved = await preference<string>(ctx.storage, "selected-instance");
+      const saved = await ctx.storage.get<string>("selected-instance");
       const selected =
         instances.find((instance) => instance.id === saved) ??
         instances.find((instance) => instance.state === "running") ??
@@ -23,7 +22,7 @@ export function createLabCommands(getInstances = instancesFor) {
       let templates: LabTemplate[] = [];
       let error: string | undefined;
       const dismissed = new Set(
-        selected ? ((await preference<string[]>(ctx.storage, `dismissed-machines:${selected.id}`)) ?? []) : [],
+        selected ? ((await ctx.storage.get<string[]>(`dismissed-machines:${selected.id}`)) ?? []) : [],
       );
       if (selected?.state === "running") {
         try {
@@ -65,7 +64,7 @@ export function createLabCommands(getInstances = instancesFor) {
       const id = input.instance ?? (ctx.resource?.type === "instance" ? ctx.resource.id : undefined);
       if (!id) throw new Error("Choose a PocketCoder instance.");
       const instance = await getInstances(ctx.projectId).get(id);
-      await savePreference(ctx.storage, "selected-instance", id);
+      await ctx.storage.set("selected-instance", id);
       await ctx.events.emit(changed, {});
       ctx.navigation.open(instanceTarget(ctx.projectId, instance));
       return { instanceId: id };
@@ -77,7 +76,7 @@ export function createLabCommands(getInstances = instancesFor) {
     cli: true,
     async run(ctx) {
       const instances = await getInstances(ctx.projectId).list();
-      const selected = await preference<string>(ctx.storage, "selected-instance");
+      const selected = await ctx.storage.get<string>("selected-instance");
       const instance =
         instances.find((instance) => instance.id === selected) ??
         instances.find((instance) => instance.state === "running");

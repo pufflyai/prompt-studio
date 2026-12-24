@@ -1,4 +1,3 @@
-import { channelSlot } from "./channel-records";
 import {
   type Delivery,
   type DeliveryAuthorization,
@@ -32,7 +31,7 @@ const stageStreamOperation = async (
   if (value) return value.payloadDigest === digest ? value : "uncertain";
 
   // Keep the receipt of any step saved before streaming used the Deliveries journal.
-  const previous = schemaValue<Operation>(await channelSlot(storage, `reply-stream/${id}`));
+  const previous = schemaValue<Operation>(await storage.records.read(storage.records.id(`reply-stream/${id}`)));
   if (previous && previous.digest !== digest) return "uncertain";
   const delivery: Delivery = previous?.delivery ?? {
     id,
@@ -140,7 +139,7 @@ export const streamSlackReply = async ({
   text: string;
 }) => {
   const planId = digestOf(JSON.stringify([event.conversationId, requestId]));
-  const plan = await channelSlot(ctx.storage, `reply-stream-plan/${planId}`);
+  const plan = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream-plan/${planId}`));
   const digest = digestOf(text);
   const existing = schemaValue<{ schema: 1; digest: string }>(plan);
   if (existing && existing.digest !== digest) return { status: "uncertain" as const };
@@ -183,7 +182,8 @@ export const streamSlackReply = async ({
     async stagedDigest(id) {
       const { value } = await readDelivery(ctx.storage, id);
       if (value) return value.payloadDigest;
-      return schemaValue<Operation>(await channelSlot(ctx.storage, `reply-stream/${id}`))?.digest;
+      return schemaValue<Operation>(await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${id}`)))
+        ?.digest;
     },
   });
   return { status, waitingForDeliveryId };

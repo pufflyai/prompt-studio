@@ -3,7 +3,7 @@ import { setAgentEnabled, showAgentState } from "./agent-state";
 import { agentWorkspace } from "./agent-workspace";
 import { recallAgent } from "./recall";
 import { routineFixture } from "./routine.test-fixture";
-import { address, agentKey, saveRecords } from "./storage";
+import { agentKey, saveRecords } from "./storage";
 
 test("recall rechecks bounded agent membership, retains source evidence and exposes incomplete coverage while Off", async () => {
   const f = await routineFixture();
@@ -87,10 +87,7 @@ test("only the assigned device can resume a retained workspace while Supervisor 
   };
   const { providerRef } = await agentWorkspace.create(ctx, input);
   await saveRecords(ctx.storage, [
-    {
-      target: (await ctx.storage.records.get(address(ctx.storage.records, agentKey(agent.id))))!,
-      set: { "/deleting": true },
-    },
+    { recordId: ctx.storage.records.id(agentKey(agent.id)), set: { "/deleting": true } },
   ]);
   const resolve = () => agentWorkspace.resolve(ctx, { ...input, providerRef });
   expect((await resolve()).state).toBe("ready");

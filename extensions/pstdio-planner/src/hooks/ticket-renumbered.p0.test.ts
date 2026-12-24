@@ -1,19 +1,18 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
 import { saveTicketCommand } from "../commands/save-ticket";
 import { writeTicketCommand } from "../commands/write-ticket";
 import { TICKETS_DIR, ticketMarkdownPath } from "../data/draft-storage";
-import { plannerStorage } from "../data/planner-storage.fixture";
 import { ticketRenumberedHook } from "./ticket-renumbered";
 
 const setup = async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const projectFiles = createMemoryRepoFiles();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { projectFiles } });
   const written = await writeTicketCommand.run(ctx, { title: "Local draft" });
-  const [ticket] = (await storage.records.query({ kind: "ticket", limit: 1 })).rows;
+  const [ticket] = await storage.collection<{ id: string }>("tickets").list();
   const event = {
     resource: { type: "ticket", id: ticket!.id, extensionId: ctx.extensionId },
     previousShorthand: written.shorthand,
@@ -42,7 +41,9 @@ test("core renumbering moves the owned checkout and preserves unsaved text and b
   expect(await projectFiles.readBytes(`${TICKETS_DIR}/T-2/files/image.png`)).toEqual(new Uint8Array([1, 2, 255]));
   expect(emitted).toContainEqual({ ticketId: ticket.id });
   expect(await saveTicketCommand.run(ctx, { id: "T-1" })).toMatchObject({ shorthand: "T-2" });
-  expect((await ctx.storage.records.get(ticket.id))?.value.content).toContain("Unsaved edit");
+  expect((await ctx.storage.collection<{ content: string }>("tickets").get(ticket.id))?.content).toContain(
+    "Unsaved edit",
+  );
 });
 
 test("a remote renumber never moves the other ticket's checkout at the shared old number", async () => {

@@ -4,8 +4,8 @@ Choose storage by who owns the data. The [extension API index](extension-api.md#
 
 | Data | API |
 | --- | --- |
-| Small structured project data, such as a list of bookmarks | `ctx.storage.records` with declared kinds on API 0.7 |
-| Large content that belongs to records, such as file bodies and images | `ctx.storage.files.put(input, scope)` with an optional resource group on API 0.7 |
+| Small structured project data, such as a list of bookmarks | `ctx.storage` (collections on every host, `ctx.storage.records` from API 0.2.0) |
+| Large content that belongs to records, such as file bodies and images | `ctx.storage.files` blobs, or `ctx.storage.scope({ type: "resource", resource }).files` for one resource |
 | Files the extension owns in the project | `ctx.extensionFiles` or a declared artifact mount |
 | Files shipped inside the extension package | `ctx.packageFiles` (read-only) |
 | Project source files | `ctx.projectFiles` |
@@ -18,9 +18,7 @@ Choose storage by who owns the data. The [extension API index](extension-api.md#
 
 A record is for small structured data. Large content goes in a file, and the record keeps only the file's ID or path.
 
-On extension API 0.7, structured fields have a 256 KiB budget per record and 4 MiB per commit. The host stores collaborative text declared in `storage.kinds` in files. Verified text and attachment bytes are outside these budgets. An ordinary string still counts toward them.
-
-The following table covers APIs 0.3 through 0.6.
+From extension API 0.3 (Prompt Studio 0.46), the host refuses a save over a limit:
 
 | Limit | Size | What counts |
 | --- | --- | --- |
@@ -111,9 +109,7 @@ See [Workspaces](https://prompt.studio/docs/references/cli/workspaces/) and [Pro
 
 ## Choose ordered fields, collaborative text or logs
 
-For API 0.7, use `set` and `unset` with JSON Pointers for ordinary fields. Supply `observed: row.at` to preserve an earlier baseline. Add `conditional: true` to refuse the group on overlapping changes. Declare collaborative text on its kind and use a replacement or a text edit for that field. Keep native files under their existing owner.
-
-The remaining guidance covers APIs 0.4 through 0.6. Extension API 0.4 changes plain record merging. Check the installed SDK and host
+Extension API 0.4 changes plain record merging. Check the installed SDK and host
 before using it. Plain object fields apply their changed JSON paths in relay
 order; arrays and undeclared strings are whole values, including multiline text.
 Use `set` and `unset` JSON Pointers for known paths, or pass `observedRevision`

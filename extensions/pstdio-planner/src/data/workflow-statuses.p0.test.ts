@@ -1,17 +1,17 @@
 import { expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { statusesCollection } from "./collections";
-import { plannerStorage } from "./planner-storage.fixture";
 import { DEFAULT_STATUSES, seedDefaultStatuses } from "./seed";
 import { emptyWorkflowStatuses, readCompletedStatusIds } from "./workflow-statuses";
 
 test("an explicitly empty completion selection avoids loading status definitions", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   await seedDefaultStatuses(storage);
   const query = storage.records.query;
-  const kinds: string[] = [];
+  const indexes: string[] = [];
   storage.records.query = (input) => {
-    kinds.push(input.kind);
+    indexes.push(input.index);
     return query(input);
   };
   const ctx = makeCommandContext({
@@ -21,11 +21,11 @@ test("an explicitly empty completion selection avoids loading status definitions
   });
 
   expect(await readCompletedStatusIds(ctx)).toEqual([]);
-  expect(kinds).not.toContain("ticket-statuses");
+  expect(indexes).not.toContain("definitions:ticket-statuses");
 });
 
 test("reading completion in a new project finishes default status writes", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { settings: { all: async () => ({}) } } });
 
   expect(await readCompletedStatusIds(ctx)).toEqual(["done"]);
@@ -33,7 +33,7 @@ test("reading completion in a new project finishes default status writes", async
 });
 
 test("completion uses current definitions and ignores removed choices", async () => {
-  const storage = plannerStorage();
+  const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
 
   expect(await readCompletedStatusIds(ctx)).toEqual(["done"]);

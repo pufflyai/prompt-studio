@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
-import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { archiveTicketColumnAction } from "../commands/archive-ticket";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { queryTicketProperties } from "../commands/ticket-properties/query";
 import { readTicketTagsCommand } from "../commands/ticket-tags";
 import { readMilestonesCommand } from "../milestones/read-milestones";
 import { tagsCollection } from "./collections";
-import { readImported, seedImported } from "./imported-ticket.fixture";
 import { migratePlannerStorage } from "./migrate-storage";
-import { plannerStorage } from "./planner-storage.fixture";
 import { seedTicketIdentity, ticketsCollection } from "./ticket-context.fixture";
 import { changeTicketRecord, ticketRecords } from "./ticket-records";
 import { queueTicketWrite } from "./ticket-write-queue";
@@ -28,24 +26,26 @@ const ticket = {
 } as Ticket;
 
 test("a project that already imported its templates gets the remaining cleanups once", async () => {
-  const storage = plannerStorage();
-  const { records } = storage;
-  const marker = projectRecordId(records.projectId, "workspace-status-definitions-initialized");
-  await storage.records.migrate(1, async () => {});
+  const storage = createMemoryStorage({
+    legacyData: {
+      templates: {
+        version: "0027-before-removal",
+        records: [{ id: "file", name: "custom", template_type: "prompt", file_id: "file", deleted_at: null }],
+      },
+    },
+  });
+  await storage.migrate(1, async () => {});
   // Before storage version 5, tickets live in their collection; Planner writes would upgrade first.
   seedTicketIdentity(storage, ticket);
-  await seedImported(storage, ticket);
-  await records.commit({
-    operationId: "workspace",
-    edits: [{ kind: "setting", id: marker, replace: { value: true } }],
-  });
+  await storage.collection("tickets").put(ticket.id, ticket);
+  await storage.set("workspace-status-definitions-initialized", true);
   const ctx = makeCommandContext({ storage, params: {} });
 
   await migratePlannerStorage(ctx);
 
   expect(await ticketsCollection(storage).get(ticket.id)).not.toHaveProperty("parallelizable");
-  expect(await records.get(marker)).toBeUndefined();
-  expect((await records.query({ kind: "templates", limit: 1 })).rows).toEqual([]);
+  expect(await storage.get("workspace-status-definitions-initialized")).toBeUndefined();
+  expect(await storage.collection("templates").list()).toEqual([]);
 });
 
 test.each([
@@ -54,8 +54,8 @@ test.each([
   "tags",
   "properties",
 ])("%s upgrades preserve custom flags, ticket edits, and requests", async (entry) => {
-  const storage = plannerStorage();
-  await storage.records.migrate(2, async () => {});
+  const storage = createMemoryStorage();
+  await storage.migrate(2, async () => {});
   const option = { id: "custom-flag", name: "Follow up", color: "blue", sortOrder: 1, icon: null, description: null };
   await tagsCollection(storage).put("default-human-requested", {
     id: "default-human-requested",
@@ -66,11 +66,10 @@ test.each([
   });
   const original = { ...ticket, tags: { "default-human-requested": [option.id] }, content: "Keep this body" };
   seedTicketIdentity(storage, original);
-  await seedImported(storage, original);
-  const kind = "planner-review-requests";
+  await storage.collection("tickets").put(ticket.id, original);
+  const requests = storage.collection("planner-review-requests");
   const request = { id: "request", ticketId: ticket.id, title: "Choose the scope" };
-  const address = projectCollectionItemId(storage.records.projectId, kind, request.id);
-  await storage.records.commit({ operationId: "request", edits: [{ id: address, kind, replace: { value: request } }] });
+  await requests.put(request.id, request);
   const ctx = makeCommandContext({ storage, params: {} });
 
   if (entry === "milestones") await readMilestonesCommand.run(ctx, {});
@@ -86,18 +85,19 @@ test.each([
     content: "Keep this body",
     tags: { "default-human-requested": [option.id] },
   });
-  expect((await storage.records.get(address))?.value.value).toEqual(request);
+  expect(await requests.get(request.id)).toEqual(request);
   await migratePlannerStorage(ctx);
-  expect((await storage.records.get(address))?.value.value).toEqual(request);
+  expect(await requests.get(request.id)).toEqual(request);
 });
 
-test("concurrent first reads of an upgraded project wait for the upgrade instead of reading empty records", async () => {
-  const storage = plannerStorage();
-  for (const id of ["a", "b", "c"]) {
-    const row = { id, content: "", title: id.toUpperCase() };
-    await seedImported(storage, row);
-  }
-  await storage.records.migrate(4, async () => {});
+test("concurrent first reads of an upgraded project wait for the move instead of reading empty records", async () => {
+  const storage = createMemoryStorage({
+    collections: {
+      tickets: Object.fromEntries(["a", "b", "c"].map((id) => [id, { id, title: id.toUpperCase(), content: "" }])),
+    },
+  });
+  // A project at version 4 has not moved its tickets yet.
+  await storage.migrate(4, async () => {});
 
   const records = ticketRecords(storage);
   const read = await Promise.all(["a", "b", "c"].map((id) => records.get(id)));
@@ -106,12 +106,15 @@ test("concurrent first reads of an upgraded project wait for the upgrade instead
 });
 
 test("a ticket write queued by another command during an old project's upgrade does not block it", async () => {
-  const storage = plannerStorage();
-  for (const [index, id] of ["a", "b", "c"].entries()) {
-    const row = { id, content: "", title: id, sortOrder: index + 1 };
-    await seedImported(storage, row);
-  }
-  await storage.records.migrate(3, async () => {});
+  const storage = createMemoryStorage({
+    collections: {
+      tickets: Object.fromEntries(
+        ["a", "b", "c"].map((id, index) => [id, { id, title: id, content: "", sortOrder: index + 1 }]),
+      ),
+    },
+  });
+  // Below version 4 the upgrade also imports ticket order.
+  await storage.migrate(3, async () => {});
   const upgrade = migratePlannerStorage({ storage });
   // Another command holds the same ticket's write queue with its own storage object.
   const save = queueTicketWrite("c", () =>
@@ -123,14 +126,11 @@ test("a ticket write queued by another command during an old project's upgrade d
   expect((await ticketRecords(storage).get("c"))?.position).toBeString();
 });
 
-test("a local override reads indexed and individual tickets before and after the published version upgrades them", async () => {
-  const storage = plannerStorage();
-  await storage.records.migrate(4, async () => {});
-  await seedImported(storage, ticket);
-  const override = {
-    ...storage,
-    records: { ...storage.records, canMigrate: async () => false, migrate: async () => {} },
-  };
+test("a local override reads indexed and individual tickets before and after the publication moves them", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  await storage.collection("tickets").put(ticket.id, ticket);
+  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
   const { ticketRecordPages } = await import("./ticket-selection");
   const board = async () => {
     const rows = [];
@@ -144,16 +144,13 @@ test("a local override reads indexed and individual tickets before and after the
   expect(await ticketRecords(override).get(ticket.id)).toMatchObject({ title: ticket.title });
 });
 
-test("a ticket opened from a mixed board during an upgrade is saved at its native address", async () => {
-  const storage = plannerStorage();
-  await storage.records.migrate(4, async () => {});
-  await seedImported(storage, { ...ticket, id: "old" });
+test("a ticket opened from a mixed board before its move marker is saved at its native address", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  await storage.collection("tickets").put("old", { ...ticket, id: "old" });
   const native = { ...ticket, id: "native", title: "Native" };
-  await seedImported(storage, native, true);
-  const override = {
-    ...storage,
-    records: { ...storage.records, canMigrate: async () => false, migrate: async () => {} },
-  };
+  await storage.set("ticket:native", native);
+  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
   const { ticketRecordPages } = await import("./ticket-selection");
   const boardIds = async () => {
     const listed = [];
@@ -168,55 +165,48 @@ test("a ticket opened from a mixed board during an upgrade is saved at its nativ
   expect((await tickets.get("native"))?.title).toBe("Native");
   expect(await tickets.createIfAbsent("native", native)).toBe(false);
   await tickets.update("native", { ...native, title: "Edited" });
-  expect((await storage.records.get(projectRecordId(storage.records.projectId, "ticket:native")))?.value).toMatchObject(
-    { title: "Edited" },
-  );
+  expect(await storage.get("ticket:native")).toMatchObject({ title: "Edited" });
   const observed = await tickets.read("native");
-  expect(await tickets.updateIfUnchanged("native", observed!, { ...native, title: "Final" })).toBe(true);
+  expect(await tickets.updateIfUnchanged("native", observed!.revision, { ...native, title: "Final" })).toBe(true);
   expect(await tickets.delete("native")).toBe(true);
   expect(await tickets.get("native")).toBeUndefined();
   expect((await tickets.get("old"))?.id).toBe("old");
 });
 
-test("archive all updates both legacy and native tickets while an upgrade is pending", async () => {
-  const storage = plannerStorage();
-  await storage.records.migrate(4, async () => {});
+test("archive all updates both legacy and native tickets while a publication move is pending", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
   const legacy = { ...ticket, id: "legacy", statusId: "done" };
   const native = { ...ticket, id: "native", statusId: "done" };
-  await seedImported(storage, legacy);
-  await seedImported(storage, native, true);
-  const override = {
-    ...storage,
-    records: { ...storage.records, canMigrate: async () => false, migrate: async () => {} },
-  };
+  await storage.collection("tickets").put(legacy.id, legacy);
+  await storage.set("ticket:native", native);
+  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
   const ctx = makeCommandContext({ storage: override, params: {} });
 
   expect(await archiveTicketColumnAction(ctx, { columnId: "done", actionId: "archive_all" })).toEqual({
     archivedCount: 2,
   });
-  expect(await readImported(storage, legacy.id)).toMatchObject({ archived: true });
-  expect((await storage.records.get(projectRecordId(storage.records.projectId, "ticket:native")))?.value).toMatchObject(
-    { archived: true },
-  );
+  expect(await storage.collection("tickets").get(legacy.id)).toMatchObject({ archived: true });
+  expect(await storage.get("ticket:native")).toMatchObject({ archived: true });
 });
 
-test("indexed traversal retains a ticket upgraded before the selected batch is read", async () => {
-  const storage = plannerStorage();
-  await storage.records.migrate(4, async () => {});
-  await seedImported(storage, ticket);
-  let upgraded = false;
+test("indexed traversal retains a ticket moved before the selected batch is read", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  await storage.collection("tickets").put(ticket.id, ticket);
+  let moved = false;
   const override = {
     ...storage,
+    canMigrate: async () => false,
+    migrate: async () => {},
     records: {
       ...storage.records,
-      canMigrate: async () => false,
-      migrate: async () => {},
-      getMany: async (ids: string[]) => {
-        if (!upgraded) {
-          upgraded = true;
+      readMany: async (ids: string[]) => {
+        if (!moved) {
+          moved = true;
           await migratePlannerStorage({ storage });
         }
-        return storage.records.getMany(ids);
+        return storage.records.readMany(ids);
       },
     },
   };
@@ -224,6 +214,6 @@ test("indexed traversal retains a ticket upgraded before the selected batch is r
   const ids = [];
   for await (const page of ticketRecordPages(override)) ids.push(...page.map((row) => row.id));
 
-  expect(upgraded).toBe(true);
+  expect(moved).toBe(true);
   expect(ids).toEqual([ticket.id]);
 });
