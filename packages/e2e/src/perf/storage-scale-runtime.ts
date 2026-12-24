@@ -13,6 +13,7 @@ import {
   startPackagedServe,
   stopProcess,
 } from "../packaged/packaged-serve-helpers";
+import { sqliteWorkloadEnvironment } from "./sqlite-workload-home";
 import { configuredContainer, startContainerRuntime } from "./storage-scale-container";
 
 export interface ScaleFixture {
@@ -156,7 +157,7 @@ const install = (runtime: ScaleRuntime, home: string, source: string, name: stri
     env: {
       ...process.env,
       HOME: home,
-      PSTDIO_HOME: home,
+      ...sqliteWorkloadEnvironment(home),
       PSTDIO_API_URL: runtime.baseUrl,
       PSTDIO_API_TOKEN: runtime.descriptor.token,
     },

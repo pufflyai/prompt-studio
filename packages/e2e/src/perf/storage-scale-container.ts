@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { contract, type Profile } from "storage-scale-fixture";
 import type { RuntimeDescriptor } from "../packaged/packaged-serve-helpers";
+import { sqliteWorkloadHome } from "./sqlite-workload-home";
 
 export interface ContainerRuntime {
   home: string;
@@ -98,7 +99,9 @@ const controlEvidence = (config: ContainerRuntime, expected: string | undefined)
 
 const readyDescriptor = async (config: ContainerRuntime, previous: string | undefined) => {
   try {
-    const descriptor = JSON.parse(readFileSync(resolve(config.home, "runtime.json"), "utf8")) as RuntimeDescriptor;
+    const descriptor = JSON.parse(
+      readFileSync(resolve(sqliteWorkloadHome(config.home), "runtime.json"), "utf8"),
+    ) as RuntimeDescriptor;
     if (descriptor.instanceId === previous) return;
     const response = await fetch(`${config.baseUrl}/runtime/ready`, {
       headers: { authorization: `Bearer ${descriptor.token}` },
@@ -117,7 +120,7 @@ export const startContainerRuntime = async (config: ContainerRuntime, environmen
     throw new Error("Runtime CPU quota changed before cold startup");
   let previous: string | undefined;
   try {
-    previous = JSON.parse(readFileSync(resolve(config.home, "runtime.json"), "utf8")).instanceId;
+    previous = JSON.parse(readFileSync(resolve(sqliteWorkloadHome(config.home), "runtime.json"), "utf8")).instanceId;
   } catch {}
   docker(["restart", config.containerId]);
   while (docker(["inspect", "--format", "{{.State.Running}}", config.containerId]) === "true") {
