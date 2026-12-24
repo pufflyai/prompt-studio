@@ -17,7 +17,7 @@ async function readMessage({ storage, projectId }: ExtensionContextBase) {
 
 async function saveMessage({ storage, projectId }: ExtensionContextBase, value: string) {
   const result = await storage.records.commit({
-    operationId: crypto.randomUUID(),
+    operationId: storage.records.ids.create(),
     edits: [{ kind: "message", id: projectRecordId(projectId, "message"), replace: { value } }],
   });
   if (result.state === "refused") throw new Error("The message changed. Reload it and try again.");
