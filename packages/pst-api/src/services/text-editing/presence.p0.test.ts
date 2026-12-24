@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { nativePresenceLimits } from "pst-api-contracts";
 import type { TextEditingEvent } from "pst-api-contracts/extension-kernel";
 import * as Y from "yjs";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { selected, textEditingFixture } from "./text-editing.test-fixture";
 
 const until = async (condition: () => boolean) => {
@@ -30,25 +31,21 @@ test("durable text updates continue when optional presence rooms are full", asyn
   const occupied: Awaited<ReturnType<typeof f.documents.presence.join>>[] = [];
   let placement: Awaited<ReturnType<typeof openPlacement>> | undefined;
   try {
-    await writeFile(
-      join(f.root, "extension.ts"),
-      `export default {views:[{id:"document",ref:{kind:"view",id:"document"},title:"Document",body:{kind:"file",load:async(ctx,{renderer})=>{const path="capacity-"+renderer.pageParams.index+".md";return {documentSource:{kind:"workspace",path},content:await ctx.workspaceFiles.readText(path),fileName:path};},save:async(ctx,{renderer,content})=>ctx.workspaceFiles.writeText("capacity-"+renderer.pageParams.index+".md",content)}}]};`,
-    );
-    f.deps.extensionRuntimeCatalog.invalidate({ projectId: "project-1", reason: "enablement_changed" });
-    for (let index = 0; index <= nativePresenceLimits.rooms; index++) {
-      await writeFile(join(f.root, `capacity-${index}.md`), `source ${index}`);
-      if (index === nativePresenceLimits.rooms) break;
-      const room = await f.documents.open({
-        ...selected,
-        projectId: "project-1",
-        pageParams: { index: String(index) },
-      });
-      occupied.push(await f.documents.presence.join({ ...room, projectId: "project-1" }));
-    }
-    const target = { ...selected, pageParams: { index: String(nativePresenceLimits.rooms) } };
-    placement = await openPlacement(f, target);
+    await writeFile(join(f.root, "native"), "");
+    // Fill the real project registry independently of the storage and editor
+    // sessions under test. Every slot stays occupied through the peer edit.
+    const joinRoom = (index: number) => {
+      const documentKey = index.toString(16).padStart(64, "0");
+      return f.presence.join(
+        { owner: { workbenchId: "project-1", extensionId: "example.context" }, documentKey },
+        { roomId: crypto.randomUUID(), seedId: documentKey },
+      );
+    };
+    for (let index = 0; index < nativePresenceLimits.rooms; index++) occupied.push(await joinRoom(index));
+    await expectRejection(joinRoom(nativePresenceLimits.rooms)).toMatchObject({ code: "room_limit" });
+    placement = await openPlacement(f);
     await until(() => placement!.events.some((event) => event.type === "snapshot"));
-    const peer = await f.documents.open({ ...target, projectId: "project-1" });
+    const peer = await f.documents.open({ ...selected, projectId: "project-1" });
     const author = new Y.Doc();
     try {
       Y.applyUpdate(author, peer.state);

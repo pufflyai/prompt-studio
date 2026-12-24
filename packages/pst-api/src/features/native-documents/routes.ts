@@ -118,6 +118,7 @@ export const createNativeDocumentRoutes = (service: ReturnType<typeof createNati
       return c.json(
         wireSnapshot(
           await service.submit({
+            acknowledgement: "durable",
             ...c.req.valid("param"),
             roomId: frame.roomId,
             update: Buffer.from(frame.update, "base64"),

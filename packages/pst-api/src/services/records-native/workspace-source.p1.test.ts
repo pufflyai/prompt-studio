@@ -191,3 +191,60 @@ testSqliteProjectHome(
     }
   },
 );
+
+testSqliteProjectHome(
+  "a stalled workspace projection leaves durable acknowledgements and peer reads available",
+  async ({ open, root }) => {
+    const host = await open();
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    try {
+      const { path, target } = await setup(host, root, "first");
+      const docs = host.deps.nativeDocuments;
+      const one = await docs.open(target);
+      const two = await docs.open(target);
+      const address = { projectId: target.projectId, roomId: one.roomId };
+      const author = createTextReplica(one);
+      const projections = host.deps.recordProjections!;
+      const begin = projections.begin.bind(projections);
+      const paused = spyOn(projections, "begin").mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await resume.promise;
+        return begin(...args);
+      });
+      try {
+        author.text.insert(0, "edit ");
+        const frame = author.capture();
+        const saved = docs.submit({ ...address, update: frame.update!, acknowledgement: "durable" });
+        await entered.promise;
+        const check = async () => {
+          author.acknowledge(frame.count, await saved);
+          const snapshot = await docs.snapshot({ ...address, roomId: two.roomId });
+          const reader = createTextReplica(snapshot);
+          try {
+            expect(reader.text.toString()).toBe("edit first");
+          } finally {
+            reader.dispose();
+          }
+        };
+        await Promise.race([
+          check(),
+          Bun.sleep(2000).then(() => {
+            throw new Error("Durable text waited for the physical file");
+          }),
+        ]);
+        expect(await readFile(path, "utf8")).toBe("first");
+        resume.resolve();
+        await docs.flush(address);
+        expect(await readFile(path, "utf8")).toBe("edit first");
+      } finally {
+        resume.resolve();
+        paused.mockRestore();
+        author.dispose();
+      }
+    } finally {
+      await host.close();
+    }
+  },
+  30_000,
+);

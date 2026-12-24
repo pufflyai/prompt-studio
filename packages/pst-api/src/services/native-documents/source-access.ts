@@ -16,11 +16,15 @@ export type NativeSourceAccess = Pick<
 
 // Record fields have a single storage authority. Its revision and full bytes can be
 // checked against this handler invocation without taking the physical-file projection queue.
+interface Verification {
+  verifyRecordField?: boolean;
+  workspaceBinding?: string;
+}
 const accessBinding = async (
   deps: ExtensionsRouteDeps,
   input: { owner: StorageOwner; source: NativeDocumentSource; content: string; versions: Record<string, string> },
   target: NativeTextTarget,
-  verifyRecordField?: boolean,
+  { verifyRecordField, workspaceBinding }: Verification,
 ) => {
   if (input.source.kind === "workspace" && deps.extensionApiMode?.storage === "records") {
     const loaded = await resolveNativeLoadedSource(deps, input);
@@ -28,6 +32,7 @@ const accessBinding = async (
       ...input,
       source: input.source,
       documentKey: loaded.documentKey,
+      workspaceBinding,
       target,
     });
     return { ...bound, verifiedRecordField: true };
@@ -64,14 +69,14 @@ const accessBinding = async (
     : resolveNativeSource(deps, input.owner, input.source);
 };
 
-const resolveProviderAccess = async (deps: ExtensionsRouteDeps, input: ProviderTarget, verifyRecordField?: boolean) => {
+const resolveProviderAccess = async (deps: ExtensionsRouteDeps, input: ProviderTarget, verification: Verification) => {
   const { resolved, owner, fileStorageVersions } = await resolveTextProvider(deps, input);
   return {
     ...(await accessBinding(
       deps,
       { owner, source: resolved.source, content: resolved.content, versions: fileStorageVersions },
       { extensionId: input.extensionId, textDocument: input.textDocument },
-      verifyRecordField,
+      verification,
     )),
     owner,
     content: { content: resolved.content, editable: resolved.editable, documentSource: resolved.source },
@@ -82,9 +87,9 @@ const resolveProviderAccess = async (deps: ExtensionsRouteDeps, input: ProviderT
 /** Recheck domain access and identity without importing a physical byte observation into the text authority. */
 export const resolveNativeTextAccess = async (
   deps: ExtensionsRouteDeps,
-  input: NativeTextTarget & { projectId: string; signal?: AbortSignal; verifyRecordField?: boolean },
+  input: NativeTextTarget & Verification & { projectId: string; signal?: AbortSignal },
 ) => {
-  if ("textDocument" in input) return resolveProviderAccess(deps, input, input.verifyRecordField);
+  if ("textDocument" in input) return resolveProviderAccess(deps, input, input);
   const { view, save, content, fileStorageVersions } = await resolveNativeFilePresentation(deps, input);
   if (content.textDocument) {
     if (content.documentSource)
@@ -101,7 +106,7 @@ export const resolveNativeTextAccess = async (
         extensionId: view.extensionId,
         textDocument: content.textDocument,
       },
-      input.verifyRecordField,
+      input,
     );
     return {
       ...loaded,
@@ -121,7 +126,10 @@ export const resolveNativeTextAccess = async (
       deps,
       { owner, source: content.documentSource, content: content.content ?? "", versions: fileStorageVersions },
       { fileRendererId: input.fileRendererId, resource: input.resource, pageParams: input.pageParams },
-      input.verifyRecordField && presentation.isEditable,
+      {
+        verifyRecordField: input.verifyRecordField && presentation.isEditable,
+        workspaceBinding: input.workspaceBinding,
+      },
     )),
     owner,
     content,

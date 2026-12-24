@@ -44,7 +44,7 @@ const recoverSource = async (documentKey: string, action: () => Promise<unknown>
 };
 
 /** Acknowledgements follow both room persistence and canonical integration. */
-export const createNativeDocumentService = (deps: {
+interface NativeDocumentDependencies {
   storage: LegacyStorage;
   catalog?: ExtensionsRouteDeps["extensionRuntimeCatalog"];
   load: (input: Parameters<typeof loadNativeMarkdownFile>[1]) => ReturnType<typeof loadNativeMarkdownFile>;
@@ -54,7 +54,12 @@ export const createNativeDocumentService = (deps: {
   deviceId: string;
   projectWork?: ReturnType<typeof createProjectWork>;
   presenceIdentity: () => Promise<{ label: string; deviceName: string }>;
-}) => {
+}
+
+export const createNativeDocumentService = (
+  deps: NativeDocumentDependencies,
+  presence = createNativeSessionPresence({ deviceId: deps.deviceId, identity: deps.presenceIdentity }),
+) => {
   const storage = deps.storage;
   const projection = createNativeFileProjector(deps);
   const inProject = <T>(id: string, task: () => Promise<T>) =>
@@ -71,7 +76,6 @@ export const createNativeDocumentService = (deps: {
         "Shared text is saved. Its file projection will retry on the next change or flush.",
       ),
   });
-  const presence = createNativeSessionPresence({ deviceId: deps.deviceId, identity: deps.presenceIdentity });
   const rooms = new Map<string, Room>();
   const sourceListeners = new Set<(owner: StorageOwner, name: string) => void>();
   const pending = new Set<Promise<unknown>>();
@@ -171,7 +175,7 @@ export const createNativeDocumentService = (deps: {
     open(input: NativeRoomOpenInput) {
       return track(() => inProject(input.projectId, () => openRoom(input)));
     },
-    submit(input: RoomRequest & { update: Uint8Array }) {
+    submit(input: RoomRequest & { update: Uint8Array; acknowledgement?: "durable" }) {
       return run(input, async (room) => {
         await validateWritableSource(deps.access, room);
         await storage.nativeRooms.apply({

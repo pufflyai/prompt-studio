@@ -5,6 +5,8 @@ import { expect as expectEventually } from "@playwright/test";
 import { createClient } from "@pstdio/sdk/client";
 import { createTextEditingClient } from "@pstdio/sdk/extensions";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { createTextReplica } from "pst-sync/text";
+import { recordTextRoot } from "pst-sync-contracts";
 import * as Y from "yjs";
 
 export const writeNativeMarkdownExtension = (root: string) => {
@@ -78,7 +80,7 @@ export const expectPackagedNativeMarkdown = async (input: {
         const document = new Y.Doc();
         try {
           Y.applyUpdate(document, (await client.nativeDocuments.snapshot(address)).state);
-          return document.getText("content").toString();
+          return document.getText(recordTextRoot(document.share)).toString();
         } finally {
           document.destroy();
         }
@@ -95,21 +97,20 @@ export const expectPackagedNativeMarkdown = async (input: {
       })
       .toBe(expected);
     const directory = join(input.projectFolder, ".pstdio/extension-storage/test.native-markdown");
-    const author = new Y.Doc();
+    const author = createTextReplica(snapshot);
     try {
-      Y.applyUpdate(author, snapshot.state);
-      const vector = Y.encodeStateVector(author);
-      author.getText("content").insert(frontmatter.length, "LOCAL ");
+      author.text.insert(frontmatter.length, "LOCAL ");
+      const frame = author.capture();
       writeFileSync(join(directory, "race"), "pause");
-      const saving = client.nativeDocuments.submit({ ...address, update: Y.encodeStateAsUpdate(author, vector) });
+      const saving = client.nativeDocuments.submit({ ...address, update: frame.update! });
       while (!existsSync(join(directory, "race-entered"))) await Bun.sleep(10);
       const accepted = await saving;
-      Y.applyUpdate(author, accepted.state);
-      expect(author.getText("content").toString()).toBe(`${frontmatter}LOCAL Outside edit`);
+      author.acknowledge(frame.count, accepted);
+      expect(author.text.toString()).toBe(`${frontmatter}LOCAL Outside edit`);
       const peer = new Y.Doc();
       try {
         Y.applyUpdate(peer, (await client.nativeDocuments.snapshot({ ...address, roomId: second.roomId })).state);
-        expect(peer.getText("content").toString()).toBe(`${frontmatter}LOCAL Outside edit`);
+        expect(peer.getText(recordTextRoot(peer.share)).toString()).toBe(`${frontmatter}LOCAL Outside edit`);
       } finally {
         peer.destroy();
       }
@@ -125,7 +126,7 @@ export const expectPackagedNativeMarkdown = async (input: {
         })
         .toBe(`${frontmatter}LOCAL Outside edit OUTSIDE`);
     } finally {
-      author.destroy();
+      author.dispose();
       writeFileSync(join(directory, "race-release"), "continue");
     }
   } finally {
@@ -151,7 +152,7 @@ export const expectPackagedNativeMarkdown = async (input: {
       const document = new Y.Doc();
       try {
         Y.applyUpdate(document, snapshot.state);
-        observedText = document.getText("content").toString();
+        observedText = document.getText(recordTextRoot(document.share)).toString();
       } finally {
         document.destroy();
       }

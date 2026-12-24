@@ -1,7 +1,6 @@
 import { NativeDocumentRoomError } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { createNativeDocumentService } from "../native-documents/documents";
-import type { Room, RoomRequest } from "../native-documents/room-snapshot";
 import type { NativeRoomOpenInput } from "../native-documents/room-source";
 import { createNativeSessionPresence } from "../native-documents/session-presence";
 import type { resolveNativeTextAccess } from "../native-documents/source-access";
@@ -12,6 +11,7 @@ import { recordId } from "../records/identity";
 import type { RecordsService } from "../records/types";
 import type { createNativeFieldSessions } from "./field-sessions";
 import { openRecordEditor } from "./record-editor";
+import { createFieldRoomRequests, type FieldRoom } from "./room-requests";
 
 type Documents = ReturnType<typeof createNativeDocumentService> & { recordFields: true };
 type Dependencies = Pick<Parameters<typeof createNativeDocumentService>[0], "deviceId" | "presenceIdentity"> & {
@@ -21,14 +21,6 @@ type Dependencies = Pick<Parameters<typeof createNativeDocumentService>[0], "dev
   records: RecordsService;
   access: (input: Parameters<typeof resolveNativeTextAccess>[1]) => ReturnType<typeof resolveNativeTextAccess>;
 };
-interface FieldRoom extends Room {
-  editor: Awaited<ReturnType<typeof openRecordEditor>>;
-  controller: AbortController;
-  stop: () => void;
-  key: string;
-  projectionKey?: string;
-}
-
 const readOnly = () => new NativeDocumentSourceError(403, "source_read_only", "The text source is read only");
 const requireField = (loaded: Awaited<ReturnType<typeof resolveNativeTextAccess>>) => {
   if (
@@ -68,7 +60,6 @@ const validateRecovery = (input: NativeRoomOpenInput, editable: boolean, generat
 export const createRecordsNativeDocuments = (deps: Dependencies) => {
   const { projectWork, fields } = deps;
   const rooms = new Map<string, FieldRoom>();
-  const fileQueues = new Map<string, Promise<unknown>>();
   const presence = createNativeSessionPresence({ deviceId: deps.deviceId, identity: deps.presenceIdentity });
   const lifetime = new AbortController();
   const work = new Set<Promise<unknown>>();
@@ -86,8 +77,8 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
     room.editor.release();
     for (const close of room.closeWatchers) close();
   };
-  const resolveSource = async (input: Parameters<Documents["resolveSource"]>[0]) => {
-    const loaded = await deps.access({ ...input, verifyRecordField: true });
+  const resolveSource = async (input: Parameters<Documents["resolveSource"]>[0], workspaceBinding?: string) => {
+    const loaded = await deps.access({ ...input, verifyRecordField: true, workspaceBinding });
     requireField(loaded);
     if ("fileProjection" in loaded && loaded.fileProjection)
       loaded.content = { ...loaded.content, content: loaded.fileProjection.content };
@@ -146,6 +137,7 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
         editable,
         target: nativeAdmissionTarget(input),
         key: recordId(field.owner.ownerId, field.id),
+        workspaceFile: loaded.content.documentSource?.kind === "workspace",
         projectionKey: projectFile ? JSON.stringify([projectId, field.owner.ownerId, field.id]) : undefined,
         queue: Promise.resolve(),
         closeWatchers: new Set(),
@@ -159,46 +151,26 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
       throw error;
     }
   };
-  const verifyRoom = async (room: FieldRoom, projectId: string, signal: AbortSignal, write: boolean) => {
+  const verifyRoom = async (
+    room: FieldRoom,
+    projectId: string,
+    signal: AbortSignal,
+    write: boolean,
+    workspaceBinding?: string,
+  ) => {
     room.controller.signal.throwIfAborted();
-    const source = await resolveSource({ ...room.target, projectId, signal });
+    const source = await resolveSource({ ...room.target, projectId, signal }, workspaceBinding);
     validateNativeSourceAuthority(source, room);
     if (write && (!room.editable || source.content.editable === false)) throw readOnly();
     signal.throwIfAborted();
     room.controller.signal.throwIfAborted();
     // Project with this invocation's observations, including the latest disk revision.
-    return "fileProjection" in source ? source.fileProjection?.project : undefined;
+    const file = "fileProjection" in source ? source.fileProjection : undefined;
+    if (!file) return;
+    if (write || ("imported" in file && file.imported && room.editable && source.content.editable !== false))
+      return file.project;
   };
-  const run = <T>(request: RoomRequest, mode: "read" | "write" | "release", action: (room: FieldRoom) => Promise<T>) =>
-    track(request.projectId, async (signal) => {
-      const room = rooms.get(request.roomId);
-      if (
-        !room ||
-        room.owner.workbenchId !== request.projectId ||
-        (request.documentKey !== undefined && request.documentKey !== room.documentKey)
-      )
-        throw new NativeDocumentRoomError("not_found", "Editor room not found");
-      // Two rooms can edit the same file. Keep its revision check, submission and
-      // projection together so a peer cannot invalidate the checked file version.
-      const key = room.projectionKey;
-      const previous = key ? (fileQueues.get(key) ?? room.queue) : room.queue;
-      const result = previous.then(async () => {
-        const projectFile =
-          mode === "release" ? undefined : await verifyRoom(room, request.projectId, signal, mode === "write");
-        const result = await action(room);
-        if (mode === "write" && projectFile) await projectFile(AbortSignal.any([room.controller.signal, signal]));
-        return result;
-      });
-      const tail = result.catch(() => {});
-      room.queue = tail;
-      if (key) {
-        fileQueues.set(key, tail);
-        void tail.then(() => {
-          if (fileQueues.get(key) === tail) fileQueues.delete(key);
-        });
-      }
-      return result;
-    });
+  const run = createFieldRoomRequests({ rooms, track, verifyRoom });
   const close: Documents["close"] = (request) => run(request, "release", async (room) => release(request.roomId, room));
   return {
     recordFields: true,
@@ -211,8 +183,9 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
     },
     resolveSource: (input) => track(input.projectId, (signal) => resolveSource({ ...input, signal }), input.signal),
     open: (input) => track(input.projectId, (signal) => open(input, signal), input.signal),
-    snapshot: (request) => run(request, "read", (room) => room.editor.snapshot()),
-    submit: (request) => run(request, "write", (room) => room.editor.submit(request.update)),
+    snapshot: (request) => run(request, "read", (room) => room.editor.snapshot(), true),
+    submit: (request) =>
+      run(request, "write", (room) => room.editor.submit(request.update), request.acknowledgement === "durable"),
     project: (request) =>
       run(request, "write", async (room) => {
         const current = await room.editor.snapshot();

@@ -73,7 +73,11 @@ export const validateTextGrant = async (
 ) => {
   await validateTextPresentation(deps, connection);
   requireTextGrant(connection, grant);
-  const loaded = await deps.access({ ...grant.target, projectId: connection.projectId });
+  const loaded = await deps.access({
+    ...grant.target,
+    projectId: connection.projectId,
+    workspaceBinding: grant.documentKey,
+  });
   if (
     loaded.documentKey !== grant.documentKey ||
     loaded.owner.extensionId !== grant.ownerId ||
