@@ -16,7 +16,8 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
   let reason = "worker_failed";
   let phase = "gateway";
   let lastProgress = Date.now();
-  const deferred = new Map<string, number>();
+  type Lane = "queued" | "failed";
+  const deferred = new Map<string, { since: number; lane: Lane; seen: boolean }>();
   const journal = deliveryJournal(ctx.storage);
   let unsent: { previous: Delivery; write: Promise<boolean> } | undefined;
   // Only one dispatch runs at a time. Remember the original record before the claim write,
@@ -70,7 +71,7 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
 
   // Renew the lease during slow downloads. A successful heartbeat says nothing about queue progress.
   const heartbeat = setInterval(() => {
-    for (const since of deferred.values()) if (Date.now() - since >= stallMs) return stop("dispatch_stalled");
+    for (const { since } of deferred.values()) if (Date.now() - since >= stallMs) return stop("dispatch_stalled");
     if (Date.now() - lastProgress >= stallMs) return stop("stalled");
     void active("heartbeat").catch(() => stop("heartbeat_failed"));
   }, heartbeatMs);
@@ -89,10 +90,16 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
       if (signal.aborted) rememberUnsent(running.runId, unsent.previous);
       await restoreClaim(journal, running.runId, unsent.previous, unsent.write);
     },
-    batch(ids: Set<string>) {
-      for (const id of deferred.keys()) if (!ids.has(id)) deferred.delete(id);
+    // Each lane wraps independently. Forget a vanished delivery only after
+    // a full scan of its lane misses it, never on a change of page.
+    scanned(lane: Lane) {
+      for (const [id, entry] of deferred) {
+        if (entry.lane !== lane) continue;
+        if (!entry.seen) deferred.delete(id);
+        else entry.seen = false;
+      }
     },
-    async dispatched(id: string, result?: Delivery) {
+    async dispatched(id: string, lane: Lane, result?: Delivery) {
       if (signal.aborted) return;
       if (!result) await this.restoreUnsent();
       unsent = undefined;
@@ -104,8 +111,12 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
         deferred.delete(id);
         return;
       }
-      if (!deferred.has(id)) {
-        deferred.set(id, Date.now());
+      const entry = deferred.get(id);
+      if (entry) {
+        entry.lane = lane;
+        entry.seen = true;
+      } else {
+        deferred.set(id, { since: Date.now(), lane, seen: true });
         const reason = result ? "authorization_pending" : "dispatch_failed";
         ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, reason });
       }

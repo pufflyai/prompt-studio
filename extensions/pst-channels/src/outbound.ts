@@ -62,7 +62,10 @@ const pendingPages = (ctx: CommandContext, status: "queued" | "failed", teamId: 
         ],
       };
     }
-    return page;
+    const entries = page.records.flatMap(({ fields }) =>
+      typeof fields.id === "string" ? [[fields.id, status] as const] : [],
+    );
+    return { entries, complete: !after, status };
   };
 };
 
@@ -134,16 +137,11 @@ export const outboundWorker = async (
     monitor?.progress("inbound");
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
     monitor?.progress("deliveries");
-    const [queued, retryable] = await Promise.all([queuedPage(), retryPage()]);
-    const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
+    const pages = await Promise.all([queuedPage(), retryPage()]);
+    const pending = new Map(pages.flatMap((page) => page.entries));
+    const busy = reconciled || inboundPending || pending.size > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
-    const pending = new Set(
-      [...queued.records, ...retryable.records].flatMap(({ fields }) =>
-        typeof fields.id === "string" ? [fields.id] : [],
-      ),
-    );
-    monitor?.batch(pending);
-    for (const id of pending) {
+    for (const [id, lane] of pending) {
       if (signal.aborted) return;
       // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
       monitor?.progress("dispatch");
@@ -158,12 +156,13 @@ export const outboundWorker = async (
         authorize,
         loadText: (pending) => readOutgoingPost(ctx.storage, pending),
       }).catch(() => undefined);
-      await monitor?.dispatched(id, result);
+      await monitor?.dispatched(id, lane, result);
       if (result) {
         await mirrorDelivery(ctx, result).catch(() => undefined);
         await ctx.events.emit(channelsChanged, { section: "deliveries" });
       }
     }
+    for (const page of pages.filter((page) => page.complete)) monitor?.scanned(page.status);
     monitor?.progress("wait");
     await waitForQueue(version, pause, signal);
     monitor?.progress("gateway");

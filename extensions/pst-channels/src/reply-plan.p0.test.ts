@@ -101,11 +101,12 @@ const setup = async ({
     ...(session ? { ...source, ...target } : binding),
     ...(replyMode ? { replyMode } : {}),
   });
-  const audiencePartition = Bun.CryptoHasher.hash(
-    "sha256",
-    JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", root.threadTs, 1]),
-    "hex",
-  );
+  const audiencePartition = (threadId: string) =>
+    Bun.CryptoHasher.hash(
+      "sha256",
+      JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", threadId, 1]),
+      "hex",
+    );
   const state = {
     messages: [prompt(requestId)] as Messages,
     receipt: null as (SessionSubmissionReceipt & { audiencePartition: string }) | null,
@@ -138,7 +139,7 @@ const setup = async ({
             const status = refusal === "target_unavailable" ? "rejected" : "failed";
             return { ok: false, status, code: refusal, reason: refusal };
           }
-          const { eventId } = input.params as { eventId: string };
+          const { eventId, threadId } = input.params as { eventId: string; threadId: string };
           if (command.id === "external-start" || command.id === "external-continue") {
             state.prompts.push(String((input.params as { prompt: string }).prompt));
             state.receiptEvent = eventId;
@@ -150,7 +151,7 @@ const setup = async ({
               deviceId: "device-a",
               status: "running",
               assistantMessageIds: [],
-              audiencePartition,
+              audiencePartition: audiencePartition(threadId),
             };
           }
           return {
@@ -2168,6 +2169,8 @@ test("a missing Supervisor leaves independent conversations running and explains
     threadTs: "1710000001.000001",
     messageTs: "1710000001.000001",
   };
+  const waiting = { ...message, channelId: root.channelId, eventId: "Ev457", text: "Second question" };
+  expect(await acceptInbound(storage, waiting)).toBe("persisted");
   await acceptInbound(storage, message);
   let admissions = 0;
   let receipt: SessionSubmissionReceipt | null = null;
@@ -2191,8 +2194,14 @@ test("a missing Supervisor leaves independent conversations running and explains
   expect(admissions).toBe(1);
   expect((await readInbound(storage, inboundId(message))).value?.status).toBe("submitted");
   expect(await inbound()).toMatchObject({ status: "submitted", diagnostic: "target_unavailable" });
+  expect((await readInbound(storage, inboundId(waiting))).value).toMatchObject({
+    status: "queued",
+    diagnostic: "target_unavailable",
+  });
   state.refusal = null;
   await drain(2);
   expect((await inbound())?.diagnostic).toBeUndefined();
-  expect(state.prompts).toHaveLength(1);
+  expect((await readInbound(storage, inboundId(waiting))).value?.diagnostic).toBeUndefined();
+  expect(state.prompts).toHaveLength(2);
+  expect(state.prompts[1]).toEndWith("Second question");
 });

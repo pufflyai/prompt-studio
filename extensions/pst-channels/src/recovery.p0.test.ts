@@ -843,6 +843,7 @@ test.each([
 
 test.each([
   "deferred",
+  "paged",
   "mixed",
   "slow",
   "claim",
@@ -858,8 +859,8 @@ test.each([
   mockWorker(ctx, async () => "verified");
   const alert = await stageRoutine(storage);
   const { id } = alert;
-  if (phase === "mixed" || phase === "slow") {
-    const count = phase === "mixed" ? 2 : 19;
+  if (phase === "mixed" || phase === "slow" || phase === "paged") {
+    const count = { mixed: 2, slow: 19, paged: 24 }[phase];
     for (let index = 0; index < count; index++) {
       const age = phase === "mixed" ? (13 - index * 2) * 60_000 : 0;
       await stageDelivery(storage, { ...alert, id: `alert-${index}`, createdAt: alert.createdAt - age }, "other alert");
@@ -898,7 +899,7 @@ test.each([
   const checkRoutine = async () => {
     checks++;
     if (phase === "slow") await new Promise((resolve) => setTimeout(resolve, 30_000));
-    if (["deferred", "mixed", "slow"].includes(phase) || (phase === "restore" && checks === 2))
+    if (["deferred", "mixed", "slow", "paged"].includes(phase) || (phase === "restore" && checks === 2))
       throw new Error("routine unavailable");
     if (["authorization", "offline-error", "refused", "cleanup"].includes(phase) && checks === 2) await resume.promise;
   };
@@ -945,6 +946,7 @@ test.each([
       jest.advanceTimersByTime(15_000);
     }
     expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
+    if (phase === "paged") expect(checks).toBeGreaterThanOrEqual(25);
     if (["claim", "restore", "offline-error", "refused", "cleanup"].includes(phase)) expect(interrupted).toBe(true);
     expect(stops).toBe(1);
     expect((await readConnection(storage)).value?.health).toBe("offline");
@@ -1234,4 +1236,28 @@ test("an inbound worker resumes only when restored credentials verify its saved 
   await connectionCommands.reconcile.run(ctx, {});
   expect(runs).toEqual(["slack:2"]);
   expect((await readConnection(storage)).value).toMatchObject({ deliveryGeneration: 1, health: "queued" });
+});
+
+test("a deferred delivery absent from a complete scan no longer stalls the gateway", async () => {
+  const running = { ...baseConnection, health: "verified" as const };
+  const { ctx } = await setup(running);
+  mockWorker(ctx, async () => "verified");
+  jest.useFakeTimers();
+  const monitor = monitorGateway(ctx, running, "gateway", JSON.stringify([null, "now"]));
+  try {
+    const alert = pendingAlert("alert-removed");
+    await monitor.dispatched(alert.id, "queued", alert);
+    monitor.scanned("queued");
+    // Another writer removed the alert before the next scan.
+    monitor.scanned("queued");
+    for (let i = 0; i < 21; i++) {
+      monitor.progress("wait");
+      jest.advanceTimersByTime(15_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    expect(monitor.signal.aborted).toBe(false);
+  } finally {
+    monitor.close();
+    jest.useRealTimers();
+  }
 });

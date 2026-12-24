@@ -355,7 +355,7 @@ export const drainInbound = async (
       }
       // While the thread's agent works, later messages go to it right away instead of waiting.
       if (value.status !== "submitted") handled.add(value.conversationId);
-      if (supervisorBusy && binding?.agentTarget) return;
+      if (supervisorBusy && binding?.agentTarget) return supervisorWaiting(ctx, value, true);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
       if (binding?.agentTarget) await supervisorWaiting(ctx, value, false);
     } catch (error) {

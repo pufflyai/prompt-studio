@@ -10,6 +10,10 @@ Install Channels and [Slack for Channels](../channel-slack/README.md) on the ass
 
 If the saved tokens are unavailable, unlock the device credential store. Channels checks for the same workspace and, for inbound connections, the same app before restarting. Check that the bot has `users:read` and reinstall the Slack app after changing permissions. If access is still missing, open **Settings → Channels → Slack**, choose **Edit connection**, and save the bot and app tokens again.
 
+**Before rolling back Channels** — Pause routines and ask senders to hold new requests. Leave the current worker connected. Check every page of `pst pstdio.channels conversations list` and `pst pstdio.channels deliveries list`. Wait for active conversations, queued sends, sends in progress and scheduled retries to finish. Check uncertain receipts against Slack. If work cannot drain, postpone the rollback and restore access on the current version first.
+
+An older worker can mark unsent or rate-limited posts older than 15 minutes as `retry_window_expired`. Upgrading again cannot restore the lost retry information. If this happened, inspect each affected delivery with `pst pstdio.channels deliveries show --id <id>`. Check the original thread and the completed agent work before manually posting a missing answer. Avoid rerunning the agent or resending anything you cannot verify.
+
 **Migrating from bundled Slack** — Have both packages available before changing the installation. Stop the old connection before enabling Slack for Channels. Update Channels in place to keep its project records. Reconnect in the same project with the original workspace and app. The new provider cannot read credentials saved by Channels. Leave a previously disconnected account off. Check saved sources, member lists and deliveries before testing a thread. Check Slack before resolving any uncertain receipt. Channels never resends it automatically.
 
 See the [provider commands](../channel-slack/README.md#provider-commands) for adding another service.
