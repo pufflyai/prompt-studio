@@ -2,7 +2,7 @@ import type {
   WorkbenchExtensionMetadata as DashboardExtensionMetadata,
   ListExtensionAppearanceResponse,
 } from "@pstdio/sdk/api";
-import { type PageLocation, viewDataEvents } from "@pstdio/sdk/extensions";
+import { viewDataEvents } from "@pstdio/sdk/extensions";
 import { logExtensionHostDiagnostic } from "pst-extensions/bridge/host";
 import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
@@ -61,6 +61,7 @@ import {
 import { notifyUnresolvedExtensionMenus } from "./extension-contribution-registration";
 import { createExtensionContributionReplacement } from "./extension-contribution-replacement";
 import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "./extension-module-catalog";
+import { createExtensionPageRefresh } from "./extension-page-refresh";
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { registerExtensionsPage } from "./extensions-page";
@@ -111,7 +112,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       let translationDisposable: Disposable | undefined;
       const chatRendererOwners = createWorkbenchExtensionChatRendererOwners();
       const terminalRendererOwners = createWorkbenchExtensionTerminalRendererOwners();
-      let displacedPageLocation: PageLocation | undefined;
+      const pageRefresh = createExtensionPageRefresh(ctx);
       let retiredSettings: ReturnType<typeof createExtensionSettingsRetirement> | undefined;
 
       const clearContributions = (preserveChatOwners = false) => {
@@ -177,7 +178,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           hasSameSerializedMetadata(metadata, nextResolvedMetadata)
         )
           return;
-        const pageLocationBeforeRefresh = displacedPageLocation ?? ctx.pages.store.getState().location;
+        const finishPages = pageRefresh.begin(nextProjectId);
         const refreshLayout = captureExtensionContributionRefreshLayout(ctx);
         // Observers must see the completed refresh. A temporary missing page can
         // otherwise restore Start's terminal and mistake its removal for a close.
@@ -192,10 +193,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           if (refreshed.displaced) restoreExtensionContributionRefreshLayout(ctx, refreshLayout);
           const completedSettings = retiredSettings;
           retiredSettings = undefined;
-          if (pageLocationBeforeRefresh && (refreshed.displaced || displacedPageLocation)) {
-            const replay = ctx.pageLocations.replay(pageLocationBeforeRefresh);
-            displacedPageLocation = replay.ok ? undefined : pageLocationBeforeRefresh;
-          }
+          finishPages(refreshed.displaced);
           completedSettings?.complete();
         });
         notifyUnresolvedExtensionMenus(ctx, metadata ?? nextResolvedMetadata);
@@ -218,6 +216,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         onComplete: (id) => setDashboardExtensionsReadyProject(ctx, id),
         onPending: () => clearDashboardExtensionsReadyProject(ctx),
         onRetire: (id) => {
+          pageRefresh.retire();
           metadata = undefined;
           registeredLocale = undefined;
           retiredSettings ??= createExtensionSettingsRetirement(ctx);
@@ -259,7 +258,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           appearanceRefresh.clear();
           metadata = undefined;
           registeredLocale = undefined;
-          displacedPageLocation = undefined;
+          pageRefresh.clear();
           clearCachedDashboardExtensionMetadata(previousProjectId, owner);
           clearCachedDashboardExtensionMetadata(projectId, owner);
           ctx.context.delete(dashboardEditableTemplatesContextKey);
