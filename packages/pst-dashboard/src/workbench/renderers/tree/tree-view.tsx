@@ -1,13 +1,12 @@
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { InitialResourcePending } from "../../shell/workbench/use-initial-resource";
 import { createTreeNavigator } from "./tree-navigator";
-import { TreeViewSkeleton } from "./tree-view-skeleton";
 
 export { createTreeNavigator } from "./tree-navigator";
 
 import { Flex, Text } from "@chakra-ui/react";
 import { type ResourceContextAction, TreeList, TreeListDragProvider } from "@pstdio/ui";
-import { type ComponentProps, type ReactNode, useContext, useDeferredValue, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type { ResourceRef, TreeViewSection, WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
@@ -244,12 +243,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const pinnedFooter = usePinnedTreeState(visibleFooterSections, activeNodeSelection, treeState);
 
   const initial = useContext(InitialResourcePending);
-  // Render navigation as soon as any portion of the tree is usable. A
-  // background refresh must never replace existing rows with a placeholder.
-  const hasRows = [...header, ...body, ...footer].some((section) => section.nodes.length > 0);
-  const ready = useDeferredValue(!loading || hasRows || Boolean(error), false);
   if (!treeRenderer) return <MissingTreeRenderer />;
-  if (initial && isSidenav && !ready) return <TreeViewSkeleton label={treeRenderer.title} />;
 
   const toggleSection = createToggleTreeSection(workbench, treeViewId, stateScope);
 
@@ -315,7 +309,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           }}
         >
           <TreeViewBody
-            deferRows={levelTransition.depth > 0}
+            deferRows={levelTransition.depth > 0 || (initial && isSidenav)}
             restore={{ key: presentationKey, query, top: presentation.scrollTop }}
             {...treeControls}
             activeNodeId={activeNodeSelection}

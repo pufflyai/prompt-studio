@@ -41,7 +41,6 @@ export type {
 export { useCommandOptions } from "../shell/command-palette/use-command-options";
 export { WorkbenchFocusRegion } from "../shell/focus/focus-region";
 export { WorkbenchHeaderActions } from "../shell/header/header-actions";
-export { WorkbenchNavigationControls } from "../shell/header/workbench-nav-chrome";
 export { WorkbenchKeyboardShortcutsPanel } from "../shell/keybindings/keyboard-shortcuts-panel";
 export { WorkbenchShortcutKeys } from "../shell/keybindings/shortcut-keys";
 export { useShortcutCatalog } from "../shell/keybindings/use-shortcut-catalog";

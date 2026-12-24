@@ -16,6 +16,7 @@ import { installWorkbenchKanbanRenderer } from "../../renderers/kanban/install-k
 import { installWorkbenchTreeRenderer } from "../../renderers/tree/install-tree-renderer";
 import { WorkbenchCommandPaletteHost } from "../command-palette/command-palette-host";
 import type { CommandParamFieldRenderer } from "../command-palette/command-params-dialog";
+import { CatalogNavigation } from "../header/workbench-nav-chrome";
 import { WorkbenchKeyboardLayer } from "../keybindings/keyboard-layer";
 import { WorkbenchKeybindingDispatcher } from "../keybindings/workbench-keybinding-dispatcher";
 import { WorkbenchPanelMenuHosts } from "../panel-menu/panel-menu-hosts";
@@ -50,6 +51,7 @@ import { WorkbenchSidePanelRegionHeader, WorkbenchSidePanelRegionPortal } from "
 import { WorkbenchSingleTab } from "./workbench-single-tab";
 
 interface WorkbenchProps {
+  catalogPending?: boolean;
   prioritizeResource?: boolean;
   /** The host renders WorkbenchPanelToggles and WorkbenchFullscreenToggle outside the navigation header. */
   panelControlsPlacement?: "nav" | "host";
@@ -232,7 +234,7 @@ const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivE
   );
 
   return (
-    <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
+    <>
       <Flex ref={props.frameRef} direction="column" h="full" minH="0" minW="0" position="relative" w="full">
         <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
         <Flex
@@ -266,9 +268,6 @@ const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivE
             header={sideHeader}
           />
         </WorkbenchChrome>
-        <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
-        <WorkbenchKeybindingDispatcher workbench={workbench} />
-        <WorkbenchKeyboardLayer workbench={workbench} />
         <FullscreenKeyboard workbench={workbench} />
       </Flex>
       <ViewActivityContext value={active && sidePanelVisible}>
@@ -278,12 +277,24 @@ const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivE
           </WorkbenchChrome>
         </ViewPreviewContext>
       </ViewActivityContext>
-    </WorkbenchThemeScope>
+    </>
+  );
+};
+
+const ProjectPanels = (props: WorkbenchProps) => {
+  const { root, pending } = useInitialResource(Boolean(props.prioritizeResource));
+  return (
+    <InitialResourcePending value={pending}>
+      <WorkbenchPanelViewHosts workbench={props.workbench}>
+        <WorkbenchPanelMenuHosts workbench={props.workbench}>
+          <WorkbenchContent {...props} frameRef={root} />
+        </WorkbenchPanelMenuHosts>
+      </WorkbenchPanelViewHosts>
+    </InitialResourcePending>
   );
 };
 
 export const Workbench = (props: WorkbenchProps) => {
-  const { root, pending } = useInitialResource(Boolean(props.prioritizeResource && !props.singleTab));
   if (props.singleTab) installPanelRenderers(props.workbench, props.renderParamField);
   const active = useWorkbenchStore(props.workbench.activation.store, (state) => state.active);
   const themePreferences = useWorkbenchThemePreferences(props.workbench);
@@ -313,13 +324,19 @@ export const Workbench = (props: WorkbenchProps) => {
                 />
               ) : (
                 <WorkbenchTabDragProvider workbench={props.workbench}>
-                  <InitialResourcePending value={pending}>
-                    <WorkbenchPanelViewHosts workbench={props.workbench}>
-                      <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                        <WorkbenchContent {...props} frameRef={root} />
-                      </WorkbenchPanelMenuHosts>
-                    </WorkbenchPanelViewHosts>
-                  </InitialResourcePending>
+                  <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
+                    {props.catalogPending ? (
+                      <CatalogNavigation workbench={props.workbench} />
+                    ) : (
+                      <ProjectPanels {...props} />
+                    )}
+                    <WorkbenchCommandPaletteHost
+                      workbench={props.workbench}
+                      renderParamField={props.renderParamField}
+                    />
+                    <WorkbenchKeybindingDispatcher workbench={props.workbench} />
+                    <WorkbenchKeyboardLayer workbench={props.workbench} />
+                  </WorkbenchThemeScope>
                 </WorkbenchTabDragProvider>
               )}
             </UiScopeRoot>

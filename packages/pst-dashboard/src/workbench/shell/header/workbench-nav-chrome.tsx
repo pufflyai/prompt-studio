@@ -28,34 +28,11 @@ interface WorkbenchNavChromeProps {
   fullscreenControlsInTitleBar?: boolean;
 }
 
-export const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore; loading?: boolean }) => {
+const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const history = useWorkbenchStore(workbench.pageLocations.historyStore, (state) => state);
 
-  if (props.loading) {
-    if (!history.canGoBack && !history.canGoForward) return <progress />;
-    return (
-      <nav>
-        <button
-          type="button"
-          aria-label={translate("navigateBack")}
-          disabled={!history.canGoBack}
-          onClick={() => workbench.pageLocations.goBack()}
-        >
-          ←
-        </button>
-        <button
-          type="button"
-          aria-label={translate("navigateForward")}
-          disabled={!history.canGoForward}
-          onClick={() => workbench.pageLocations.goForward()}
-        >
-          →
-        </button>
-      </nav>
-    );
-  }
   return (
     <HStack gap="2xs" flexShrink={0}>
       <Tooltip content={translate("navigateBack")}>
@@ -80,6 +57,16 @@ export const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore; l
           <WorkbenchIcon name="ArrowRight" size={14} />
         </IconButton>
       </Tooltip>
+    </HStack>
+  );
+};
+
+export const CatalogNavigation = ({ workbench }: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <HStack align="center" gap="sm" p="sm">
+      <WorkbenchNavigationControls workbench={workbench} />
+      <span role="status">{translate("loading")}</span>
     </HStack>
   );
 };
