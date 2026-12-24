@@ -19,7 +19,7 @@
   "dependencies": {
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "11.14.0",
-    "@pstdio/sdk": "0.52.0-nightly.20261214030256",
+    "@pstdio/sdk": "workspace:*",
     "@pstdio/ui": "0.52.0-nightly.20261214030256",
     "@tanstack/charts": "1.2.1",
     "@tanstack/react-query": "^5.90.21",
