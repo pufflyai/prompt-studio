@@ -1,6 +1,6 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { slackTeamId, slackTokenVariable } from "./gateway-protocol";
-import { credentialRejected } from "./slack-errors";
+import { credentialRejected, errorCode } from "./slack-errors";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 
 export type SlackDetails = { teamId: string; teamName?: string; appId?: string; channelName?: string };
@@ -44,7 +44,7 @@ if (Bun.main === import.meta.path && process.argv[2] === argument) {
   }
 }
 
-export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string) => {
+export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string, requireApp = false) => {
   const run = (envFromHost: string[]) =>
     ctx.process.run({
       command: [process.execPath, "--no-env-file", "--no-install", import.meta.path, argument, channelId],
@@ -53,8 +53,20 @@ export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string
       timeoutMs: 10000,
     });
   const result = await run([slackTokenVariable, slackAppTokenVariable])
-    .catch(() => run([slackTokenVariable]))
-    .catch(() => null);
+    .catch((error) => {
+      if (requireApp) throw error;
+      return run([slackTokenVariable]);
+    })
+    .catch((error) => {
+      const code = errorCode(error);
+      if (
+        code === "process_environment_not_granted" ||
+        code === "process_environment_unavailable" ||
+        code === "process_environment_not_requested"
+      )
+        throw new InvalidCredentials("Check the saved Slack tokens and reconnect.");
+      return null;
+    });
   if (result?.exitCode === 3) throw new InvalidCredentials("Check the Slack bot token and reconnect.");
   if (result?.exitCode === 2)
     throw new Error("Slack could not identify the app. Check the bot’s users:read permission and reconnect.");
@@ -63,8 +75,10 @@ export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string
     if (result.exitCode !== 0) throw new Error();
     const info: SlackDetails = JSON.parse(result.stdout);
     if (!slackTeamId.test(info.teamId) || (info.appId && !slackAppId.test(info.appId))) throw new Error();
+    if (requireApp && !info.appId) throw new InvalidCredentials("Check the Slack app token and reconnect.");
     return info;
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidCredentials) throw error;
     throw new Error("Could not verify Slack. Check the bot token and try again.");
   }
 };

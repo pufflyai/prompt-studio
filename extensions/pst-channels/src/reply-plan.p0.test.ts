@@ -2067,3 +2067,31 @@ test("recovery keeps eyes on a message that joined after the opening plan", asyn
   );
   expect(removed).toEqual([]);
 });
+
+test("Supervisor reload and a network drop before posting resume one accepted mention exactly once", async () => {
+  const { ctx, state, posts, hooks, gateway, drain, finish, inbound, storage } = await setup();
+  await drain(3);
+  state.messages = planned;
+  await drain(2);
+  state.refusal = "command_not_found";
+  ctx.extensions = {
+    list: async () => ({ extensions: [{ extensionId: "pstdio.agents", enabled: true, status: "pending" }] }) as never,
+    install: async () => {},
+  };
+  await drain();
+  expect((await inbound())?.status).toBe("submitted");
+  state.refusal = null;
+  finish("completed");
+  hooks.beforeWrite = async () => {
+    gateway.up = false;
+  };
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  await acceptInbound(storage, root);
+  gateway.up = true;
+  hooks.beforeWrite = async () => {};
+  await drain(5, { ...running, generation: 2, deliveryGeneration: 1, runId: "restarted" });
+  expect(state.prompts).toHaveLength(1);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});

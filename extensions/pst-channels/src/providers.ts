@@ -16,6 +16,10 @@ export const channelKey = (provider: string, channel: string) =>
 export const installation = async (ctx: ExtensionContextBase, provider: string) => {
   const inventory = await ctx.extensions?.list();
   const entry = inventory?.extensions.find((e) => e.extensionId === provider && e.enabled && e.status === "loaded");
+  // A pending load has no callable gateway, but does not revoke the installation.
+  // Leave the worker offline until the next check can compare its saved revision.
+  if (!entry && inventory?.extensions.some((e) => e.extensionId === provider && e.enabled && e.status === "pending"))
+    throw new Error("Channel provider is loading.");
   if (!entry || !("instanceUpdatedAt" in entry) || !opaque(entry.instanceUpdatedAt)) return;
   return JSON.stringify([entry.id, entry.instanceUpdatedAt]);
 };

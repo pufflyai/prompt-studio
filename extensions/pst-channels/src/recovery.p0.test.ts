@@ -1121,3 +1121,49 @@ test("late provider discovery cannot enqueue a gateway after the startup deadlin
     jest.useRealTimers();
   }
 });
+
+test("an enabled Slack provider loading during upgrade keeps pending deliveries for the same installation", async () => {
+  const installation = JSON.stringify(["provider", "now"]);
+  const { ctx, storage, runs } = await setup({ ...baseConnection, installation, health: "queued" });
+  ctx.source = "automation";
+  mockWorker(ctx, async () => "verified");
+  ctx.extensions!.list = async () =>
+    ({
+      extensions: [
+        {
+          id: "provider",
+          extensionId: "pstdio.channel-slack",
+          enabled: true,
+          status: "pending",
+          instanceUpdatedAt: "now",
+        },
+      ],
+    }) as never;
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  await connectionCommands.reconcile.run(ctx, {});
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+  expect((await readConnection(storage)).value).toMatchObject({ deliveryGeneration: 1, installation });
+});
+
+test("an inbound worker resumes only when restored credentials verify its saved workspace and app", async () => {
+  const { ctx, runs, storage } = await setup({
+    ...baseConnection,
+    health: "credential_unavailable",
+    inboundAppId: "A123",
+  });
+  for (const details of [{ teamId: "T123" }, { teamId: "T234", appId: "A123" }, { teamId: "T123", appId: "A234" }]) {
+    ctx.process.run = async () => ({ exitCode: 0, stdout: JSON.stringify(details), stderr: "" });
+    await connectionCommands.reconcile.run(ctx, {});
+  }
+  expect(runs).toEqual([]);
+  ctx.process.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify({ teamId: "T123", appId: "A123" }),
+    stderr: "",
+  });
+  await connectionCommands.reconcile.run(ctx, {});
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+  expect((await readConnection(storage)).value).toMatchObject({ deliveryGeneration: 1, health: "queued" });
+});

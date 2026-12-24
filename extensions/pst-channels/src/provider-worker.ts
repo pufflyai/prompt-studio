@@ -123,7 +123,9 @@ export const providerTransport = (
     try {
       if (payload.operation === "post" && payload.deliveryId) sending?.();
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
-      return outcome.ok ? outcome.value : undefined;
+      // A missing command never entered the provider. Other failures may have posted.
+      if (outcome.ok) return outcome.value;
+      if (outcome.code === "command_not_found") return { kind: "authorizationPending" };
     } finally {
       ctx.signal.removeEventListener("abort", revoke);
       revoke();
@@ -137,7 +139,7 @@ export const providerTransport = (
     )
       return { kind: "accessDenied" } as const;
     if (authorize) {
-      const allowed = await authorize();
+      const allowed = await authorize().catch(() => "pending" as const);
       if (allowed !== true) return { kind: allowed === false ? "accessDenied" : "authorizationPending" } as const;
     }
     return postResult(await send(target, payload, authorize));

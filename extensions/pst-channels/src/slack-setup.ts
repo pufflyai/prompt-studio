@@ -30,3 +30,13 @@ export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string
     throw new Error("Could not verify Slack.");
   return info;
 };
+
+// The device credential store may have been locked during startup or wake.
+export const credentialsRestored = async (
+  ctx: ExtensionContextBase,
+  saved: { teamId: string; inboundAppId?: string },
+) => {
+  if (!saved.inboundAppId || saved.teamId.startsWith("@")) return false;
+  const details = await discoverSlack(ctx, "").catch(() => null);
+  return details?.teamId === saved.teamId && details.appId === saved.inboundAppId;
+};

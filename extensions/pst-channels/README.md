@@ -6,7 +6,11 @@ Channels sets up one Slack connection per Prompt Studio project. The selected de
 
 Install Channels and [Slack for Channels](../channel-slack/README.md) on the assigned device. For local sources, run `pst extensions add /absolute/path/to/extensions/pst-channels` and `pst extensions add /absolute/path/to/extensions/channel-slack`. Use a host with extension API 0.6.8 or later for conditional steering and independently installed toolbar commands. Supervisor is optional.
 
-**Upgrading** — Have both packages available before changing the installation. Stop the old connection before enabling Slack for Channels. Update Channels in place to keep its project records. Reconnect in the same project with the original workspace and app. The new provider cannot read credentials saved by Channels. Leave a previously disconnected account off. Check saved sources, member lists and deliveries before testing a thread. Check Slack before resolving any uncertain receipt. Channels never resends it automatically.
+**Restarting or updating an existing provider** — Leave Connect on. Channels checks the assigned device every minute and on project open. When Slack for Channels finishes loading or the network returns, the next worker resumes pending messages for the same installation. It checks Supervisor receipts before starting work. If delivery is uncertain, check the thread before resolving the receipt. Disabling or replacing the provider invalidates earlier work.
+
+If the saved tokens are unavailable, unlock the device credential store. For inbound connections, Channels checks for the same Slack workspace and app before restarting. If access is still missing, open **Settings → Channels → Slack**, choose **Edit connection**, and save the bot and app tokens again.
+
+**Migrating from bundled Slack** — Have both packages available before changing the installation. Stop the old connection before enabling Slack for Channels. Update Channels in place to keep its project records. Reconnect in the same project with the original workspace and app. The new provider cannot read credentials saved by Channels. Leave a previously disconnected account off. Check saved sources, member lists and deliveries before testing a thread. Check Slack before resolving any uncertain receipt. Channels never resends it automatically.
 
 See the [provider commands](../channel-slack/README.md#provider-commands) for adding another service.
 
