@@ -91,12 +91,17 @@ const providers: ProviderQuotas[] = [
 
 interface PreviewProps {
   dashboard?: boolean;
-  state: "readings" | "unavailable" | "empty" | "loading";
+  state: "readings" | "stale" | "unavailable" | "empty" | "loading";
 }
 
 const Preview = (props: PreviewProps) => {
   const { state } = props;
   const unavailable = providers.map((provider) => ({ ...provider, status: "unavailable" as const, limits: [] }));
+  const stale = providers.map((provider) => ({
+    ...provider,
+    status: "unavailable" as const,
+    lastSuccessfulAt: provider.limits.length ? new Date(now - 180_000).toISOString() : undefined,
+  }));
   const [dashboard, setDashboard] = useState(props.dashboard ?? false);
   return (
     <ChakraProvider value={psTheme}>
@@ -106,7 +111,7 @@ const Preview = (props: PreviewProps) => {
           onDashboardChange={setDashboard}
           now={now}
           current={state === "readings" ? providers[1] : undefined}
-          providers={{ loading: undefined, empty: [], unavailable, readings: providers }[state]}
+          providers={{ loading: undefined, empty: [], unavailable, stale, readings: providers }[state]}
           onDismissError={() => {}}
         />
       </Box>
@@ -124,7 +129,7 @@ export const Overview: CanvasFrame<PreviewProps> = {
   controls: {
     state: {
       type: "select",
-      options: ["readings", "unavailable", "empty", "loading"].map((value) => ({ value, label: value })),
+      options: ["readings", "stale", "unavailable", "empty", "loading"].map((value) => ({ value, label: value })),
     },
   },
 };

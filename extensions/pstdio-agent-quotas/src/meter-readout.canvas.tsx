@@ -20,10 +20,14 @@ const readings = [
 
 export const SwitchHarness = () => {
   const [provider, setProvider] = useState(readings[0]);
+  const [stale, setStale] = useState(false);
   return (
     <ChakraProvider value={psTheme}>
       <Stack gap="md" align="start">
         <HStack>
+          <Button size="xs" variant="outline" aria-pressed={stale} onClick={() => setStale(!stale)}>
+            Failed refresh
+          </Button>
           {readings.map((reading) => (
             <Button
               key={reading.id}
@@ -37,7 +41,13 @@ export const SwitchHarness = () => {
           ))}
         </HStack>
         <Box h="6" css={{ "& > button": { height: "full" } }}>
-          <MeterReadout provider={provider} />
+          <MeterReadout
+            provider={
+              stale && provider
+                ? { ...provider, status: "unavailable", lastSuccessfulAt: provider.checkedAt }
+                : provider
+            }
+          />
         </Box>
       </Stack>
     </ChakraProvider>

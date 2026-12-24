@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { forecastLimit, formatResetIn, headlineLimits, limitSeverity, remainingColor } from "./format";
+import { saveQuotaHistory } from "./quota-history";
 import {
   chooseProvider,
   isFresh,
@@ -167,19 +169,9 @@ test("model-specific weekly windows never stand in for the general weekly one", 
 
 // A host for readQuotaStatus: in-memory storage, a counted harness command and recorded events.
 const fakeHost = (answer: () => unknown) => {
-  const collections = new Map<string, Map<string, unknown>>();
   const calls = { harness: 0, events: 0 };
   const ctx = {
-    storage: {
-      collection: (name: string) => {
-        const items = collections.get(name) ?? new Map<string, unknown>();
-        collections.set(name, items);
-        return {
-          get: async (id: string) => items.get(id),
-          put: async (id: string, value: unknown) => void items.set(id, structuredClone(value)),
-        };
-      },
-    },
+    storage: createMemoryStorage(),
     commands: {
       execute: async () => {
         calls.harness++;
@@ -206,6 +198,68 @@ test("a harness without data is asked once per minute, and repeating it emits no
   // An explicit refresh asks again, but the same answer is not announced as a change.
   await readQuotaStatus(ctx, true);
   expect(calls).toEqual({ harness: 2, events: 1 });
+});
+
+test("failed refreshes keep the last reading across views until recovery without writing false history", async () => {
+  const checkedAt = new Date(Date.now() - 2 * 3600000).toISOString();
+  const limits = [{ id: "weekly", label: "Weekly", remainingPercent: 0 }];
+  const success = { status: "available", checkedAt, limits };
+  let answer = success;
+  const { ctx, calls } = fakeHost(() => answer);
+  const storage = createMemoryStorage();
+  await saveQuotaHistory(storage, await readQuotaOverview(ctx, false));
+  answer = { status: "unavailable", checkedAt: new Date().toISOString(), limits: [] };
+  const stale = (await readQuotaStatus(ctx, true)).selected;
+  expect(stale).toMatchObject({ status: "unavailable", lastSuccessfulAt: checkedAt, limits });
+  const [overview] = await saveQuotaHistory(storage, await readQuotaOverview(ctx, false));
+  expect(overview?.limits[0]?.history).toEqual([{ at: checkedAt, usedPercent: 100 }]);
+  expect(calls).toEqual({ harness: 2, events: 2 });
+  answer = { ...answer, checkedAt: new Date().toISOString() };
+  expect((await readQuotaStatus(ctx, true)).selected?.lastSuccessfulAt).toBe(checkedAt);
+  expect(calls.events).toBe(2);
+  answer = { ...success, checkedAt: new Date().toISOString() };
+  const recovered = (await readQuotaStatus(ctx, true)).selected;
+  expect(recovered?.status).toBe("available");
+  expect(recovered?.lastSuccessfulAt).toBeUndefined();
+  expect(calls.events).toBe(3);
+});
+
+test("the meter and dashboard recover an erased snapshot from the newest saved observation", async () => {
+  const { ctx } = fakeHost(() => ({ status: "unavailable", checkedAt: new Date().toISOString(), limits: [] }));
+  const first = { ...claude, id: "harness-codex", checkedAt: "2026-11-25T10:00:00Z" };
+  const latest = { ...first, checkedAt: "2026-11-25T11:00:00Z", limits: [first.limits[0]!, first.limits[2]!] };
+  await saveQuotaHistory(ctx.storage, [first], Date.parse(first.checkedAt));
+  await saveQuotaHistory(ctx.storage, [latest], Date.parse(latest.checkedAt));
+  const [overview] = await saveQuotaHistory(ctx.storage, await readQuotaOverview(ctx, false), now + 30 * 86400000);
+  const { selected } = await readQuotaStatus(ctx);
+  for (const report of [overview, selected]) {
+    expect(report?.status).toBe("unavailable");
+    expect(report?.lastSuccessfulAt).toBe(latest.checkedAt);
+    expect(report?.limits.map(({ remainingPercent }) => remainingPercent).sort()).toEqual([15, 62]);
+  }
+  expect(overview?.limits[0]?.history).toHaveLength(2);
+});
+
+test("even a prolonged outage keeps the last snapshot until the harness returns new readings", async () => {
+  const checkedAt = new Date(Date.now() - 9 * 86400000).toISOString();
+  const { ctx } = fakeHost(() => ({ status: "available", checkedAt, limits: claude.limits }));
+  await readQuotaStatus(ctx);
+  ctx.commands.execute = async () => {
+    throw new Error("Offline");
+  };
+  const { selected } = await readQuotaStatus(ctx, true);
+  expect(selected?.limits).toEqual(claude.limits);
+  expect(selected?.lastSuccessfulAt).toBe(checkedAt);
+});
+
+test("a harness that stops reporting quotas still shows its last reading", async () => {
+  let answer = { status: "available", checkedAt: new Date().toISOString(), limits: claude.limits };
+  const { ctx } = fakeHost(() => answer);
+  await readQuotaStatus(ctx);
+  answer = { ...answer, status: "unsupported", limits: [] };
+  const { selected } = await readQuotaStatus(ctx, true);
+  expect(selected?.status).toBe("unsupported");
+  expect(selected?.limits).toEqual(claude.limits);
 });
 
 test("a session's harness takes precedence without changing the saved status-bar selection", async () => {

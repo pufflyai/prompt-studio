@@ -1,7 +1,15 @@
 import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
-import { type ProviderQuotas, QUOTA_REFRESH_MS, type QuotaLimit, type QuotaStatus, quotasChanged } from "./shared";
+import { restoreMeterReading } from "./quota-history";
+import {
+  hasReadings,
+  type ProviderQuotas,
+  QUOTA_REFRESH_MS,
+  type QuotaLimit,
+  type QuotaStatus,
+  quotasChanged,
+} from "./shared";
 
-type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short">;
+type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short" | "lastSuccessfulAt">;
 
 // Every harness extension exposes the same `quotas` command. Order sets the default selection.
 export const providers = [
@@ -68,7 +76,7 @@ export const isFresh = (cached: ProviderQuotas | undefined, now: number) => {
 
 /** Whether two readings show the same thing. `checkedAt` is ignored: a repeat of the same answer is not a change. */
 export const sameReading = (a: ProviderQuotas | undefined, b: ProviderQuotas) =>
-  !!a && JSON.stringify({ ...a, checkedAt: "" }) === JSON.stringify({ ...b, checkedAt: "" });
+  !!a && Bun.deepEquals({ ...a, checkedAt: "" }, { ...b, checkedAt: "" });
 
 /** The saved choice while it is still on, otherwise the first provider that is on. */
 export const chooseProvider = <T extends { id: string }>(enabled: readonly T[], saved: string | undefined) =>
@@ -159,6 +167,10 @@ const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuo
     ctx.signal?.throwIfAborted();
     report = unavailable(provider, "Could not read quotas.");
   }
+  // Keep the failed attempt's status and retry clock. Only successful checks count as history samples.
+  if (report.status !== "available" && previous && hasReadings(previous)) {
+    report = { ...report, limits: previous.limits, lastSuccessfulAt: previous.lastSuccessfulAt ?? previous.checkedAt };
+  }
   // Save first, then tell views to refetch. Views reload on the event and may read again, so an
   // unchanged answer emits nothing: otherwise a harness without data would be asked in a loop.
   await ctx.storage.collection<ProviderQuotas>(SNAPSHOTS).put(provider.id, report);
@@ -199,10 +211,10 @@ export const readQuotaStatus = async (ctx: Ctx, refresh = false, sessionId?: str
     sessionProvider(ctx, sessionId),
   ]);
   const provider = chooseProvider(enabled, enabled.some(({ id }) => id === active) ? active : saved);
-  return {
-    options: enabled.map(({ id, label }) => ({ id, label })),
-    selected: provider ? attachIcon(await readProvider(ctx, provider, refresh), provider) : undefined,
-  };
+  const options = enabled.map(({ id, label }) => ({ id, label }));
+  if (!provider) return { options };
+  const report = await readProvider(ctx, provider, refresh);
+  return { options, selected: attachIcon(await restoreMeterReading(ctx.storage, report), provider) };
 };
 
 export const readQuotaOverview = async (ctx: Ctx, refresh: boolean) => {

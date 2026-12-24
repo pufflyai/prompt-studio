@@ -27,9 +27,14 @@ export interface ProviderQuotas {
   icon?: string;
   status: "available" | "unavailable" | "unsupported";
   checkedAt: string;
+  /** Only on failed checks that still display the previous observation. */
+  lastSuccessfulAt?: string;
   message?: string;
   limits: QuotaLimit[];
 }
+
+export const hasReadings = (provider: ProviderQuotas) =>
+  provider.limits.length > 0 && (provider.status === "available" || !!provider.lastSuccessfulAt);
 
 export interface ProviderOption {
   id: string;

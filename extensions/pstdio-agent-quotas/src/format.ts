@@ -1,5 +1,8 @@
 import type { ProviderQuotas, QuotaLimit } from "./shared";
 
+export const formatReadingTime = (at: string) =>
+  new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 /** A window that applies to one model family, such as Claude's `seven_day_opus` or `model_scoped`. */
 export const isModelSpecific = (limit: QuotaLimit) =>
   limit.modelFamily !== undefined || /^seven_day_|^model_scoped/.test(limit.id);

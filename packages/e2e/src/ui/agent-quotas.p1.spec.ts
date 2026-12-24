@@ -339,7 +339,13 @@ test("the dashboard is available only while at least one harness has a reading",
     limits: [],
     message: `${provider.label} unavailable`,
   }));
-  let readings: ((typeof empty)[number] | (typeof providers)[number])[] = empty;
+  const saved = {
+    ...providers[0]!,
+    status: "unavailable",
+    lastSuccessfulAt: providers[0]!.checkedAt,
+    message: "Quota check timed out.",
+  };
+  let readings: ((typeof empty)[number] | (typeof providers)[number] | typeof saved)[] = empty;
   await page.route("**/extensions/commands/pstdio.agent-quotas.command.quotas/execute", (route) =>
     route.fulfill({ json: { outcome: { ok: true, value: readings } } }),
   );
@@ -362,9 +368,24 @@ test("the dashboard is available only while at least one harness has a reading",
   await frame.getByText("Codex", { exact: true }).click();
   await expect(frame.getByLabel(/quota history/)).toHaveCount(2);
 
-  readings = empty;
+  readings = [saved, empty[1]!];
+  await page.clock.fastForward(2 * 60 * 60_000);
+  await expect(frame.locator("time")).toHaveAttribute("datetime", saved.lastSuccessfulAt);
+  await expect(frame.getByText(saved.message)).toBeVisible();
+  await expect(frame.getByText("Previous window", { exact: true })).toHaveCount(2);
+  await expect(frame.getByLabel(/quota history/)).toHaveCount(2);
+  await expect(frame.getByRole("button", { name: "Show compact quotas" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(width).toBeGreaterThan(compactWidth);
+
+  readings = [providers[0]!, empty[1]!];
   await page.clock.fastForward(60_000);
-  await expect(message).toHaveCount(2);
+  await expect(frame.locator("time")).toHaveCount(0);
+  await expect(frame.getByLabel(/quota history/)).toHaveCount(2);
+
+  // Only the harness without saved data is still enabled.
+  readings = [empty[1]!];
+  await page.clock.fastForward(60_000);
+  await expect(message).toHaveCount(1);
   await expect(frame.getByRole("button")).toHaveCount(0);
   await expect.poll(width).toBe(compactWidth);
 

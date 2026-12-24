@@ -13,6 +13,8 @@
   "meter.failed": "Quotas !",
   "meter.failedLabel": "Impossible de charger les quotas des agents",
   "details.left": "{{percent}} restants",
+  "details.lastUpdated": "Dernière mise à jour le {{time}}",
+  "details.previousWindow": "Période précédente",
   "details.resetsIn": "Renouv. dans {{time}}",
   "details.noData": "Aucune donnée de quota disponible.",
   "details.reading": "Lecture des quotas…",
