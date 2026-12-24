@@ -70,6 +70,8 @@ test.each([
   { entry: "index", exported: "ActivityComment" },
   { entry: "index", exported: "LazyRichMessage" },
   { entry: "chat-skeleton", exported: "ChatSkeleton" },
+  { entry: "chat-links", exported: "parseChatLink" },
+  { entry: "chat-links", exported: "isGuessedChatLink" },
   { entry: "lazy-markdown-editor", exported: "LazyMarkdownEditor" },
   { entry: "lazy-markdown-editor", exported: "preloadMarkdownEditor" },
 ])("$exported keeps editor dependencies out of its eager browser graph", async ({ entry, exported }) => {
