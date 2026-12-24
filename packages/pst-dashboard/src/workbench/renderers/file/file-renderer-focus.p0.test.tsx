@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import * as markdown from "@pstdio/ui/lazy-markdown-editor";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, type RegisteredFileRendererContribution } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -68,5 +69,63 @@ test("the file renderer grants focus once per open document across content refre
     await act(async () => tree?.unmount());
     await workbench.dispose();
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("an open document loads editor code during the file read without opening a text session", async () => {
+  const workbench = createWorkbench();
+  const preload = spyOn(markdown, "preloadMarkdownEditor").mockResolvedValue(undefined);
+  const pending = Promise.withResolvers<{ fileName: string; content: string }>();
+  let reads = 0;
+  let sessions = 0;
+  const contribution: RegisteredFileRendererContribution = {
+    id: "shared",
+    title: "Shared file",
+    saveMode: "manual",
+    source: "extension",
+    ownerId: "acme.docs",
+    priority: 0,
+    documentKey: (resource) => resource!.id,
+    connectText: () => {
+      sessions++;
+      throw new Error("Cannot connect before reading access and content");
+    },
+    load: () => {
+      reads++;
+      return pending.promise;
+    },
+  };
+  const panel = { id: "document", title: "Document", region: "main", rendererId: contribution.id } as const;
+  const instance = {
+    instanceId: "document",
+    panelId: panel.id,
+    resource: { type: "file", id: "first" },
+    closable: true,
+  };
+  const view = (visible: boolean) => (
+    <WorkbenchThemeProvider>
+      <WorkbenchFileRendererView
+        workbench={workbench}
+        contribution={contribution}
+        placement={instance}
+        presentationInput={{ workbench, panel, instance, visible, viewId: "document", refresh: () => {} }}
+      />
+    </WorkbenchThemeProvider>
+  );
+  let tree: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      tree = create(view(false));
+    });
+    expect(preload).not.toHaveBeenCalled();
+    await act(async () => tree!.update(view(true)));
+    expect(reads).toBe(1);
+    expect(preload).toHaveBeenCalledTimes(1);
+    expect(sessions).toBe(0);
+  } finally {
+    preload.mockRestore();
+    await act(async () => tree?.unmount());
+    pending.resolve({ fileName: "document.md", content: "" });
+    await workbench.dispose();
   }
 });

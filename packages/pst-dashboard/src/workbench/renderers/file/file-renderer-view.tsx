@@ -1,5 +1,6 @@
 import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { createNativeDocumentKey } from "pst-api-contracts";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
@@ -216,6 +217,13 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
   const focusOnOpen = useFileFocusHandoff(props, cacheKey, open);
   useFileSectionSelection(workbench, resource, sectionNavigation);
   const currentLoaded = isCurrentLoadedFile(loaded, loadKey) ? loaded : null;
+  // A declared document may need the editor. Fetch code alongside the file,
+  // but leave access checks and session ownership to the loaded presentation.
+  const prepareEditor =
+    open && props.presentationInput?.visible !== false && !!contribution.documentKey && !currentLoaded;
+  useEffect(() => {
+    if (prepareEditor) void preloadMarkdownEditor().catch(() => {});
+  }, [prepareEditor]);
   const loadError = error?.loadKey === loadKey ? error.message : undefined;
   useFileLoadNotice(props, open, loadKey, currentLoaded, loadError);
   const connectDocument = getNativeMarkdownConnection(contribution, currentLoaded, resource, pageParams);
