@@ -86,6 +86,8 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
   );
   const horizontal = orientation === "horizontal";
   const inHeader = render.viewId && instance.viewId && render.viewId !== instance.viewId;
+  // A status-bar popover header already pads its controls, so its toolbar ends flush with the title row.
+  const inPopoverHeader = horizontal && render.statusBar;
   const [focused, setFocused] = useState<string>();
   useWorkbenchStore(workbench.commands.store, (state) => state);
   useWorkbenchStore(workbench.context.store, (state) => state);
@@ -174,11 +176,11 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
           aria-label={title}
           aria-orientation={horizontal ? "horizontal" : "vertical"}
           direction={horizontal ? "row" : "column"}
-          justify={horizontal && inHeader ? "safe flex-end" : undefined}
+          justify={horizontal && (inHeader || inPopoverHeader) ? "safe flex-end" : undefined}
           align="center"
           gap="xs"
           h={horizontal ? "full" : undefined}
-          px={horizontal ? "sm" : "0"}
+          px={horizontal && !inPopoverHeader ? "sm" : "0"}
           py={horizontal ? "0" : "sm"}
           onKeyDownCapture={(event) => {
             const { currentTarget, target } = event;

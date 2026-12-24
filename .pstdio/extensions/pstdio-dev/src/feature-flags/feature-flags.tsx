@@ -71,7 +71,7 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
             flagDefinitions.map(({ key, name: label, description }) => {
               const name = t(...label);
               const { pending, onChange, failure } = controls[key];
-              const checked = pending ?? flags[key];
+              const checked = pending ?? flags[key] === true;
               return (
                 <HStack key={key} gap="md" justify="space-between">
                   <Stack flex="1" minW="0" minH="4rem" justify="center" position="relative">

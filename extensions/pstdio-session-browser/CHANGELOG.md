@@ -1,5 +1,26 @@
 # pstdio-session-browser
 
+## 0.7.1
+
+_2026-12-23_
+
+### Patch Changes
+
+- 19235c5: Add an experimental Sessions status-bar widget behind the Sessions widget flag. It lists pinned and recent sessions with New session in its header, opens sessions in the Side panel, and lets you drag a session onto Main or panel tabs. G S opens it while the flag is on.
+
+## 0.7.0
+
+_2026-12-23_
+
+### Minor Changes
+
+- 1579838: Put pinned sessions in your own order by dragging them above or below each other, and drag a pinned session out of Pinned to unpin it.
+
+### Patch Changes
+
+- 34ac756: Open new sessions without the "Could not load this view" error in Related resources.
+- d7aee2d: Session search results and `#` references list sessions by title, without the session nickname.
+
 ## 0.6.7
 
 _2026-12-19_

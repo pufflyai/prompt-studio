@@ -1,6 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { commandRefId, contributionRefId } from "@pstdio/sdk/extensions";
 import type { ParamObjectSchema } from "pst-api-contracts";
+import { text } from "pst-extensions/workbench";
 import type { InternalWorkbenchExtensionMetadata } from "./internal-workbench-extension-metadata";
 import { toWorkbenchWhenExpression } from "./workbench-extension-metadata-ref";
 import {
@@ -311,8 +312,11 @@ export const toInternalWorkbenchExtensionMetadata = (
     statusBarItems: metadata.statusBarItems.map((item) => ({
       id: item.id,
       extensionId: item.extensionId,
-      viewId: contributionRefId(item.view),
+      // A native item has no view of its own; the popover view stands in for registration.
+      viewId: contributionRefId((item.view ?? item.popover)!),
       popoverViewId: item.popover ? contributionRefId(item.popover) : undefined,
+      ...(item.view ? {} : { label: text(item.label ?? item.id, item.id), icon: item.icon }),
+      activity: item.activityRefreshEvents !== undefined,
       slot: statusBarSlot(item.slot.id),
       order: item.order,
       when: toWorkbenchWhenExpression(item.when),

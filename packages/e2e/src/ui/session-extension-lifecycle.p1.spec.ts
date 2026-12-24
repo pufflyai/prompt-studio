@@ -195,11 +195,7 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     await projectNavigation();
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(1);
     // Core owns panel visibility; reopening activates the existing retained tab with its draft.
-    await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Side Panel", exact: true })
-      .getByRole("button", { name: "Reattach Side Panel", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
     await expect(sideEditor).toContainText("Retained work survives provider disablement");
     await expect(side.getByRole("button", { name: "Remove retained.txt", exact: true })).toBeVisible();
     expect(

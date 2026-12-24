@@ -1,5 +1,5 @@
 import type { Route } from "@playwright/test";
-import { switchSession } from "../helpers/session-side-panel";
+import { showSideSession, switchSession } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import { createResourceActionsProject, prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
@@ -37,12 +37,7 @@ test("a linked session moves to Side instead of opening twice before its owner r
     await expect(mainComposer).toBeVisible();
     await expect.poll(() => held.length).toBeGreaterThan(0);
 
-    await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-    await page.getByRole("dialog", { name: "Side Panel" }).getByRole("button", { name: "Reattach Side Panel" }).click();
-    const header = page.locator('[data-workbench-panel-header="side"]');
-    const chooser = page.locator('[data-workbench-panel="side"]').getByRole("group", { name: "Available tabs" });
-    await expect(header.getByRole("tab", { selected: true }).or(chooser)).toBeVisible();
-    if (await chooser.isVisible()) await chooser.getByRole("button", { name: "New session", exact: true }).click();
+    const header = await showSideSession(page);
     await header.getByRole("tab", { selected: true }).click({ button: "right" });
     await switchSession(page, "Linked once");
 

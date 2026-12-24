@@ -212,6 +212,9 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
   const dragging = Boolean(activeId && visible);
   const allowed = dragging && Boolean(destinations?.includes(region));
   const { setNodeRef } = useDroppable({ id, data: { region }, disabled: !allowed });
+  const { droppableContainers } = useDndContext();
+  // Hidden tabs remain in the layout but have no mounted tab to anchor a copy.
+  const anchor = drop?.widgetId && droppableContainers.get(drop.widgetId)?.node.current;
   const idleStyle = allowed ? "tabDropZone" : undefined;
   const highlighted = allowed && drop?.region === region && !drop.panelPosition;
   return (
@@ -228,7 +231,7 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       visibility={dragging ? "visible" : "hidden"}
       layerStyle={highlighted ? "dropZone.active" : idleStyle}
     >
-      {highlighted && !drop.widgetId ? <DropPlaceholder title={activeTitle} /> : null}
+      {highlighted && !anchor ? <DropPlaceholder title={activeTitle} /> : null}
     </Box>
   );
 };

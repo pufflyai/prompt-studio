@@ -26,6 +26,7 @@ import {
 import {
   type QueuedFollowUpMoveDirection,
   queuedFollowUpSettingsKey,
+  queueMoveDistance,
   resolveQueuedFollowUp,
 } from "./queued-follow-up-list-state";
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
@@ -89,7 +90,10 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const shift = reorderPreview(
     items,
     currentSource?.id,
-    destination?.item && (destination.kind === "before" || destination.kind === "after")
+    currentSource &&
+      destination?.item &&
+      (destination.kind === "before" || destination.kind === "after") &&
+      queueMoveDistance(items, currentSource.id, destination.item.id, destination.kind)
       ? { id: destination.item.id, edge: destination.kind }
       : undefined,
   );
@@ -111,14 +115,9 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     return null;
   };
   const reorder = (selected: QueuedFollowUp, target: QueuedFollowUp, kind: string) => {
-    const eligible = items.filter((item) => !item.sending && !item.steeringDelivery);
-    const start = eligible.findIndex((item) => item.id === selected.id);
-    const end = eligible.findIndex((item) => item.id === target.id);
-    if (start < 0 || end < 0 || start === end) return;
-    const insertion = end + (kind === "after" ? 1 : 0);
-    const next = insertion - (start < insertion ? 1 : 0);
-    if (next === start) return;
-    return onMove?.(selected.id, next < start ? "up" : "down", Math.abs(next - start), {
+    const distance = queueMoveDistance(items, selected.id, target.id, kind);
+    if (!distance) return;
+    return onMove?.(selected.id, distance < 0 ? "up" : "down", Math.abs(distance), {
       source: selected,
       items,
       target,

@@ -173,7 +173,7 @@ test("session resources use their panel menu and toggle from its opener", async 
 });
 
 // Critical: adding a resource menu must leave ordinary message submission reachable.
-test("the Side launcher leaves the session composer operable beside its resources", async ({ page }) => {
+test("the floating Side Panel leaves the session composer operable beside its resources", async ({ page }) => {
   const preview = await openCanvasPreview(page, source.replace("#Interactive", "#ComposerWithResources"));
   const main = preview.locator('[data-workbench-panel="main"]');
   const resource = main.getByRole("option", { name: "Relationship test", exact: true });
@@ -183,7 +183,8 @@ test("the Side launcher leaves the session composer operable beside its resource
   await main.getByTestId("send-message-button").click();
   await expect(main.getByRole("status", { name: "Submitted follow-up" })).toHaveText("Check related resources");
   const before = (await main.boundingBox())!;
-  await preview.getByRole("button", { name: "Open Side Panel", exact: true }).click();
+  await preview.getByRole("button", { name: "Show Side Panel", exact: true }).click();
+  await preview.getByRole("button", { name: "Float Side Panel", exact: true }).click();
   const floating = preview.getByTestId("workbench-side-panel-floating");
   await expect(floating).toBeVisible();
   expect((await main.boundingBox())!.height).toBe(before.height);

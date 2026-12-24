@@ -1,5 +1,13 @@
 # harness-claude-code
 
+## 0.49.1
+
+_2026-12-22_
+
+### Patch Changes
+
+- 6ee3cea: Update Claude Code to 2.1.355 and show model versions for aliases such as Opus 5.6.
+
 ## 0.49.0
 
 _2026-12-16_

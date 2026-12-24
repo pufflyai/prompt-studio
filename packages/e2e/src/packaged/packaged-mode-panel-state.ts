@@ -63,16 +63,16 @@ export const verifyExtensionModeSessionRestore = async (page: Page, projectId: s
   const previous = page.url();
   await page.goto(new URL(`/projects/${projectId}/extensions/test.mode/mode`, previous).href);
   await expect(page.getByRole("tab", { name: "Mode content", exact: true })).toBeVisible();
-  const hideSide = page
-    .getByRole("group", { name: "Panel controls" })
-    .getByRole("button", { name: "Hide Side Panel", exact: true });
-  if (await hideSide.isVisible()) await hideSide.click();
-  await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-  const floating = page.getByTestId("workbench-side-panel-floating");
-  const composer = floating.locator('[data-testid="content-editable"][contenteditable="true"]:visible');
+  const controls = page.getByRole("group", { name: "Panel controls" });
+  const showSide = controls.getByRole("button", { name: "Show Side Panel", exact: true });
+  await expect(showSide.or(controls.getByRole("button", { name: "Hide Side Panel", exact: true }))).toBeVisible();
+  if (await showSide.isVisible()) await showSide.click();
+  // The mode places its own chat in Side.
+  const side = page.getByTestId("workbench-side-panel-attached");
+  const composer = side.locator('[data-testid="content-editable"][contenteditable="true"]:visible');
   await expect(composer).toBeVisible();
   await composer.fill("Keep this extension mode draft after reload");
-  const createdTab = floating.getByRole("tab", { selected: true });
+  const createdTab = side.getByRole("tab", { selected: true });
   await createdTab.focus();
   await page.keyboard.press("Shift+F10");
   const pin = page.getByRole("menuitem", { name: "Pin tab", exact: true });
@@ -87,7 +87,7 @@ export const verifyExtensionModeSessionRestore = async (page: Page, projectId: s
   await expect(createdTab).toHaveCSS("font-style", "normal");
   await page.reload();
   await expect(composer).toHaveText("Keep this extension mode draft after reload");
-  const sessionTab = floating.getByRole("tab", { selected: true });
+  const sessionTab = side.getByRole("tab", { selected: true });
   await sessionTab.click({ button: "right" });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Unpin tab", exact: true })).toBeVisible();

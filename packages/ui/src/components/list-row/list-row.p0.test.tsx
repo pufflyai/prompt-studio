@@ -36,4 +36,16 @@ describe("ListRow", () => {
   it("renders inline actions without nesting buttons", () => {
     expect(hasNestedButtons(renderRow())).toBe(false);
   });
+
+  // Browsers never deliver drops to a disabled button, and a date label or empty state can be a drop target.
+  it("renders a disabled row, such as a date label, as static text instead of a button", () => {
+    const html = renderToString(
+      <ChakraProvider value={psTheme}>
+        <ListRow id="today" label="Today" disabled />
+      </ChakraProvider>,
+    );
+    expect(html).not.toContain("<button");
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toContain("tabindex");
+  });
 });

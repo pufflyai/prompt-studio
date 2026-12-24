@@ -23,7 +23,12 @@ export const treeListPreview = (sections: TreeListSection[], drag: TreeDrag | nu
   const source = positions.get(id) ?? Infinity;
   // The slot after a dragged section follows all its children.
   const children = sections.find((section) => toSectionDragId(section.id) === id)?.nodes.length ?? 0;
-  if (slot === source || slot === source + 1 + children) return null;
+  // Moving the last child behind its labeled section changes membership without changing its slot.
+  const leavesGroup =
+    target.kind === "section" &&
+    target.edge === "after" &&
+    sections.some((section) => section.id === target.id && section.label && section.nodes.at(-1)?.id === id);
+  if (slot === source || (slot === source + 1 + children && !leavesGroup)) return null;
   const offset = (key: string) => reorderShift(positions.get(key) ?? Infinity, source, slot) * height;
   // The drop boxes stay stationary, but the highlight must include the
   // displaced header and the new insertion space at either end.
@@ -89,9 +94,9 @@ export const useTreeDragPreview = (sections: TreeListSection[]) => {
 
 // Virtual rows have independent measured boxes. Carry a root's displacement
 // through the branch, and temporarily fold the branch being lifted.
-export const virtualTreePreview = (rows: VirtualRow[], source?: string, preview?: TreeListPreview) => {
+export const virtualTreePreview = (rows: VirtualRow[], source?: string, preview: TreeListPreview = null) => {
   const offsets = new Map<string, number>();
-  if (!source) return { rows, offsets };
+  if (!source) return { rows, offsets, preview };
   let root = "";
   const visible = rows.filter((row) => {
     const section = toSectionDragId(row.sectionId);
@@ -106,5 +111,18 @@ export const virtualTreePreview = (rows: VirtualRow[], source?: string, preview?
     offsets.set(row.key, preview?.offset(owner) ?? 0);
     return true;
   });
-  return { rows: visible, offsets };
+  const placeholder = preview?.placeholder;
+  if (!placeholder || placeholder.edge === "before") return { rows: visible, offsets, preview };
+  // Each virtual host spans one row. Anchor after the last visible row of the branch.
+  let branch = "";
+  let anchor: VirtualRow | undefined;
+  for (const row of visible) {
+    if (row.kind === "section-header" || row.kind === "section-empty" || row.key.startsWith("page:section:"))
+      branch = "";
+    if (row.kind === "group-header" || (row.kind === "node" && row.level === 0)) branch = row.node.id;
+    if (placeholder.id === toSectionDragId(row.sectionId) || placeholder.id === branch) anchor = row;
+  }
+  if (!anchor || anchor.kind === "section-header") return { rows: visible, offsets, preview };
+  const id = anchor.kind === "node" && anchor.level === 0 ? anchor.node.id : anchor.key;
+  return { rows: visible, offsets, preview: { ...preview, placeholder: { ...placeholder, id } } };
 };

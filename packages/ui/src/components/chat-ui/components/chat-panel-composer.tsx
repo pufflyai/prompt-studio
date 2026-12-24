@@ -120,10 +120,10 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
   } = props;
   const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   const composerStyles = useSlotRecipe({ recipe: chatComposerRecipe })({ workspace: hasWorkspaceHub });
-  const hasQueuedFollowUps = !queuedComposer.isEditing && queuedFollowUps.length > 0;
-
   const hasPendingResponse = Boolean(chatInputQuestionPrompt || composerDecision);
   const editing = queuedComposer.isEditing && !hasPendingResponse;
+  // A question or decision suspends the edit, so the queue is available again until editing resumes.
+  const hasQueuedFollowUps = !editing && queuedFollowUps.length > 0;
   const editor = <QueuedComposerInput {...props} editing={editing} hasQueuedFollowUps={hasQueuedFollowUps} />;
   return (
     <Stack gap="0" css={composerStyles.root} data-workbench-composer="">
@@ -137,7 +137,7 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
           <Box ms="auto" ref={workspaceActivityRef} />
         </Flex>
         {composerHeader}
-        {composerFallback && readOnlyQueue && !queuedComposer.isEditing && (
+        {composerFallback && readOnlyQueue && !editing && (
           <QueuedFollowUpList
             items={queuedFollowUps}
             steeringUnavailableReason={queueSteeringUnavailableReason}
@@ -148,7 +148,7 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
         {!composerFallback && (
           <>
             <QueuedFollowUpList
-              hidden={queuedComposer.isEditing}
+              hidden={editing}
               items={queuedFollowUps}
               readOnly={readOnlyQueue}
               dirtyItemIds={[...queuedComposer.dirtyItemIds, ...unsavedQueueItemIds]}

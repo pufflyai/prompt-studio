@@ -30,7 +30,7 @@ const createFixture = (count: number) => {
             : [
                 {
                   id: "pinned-sessions",
-                  label: "Drop a session here",
+                  label: "No pinned sessions",
                   icon: "pin",
                   tone: "muted",
                   canDrop: true,

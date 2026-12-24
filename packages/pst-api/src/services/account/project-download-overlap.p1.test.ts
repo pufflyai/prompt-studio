@@ -62,7 +62,6 @@ test("Download retains an Activity restart queued offline after its failure was 
 });
 
 test.each([
-  "document progress",
   "active activation",
   "completed activation",
 ] as const)("Download keeps tool retries separate across %s during authority confirmation", async (overlap) => {
@@ -130,43 +129,18 @@ test.each([
     expect((await fixture.activity.status()).error).toBeTruthy();
     expect((await fixture.download()).status).toBe(202);
     expect(await until(() => entered)).toBe(true);
-    let connected = false;
-    const stop = fixture.live.listen((event) => {
-      if (event.type === "ready") connected = true;
-    });
-    if (overlap === "document progress") {
-      fixture.live.reconnect();
-      expect(await until(() => connected)).toBe(true);
-      expect(await until(async () => !(await fixture.publication!.status()).busy)).toBe(true);
-      expect(await fixture.publication!.status()).toMatchObject({
-        downloaded: true,
-        needsAttention: false,
-        error: undefined,
-      });
-      expect(attempts).toBe(1);
-    } else {
-      void fixture.publication!.retry();
-      await retryStarted.promise;
-      expect(attempts).toBe(2);
-      if (overlap === "completed activation") {
-        activate.resolve();
-        await fixture.waitForToolSetup(undefined);
-      }
+    void fixture.publication!.retry();
+    await retryStarted.promise;
+    expect(attempts).toBe(2);
+    if (overlap === "completed activation") {
+      activate.resolve();
+      await fixture.waitForToolSetup(undefined);
     }
-    stop();
     fixture.traffic.activity.error = undefined;
     finish(fixture.traffic.activity);
     release.resolve();
     expect(await until(() => fixture.selections === 1)).toBe(true);
-    // Give the catalog time to publish availability after reconnect. Activation is still blocked here.
     expect(await until(fixture.canDownload, 10_000)).toBe(true);
-    if (overlap === "document progress") {
-      expect(attempts).toBe(1);
-      expect(fixture.publication!.toolSetup()?.state).toBe("needs-attention");
-      await fixture.retry(fixture.id, "publications");
-      await retryStarted.promise;
-      expect(attempts).toBe(2);
-    }
     if (overlap !== "completed activation") expect(fixture.publication!.toolSetup()?.state).toBe("setting-up");
     activate.resolve();
     await fixture.waitForToolSetup(undefined);

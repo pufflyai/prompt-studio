@@ -154,16 +154,16 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   const chatInputNode = await chatInput.elementHandle();
   expect(sideRegionNode).not.toBeNull();
   expect(chatInputNode).not.toBeNull();
-  await expect(page.getByRole("button", { name: "Open Side Panel" })).toHaveCount(0);
   await openSide.click();
   const closedSide = controls.getByRole("button", { name: "Show Side Panel" });
   await expect(closedSide).toHaveAttribute("aria-pressed", "false");
-  const sessionLauncher = page.getByRole("button", { name: "Open Side Panel" });
-  await expect(sessionLauncher).toBeVisible();
   await expect(page.getByTestId("workbench-side-panel-floating")).toBeHidden();
-  await expect(page.getByTestId("workbench-side-panel-attached")).not.toBeVisible();
+  await expect(attachedSession).not.toBeVisible();
 
-  await sessionLauncher.click();
+  await closedSide.click();
+  await expect(attachedSession).toBeVisible();
+  await expect(chatInput).toHaveText(draft);
+  await attachedSession.getByRole("button", { name: "Float Side Panel" }).click();
   const floatingSession = page.getByTestId("workbench-side-panel-floating");
   await expect(floatingSession).toBeVisible();
   await expect(floatingSession.locator("[data-testid='content-editable'][contenteditable='true']").last()).toHaveText(
@@ -175,16 +175,17 @@ test("keeps project and panel controls above page navigation", async ({ page, re
       .evaluate((node, original) => node === original, sideRegionNode),
   ).toBe(true);
   expect(await chatInputNode!.evaluate((element) => element.isConnected)).toBe(true);
-  await expect(sessionLauncher).toHaveCount(0);
   await floatingSession.getByRole("button", { name: "Close Side Panel" }).click();
-  await expect(sessionLauncher).toBeVisible();
+  await expect(floatingSession).toBeHidden();
+  await expect(closedSide).toHaveAttribute("aria-pressed", "false");
 
-  await sessionLauncher.click();
+  await closedSide.click();
+  await attachedSession.getByRole("button", { name: "Float Side Panel" }).click();
   await floatingSession.getByRole("button", { name: "Reattach Side Panel" }).click();
   await expect(attachedSession).toBeVisible();
+  await expect(floatingSession).toBeHidden();
   await expect(chatInput).toHaveText(draft);
   expect(await chatInputNode!.evaluate((element) => element.isConnected)).toBe(true);
-  await expect(sessionLauncher).toHaveCount(0);
 });
 
 test("opens Side from the keyboard after switching Project pages", async ({ page, request }) => {

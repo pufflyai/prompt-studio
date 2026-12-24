@@ -76,6 +76,41 @@ test("a nested Sidenav follows an extension item's saved placement in a project 
   }
 });
 
+test("rows the renderer moves itself follow its order instead of a saved local order", async () => {
+  const storageKey = "host-moved-session-order";
+  getTreeListOrderStore(storageKey).getState().setNodeOrder("sessions", ["s3", "s1", "s2"]);
+  let layout: ReturnType<typeof useTreeViewCustomization> | undefined;
+  const Sessions = ({ hostMoved }: { hostMoved?: ReadonlySet<string> }) => {
+    layout = useTreeViewCustomization(
+      storageKey,
+      {
+        headerSections: [],
+        sections: [{ id: "sessions", nodes: ["s1", "s2", "s3"].map((id) => ({ id, label: id, canDrag: true })) }],
+        footerSections: [],
+      },
+      { visibleIcon: "eye", hiddenIcon: "eye-off" },
+      { hostMovedNodeIds: hostMoved },
+    );
+    return null;
+  };
+  const order = () => layout?.visibleSections.flatMap(({ nodes }) => nodes.map(({ id }) => id));
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(createElement(Sessions, {}));
+    });
+    expect(order()).toEqual(["s3", "s1", "s2"]);
+    await act(async () => renderer!.update(createElement(Sessions, { hostMoved: new Set(["s1", "s2", "s3"]) })));
+    expect(order()).toEqual(["s1", "s2", "s3"]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
 describe("addRegionNodeVisibilityContextMenuItems", () => {
   const icons = { visibleIcon: "eye", hiddenIcon: "eye-off" };
 

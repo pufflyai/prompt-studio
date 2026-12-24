@@ -2,7 +2,7 @@ import { SettingsField, SettingsGroup, useThemePreference } from "@pstdio/ui";
 import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { DashboardLanguageSetting } from "./dashboard-language-setting";
-import { SidePanelBubbleSettings } from "./side-panel-bubble-settings";
+import { FloatingSidePanelSettings } from "./floating-side-panel-settings";
 
 // Lists every registered theme, light themes first, like the Change Theme picker.
 export const AppearanceSettingsPanel = (props: { workbench: WorkbenchCore }) => {
@@ -28,7 +28,7 @@ export const AppearanceSettingsPanel = (props: { workbench: WorkbenchCore }) => 
           onChange: setThemePreference,
         }}
       />
-      <SidePanelBubbleSettings workbench={workbench} />
+      <FloatingSidePanelSettings workbench={workbench} />
     </SettingsGroup>
   );
 };

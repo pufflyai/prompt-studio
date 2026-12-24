@@ -16,9 +16,12 @@ const previewSelection = (
   const to = rows.findIndex((row) => row.kind === "node" && row.node.id === target.id);
   const destination = rows[to];
   if (destination?.kind !== "node") return;
-  // Fixed rows can accept owner actions (such as unpinning) without taking a sibling position.
-  if (target.position !== "inside" && (destination.node.reorderPreview ?? destination.node.canReorder) === false)
-    return;
+  // A fixed row makes no room for a row from its own group, matching the host's optimistic move.
+  const fromSameGroup = rows.some(
+    (row) => row.kind === "node" && moving.has(row.node.id) && row.sectionId === destination.sectionId,
+  );
+  const previewOrder = destination.node.reorderPreview ?? (destination.node.canReorder !== false || !fromSameGroup);
+  if (target.position !== "inside" && !previewOrder) return;
   let slot = to;
   if (target.position !== "before") {
     slot++;
@@ -50,11 +53,11 @@ const previewSelection = (
 
 export const treeMoveLayout = (tree: TreeListProps, source?: { id: string; height: number }, target?: Target) => {
   const offsets = new Map<string, number>();
-  if (!source) return { expandedNodeIds: tree.expandedNodeIds, offsets };
+  if (!source) return { expandedNodeIds: tree.expandedNodeIds, offsets, groupId: undefined };
   // Only fold the grabbed row. A selected ancestor must stay open so the
   // native drag source remains mounted to receive dragend, including Escape.
   const expandedNodeIds = tree.expandedNodeIds?.filter((id) => id !== source.id);
-  if (!target) return { expandedNodeIds, offsets };
+  if (!target) return { expandedNodeIds, offsets, groupId: undefined };
   const selected = tree.moveSelection ? [tree.activeNodeId ?? []].flat() : [];
   const moving = new Set(selected.includes(source.id) ? selected : [source.id]);
   // Include headings in the projection so a cross-section drag moves them
@@ -64,7 +67,11 @@ export const treeMoveLayout = (tree: TreeListProps, source?: { id: string; heigh
     if (row.kind === "node" && row.parentNodeId && moving.has(row.parentNodeId)) moving.add(row.node.id);
   }
   if (!moving.has(target.id)) previewSelection(rows, moving, source.height, target, offsets);
-  return { expandedNodeIds, offsets, moving };
+  // Dropping into another group (for example pinning) outlines that whole group.
+  const sectionOf = (id: string) => rows.find((row) => row.kind === "node" && row.node.id === id)?.sectionId;
+  const targetSection = sectionOf(target.id);
+  const groupId = targetSection !== sectionOf(source.id) ? targetSection : undefined;
+  return { expandedNodeIds, offsets, moving, groupId };
 };
 
 export const useTreeMovePreview = (tree: TreeListProps) => {

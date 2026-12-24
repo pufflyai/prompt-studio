@@ -43,12 +43,13 @@ export const installWorkbenchTreeRenderer = (
   };
   installed.set(workbench, installation);
   getWorkbenchRenderers(workbench).setTreeRendererImplementation(
-    ({ workbench: scope, panel, instance, treeId, visible }) =>
+    ({ workbench: scope, panel, instance, treeId, visible, statusBar }) =>
       createElement(WorkbenchTreeView, {
         workbench: scope,
         treeViewId: treeId,
         placement: instance,
         visible,
+        statusBar,
         readOwnerKey: rendererReadKey(instance),
         resource: instance.resource,
         viewId: viewContextId(scope, instance.panelId, instance.viewId),

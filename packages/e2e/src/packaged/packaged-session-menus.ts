@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { serializePageUrl } from "@pstdio/sdk/extensions";
 import { workspacePages } from "../helpers/installed-workspaces";
 import { isSessionChatAction } from "../helpers/session-chat-actions";
+import { showSideSession } from "../helpers/session-side-panel";
 import { verifyExtensionModeSessionRestore, verifyModePanelState } from "./packaged-mode-panel-state";
 import { navigatePackagedPage } from "./packaged-page-navigation";
 import { verifyPageSessionTab } from "./packaged-page-session-tab";
@@ -28,20 +29,19 @@ const createSessionFixture = async (baseUrl: string, projectId: string, authoriz
   return { workspace, session };
 };
 
-const verifyFloatingLauncher = async (page: Page) => {
-  const floatSide = page.getByRole("button", { name: "Float Side Panel", exact: true });
-  if (await floatSide.isVisible()) await floatSide.click();
-  else await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
+// The Side Panel floats, closes, and reopens attached with its session tab.
+const verifyFloatingSidePanel = async (page: Page) => {
+  const header = await showSideSession(page);
+  await page.getByRole("button", { name: "Float Side Panel", exact: true }).click();
   const floating = page.getByRole("dialog", { name: "Side Panel" });
-  const launcher = page.getByRole("button", { name: "Open Side Panel", exact: true, includeHidden: true });
-  await expect(launcher).toBeHidden();
-  await floating.getByRole("button", { name: "Close Side Panel" }).click();
-  await expect(launcher).toBeVisible();
-  await launcher.focus();
-  await page.keyboard.press("Enter");
   await expect(floating).toBeVisible();
-  await expect(launcher).toBeHidden();
-  await floating.getByRole("button", { name: "Reattach Side Panel" }).click();
+  await floating.getByRole("button", { name: "Close Side Panel" }).click();
+  await expect(floating).toBeHidden();
+  const show = page.getByRole("button", { name: "Show Side Panel", exact: true });
+  await show.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("workbench-side-panel-attached")).toBeVisible();
+  await expect(header.getByRole("tab", { selected: true })).toBeVisible();
 };
 
 const openExistingSessionInMain = async (page: Page, row: Locator, sessionId: string) => {
@@ -212,7 +212,7 @@ export const verifyPackagedSessionMenus = async (
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
   }
   await page.keyboard.press("Escape");
-  await verifyFloatingLauncher(page);
+  await verifyFloatingSidePanel(page);
   await page
     .locator('[data-workbench-panel-header="side"]')
     .getByRole("tab", { selected: true })

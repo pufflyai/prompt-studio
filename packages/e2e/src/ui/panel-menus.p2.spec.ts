@@ -203,8 +203,7 @@ test("renames a moved session and restores its destination after reload", async 
     localStorage.setItem("dashboard-wb2:selected-project:global", id);
   }, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
-  await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-  await page.getByRole("dialog", { name: "Side Panel" }).getByRole("button", { name: "Reattach Side Panel" }).click();
+  await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
   const side = page.locator('[data-workbench-panel-header="side"]');
   // The Sessions page owns its Main composer; explicitly add the Side Panel instance to move.
   // Before the extension catalog arrives, + opens the sole built-in terminal directly.

@@ -12,7 +12,6 @@ import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
-import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 
 import { PanelHeader } from "../region/panel-header";
@@ -21,7 +20,6 @@ import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { FloatingSidePanelResizeHandle } from "./floating-side-panel-resize-handle";
-import { SidePanelBubble } from "./side-panel-bubble";
 import { SidePanelDropTargets } from "./side-panel-drop-targets";
 import { useFloatingSidePanel } from "./use-floating-side-panel";
 
@@ -30,14 +28,10 @@ interface WorkbenchSidePanelProps {
   contentSlotRef: (node: HTMLDivElement | null) => void;
   bottomOffset?: string;
   header?: ReactNode;
-  bubbleIcon?: ReactNode;
-  onOpen?: () => void | Promise<void>;
 }
 
 const floatingPanelBottom = (bottomOffset: string | undefined) =>
   bottomOffset ? `calc(${bottomOffset} + ${floatingPanelGeometry.inset}px)` : `${floatingPanelGeometry.inset}px`;
-
-const launcherBottom = (bottomOffset: string | undefined) => (bottomOffset ? `calc(${bottomOffset} + 1.5rem)` : "6");
 
 const WorkbenchSidePanelTitle = () => {
   const { t: translate } = useWorkbenchTranslation();
@@ -119,29 +113,14 @@ interface WorkbenchFloatingSidePanelProps extends WorkbenchSidePanelProps {
   available?: boolean;
 }
 
-export const useSidePanelLauncherVisible = (workbench: WorkbenchCore, available: boolean) => {
-  const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
-  const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
-  const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
-  const policy = usePanelPolicy(workbench, "side");
-  const enabled = useWorkbenchStore(
-    workbench.preferences.store,
-    () => workbench.preferences.getValue(sidePanelBubblePreferences.visible) !== false,
-  );
-  return (
-    enabled && available && canFloat && policy.canOpen && (fullscreen.active ? !fullscreen.sideOpen : mode === "closed")
-  );
-};
-
 export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, contentSlotRef, bottomOffset, header, bubbleIcon, onOpen, available = true } = props;
+  const { workbench, contentSlotRef, bottomOffset, header, available = true } = props;
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
   const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
   const policy = usePanelPolicy(workbench, "side");
   const visible = available && canFloat && (fullscreen.active ? fullscreen.sideOpen : mode === "floating");
-  const launcherVisible = useSidePanelLauncherVisible(workbench, available);
   const panelRef = useRef<HTMLDivElement>(null);
   const position = useFloatingSidePanel({
     workbench,
@@ -150,31 +129,17 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
     resizable: policy.resizable,
     bottom: floatingPanelBottom(bottomOffset),
   });
-  const bubbleRef = useRef<HTMLButtonElement>(null);
   const previousFullscreen = useRef(fullscreen);
   useLayoutEffect(() => {
     const previous = previousFullscreen.current;
     previousFullscreen.current = fullscreen;
     if (!previous.active || !fullscreen.active || !previous.sideOpen || fullscreen.sideOpen) return;
-    const frame = requestAnimationFrame(() => {
-      if (bubbleRef.current) bubbleRef.current.focus({ preventScroll: true });
-      else workbench.focus.setActiveRegion("main");
-    });
+    const frame = requestAnimationFrame(() => workbench.focus.setActiveRegion("main"));
     return () => cancelAnimationFrame(frame);
   }, [fullscreen, workbench]);
 
   return (
     <>
-      {launcherVisible || visible ? (
-        <SidePanelBubble
-          workbench={workbench}
-          buttonRef={bubbleRef}
-          isOpen={visible}
-          bottom={launcherBottom(bottomOffset)}
-          icon={bubbleIcon}
-          onOpen={onOpen}
-        />
-      ) : null}
       <SidePanelDropTargets
         source={panelRef}
         alignment={position.dropAlignment}

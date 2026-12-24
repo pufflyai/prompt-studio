@@ -11,6 +11,7 @@ import {
 } from "react";
 import { shallow } from "zustand/shallow";
 import { useVirtualizer } from "@/utils/use-virtualizer";
+import { DropPlaceholder } from "../primitives/drag-image";
 import type { TreeListProps } from "./tree-list";
 import { isActiveNode, type VirtualRow } from "./tree-list-model";
 import { TreeMovePreview } from "./tree-list-move-preview";
@@ -18,7 +19,7 @@ import { type TreeListPreview, virtualTreePreview } from "./tree-list-preview";
 import { toSectionDragId } from "./tree-list-reorder";
 import { TreeListRow } from "./tree-list-row";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
-import { SectionGap, SortableHost } from "./tree-list-sortable-host";
+import { isSortableNode, SectionGap, SortableHost } from "./tree-list-sortable-host";
 import { useTreeListKeyboardNavigation } from "./use-tree-list-keyboard-navigation";
 
 const VIRTUAL_ROW_ESTIMATE = 32;
@@ -34,16 +35,25 @@ interface VirtualTreeListProps extends TreeListProps {
 
 const VirtualRowContent = (props: {
   sortable: boolean;
+  movable: boolean;
   row: VirtualRow;
   preview: TreeListPreview;
   children: ReactNode;
 }) => {
-  const { sortable, row, preview, children } = props;
-  if (!sortable || row.kind === "group-header" || row.kind === "section-empty" || row.kind === "continuation")
-    return children;
-  if (row.kind === "node" && row.level > 0) return children;
+  const { sortable, movable, row, preview, children } = props;
+  if (!sortable) return children;
+  if (row.kind !== "section-header" && (row.kind !== "node" || row.level > 0)) {
+    return preview?.placeholder?.id === row.key ? (
+      <>
+        {children}
+        <DropPlaceholder edge="after" />
+      </>
+    ) : (
+      children
+    );
+  }
   const id = row.kind === "node" ? row.node.id : toSectionDragId(row.sectionId);
-  const disabled = row.kind === "node" ? row.node.canReorder === false : row.section.canReorder === false;
+  const disabled = row.kind === "node" ? !isSortableNode(row.node, movable) : row.section.canReorder === false;
   return (
     <SortableHost id={id} disabled={disabled} preview={preview} handle="self">
       {() => children}
@@ -65,6 +75,9 @@ interface VirtualTreeListRowProps extends VirtualContentProps {
   padding: TreeListProps["nodeGap"];
   sectionGap: TreeListProps["sectionGap"];
   nextSectionId?: string;
+  previousSectionId?: string;
+  /** The group a drop would move the dragged row into. */
+  dropGroupId?: string;
 }
 
 const rowStateChanged = (current: VirtualContentProps, next: VirtualContentProps) => {
@@ -100,7 +113,7 @@ class VirtualRowBody extends Component<VirtualContentProps> {
   render() {
     const { sortable, preview, ...content } = this.props;
     return (
-      <VirtualRowContent sortable={sortable} row={content.row} preview={preview}>
+      <VirtualRowContent sortable={sortable} movable={Boolean(content.onMoveNode)} row={content.row} preview={preview}>
         <TreeListRow {...content} />
       </VirtualRowContent>
     );
@@ -109,6 +122,29 @@ class VirtualRowBody extends Component<VirtualContentProps> {
 
 // Compare the fields of rebuilt row descriptors before rendering the measured
 // box or drag host. Forward events through current props even when reusing the row.
+// Marks a row inside the group a drop would move the dragged row into.
+const dropGroupProps = (
+  row: VirtualTreeListRowProps["row"],
+  previousSectionId: string | undefined,
+  nextSectionId: string | undefined,
+  preview: VirtualTreeListRowProps["preview"],
+) => {
+  const first = row.kind === "section-header" || row.sectionId !== previousSectionId;
+  const last = row.sectionId !== nextSectionId;
+  return {
+    "data-tree-list-drop-group": "",
+    "data-drop-group": "",
+    "data-drop-first": first || undefined,
+    "data-drop-last": last || undefined,
+    css: preview?.groupId
+      ? {
+          "--drop-top": row.kind === "section-header" ? `${preview.groupInsets.top}px` : undefined,
+          "--drop-bottom": last ? `${preview.groupInsets.bottom}px` : undefined,
+        }
+      : undefined,
+  };
+};
+
 class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
   private element: HTMLDivElement | null = null;
   private measure = (element: HTMLDivElement | null) => {
@@ -144,32 +180,36 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
       current.padding !== next.padding ||
       current.sectionGap !== next.sectionGap ||
       current.nextSectionId !== next.nextSectionId ||
+      current.previousSectionId !== next.previousSectionId ||
+      current.dropGroupId !== next.dropGroupId ||
       contentChanged(current, next)
     );
   }
 
   render() {
-    const { index, start, offset, measure, resize, sortable, preview, padding, sectionGap, nextSectionId, ...content } =
-      this.props;
+    const {
+      index,
+      start,
+      offset,
+      measure,
+      resize,
+      sortable,
+      preview,
+      padding,
+      sectionGap,
+      nextSectionId,
+      previousSectionId,
+      dropGroupId,
+      ...content
+    } = this.props;
     const { row, onNavigate, onSectionContextMenu, onMoveNode } = content;
-    const highlighted = Boolean(preview?.groupId && preview.groupId === row.sectionId);
+    const highlighted = Boolean(dropGroupId && dropGroupId === row.sectionId);
     return (
       <Box
         ref={this.measure}
         data-index={index}
         data-tree-list-row={row.kind}
-        data-tree-list-drop-group={highlighted ? "" : undefined}
-        data-drop-group={highlighted ? "" : undefined}
-        data-drop-first={(highlighted && row.kind === "section-header") || undefined}
-        data-drop-last={(highlighted && row.sectionId !== nextSectionId) || undefined}
-        css={
-          highlighted && preview
-            ? {
-                "--drop-top": row.kind === "section-header" ? `${preview.groupInsets.top}px` : undefined,
-                "--drop-bottom": row.sectionId !== nextSectionId ? `${preview.groupInsets.bottom}px` : undefined,
-              }
-            : undefined
-        }
+        {...(highlighted ? dropGroupProps(row, previousSectionId, nextSectionId, preview) : {})}
         layerStyle={highlighted ? "dropTarget" : undefined}
         position="absolute"
         top="0"
@@ -214,11 +254,11 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
     onMoveNode,
     scrollRef,
     sortable = false,
-    preview = null,
+    preview: originalPreview = null,
     sectionGap = "0",
   } = props;
 
-  const { rows, offsets } = virtualTreePreview(originalRows, props.draggedId, preview);
+  const { rows, offsets, preview } = virtualTreePreview(originalRows, props.draggedId, originalPreview);
   const nativeDrag = useContext(TreeMovePreview);
   const draggedId = props.draggedId ?? nativeDrag?.source;
   const draggedIndex = draggedId
@@ -280,6 +320,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
         const row = rows[virtualItem.index];
         if (!row) return null;
         const nextRow = rows[virtualItem.index + 1];
+        const previousRow = rows[virtualItem.index - 1];
         const endsSection = row.sectionId !== nextRow?.sectionId;
         const startsNextGroup = nextRow?.kind === "group-header" && row.kind !== "section-header";
         const rowGap = endsSection || startsNextGroup ? sectionGap : nodeGap;
@@ -297,6 +338,8 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
             preview={preview}
             sectionGap={sectionGap}
             nextSectionId={nextRow?.sectionId}
+            previousSectionId={previousRow?.sectionId}
+            dropGroupId={preview?.groupId ?? nativeDrag?.groupId}
             row={row}
             expandedNodeIds={expandedNodeIds}
             activeNodeId={activeNodeId}
