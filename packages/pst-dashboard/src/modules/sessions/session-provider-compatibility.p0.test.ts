@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { contributionRefId, sessionBrowser, workbenchPages, workbenchPanels } from "@pstdio/sdk/extensions";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { markHostContext } from "pst-extensions";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { createWorkbench } from "@/workbench/public/index";
@@ -129,6 +130,7 @@ const productionProvider = async () => {
   const { loadExtensionSources, normalizeExtensionSources } = await import("pst-extensions");
   const { createWorkbenchExtensionMetadata } = await import("pst-extensions/workbench");
   const loaded = await loadExtensionSources({
+    extensionApiMode: recordsExtensionApi,
     extensionPackages: [
       { path: resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser"), sourceKind: "local_path" },
     ],

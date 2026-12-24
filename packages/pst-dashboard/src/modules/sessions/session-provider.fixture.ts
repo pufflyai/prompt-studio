@@ -4,6 +4,7 @@ import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { type NavigationTarget, sessionBrowserId } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pst-extensions";
 import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
 import { buildDashboardWorkbenchWhenExpression } from "@/shared/extensions/workbench-extension-contributions";
@@ -12,6 +13,7 @@ import type { WorkbenchCore } from "@/workbench/public/index";
 
 // Load the production declarations, rather than maintaining a second Sessions UI in tests.
 const loaded = await loadExtensionSources({
+  extensionApiMode: recordsExtensionApi,
   extensionPackages: [
     { path: resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser"), sourceKind: "local_path" },
     { path: resolve(import.meta.dir, "../../../../../extensions/pstdio-workspaces"), sourceKind: "local_path" },
