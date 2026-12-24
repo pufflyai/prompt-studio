@@ -22,8 +22,7 @@ afterEach(async () => {
 });
 
 // Bulk fixtures enter at the current storage version and keep core numbers separate.
-export const createTicketRecordStorage = async (tickets: Ticket[]) => {
-  const storage = plannerStorage();
+export const createTicketRecordStorage = async (tickets: Ticket[], storage = plannerStorage()) => {
   const { records } = storage;
   await records.migrate(5, async () => {});
   for (let offset = 0; offset < tickets.length; offset += 100) {

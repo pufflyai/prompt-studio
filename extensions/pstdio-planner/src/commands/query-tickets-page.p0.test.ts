@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { putTag } from "../data/collections";
-import { plannerStorage } from "../data/planner-storage.fixture";
+import { createTicketRecordStorage, plannerStorage } from "../data/planner-storage.fixture";
 
 import { putTicket } from "../data/ticket-context.fixture";
 import { createDeadlineCommand } from "../milestones/deadline-commands";
@@ -103,13 +103,14 @@ test("Board milestone date controls select active tickets with that date", async
   }
 });
 
-test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {
+const largeBoard = async () => {
   const storage = plannerStorage();
   let previous: string | undefined;
+  const tickets = [];
   for (let i = 0; i < 1003; i++) {
     const position = storage.records.positions.between(previous ?? null, null);
     previous = position;
-    await putTicket(storage, {
+    tickets.push({
       id: `ticket-${String(i).padStart(4, "0")}`,
       parentId: i === 1002 ? "ticket-0000" : undefined,
       shorthand: `T-${i + 1}`,
@@ -122,6 +123,7 @@ test("Board selects late matching tickets and global counts without loading tick
       updatedAt: "2026-01-01T00:00:00.000Z",
     });
   }
+  await createTicketRecordStorage(tickets, storage);
   const ctx = makeCommandContext({ storage, params: {} });
   const get = storage.records.get.bind(storage.records);
   const getMany = storage.records.getMany.bind(storage.records);
@@ -160,6 +162,11 @@ test("Board selects late matching tickets and global counts without loading tick
     selectedFields.push([...(input.fields ?? [])]);
     return project(input, ...args);
   };
+  return { ctx, selectedFields };
+};
+
+test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {
+  const { ctx, selectedFields } = await largeBoard();
   const result = await queryTickets(ctx, {
     filter: { conjunction: "and", rules: [{ attributeId: "title", condition: "contains", value: "Late match" }] },
     page: { limit: 2, offset: 0, fields: ["id", "status"], search: "" },
@@ -172,6 +179,10 @@ test("Board selects late matching tickets and global counts without loading tick
   expect(result.rows.map((row) => row.resource.extensionId)).toEqual(["pstdio.planner", "pstdio.planner"]);
   expect(selectedFields.flat()).not.toContain("needsAttention");
   expect(selectedFields.flat()).not.toContain("reviewRequests");
+}, 20_000);
+
+test("Board searches ticket numbers and parent breadcrumbs with bounded identity reads", async () => {
+  const { ctx } = await largeBoard();
   const batches: number[] = [];
   const identities = ctx.resources.identityMany;
   ctx.resources.identityMany = async (input) => {
