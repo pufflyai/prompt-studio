@@ -107,18 +107,16 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         layerStyle="panel"
         position="relative"
       >
-        <WorkbenchChrome>
-          <WorkbenchNavChrome
-            workbench={workbench}
-            hasNav={hasNav}
-            hasMainHeader={hasMainHeader}
-            panelControls={panelControls}
-            fullscreenControlsInTitleBar={fullscreenControlsInTitleBar}
-          />
-        </WorkbenchChrome>
+        <WorkbenchNavChrome
+          workbench={workbench}
+          hasNav={hasNav}
+          hasMainHeader={hasMainHeader}
+          panelControls={panelControls}
+          fullscreenControlsInTitleBar={fullscreenControlsInTitleBar}
+        />
         <WorkbenchTabDropTarget region="main" />
         <Flex gridRow="2" direction="column" h="full" minH="0" minW="0" overflow="hidden">
-          <WorkbenchChrome>{!fullscreen ? <WorkbenchMainTabTray workbench={workbench} /> : null}</WorkbenchChrome>
+          {!fullscreen ? <WorkbenchMainTabTray workbench={workbench} /> : null}
           <Box flex="1" minH="0" minW="0" overflow="hidden">
             {mainPanelWithMenus}
           </Box>

@@ -6,7 +6,7 @@ import {
   UiScopeProvider,
   UiScopeRoot,
 } from "@pstdio/ui";
-import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
+import { type ReactNode, type RefObject, useContext, useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { installWorkbenchControlsRenderer } from "../../renderers/controls/install-controls-renderer";
@@ -112,10 +112,9 @@ const resolveSidePanelSlot = (
   return mode === "closed" ? (host.parentElement ?? attached) : attached;
 };
 
-const WorkbenchContent = (props: WorkbenchProps) => {
+const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivElement | null> }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
-  const { root, pending } = useInitialResource(Boolean(props.prioritizeResource));
   const arrangement = useWorkbenchArrangement(workbench);
   const active = useContext(ViewActivityContext);
   const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
@@ -184,9 +183,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         resizablePanel={
           <ViewActivityContext value={active && sidenavVisible}>
             <ViewPreviewContext value={sidenavPreview.previewing}>
-              <WorkbenchChrome>
-                <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
-              </WorkbenchChrome>
+              <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
             </ViewPreviewContext>
           </ViewActivityContext>
         }
@@ -235,59 +232,58 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   );
 
   return (
-    <InitialResourcePending value={pending}>
-      <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
-        <Flex ref={root} direction="column" h="full" minH="0" minW="0" position="relative" w="full">
-          <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
-          <Flex
-            flex="1"
-            minH="0"
-            minW="0"
-            overflow="hidden"
-            // Panels sit directly under the title bar; without one they keep the outer gap.
-            pt={titleBarVisible ? "0" : "panel-gap"}
-            // The status bar owns the space under the panels, so its items center in it.
-            pb={showStatus ? "0" : "panel-gap"}
-            pr="panel-gap"
-            pl={panelLeftInset}
-          >
-            {contentFrame}
-          </Flex>
-          <WorkbenchChrome>
-            <WorkbenchStatusBar
-              workbench={workbench}
-              systemOnly={fullscreen.active}
-              floating={!showStatus}
-              leftInset={panelLeftInset}
-            />
-          </WorkbenchChrome>
-          <WorkbenchChrome>
-            <WorkbenchFloatingSidePanel
-              workbench={workbench}
-              available={hasSidePanel}
-              contentSlotRef={setFloatingSidePanelSlot}
-              bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
-              header={sideHeader}
-            />
-          </WorkbenchChrome>
-          <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
-          <WorkbenchKeybindingDispatcher workbench={workbench} />
-          <WorkbenchKeyboardLayer workbench={workbench} />
-          <FullscreenKeyboard workbench={workbench} />
+    <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
+      <Flex ref={props.frameRef} direction="column" h="full" minH="0" minW="0" position="relative" w="full">
+        <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
+        <Flex
+          flex="1"
+          minH="0"
+          minW="0"
+          overflow="hidden"
+          // Panels sit directly under the title bar; without one they keep the outer gap.
+          pt={titleBarVisible ? "0" : "panel-gap"}
+          // The status bar owns the space under the panels, so its items center in it.
+          pb={showStatus ? "0" : "panel-gap"}
+          pr="panel-gap"
+          pl={panelLeftInset}
+        >
+          {contentFrame}
         </Flex>
-        <ViewActivityContext value={active && sidePanelVisible}>
-          <ViewPreviewContext value={sidePreview.previewing}>
-            <WorkbenchChrome>
-              <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
-            </WorkbenchChrome>
-          </ViewPreviewContext>
-        </ViewActivityContext>
-      </WorkbenchThemeScope>
-    </InitialResourcePending>
+        <WorkbenchChrome>
+          <WorkbenchStatusBar
+            workbench={workbench}
+            systemOnly={fullscreen.active}
+            floating={!showStatus}
+            leftInset={panelLeftInset}
+          />
+        </WorkbenchChrome>
+        <WorkbenchChrome>
+          <WorkbenchFloatingSidePanel
+            workbench={workbench}
+            available={hasSidePanel}
+            contentSlotRef={setFloatingSidePanelSlot}
+            bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
+            header={sideHeader}
+          />
+        </WorkbenchChrome>
+        <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
+        <WorkbenchKeybindingDispatcher workbench={workbench} />
+        <WorkbenchKeyboardLayer workbench={workbench} />
+        <FullscreenKeyboard workbench={workbench} />
+      </Flex>
+      <ViewActivityContext value={active && sidePanelVisible}>
+        <ViewPreviewContext value={sidePreview.previewing}>
+          <WorkbenchChrome>
+            <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+          </WorkbenchChrome>
+        </ViewPreviewContext>
+      </ViewActivityContext>
+    </WorkbenchThemeScope>
   );
 };
 
 export const Workbench = (props: WorkbenchProps) => {
+  const { root, pending } = useInitialResource(Boolean(props.prioritizeResource && !props.singleTab));
   if (props.singleTab) installPanelRenderers(props.workbench, props.renderParamField);
   const active = useWorkbenchStore(props.workbench.activation.store, (state) => state.active);
   const themePreferences = useWorkbenchThemePreferences(props.workbench);
@@ -317,11 +313,13 @@ export const Workbench = (props: WorkbenchProps) => {
                 />
               ) : (
                 <WorkbenchTabDragProvider workbench={props.workbench}>
-                  <WorkbenchPanelViewHosts workbench={props.workbench}>
-                    <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                      <WorkbenchContent {...props} />
-                    </WorkbenchPanelMenuHosts>
-                  </WorkbenchPanelViewHosts>
+                  <InitialResourcePending value={pending}>
+                    <WorkbenchPanelViewHosts workbench={props.workbench}>
+                      <WorkbenchPanelMenuHosts workbench={props.workbench}>
+                        <WorkbenchContent {...props} frameRef={root} />
+                      </WorkbenchPanelMenuHosts>
+                    </WorkbenchPanelViewHosts>
+                  </InitialResourcePending>
                 </WorkbenchTabDragProvider>
               )}
             </UiScopeRoot>
