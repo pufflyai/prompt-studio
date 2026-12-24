@@ -74,7 +74,11 @@ test("failed environment setup never echoes the token or admits the prompt", asy
   await harness.dispose!(ctx);
 });
 
-test("steering refusal preserves the original authority, uncertainty clears it before the turn ends", async () => {
+test.each([
+  "accepted",
+  "uncertain",
+] as const)("rejected steering preserves authority, %s steering clears it before the turn ends", async (outcome) => {
+  const messages: unknown[] = [];
   let credential = "";
   let status = 400;
   const idle = Promise.withResolvers<void>();
@@ -84,9 +88,19 @@ test("steering refusal preserves the original authority, uncertainty clears it b
     fetcher: async (url, init) => {
       const path = new URL(String(url)).pathname;
       if (path.endsWith("/environment")) credential = JSON.parse(String(init?.body)).variables.PSTDIO_INVOCATION_TOKEN;
-      if (path.endsWith("/message")) return emptyMessages();
+      if (path.endsWith("/message")) return Response.json({ data: messages, cursor: {} });
       if (path.endsWith("/prompt")) {
-        if (JSON.parse(String(init?.body)).delivery === "steer") return new Response(null, { status });
+        const body = JSON.parse(String(init?.body));
+        if (body.delivery === "steer") {
+          if (status !== 200) return new Response(null, { status });
+          messages.push({
+            type: "user",
+            id: "steered",
+            time: { created: 1 },
+            text: body.text,
+            metadata: body.metadata,
+          });
+        }
         return acceptedPrompt();
       }
       if (path.endsWith("/wait")) await idle.promise;
@@ -102,10 +116,11 @@ test("steering refusal preserves the original authority, uncertainty clears it b
       "active request",
     );
     expect(credential).toBe("original");
-    status = 500;
-    expect((await steer()).status).toBe("uncertain");
+    status = outcome === "accepted" ? 200 : 500;
+    expect((await steer()).status).toBe(outcome);
     expect(credential).toBe("");
   } finally {
+    messages.length = 0;
     idle.resolve();
     await session.done;
     await harness.dispose!(ctx);
