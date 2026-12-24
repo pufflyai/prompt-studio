@@ -260,3 +260,29 @@ test("installation root protection uses the two owner-bound point indexes (bug c
     await f.close();
   }
 });
+
+test("installing many new owners checks the whole catalog per batch, not per empty owner", async () => {
+  const f = await modelFixture(values);
+  const scopes = Array.from({ length: 24 }, (_, index) => {
+    const owner = `extension${index}`;
+    return { engine: new ReadModelEngine({ store: f.store, owner }), owner, bundles: [], source: revision };
+  });
+  let checks = 0;
+  try {
+    const installation = await ReadModelEngine.beginInstallation(scopes, {
+      check() {
+        checks++;
+      },
+      checkAdmitted() {},
+    });
+    try {
+      expect(checks).toBeGreaterThanOrEqual(2);
+      expect(checks).toBeLessThan(scopes.length);
+    } finally {
+      await installation.close();
+    }
+  } finally {
+    for (const { engine } of scopes) await engine.close();
+    await f.close();
+  }
+});
