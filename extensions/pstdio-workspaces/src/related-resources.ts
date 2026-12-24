@@ -1,5 +1,4 @@
 import {
-  defineView,
   type ExtensionContextBase,
   l10n,
   type NavigationTarget,
@@ -10,6 +9,8 @@ import {
   resourceKey,
   viewDataEvents,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { resourceListPresentation } from "./presentations";
 
 const opensBesideWorkspace = (target: NavigationTargetPage | NavigationTargetPanel) =>
   target.resource && (!target.region || target.region === "side");
@@ -61,12 +62,12 @@ export const queryWorkspaceResources = async (ctx: ExtensionContextBase, workspa
   return rows;
 };
 
-export const relatedResourcesView = defineView({
+export const relatedResourcesView = defineComponentView({
   id: "related-resources",
   title: relatedResourcesTitle,
   icon: "link",
-  body: {
-    kind: "resourceList",
+  presentation: resourceListPresentation,
+  source: {
     refreshEvents: [
       viewDataEvents.resourceAnchorsChanged,
       viewDataEvents.resourcesChanged,

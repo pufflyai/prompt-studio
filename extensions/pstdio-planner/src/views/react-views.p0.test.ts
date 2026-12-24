@@ -16,9 +16,15 @@ test("the four React entries retain their original identities, files and capabil
 test("one Tickets board composes its parts without changing its paging, identity or actions", () => {
   const boards = extension.views.filter((view) => view.id === "tickets");
   expect(boards).toHaveLength(1);
+  expect(boards[0]).toMatchObject({
+    presentation: {
+      kind: "kanban",
+      layout: ["toolbar", "content", "dialog"],
+      card: ["heading", "title", "properties"],
+    },
+  });
   expect(boards[0]?.body).toMatchObject({
     kind: "kanban",
-    layout: { toolbar: "top", card: ["heading", "title", "properties"] },
     queryMode: "paged",
     initialPageSize: 50,
     supportsFieldsOnly: true,

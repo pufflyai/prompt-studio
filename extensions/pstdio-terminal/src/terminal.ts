@@ -2,7 +2,6 @@ import {
   defineCommand,
   definePlacement,
   defineResourceKind,
-  defineView,
   type ExtensionContextBase,
   l10n,
   params,
@@ -11,6 +10,8 @@ import {
   workbenchResourceKinds,
   workspaceSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { terminalPresentation } from "./presentations";
 
 export const terminalResource = defineResourceKind({
   id: "terminal",
@@ -46,12 +47,12 @@ export const selectTerminalWorkspace = async (
   return workspace;
 };
 
-export const terminal = defineView({
+export const terminal = defineComponentView({
   id: "terminal",
   title: l10n("terminal.title", "Terminal"),
   icon: "square-terminal",
-  body: {
-    kind: "terminal",
+  presentation: terminalPresentation,
+  source: {
     resourceKind: terminalResource.ref,
     async session(ctx, { renderer }) {
       const workspace = await selectTerminalWorkspace(ctx, { resource: renderer.resource });

@@ -1,6 +1,8 @@
-import { defineView, l10n, params } from "@pstdio/sdk/extensions";
+import { l10n, params } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { type ScribbleBook, scribbleBooks } from "./apps/scribble-data";
 import { readExampleState } from "./example-state";
+import { treePresentation } from "./presentations";
 import { updateScribblePageCommand } from "./scribble-commands";
 import { filterScribbleDocuments, moveScribbleDocument } from "./scribble-pages-state";
 import { readScribblePageEntries, updateScribblePageFields } from "./scribble-pages-storage";
@@ -9,11 +11,11 @@ import { examplesChanged } from "./state-events";
 
 const bookNodeId = (book: ScribbleBook) => `book:${book}`;
 
-export const scribbleTree = defineView({
+export const scribbleTree = defineComponentView({
   id: "scribble-pages",
   title: l10n("views.scribblePages", "Notebooks"),
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     searchable: true,
     searchPlaceholder: l10n("scribble.searchPages", "Find a note"),
     refreshEvents: [examplesChanged],

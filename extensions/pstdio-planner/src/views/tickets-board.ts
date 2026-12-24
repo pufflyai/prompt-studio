@@ -1,4 +1,5 @@
-import { defineBoardView, l10n, viewDataEvents } from "@pstdio/sdk/extensions";
+import { l10n, viewDataEvents } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { archiveTicketColumnAction } from "../commands/archive-ticket";
 import { attachTicketFileCommand } from "../commands/attach-ticket-file";
 import { createTicketCommand } from "../commands/create-ticket";
@@ -12,13 +13,15 @@ import { ticketPageTarget } from "../data/ticket-page-target";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
 import { ticketPlanningAttributes } from "../milestones/attributes";
 import { milestonesChanged } from "../milestones/contracts";
+import { kanbanPresentation } from "../presentations";
 import { ticketCreateForm } from "../ticket-create-form";
 
 export const createTicketsBoard = () =>
-  defineBoardView({
+  defineComponentView({
     id: ticketBoard.id,
     title: l10n("kanbanRenderers.tickets.title", "Tickets"),
     icon: "square-kanban",
+    presentation: kanbanPresentation,
     source: {
       supportsFieldsOnly: true,
       queryMode: "paged",
@@ -33,9 +36,6 @@ export const createTicketsBoard = () =>
         viewDataEvents.resourceAnchorsChanged,
         viewDataEvents.resourcesChanged,
       ],
-    },
-    board: {
-      layout: { toolbar: "top", card: ["heading", "title", "properties"] },
       attributes: [...buildTicketAttributes([]), ...ticketPlanningAttributes([])],
       onRowActivate: (ctx, { row }) => {
         if (!row.resource) return;

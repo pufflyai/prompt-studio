@@ -262,9 +262,11 @@
         "@slack/socket-mode": "2.0.7",
         "@slack/web-api": "7.18.0",
         "chat": "4.47.0",
+        "react": "19.2.4",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
+        "@types/react": "^19.2.0",
         "typescript": "6.0.2",
       },
     },
@@ -392,9 +394,11 @@
       "version": "0.7.1",
       "dependencies": {
         "@pstdio/sdk": "0.54.0-nightly.20261219191144",
+        "react": "19.2.4",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
+        "@types/react": "^19.2.0",
         "chat": "4.47.0",
         "typescript": "6.0.2",
       },
@@ -505,9 +509,11 @@
       "version": "0.47.7",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
+        "react": "19.2.4",
       },
       "devDependencies": {
         "@types/bun": "1.4.2",
+        "@types/react": "^19.2.0",
         "typescript": "6.0.2",
       },
     },
@@ -636,9 +642,11 @@
       "version": "0.2.3",
       "dependencies": {
         "@pstdio/sdk": "0.47.0-nightly.20261111030243",
+        "react": "19.2.4",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
+        "@types/react": "^19.2.0",
         "typescript": "6.0.2",
       },
     },

@@ -2,13 +2,13 @@ import {
   accountEvents,
   defineCommand,
   definePage,
-  defineView,
   type Localizable,
   l10n,
   type PlacementTabPresentation,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { refresh } from "./commands";
 import {
   cancelDeployedWorkspace,
@@ -35,6 +35,7 @@ import {
   workspaceMutationSignIn,
 } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
+import { filePresentation } from "./presentations";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 import { monitoringRangeParam } from "./workspace-monitoring-range";
 import { workspaceMonitoringDetailView } from "./workspace-monitoring-view";
@@ -154,12 +155,12 @@ export const deployedMachineLogs = defineCommand({
 });
 
 function logView(id: string, title: Localizable<string>, read: typeof readTestOutput, empty: string) {
-  return defineView({
+  return defineComponentView({
     id,
     title,
     icon: "file",
-    body: {
-      kind: "file",
+    presentation: filePresentation,
+    source: {
       refreshEvents: [changed, accountEvents.changed],
       async load(ctx, { renderer }) {
         const machineId = deployedMachineId(renderer.resource?.id);

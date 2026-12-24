@@ -2,16 +2,17 @@ import {
   artifactChanged,
   definePage,
   definePlacement,
-  defineView,
   type ExtensionContextBase,
   l10n,
   type ResourceRef,
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { notesChanged } from "./events";
 import { notesFileAccess } from "./file-access";
 import { documents } from "./mounts";
+import { filePresentation } from "./presentations";
 import { note } from "./resource-kinds";
 import { noteText } from "./text-source";
 
@@ -23,12 +24,12 @@ import { noteExists, readExistingNoteTitle, readNoteSource } from "./notes";
 /** Notes belong to the default project workspace through the host artifact mount. */
 export const notesMount = (ctx: ExtensionContextBase) => ctx.artifacts.mount(documents.id);
 
-export const editor = defineView({
+export const editor = defineComponentView({
   id: "note-editor",
   title: l10n("views.noteEditor", "Note"),
   icon: "file-text",
-  body: {
-    kind: "file",
+  presentation: filePresentation,
+  source: {
     // The public text session owns live content. Title changes refresh the tab
     // and navigation below without reloading the open document. Direct file edits
     // reload it so the editor shows what an agent wrote on disk.

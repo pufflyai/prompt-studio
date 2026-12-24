@@ -4,23 +4,24 @@ import {
   definePage,
   definePlacement,
   defineResourceKind,
-  defineView,
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { defineExampleEnvironment, webview } from "../definition";
 import { readExampleState } from "../example-state";
+import { filePresentation } from "../presentations";
 import { createScribblePage, scribbleCommands } from "../scribble-commands";
 import { scribbleDocumentPage, scribbleDraftKind, scribbleDraftPage } from "../scribble-refs";
 import { scribbleTree } from "../scribble-tree";
 import { examplesChanged } from "../state-events";
 
 const document = webview("scribble-document", "Document");
-const emptyNotebook = defineView({
+const emptyNotebook = defineComponentView({
   id: "scribble-empty",
   title: l10n("pages.scribble", "Scribble"),
-  body: {
-    kind: "file",
+  presentation: filePresentation,
+  source: {
     load: async () => ({
       emptyState: { title: "No page open", description: "Select a page in the sidebar or create a new one." },
     }),

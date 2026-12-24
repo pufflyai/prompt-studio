@@ -1,7 +1,6 @@
 import type { WorkspaceFileEntry } from "@pstdio/sdk/api";
 import {
   defineCommand,
-  defineView,
   type ExtensionContextBase,
   params,
   type RendererContext,
@@ -11,9 +10,11 @@ import {
   workbenchCommands,
   workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { changed, refreshEvents } from "./events";
 import { loadSelectedAncestors } from "./file-selection";
 import { entryName, filePath, joinPath, parentPath, workspaceTarget } from "./model";
+import { filePresentation, treePresentation } from "./presentations";
 import { workspaceCommands, workspaceFileDocument, workspacePages } from "./refs";
 
 export const requireWorkspace = async (ctx: ExtensionContextBase, resource?: ResourceRef, id?: string) => {
@@ -160,12 +161,12 @@ const searchRoots = (entries: WorkspaceFileEntry[]) => {
   });
 };
 
-export const filesTree = defineView({
+export const filesTree = defineComponentView({
   id: "file-tree",
   title: "Files",
   icon: "files",
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     resourceKind: workbenchResourceKinds.workspace,
     searchable: true,
     searchPlaceholder: "Search files",
@@ -249,12 +250,12 @@ export const filesTree = defineView({
     },
   },
 });
-export const fileView = defineView({
+export const fileView = defineComponentView({
   id: "file",
   title: "Files",
   icon: "files",
-  body: {
-    kind: "file",
+  presentation: filePresentation,
+  source: {
     resourceKind: workbenchResourceKinds.workspace,
     saveMode: "manual",
     document: workspaceFileDocument,

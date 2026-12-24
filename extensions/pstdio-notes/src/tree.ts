@@ -1,17 +1,12 @@
-import {
-  artifactChanged,
-  defineNavigationTree,
-  defineView,
-  l10n,
-  viewDataEvents,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { artifactChanged, defineNavigationTree, l10n, viewDataEvents, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { notesFileAccess } from "./file-access";
 import { listFolders } from "./folders";
 import { documents } from "./mounts";
 import { moveTreeNote } from "./note-movement";
 import { listNotes, type NotesMount } from "./notes";
 import { noteResource, notesChanged, notesMount, noteTarget } from "./pages";
+import { treePresentation } from "./presentations";
 import { folderActions, newFolderAction, newNamedNoteAction, newNoteAction, renameNoteAction } from "./tree-actions";
 
 const listNoteTree = async (mount: NotesMount) => {
@@ -19,11 +14,11 @@ const listNoteTree = async (mount: NotesMount) => {
   return Promise.all([listNotes(mount, files), listFolders(mount, files)]);
 };
 
-export const notesTree = defineView({
+export const notesTree = defineComponentView({
   id: "note-list",
   title: l10n("views.noteList", "Notes"),
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     refreshEvents: [notesChanged, artifactChanged(documents), viewDataEvents.workspacesChanged],
     onMove: async (ctx, { source, target, position }) => {
       if (!(await notesFileAccess(ctx)).writable) throw new Error("Notes are read-only.");

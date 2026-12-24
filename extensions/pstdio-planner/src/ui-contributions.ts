@@ -3,7 +3,6 @@ import {
   defineReactView,
   defineSettingsPanel,
   defineSettingsSection,
-  defineView,
   defineViewMenu,
   l10n,
   type PageRef,
@@ -12,6 +11,7 @@ import {
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { saveTicketContent } from "./commands/save-ticket-content";
 import { listTicketFilesTree } from "./commands/ticket-files";
 import { listTicketFilesPage } from "./commands/ticket-files-page";
@@ -20,6 +20,7 @@ import { updateTicketProperty } from "./commands/ticket-properties/update";
 import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
 import { plannerTicketsChanged } from "./events";
 import { milestonesChanged } from "./milestones/contracts";
+import { controlsPresentation, filePresentation, treePresentation } from "./presentations";
 import { loadTicketText } from "./text-source";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
@@ -45,12 +46,12 @@ const createMilestonesSettingsView = (baseUrl: string) =>
     capabilities: ["commands.execute", "commands.query"],
   });
 const createTicketFilesView = () =>
-  defineView({
+  defineComponentView({
     id: "ticket-files",
     title: l10n("panels.ticketFiles.title", "Files"),
     icon: "Files",
-    body: {
-      kind: "tree",
+    presentation: treePresentation,
+    source: {
       structure: ticketNavigationStructure,
       body: listTicketFilesTree,
       page: listTicketFilesPage,
@@ -77,13 +78,13 @@ const createTicketFilesView = () =>
 const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
 
 const createPlanningNavigation = (ticketsPage: PageRef) =>
-  defineView({
+  defineComponentView({
     id: "planning-navigation",
     title: projectPlanningTitle,
-    body: {
-      kind: "tree",
+    presentation: treePresentation,
+    source: {
       defaultExpandedSectionIds: ["project-planning"],
-      body: () => [
+      body: (): import("@pstdio/sdk/extensions").TreeViewSection[] => [
         {
           id: "project-planning",
           label: projectPlanningTitle,
@@ -111,12 +112,12 @@ export const createPlannerUi = (baseUrl: string) => {
     entry: packageAsset("./src/views/status-settings-panel.tsx", baseUrl),
     capabilities: ["commands.execute", "editing.session"],
   });
-  const workflowSettings = defineView({
+  const workflowSettings = defineComponentView({
     id: "workflow-settings",
     title: "Workflow & automation",
     icon: "Workflow",
-    body: {
-      kind: "controls",
+    presentation: controlsPresentation,
+    source: {
       query: queryWorkflowSettings,
       onApply: (ctx, input) => saveWorkflowSettings(ctx, input.values),
       refreshEvents: [plannerTicketsChanged],
@@ -131,11 +132,11 @@ export const createPlannerUi = (baseUrl: string) => {
     capabilities: ["commands.execute", "commands.query"],
   });
   const tickets = createTicketsBoard();
-  const editor = defineView({
+  const editor = defineComponentView({
     id: "ticket-editor",
     title: l10n("panels.ticketEditor.title", "Ticket"),
-    body: {
-      kind: "file",
+    presentation: filePresentation,
+    source: {
       load: (ctx, input) => loadTicketText(ctx, { resource: input.renderer.resource }),
       refreshEvents: [plannerTicketsChanged],
       // Code files keep ordinary saves; public Markdown sessions own their own projection.
@@ -143,12 +144,12 @@ export const createPlannerUi = (baseUrl: string) => {
     },
   });
   const files = createTicketFilesView();
-  const properties = defineView({
+  const properties = defineComponentView({
     id: "ticket-properties",
     icon: "sliders-horizontal",
     title: l10n("controls.ticketProperties.title", "Properties"),
-    body: {
-      kind: "controls",
+    presentation: controlsPresentation,
+    source: {
       query: (ctx, input) => queryTicketProperties(ctx, input.renderer.resource),
       onValueChange: (ctx, input) => updateTicketProperty(ctx, input.renderer.resource, input),
       refreshEvents: [plannerTicketsChanged, milestonesChanged],

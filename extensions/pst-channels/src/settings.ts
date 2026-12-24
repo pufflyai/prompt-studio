@@ -4,15 +4,16 @@ import {
   type ControlsQueryResult,
   defineCommand,
   defineSettingsSection,
-  defineView,
   eventRef,
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import french from "../l10n/fr.json" with { type: "json" };
 import { newSlackConnection, onAssignedDevice } from "./connection";
 import { connect, disconnect, stale } from "./connection-edit";
 import { slackTokenVariable } from "./gateway-protocol";
+import { controlsPresentation } from "./presentations";
 import { sourceSettings } from "./settings-actions";
 import { readConnectionStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
@@ -87,12 +88,12 @@ type SettingsResult = ControlsQueryResult & {
   credentialFields?: Record<string, string>;
   actionBindings: Awaited<ReturnType<typeof sourceSettings>>["actionBindings"];
 };
-export const channelSettings = defineView({
+export const channelSettings = defineComponentView({
   id: "settings",
   title: "Slack",
   icon: "Slack",
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents: [channelsChanged, eventRef({ extensionId: "pstdio.agents", id: "changed" })],
     async query(
       ctx,
