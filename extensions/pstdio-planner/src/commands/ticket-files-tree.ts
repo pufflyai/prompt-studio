@@ -22,8 +22,9 @@ import {
   plannerOwnerFor,
   ticketResourceReference,
 } from "../data/ticket-resource-hierarchy";
+import { fileRowActions } from "../row-actions";
 import { isImageAttachment } from "../utils/is-image-attachment";
-import { createTicketFileCommand, fileContextMenuActions } from "./ticket-files";
+import { createTicketFileCommand } from "./ticket-files";
 import { readTicketTreeData } from "./ticket-files-tree-data";
 import { mergeTicketLinkSections, ticketLinkTypeNodes, ticketRelationshipSections } from "./ticket-link-sections";
 import { buildSessionsSection } from "./ticket-sessions-tree";
@@ -123,7 +124,7 @@ export const listTicketFilesTree = async (
       icon: "FileText",
       target: ticketFileTarget(ticketResource, file),
       selected: selectedDocument === file.id,
-      contextMenuActions: fileContextMenuActions({ ticketId, fileId: file.id, fileName: file.name }),
+      ...fileRowActions(ticketId, file.id, file.name),
     })),
     // Image attachments open read-only in the editor's image preview.
     ...(ticket.attachments ?? []).filter(isImageAttachment).map((attachment) => ({

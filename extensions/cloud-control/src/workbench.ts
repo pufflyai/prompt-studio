@@ -11,13 +11,11 @@ import {
 import { catalogView } from "./catalog-view";
 import { psxTitle, psxView, usersTitle, usersView } from "./deployed-directory";
 import { deployedMachinesView, deployedTemplatesView } from "./deployed-workbench";
-import { startInstance, stopInstance } from "./instance-commands";
-import { removeInstance } from "./instance-removal";
 import { instancesFor } from "./instances";
-import { labCommands } from "./lab-commands";
 import { instancesPageRef } from "./lab-navigation";
 import { machinesView, templatesView, workspacesView } from "./native-tables";
 import { changed, deployedInstanceKind, instanceKind } from "./resources";
+import { instanceTabActions } from "./tab-actions";
 
 import { workspaceMonitoringView } from "./workspace-monitoring-view";
 
@@ -29,71 +27,7 @@ const instanceTab = (label: Localizable<string>) =>
       const current = renderer.resource?.id;
       return {
         label,
-        menu: [
-          {
-            id: "instances",
-            label: l10n("cloud-workspaces.pocketcoder-instances", "PocketCoder instances"),
-            rows: instances
-              .filter((instance) => instance.state === "running" || instance.id === current)
-              .sort((a, b) => Number(b.state === "running") - Number(a.state === "running"))
-              .map((instance) => ({
-                id: instance.id,
-                label: instance.state === "running" ? instance.name : `${instance.name} (stopped)`,
-                icon: "server",
-                selected: instance.id === current,
-                action: {
-                  kind: "command" as const,
-                  target: { command: labCommands["lab.select"].ref, params: { instance: instance.id } },
-                },
-              })),
-          },
-          {
-            id: "manage",
-            rows: [
-              {
-                id: "browse",
-                label: l10n("cloud-workspaces.manage-instances", "Manage instances"),
-                icon: "server",
-                action: { kind: "page" as const, page: instancesPageRef },
-              },
-              ...(current
-                ? [
-                    {
-                      id: "start",
-                      label: l10n("cloud-workspaces.start-instance", "Start instance"),
-                      icon: "play",
-                      action: {
-                        kind: "command" as const,
-                        target: { command: startInstance.ref, params: { instanceId: current } },
-                      },
-                    },
-                    {
-                      id: "stop",
-                      label: l10n("cloud-workspaces.stop-instance", "Stop instance"),
-                      icon: "square",
-                      action: {
-                        kind: "command" as const,
-                        target: { command: stopInstance.ref, params: { instanceId: current } },
-                      },
-                    },
-                    ...(instances.find((instance) => instance.id === current)?.state === "stopped"
-                      ? [
-                          {
-                            id: "remove",
-                            label: l10n("cloud-workspaces.remove-instance", "Remove instance"),
-                            icon: "trash-2",
-                            action: {
-                              kind: "command" as const,
-                              target: { command: removeInstance.ref, params: { instanceId: current } },
-                            },
-                          },
-                        ]
-                      : []),
-                  ]
-                : []),
-            ],
-          },
-        ],
+        ...instanceTabActions(instances, current),
       };
     },
   }) satisfies PlacementTabPresentation;

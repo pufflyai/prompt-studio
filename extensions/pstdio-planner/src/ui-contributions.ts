@@ -3,7 +3,6 @@ import {
   defineReactView,
   defineSettingsPanel,
   defineSettingsSection,
-  defineViewMenu,
   l10n,
   type PageRef,
   packageAsset,
@@ -12,6 +11,7 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { createSurface } from "./action-surface";
 import { saveTicketContent } from "./commands/save-ticket-content";
 import { listTicketFilesTree } from "./commands/ticket-files";
 import { listTicketFilesPage } from "./commands/ticket-files-page";
@@ -177,15 +177,7 @@ export const createPlannerUi = (baseUrl: string) => {
     ],
     pages: [ticketsPage, ticketDetailPage, requestsPage],
     placements: [ticketBoardPanel],
-    viewMenus: [
-      defineViewMenu({
-        id: "ticket.properties",
-        owner: editor.ref,
-        view: properties.ref,
-        side: "right",
-        placement: "first",
-      }),
-    ],
+    surface: createSurface(editor.ref, properties.ref),
     navigationTrees: [
       defineNavigationTree({
         id: "planning-navigation",

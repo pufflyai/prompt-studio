@@ -1,4 +1,5 @@
 import { defineExtension, defineKeybinding, packageAsset } from "@pstdio/sdk/extensions";
+import { surface } from "./src/action-surface";
 import {
   checkNoteTitleCommand,
   createNoteCommand,
@@ -18,6 +19,7 @@ import { noteText } from "./src/text-source";
 import { notesTree, notesTreeNavigation } from "./src/tree";
 
 export default defineExtension({
+  surface,
   translations: {
     fr: packageAsset("./l10n/fr.json", import.meta.url),
     es: packageAsset("./l10n/es.json", import.meta.url),

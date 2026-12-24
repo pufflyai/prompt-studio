@@ -1,9 +1,8 @@
-import { defineCommand, l10n } from "@pstdio/sdk/extensions";
+import { defineCommand } from "@pstdio/sdk/extensions";
 import { ticketsCollection } from "../data/collections";
 import { findTicket } from "../data/resolve";
 import { withTicketTagIds } from "../data/ticket-tags";
 import { emitPlannerTicketsChanged } from "../events";
-import { ticketMenuSlots } from "../resource-kinds";
 import { ticketRefFromCommandContext } from "./ticket-command-ref";
 
 // Deleted workspaces are not restored. A restored ticket can start work in a new workspace.
@@ -14,15 +13,6 @@ export const unarchiveTicketCommand = defineCommand({
   cli: {
     examples: ["pst pstdio.planner unarchive-ticket --id PS-1"],
   },
-  menus: [
-    {
-      slot: ticketMenuSlots.headerOverflow,
-      label: l10n("kanbanRenderers.tickets.rowActions.unarchive", "Unarchive"),
-      icon: "archive-restore",
-      placement: "last",
-      when: { metadata: { archived: true } },
-    },
-  ],
   async run(ctx, commandParams) {
     const existing = await findTicket(ctx, ticketRefFromCommandContext(ctx, commandParams));
     if (!existing) return null;

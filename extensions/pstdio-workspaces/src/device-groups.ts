@@ -1,7 +1,7 @@
 import type { AccountDevice, ExtensionWorkspace, KanbanRendererEnumOption } from "@pstdio/sdk/extensions";
 import { l10n } from "@pstdio/sdk/extensions";
 import { groupDevices } from "./model";
-import { workspaceCommands } from "./refs";
+import { deviceGroupActions } from "./row-actions";
 
 export const deviceGroupAttribute = "deviceGroup";
 
@@ -70,15 +70,7 @@ export const workspaceDeviceGroups = (
     groupOptions.set(groupId, {
       ...option,
       note: device.current && sameName.length > 1 ? l10n("device.current", "This device") : undefined,
-      contextMenuActions: device.current
-        ? [
-            {
-              id: "create",
-              label: l10n("action.create", "Create workspace"),
-              action: { kind: "command", target: { command: workspaceCommands.create } },
-            },
-          ]
-        : undefined,
+      ...(device.current ? deviceGroupActions() : {}),
     });
   }
   return { deviceOptions, groupOptions: [...groupOptions.values()], groupIdByDevice };

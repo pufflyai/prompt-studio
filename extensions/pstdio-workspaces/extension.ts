@@ -1,4 +1,5 @@
-import { defineExtension, defineKeybinding, defineViewMenu, packageAsset } from "@pstdio/sdk/extensions";
+import { defineExtension, defineKeybinding, packageAsset } from "@pstdio/sdk/extensions";
+import { createSurface } from "./src/action-surface";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
@@ -47,7 +48,7 @@ export default defineExtension({
     sidebarView,
   ],
   pages: [workspaces, workspace, files, folder, history, overview, relatedResources, action, createPage, devicePage],
-  viewMenus: [defineViewMenu({ id: "file-tree", owner: fileView.ref, view: filesTree.ref, side: "left" })],
+  surface: createSurface(fileView.ref, filesTree.ref),
   navigationTrees: [sidebar, ...workspaceSessionTrees],
   keybindings: [
     defineKeybinding({ id: "go-workspaces", layer: "go", key: "W", sticky: true, action: target }),

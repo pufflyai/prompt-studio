@@ -1,10 +1,5 @@
-import {
-  defineNavigationItem,
-  defineNavigationTree,
-  definePage,
-  defineViewMenu,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineNavigationItem, defineNavigationTree, definePage, workbenchModes } from "@pstdio/sdk/extensions";
+import { createSurface } from "./action-surface";
 import { channelResource, runResource, settingsSection, threadResource } from "./store";
 import { digestView } from "./views/digest";
 import { radarTabTarget, radarTree } from "./views/navigation";
@@ -90,10 +85,7 @@ export const views = [
   radarTree,
 ];
 // Attached menus give the summary and the section list the host's resizable, closable layout.
-export const viewMenus = [
-  defineViewMenu({ id: "thread-summary", owner: threadView.ref, view: threadSummaryView.ref, side: "right" }),
-  defineViewMenu({ id: "settings-sections", owner: settingsView.ref, view: settingsMenu.ref, side: "left" }),
-];
+export const surface = createSurface(threadView.ref, threadSummaryView.ref, settingsView.ref, settingsMenu.ref);
 export const navigationItems = [
   defineNavigationItem({
     id: "radar",

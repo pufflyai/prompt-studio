@@ -9,7 +9,8 @@ import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { refreshEvents } from "./events";
 import { workspaceResource } from "./model";
 import { treePresentation } from "./presentations";
-import { workspaceCommands, workspacePages } from "./refs";
+import { workspacePages } from "./refs";
+import { workspaceRowActions } from "./row-actions";
 
 export const sidebarView = defineComponentView({
   id: "sidebar",
@@ -49,14 +50,7 @@ export const sidebarView = defineComponentView({
               canHide: true,
               canReorder: true,
               target: { kind: "page", page: workspacePages.list },
-              contextMenuActions: [
-                {
-                  id: "create-workspace",
-                  label: l10n("action.create", "Create workspace"),
-                  icon: "plus",
-                  command: workspaceCommands.create,
-                },
-              ],
+              ...workspaceRowActions(),
             },
           ],
         },

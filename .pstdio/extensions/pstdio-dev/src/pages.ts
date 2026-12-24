@@ -3,13 +3,13 @@ import {
   definePage,
   defineStatusBarItem,
   defineView,
-  defineViewMenu,
   l10n,
   packageAsset,
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { createSurface } from "./action-surface";
 import { hasFeatureFlags } from "./feature-flags/definitions";
 import { insightsPage, sessionsTable } from "./insights/view";
 import { treePresentation } from "./presentations";
@@ -259,4 +259,5 @@ export const navigationTrees = [
     resourceScope: "project",
   }),
 ];
-export const viewMenus = [defineViewMenu({ id: "run-options", owner: runs.ref, view: runOptions.ref, side: "right" })];
+export const devSurface = (openInVscode: import("@pstdio/sdk/extensions").CommandRef) =>
+  createSurface(runs.ref, runOptions.ref, openInVscode);

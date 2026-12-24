@@ -14,6 +14,7 @@ import { notesFileAccess } from "./file-access";
 import { documents } from "./mounts";
 import { filePresentation } from "./presentations";
 import { note } from "./resource-kinds";
+import { noteTabActions } from "./tab-actions";
 import { noteText } from "./text-source";
 
 export { notesChanged } from "./events";
@@ -93,19 +94,7 @@ export const notesPage = definePage({
     cardinality: "one",
     tab: {
       query: () => ({
-        menu: [
-          {
-            id: "notes",
-            rows: [
-              {
-                id: "create",
-                label: l10n("commands.create", "New note"),
-                icon: "plus",
-                action: { kind: "command", target: { command: { kind: "command", id: "notes.create" } } },
-              },
-            ],
-          },
-        ],
+        ...noteTabActions(),
       }),
     },
   },

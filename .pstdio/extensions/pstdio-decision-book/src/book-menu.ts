@@ -2,6 +2,7 @@ import type { PlacementTabPresentation } from "@pstdio/sdk/extensions";
 import { decisionKind } from "./decision-list";
 import { readIndex } from "./read-index";
 import { resolveEntry, resourceSpecs } from "./resource-catalog";
+import { decisionTabActions } from "./tab-actions";
 import { resourceTarget } from "./targets";
 
 export const bookMenu: PlacementTabPresentation = {
@@ -25,19 +26,7 @@ export const decisionPanelMenu: PlacementTabPresentation = {
     if (!entry) return { label: renderer.resource?.label ?? "Decision" };
     return {
       label: entry.label,
-      menu: [
-        {
-          id: "decision",
-          rows: [
-            {
-              id: "open-page",
-              label: "Open as page",
-              icon: "arrow-up-right",
-              action: resourceTarget(type, entry.id, entry.label, ctx.projectId),
-            },
-          ],
-        },
-      ],
+      ...decisionTabActions(resourceTarget(type, entry.id, entry.label, ctx.projectId)),
     };
   },
 };

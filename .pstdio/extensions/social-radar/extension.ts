@@ -8,7 +8,7 @@ import {
   sessionEvents,
 } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
-import { navigationItems, navigationTrees, pages, viewMenus, views } from "./src/pages";
+import { navigationItems, navigationTrees, pages, surface, views } from "./src/pages";
 import { sessionEnded } from "./src/run-lifecycle";
 import { settingProperties } from "./src/settings";
 import { channelResource, postMedia, runResource, settingsSection, threadMedia, threadResource } from "./src/store";
@@ -51,7 +51,7 @@ export default defineExtension({
   settings: { properties: settingProperties },
   views,
   pages,
-  viewMenus,
+  surface,
   navigationItems,
   navigationTrees,
   resourceKinds: [threadResource, runResource, settingsSection, channelResource],

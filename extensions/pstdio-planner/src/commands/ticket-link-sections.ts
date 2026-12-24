@@ -13,6 +13,7 @@ import { ticketPageTarget } from "../data/ticket-page-target";
 import { ticketResourceReference } from "../data/ticket-resource-hierarchy";
 import type { TicketSummary } from "../data/ticket-summary";
 import type { Ticket } from "../data/types";
+import { appendTicketActions } from "../row-actions";
 
 export const ticketRelationshipSections = (
   ticket: Ticket,
@@ -124,12 +125,10 @@ export const mergeTicketLinkSections = (
   }
   const ticketNode = groups.get("ticket")?.nodes[0];
   if (ticketNode)
-    ticketNode.contextMenuActions = [
-      ...(ticketNode.contextMenuActions ?? []),
-      ...[...groups.values()]
-        .filter((section) => section.nodes.length === 0)
-        .flatMap((section) => section.actions ?? []),
-    ];
+    appendTicketActions(
+      ticketNode,
+      [...groups.values()].filter((section) => section.nodes.length === 0).flatMap((section) => section.actions ?? []),
+    );
   return [...groups.values()].filter((section) => section.nodes.length > 0 || section.nextCursor);
 };
 

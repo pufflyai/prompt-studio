@@ -8,6 +8,7 @@ import {
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
+import { surface } from "./src/action-surface";
 import { catalogView } from "./src/catalog-view";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
@@ -99,6 +100,7 @@ const workspaceCommands = [
 ];
 
 export default defineExtension({
+  surface,
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   skills: [
     defineSkill({

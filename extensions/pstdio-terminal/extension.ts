@@ -1,8 +1,10 @@
 import { defineExtension, packageAsset } from "@pstdio/sdk/extensions";
+import { surface } from "./src/action-surface";
 import { terminals } from "./src/resources";
 import { openTerminal, openWorkspaceTerminal, terminal, terminalPlacement, terminalResource } from "./src/terminal";
 
 export default defineExtension({
+  surface,
   commandPaletteResources: [terminals],
   resourceKinds: [terminalResource],
   commands: [openTerminal, openWorkspaceTerminal],

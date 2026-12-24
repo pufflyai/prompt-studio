@@ -6,13 +6,13 @@ import {
   definePage,
   defineResourceKind,
   defineView,
-  defineViewMenu,
   l10n,
   packageAsset,
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { createSurface } from "./action-surface";
 import { filePresentation, treePresentation } from "./presentations";
 import { readSkill, selectedSkillFile } from "./skill-content";
 import { skillNavigation } from "./skill-navigation";
@@ -141,7 +141,7 @@ export const browser = {
   commands: Object.values(commands),
   views: [viewer, list, details],
   pages: [skills, detail],
-  viewMenus: [defineViewMenu({ id: "skill-details", owner: viewer.ref, view: details.ref, side: "right" })],
+  surface: createSurface(viewer.ref, details.ref),
   navigationItems: [
     defineNavigationItem({
       id: "skills",

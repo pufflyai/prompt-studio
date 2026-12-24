@@ -8,7 +8,6 @@ import {
   l10n,
   packageAsset,
   params,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { repairRemovedCommand, repairRemovedSchedule } from "./merge-queue-repair";
 import { repairDryRunCommand, repairDryRunSchedule } from "./release-dry-run-repair";
@@ -17,7 +16,7 @@ import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
 import { openInIsolationCommand, stopIsolationCommand } from "./src/isolation-commands";
-import { navigationTrees, pages, statusBarItems, viewMenus, views } from "./src/pages";
+import { devSurface, navigationTrees, pages, statusBarItems, views } from "./src/pages";
 import {
   cleanupDeletedPreview,
   cleanupPreviewRun,
@@ -76,13 +75,6 @@ const openInVscodeCommand = defineCommand({
   id: "workspace.open-in-vscode",
   title: "Open workspace in VS Code",
   cli: true,
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      label: "Open in VS Code",
-      icon: "code",
-    },
-  ],
   params: {
     workspaceId: params.text({ label: "Workspace ID", required: false }),
   },
@@ -151,7 +143,7 @@ export default defineExtension({
   storageIndexes: [analysisIndex],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   navigationTrees,
-  viewMenus,
+  surface: devSurface(openInVscodeCommand.ref),
   keybindings: [
     ...(
       [

@@ -8,7 +8,6 @@ import {
   definePage,
   definePlacement,
   defineStatusBarItem,
-  defineViewMenu,
   l10n,
   packageAsset,
   viewDataEvents,
@@ -19,6 +18,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { sessionBrowser } from "./refs";
+import { createSurface } from "./src/action-surface";
 import { act } from "./src/actions";
 import { askAgent } from "./src/ask-agent";
 import {
@@ -272,7 +272,7 @@ export default defineExtension({
       resourceScope: "project",
     }),
   ],
-  viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
+  surface: createSurface(conversation.ref, links.ref),
   commandPaletteResources: [search],
   resourcePresentations: [
     {

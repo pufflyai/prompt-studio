@@ -5,11 +5,11 @@ import {
   definePage,
   defineSkill,
   defineView,
-  defineViewMenu,
   l10n,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { createSurface } from "./src/action-surface";
 import { commands } from "./src/commands";
 import { settingsView } from "./src/settings-view";
 import { studioCommands } from "./src/studio-commands";
@@ -66,7 +66,7 @@ export default defineExtension({
     ),
   ],
   views: [studio, settingsView],
-  viewMenus: [defineViewMenu({ id: "settings", owner: studio.ref, view: settingsView.ref, side: "right" })],
+  surface: createSurface(studio.ref, settingsView.ref),
   pages: [page],
   navigationItems: [
     defineNavigationItem({

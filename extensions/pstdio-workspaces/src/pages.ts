@@ -1,7 +1,8 @@
 import { definePage, l10n, type PageSlot, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
 import { fileView } from "./files";
-import { workspaceCommands, workspaceFileDocument } from "./refs";
+import { workspaceFileDocument } from "./refs";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
+import { workspaceTabActions } from "./tab-actions";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./views";
 
 const mode = workbenchModes.project;
@@ -37,19 +38,7 @@ export const workspaces = definePage({
     tab: {
       query: () => ({
         label: workspaceListTitle,
-        menu: [
-          {
-            id: "workspaces",
-            rows: [
-              {
-                id: "create-workspace",
-                label: l10n("action.create", "Create workspace"),
-                icon: "plus",
-                action: { kind: "command", target: { command: workspaceCommands.create } },
-              },
-            ],
-          },
-        ],
+        ...workspaceTabActions(),
       }),
     },
   },
