@@ -31,7 +31,11 @@ test("all selected options must be present in one current posting generation", a
     expect(page.after).toBeDefined();
     const next = await f.engine.project({ selection: first.selection, limit: 1, after: page.after });
     expect(next.rows.map((r) => r.id)).toEqual(["planner:c"]);
+    const profiles = () => f.store.idx.db.query("SELECT model FROM rm_profile_models ORDER BY model").all();
+    const beforeCount = profiles();
+    expect(beforeCount.length).toBeGreaterThan(0);
     expect((await f.engine.summarize({ selection: first.selection, summary: "count" })).count).toBe(2);
+    expect(profiles()).toEqual(beforeCount);
     await first.close();
     const three = await f.select(["other", "api", "urgent"]);
     expect((await f.engine.project({ selection: three.selection })).rows.map((r) => r.id)).toEqual(["planner:c"]);
