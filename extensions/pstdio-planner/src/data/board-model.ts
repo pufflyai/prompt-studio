@@ -131,19 +131,15 @@ const computed = {
   basicFilter: flag(matchesGroups("rules", true)),
   basicSearch: flag(matchesGroups("search", true)),
 } as const satisfies Record<string, RecordModelField>;
-const groupFields = {
-  status: "statusId",
-  archived: "archiveState",
-  milestone: "milestone",
-  milestoneState: "milestoneState",
-  needsAttention: "needsAttention",
-  reviewRequests: "reviewRequests",
-};
 const summaries = {
   count: {},
   primary: { groupBy: ["primaryGroup"] },
   nested: { groupBy: ["primaryGroup", "secondaryGroup"] },
-  ...Object.fromEntries(Object.entries(groupFields).map(([name, value]) => [name, { groupBy: [value] }])),
+  status: { groupBy: ["statusId"] },
+  archived: { groupBy: ["archiveState"] },
+  // One state per milestone. Attention and review state have at most six combinations.
+  milestones: { groupBy: ["milestone", "milestoneState"] },
+  attentionAndReviews: { groupBy: ["needsAttention", "reviewRequests"] },
 };
 export const planningFields = ["milestone", "milestoneDate", "milestoneState", "needsAttention", "reviewRequests"];
 const fields = [...commandFields, ...planningFields, ...reviewLinkProjectionFields];
@@ -201,7 +197,7 @@ for (const prefix of [
 }
 export const boardModel = {
   id: "ticket-board",
-  version: 6,
+  version: 7,
   inputs: {
     ...Object.fromEntries(
       ["viewer", "dates", "states", "done", "blocked", "due", "primary", "secondary", "visibility"].map((key) => [
