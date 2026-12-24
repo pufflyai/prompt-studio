@@ -162,6 +162,7 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
     ? createWebviewBuildManager({
         extensionApiMode,
         listInstalledSources: listExistingInstalledSources,
+        whenQuiet: input.whenQuiet,
         inspectSource: webviewSourceInspection.inspect,
         getInstalledSource: async (installedExtensionId) => {
           const row = await input.installedExtensionSourcesService.get(installedExtensionId);
