@@ -11,13 +11,10 @@ const request = (sessionId: string, invocationToken?: string) => ({
   events: recordingSink().sink,
 });
 
-test("OpenCode Supervisor shells can post Activity and Slack only with their current request", async () => {
+test("concurrent shells receive only their own credential and resumes rotate or remove it", async () => {
   const environments = new Map<string, string>();
-  const posts: string[] = [];
-  const grants = new Map([
-    ["first", "native-1"],
-    ["next", "native-1"],
-  ]);
+  const observed: string[] = [];
+  const idle = Promise.withResolvers<void>();
   let created = 0;
   const harness = createOpencodeHarness(harnessDefaults(), {
     ...serviceOverrides(),
@@ -31,32 +28,29 @@ test("OpenCode Supervisor shells can post Activity and Slack only with their cur
         return new Response(null, { status: 204 });
       }
       if (path.endsWith("/prompt")) {
-        // Simulate pst forwarding the shell credential to the two protected commands.
-        const token = environments.get(id) ?? "";
-        for (const command of ["activity", "slack"])
-          posts.push(grants.get(token) === id ? `${command}-${token}` : "access_denied");
+        observed.push(environments.get(id) ?? "");
         return acceptedPrompt();
       }
+      if (path.endsWith("/wait")) await idle.promise;
       if (path.endsWith("/message")) return emptyMessages();
       return new Response(null, { status: 204 });
     },
   });
   const first = await harness.start(ctx, request("host", "first"));
-  await first.done;
+  const second = await harness.start(ctx, request("other", "second"));
+  expect(environments.get(first.agentSessionId!)).toBe("first");
+  expect(environments.get(second.agentSessionId!)).toBe("second");
+  await second.stop();
+  expect(environments.get(second.agentSessionId!)).toBe("");
+  expect(environments.get(first.agentSessionId!)).toBe("first");
+  idle.resolve();
+  await Promise.all([first.done, second.done]);
   expect(environments.get(first.agentSessionId!)).toBe("");
-  grants.delete("first");
-  for (const token of ["next", undefined, "first"]) {
+  for (const token of ["next", undefined]) {
     const resumed = await harness.resume(ctx, { ...request("host", token), agentSessionId: first.agentSessionId! });
     await resumed.done;
   }
-  await (await harness.start(ctx, request("other", "next"))).done;
-  expect(posts).toEqual([
-    "activity-first",
-    "slack-first",
-    "activity-next",
-    "slack-next",
-    ...Array(6).fill("access_denied"),
-  ]);
+  expect(observed).toEqual(["first", "second", "next", ""]);
   await harness.dispose!(ctx);
 });
 
@@ -116,4 +110,46 @@ test("steering refusal preserves the original authority, uncertainty clears it b
     await session.done;
     await harness.dispose!(ctx);
   }
+});
+
+test("a replacement server cannot admit a resume prepared on the old connection", async () => {
+  let generation = 0;
+  let alive = true;
+  const prompts: string[] = [];
+  const harness = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    isPortOpen: async () => false,
+    startServer: async () => {
+      const current = ++generation;
+      return {
+        url: `http://localhost:${4095 + current}`,
+        get running() {
+          return current > 1 || alive;
+        },
+        dispose: async () => {},
+      };
+    },
+    fetcher: async (url) => {
+      const endpoint = new URL(String(url));
+      if (endpoint.pathname.endsWith("/message")) {
+        if (generation === 1) {
+          alive = false;
+          throw new Error("fetch failed");
+        }
+        return emptyMessages();
+      }
+      if (endpoint.pathname.endsWith("/prompt")) {
+        prompts.push(endpoint.port);
+        return acceptedPrompt();
+      }
+      return new Response(null, { status: 204 });
+    },
+  });
+  const resume = async (token: string) =>
+    (await harness.resume(ctx, { ...request("host", token), agentSessionId: "native" })).done;
+  expect((await resume("first")).status).toBe("failed");
+  expect(prompts).toEqual([]);
+  await resume("next");
+  expect(prompts).toEqual(["4097"]);
+  await harness.dispose!(ctx);
 });

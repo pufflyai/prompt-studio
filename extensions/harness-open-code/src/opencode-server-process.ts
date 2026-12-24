@@ -52,6 +52,10 @@ export const startOpencodeServer = async (options: OpencodeServerOptions, comman
         if (line.trim().startsWith(prefix)) address = line.trim().slice(prefix.length).trim();
         if (address && password) {
           const endpoint = new URL(address);
+          if (endpoint.origin !== `http://${host}:${port}`) {
+            reject(new Error("OpenCode reported an unexpected server address."));
+            return;
+          }
           endpoint.username = "opencode";
           endpoint.password = password;
           resolve(endpoint.href.replace(/\/$/, ""));

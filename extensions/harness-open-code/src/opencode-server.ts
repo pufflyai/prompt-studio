@@ -20,7 +20,10 @@ export type OpencodeServerDeps = {
   isPortOpen: (options: { host: string; port: number }) => Promise<boolean>;
 };
 
-export type WithServerUrl = <T>(action: (url: string) => Promise<T>, options?: { retry?: boolean }) => Promise<T>;
+export type WithServerUrl = <T>(
+  action: (url: string, owned?: OpencodeServer | null) => Promise<T>,
+  options?: { retry?: boolean },
+) => Promise<T>;
 
 const defaultServerHost = "127.0.0.1";
 const defaultServerPort = 4096;
@@ -164,14 +167,14 @@ export const createServerConnection = (deps: OpencodeServerDeps) => {
     const current = await pending;
     lifetime.signal.throwIfAborted();
     try {
-      return await action(current.url);
+      return await action(current.url, current.owned);
     } catch (error) {
       lifetime.signal.throwIfAborted();
       if (!isConnectionError(error)) throw error;
       // A dropped request socket does not mean the process executing native work has exited.
       if (current.owned?.running) {
         if (!options?.retry) throw error;
-        return action(current.url);
+        return action(current.url, current.owned);
       }
       current.replacement ??= track(
         connect(async () => {
@@ -183,7 +186,7 @@ export const createServerConnection = (deps: OpencodeServerDeps) => {
       lifetime.signal.throwIfAborted();
       // Only callers that explicitly permit replay may repeat an ambiguous request.
       if (!options?.retry) throw error;
-      return action(replacement.url);
+      return action(replacement.url, replacement.owned);
     }
   };
 
