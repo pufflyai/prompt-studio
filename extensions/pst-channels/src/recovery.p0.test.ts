@@ -941,13 +941,26 @@ test.each([
   jest.useFakeTimers();
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (phase === "slow" ? 100 : 26); i++) {
       await new Promise<void>((resolve) => setImmediate(resolve));
       jest.advanceTimersByTime(15_000);
     }
     expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
     if (phase === "paged") expect(checks).toBeGreaterThanOrEqual(25);
     if (["claim", "restore", "offline-error", "refused", "cleanup"].includes(phase)) expect(interrupted).toBe(true);
+    if (["deferred", "paged", "mixed", "slow"].includes(phase)) {
+      expect(stops).toBe(0);
+      expect(posts).toBe(0);
+      expect((await readConnection(storage)).value?.health).toBe("verified");
+      expect(await deliveryJournal(storage).read(id)).toMatchObject({
+        status: "failed",
+        error: "authorization_pending",
+        retryAt: expect.any(Number),
+        attempts: 0,
+        receipt: null,
+      });
+      return;
+    }
     expect(stops).toBe(1);
     expect((await readConnection(storage)).value?.health).toBe("offline");
     await worker;
@@ -1256,6 +1269,9 @@ test("a deferred delivery absent from a complete scan no longer stalls the gatew
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
     expect(monitor.signal.aborted).toBe(false);
+    await stageDelivery(ctx.storage, alert, "reappeared");
+    await monitor.dispatched(alert.id, "queued", alert);
+    expect(await monitor.journal.read(alert.id)).toMatchObject({ status: "queued", error: null });
   } finally {
     monitor.close();
     jest.useRealTimers();

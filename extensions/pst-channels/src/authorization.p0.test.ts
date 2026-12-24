@@ -3,6 +3,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
 import { channelCommands } from "./commands";
 import { dispatchDelivery } from "./delivery";
+import { monitorGateway } from "./gateway-monitor";
 import {
   acceptInbound,
   inboundId,
@@ -1190,6 +1191,101 @@ test("more than one batch of deferred routine updates cannot starve a later elig
       await worker;
     }
   } finally {
+    jest.useRealTimers();
+  }
+});
+
+test.each([
+  false,
+  true,
+])("a persistent routine lookup failure isolates only its delivery (rate limited %s)", async (limited) => {
+  const { storage, ctx, commands, automated, input } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const running = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, running);
+  await writeBinding(storage, source);
+  const { id } = await commands.enqueuePost(automated, input);
+  const journal = deliveryJournal(storage);
+  const original = (await journal.read(id))!;
+  if (limited)
+    await journal.save(original, {
+      ...original,
+      revision: original.revision + 1,
+      status: "failed",
+      error: "rate_limited",
+      retryAt: Date.now(),
+      attempts: 1,
+    });
+  const execute = ctx.commands.execute;
+  let unavailable = true;
+  let checks = 0;
+  ctx.commands.execute = (async (ref, params) => {
+    if (ref.extensionId === "pstdio.channel-slack")
+      return {
+        ok: true,
+        status: "success",
+        value: { account: "T123", appId: "A123", workerId: "gateway", features: [], health: "verified" },
+      };
+    if (ref.id === "routines.show" && unavailable) {
+      checks++;
+      return { ok: false, status: "rejected", code: "extension_overloaded", reason: "busy" };
+    }
+    if (ref.id === "posting-run")
+      return { ok: true, status: "success", value: { agentId: "project-agent", runId: "manual" } };
+    return execute(ref, params);
+  }) as typeof ctx.commands.execute;
+  jest.useFakeTimers();
+  const monitor = monitorGateway(ctx, running, "gateway", JSON.stringify([null, "now"]));
+  const posts: string[] = [];
+  const worker = monitor.supervise(
+    outboundWorker(
+      ctx,
+      running,
+      {
+        post: async ({ text }) => {
+          posts.push(text);
+          return { kind: "delivered", messageId: "1710000000.000002" };
+        },
+      },
+      monitor.signal,
+      monitor.active,
+      monitor,
+    ),
+  );
+  const tick = async (count: number) => {
+    for (let i = 0; i < count; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      jest.advanceTimersByTime(15_000);
+    }
+  };
+  try {
+    await tick(68);
+    expect(monitor.signal.aborted).toBe(false);
+    const paused = await channelCommands.showDelivery.run(ctx, { id });
+    expect(paused).toMatchObject({
+      error: "authorization_pending",
+      attempts: limited ? 1 : 0,
+      receipt: null,
+      retryAt: expect.any(Number),
+    });
+    const before = checks;
+    await commands.enqueuePost(automated, { message: "independent" });
+    await tick(4);
+    expect(checks - before).toBeLessThanOrEqual(1);
+    expect(posts).toEqual(["independent"]);
+    unavailable = false;
+    await tick(8);
+    expect(posts).toEqual(["independent", input.message]);
+    expect(await journal.read(id)).toMatchObject({
+      status: "delivered",
+      attempts: limited ? 2 : 1,
+      receipt: "1710000000.000002",
+      error: null,
+    });
+  } finally {
+    monitor.close();
+    await worker;
     jest.useRealTimers();
   }
 });

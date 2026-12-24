@@ -1,5 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import type { Delivery, DeliveryJournal } from "./delivery";
+import { canDispatch, type Delivery, type DeliveryJournal, deferAuthorization } from "./delivery";
 import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
 import { ownsGateway } from "./outbound";
 import { describeConnection, installed, providerOf } from "./providers";
@@ -8,6 +8,12 @@ import { rememberUnsent, restoreClaim } from "./unsent-claim";
 
 const heartbeatMs = 15_000;
 const stallMs = 5 * 60_000;
+
+async function settledOrScheduled(journal: DeliveryJournal, result: Delivery, prolonged: boolean) {
+  if (!canDispatch(result, Date.now())) return true;
+  if (!prolonged && result.error !== "authorization_pending") return false;
+  return !!(await deferAuthorization(journal, result).catch(() => undefined));
+}
 
 export const monitorGateway = (ctx: CommandContext, running: Connection, workerId: string, revision: string) => {
   const controller = new AbortController();
@@ -71,7 +77,7 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
 
   // Renew the lease during slow downloads. A successful heartbeat says nothing about queue progress.
   const heartbeat = setInterval(() => {
-    for (const { since } of deferred.values()) if (Date.now() - since >= stallMs) return stop("dispatch_stalled");
+    // A completed lookup with no decision is progress. Only a stuck worker needs replacing.
     if (Date.now() - lastProgress >= stallMs) return stop("stalled");
     void active("heartbeat").catch(() => stop("heartbeat_failed"));
   }, heartbeatMs);
@@ -103,22 +109,19 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
       if (signal.aborted) return;
       if (!result) await this.restoreUnsent();
       unsent = undefined;
-      if (
-        result &&
-        result.status !== "queued" &&
-        !(result.status === "failed" && result.retryAt !== null && result.retryAt <= Date.now())
-      ) {
+      const entry = deferred.get(id);
+      const prolonged = entry && Date.now() - entry.since >= stallMs;
+      if (result && (await settledOrScheduled(journal, result, !!prolonged))) {
         deferred.delete(id);
         return;
       }
-      const entry = deferred.get(id);
       if (entry) {
         entry.lane = lane;
         entry.seen = true;
       } else {
         deferred.set(id, { since: Date.now(), lane, seen: true });
         const reason = result ? "authorization_pending" : "dispatch_failed";
-        ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, reason });
+        ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, deliveryId: id, reason });
       }
     },
     progress(step: string) {

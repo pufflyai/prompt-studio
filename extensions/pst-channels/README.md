@@ -10,7 +10,11 @@ Install Channels and [Slack for Channels](../channel-slack/README.md) on the ass
 
 If the saved tokens are unavailable, unlock the device credential store. Channels checks for the same workspace and, for inbound connections, the same app before restarting. Check that the bot has `users:read` and reinstall the Slack app after changing permissions. If access is still missing, open **Settings → Channels → Slack**, choose **Edit connection**, and save the bot and app tokens again.
 
+**Waiting for authorization** — A routine lookup or permission check can be temporarily unavailable. After five minutes, Channels backs off that delivery and checks again once a minute while the gateway continues serving other conversations. In `pst pstdio.channels deliveries list`, `authorization_pending` with a `retryAt` time means the delivery is still scheduled. Check that Supervisor and the routine are available on the assigned device. Leave the original request in place to avoid duplicate work.
+
 **Before rolling back Channels** — Pause routines and ask senders to hold new requests. Leave the current worker connected. Check every page of `pst pstdio.channels conversations list` and `pst pstdio.channels deliveries list`. Wait for active conversations, queued sends, sends in progress and scheduled retries to finish. Check uncertain receipts against Slack. If work cannot drain, postpone the rollback and restore access on the current version first.
+
+The lists only cover work Channels has accepted. If admission returns `retry` (for example, when the inbox is full), Channels leaves the event unacknowledged so Slack can retry it. Compare recent mentions and thread replies in Slack with the conversation records. Wait for redelivery and check the lists again. Postpone rollback while any request is unaccounted for. If retries stop, verify whether the request ran before asking the sender to repeat it.
 
 An older worker can mark unsent or rate-limited posts older than 15 minutes as `retry_window_expired`. Upgrading again cannot restore the lost retry information. If this happened, inspect each affected delivery with `pst pstdio.channels deliveries show --id <id>`. Check the original thread and the completed agent work before manually posting a missing answer. Avoid rerunning the agent or resending anything you cannot verify.
 

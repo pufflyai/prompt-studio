@@ -4,6 +4,7 @@ import {
   type DeliveryAuthorization,
   type DeliveryJournal,
   type DeliveryTransport,
+  deferAuthorization,
   dispatchDelivery,
   recoverDelivery,
   resolveDelivery,
@@ -241,4 +242,18 @@ test.each([
   expect(await attempt()).toMatchObject({ status: "delivered" });
   await attempt();
   expect(posts).toBe(2);
+});
+
+test("authorization backoff cannot reopen a settled delivery or extend a manual retry", async () => {
+  const { journal } = fixture();
+  const original = (await journal.read("delivery-1"))!;
+  const alert = { ...original, id: "alert-test" };
+  await journal.save(original, alert);
+  const manual = { ...alert, revision: 2, attempts: 1 };
+  await journal.save(alert, manual);
+  expect(await deferAuthorization(journal, manual)).toBeUndefined();
+  const delivered = { ...manual, revision: 3, status: "delivered" as const, receipt: "1710000000.000002" };
+  await journal.save(manual, delivered);
+  expect(await deferAuthorization(journal, alert)).toBeUndefined();
+  expect(await journal.read(alert.id)).toEqual(delivered);
 });
