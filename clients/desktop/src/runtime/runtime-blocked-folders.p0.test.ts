@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RuntimeDescriptor, RuntimeShutdownResult } from "pstdio/runtime";
 import { DesktopRuntimeManager } from "./runtime-manager";
+import type { RuntimeManagerDeps } from "./runtime-manager-deps";
 
 const blockedRuntime: RuntimeDescriptor = {
   schemaVersion: 1,
@@ -33,8 +34,9 @@ class RuntimeChild extends EventEmitter {
 const createDesktop = (input: {
   running: RuntimeDescriptor | null;
   appCanRead?: boolean;
+  overrides?: Partial<RuntimeManagerDeps>;
   active?: boolean;
-  confirm?: boolean;
+  confirm?: boolean | (() => Promise<boolean>);
   /** How another program's runtime wins the first start: it holds the lock, or it is ready first. */
   loseRace?: "locked" | "ready";
   /** The runtime stops, but its reply never arrives. */
@@ -59,7 +61,7 @@ const createDesktop = (input: {
       onPhase: () => {},
       confirmBlockedRestart: async ({ folders }) => {
         calls.push(`confirm ${folders.join()}`);
-        return input.confirm ?? false;
+        return typeof input.confirm === "function" ? input.confirm() : (input.confirm ?? false);
       },
     },
     {
@@ -100,10 +102,12 @@ const createDesktop = (input: {
         } else running = ownRuntime;
         return child;
       },
+      ...input.overrides,
     },
   );
   return {
     calls,
+    cancelStart: () => manager.cancelStart(),
     intentionalShutdowns: () => intentionalShutdowns,
     start: async () => {
       try {
@@ -159,4 +163,49 @@ test("asks again about work that started while the question was open", async () 
   await desktop.start();
   const ask = "confirm /Users/me/Documents/app";
   expect(desktop.calls).toEqual(["stop", ask, "stop", ask, "stop", "force stop", "spawn"]);
+});
+
+test.each([
+  "readBlockedFolders",
+  "canReadFolder",
+  "requestRuntimeShutdown",
+  "waitForRuntimeExit",
+] as const)("Quit cancels startup while %s is pending", async (step) => {
+  const entered = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<never>();
+  const desktop = createDesktop({
+    running: blockedRuntime,
+    overrides: {
+      [step]: () => {
+        entered.resolve();
+        return pending.promise;
+      },
+    },
+  });
+  const result = desktop.start().catch((error: unknown) => error);
+  await entered.promise;
+  await desktop.cancelStart();
+  expect(await result).toMatchObject({ name: "AbortError" });
+  pending.reject(new Error("late failure"));
+  expect(desktop.calls).toEqual(step === "waitForRuntimeExit" ? ["stop"] : []);
+});
+
+test("a late restart confirmation cannot stop work after Quit", async () => {
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<boolean>();
+  const desktop = createDesktop({
+    running: blockedRuntime,
+    active: true,
+    confirm: () => {
+      asked.resolve();
+      return answer.promise;
+    },
+  });
+  const result = desktop.start().catch((error: unknown) => error);
+  await asked.promise;
+  await desktop.cancelStart();
+  expect(await result).toMatchObject({ name: "AbortError" });
+  answer.resolve(true);
+  await Bun.sleep(0);
+  expect(desktop.calls).toEqual(["stop", "confirm /Users/me/Documents/app"]);
 });
