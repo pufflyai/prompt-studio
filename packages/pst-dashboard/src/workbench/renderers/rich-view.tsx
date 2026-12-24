@@ -36,7 +36,17 @@ const useNarrowContent = () => {
 };
 
 const Strip = ({ children }: { children: ReactNode }) => (
-  <Flex css={{ "&:empty": { display: "none" } }} gap="1" px="2" py="1" shrink="0" overflowX="auto" align="center">
+  <Flex
+    css={{ "&:empty": { display: "none" } }}
+    gap="1"
+    px="2"
+    py="1"
+    shrink="0"
+    wrap="wrap"
+    maxH="30%"
+    overflow="auto"
+    align="center"
+  >
     {children}
   </Flex>
 );
