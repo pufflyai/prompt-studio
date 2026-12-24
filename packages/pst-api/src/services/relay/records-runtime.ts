@@ -3,6 +3,7 @@ import { AccountRequestError } from "../account/native-account";
 import type { ContinueProjectSync } from "../account/native-account-commands";
 import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
+import { documentProgress } from "./document-progress";
 import { projectSyncStatus } from "./project-status";
 import { createProjectSyncRetry, type ProjectSyncRetry } from "./project-sync-retry";
 import { startRecordsProjectSync } from "./records-project-sync";
@@ -93,7 +94,7 @@ export const startRecordsRelayRuntime = async (input: RelayRuntimeInput) => {
           "The relay's rate limits prevent Cloud subscriptions. Ask its operator to enable live requests, then reconnect Cloud.",
         );
       const owner = owners.get(projectId);
-      const statuses = owner?.spaceStatuses() ?? [
+      const statuses = owner?.spaceStatuses().map((space) => ({ ...space, ...documentProgress([space], true) })) ?? [
         {
           firstDownloaded: false,
           downloaded: false,

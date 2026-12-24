@@ -1,16 +1,23 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createSyncSpace } from "pst-sync/encryption";
-import type { StorageRecord } from "pst-sync-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { createPackagedSyncPeer, packagedProjectKey } from "./packaged-sync-relay.fixture";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
+// Highly repetitive strings compress to a tiny inline update. Exercise an actual overflow blob.
+const secret = (length: number) =>
+  "packaged-secret" +
+  randomBytes(Math.ceil(length * 0.75))
+    .toString("base64")
+    .slice(0, length);
 const waitFor = async (condition: () => Promise<boolean> | boolean) => {
   while (!(await condition())) await Bun.sleep(25);
 };
@@ -56,13 +63,14 @@ test(
         version: "1.0.0",
         type: "module",
         main: "extension.js",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
-    const host = await startPackagedServe(root, {
+    const env = {
       PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source, installName: "shared-notes" }]),
       NODE_EXTRA_CA_CERTS: cert,
-    });
+    };
+    let host = await startPackagedServe(root, env);
     try {
       const client = createClient({ baseUrl: host.baseUrl, token: host.descriptor.token });
       const project = await client.projects.create(folderProjectInput({ name: "Encrypted notes" }, root));
@@ -86,17 +94,17 @@ test(
       callback.searchParams.set("state", url.searchParams.get("state")!);
       callback.searchParams.set("code", "one-use");
       expect((await fetch(callback)).status).toBe(200);
-      const { note } = await command<{ note: StorageRecord }>("read");
       const asset = await command("stage", { operationId: "offline-image", content: "packaged-secret image" });
       await command("commit", {
         group: {
           operationId: "offline-note",
           // Records stay under the 256 KiB record limit; together they are over 1 MB.
           edits: [
-            { recordId: note.recordId, replace: `packaged-secret${"x".repeat(250_000)}`, asset },
+            { id: "note", kind: "value", replace: { content: secret(250_000), image: { $asset: asset } } },
             ...[1, 2, 3, 4].map((page) => ({
-              recordId: `page-${page}`,
-              replace: `packaged-secret${"x".repeat(250_000)}`,
+              kind: "value",
+              id: `page-${page}`,
+              replace: { content: secret(250_000) },
             })),
           ],
         },
@@ -108,11 +116,11 @@ test(
       await waitFor(async () => (await syncState()) === "synced");
       const status = await client.account.projectSyncStatus(project.id);
       expect(status).toMatchObject({ state: "synced", offlineReady: true, pendingItems: 0 });
-      expect(status.download!.total).toBeGreaterThan(0);
-      expect(status.download!.completed).toBe(status.download!.total!);
+      expect(status.download).toEqual({ completed: 2, total: 2 });
       const space = await createSyncSpace({ projectId: project.id, spaceOwner: null, keys: [packagedProjectKey] });
-      const streamId = await space.documentId(JSON.stringify(["example.shared-notes", "record-stream-v2"]));
+      const streamId = await space.documentId("records-v2");
       const stream = peer.document(streamId)!;
+      expect(stream.state).toBeDefined();
       const previousState = stream.state!.stateId;
       const previousUpdates = stream.updates.length;
       // The grouped save exceeds both the inline frame limit and the founding state's size.
@@ -121,33 +129,42 @@ test(
         group: {
           operationId: "online-large-save",
           edits: Array.from({ length: 8 }, (_, index) => ({
-            recordId: `online-large-${index}`,
-            replace: `packaged-secret${"y".repeat(200_000)}`,
+            kind: "value",
+            id: `online-large-${index}`,
+            replace: { content: secret(200_000) },
           })),
         },
       });
       await waitFor(() => stream.updates.length > previousUpdates);
       await waitFor(() => Number(stream.state?.through) === stream.updates.length);
       expect(stream.state!.stateId).not.toBe(previousState);
+      const corruptSequence = stream.updates.length + 1;
       peer.corrupt();
-      const quarantine = join(root, "state", "sync-quarantine");
-      await waitFor(async () => (await readdir(quarantine).catch(() => [])).some((file) => file.endsWith(".json")));
       await waitFor(async () => (await syncState()) === "needs-attention");
       // Healthy record uploads continue after an unreadable update.
-      const before = new Map([...peer.documents].map(([id, document]) => [id, document.updates.length]));
+      const before = stream.updates.length;
       await command("commit", {
         group: {
           operationId: "healthy-after-corrupt",
-          edits: [{ recordId: note.recordId, replace: "healthy after corrupt update" }],
+          edits: [{ id: "note", kind: "value", replace: { content: "healthy after corrupt update" } }],
         },
       });
-      await waitFor(() =>
-        [...peer.documents].some(([id, document]) => document.updates.length > (before.get(id) ?? 0)),
-      );
-      const files = await readdir(quarantine);
-      const saved = await Bun.file(join(quarantine, files[0]!)).text();
-      expect(saved).toContain("invalidciphertext000000");
-      expect(saved).not.toContain("packaged-secret");
+      await waitFor(() => stream.updates.length > before);
+      // Records persists only bad sequence numbers. No plaintext or ciphertext is copied to a side file.
+      await stopProcess(host.child);
+      const db = new Database(join(root, "sqlite-home", "records", project.id, "project.db"), { readonly: true });
+      try {
+        const row = db.query("SELECT v FROM meta WHERE k = 'meta'").get() as { v: string };
+        expect(JSON.parse(row.v).quarantined).toEqual([corruptSequence]);
+        expect(row.v).not.toContain("packaged-secret");
+      } finally {
+        db.close();
+      }
+      host = await startPackagedServe(root, env);
+      const restarted = createClient({ baseUrl: host.baseUrl, token: host.descriptor.token });
+      await waitFor(async () => (await restarted.account.projectSyncStatus(project.id)).state === "needs-attention");
+      const { note } = await command<{ note: { value: { content: string } } }>("read");
+      expect(note.value.content).toBe("healthy after corrupt update");
       // Record text, including the 1 MB save, never reaches the relay readable: not in updates,
       // latest states or the blobs that hold latest-state chunks and files.
       const payloads = [...peer.documents.values()].flatMap((document) => [
