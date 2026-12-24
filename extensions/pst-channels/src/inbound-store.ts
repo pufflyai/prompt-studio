@@ -127,13 +127,20 @@ export function pendingInbound(
 
 // An uncertain request only occupies a slot while its original binding is active.
 async function atCapacity(storage: ExtensionStorageApi, teamId: string) {
+  const bindings = new Map<string, Binding | undefined>();
+  const bindingFor = async (channel: string) => {
+    if (!bindings.has(channel)) bindings.set(channel, (await readBinding(storage, channel)).value);
+    return bindings.get(channel);
+  };
   let count = 0;
   let cursor: string | undefined;
   do {
     const page = await channelPage(storage, "capacity", { teamId }, maxPending, cursor);
+    // Below the limit, even counting every uncertain delivery leaves room.
+    if (!page.after && count + page.rows.length < maxPending) return false;
     for (const { fields } of page.rows) {
       if (fields.status === "uncertain") {
-        const { value } = await readBinding(storage, String(fields.channelId));
+        const value = await bindingFor(String(fields.channelId));
         if (!value?.enabled || value.generation !== fields.generation) continue;
       }
       if (++count >= maxPending) return true;
