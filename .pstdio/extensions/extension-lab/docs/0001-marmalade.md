@@ -6,7 +6,7 @@ Marmalade is a small layered editor that uses a native action bar beside isolate
 
 Open **Examples → Marmalade**. The Great Wave document opens with canvas, properties and layers, navigation, and status webviews. The host renders the tool rail, so labels and menus remain visible beside its narrow edge.
 
-Use **Document actions** at the end of the tool rail for Undo, Redo, Duplicate selection, New document, Restore sample, and Export SVG. Unavailable actions stay disabled. Arrow keys, Home, and End move through the rail. Escape or clicking the trigger again closes its menu. Tooltips and menu rows use shared shortcut hints.
+Use **Document actions** at the end of the tool rail for Undo, Redo, Duplicate selection, New document and Restore sample. Unavailable actions stay disabled. Arrow keys, Home, and End move through the rail. Escape or clicking the trigger again closes its menu. Tooltips and menu rows use shared shortcut hints.
 
 - Select a layer on the canvas or in Layers. Use Ctrl/Cmd-click to toggle several rows, or Shift-click and Shift+Up/Down to select a range of visible enabled rows.
 - Use Move to drag selected layers. Arrow keys move focused layers by one document pixel; Shift moves ten. Edit name, X/Y, dimensions, rotation, and opacity in Properties.
@@ -31,7 +31,7 @@ Numeric properties preview immediately in all views. Enter or leaving the input 
 
 ## Export SVG
 
-Choose **Document actions → Export SVG**. The Great Wave sample exports as
+Choose **Export SVG** beside Undo and Redo above the canvas. The Great Wave sample exports as
 `great-wave.svg` with media type `image/svg+xml`. The file embeds its original
 image and preserves visible layers, text, shapes, strokes, transforms, opacity,
 blend modes, and image adjustments. Hidden or unavailable layers, selection
@@ -46,7 +46,7 @@ and UTF-8 SVG content; a server path is never treated as a delivered file:
 pst pstdio.extension-lab marmalade export --document-id great-wave
 ```
 
-The native action sends those bytes to the public `client.files.save` capability.
+The canvas sends those bytes to the public `client.files.save` capability.
 Desktop opens Save as and reports a completed write or cancellation. A browser
 reports **Download started**; its download UI owns later completion and
 cancellation. Recoverable failures appear over the canvas beside the action
@@ -54,7 +54,7 @@ area, with **Retry** and a dismiss control. Retrying rereads the current documen
 Switching documents or projects removes the old action and prevents a delayed
 read from starting a stale export.
 
-This requires the outcome-aware save and native resource-action menu additions
+This requires the outcome-aware save capability
 in a supporting host and published SDK. The independently released consumer
 must pin that SDK before release; a local development link is not publication
 evidence. See [webview files](../../../../documentation/references/extensions/0005-webview-and-storage-api.md#webview-files)

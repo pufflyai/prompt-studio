@@ -16,7 +16,7 @@ ${Array.from({ length: 24 }, (_, index) => `<p>Document section ${index + 1}</p>
 const meta = {
   title: "Extensions/Pages/Reader",
   description:
-    "Artifacts open as single-resource pages, like Tickets, without resource tabs. The outlined Versions button is right aligned in the reader panel header. Its bounded dropdown uses ScrollArea and shows each saved version's creation date. Export HTML remains in the breadcrumb actions menu.",
+    "Artifacts open as single-resource pages, like Tickets, without resource tabs. The outlined Versions button is right aligned in the reader panel header. Its bounded dropdown uses ScrollArea and shows each saved version's creation date. Export HTML sits beside Versions.",
   component: ArtifactReader,
   decorators: [
     (Story) => (
@@ -29,6 +29,7 @@ const meta = {
     content,
     revisions: [exampleArtifact],
     onSelect: () => {},
+    onExport: async () => {},
   },
 } satisfies CanvasMeta<typeof ArtifactReader>;
 export default meta;
@@ -52,7 +53,12 @@ const InteractiveReader = () => {
         {manyVersions ? "Show one version" : "Show many versions"}
       </Button>
       <Box flex="1" minHeight="0" minWidth="0">
-        <ArtifactReader content={{ ...content, ...selected }} revisions={revisions} onSelect={setSelectedId} />
+        <ArtifactReader
+          content={{ ...content, ...selected }}
+          revisions={revisions}
+          onSelect={setSelectedId}
+          onExport={async () => {}}
+        />
       </Box>
     </Stack>
   );

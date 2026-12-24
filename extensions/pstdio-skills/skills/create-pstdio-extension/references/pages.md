@@ -35,7 +35,7 @@ Additional page `slots` and mode placements both use `item`. A static item has `
 
 ## Panel views
 
-The typechecked [panel view example](examples/panel-view.ts) and its [webview entry](examples/panel-view-entry.tsx) declare a tabless composer, persisted drafts, a reusable viewer, and recent-note switching. The save command returns caller-relative replacement navigation. The webview requests Main navigation through the public host capability. Copy both files together.
+The typechecked [panel view example](examples/panel-view.tsx) and its [webview entry](examples/panel-view-entry.tsx) declare a tabless composer, persisted drafts, a reusable viewer, and recent-note switching. The save command returns caller-relative replacement navigation. The webview requests Main navigation through the public host capability. Copy both files together.
 
 Declare a reusable browser or viewer with `definePlacement`, then reference it from `page.panelView`. Include both in the extension arrays. A static browser is a singleton; a many-resource binding provides separate viewers and needs an explicit `add` action for the chooser. Panel views keep their mode lifetime when Main navigates. Header choices never change tab acceptance.
 

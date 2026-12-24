@@ -43,6 +43,7 @@ const MarmaladeToolOptions = (props: { drawingColor: string; onDrawingColorChang
         </HStack>
       ) : null}
       <Box flex="1" />
+      <MarmaladeExport />
       {(["undo", "redo"] as const).map((type) => (
         <Tooltip key={type} content={type === "undo" ? "Undo" : "Redo"}>
           <IconButton
@@ -102,7 +103,7 @@ const MarmaladeCanvasContent = () => {
   const draftStart = draft?.points[0];
   const draftEnd = draft?.points.at(-1);
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg">
+    <Stack h="full" minH="0" gap="0" bg="bg" position="relative">
       <MarmaladeToolOptions drawingColor={drawingColor} onDrawingColorChange={setDrawingColor} />
       {error ? <EditingError error={error} retry={() => marmaladeStore.retry()} /> : null}
       <Box
@@ -117,7 +118,6 @@ const MarmaladeCanvasContent = () => {
         tabIndex={0}
         onKeyDown={zoomKey}
       >
-        <MarmaladeExport />
         <svg
           ref={svg}
           role="application"

@@ -1,6 +1,6 @@
 import { Box, Button, Center, Spinner, Stack, Text } from "@chakra-ui/react";
 import { createGlyphIcon, Header, ScopedMenu as Menu, Portal, ScrollArea } from "@pstdio/ui";
-import { type UIEvent, useState } from "react";
+import { type UIEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactContent, ArtifactSummary } from "../artifacts";
 import { useArtifactTranslations } from "../translations";
 import { HtmlPreview } from "./html-preview";
@@ -15,7 +15,32 @@ interface ArtifactReaderProps {
   selectedId?: string;
   revisions: ArtifactSummary[];
   onSelect: (revisionId: string) => void;
+  onExport?: (signal: AbortSignal) => Promise<void>;
 }
+
+const ExportHtml = ({ onExport }: { onExport: NonNullable<ArtifactReaderProps["onExport"]> }) => {
+  const { t } = useArtifactTranslations();
+  const active = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+  useLayoutEffect(() => () => active.current?.abort(), []);
+  const download = async () => {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    try {
+      await onExport(controller.signal);
+    } finally {
+      active.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  };
+  return (
+    <Button variant="ghost" loading={busy} onClick={() => void download()}>
+      {t("reader.export", "Export HTML")}
+    </Button>
+  );
+};
 
 export const ArtifactReader = (props: ArtifactReaderProps) => {
   const { content, readError, selectedId = content?.id, revisions, onSelect } = props;
@@ -56,6 +81,7 @@ export const ArtifactReader = (props: ArtifactReaderProps) => {
   return (
     <Stack height="full" gap="0" minHeight="0" minWidth="0">
       <Header flexShrink="0" minWidth="0" justifyContent="flex-end">
+        {content && props.onExport ? <ExportHtml key={content.revisionId} onExport={props.onExport} /> : null}
         <Menu.Root
           lazyMount
           unmountOnExit

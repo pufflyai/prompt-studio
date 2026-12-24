@@ -55,14 +55,14 @@ When an agent mentions a saved snapshot path, such as `.pstdio/extension-storage
 
 The library and each artifact open as pages, like Tickets. Opening another artifact changes the current page without adding tabs. Use the breadcrumb to return to the library, or browser Back and Forward to revisit a page. A published URL opens the matching artifact.
 
-Choose a saved revision from the **Versions** dropdown on the right of the panel header. The menu has a maximum height and scrolls through the history. Each version shows its creation date and time. New versions appear without resetting the current preview, and your selected version is remembered when you reopen the reader. Use the action menu beside the breadcrumb to:
+Choose a saved revision from the **Versions** dropdown on the right of the panel header. The menu has a maximum height and scrolls through the history. Each version shows its creation date and time. New versions appear without resetting the current preview, and your selected version is remembered when you reopen the reader. The reader provides two controls for managing a saved artifact.
 
 - Rename the artifact. The new name applies to all versions and later updates. The saved HTML does not change.
 - Delete the artifact. After you confirm, Pages removes all its versions and their saved copies. Your original source files stay.
 
 ## Export an artifact
 
-Choose **Export HTML** in the artifact actions dropdown beside the breadcrumb, alongside Rename and Delete, to download the displayed saved version.
+Choose **Export HTML** beside **Versions** to download the displayed saved version.
 The file includes its scripts, embedded images and the current preview theme, and
 opens in a browser without Prompt Studio. It starts from the saved HTML; temporary
 form values, filters and other preview state are not included. Your browser handles
