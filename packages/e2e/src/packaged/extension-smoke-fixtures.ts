@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
-import { EXTENSION_HOST_LOG_PREFIX } from "pst-extensions/bridge/diagnostics";
 
 export const writeSmokeExtension = (
   root: string,
