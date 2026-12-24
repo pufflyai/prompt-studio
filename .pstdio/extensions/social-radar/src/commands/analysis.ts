@@ -1,11 +1,10 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { buildAnalysis } from "../analysis";
-import { radarItems } from "../radar-records";
 import { siteSchema } from "../schemas";
 import { readSettings } from "../settings";
 import { channelNames } from "../sites";
-import { newest } from "../store";
+import { newest, runsOf, threadsOf } from "../store";
 
 export const listAnalysis = defineCommand({
   id: "list-analysis",
@@ -17,11 +16,11 @@ export const listAnalysis = defineCommand({
   },
   async run(ctx, { site, days }) {
     const finished = newest(
-      (await radarItems(ctx, "runs")).filter((run) => run.status === "done"),
+      (await runsOf(ctx).list()).filter((run) => run.status === "done"),
       (run) => run.finishedAt ?? "",
     );
     const analysis = buildAnalysis({
-      threads: await radarItems(ctx, "threads"),
+      threads: await threadsOf(ctx).list(),
       days: z
         .number()
         .int()

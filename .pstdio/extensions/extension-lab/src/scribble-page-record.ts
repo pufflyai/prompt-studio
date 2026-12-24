@@ -1,6 +1,5 @@
 import type { ExtensionStorageApi, JsonObject } from "@pstdio/sdk/extensions";
 import type { ScribbleDocument } from "./apps/scribble-data";
-import { assertSaved, labKey } from "./lab-records";
 
 export const scribblePageFields = (
   document: ScribbleDocument,
@@ -16,22 +15,12 @@ export const scribblePageFields = (
   favorite,
 });
 
-export const scribbleKey = (storage: ExtensionStorageApi, id: string) => labKey(storage, `scribble.page:${id}`);
-export async function saveScribbleFields(storage: ExtensionStorageApi, changes: { id: string; fields: JsonObject }[]) {
-  if (!changes.length) return;
-  const items = await Promise.all(
-    changes.map(async ({ id: key, fields }) => {
-      const id = scribbleKey(storage, key);
-      const current = await storage.records.get(id);
-      const kind = "scribble.page";
-      return { id, kind, at: current?.at ?? null, replace: { ...current?.value, ...fields, kind, id: key } };
-    }),
-  );
-  assertSaved(
-    await storage.records.commit({
-      operationId: crypto.randomUUID(),
-      localGuards: items.map(({ id, at }) => ({ id, at })),
-      edits: items.map(({ id, kind, replace }) => ({ id, kind, replace })),
-    }),
-  );
-}
+export const scribblePageEdit = (storage: ExtensionStorageApi, id: string, fields: JsonObject) => ({
+  recordId: storage.records.id(`scribble.page:${id}`),
+  set: Object.fromEntries(
+    Object.entries({ kind: "scribble.page", id, ...fields }).map(([key, value]) => [
+      `/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`,
+      value,
+    ]),
+  ),
+});

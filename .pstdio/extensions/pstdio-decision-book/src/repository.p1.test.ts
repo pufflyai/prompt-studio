@@ -2,10 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
-import { bookStorage } from "./records.fixture";
 import { readWorkingText, replacementPatch } from "./repository";
 
 const directories: string[] = [];
@@ -25,7 +24,7 @@ test("Git reads working content and rejects replacement of a stale complete book
       };
     },
   };
-  const [ctx] = makeCommandArgs({ storage: bookStorage(), params: {}, overrides: { process } });
+  const [ctx] = makeCommandArgs({ storage: createMemoryStorage(), params: {}, overrides: { process } });
   await process.run({ command: ["git", "init"], cwd: root });
   await process.run({ command: ["git", "config", "core.autocrlf", "true"], cwd: root });
   await mkdir(join(root, "documentation/requirement-book"), { recursive: true });

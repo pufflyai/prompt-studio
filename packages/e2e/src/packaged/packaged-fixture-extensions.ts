@@ -18,9 +18,9 @@ export const packagedFixtureExtensions = async (
       },
     );
     const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
-    if (kind === "fileMode") {
-      manifest.main = "./files.ts";
-      manifest.engines.pstdio = "^0.6.8 || ^0.7.0";
+    if (kind === "mode") {
+      manifest.main = "./extension.ts";
+      manifest.engines.pstdio = "^0.7.0";
       writeFileSync(join(source, "package.json"), JSON.stringify(manifest));
     }
     defaults.push({ source, installName: manifest.name });

@@ -153,7 +153,7 @@ export const commands = {
       const operations: Operation[] = [{ type: "ADD", before: null, after: rule }];
       const issues = operationIssues(book, operations);
       if (issues.length) return { refused: { reason: issues.join("\n"), revision: input.expectedRevision } };
-      const id = ctx.storage.records.ids.create();
+      const id = ctx.storage.ids.create();
       return submitDraft(ctx, { ...draft, proof: { kind: "suggestion", id } }, async () =>
         saveAmendment(
           ctx,

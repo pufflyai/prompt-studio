@@ -34,7 +34,6 @@ const page = definePage({
 });
 
 export default defineExtension({
-  storage: { kinds: { studio: { upgrade: { prefix: "studio" } } } },
   commands: [...Object.values(commands), ...Object.values(studioCommands)],
   keybindings: [
     defineKeybinding({

@@ -1,5 +1,4 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { labKey } from "../../lab-records";
 import type { MarmaladeAction } from "./marmalade.types";
 import { marmaladeEditingState } from "./marmalade-editing-state";
 import { marmaladeChanged } from "./marmalade-events";
@@ -33,7 +32,7 @@ export const editMarmalade = defineCommand({
   params: { action },
   run: (ctx, input) =>
     inMarmaladeOrder(ctx.projectId, async () => {
-      await mutateMarmalade(ctx, input.action, ctx.storage.records.ids.create());
+      await mutateMarmalade(ctx, input.action, ctx.storage.ids.create());
       // Direct CLI edits return the composed document response.
       const current = await readMarmaladeDocument(ctx.storage);
       return marmaladeViewState(current.state, current.history);
@@ -54,14 +53,14 @@ export const loadMarmalade = defineCommand({
             read: { commandId: `${ctx.extensionId}.command.marmalade.session.read` },
             dependsOn: [marmaladeChanged],
             dependency: {
-              recordIds: [marmaladeKeys.document, marmaladeKeys.history].map((key) => labKey(ctx.storage, key)),
+              recordIds: [marmaladeKeys.document, marmaladeKeys.history].map(ctx.storage.records.id),
             },
           },
           {
             id: "presentation",
             read: { commandId: `${ctx.extensionId}.command.marmalade.presentation.read` },
             dependsOn: [marmaladeChanged],
-            dependency: { recordId: labKey(ctx.storage, marmaladeKeys.presentation) },
+            dependency: { recordId: ctx.storage.records.id(marmaladeKeys.presentation) },
           },
         ],
       };
@@ -84,7 +83,7 @@ export const executeMarmalade = defineCommand({
   params: { action, operationId: params.text(), historyBoundary: params.text() },
   run: (ctx, input) =>
     inMarmaladeOrder(ctx.projectId, () =>
-      mutateMarmalade(ctx, input.action, input.operationId ?? ctx.storage.records.ids.create(), input.historyBoundary),
+      mutateMarmalade(ctx, input.action, input.operationId ?? ctx.storage.ids.create(), input.historyBoundary),
     ),
 });
 export const marmaladeCommands = {

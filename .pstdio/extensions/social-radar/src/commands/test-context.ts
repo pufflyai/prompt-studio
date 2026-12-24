@@ -1,10 +1,8 @@
 import type { ExtensionSessionsApi } from "@pstdio/sdk/extensions";
-import { createMemoryRepoFiles, makeCommandContext } from "@pstdio/sdk/testing";
-import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
-import { radarKinds } from "../radar-records";
+import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 
 export const setup = () => {
-  const { storage, close } = createMemoryRecords({ kinds: radarKinds, projectId: "proj-1" });
+  const storage = createMemoryStorage();
   const notifications: { title: string }[] = [];
   const events: unknown[] = [];
   const sessions: NonNullable<Awaited<ReturnType<ExtensionSessionsApi["get"]>>>[] = [];
@@ -19,7 +17,6 @@ export const setup = () => {
   const workspace = createMemoryRepoFiles();
   const ctx = makeCommandContext({
     storage,
-    projectId: "proj-1",
     params: {},
     overrides: {
       sessions: {
@@ -83,7 +80,6 @@ export const setup = () => {
   });
   return {
     ctx,
-    close,
     storage,
     notifications,
     events,

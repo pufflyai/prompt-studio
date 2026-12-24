@@ -18,7 +18,7 @@ export const conflictCommands = {
         throw new Error("Choose distinct accepted decisions.");
       if (!evidence.trim()) throw new Error("Describe the disagreement.");
       const report: Report = {
-        id: ctx.storage.records.ids.create(),
+        id: ctx.storage.ids.create(),
         workspaceId,
         decision,
         other: other || undefined,

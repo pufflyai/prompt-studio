@@ -9,11 +9,9 @@ import {
 import { authoringDraftFailed } from "./src/authoring-draft-hook";
 import { commands } from "./src/commands";
 import { header, openCommand, page, revisitPage, tabs, view } from "./src/navigation";
-import { bookKinds } from "./src/records";
 import { decisionViewer, resourceContributions } from "./src/resources";
 
 export default defineExtension({
-  storage: { kinds: bookKinds },
   settings: {
     properties: {
       workspaceId: {

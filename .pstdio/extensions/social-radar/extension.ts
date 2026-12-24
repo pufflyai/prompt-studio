@@ -9,13 +9,11 @@ import {
 } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
 import { navigationItems, navigationTrees, pages, viewMenus, views } from "./src/pages";
-import { radarKinds } from "./src/radar-records";
 import { sessionEnded } from "./src/run-lifecycle";
 import { settingProperties } from "./src/settings";
 import { channelResource, postMedia, runResource, settingsSection, threadMedia, threadResource } from "./src/store";
 
 export default defineExtension({
-  storage: { kinds: radarKinds },
   commands: Object.values(commands),
   keybindings: [
     defineKeybinding({ id: "keyboard-open", layer: "go", key: "R", sticky: true, action: navigationItems[0]!.action }),

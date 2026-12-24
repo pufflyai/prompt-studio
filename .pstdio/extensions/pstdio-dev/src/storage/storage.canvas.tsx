@@ -75,41 +75,13 @@ const report: StorageReport = {
   skipped: ["~/.pstdio/workspaces"],
 };
 
-const sqliteReport: StorageReport = {
-  ...report,
-  database: {
-    path: "~/.pstdio/app.db",
-    totalBytes: 491 * MB,
-    walBytes: 8 * MB,
-    tables: [],
-    documents: [],
-    sqlite: [
-      { path: "app.db", bytes: 63 * MB, wal: 4 * MB, documents: 0, kinds: [] },
-      {
-        path: "records/project-1/project.db",
-        bytes: 420 * MB,
-        wal: 4 * MB,
-        documents: 1.2 * GB,
-        kinds: [
-          { kind: "pstdio.planner/ticket", live: 10428, deleted: 112 },
-          { kind: "pstdio.notes/note", live: 3401, deleted: 10 },
-        ],
-      },
-    ],
-  },
-  files: [
-    { group: "app", name: "app.db", path: "~/.pstdio/app.db", bytes: 63 * MB, files: 1 },
-    { group: "app", name: "records", path: "~/.pstdio/records", bytes: 1.624 * GB, files: 24043 },
-  ],
-};
 export default { title: "Extensions/Prompt Studio Dev/Storage report", fullscreen: true };
 export const StorageReportView = () => {
   const [state, setState] = useState("report");
-  const selected = state === "report" || state === "error" ? report : null;
   return (
     <Box h="100dvh" display="flex" flexDirection="column" minH="0">
       <HStack p="sm">
-        {["report", "sqlite", "empty", "measuring", "error"].map((value) => (
+        {["report", "empty", "measuring", "error"].map((value) => (
           <Button key={value} size="xs" onClick={() => setState(value)}>
             {value}
           </Button>
@@ -117,7 +89,7 @@ export const StorageReportView = () => {
       </HStack>
       <Box flex="1" minH="0">
         <StorageView
-          report={state === "sqlite" ? sqliteReport : selected}
+          report={state === "report" || state === "error" ? report : null}
           schema={schemaFixture}
           schemaLoading={state === "measuring"}
           schemaError={state === "error" ? "The schema snapshot could not be read." : null}
