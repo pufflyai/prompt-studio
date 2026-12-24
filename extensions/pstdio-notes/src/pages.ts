@@ -29,6 +29,9 @@ export const editor = defineView({
   icon: "file-text",
   body: {
     kind: "file",
+    // A note has one document. Resolving its title and access flags must not
+    // replace a restored editor. Workspace changes still refresh file access.
+    document: { metadataKey: "documentId" },
     // The public text session owns live content. Title changes refresh the tab
     // and navigation below without reloading the open document. Direct file edits
     // reload it so the editor shows what an agent wrote on disk.
