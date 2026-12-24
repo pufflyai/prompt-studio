@@ -270,15 +270,19 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await expectConflictsPreserved(conflicting.execute, conflictData.track.id, trackOptions);
 
     phase("repair start");
-    await Promise.all(
-      [...conflictData.active, ...conflictData.archived].map((ticket) =>
-        conflicting.execute("set-ticket-attribute", {
-          rowId: ticket.id,
-          attributeId: conflictData.track.id,
-          value: conflictData.product.id,
-        }),
-      ),
-    );
+    // Keep repair setup within the per-owner write limit while still exercising parallel saves.
+    const repair = [...conflictData.active, ...conflictData.archived];
+    for (let offset = 0; offset < repair.length; offset += 4) {
+      await Promise.all(
+        repair.slice(offset, offset + 4).map((ticket) =>
+          conflicting.execute("set-ticket-attribute", {
+            rowId: ticket.id,
+            attributeId: conflictData.track.id,
+            value: conflictData.product.id,
+          }),
+        ),
+      );
+    }
     // Error messages show a bounded conflict page. After repairing it, a later
     // draft must still prevent conversion; unloaded conflicts cannot be lost.
     await expect(
