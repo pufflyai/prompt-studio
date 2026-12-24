@@ -2,7 +2,7 @@ import { basename, join } from "node:path";
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import { readAcceptedRevision } from "pst-extensions";
 import type { createExtensionService, SyncInstalledSourceInput } from "../../services/extension-service";
-import { isAccessDenied } from "../runtime/folder-access";
+import { isFolderDenied } from "../runtime/folder-access";
 import { AlwaysEnabledExtensionError } from "./always-on-extensions";
 import { listExtensionSources } from "./discover-extension-sources";
 import {
@@ -124,7 +124,7 @@ const loadRepoExtension = async (sourcePath: string, manifestOnly: boolean, load
     return readExtensionSourceMetadata(accepted?.packagePath ?? sourcePath);
   } catch (error) {
     // A broken folder is skipped. A denied one is reported so the caller knows it still exists.
-    if (isAccessDenied(error)) throw error;
+    if (await isFolderDenied(sourcePath, error)) return "denied" as const;
     return null;
   }
 };
@@ -132,9 +132,10 @@ const loadRepoExtension = async (sourcePath: string, manifestOnly: boolean, load
 const readRepoExtension = async (sourcePath: string, manifestOnly: boolean, { hash, load }: RepoExtensionReaders) => {
   try {
     const loaded = await loadRepoExtension(sourcePath, manifestOnly, load);
-    return loaded && { loaded, sourceHash: await hash(sourcePath) };
+    if (!loaded || loaded === "denied") return loaded;
+    return { loaded, sourceHash: await hash(sourcePath) };
   } catch (error) {
-    if (isAccessDenied(error)) return "denied" as const;
+    if (await isFolderDenied(sourcePath, error)) return "denied" as const;
     throw error;
   }
 };

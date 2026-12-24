@@ -14,6 +14,6 @@ export const warnAboutBlockedFolders = async (
   const blocked = await readBlockedFolders(started);
   if (!blocked.length) return;
   warn(
-    `Prompt Studio cannot read ${blocked.join(", ")}. macOS applied the folder permissions of the program that ran pst. Open the Prompt Studio app to restart it with its own permissions.`,
+    `Prompt Studio cannot read ${blocked.join(", ")}. macOS applied the folder permissions of the program that ran pst. Open the Prompt Studio app to repair this, or run "pst close" and start pst again from a program that can read them.`,
   );
 };

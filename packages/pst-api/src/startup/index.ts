@@ -214,12 +214,7 @@ const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortS
 };
 
 const reportBlockedFolders = async (deps: RouteDeps, signal?: AbortSignal) => {
-  // A pending macOS permission prompt holds a read open. Shutdown must not wait for the answer.
-  const stopped = new Promise<string[]>((resolve) => {
-    if (signal?.aborted) resolve([]);
-    signal?.addEventListener("abort", () => resolve([]), { once: true });
-  });
-  const folders = await Promise.race([listBlockedProjectFolders(deps), stopped]);
+  const folders = await listBlockedProjectFolders(deps, signal);
   if (!folders.length) return;
   apiLogger.error(
     { event: "runtime.folder_access.blocked", folders },
@@ -251,10 +246,22 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
   signal?.throwIfAborted();
   await syncInstalledExtensionsForProjects({
     extensionService: deps.extensionService,
+    onLoadFailure: ({ error, sourcePath }) =>
+      apiLogger.error(
+        { err: error, event: "startup.installed_extension.error", source_path: sourcePath },
+        "An installed extension could not be read during startup",
+      ),
     onProjectExtensionInstancesPruned: async ({ projectId }) => {
       await refreshProjectSkillsInRepos(deps, projectId);
     },
     projectService: deps.projectService,
+  }).catch((error) => {
+    signal?.throwIfAborted();
+    // A problem with the shared extension folder must not keep projects from starting.
+    apiLogger.error(
+      { err: error, event: "startup.installed_extensions.error" },
+      "Installed extensions could not be synced during startup",
+    );
   });
   for (const project of await deps.projectService.list()) {
     signal?.throwIfAborted();

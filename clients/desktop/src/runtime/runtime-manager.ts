@@ -138,8 +138,12 @@ export class DesktopRuntimeManager {
         const locked = error instanceof Error && error.message.startsWith("pglite_ownership_conflict:");
         const winner =
           error instanceof ReplacementRuntimeError || (locked && (await this.#waitForPublishedRuntime(signal)));
-        if (!winner || attempt >= START_ATTEMPTS) throw error;
-        this.#options.onPhase("discovery");
+        if (winner && attempt < START_ATTEMPTS) {
+          this.#options.onPhase("discovery");
+          continue;
+        }
+        if (error instanceof ReplacementRuntimeError) throw new Error(`pglite_ownership_conflict: ${error.message}`);
+        throw error;
       }
     }
   }

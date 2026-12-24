@@ -5,6 +5,7 @@ import {
   type PruneProjectExtensionInstancesInput,
   type SyncInstalledSourceInput,
 } from "../../services/extension-service";
+import { isAccessDenied, isFolderDenied } from "../runtime/folder-access";
 import { listExtensionSources } from "./discover-extension-sources";
 import {
   type hashExtensionSource,
@@ -68,6 +69,7 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
   const load = deps.loadExtension ?? ((path: string) => loadExtensionSource(path, { accepted: true }));
   const hash = deps.hashExtension ?? hashExtensionSourceAsync;
   const discovered = new Array<DiscoveredInstalledExtension | undefined>(listing.paths.length);
+  const denied = new Set<string>();
   let combinedWorkspaces = false;
   let next = 0;
   let failure: { index: number; error: unknown } | undefined;
@@ -83,6 +85,7 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
         if (!getExtensionApiVersionError(metadataOnly.metadata.name, metadataOnly.metadata.enginesPstdio)) throw error;
         loaded = metadataOnly;
       } catch {
+        if (await isFolderDenied(sourcePath, error)) denied.add(sourcePath);
         deps.onLoadFailure?.({ error, installName, sourcePath });
         // User-edited installed sources can become invalid; project creation should still sync healthy extensions.
         return;
@@ -114,10 +117,15 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
   const inspect = async () => {
     while (!failure && next < listing.paths.length) {
       const index = next++;
+      const sourcePath = listing.paths[index]!;
       try {
-        discovered[index] = await read(listing.paths[index]!);
+        discovered[index] = await read(sourcePath);
       } catch (error) {
-        fail(index, error);
+        // The folder still exists, so projects keep the extension while the others sync.
+        if (isAccessDenied(error)) {
+          denied.add(sourcePath);
+          deps.onLoadFailure?.({ error, installName: basename(sourcePath), sourcePath });
+        } else fail(index, error);
       }
     }
   };
@@ -131,7 +139,7 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
     discovered: combinedWorkspaces
       ? healthy.filter(({ extensionId }) => extensionId !== "pstdio.git-workspaces")
       : healthy,
-    presentSourcePaths: healthy.map((extension) => extension.sourcePath),
+    presentSourcePaths: [...healthy.map((extension) => extension.sourcePath), ...denied],
     root,
     rootExists: true,
   };

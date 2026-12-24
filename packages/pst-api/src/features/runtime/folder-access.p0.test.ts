@@ -9,7 +9,6 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "pstdio-folder-access-"));
 });
 afterEach(() => {
-  chmodSync(join(root, "denied"), 0o700);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -30,6 +29,17 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
       },
     });
 
+    chmodSync(join(root, "denied"), 0o700);
     expect(blocked).toEqual([join(root, "denied")]);
   },
 );
+
+test("stops waiting for a pending read when the runtime shuts down", async () => {
+  const shutdown = new AbortController();
+  const blocked = listBlockedProjectFolders(
+    { projectService: { list: () => new Promise(() => {}) }, workspaceService: { getDefault: async () => null } },
+    shutdown.signal,
+  );
+  shutdown.abort();
+  expect(await blocked).toEqual([]);
+});
