@@ -19,6 +19,7 @@ import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { useWorkbenchArrangement } from "../workbench/use-workbench-arrangement";
 import { CONTENT_MIN_SIZE_PX, SECONDARY_PANEL_SIZE } from "./panel-default-sizes";
 import { useAttachedPanelSize } from "./use-attached-panel-size";
+import { WorkbenchChrome } from "./use-initial-resource";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
 
@@ -106,16 +107,18 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         layerStyle="panel"
         position="relative"
       >
-        <WorkbenchNavChrome
-          workbench={workbench}
-          hasNav={hasNav}
-          hasMainHeader={hasMainHeader}
-          panelControls={panelControls}
-          fullscreenControlsInTitleBar={fullscreenControlsInTitleBar}
-        />
+        <WorkbenchChrome>
+          <WorkbenchNavChrome
+            workbench={workbench}
+            hasNav={hasNav}
+            hasMainHeader={hasMainHeader}
+            panelControls={panelControls}
+            fullscreenControlsInTitleBar={fullscreenControlsInTitleBar}
+          />
+        </WorkbenchChrome>
         <WorkbenchTabDropTarget region="main" />
         <Flex gridRow="2" direction="column" h="full" minH="0" minW="0" overflow="hidden">
-          {!fullscreen ? <WorkbenchMainTabTray workbench={workbench} /> : null}
+          <WorkbenchChrome>{!fullscreen ? <WorkbenchMainTabTray workbench={workbench} /> : null}</WorkbenchChrome>
           <Box flex="1" minH="0" minW="0" overflow="hidden">
             {mainPanelWithMenus}
           </Box>
@@ -136,7 +139,9 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         resizablePanel={
           <ViewActivityContext value={active && secondaryVisible}>
             <ViewPreviewContext value={secondaryPreview.previewing}>
-              <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+              <WorkbenchChrome>
+                <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+              </WorkbenchChrome>
             </ViewPreviewContext>
           </ViewActivityContext>
         }

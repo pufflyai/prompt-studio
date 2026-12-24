@@ -2,6 +2,7 @@ import { Flex } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
+import { WorkbenchChrome } from "./use-initial-resource";
 import { useWorkbenchArrangement } from "./use-workbench-arrangement";
 
 import { WorkbenchActivityBar } from "./workbench-panels";
@@ -29,7 +30,9 @@ export const WorkbenchArrangementFrame = (props: {
             | "column-reverse"
         }
       >
-        <WorkbenchActivityBar workbench={workbench} visible={activityVisible} />
+        <WorkbenchChrome>
+          <WorkbenchActivityBar workbench={workbench} visible={activityVisible} />
+        </WorkbenchChrome>
         <Flex flex="1" minH="0" minW="0" overflow="hidden" position="relative">
           {children}
         </Flex>

@@ -199,6 +199,7 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
       );
     return (
       <DashboardWorkbenchView
+        prioritizeResource={new URLSearchParams(location.search).has("resource")}
         panelControlsPlacement="host"
         workbench={workbenches.getActive()!}
         storage={storage}

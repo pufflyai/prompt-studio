@@ -104,57 +104,76 @@ const registerMenus = (
     menuItems: [{ menuItem, menuPath }],
   }));
   const resolvedRegistrations = input.menuRegistrations ?? defaultRegistrations;
-  return resolvedRegistrations.flatMap((registration) => [
-    input.workbench.commands.registerCommand(registration.command, {
-      prepareArgs: (args, executionContext, onArgsChange) =>
-        prepareCommandArgs(context, registration.targetCommandId, args, executionContext, onArgsChange),
-      execute: (args, executionContext) =>
-        executeWorkbenchExtensionCommand(context, registration.targetCommandId, {
-          ...executionContext,
-          params: { ...(registration.contribution.params ?? {}), ...(asParams(args) ?? {}) },
-          resource: menuCommandResource(input, executionContext),
-          slot: createExtensionSlot({
-            id: registration.contribution.slotId,
-            kind: "menu",
-            projectId: input.projectId,
-            context: {
-              ...(executionContext?.slot?.id === registration.contribution.slotId ? executionContext.slot.context : {}),
+  const commands = input.workbench.commands.registerCommands(
+    resolvedRegistrations.map((registration) => ({
+      command: registration.command,
+      handler: {
+        prepareArgs: (args, executionContext, onArgsChange) =>
+          prepareCommandArgs(context, registration.targetCommandId, args, executionContext, onArgsChange),
+        execute: (args, executionContext) =>
+          executeWorkbenchExtensionCommand(context, registration.targetCommandId, {
+            ...executionContext,
+            params: { ...(registration.contribution.params ?? {}), ...(asParams(args) ?? {}) },
+            resource: menuCommandResource(input, executionContext),
+            slot: createExtensionSlot({
+              id: registration.contribution.slotId,
+              kind: "menu",
               projectId: input.projectId,
-              panelId: registration.contribution.id,
-            },
+              context: {
+                ...(executionContext?.slot?.id === registration.contribution.slotId
+                  ? executionContext.slot.context
+                  : {}),
+                projectId: input.projectId,
+                panelId: registration.contribution.id,
+              },
+            }),
           }),
-        }),
-    }),
-    ...registration.menuItems.map(({ menuPath, menuItem }) =>
-      input.workbench.layout.registerMenuItem(menuPath, menuItem),
+      },
+    })),
+  );
+  return [
+    commands,
+    ...resolvedRegistrations.flatMap((registration) =>
+      registration.menuItems.map(({ menuPath, menuItem }) =>
+        input.workbench.layout.registerMenuItem(menuPath, menuItem),
+      ),
     ),
-  ]);
+  ];
 };
 const registerCommandPaletteContributions = (
   input: InternalRegisterWorkbenchExtensionContributionsInput,
   context: WorkbenchExtensionCommandContext,
 ) => {
   const registrations = buildWorkbenchExtensionCommandPaletteRegistrations({ metadata: input.metadata });
-  return registrations.flatMap((registration) => [
-    input.workbench.commands.registerCommand(registration.command, {
-      prepareArgs: (args, executionContext, onArgsChange) =>
-        prepareCommandArgs(context, registration.targetCommandId, args, executionContext, onArgsChange),
-      execute: (args, executionContext) =>
-        executeWorkbenchExtensionCommand(context, registration.targetCommandId, {
-          ...executionContext,
-          params: { ...(registration.contribution.params ?? {}), ...(asParams(args) ?? {}) },
-          resource: menuCommandResource(input, executionContext),
-          slot: createExtensionSlot({
-            id: "workbench.commandPalette",
-            kind: "menu",
-            projectId: input.projectId,
-            context: { panelId: registration.contribution.id },
+  const commands = input.workbench.commands.registerCommands(
+    registrations.map((registration) => ({
+      command: registration.command,
+      handler: {
+        prepareArgs: (args, executionContext, onArgsChange) =>
+          prepareCommandArgs(context, registration.targetCommandId, args, executionContext, onArgsChange),
+        execute: (args, executionContext) =>
+          executeWorkbenchExtensionCommand(context, registration.targetCommandId, {
+            ...executionContext,
+            params: { ...(registration.contribution.params ?? {}), ...(asParams(args) ?? {}) },
+            resource: menuCommandResource(input, executionContext),
+            slot: createExtensionSlot({
+              id: "workbench.commandPalette",
+              kind: "menu",
+              projectId: input.projectId,
+              context: { panelId: registration.contribution.id },
+            }),
           }),
-        }),
-      isVisible: () => matchesResourceWhen(registration.contribution.when, input.workbench.getPrimaryResource()?.type),
-    }),
-    input.workbench.layout.registerMenuItem(workbenchCommandPaletteMenuPath, registration.menuItem),
-  ]);
+        isVisible: () =>
+          matchesResourceWhen(registration.contribution.when, input.workbench.getPrimaryResource()?.type),
+      },
+    })),
+  );
+  return [
+    commands,
+    ...registrations.map((registration) =>
+      input.workbench.layout.registerMenuItem(workbenchCommandPaletteMenuPath, registration.menuItem),
+    ),
+  ];
 };
 const matchesActiveMode = (
   input: InternalRegisterWorkbenchExtensionContributionsInput,

@@ -37,6 +37,7 @@ import { WorkbenchThemeScope } from "../theme/workbench-theme-scope";
 import { FullscreenKeyboard } from "./fullscreen-controls";
 import { WorkbenchOverlayLayer } from "./overlay-layer";
 import { CONTENT_MIN_SIZE_PX } from "./panel-default-sizes";
+import { InitialResourcePending, useInitialResource, WorkbenchChrome } from "./use-initial-resource";
 import { useSidenavContextActions } from "./use-sidenav-context-actions";
 import { useWorkbenchArrangement } from "./use-workbench-arrangement";
 import { useWorkbenchLayoutFlags } from "./use-workbench-layout-flags";
@@ -49,6 +50,7 @@ import { WorkbenchSidePanelRegionHeader, WorkbenchSidePanelRegionPortal } from "
 import { WorkbenchSingleTab } from "./workbench-single-tab";
 
 interface WorkbenchProps {
+  prioritizeResource?: boolean;
   /** The host renders WorkbenchPanelToggles and WorkbenchFullscreenToggle outside the navigation header. */
   panelControlsPlacement?: "nav" | "host";
   workbench: WorkbenchCore;
@@ -113,6 +115,7 @@ const resolveSidePanelSlot = (
 const WorkbenchContent = (props: WorkbenchProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
+  const { root, pending } = useInitialResource(Boolean(props.prioritizeResource));
   const arrangement = useWorkbenchArrangement(workbench);
   const active = useContext(ViewActivityContext);
   const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
@@ -181,7 +184,9 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         resizablePanel={
           <ViewActivityContext value={active && sidenavVisible}>
             <ViewPreviewContext value={sidenavPreview.previewing}>
-              <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
+              <WorkbenchChrome>
+                <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
+              </WorkbenchChrome>
             </ViewPreviewContext>
           </ViewActivityContext>
         }
@@ -230,47 +235,55 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   );
 
   return (
-    <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
-      <Flex direction="column" h="full" minH="0" minW="0" position="relative" w="full">
-        <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
-        <Flex
-          flex="1"
-          minH="0"
-          minW="0"
-          overflow="hidden"
-          // Panels sit directly under the title bar; without one they keep the outer gap.
-          pt={titleBarVisible ? "0" : "panel-gap"}
-          // The status bar owns the space under the panels, so its items center in it.
-          pb={showStatus ? "0" : "panel-gap"}
-          pr="panel-gap"
-          pl={panelLeftInset}
-        >
-          {contentFrame}
+    <InitialResourcePending value={pending}>
+      <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
+        <Flex ref={root} direction="column" h="full" minH="0" minW="0" position="relative" w="full">
+          <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
+          <Flex
+            flex="1"
+            minH="0"
+            minW="0"
+            overflow="hidden"
+            // Panels sit directly under the title bar; without one they keep the outer gap.
+            pt={titleBarVisible ? "0" : "panel-gap"}
+            // The status bar owns the space under the panels, so its items center in it.
+            pb={showStatus ? "0" : "panel-gap"}
+            pr="panel-gap"
+            pl={panelLeftInset}
+          >
+            {contentFrame}
+          </Flex>
+          <WorkbenchChrome>
+            <WorkbenchStatusBar
+              workbench={workbench}
+              systemOnly={fullscreen.active}
+              floating={!showStatus}
+              leftInset={panelLeftInset}
+            />
+          </WorkbenchChrome>
+          <WorkbenchChrome>
+            <WorkbenchFloatingSidePanel
+              workbench={workbench}
+              available={hasSidePanel}
+              contentSlotRef={setFloatingSidePanelSlot}
+              bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
+              header={sideHeader}
+            />
+          </WorkbenchChrome>
+          <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
+          <WorkbenchKeybindingDispatcher workbench={workbench} />
+          <WorkbenchKeyboardLayer workbench={workbench} />
+          <FullscreenKeyboard workbench={workbench} />
         </Flex>
-        <WorkbenchStatusBar
-          workbench={workbench}
-          systemOnly={fullscreen.active}
-          floating={!showStatus}
-          leftInset={panelLeftInset}
-        />
-        <WorkbenchFloatingSidePanel
-          workbench={workbench}
-          available={hasSidePanel}
-          contentSlotRef={setFloatingSidePanelSlot}
-          bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
-          header={sideHeader}
-        />
-        <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
-        <WorkbenchKeybindingDispatcher workbench={workbench} />
-        <WorkbenchKeyboardLayer workbench={workbench} />
-        <FullscreenKeyboard workbench={workbench} />
-      </Flex>
-      <ViewActivityContext value={active && sidePanelVisible}>
-        <ViewPreviewContext value={sidePreview.previewing}>
-          <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
-        </ViewPreviewContext>
-      </ViewActivityContext>
-    </WorkbenchThemeScope>
+        <ViewActivityContext value={active && sidePanelVisible}>
+          <ViewPreviewContext value={sidePreview.previewing}>
+            <WorkbenchChrome>
+              <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+            </WorkbenchChrome>
+          </ViewPreviewContext>
+        </ViewActivityContext>
+      </WorkbenchThemeScope>
+    </InitialResourcePending>
   );
 };
 
