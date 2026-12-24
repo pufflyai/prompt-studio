@@ -139,8 +139,15 @@ export const makeProfileSpec = (
     fields: descriptors,
     ...(model.definition.relations ? { relations: model.definition.relations } : {}),
   };
-  const { summaries: _summaries, ...sourcePlan } = plan;
-  const lowered = { ...sourcePlan, orderBy, ...(summary ? { summaries: { selected: summary } } : {}) };
+  // Membership selections already maintain tie order. A plain count needs
+  // no other fields. Locale summaries must still validate a separate dictionary.
+  const { summaries, ...sourcePlan } = plan;
+  const members = modelOverlapFields(plan.where);
+  const reuseCount = members.length > 0 && columns.length === 0;
+  const reduction =
+    summary ??
+    (reuseCount ? Object.values(summaries ?? {}).find((entry) => Object.keys(entry).length === 0) : undefined);
+  const lowered = { ...sourcePlan, orderBy, ...(reduction ? { summaries: { selected: reduction } } : {}) };
   const related = [
     ...new Set([
       ...modelPredicateTargets(model, plan.where),
@@ -156,7 +163,7 @@ export const makeProfileSpec = (
     fields.some((field) => model.deferred?.has(field)) ? profileRuntime() : null,
     ...(related.length ? [["relation-dependencies-v1", model.id, related]] : []),
   ]);
-  return { logical, base: model, fields, members: modelOverlapFields(plan.where), columns, plan: lowered, definition };
+  return { logical, base: model, fields, members, columns, plan: lowered, definition };
 };
 
 export const profileModel = (spec: ProfileSpec, generations: readonly string[]): CompiledModel => ({

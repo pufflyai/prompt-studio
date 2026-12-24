@@ -30,3 +30,5 @@ SQLite avoids sorting entire collections for indexed counts. The host rejects wi
 The host checks extension workers for sustained excess CPU and memory use, including workers that cannot answer heartbeats.
 
 Large SQLite boards now yield between groups of records, reuse verified file values and skip empty relationship writes. Opening nested workspace files batches path checks. Editing shared text reuses validation work for repeated document states.
+
+Count records that match a set of tags using the selection’s existing index.

@@ -38,6 +38,13 @@ export const singleSelectOptions: RecordModelField = {
   },
 };
 
+const pairedDimensions = new Map<string, [string, number]>([
+  ["milestone", ["milestones", 0]],
+  ["milestoneState", ["milestones", 1]],
+  ["needsAttention", ["attentionAndReviews", 0]],
+  ["reviewRequests", ["attentionAndReviews", 1]],
+]);
+
 const readCounts = async (
   tag: StoredTag | undefined,
   options: Set<string>,
@@ -53,10 +60,13 @@ const readCounts = async (
     }
     return counts;
   }
-  for (const { values, count } of (await summarize(id)).groups) {
-    const value = values[0];
-    if (typeof value === "string" && options.has(value)) counts.set(value, count);
+  const [summary, column] = pairedDimensions.get(id) ?? [id, 0];
+  for (const { values, count } of (await summarize(summary)).groups) {
+    const value = values[column];
+    if (typeof value === "string" && options.has(value)) counts.set(value, (counts.get(value) ?? 0) + count);
   }
+  // A pair is ordered by its first dimension. Restore the second dimension's own order.
+  if (column === 1) return new Map([...counts.keys()].sort().map((key) => [key, counts.get(key)!]));
   return counts;
 };
 
@@ -67,11 +77,16 @@ export const readTicketFilterStatistics = async (
   countTag: (token: string, single: boolean) => Promise<number>,
 ) => {
   const tags = new Map(view.tags.map((tag) => [ticketTagAttributeId(tag), tag]));
+  const hasMilestones = Object.keys(view.parameters.states).length > 0;
   const result: NonNullable<CollectionPage["statistics"]> = {};
   for (const { id, filterable, type } of view.attributes) {
     if (!filterable || (type.kind !== "enum" && type.kind !== "enum-multi")) continue;
     const tag = tags.get(id);
-    const counts = await readCounts(tag, new Set(type.options.map((option) => option.value)), id, summarize, countTag);
+    const options = new Set(type.options.map((option) => option.value));
+    const counts =
+      !tag && !hasMilestones && (id === "milestone" || id === "milestoneState")
+        ? new Map(id === "milestoneState" && options.has("unscheduled") ? [["unscheduled", population]] : [])
+        : await readCounts(tag, options, id, summarize, countTag);
     result[id] = {
       type: "top-values",
       values: [...counts].map(([label, count]) => ({

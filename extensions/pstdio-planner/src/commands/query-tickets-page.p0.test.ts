@@ -88,6 +88,12 @@ test("Board milestone date controls select active tickets with that date", async
     page: { limit: 10, offset: 0, fields: ["milestoneDate"], searchFields: ["milestoneDate"], search: "2030" },
   });
 
+  expect(result.page.statistics?.milestone).toMatchObject({
+    values: [{ label: deadline.id, count: 1, percentage: 100 }],
+  });
+  expect(result.page.statistics?.milestoneState).toMatchObject({
+    values: [{ label: "open", count: 1, percentage: 100 }],
+  });
   expect(result.rows.map(({ id }) => id)).toEqual(["active"]);
   for (const condition of ["is-on-or-after", "is-on-or-before"] as const) {
     const inclusive = await queryTickets(ctx, {
@@ -226,6 +232,13 @@ test("Board filter counts include unloaded tickets and count multi-select option
     });
   }
   const page = { limit: 1, offset: 0, fields: ["title"], searchFields: ["title"], search: "Matching" };
+  const requested: string[] = [];
+  const models = storage.records.readModels;
+  const summarize = models.summarize.bind(models);
+  models.summarize = (input, ...args) => {
+    requested.push(input.summary);
+    return summarize(input, ...args);
+  };
   const first = await queryTickets(ctx, { page });
   expect(first.rows.map(({ id }) => id)).toEqual(["a"]);
   const counts = (field: string) => {
@@ -237,6 +250,12 @@ test("Board filter counts include unloaded tickets and count multi-select option
   expect(counts("status")).toEqual({ ready: 2, backlog: 1 });
   expect(counts("labels")).toEqual({ defect: 2, urgent: 2 });
   expect(counts("archived")).toEqual({ active: 3 });
+  expect(counts("milestone")).toEqual({});
+  expect(counts("milestoneState")).toEqual({ unscheduled: 3 });
+  expect(counts("reviewRequests")).toEqual({});
+  expect(counts("needsAttention")).toEqual({ no: 3 });
+  expect(requested.filter((name) => name.startsWith("milestone"))).toEqual([]);
+  expect(requested.filter((name) => name === "attentionAndReviews")).toHaveLength(1);
   const second = await queryTickets(ctx, {
     page: { ...page, offset: 1, cursor: first.page.cursor!, revision: first.page.revision },
   });
