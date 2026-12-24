@@ -2,19 +2,6 @@ import type { RuntimeDescriptor, RuntimeDiscovery } from "pstdio/runtime";
 
 const DISCOVERY_INTERVAL_MS = 50;
 
-export const createSidecarLaunchArguments = (instanceId: string) => [
-  "serve",
-  "--foreground",
-  "--owner",
-  "desktop",
-  "--instance-id",
-  instanceId,
-  "--host",
-  "127.0.0.1",
-  "--port",
-  "0",
-];
-
 type RuntimeDiscoveryDeps = {
   discover: (path: string) => Promise<RuntimeDiscovery>;
   signal: AbortSignal;

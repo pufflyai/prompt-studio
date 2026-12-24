@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createSidecarLaunchArguments } from "pstdio/runtime";
 import {
   classifyRuntimeFailure,
-  createSidecarLaunchArguments,
   reconcileRuntimeOwnership,
   verifyExternalRuntime,
   waitForDesktopRuntime,

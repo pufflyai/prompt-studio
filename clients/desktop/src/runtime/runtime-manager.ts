@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { redactSensitiveText } from "pst-logging";
 import {
+  createSidecarLaunchArguments,
   discoverRuntime,
   isRuntimePidAlive,
   observeRuntimeShutdown,
@@ -16,7 +17,6 @@ import {
 import type { DesktopStartupPhase } from "../lifecycle/lifecycle-machine";
 import {
   classifyRuntimeFailure,
-  createSidecarLaunchArguments,
   reconcileRuntimeOwnership,
   verifyExternalRuntime,
   waitForDesktopRuntime,
