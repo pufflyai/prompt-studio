@@ -20,7 +20,7 @@
     "lint": "bun run typecheck && biome check ."
   },
   "dependencies": {
-    "@pstdio/sdk": "0.52.0-preview.sha-a1804149a74cf91895b1d7d10764c478aacb434d",
+    "@pstdio/sdk": "workspace:*",
     "@pstdio/ui": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
     "@chakra-ui/react": "^3.0.0",
     "@emotion/react": "^11.0.0",
