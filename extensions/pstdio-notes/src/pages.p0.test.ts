@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { parseNoteDocument } from "./note-frontmatter";
 import { noteStorage } from "./note-storage.fixture";
 import { createNote, deleteNote, listNotes, renameNote } from "./notes";
-import { editor, notePage } from "./pages";
+import { editor, notePage, noteResource } from "./pages";
 import { createNotesMount } from "./test-mount";
 import { noteText } from "./text-source";
 
@@ -42,6 +43,16 @@ const save = async (ctx: unknown, id: string, content: string) => {
 };
 
 describe("note editor", () => {
+  test("resolving write access keeps the restored note on the same document", () => {
+    const resource = noteResource("saved", "Saved", undefined, true);
+    const restored = noteResource("saved", "Saved");
+    const { metadataKey } = editor.body.document;
+    const key = (note: ResourceRef) => [note.id, note.metadata?.[metadataKey]];
+    expect(key(resource)).toEqual(key(restored));
+    expect(key(resource)).toEqual(key(noteResource("saved", "Renamed", undefined, false)));
+    expect(key(resource)).not.toEqual(key(noteResource("other", "Saved")));
+  });
+
   test("loads read-only note content without allowing edits", async () => {
     const { ctx, mount } = createContext("read");
     const note = await createNote(mount, noteStorage().records.ids.create(), "Read-only note");
