@@ -17,6 +17,13 @@ const expectOpenNote = async (page: import("@playwright/test").Page, title: stri
   await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
 };
 
+// Project creation acknowledges before the local folder is provisioned. The
+// direct Notes setup commands need the same ready workspace as a UI open.
+const openNotesProject = async (request: APIRequestContext, projectId: string) => {
+  const opened = await request.post(`${uiOrigin}/v1/projects/${projectId}/open`);
+  expect(opened.ok()).toBe(true);
+};
+
 const executeNoteCommand = async (
   request: APIRequestContext,
   projectId: string,
@@ -106,6 +113,7 @@ test("opens notes in the project Sidenav tree and follows the active note throug
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await openNotesProject(request, project.id);
     await expect
       .poll(async () => {
         const response = await request.get(`${uiOrigin}/v1/projects/${project.id}/extensions/ui`);
@@ -257,6 +265,7 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await openNotesProject(request, project.id);
     const note = await executeNoteCommand(request, project.id, "create", { title: "Reconnect note" });
     const notePath = join(repoRoot, ".pstdio/extension-storage/pstdio.notes/documents", note.id, "content.md");
     writeFileSync(notePath, `${readFileSync(notePath, "utf8")}\nOriginal text`);
@@ -304,6 +313,7 @@ test("keeps note titles independent of the body and renames them through the con
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await openNotesProject(request, project.id);
     const note = await executeNoteCommand(request, project.id, "create", { title: "Original title" });
     await page.addInitScript((projectId: string) => {
       localStorage.setItem("onboarding-complete", "true");
