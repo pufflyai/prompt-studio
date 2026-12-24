@@ -6,7 +6,7 @@ const observations = new AsyncLocalStorage<{
   versions: Record<string, string>;
   expected: Record<string, string>;
 }>();
-const keyFor = (owner: StorageOwner, recordId: string) =>
+export const storageObservationKey = (owner: StorageOwner, recordId: string) =>
   JSON.stringify([owner.workbenchId, owner.extensionId, recordId]);
 export const isObservingStorage = () => observations.getStore() !== undefined;
 export const observeStorageVersion = (key: string, revision: string) => {
@@ -26,12 +26,12 @@ export const assertStorageVersion = (key: string, revision: string) => {
   if (expected !== undefined && expected !== revision) throw new StorageRevisionChangedError();
 };
 export const assertStorageRecord = (owner: StorageOwner, record: { recordId: string; revision: string }) =>
-  assertStorageVersion(keyFor(owner, record.recordId), record.revision);
+  assertStorageVersion(storageObservationKey(owner, record.recordId), record.revision);
 export const observeStorageRecord = <T extends { recordId: string; revision: string }>(
   owner: StorageOwner,
   record: T,
 ) => {
-  observeStorageVersion(keyFor(owner, record.recordId), record.revision);
+  observeStorageVersion(storageObservationKey(owner, record.recordId), record.revision);
   return record;
 };
 export const withoutStorageObservation = <T>(action: () => Promise<T>) => observations.exit(action);
@@ -41,14 +41,15 @@ export const withStorageObservation = async <T>(expected: Record<string, string>
   return { value, versions };
 };
 export const storageObserver = {
-  expected: (owner: StorageOwner, recordId: string) => observations.getStore()?.expected[keyFor(owner, recordId)],
+  expected: (owner: StorageOwner, recordId: string) =>
+    observations.getStore()?.expected[storageObservationKey(owner, recordId)],
   read: (owner: StorageOwner, record: { recordId: string; revision: string }) => {
     observeStorageRecord(owner, record);
   },
   group: (_owner: StorageOwner, group: StorageGroup) => group,
   committed: (owner: StorageOwner, records: { recordId: string; revision: string }[]) => {
     for (const record of records) {
-      commitStorageVersion(keyFor(owner, record.recordId), record.revision);
+      commitStorageVersion(storageObservationKey(owner, record.recordId), record.revision);
     }
   },
 };

@@ -1,6 +1,7 @@
 import { type NativeDocumentSource, type NativeTextTarget, resolveFileRendererPresentation } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { ArtifactObservationChanged } from "../records-native/artifact-source";
 import { resolveWorkspaceField } from "../records-native/workspace-source";
 import { withStorageObservation } from "../shared-files/storage-observation";
 import { resolveNativeFilePresentation } from "./file-source";
@@ -87,7 +88,7 @@ const resolveProviderAccess = async (deps: ExtensionsRouteDeps, input: ProviderT
 };
 
 /** Recheck domain access and identity without importing a physical byte observation into the text authority. */
-export const resolveNativeTextAccess = async (
+const readNativeTextAccess = async (
   deps: ExtensionsRouteDeps,
   input: NativeTextTarget & Verification & { projectId: string; signal?: AbortSignal },
 ) => {
@@ -137,4 +138,18 @@ export const resolveNativeTextAccess = async (
     content,
     projectionTarget: { fileRendererId: input.fileRendererId, resource: input.resource, pageParams: input.pageParams },
   };
+};
+
+export const resolveNativeTextAccess = async (
+  deps: ExtensionsRouteDeps,
+  input: Parameters<typeof readNativeTextAccess>[1],
+) => {
+  try {
+    return await readNativeTextAccess(deps, input);
+  } catch (error) {
+    if (!(error instanceof ArtifactObservationChanged)) throw error;
+    input.signal?.throwIfAborted();
+    // Read the provider once more with fresh permissions. Never replay a user's edit.
+    return readNativeTextAccess(deps, input);
+  }
 };
