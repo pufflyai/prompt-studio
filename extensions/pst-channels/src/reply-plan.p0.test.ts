@@ -2153,3 +2153,46 @@ test("a queued Supervisor thread post waits while policy verification reloads", 
     reactionRoutes.delete(ctx.projectId);
   }
 });
+
+test("a missing Supervisor leaves independent conversations running and explains the pending request", async () => {
+  const { ctx, state, drain, storage, inbound } = await setup();
+  await drain(3);
+  state.refusal = "command_not_found";
+  ctx.extensions = { list: async () => ({ extensions: [] }) as never, install: async () => {} };
+  const { agentTarget: _ignored, ...other } = binding;
+  await writeBinding(storage, { ...other, channelId: "C456", harness: { harnessId: "agent" } });
+  const message = {
+    ...root,
+    channelId: "C456",
+    eventId: "Ev456",
+    threadTs: "1710000001.000001",
+    messageTs: "1710000001.000001",
+  };
+  await acceptInbound(storage, message);
+  let admissions = 0;
+  let receipt: SessionSubmissionReceipt | null = null;
+  ctx.sessions.submissions = {
+    get: async () => receipt,
+    submit: async ({ key }) => {
+      admissions++;
+      receipt = {
+        key,
+        projectId: ctx.projectId,
+        deviceId: running.deviceId,
+        sessionId: "second",
+        requestId: "second:1",
+        status: "running",
+        assistantMessageIds: [],
+      };
+      return receipt;
+    },
+  };
+  await drain(10);
+  expect(admissions).toBe(1);
+  expect((await readInbound(storage, inboundId(message))).value?.status).toBe("submitted");
+  expect(await inbound()).toMatchObject({ status: "submitted", diagnostic: "target_unavailable" });
+  state.refusal = null;
+  await drain(2);
+  expect((await inbound())?.diagnostic).toBeUndefined();
+  expect(state.prompts).toHaveLength(1);
+});

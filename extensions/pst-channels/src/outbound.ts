@@ -1,4 +1,4 @@
-import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { CommandContext, StoragePredicate } from "@pstdio/sdk/extensions";
 import { deliveryAllowed } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { monitorGateway } from "./gateway-monitor";
@@ -19,26 +19,52 @@ import {
 } from "./store";
 import { legacyAlertAllowed } from "./supervisor-alerts";
 
-const lookupPending = async (ctx: CommandContext, status: "queued" | "failed", teamId: string) =>
-  ctx.storage.records.query({
-    index: "deliveries",
-    where: {
-      all: [
-        { field: "teamId", op: "eq", value: teamId },
-        { field: "status", op: "eq", value: status },
-        { field: "grantRevision", op: "notEmpty" },
-        ...(status === "failed"
-          ? [
-              { field: "retryAt", op: "notEmpty" as const },
-              { field: "retryAt", op: "lte" as const, value: Date.now() },
-            ]
-          : []),
+// Writes invalidate storage cursors. Resume each lane after the last ordered
+// key and wrap at the end so a deferred page cannot hide later deliveries.
+const pendingPages = (ctx: CommandContext, status: "queued" | "failed", teamId: string) => {
+  let after: StoragePredicate | undefined;
+  return async () => {
+    const page = await ctx.storage.records.query({
+      index: "deliveries",
+      where: {
+        all: [
+          ...(after ? [after] : []),
+          { field: "teamId", op: "eq", value: teamId },
+          { field: "status", op: "eq", value: status },
+          { field: "grantRevision", op: "notEmpty" },
+          ...(status === "failed"
+            ? [
+                { field: "retryAt", op: "notEmpty" as const },
+                { field: "retryAt", op: "lte" as const, value: Date.now() },
+              ]
+            : []),
+        ],
+      },
+      orderBy: [
+        { field: "createdAt", direction: "asc" },
+        { field: "id", direction: "asc" },
       ],
-    },
-    orderBy: [{ field: "createdAt", direction: "asc" }],
-    fields: ["id"],
-    limit: 20,
-  });
+      fields: ["id", "createdAt"],
+      limit: 20,
+    });
+    const last = page.records.at(-1)?.fields;
+    after = undefined;
+    if (page.cursor && typeof last?.createdAt === "number" && typeof last.id === "string") {
+      after = {
+        any: [
+          { field: "createdAt", op: "gt", value: last.createdAt },
+          {
+            all: [
+              { field: "createdAt", op: "eq", value: last.createdAt },
+              { field: "id", op: "gt", value: last.id },
+            ],
+          },
+        ],
+      };
+    }
+    return page;
+  };
+};
 
 const busyPause = 500;
 const idlePause = 5000;
@@ -86,6 +112,8 @@ export const outboundWorker = async (
 
   // Poll every half second while there is work. With nothing pending, back off to five seconds so
   // an idle connection does not keep the backend busy; work queued in this process wakes it early.
+  const queuedPage = pendingPages(ctx, "queued", running.teamId);
+  const retryPage = pendingPages(ctx, "failed", running.teamId);
   let pause = busyPause;
   let mirrorCursor: string | undefined;
   let nextMirror = 0;
@@ -106,10 +134,7 @@ export const outboundWorker = async (
     monitor?.progress("inbound");
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
     monitor?.progress("deliveries");
-    const [queued, retryable] = await Promise.all([
-      lookupPending(ctx, "queued", running.teamId),
-      lookupPending(ctx, "failed", running.teamId),
-    ]);
+    const [queued, retryable] = await Promise.all([queuedPage(), retryPage()]);
     const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     const pending = new Set(

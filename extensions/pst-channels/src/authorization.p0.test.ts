@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
 import { channelCommands } from "./commands";
@@ -1141,4 +1141,55 @@ test("a routine queues during provider replacement and rechecks authorization wh
   expect(await commands.postAllowed(ctx, queued)).toBe(true);
   changeRevision("new");
   expect(await commands.postAllowed(ctx, queued)).toBe(false);
+});
+
+test("more than one batch of deferred routine updates cannot starve a later eligible post", async () => {
+  const { storage, ctx, commands, automated, input } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const running = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, running);
+  await writeBinding(storage, source);
+  const execute = ctx.commands.execute;
+  let deferred = true;
+  ctx.commands.execute = (async (ref, params) => {
+    if (ref.id === "routines.show")
+      return { ok: false, status: "rejected", code: "extension_overloaded", reason: "busy" };
+    if (!deferred && ref.id === "posting-run")
+      return { ok: true, status: "success", value: { agentId: "project-agent", runId: "manual" } };
+    return execute(ref, params);
+  }) as typeof ctx.commands.execute;
+  const abort = new AbortController();
+  const posts: string[] = [];
+  jest.useFakeTimers();
+  try {
+    for (let i = 0; i < 24; i++) await commands.enqueuePost(automated, { ...input, key: String(i) });
+    jest.advanceTimersByTime(1000);
+    deferred = false;
+    const last = await commands.enqueuePost(automated, { message: "eligible" });
+    const worker = outboundWorker(
+      ctx,
+      running,
+      {
+        post: async ({ text }) => {
+          posts.push(text);
+          return { kind: "delivered", messageId: "1710000000.000002" };
+        },
+      },
+      abort.signal,
+    );
+    try {
+      for (let i = 0; i < 6; i++) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        jest.advanceTimersByTime(1000);
+      }
+      expect(posts).toEqual(["eligible"]);
+      expect(await deliveryJournal(storage).read(last.id)).toMatchObject({ status: "delivered" });
+    } finally {
+      abort.abort();
+      await worker;
+    }
+  } finally {
+    jest.useRealTimers();
+  }
 });

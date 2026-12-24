@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, isHostBusy, readAgentRequest, resolveAgentRequest } from "./agent-target";
 import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
-import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
+import { type InboundContext, replyContext, setInboundStatus, supervisorWaiting } from "./inbound-status";
 import {
   allowsInbound,
   type Binding,
@@ -337,17 +337,9 @@ export const drainInbound = async (
   await restoreWorking(ctx, items, running, localGateway).catch(() =>
     ctx.logger.warn("Could not restore Slack working status."),
   );
+  let supervisorBusy = false;
   const handled = new Set<string>();
-  for (const { fields } of items.records) {
-    if (
-      typeof fields.id !== "string" ||
-      typeof fields.conversationId !== "string" ||
-      handled.has(fields.conversationId)
-    )
-      continue;
-    if (!(await localGateway())) return true;
-    const { value } = await readInbound(ctx.storage, fields.id);
-    if (!value) continue;
+  const processEvent = async (value: Inbound) => {
     let binding: Binding | undefined;
     try {
       const matched = await matchingBinding(ctx, value);
@@ -359,17 +351,36 @@ export const drainInbound = async (
         running.inboundAppId !== value.appId
       ) {
         await setInboundStatus(ctx, value, "skipped", "binding_changed");
-        continue;
+        return;
       }
       // While the thread's agent works, later messages go to it right away instead of waiting.
-      if (value.status !== "submitted") handled.add(fields.conversationId);
+      if (value.status !== "submitted") handled.add(value.conversationId);
+      if (supervisorBusy && binding?.agentTarget) return;
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
+      if (binding?.agentTarget) await supervisorWaiting(ctx, value, false);
     } catch (error) {
-      // Every later message would hit the same busy host. False lets the worker back off.
-      if (isHostBusy(error)) return false;
+      // Back off Supervisor lookups without blocking independent session bindings.
+      if (binding?.agentTarget && isHostBusy(error)) {
+        supervisorBusy = true;
+        await supervisorWaiting(ctx, value, true);
+        return;
+      }
+      if (isHostBusy(error)) return "busy";
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
+  };
+  for (const { fields } of items.records) {
+    if (
+      typeof fields.id !== "string" ||
+      typeof fields.conversationId !== "string" ||
+      handled.has(fields.conversationId)
+    )
+      continue;
+    if (!(await localGateway())) return true;
+    const { value } = await readInbound(ctx.storage, fields.id);
+    if (!value) continue;
+    if ((await processEvent(value)) === "busy") return false;
   }
   // Pending requests include running agent replies, which the gateway keeps polling quickly.
-  return items.records.length > 0;
+  return !supervisorBusy && items.records.length > 0;
 };
