@@ -8,7 +8,7 @@ import {
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { bookMenu, decisionPanelMenu } from "./book-menu";
+import { bookTitle } from "./book-presentation";
 import { readIndex } from "./read-index";
 import { changed } from "./records";
 import { resolveEntry, resourceEntries, resourceSpecs } from "./resource-catalog";
@@ -41,7 +41,13 @@ export const resourceContributions = resourceSpecs.map((spec) => {
     parent: { kind: "page", id: "book" },
     resource: { kinds: [kind.ref] },
     ...(spec.id === "decision" || spec.id === "idea" ? { panelView: decisionPanel } : {}),
-    main: { kind: "view", view: { kind: "view", id: "book" }, cardinality: "one", presentation: "page", tab: bookMenu },
+    main: {
+      kind: "view",
+      view: { kind: "view", id: "book" },
+      cardinality: "one",
+      presentation: "page",
+      tab: bookTitle,
+    },
     slots: [],
   });
   const search = defineCommandPaletteResource({
@@ -83,7 +89,7 @@ export const decisionViewer = definePlacement({
   id: decisionPanel.id,
   mode: workbenchModes.project,
   region: "side",
-  tab: decisionPanelMenu,
+  tab: bookTitle,
   item: {
     kind: "binding",
     binding: {

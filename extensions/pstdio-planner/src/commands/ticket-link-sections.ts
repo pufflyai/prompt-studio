@@ -13,7 +13,7 @@ import { ticketPageTarget } from "../data/ticket-page-target";
 import { ticketResourceReference } from "../data/ticket-resource-hierarchy";
 import type { TicketSummary } from "../data/ticket-summary";
 import type { Ticket } from "../data/types";
-import { appendTicketActions } from "../row-actions";
+import { renderAppendTicket } from "../row-content";
 
 export const ticketRelationshipSections = (
   ticket: Ticket,
@@ -125,7 +125,7 @@ export const mergeTicketLinkSections = (
   }
   const ticketNode = groups.get("ticket")?.nodes[0];
   if (ticketNode)
-    appendTicketActions(
+    renderAppendTicket(
       ticketNode,
       [...groups.values()].filter((section) => section.nodes.length === 0).flatMap((section) => section.actions ?? []),
     );

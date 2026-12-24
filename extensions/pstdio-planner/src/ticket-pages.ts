@@ -3,7 +3,6 @@ import { attentionPanel } from "./attention-panel";
 import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
 import { ticketDocumentPage, ticketRequestsPage } from "./data/ticket-page-target";
 import { ticketResourceKind } from "./resource-kinds";
-import { ticketTabActions } from "./tab-actions";
 
 export const createTicketPages = (tickets: ViewRef, editor: ViewRef, requests: ViewRef) => {
   const ticketBoardPanel = definePlacement({
@@ -25,9 +24,7 @@ export const createTicketPages = (tickets: ViewRef, editor: ViewRef, requests: V
       view: tickets,
       cardinality: "one",
       tab: {
-        query: () => ({
-          ...ticketTabActions(),
-        }),
+        query: () => ({}),
       },
     },
     panelView: ticketBoardPanel.ref,

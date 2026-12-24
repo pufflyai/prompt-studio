@@ -8,7 +8,6 @@ import {
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
-import { surface } from "./src/action-surface";
 import { catalogView } from "./src/catalog-view";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
@@ -21,6 +20,7 @@ import {
   deployedTestOutputView,
   deployedWorkspaceLogsView,
   openDeployedMachine,
+  renderMachine,
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
 } from "./src/deployed-machine";
@@ -37,6 +37,7 @@ import { createMachineProvider } from "./src/machines";
 import { machinesView, templatesView, workspacesView } from "./src/native-tables";
 import { commands as relayCommands } from "./src/relay/commands";
 import { deployedInstanceKind, deployedMachineKind, instanceKind, machineKind, templateKind } from "./src/resources";
+import { renderDeployments, renderMachines, renderWorkspaces } from "./src/rich-views";
 import { selectionCommands } from "./src/selection-commands";
 import { tableCommands } from "./src/table-commands";
 import { deleteTemplateRow, openCatalog, saveTemplate, viewTemplateRow } from "./src/template-commands";
@@ -57,6 +58,7 @@ import {
   instancesPage,
   navigation,
   relayMonitoringView,
+  renderInstances,
 } from "./src/workbench";
 import { workspaceHistoryCommands } from "./src/workspace-history-view";
 import { monitoringCommands } from "./src/workspace-monitoring-commands";
@@ -100,7 +102,6 @@ const workspaceCommands = [
 ];
 
 export default defineExtension({
-  surface,
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   skills: [
     defineSkill({
@@ -168,22 +169,22 @@ export default defineExtension({
   workspaceTypes: [createMachineProvider()],
   resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind],
   views: [
-    workspacesView,
+    renderWorkspaces(workspacesView),
     cloudDevicesView,
     cloudLogsView,
     relayMonitoringView,
-    templatesView,
-    machinesView,
+    renderInstances(templatesView),
+    renderInstances(renderMachines(machinesView)),
     catalogView,
     templateFileView,
-    deployedMachinesView,
+    renderDeployments(deployedMachinesView),
     deployedTemplatesView,
     psxView,
     usersView,
-    deployedTestOutputView,
-    deployedWorkspaceLogsView,
+    renderMachine(deployedTestOutputView),
+    renderMachine(deployedWorkspaceLogsView),
     workspaceMonitoringView,
-    workspaceMonitoringDetailView,
+    renderMachine(workspaceMonitoringDetailView),
   ],
   pages: [instancesPage, instancePage, deployedPage, deployedMachinePage, catalogPage, templatePage],
   navigationItems: [navigation],

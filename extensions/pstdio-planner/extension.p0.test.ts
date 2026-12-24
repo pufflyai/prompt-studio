@@ -42,7 +42,9 @@ const seedBacklogTicket = async (storage: ReturnType<typeof createMemoryStorage>
   } satisfies Ticket);
 describe("pst planner extension contributions", () => {
   test("composes ticket actions and the properties panel separately from commands and resources", () => {
-    const actions = extension.surface?.filter((item) => item.kind === "action") ?? [];
+    const content = extension.views?.find((v) => v.id === "ticket-editor")?.content;
+    expect(extension).not.toHaveProperty("surface");
+    const actions = content?.filter((item) => item.kind === "action") ?? [];
     expect(actions).toHaveLength(7);
     for (const action of actions) {
       expect(extension.commands?.find((cmd) => cmd.id === action.command.id)).toBeDefined();
@@ -50,9 +52,7 @@ describe("pst planner extension contributions", () => {
     }
     expect(actions.find((item) => item.command.id === "archive-ticket")?.when?.metadata).toEqual({ archived: false });
     expect(actions.find((item) => item.command.id === "unarchive-ticket")?.when?.metadata).toEqual({ archived: true });
-    expect(extension.surface).toContainEqual(
-      expect.objectContaining({ kind: "panel", id: "ticket.properties", side: "right" }),
-    );
+    expect(content).toContainEqual(expect.objectContaining({ kind: "panel", id: "ticket.properties", side: "right" }));
     expect(extension.commands?.some((command) => "menus" in command)).toBe(false);
     expect(extension.resourceKinds?.some((resource) => "menuSlots" in resource)).toBe(false);
     expect(extension).not.toHaveProperty("viewMenus");

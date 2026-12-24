@@ -16,7 +16,7 @@ import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
 import { openInIsolationCommand, stopIsolationCommand } from "./src/isolation-commands";
-import { devSurface, navigationTrees, pages, statusBarItems, views } from "./src/pages";
+import { navigationTrees, pages, statusBarItems, views } from "./src/pages";
 import {
   cleanupDeletedPreview,
   cleanupPreviewRun,
@@ -111,7 +111,7 @@ export default defineExtension({
     repairDryRunCommand,
   ],
   resourceKinds: [isolatedPreviewResource],
-  views: [...views, isolatedPreviewResourceView],
+  views: [...views(openInVscodeCommand.ref), isolatedPreviewResourceView],
   pages: [...pages, isolatedPreviewResourcePage],
   statusBarItems,
   hooks: [cleanupDeletedPreview, cleanupRemovedPreview, recoverPreviewCleanup],
@@ -143,7 +143,6 @@ export default defineExtension({
   storageIndexes: [analysisIndex],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   navigationTrees,
-  surface: devSurface(openInVscodeCommand.ref),
   keybindings: [
     ...(
       [

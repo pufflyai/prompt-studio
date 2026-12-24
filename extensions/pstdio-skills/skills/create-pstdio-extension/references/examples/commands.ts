@@ -1,14 +1,7 @@
-import {
-  defineCommand,
-  defineExtension,
-  defineResourceKind,
-  params,
-  resourceMenuSlotRef,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, defineExtension, defineResourceKind, params } from "@pstdio/sdk/extensions";
 
 const ticket = defineResourceKind({
   id: "example-ticket",
-  menuSlots: [{ id: "header-actions", placement: "header-primary", access: "owner" }],
 });
 const createTicket = defineCommand({
   id: "example-create-ticket",
@@ -25,14 +18,6 @@ const createTicket = defineCommand({
 const runAttempt = defineCommand({
   id: "example-run-attempt",
   title: "Run attempt",
-  menus: [
-    {
-      slot: resourceMenuSlotRef(ticket.ref, "header-actions"),
-      label: "Run attempt",
-      icon: "play",
-      presentation: "button",
-    },
-  ],
   async run(ctx) {
     return { ticket: ctx.resource?.id };
   },

@@ -28,13 +28,16 @@ test("New session in an existing viewer starts a draft immediately with its work
   });
   const snapshot = await conversationTab.query(ctx, { renderer: { rendererId: "conversation", resource } });
   expect(snapshot.tooltip).toBe(await copySessionNickname.run(ctx, { sessionId: resource.id }));
-  const action = snapshot.menu?.flatMap((group) => group.rows).find((row) => row.id === "new-session")?.action;
-  if (action?.kind !== "command") throw new Error("New session must use the public command contract.");
-  const command = extension.commands?.find((command) => command.id === action.target.command.id);
+  expect(snapshot.menu).toBeUndefined();
+  const action = extension.views
+    ?.find((v) => v.id === "conversation")
+    ?.content?.find((c) => c.kind === "action" && c.command.id === newInViewer.ref.id);
+  if (action?.kind !== "action") throw new Error("Missing New session");
+  const command = extension.commands?.find((command) => command.id === action.command.id);
   if (!command) throw new Error("The provider must declare its New session action.");
-  // The tab action needs no form; workspace/device come from its captured resource.
+  // The action needs no form; workspace/device come from its captured resource.
   expect(Object.values(command.params ?? {}).filter((param) => param.resolvedFrom !== "resource")).toHaveLength(0);
-  expect(action.target.command).toEqual(newInViewer.ref);
+  expect(action.command).toEqual(newInViewer.ref);
   await newInViewer.run(ctx, {});
   expect(opened).toEqual([
     expect.objectContaining({

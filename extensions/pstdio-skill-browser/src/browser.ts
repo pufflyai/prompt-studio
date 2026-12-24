@@ -12,8 +12,8 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { createSurface } from "./action-surface";
 import { filePresentation, treePresentation } from "./presentations";
+import { renderSkill } from "./rich-views";
 import { readSkill, selectedSkillFile } from "./skill-content";
 import { skillNavigation } from "./skill-navigation";
 
@@ -139,9 +139,8 @@ export const commands = {
 export const browser = {
   resourceKinds: [skill],
   commands: Object.values(commands),
-  views: [viewer, list, details],
+  views: [renderSkill(viewer, details.ref), list, details],
   pages: [skills, detail],
-  surface: createSurface(viewer.ref, details.ref),
   navigationItems: [
     defineNavigationItem({
       id: "skills",

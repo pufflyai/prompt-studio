@@ -1,5 +1,6 @@
 ---
 "artifacts": patch
+"skills": patch
 "cloud-control": patch
 "notes": patch
 "planner": patch
@@ -9,4 +10,4 @@
 "workspaces": patch
 ---
 
-Move action layouts and attached panels into extension-owned React components. Keep the same commands, keyboard controls, resource checks and panel positions.
+Compose controls and panels with their views. Keep extension actions out of workbench chrome while retaining clicked-resource actions and keyboard access.

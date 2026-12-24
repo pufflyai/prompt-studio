@@ -10,7 +10,7 @@ import { refreshEvents } from "./events";
 import { workspaceResource } from "./model";
 import { treePresentation } from "./presentations";
 import { workspacePages } from "./refs";
-import { workspaceRowActions } from "./row-actions";
+import { renderWorkspaceRow } from "./row-content";
 
 export const sidebarView = defineComponentView({
   id: "sidebar",
@@ -50,7 +50,7 @@ export const sidebarView = defineComponentView({
               canHide: true,
               canReorder: true,
               target: { kind: "page", page: workspacePages.list },
-              ...workspaceRowActions(),
+              ...renderWorkspaceRow(),
             },
           ],
         },

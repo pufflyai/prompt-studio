@@ -1,5 +1,4 @@
 import { defineExtension, defineKeybinding, packageAsset } from "@pstdio/sdk/extensions";
-import { createSurface } from "./src/action-surface";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
@@ -16,6 +15,7 @@ import {
   workspaces,
 } from "./src/pages";
 import { relatedResourcesView } from "./src/related-resources";
+import { renderFiles, renderWorkspaces } from "./src/rich-views";
 import { fileSearch } from "./src/search";
 import { sidebar, sidebarView } from "./src/sidebar";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./src/views";
@@ -37,9 +37,9 @@ export default defineExtension({
   commands: Object.values(commands),
   commandPaletteResources: [fileSearch],
   views: [
-    fileView,
+    renderFiles(fileView, filesTree.ref),
     filesTree,
-    workspacesView,
+    renderWorkspaces(workspacesView),
     historyView,
     summaryView,
     changesView,
@@ -48,7 +48,6 @@ export default defineExtension({
     sidebarView,
   ],
   pages: [workspaces, workspace, files, folder, history, overview, relatedResources, action, createPage, devicePage],
-  surface: createSurface(fileView.ref, filesTree.ref),
   navigationTrees: [sidebar, ...workspaceSessionTrees],
   keybindings: [
     defineKeybinding({ id: "go-workspaces", layer: "go", key: "W", sticky: true, action: target }),

@@ -2,7 +2,6 @@ import { definePage, l10n, type PageSlot, workbenchModes, workbenchResourceKinds
 import { fileView } from "./files";
 import { workspaceFileDocument } from "./refs";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
-import { workspaceTabActions } from "./tab-actions";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./views";
 
 const mode = workbenchModes.project;
@@ -38,7 +37,6 @@ export const workspaces = definePage({
     tab: {
       query: () => ({
         label: workspaceListTitle,
-        ...workspaceTabActions(),
       }),
     },
   },

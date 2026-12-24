@@ -1,8 +1,8 @@
 import { l10n } from "@pstdio/sdk/extensions";
-import { composeTreeActions, TreeAction } from "@pstdio/sdk/extensions/components";
+import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
 import { workspaceCommands } from "./refs";
-export const workspaceRowActions = () =>
-  composeTreeActions(
+export const renderWorkspaceRow = () =>
+  renderTreeRow(
     <TreeAction
       id="create-workspace"
       label={l10n("action.create", "Create workspace")}
@@ -13,10 +13,10 @@ export const workspaceRowActions = () =>
 
 import type { WorkspaceFileEntry } from "@pstdio/sdk/api";
 import { type TreeAction as TreeCommand, workbenchCommands } from "@pstdio/sdk/extensions";
-import { composeGroupActions, NavigationAction } from "@pstdio/sdk/extensions/components";
+import { NavigationAction, renderGroup } from "@pstdio/sdk/extensions/components";
 
-export const deviceGroupActions = () =>
-  composeGroupActions(
+export const renderDeviceGroup = () =>
+  renderGroup(
     <NavigationAction
       id="create"
       label={l10n("action.create", "Create workspace")}
@@ -39,9 +39,9 @@ const absolutePath = (root: string, path: string) => {
   return `${root.replace(/[/\\]+$/, "")}${separator}${path.split("/").join(separator)}`;
 };
 
-export const fileRowActions = (entry: WorkspaceFileEntry, writable: boolean, root?: string | null) => {
+export const renderFileRow = (entry: WorkspaceFileEntry, writable: boolean, root?: string | null) => {
   const directory = entry.type === "directory";
-  return composeTreeActions(
+  return renderTreeRow(
     <>
       {directory && writable && (
         <>

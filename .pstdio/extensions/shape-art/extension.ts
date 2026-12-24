@@ -9,8 +9,8 @@ import {
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { createSurface } from "./src/action-surface";
 import { commands } from "./src/commands";
+import { renderStudio } from "./src/rich-views";
 import { settingsView } from "./src/settings-view";
 import { studioCommands } from "./src/studio-commands";
 
@@ -65,8 +65,7 @@ export default defineExtension({
       }),
     ),
   ],
-  views: [studio, settingsView],
-  surface: createSurface(studio.ref, settingsView.ref),
+  views: [renderStudio(studio, settingsView.ref), settingsView],
   pages: [page],
   navigationItems: [
     defineNavigationItem({

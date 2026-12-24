@@ -1,5 +1,5 @@
 import { defineNavigationItem, defineNavigationTree, definePage, workbenchModes } from "@pstdio/sdk/extensions";
-import { createSurface } from "./action-surface";
+import { renderSettings, renderThread } from "./rich-views";
 import { channelResource, runResource, settingsSection, threadResource } from "./store";
 import { digestView } from "./views/digest";
 import { radarTabTarget, radarTree } from "./views/navigation";
@@ -77,15 +77,13 @@ export const pages = [radarPage, threadsPage, threadPage, runPage, settingsPage]
 export const views = [
   analysisView,
   threadsBoard,
-  threadView,
+  renderThread(threadView, threadSummaryView.ref),
   threadSummaryView,
   digestView,
-  settingsView,
+  renderSettings(settingsView, settingsMenu.ref),
   settingsMenu,
   radarTree,
 ];
-// Attached menus give the summary and the section list the host's resizable, closable layout.
-export const surface = createSurface(threadView.ref, threadSummaryView.ref, settingsView.ref, settingsMenu.ref);
 export const navigationItems = [
   defineNavigationItem({
     id: "radar",

@@ -9,14 +9,14 @@ The public contracts are [Workbench composition](https://prompt.studio/docs/refe
 | Need | Pattern |
 | --- | --- |
 | Searchable domain objects | Resource kind, resource page, and command-palette provider |
-| Navigation beside an editor | Native tree attached through `viewMenus` |
+| Navigation beside an editor | Native tree inside `renderView` using `Panel` |
 | Properties belonging to the current view | Attached controls view |
 | Independent auxiliary content | Side or Secondary Panel |
 | Controls tightly coupled to a preview | Toolbar inside the Main webview |
 | Standard forms | Native controls with typed parameter definitions |
 | Custom interactive content | Webview using exported shared UI components |
 
-An attached menu follows its owner view and uses the host's resizable layout. Use an independent panel when the content has its own lifecycle or needs to remain available beyond that view. A preview's local toolbar is part of its content, not another panel.
+Compose controls alongside the body in JSX. A child panel stays with its owning view. Keep menus out of workbench chrome. Use an independent panel when the content has its own lifecycle or needs to remain available beyond that view. A preview's local toolbar is part of its content, not another panel.
 
 The [resource reviewer](examples/resource-reviewer/extension.ts) combines these patterns. Its catalog drives tree navigation and palette results through the same page-target helper. Registering a resource kind alone does not provide search results or a destination. Preserve resource ownership and project fields when forwarding an existing resource.
 
@@ -41,7 +41,7 @@ Declare a reusable browser or viewer with `definePlacement`, then reference it f
 
 A browser opens resources with a page target, which targets Main. A viewer switches itself with `{ kind: "viewer", operation: "switch", from: props.resource, resource: next }`. After creation, use `operation: "replace"`. The host captures the caller, project and deletion version. Do not send a placement identity or inspect host layout. A current Main landing can supply `page` and omit `from`; a Main resource can supply a compatible destination page. A panel viewer omits `page`. A switch to a resource already open elsewhere focuses that viewer without changing the caller.
 
-Webviews receive viewer coordinates in `viewLocation`; `pageLocation` describes Main. A resource-free page can supply a view breadcrumb label and menu through `main.tab`. The page keeps its title before that view crumb. Page navigation items can use `intent: "restore"` to restore the page context; omit it to open the landing state. Memory never reserves a resource: if Side owns the remembered resource, restoring opens the landing state.
+Webviews receive viewer coordinates in `viewLocation`; `pageLocation` describes Main. A resource-free page can supply a view breadcrumb label through `main.tab`. The page keeps its title before that view crumb. Page navigation items can use `intent: "restore"` to restore the page context; omit it to open the landing state. Memory never reserves a resource: if Side owns the remembered resource, restoring opens the landing state.
 
 Use `replaces: [oldPageSlotRef]` on an independent placement when migrating a public page slot. Keep and deprecate the old exported ref. The host migrates saved owners and resolves old links. Do not register duplicate hidden slots or redirect through a webview.
 

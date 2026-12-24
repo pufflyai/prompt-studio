@@ -72,7 +72,7 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 
 ### Commands are the single entry point
 
-A command with `cli: true` is also a CLI command. Toolbar actions, row actions, menus, and the palette call the same command. Return JSON data. A person and an agent then use one code path. Check both entry points: run `pst <name> <command> --help`, call the command from the CLI, and use the same action in the dashboard.
+A command with `cli: true` is also a CLI command. View controls, row actions, and the palette call the same command. Return JSON data. A person and an agent then use one code path. Check both entry points: run `pst <name> <command> --help`, call the command from the CLI, and use the same action in the dashboard.
 
 ### Storage results and writes
 

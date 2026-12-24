@@ -1,8 +1,8 @@
 import { params } from "@pstdio/sdk/extensions";
-import { composeTreeActions, TreeAction } from "@pstdio/sdk/extensions/components";
+import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
 import { deleteTicketFileCommand, renameTicketFileCommand } from "./commands/ticket-files";
-export const fileRowActions = (ticketId: string, fileId: string, name: string) =>
-  composeTreeActions(
+export const renderFileRow = (ticketId: string, fileId: string, name: string) =>
+  renderTreeRow(
     <>
       <TreeAction
         id="rename"
@@ -24,10 +24,10 @@ export const fileRowActions = (ticketId: string, fileId: string, name: string) =
   );
 
 import type { TreeAction as Command, TreeNode } from "@pstdio/sdk/extensions";
-export const appendTicketActions = (node: TreeNode, actions: Command[]) => {
+export const renderAppendTicket = (node: TreeNode, actions: Command[]) => {
   Object.assign(
     node,
-    composeTreeActions(
+    renderTreeRow(
       [...(node.contextMenuActions ?? []), ...actions].map((action) => <TreeAction key={action.id} {...action} />),
     ),
   );

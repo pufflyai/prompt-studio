@@ -14,7 +14,6 @@ import { notesFileAccess } from "./file-access";
 import { documents } from "./mounts";
 import { filePresentation } from "./presentations";
 import { note } from "./resource-kinds";
-import { noteTabActions } from "./tab-actions";
 import { noteText } from "./text-source";
 
 export { notesChanged } from "./events";
@@ -93,9 +92,7 @@ export const notesPage = definePage({
     view: editor.ref,
     cardinality: "one",
     tab: {
-      query: () => ({
-        ...noteTabActions(),
-      }),
+      query: () => ({}),
     },
   },
   slots: [],

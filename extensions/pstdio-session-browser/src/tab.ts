@@ -1,7 +1,6 @@
 import type { PlacementTabPresentation } from "@pstdio/sdk/extensions";
 import { l10n, viewDataEvents } from "@pstdio/sdk/extensions";
 import { sessionNickname } from "./session-nickname";
-import { sessionTabActions } from "./tab-actions";
 
 export const conversationTab: PlacementTabPresentation = {
   refreshEvents: [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged],
@@ -11,7 +10,6 @@ export const conversationTab: PlacementTabPresentation = {
     return {
       label: saved?.title ?? resource?.label ?? l10n("commands.new", "New session"),
       ...(resource?.type === "session" && { tooltip: sessionNickname(resource.id) }),
-      ...sessionTabActions(),
     };
   },
 };

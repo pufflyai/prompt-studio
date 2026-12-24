@@ -15,7 +15,7 @@ import { loadSelectedAncestors } from "./file-selection";
 import { entryName, filePath, joinPath, parentPath, workspaceTarget } from "./model";
 import { filePresentation, treePresentation } from "./presentations";
 import { workspaceFileDocument, workspacePages } from "./refs";
-import { createAction, fileRowActions } from "./row-actions";
+import { createAction, renderFileRow } from "./row-content";
 
 export const requireWorkspace = async (ctx: ExtensionContextBase, resource?: ResourceRef, id?: string) => {
   const workspace = await ctx.workspaces.get(id ?? resource?.id ?? "");
@@ -94,7 +94,7 @@ const fileNode = (
     tone: entry.git_ignored ? ("muted" as const) : undefined,
     ...(directory ? { icon: "folder", collapsible: true } : { fileName: entry.name, target: fileTarget() }),
     selected: entry.path === filePath(renderer.resource),
-    ...fileRowActions(entry, writable, workspace.rootPath),
+    ...renderFileRow(entry, writable, workspace.rootPath),
     canDrag: writable,
     canDrop: writable,
     metadata: { path: entry.path, type: entry.type },

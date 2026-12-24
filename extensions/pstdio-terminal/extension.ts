@@ -1,14 +1,13 @@
 import { defineExtension, packageAsset } from "@pstdio/sdk/extensions";
-import { surface } from "./src/action-surface";
 import { terminals } from "./src/resources";
+import { renderTerminal } from "./src/rich-views";
 import { openTerminal, openWorkspaceTerminal, terminal, terminalPlacement, terminalResource } from "./src/terminal";
 
 export default defineExtension({
-  surface,
   commandPaletteResources: [terminals],
   resourceKinds: [terminalResource],
   commands: [openTerminal, openWorkspaceTerminal],
-  views: [terminal],
+  views: [renderTerminal(terminal)],
   placements: [terminalPlacement],
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),

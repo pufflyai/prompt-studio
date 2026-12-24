@@ -9,10 +9,10 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { createSurface } from "./action-surface";
 import { hasFeatureFlags } from "./feature-flags/definitions";
 import { insightsPage, sessionsTable } from "./insights/view";
 import { treePresentation } from "./presentations";
+import { renderRuns } from "./rich-views";
 
 // Keep the original contribution IDs so saved status bar positions and tour targets still work.
 const devTools = defineView({
@@ -237,12 +237,12 @@ const storagePage = definePage({
   slots: [],
 });
 export const pages = [performancePage, comparePage, runsPage, healthPage, startupPage, storagePage, insightsPage];
-export const views = [
+export const views = (openInVscode: import("@pstdio/sdk/extensions").CommandRef) => [
   devTools,
   flagControls,
   trends,
   compare,
-  runs,
+  renderRuns(runs, runOptions.ref, openInVscode),
   runOptions,
   performanceTree,
   health,
@@ -259,5 +259,3 @@ export const navigationTrees = [
     resourceScope: "project",
   }),
 ];
-export const devSurface = (openInVscode: import("@pstdio/sdk/extensions").CommandRef) =>
-  createSurface(runs.ref, runOptions.ref, openInVscode);
