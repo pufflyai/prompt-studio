@@ -39,7 +39,7 @@ export const verifySessionTools = async (page: Page) => {
   if (await showSide.isVisible()) await showSide.click();
   const side = page.locator('[data-workbench-panel="side"]');
   await side.getByRole("button", { name: "Add panel", exact: true }).click();
-  await viewAction(page, "New session").click();
+  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
   const draft = side.getByRole("tab", { name: "New session", exact: true });
   await expect(draft).toBeVisible();
   const sideCreated = page.waitForResponse((response) => isSessionChatAction(response.request(), "submit"));
@@ -97,7 +97,7 @@ export const verifySessionTools = async (page: Page) => {
   if (await showSide.isVisible()) await showSide.click();
   await expect(side.getByRole("group", { name: "Available tabs" })).toBeVisible();
   await side.getByRole("button", { name: "Add panel", exact: true }).click();
-  await viewAction(page, "New session").click();
+  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
   await expect(draft).toBeVisible();
   await expect(side.getByTestId("content-editable").filter({ visible: true })).toBeVisible();
 };

@@ -52,7 +52,7 @@ test("Files opens without Home and workspace creation stays in a keyboard-access
     const device = page.getByText(capacity.deviceName, { exact: true }).filter({ visible: true });
     const openCreate = async () => {
       await device.click({ button: "right" });
-      await viewAction(page, "Create workspace").click();
+      await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
     };
     const location = page.url();
     const form = page.frameLocator('iframe[title="Workspace action"]');
