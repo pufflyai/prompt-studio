@@ -13,5 +13,4 @@ export const dashboardWidgetIds = {
   projectPicker: "dashboard-workbench.project-picker",
   createProject: "dashboard-workbench.create-project",
   projectFolder: "dashboard-workbench.project-folder",
-  sessionBubble: "dashboard-workbench.session-bubble",
 } as const;

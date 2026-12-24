@@ -223,3 +223,30 @@ test("completed navigation clears its sequence before shortcut mode opens again"
   core.keyboard.open();
   expect(core.keyboard.store.getState()).toMatchObject({ active: true, path: [], lastKey: undefined });
 });
+
+test("a status-bar widget's shortcut is listed only while the widget is drawn and not hidden", () => {
+  const core = createWorkbench();
+  core.views.registerView({ id: "list", title: "List", body: { kind: "react", render: () => null } });
+  core.statusBar.registerItem({
+    id: "acme.status-bar-item.sessions",
+    viewId: "list",
+    popoverViewId: "list",
+    slot: "leading",
+  });
+  core.keybindings.registerKeybinding({
+    id: "widget",
+    action: { kind: "status", item: { kind: "status-bar-item", extensionId: "acme", id: "sessions" } },
+    keybinding: "S",
+    layer: "go",
+  });
+  const listed = () => core.keyboard.catalog().filter((entry) => entry.id === "widget");
+  // Main fullscreen and modes with their own status chrome do not draw extension widgets.
+  expect(listed()).toHaveLength(0);
+  const drawn = core.statusBar.markItemRendered("acme.status-bar-item.sessions");
+  expect(listed()).toHaveLength(1);
+  core.statusBar.setItemHidden("acme.status-bar-item.sessions", true);
+  expect(listed()).toHaveLength(0);
+  core.statusBar.setItemHidden("acme.status-bar-item.sessions", false);
+  drawn.dispose();
+  expect(listed()).toHaveLength(0);
+});

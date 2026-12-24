@@ -22,8 +22,12 @@ export interface ReleaseHealth {
   testJobs: number;
   reportedJobs: number;
   pendingJobs: number;
-  failedJobs: { name: string; url: string }[];
-  published: boolean;
+  failedJobs: { name: string; url: string; conclusion?: string; failedTests?: number }[];
+  /** Identifies snapshots with Windows coverage and per-job failure attribution. */
+  evidenceVersion?: number;
+  backfillAt?: number;
+  production?: boolean;
+  published: boolean | null;
   errors: string[];
 }
 

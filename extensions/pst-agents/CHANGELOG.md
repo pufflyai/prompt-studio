@@ -1,5 +1,24 @@
 # agents
 
+## 0.7.0
+
+_2026-12-23_
+
+### Minor Changes
+
+- 26b018e: Show opening and final messages automatically and let active requests post updates to Activity and approved Slack destinations.
+
+### Patch Changes
+
+- c6ba297: Install Slack separately alongside Channels and reconnect the same Slack app to keep saved routes, permissions and thread history. Supervisor can now continue conversations from other channel providers.
+- 54f5170: Open sessions from Supervisor Activity in a side panel so the feed stays visible.
+- 60a7772: Fix a startup error that prevented Supervisor Activity from opening.
+- 1a89007: Open Supervisor Activity directly with project defaults. New profiles opened this way start with scheduled checks paused.
+
+  Send a new message or reply to another conversation in Supervisor Activity while Supervisor is still working. It starts or continues its own session instead of failing with "This agent already has an active request". Routines and scheduled wakes still wait for running work. Error messages in Supervisor no longer show internal error names.
+
+- 59a7c3c: A scheduled Supervisor wake that comes due during another Supervisor request now retries every 5 minutes, for up to about two hours, instead of failing. It still stops right away when an earlier run needs a person to resolve it.
+
 ## 0.6.0
 
 _2026-12-19_

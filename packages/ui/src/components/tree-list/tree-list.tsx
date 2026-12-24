@@ -1,10 +1,10 @@
 import { Box, Stack, type StackProps } from "@chakra-ui/react";
-import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, useContext } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListSection } from "./tree-list.types";
 import { TreeListBackground } from "./tree-list-background";
 import { buildVirtualRows } from "./tree-list-model";
-import { useTreeMovePreview } from "./tree-list-move-preview";
+import { TreeMovePreview, useTreeMovePreview } from "./tree-list-move-preview";
 import { TreeListMoveSurface } from "./tree-list-move-surface";
 import { MoveContent } from "./tree-list-node-row";
 import { TreeListNodes } from "./tree-list-nodes";
@@ -86,6 +86,7 @@ const StackTreeList = (props: TreeListProps) => {
     scrollRef,
   } = props;
   const rows = buildVirtualRows(sections, expandedSectionIds, expandedNodeIds);
+  const dropGroupId = useContext(TreeMovePreview)?.groupId;
   const keyboard = useTreeListKeyboardNavigation({
     rows,
     activeNodeId,
@@ -121,6 +122,8 @@ const StackTreeList = (props: TreeListProps) => {
             w="full"
             minW="0"
             maxW="full"
+            position="relative"
+            layerStyle={dropGroupId === section.id ? "dropTarget" : undefined}
             data-testid={`tree-list-section-${section.id}`}
           >
             {sectionRows

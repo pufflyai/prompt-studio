@@ -175,6 +175,9 @@ const registerStatusBarItems = (input: InternalRegisterWorkbenchExtensionContrib
       id: item.id,
       viewId: item.viewId,
       popoverViewId: item.popoverViewId,
+      label: item.label,
+      icon: item.icon,
+      activity: item.activity,
       slot: item.slot,
       order: item.order,
       isVisible: () =>

@@ -11,8 +11,9 @@ interface Approval {
 
 const minimumAgeSeconds = 86400;
 
-export const approvedReleases = (consumer: string, records: Approval[] = approvals, now = Date.now()) =>
-  records.flatMap(({ approvedBy, approvedAt, reason, packages }) => {
+export const approvedReleases = (consumer: string, records: Approval[] = approvals, now = Date.now()) => {
+  const key = consumer.replaceAll("\\", "/");
+  return records.flatMap(({ approvedBy, approvedAt, reason, packages }) => {
     const age = now - Date.parse(approvedAt);
     if (
       !approvedBy.trim() ||
@@ -21,8 +22,8 @@ export const approvedReleases = (consumer: string, records: Approval[] = approva
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(approvedAt)
     )
       throw new Error("Fresh install exceptions require a maintainer, UTC approval time and justification.");
-    if (age < 0 || age >= minimumAgeSeconds * 1000 || !Object.hasOwn(packages, consumer)) return [];
-    const releases = packages[consumer]!;
+    if (age < 0 || age >= minimumAgeSeconds * 1000 || !Object.hasOwn(packages, key)) return [];
+    const releases = packages[key]!;
     for (const release of releases) {
       if (
         typeof release !== "string" ||
@@ -32,6 +33,7 @@ export const approvedReleases = (consumer: string, records: Approval[] = approva
     }
     return releases;
   });
+};
 
 export const freshInstallArgs = (
   root: string,

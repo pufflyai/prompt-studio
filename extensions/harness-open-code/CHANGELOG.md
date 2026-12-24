@@ -1,5 +1,13 @@
 # harness-open-code
 
+## 0.49.1
+
+_2026-12-22_
+
+### Patch Changes
+
+- 6ee3cea: Update OpenCode to 2.6.6 for current provider catalogs.
+
 ## 0.49.0
 
 _2026-12-19_
