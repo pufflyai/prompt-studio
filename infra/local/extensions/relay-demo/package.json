@@ -11,7 +11,7 @@
     "pstdio": "^0.7.0"
   },
   "dependencies": {
-    "@pstdio/sdk": "^0.43.1"
+    "@pstdio/sdk": "workspace:*"
   },
   "icon": "Blocks"
 }
