@@ -6,6 +6,7 @@ import { isPreparationHost } from "pst-extensions";
 import { createRegistryClient, ExtensionRegistryError } from "pst-extensions/distribution";
 import { bundledStarter, initialRegistryRelease } from "./extension-bootstrap";
 import { requireExtensionRegistry } from "./extension-catalog";
+import { extensionInstallConcurrency } from "./extension-install-concurrency";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { InstallExtensionSourceInput, PreparedNamedInstallSource } from "./install-extension-source-types";
 import { trackPreparationStage } from "./preparation-stages";
@@ -108,4 +109,31 @@ export const createSharedNamedSourceCheckout = async (
       return source;
     },
   };
+};
+
+export const prepareCheckoutSources = async (
+  names: string[],
+  prepare: NonNullable<InstallExtensionSourceInput["prepareNamedSource"]>,
+  ref: string | undefined,
+  signal: AbortSignal,
+) => {
+  const sources: Record<string, PreparedNamedInstallSource> = {};
+  // Each name owns a directory. Wait for every write in a batch before
+  // handing off the checkout or letting the caller remove it on failure.
+  const distinct = [...new Set(names)];
+  for (let i = 0; i < distinct.length; i += extensionInstallConcurrency) {
+    const batch = distinct.slice(i, i + extensionInstallConcurrency);
+    const results = await Promise.allSettled(
+      batch.map(async (name) => {
+        signal.throwIfAborted();
+        return { name, source: await prepare(name, "", ref, signal) };
+      }),
+    );
+    signal.throwIfAborted();
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      sources[result.value.name] = result.value.source;
+    }
+  }
+  return sources;
 };

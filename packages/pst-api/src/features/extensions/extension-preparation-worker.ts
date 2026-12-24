@@ -16,7 +16,7 @@ import {
   settlePreparedInstallOnWorker,
 } from "./extension-install-transaction";
 import { checkExtensionRoots, checkExtensionSource } from "./extension-runtime";
-import { createSharedNamedSourceCheckout } from "./extension-source-checkout";
+import { createSharedNamedSourceCheckout, prepareCheckoutSources } from "./extension-source-checkout";
 import { removeInstalledSourceFiles } from "./extension-source-removal";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import {
@@ -26,7 +26,6 @@ import {
 import { buildExtensionWebview } from "./extension-webview-builder";
 import { inspectWebviewLoadKeyInWorker, inspectWebviewSourceInWorker } from "./extension-webview-source-inspection";
 import { installExtensionSource } from "./install-extension-source";
-import type { PreparedNamedInstallSource } from "./install-extension-source-types";
 import { disposePreparationStage, recoverPreparationStages } from "./preparation-stages";
 import {
   disposePreparationWatcher,
@@ -51,9 +50,7 @@ const prepareCheckout = async (
 ) => {
   const checkout = await createSharedNamedSourceCheckout(input.names, { ...input.options, signal, leaseId: input.id });
   try {
-    const sources: Record<string, PreparedNamedInstallSource> = {};
-    for (const name of input.names)
-      sources[name] = await checkout.prepareNamedSource(name, "", input.options.ref, signal);
+    const sources = await prepareCheckoutSources(input.names, checkout.prepareNamedSource, input.options.ref, signal);
     checkout.retain?.();
     return { id: input.id, sources };
   } catch (error) {

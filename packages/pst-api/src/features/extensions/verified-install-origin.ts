@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import { resolvePstHome } from "pst-paths";
 import { bundledStarter } from "./extension-bootstrap";
@@ -30,14 +30,14 @@ export const matchesInstalledRelease = async (
   source: { source_kind: string; source_path: string; source_ref: string | null },
   extensionId: string,
   registry?: string,
-  allowSeed = false,
+  seedMode?: ExtensionApiMode,
 ) => {
   const ref = source.source_ref;
   if (!ref || source.source_kind !== "registry") return false;
   const recorded = parseRegistrySourceRef(ref);
   if (!recorded || canonicalExtensionId(recorded.id) !== extensionId) return false;
   if (recorded.registry !== registry) {
-    const seed = allowSeed && bundledStarter(extensionId);
+    const seed = seedMode && bundledStarter(extensionId, seedMode);
     if (!seed || recorded.registry !== seed.url || recorded.version !== seed.release.version) return false;
   }
   const baseline = readBaseline(resolvePstHome(), ref);
