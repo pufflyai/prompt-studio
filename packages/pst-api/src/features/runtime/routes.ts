@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { BROWSER_LOGIN_FRAGMENT_PARAM, type RuntimeReadyResponse } from "pst-api-contracts";
+import { shutdownLogger } from "../../lib/logger";
 import type { AppBindings } from "../../types";
 import type { RuntimeAdmission } from "./runtime-admission";
 import {
@@ -146,8 +147,20 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
       return c.json({ activity: result.activity, confirmation: result.confirmation, error: "runtime_active" }, 409);
     }
 
-    if (force || hasActivity(result.activity)) await deps.cancelActivity(result.activity);
-    deps.host.announceShutdown();
+    // Admission has closed. A failed cleanup must not strand a runtime that can no longer accept work.
+    try {
+      if (force || hasActivity(result.activity)) await deps.cancelActivity(result.activity);
+    } catch (err) {
+      shutdownLogger.warn(
+        { err, event: "runtime.shutdown.activity_cleanup_failed" },
+        "Activity cleanup failed during shutdown",
+      );
+    }
+    try {
+      deps.host.announceShutdown();
+    } catch (err) {
+      shutdownLogger.warn({ err, event: "runtime.shutdown.announcement_failed" }, "Could not announce shutdown");
+    }
     setTimeout(() => void deps.host.shutdown(), 0);
     return c.json({ ok: true as const }, 202);
   });

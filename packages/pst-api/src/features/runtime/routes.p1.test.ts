@@ -14,7 +14,10 @@ import { createBrowserSessions } from "./runtime-auth";
 const emptyActivity = (): RuntimeActivitySummary => ({ jobs: [], sessions: [], terminals: [] });
 
 const createHarness = (
-  input: { activity?: RuntimeActivitySummary | (() => RuntimeActivitySummary | Promise<RuntimeActivitySummary>) } = {},
+  input: {
+    failure?: "cleanup" | "announcement" | "none";
+    activity?: RuntimeActivitySummary | (() => RuntimeActivitySummary | Promise<RuntimeActivitySummary>);
+  } = {},
 ) => {
   let ownerType: "desktop" | "persistent" = "desktop";
   const calls: string[] = [];
@@ -30,6 +33,7 @@ const createHarness = (
     announceShutdown: () => {
       const event = { type: "intentional_shutdown" as const, instanceId: "runtime-one" };
       calls.push("announce");
+      if (input.failure === "announcement") throw new Error("Cannot write shutdown receipt");
       for (const listener of listeners) listener(event);
     },
     subscribe: (listener) => {
@@ -48,6 +52,7 @@ const createHarness = (
       typeof input.activity === "function" ? input.activity() : (input.activity ?? emptyActivity()),
     cancelActivity: async () => {
       calls.push("cancel");
+      if (input.failure === "cleanup") throw new Error("Terminal cleanup failed");
     },
     blockedFolders: async () => ["/projects/protected"],
   };
@@ -227,13 +232,17 @@ describe("runtime control routes", () => {
     expect(calls).toEqual(["cancel", "announce"]);
   });
 
-  test("cancels active work, announces intentional shutdown, then exits gracefully when forced", async () => {
+  test.each([
+    "none",
+    "cleanup",
+    "announcement",
+  ] as const)("forced shutdown finishes after admission closes (failure: %s)", async (failure) => {
     const activity: RuntimeActivitySummary = {
       sessions: [{ id: "session-one", label: "Implement runtime" }],
       terminals: [],
       jobs: [],
     };
-    const { calls, request } = createHarness({ activity });
+    const { calls, request } = createHarness({ activity, failure });
 
     const response = await request("/runtime/shutdown", {
       body: JSON.stringify({ force: true, instanceId: "runtime-one" }),
