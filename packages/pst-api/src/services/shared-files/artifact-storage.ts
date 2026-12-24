@@ -8,6 +8,7 @@ import type { LegacyStorage } from "../../features/legacy-storage";
 import { requestHash } from "../records/identity";
 import type { RecordsOwner, RecordsService } from "../records/types";
 import { fileRecordId } from "./file-tree";
+import { assertStorageRecord } from "./storage-observation";
 
 type Entry = Pick<StorageRecord, "recordId" | "exists" | "revision" | "asset" | "deleted" | "value"> & {
   nativeSources?: NativeRecordSources;
@@ -96,6 +97,9 @@ export const openRecordArtifacts = async (
   const append = async (edits: RecordEdit[], edit: StorageGroup["edits"][number]) => {
     const { recordId: id } = edit;
     const current = await read(id);
+    // A provider can run after a peer has edited the document. Its original
+    // observation, not a second read inside the provider, fences the write.
+    assertStorageRecord({ workbenchId: owner.projectId, extensionId: owner.ownerId }, current);
     if ((edit.expectedRevision ?? edit.observedRevision) !== current.revision)
       throw new Error("An artifact changed in another workspace. The local file was kept.");
     const node = edit.deleted ? null : artifactFileNodeSchema.parse(edit.replace);

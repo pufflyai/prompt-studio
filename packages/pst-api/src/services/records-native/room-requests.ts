@@ -1,4 +1,5 @@
 import { NativeDocumentRoomError } from "pst-api-contracts";
+import { StorageRevisionChangedError } from "pst-sync";
 import { apiLogger } from "../../lib/logger";
 import type { Room, RoomRequest } from "../native-documents/room-snapshot";
 import { RetryWorkspaceProjection } from "./file-field";
@@ -36,9 +37,10 @@ export const createFieldRoomRequests = ({ rooms, track, verifyRoom }: Dependenci
     try {
       await project(active);
     } catch (error) {
-      if (!(error instanceof RetryWorkspaceProjection)) throw error;
-      // The outside change is now durable. Recheck permissions and acquire
-      // new file observations before making one guarded attempt to project it.
+      const staleArtifact = !room.workspaceFile && error instanceof StorageRevisionChangedError;
+      if (!staleArtifact && !(error instanceof RetryWorkspaceProjection)) throw error;
+      // A peer or outside edit is already durable. Recheck the room and
+      // permissions, then retry only the projection with fresh observations.
       const refreshed = await verifyRoom(room, room.owner.workbenchId, active, true);
       if (!refreshed) throw error;
       await refreshed(active);

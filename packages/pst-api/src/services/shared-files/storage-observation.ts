@@ -25,6 +25,8 @@ export const assertStorageVersion = (key: string, revision: string) => {
   const expected = observations.getStore()?.expected[key];
   if (expected !== undefined && expected !== revision) throw new StorageRevisionChangedError();
 };
+export const assertStorageRecord = (owner: StorageOwner, record: { recordId: string; revision: string }) =>
+  assertStorageVersion(keyFor(owner, record.recordId), record.revision);
 export const observeStorageRecord = <T extends { recordId: string; revision: string }>(
   owner: StorageOwner,
   record: T,

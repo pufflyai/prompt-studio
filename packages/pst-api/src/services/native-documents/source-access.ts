@@ -2,6 +2,7 @@ import { type NativeDocumentSource, type NativeTextTarget, resolveFileRendererPr
 import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { resolveWorkspaceField } from "../records-native/workspace-source";
+import { withStorageObservation } from "../shared-files/storage-observation";
 import { resolveNativeFilePresentation } from "./file-source";
 import { resolveNativeLoadedSource, resolveNativeSource } from "./source-binding";
 import { NativeDocumentSourceError } from "./source-error";
@@ -48,8 +49,9 @@ const accessBinding = async (
       fileProjection: {
         content: file.content,
         async project(signal: AbortSignal, publish = true) {
-          const content = await file.project(signal);
-          // Project domain effects against the committed text, never the pre-submit observation.
+          signal.throwIfAborted();
+          // Carry the exact revision read for this callback into its writes.
+          const { value: content, versions } = await withStorageObservation({}, async () => file.project(signal));
           if (!publish || typeof content !== "string") return;
           signal.throwIfAborted();
           await projectTextSource(deps, {
@@ -57,7 +59,7 @@ const accessBinding = async (
             projectId: input.owner.workbenchId,
             signal,
             content,
-            fileStorageVersions: {},
+            fileStorageVersions: versions,
           });
         },
       },

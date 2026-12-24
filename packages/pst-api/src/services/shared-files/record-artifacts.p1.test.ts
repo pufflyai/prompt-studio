@@ -12,6 +12,7 @@ import { bindArtifactDocument } from "./../records-native/artifact-source";
 import { createSharedArtifactMount } from "./artifact-mount";
 import { artifactDocumentKind, artifactRecordKind, openRecordArtifacts } from "./artifact-storage";
 import { fileRecordId } from "./file-tree";
+import { withStorageObservation } from "./storage-observation";
 
 const fixture = async () => {
   const f = await recordStorageFixture();
@@ -214,6 +215,40 @@ test("batched SQLite path reads preserve absent, live and cleared slots across a
     expect(rows[99]).toEqual(await records.read(paths[99]!));
     expect(rows[99]?.asset).toBeTruthy();
     expect(rows[100]?.deleted).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a delayed text provider cannot write an earlier projection over a concurrent editor", async () => {
+  const f = await fixture();
+  try {
+    const mount = f.mount();
+    const records = f.records.forOwner(f.owner);
+    await mount.writeText("note.md", "first");
+    const id = await bindArtifactDocument(records, fileRecordId("docs/note.md"), "note", "first");
+    const projected = await withStorageObservation({}, () => mount.readText("note.md"));
+    const file = fileRecordId("docs/note.md");
+    const initial = await records.get(file);
+    await withStorageObservation(projected.versions, () => mount.writeText("note.md", projected.value));
+    expect((await records.get(file))?.value).toEqual(initial?.value);
+    const row = await records.get(id);
+    await records.commit({
+      operationId: records.ids.create(),
+      edits: [{ id, kind: artifactDocumentKind, replace: { ...row!.value, text: "first and second" } }],
+    });
+    // The provider may read again before writing a derived title. That read must not advance its guard.
+    await expect(
+      withStorageObservation(projected.versions, async () => {
+        expect(await mount.readText("note.md")).toBe("first and second");
+        await mount.updateText("note.md", projected.value);
+      }),
+    ).rejects.toMatchObject({ name: "StorageRevisionChangedError" });
+    expect((await records.get(id))?.value.text).toBe("first and second");
+    expect(await readFile(join(mount.root, "note.md"), "utf8")).toBe("first and second");
+    const fresh = await withStorageObservation({}, () => mount.readText("note.md"));
+    await withStorageObservation(fresh.versions, () => mount.writeText("note.md", `title: ${fresh.value}`));
+    expect((await records.get(id))?.value.text).toBe("title: first and second");
   } finally {
     await f.close();
   }

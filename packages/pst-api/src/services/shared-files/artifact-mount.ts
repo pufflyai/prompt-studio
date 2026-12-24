@@ -16,13 +16,13 @@ import { PublicationUpdateRequiredError } from "../../features/extensions/public
 import { legacyStorage } from "../../features/legacy-storage";
 import { assertArtifactBoundary, canLookupArtifactPath } from "./artifact-path";
 import { type ArtifactStorage, openRecordArtifacts } from "./artifact-storage";
-import { artifactTreeReader } from "./artifact-tree-reader";
-import { createFileProjectionIO, sameFile } from "./file-io";
+import { artifactTreeReader, createImportCheck, readPathEntries } from "./artifact-tree-reader";
+import { createFileProjectionIO } from "./file-io";
 import { createFileReconciler } from "./file-reconciliation";
 import { artifactProjectionKey, fileProjection, serializeFiles } from "./file-state";
 import { createFileTree, type FileNode, fileRecordId, within } from "./file-tree";
 import { recordFileProjection } from "./record-file-projection";
-import { withoutStorageObservation } from "./storage-observation";
+import { observeStorageRecord, storageObserver, withoutStorageObservation } from "./storage-observation";
 
 type FileDeps = Partial<
   Pick<ExtensionsRouteDeps, "extensionApiMode" | "recordsService" | "recordProjections" | "extensionStorageService">
@@ -70,6 +70,18 @@ const matchesImport = async (key: string, paths: string[], unchanged: (path: str
 const readUtf8 = async (source: Promise<Blob | ReadableStream<Uint8Array>>) =>
   new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await new Response(await source).arrayBuffer());
 
+// Do not send a second whole-file save when a projection handler echoes
+// the exact bytes that the host has already installed at this revision.
+const isProjectedText = async (
+  owner: { workbenchId: string; extensionId: string },
+  before: Awaited<ReturnType<ArtifactStorage["records"]["read"]>>,
+  value: Blob,
+) =>
+  before.document &&
+  storageObserver.expected(owner, before.recordId) === before.revision &&
+  value.size === before.document.byteLength &&
+  Buffer.from(await value.arrayBuffer()).equals(Buffer.from(before.document.text));
+
 const mountBackend = (
   deps: FileDeps,
   owner: { workbenchId: string; extensionId: string },
@@ -98,41 +110,34 @@ const mountBackend = (
   };
 };
 
-const readPathEntries = ({ records }: ArtifactStorage, paths: string[]) => {
-  const ids = paths.map(fileRecordId);
-  return records.readMany ? records.readMany(ids) : Promise.all(ids.map((id) => records.read(id)));
-};
-
-const createImportCheck = (input: {
-  assertBoundary: (path: string) => Promise<void>;
-  prefix: string;
-  tree: ReturnType<typeof createFileTree>;
-  open: () => Promise<ArtifactStorage>;
-  projection: ReturnType<typeof fileProjection>;
-  io: ReturnType<typeof createFileProjectionIO>;
-}) => {
-  const { assertBoundary, prefix, tree, open, projection, io } = input;
-  // A point read can reuse its projection when both the journal and local bytes still match.
-  // Recheck ancestors and the real-path boundary each time; remote edits and deletes fall back
-  // to reconciliation, as do external filesystem edits and cold reads.
-  return async (path: string, source: "read" | "watch" = "read") => {
-    await assertBoundary(posix.relative(prefix, path));
-    const paths = [...tree.ancestors(path), path];
-    const storage = await open();
-    const state = await projection.read(paths);
-    if (paths.some((current) => !state[current]?.node)) return;
-    const records = await readPathEntries(storage, paths);
-    for (const [index, current] of paths.entries()) {
-      const previous = state[current];
-      // A reported directory can have different children even when its kind matches.
-      if (!previous?.node || (source === "watch" && current === path && previous.node.kind === "directory")) return;
-      const record = records[index];
-      if (!record.exists || record.deleted || record.revision !== previous.revision) return;
-      const disk = await io.source(current);
-      if (!disk || !sameFile(disk, { kind: previous.node.kind, hash: previous.hash })) return;
-    }
-    return { storage, records };
-  };
+const prepareParents = async (
+  tree: ReturnType<typeof createFileTree>,
+  storage: ArtifactStorage,
+  target: string,
+  live: ReadonlyMap<string, { node: FileNode }>,
+) => {
+  const nodes = new Map([...live].map(([path, entry]) => [path, entry.node]));
+  const edits: StorageGroup["edits"] = [];
+  for (const parent of tree.ancestors(target)) {
+    const existing = nodes.get(parent);
+    if (existing?.kind === "file") throw new Error(`Artifact parent is not a directory: ${parent}`);
+    const node: FileNode = existing ?? {
+      path: parent,
+      kind: "directory",
+      id: crypto.randomUUID(),
+      parent: tree.parentId(parent, nodes),
+    };
+    nodes.set(parent, node);
+    const record = await storage.records.read(fileRecordId(parent));
+    edits.push({
+      recordId: record.recordId,
+      expectedRevision: record.revision,
+      replace: node,
+      asset: null,
+      ...(!existing && { deleted: false }),
+    });
+  }
+  return { nodes, edits };
 };
 
 export const createSharedArtifactMount = (
@@ -224,27 +229,11 @@ export const createSharedArtifactMount = (
       const before = await storage.records.read(fileRecordId(target));
       if (live.get(target)?.node.kind === "directory") throw new Error(`Artifact is a directory: ${path}`);
       if (update && !live.has(target)) throw missing(path);
-      const nodes = new Map([...live].map(([path, entry]) => [path, entry.node]));
-      const edits: StorageGroup["edits"] = [];
-      for (const parent of tree.ancestors(target)) {
-        const existing = nodes.get(parent);
-        if (existing?.kind === "file") throw new Error(`Artifact parent is not a directory: ${parent}`);
-        const node: FileNode = existing ?? {
-          path: parent,
-          kind: "directory",
-          id: crypto.randomUUID(),
-          parent: tree.parentId(parent, nodes),
-        };
-        nodes.set(parent, node);
-        const record = await storage.records.read(fileRecordId(parent));
-        edits.push({
-          recordId: record.recordId,
-          expectedRevision: record.revision,
-          replace: node,
-          asset: null,
-          ...(!existing && { deleted: false }),
-        });
+      if (await isProjectedText(owner, before, value)) {
+        await input.assertWritable?.();
+        return;
       }
+      const { nodes, edits } = await prepareParents(tree, storage, target, live);
       if (storage.records.writeTextAsset && nativeTextAssetKey(before)) {
         await input.assertWritable?.();
         await storage.records.writeTextAsset({
@@ -277,7 +266,10 @@ export const createSharedArtifactMount = (
       const entry = await readPoint(fullPath(path));
       await assertBoundary(path);
       if (entry?.node.kind !== "file" || !entry.record.asset) throw missing(path);
-      if (entry.record.document) return new Blob([entry.record.document.text]);
+      if (entry.record.document) {
+        observeStorageRecord(owner, entry.record);
+        return new Blob([entry.record.document.text]);
+      }
       const key = nativeTextAssetKey(entry.record);
       if (backend && key) return new Blob([await backend.openNativeTextDocument({ owner, fileId: key }).read()]);
       return assets.read(owner, entry.record.asset, input.signal);
