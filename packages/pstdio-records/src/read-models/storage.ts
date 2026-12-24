@@ -257,18 +257,19 @@ export class ModelStorage {
     return this.installations.pinned(bundle.owner, bundle.id);
   }
 
-  admit(bundle: CompiledBundle) {
-    if (this.admitted(bundle)) return;
-    this.store.readModelPlan(() => {
+  tryAdmit(bundle: CompiledBundle) {
+    if (this.admitted(bundle)) return true;
+    return this.store.readModelPlan(() => {
       if (this.installations.row(bundle.owner, bundle.definition.id))
         throw new ReadModelError("model_source_changed", "This cache head belongs to a runtime installation");
       for (const model of Object.values(bundle.models)) {
-        if (!this.state(model).ready) throw new ReadModelError("model_not_ready");
+        if (!this.state(model).ready) return false;
       }
       this.statements
         .get(`INSERT INTO rm_heads VALUES(?,?,?) ON CONFLICT(owner,bundle)
         DO UPDATE SET context=excluded.context`)
         .run(bundle.owner, bundle.definition.id, bundle.id);
+      return true;
     });
   }
 
