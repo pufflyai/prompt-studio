@@ -137,3 +137,44 @@ test("an imported completion marker keeps the next page of custom columns and ne
   expect(statuses).toHaveLength(104);
   expect(statuses.at(-1)?.id).toBe("status-103");
 });
+
+test("first sync expires the seed observation and preserves a newly arrived custom column", async () => {
+  const storage = plannerStorage();
+  const custom = { ...DEFAULT_STATUSES[0], name: "Team backlog" };
+  let commits = 0;
+  const joining = {
+    ...storage,
+    records: {
+      ...storage.records,
+      commit: async (input: Parameters<typeof storage.records.commit>[0]) => {
+        if (++commits === 1) {
+          await statusesCollection(storage).put(custom.id, custom);
+          throw new Error("observation_expired");
+        }
+        expect(input.conditional).toBe(true);
+        expect(input.edits).not.toContainEqual(definitionEdit(storage, "ticket-statuses", DEFAULT_STATUSES[0]));
+        return storage.records.commit(input);
+      },
+    },
+  };
+  expect(await seedDefaultStatuses(joining)).toContainEqual(custom);
+  expect(await seedDefaultStatuses(joining)).toHaveLength(DEFAULT_STATUSES.length);
+  expect(commits).toBe(2);
+});
+
+test.each([
+  ["observation_expired", 5],
+  ["storage unavailable", 1],
+] as const)("first-use seeding bounds attempts on %s", async (message, expected) => {
+  const storage = plannerStorage();
+  let attempts = 0;
+  const records = {
+    ...storage.records,
+    async commit() {
+      attempts++;
+      throw new Error(message);
+    },
+  };
+  await expect(seedDefaultStatuses({ ...storage, records })).rejects.toThrow(message);
+  expect(attempts).toBe(expected);
+});

@@ -104,21 +104,30 @@ const seed = async <T extends StoredStatus | StoredTag>(
   const { records } = storage;
   const id = markerId(storage, key);
   const run = (async () => {
-    for (let attempt = 0; attempt < 5; attempt++) {
+    const attempts = 5;
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const marker = await records.query({ kind: "setting", where: { id }, limit: 1 });
       const existing = await read(storage);
       if (marker.rows[0]?.value.value === true) return sortedBySortOrder(existing);
       const missing = missingDefaults(existing, defaults);
-      const result = await records.commit({
-        operationId: records.ids.create(),
-        observed: marker.at,
-        conditional: true,
-        edits: [
-          ...missing.map((item) => definitionEdit(storage, kind, item)),
-          { kind: "setting", id, replace: { value: true } },
-        ],
-      });
-      if (result.state !== "refused") return sortedBySortOrder(await read(storage));
+      try {
+        const result = await records.commit({
+          operationId: records.ids.create(),
+          observed: marker.at,
+          conditional: true,
+          edits: [
+            ...missing.map((item) => definitionEdit(storage, kind, item)),
+            { kind: "setting", id, replace: { value: true } },
+          ],
+        });
+        if (result.state === "refused") continue;
+      } catch (error) {
+        // Joining a relay can replace the epoch before this conditional write.
+        // Re-read both the marker and definitions so an incoming customization wins.
+        if (error instanceof Error && error.message === "observation_expired" && attempt + 1 < attempts) continue;
+        throw error;
+      }
+      return sortedBySortOrder(await read(storage));
     }
     throw new Error("Could not initialize Planner properties because the definitions kept changing");
   })();
