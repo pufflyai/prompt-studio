@@ -11,6 +11,7 @@ import {
   loadExtensionSource,
   readExtensionSourceMetadata,
 } from "./extension-runtime";
+import type { InstalledExtensionSource } from "./install-extension-source-types";
 import { type RepoExtensionWorkspace, readyRepoExtensionFolder } from "./repo-extension-roots";
 
 type ExtensionService = Pick<
@@ -23,7 +24,10 @@ type InstalledSourcesService = Pick<
   "get" | "listBySourcePathPrefix" | "markStatus"
 >;
 
+type ValidatedDefault = Pick<InstalledExtensionSource, "preparedRevision" | "metadata" | "manifest" | "sourceHash">;
+
 type SyncRepoExtensionsForProjectInput = {
+  installedDefaults?: ReadonlyMap<string, ValidatedDefault>;
   extensionApiMode?: ExtensionApiMode;
   discover?: boolean;
   /**
@@ -113,7 +117,7 @@ const readRepoExtension = async (
 };
 
 const sourceInputFor = (
-  loaded: Awaited<ReturnType<typeof loadExtensionSource>>,
+  loaded: Pick<ValidatedDefault, "metadata" | "manifest">,
   source: { name: string; projectId: string; sourceHash: string; sourcePath: string },
   existing?: Awaited<ReturnType<ExtensionService["listProjectExtensionInstances"]>>[number],
 ) =>
@@ -139,9 +143,52 @@ const sourceReaders = (input: SyncRepoExtensionsForProjectInput) => ({
   hash: input.hashExtension ?? hashExtensionSourceAsync,
 });
 
+// A promoted default was validated before registration. Reuse its manifest
+// only while both the installed files and accepted revision still match.
+const currentRepoDefault = async (
+  sourcePath: string,
+  installed: ValidatedDefault,
+  { hash, extensionApiMode }: ReturnType<typeof sourceReaders>,
+) => {
+  const validated = installed.preparedRevision;
+  if (!validated) return;
+  try {
+    const [currentHash, accepted] = await Promise.all([
+      hash(sourcePath),
+      readAcceptedRevision(sourcePath, extensionApiMode),
+    ]);
+    if (
+      currentHash === installed.sourceHash &&
+      accepted?.sourceHash === currentHash &&
+      accepted.id === validated.id &&
+      accepted.host === validated.host &&
+      accepted.entryPath === validated.entryPath
+    )
+      return installed;
+  } catch {
+    // A racing removal or unreadable revision goes through ordinary discovery.
+    return;
+  }
+};
+
+const discoverSource = async (
+  sourcePath: string,
+  manifestOnly: boolean,
+  installed: ValidatedDefault | undefined,
+  readers: ReturnType<typeof sourceReaders>,
+) => {
+  if (installed && !manifestOnly) {
+    const fresh = await currentRepoDefault(sourcePath, installed, readers);
+    if (fresh) return fresh;
+  }
+  const loaded = await readRepoExtension(sourcePath, manifestOnly, readers.load, readers.extensionApiMode);
+  if (!loaded) return;
+  return { metadata: loaded.metadata, manifest: loaded.manifest, sourceHash: await readers.hash(sourcePath) };
+};
+
 export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForProjectInput) => {
   const root = repoExtensionsRoot(input.repoPath);
-  const { load, extensionApiMode, hash } = sourceReaders(input);
+  const readers = sourceReaders(input);
   const conflicting: string[] = [];
   const disabled: string[] = [];
   const enabled: string[] = [];
@@ -160,11 +207,11 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     const existing = instancesBySourcePath.get(sourcePath);
     const register = keepsOff(input, name, existing);
 
-    const loaded = await readRepoExtension(
+    const loaded = await discoverSource(
       sourcePath,
       register || existing?.instance.enabled === false,
-      load,
-      extensionApiMode,
+      existing ? undefined : input.installedDefaults?.get(sourcePath),
+      readers,
     );
     if (!loaded) {
       skipped.push(name);
@@ -172,7 +219,7 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     }
 
     presentSourcePaths.add(sourcePath);
-    const sourceHash = await hash(sourcePath);
+    const { sourceHash } = loaded;
     const source = sourceInputFor(loaded, { name, projectId: input.projectId, sourceHash, sourcePath }, existing);
     const synced = await input.extensionService.syncInstalledSourceForProject(source);
     if (!synced) continue;
