@@ -61,42 +61,27 @@ const toCommandRecord = (command: ExtensionRuntime["commands"][number]) => ({
   params: command.params as WorkbenchExtensionMetadata["commands"][number]["params"],
 });
 
-const toMenuContributions = (runtime: ExtensionRuntime): ExtensionMenuContribution[] => {
-  // Retain the command-local index for persisted IDs, while JSX controls the visible order.
-  const bindings = runtime.commands.flatMap((command) =>
-    (runtime.actionBindings[command.id] ?? []).map((menu, index) => ({ command, menu, index })),
+const toMenuContributions = (runtime: ExtensionRuntime): ExtensionMenuContribution[] =>
+  runtime.commands.flatMap((command) =>
+    (runtime.actionBindings[command.id] ?? []).map((menu, index) => ({
+      id: `${command.id}.menu.${index}`,
+      extensionId: command.extensionId,
+      commandId: command.id,
+      slotId: menu.slot.id,
+      label: menu.label ?? command.title,
+      group: menu.group,
+      placement: menu.placement,
+      icon: menu.icon,
+      presentation: menu.presentation,
+      params: menu.params as Record<string, unknown> | undefined,
+      when: serializeWhenExpression(menu.when, command.extensionId) as ExtensionMenuContribution["when"],
+      disabledWhen: serializeWhenExpression(
+        menu.disabledWhen,
+        command.extensionId,
+      ) as ExtensionMenuContribution["disabledWhen"],
+      disabledReason: menu.disabledReason,
+    })),
   );
-  const groups = new Map<string, typeof bindings>();
-  for (const binding of bindings) {
-    const id = binding.command.extensionId;
-    const group = groups.get(id);
-    if (group) group.push(binding);
-    else groups.set(id, [binding]);
-  }
-  return [...groups.values()].flatMap((group) =>
-    group
-      .sort((a, b) => (a.menu.surfaceIndex ?? -1) - (b.menu.surfaceIndex ?? -1))
-      .map(({ command, menu, index }) => ({
-        ...(menu.layout && { layout: menu.layout }),
-        id: `${command.id}.menu.${index}`,
-        extensionId: command.extensionId,
-        commandId: command.id,
-        slotId: menu.slot.id,
-        label: menu.label ?? command.title,
-        group: menu.group,
-        placement: menu.placement,
-        icon: menu.icon,
-        presentation: menu.presentation,
-        params: menu.params as Record<string, unknown> | undefined,
-        when: serializeWhenExpression(menu.when, command.extensionId) as ExtensionMenuContribution["when"],
-        disabledWhen: serializeWhenExpression(
-          menu.disabledWhen,
-          command.extensionId,
-        ) as ExtensionMenuContribution["disabledWhen"],
-        disabledReason: menu.disabledReason,
-      })),
-  );
-};
 
 const normalizeWhen = (when: WhenExpression | undefined, extensionId: string): MetadataWhen => {
   if (!when) return undefined;

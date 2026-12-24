@@ -4,4 +4,4 @@
 "@pstdio/ui": minor
 ---
 
-Compose actions, tab sections, tree actions and attached views in React. Keep command handlers and resource data independent of presentation. Older extensions can continue to use their existing declarations.
+Compose actions and child panels directly with the view body. Keep extension controls out of tabs, breadcrumbs and header menus. Existing installed packages retain compatibility adapters.

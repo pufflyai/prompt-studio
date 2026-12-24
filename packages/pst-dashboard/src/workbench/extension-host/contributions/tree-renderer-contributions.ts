@@ -17,7 +17,6 @@ import { rendererQueryKey } from "../../renderers/renderer-query-key";
 import { shareEqualValue } from "../../renderers/share-equal-value";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { InternalWorkbenchExtensionMetadata as WorkbenchExtensionMetadata } from "../host/internal-workbench-extension-metadata";
-
 import { localizeParamSchema } from "./param-schema-localization";
 import { createQueryParams, executeCallback, executeTreeActionCommand } from "./tree-renderer-callbacks";
 import type {
@@ -37,6 +36,7 @@ import {
 } from "./tree-renderer-host-defaults";
 import { treePageLoader } from "./tree-renderer-pages";
 import { extensionTreeStructure } from "./tree-renderer-structure";
+import { viewComposition } from "./view-content";
 export interface RegisterWorkbenchExtensionTreeRenderersInput {
   treeSources?: ReadonlyMap<string, (resource: ResourceRef | undefined, invalidate: () => void) => () => void>;
   executeCommand(commandId: string, body: CommandExecuteRequest, signal?: AbortSignal): Promise<unknown> | unknown;
@@ -252,7 +252,7 @@ const registerTree = (input: RegisterWorkbenchExtensionTreeRenderersInput, recor
   );
   const treeDisposable = input.workbench.views.registerView({
     id: record.id,
-    presentation: record.presentation,
+    ...viewComposition(record),
     header: record.headerViewId ? { viewId: record.headerViewId } : undefined,
     title: text(record.title, record.id),
     icon: record.icon,

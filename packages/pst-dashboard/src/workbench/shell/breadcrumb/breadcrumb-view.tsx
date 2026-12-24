@@ -4,10 +4,7 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type { WorkbenchBreadcrumbItem, WorkbenchCore } from "../../model";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { useWorkbenchReadNotice } from "../../renderers/use-workbench-read-notice";
-import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
-import { createWorkbenchResourceMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
-import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
 import { breadcrumbSnapshot } from "./breadcrumb-snapshot";
@@ -106,7 +103,6 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
     failed: snapshot.loadState === "failed",
     waiting: snapshot.loadState === "pending",
   });
-  useWorkbenchResourceActionResolver(workbench);
   if (items.length === 0) return null;
   const resource = placement?.resource;
   const crumbs = items.flatMap<WorkbenchBreadcrumbItem>((item) => {
@@ -157,28 +153,7 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
         const handle = "[data-workbench-page-drag-handle]";
         if (target.closest(handle) || target.querySelector(handle)) event.preventDefault();
       }}
-      items={buildWorkbenchBreadcrumbItems(
-        crumbs,
-        (item) => [
-          ...(item.resource || item === crumbs.at(-1)
-            ? createWorkbenchResourceMenu(
-                workbench,
-                item.resource,
-                !resource && item === crumbs.at(-1)
-                  ? snapshot
-                  : breadcrumbSnapshot(item, crumbs.at(-1), resource, snapshot, workbench.pages.resourceReferenceKey),
-                item === crumbs.at(-1) ? placement : undefined,
-              )
-            : []),
-          ...placementMenuActions(
-            workbench,
-            { menu: item.menu },
-            item.resource,
-            item === crumbs.at(-1) ? placement : undefined,
-          ),
-        ],
-        Boolean(content),
-      )}
+      items={buildWorkbenchBreadcrumbItems(crumbs, undefined, Boolean(content))}
       separator="/"
       separatorGap="xs"
       display="flex"

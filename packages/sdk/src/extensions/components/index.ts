@@ -9,8 +9,8 @@ import { createView } from "../define-contribution";
 
 import { compose, type Layout } from "./layout";
 
+export { Action, Live, Panel, renderView } from "./content";
 export { Column, Row } from "./layout";
-export { Action, composeSurface, ResourceActions, ViewPanel } from "./surface";
 
 /** Compose a pure JSX template at declaration time. Stateful slots are supplied by the workbench at mount. */
 export const composeView = <K extends NativeViewKind>(
@@ -51,10 +51,9 @@ export function defineComponentView({
 }
 
 export {
-  ActionGroup,
-  composeGroupActions,
-  composeTabActions,
-  composeTreeActions,
   NavigationAction,
+  renderGroup,
+  renderTreeRow,
+  Section,
   TreeAction,
 } from "./dynamic-actions";

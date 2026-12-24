@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { folderProjectInput } from "../helpers/folder-project";
+import { viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 
@@ -90,9 +91,9 @@ test("exports the displayed saved version as an interactive offline HTML file an
     );
     await expect(frame.getByRole("button", { name: "Export HTML", exact: true })).toHaveCount(0);
     const exportFromMenu = async () => {
-      await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-      await expect(page.getByRole("menuitem", { name: "Rename artifact…", exact: true })).toBeVisible();
-      await expect(page.getByRole("menuitem", { name: "Delete artifact…", exact: true })).toBeVisible();
+      await page.locator("[data-view-location]:visible").click();
+      await expect(viewAction(page, "Rename artifact…")).toBeVisible();
+      await expect(viewAction(page, "Delete artifact…")).toBeVisible();
       await page.getByRole("menuitem", { name: "Export HTML", exact: true }).click();
     };
     await exportFromMenu();

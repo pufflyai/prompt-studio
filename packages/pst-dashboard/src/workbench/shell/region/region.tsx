@@ -1,3 +1,4 @@
+import {PageCompanions} from "../../renderers/page-companions";
 import { Box, Flex } from "@chakra-ui/react";
 import { UiScopeActivity } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
@@ -280,6 +281,7 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
       onFocusCapture={additive ? undefined : () => activatePlacement(activePlacement)}
     >
       <ModeChromeView workbench={workbench} region={region} viewId={chrome || undefined} />
+      {panelRegion&&!chrome && <PageCompanions workbench={workbench} panel={panelRegion}/>}
       {sharedViews ? (
         <WorkbenchPanelViewSlot slotRef={panelSlot.ref} hidden={Boolean(chrome)} placeholder={placeholderView} />
       ) : (

@@ -1,4 +1,3 @@
-import type { ViewNode } from "@pstdio/sdk/extensions";
 import type {
   ContextKeyValue,
   MenuPath,
@@ -12,7 +11,6 @@ import { byContributionPriority } from "../../model/shared/contributions/metadat
 import { resolveMenuItemState } from "./menu-item-state";
 
 export interface WorkbenchMenuItem {
-  actionLayout?: ViewNode[];
   id: string;
   commandId: string;
   label: string;
@@ -66,7 +64,6 @@ export const listWorkbenchMenuItemsFromState = (
 
       return {
         id: action.id,
-        ...(action.actionLayout && { actionLayout: action.actionLayout }),
         commandId: record.command.id,
         label: action.label ?? record.command.label,
         ...(availability.description ? { description: availability.description } : {}),

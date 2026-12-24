@@ -20,6 +20,7 @@ type MetadataPageSlot = WorkbenchExtensionMetadata["pages"][number]["slots"][num
 export type WorkbenchExtensionTabMetadata = NonNullable<MetadataPlacement["tab"] | MetadataPageSlot["tab"]> & {
   extensionId: string;
   placementId: string;
+  liveContent?: boolean;
 };
 // An absent or empty label leaves the title to the resource, so a tab never shows an empty name.
 const optionalText = (value: unknown) => text(value as Parameters<typeof text>[0]) || undefined;
@@ -59,24 +60,26 @@ export const toWorkbenchPresentationSnapshot = (
         label: optionalText(value.indicator.label),
       }
     : undefined;
-  const menu = Array.isArray(value.menu)
-    ? value.menu.flatMap((candidate) => {
-        if (!isRecord(candidate) || typeof candidate.id !== "string" || !Array.isArray(candidate.rows)) return [];
-        return [
-          {
-            id: candidate.id,
-            label: optionalText(candidate.label),
-            rows: toRows(candidate.rows, extensionId, projectId),
-          },
-        ];
-      })
-    : undefined;
+  const sections = (items: unknown) =>
+    Array.isArray(items)
+      ? items.flatMap((candidate) => {
+          if (!isRecord(candidate) || typeof candidate.id !== "string" || !Array.isArray(candidate.rows)) return [];
+          return [
+            {
+              id: candidate.id,
+              label: optionalText(candidate.label),
+              rows: toRows(candidate.rows, extensionId, projectId),
+            },
+          ];
+        })
+      : undefined;
   return {
     label: optionalText(value.label),
     tooltip: optionalText(value.tooltip),
     icon: typeof value.icon === "string" ? value.icon : undefined,
     indicator: indicator?.icon ? indicator : undefined,
-    menu,
+    menu: sections(value.menu),
+    ...(Array.isArray(value.content) && { content: sections(value.content) }),
   };
 };
 export const createWorkbenchExtensionTabPresentation = (
@@ -131,7 +134,7 @@ export const createWorkbenchExtensionTabPresentation = (
       listener();
     });
   };
-  const queryFor = (instance: Parameters<WorkbenchPanelTab["getSnapshot"]>[0]) => {
+  const queryInputs = (instance: Parameters<WorkbenchPanelTab["getSnapshot"]>[0]) => {
     const resource = instance.resource;
     const state = input.workbench.pages.store.getState();
     const owner = instance.placementIdentity;
@@ -140,13 +143,18 @@ export const createWorkbenchExtensionTabPresentation = (
         ? resolveWebviewPageProps(state, instance).pageParams
         : undefined;
     const resourceIdentity = resourceKey(resource) ?? "unbound";
-    const key = JSON.stringify([resourceIdentity, pageParams]);
+    const contentInput = metadata.liveContent ? resource : undefined;
+    return { resource, pageParams, resourceIdentity, contentInput };
+  };
+  const queryFor = (instance: Parameters<WorkbenchPanelTab["getSnapshot"]>[0]) => {
+    const { resource, pageParams, resourceIdentity, contentInput } = queryInputs(instance);
+    const key = JSON.stringify([resourceIdentity, pageParams, contentInput]);
     let query = queries.get(key)?.query;
     if (!query || query.isDisposed()) {
       query = scoped.query({
         id: `tab:${metadata.placementId}:${metadata.queryHandlerId}`,
         resourceKey: resourceIdentity,
-        params: { locale: input.presentationLocale, pageParams },
+        params: { locale: input.presentationLocale, pageParams, ...(contentInput && { contentInput }) },
         dependsOn: [
           viewDataEvents.extensionCatalogChanged.id,
           viewDataEvents.extensionTranslationsChanged.id,

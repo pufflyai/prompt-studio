@@ -1,4 +1,3 @@
-import type { ViewNode } from "@pstdio/sdk/extensions";
 import {
   byContributionPriority,
   type ContributionMetadata,
@@ -12,7 +11,6 @@ import type { CommandRegistry } from "../commands/command-registry";
 export type MenuPath = readonly string[];
 
 export interface MenuItem {
-  actionLayout?: ViewNode[];
   /** Stable identity of this contribution, independent of its position or command arguments. */
   id?: string;
   commandId: string;

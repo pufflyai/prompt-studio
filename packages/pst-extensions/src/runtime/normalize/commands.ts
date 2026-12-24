@@ -210,11 +210,6 @@ export const registerCommands = (
 
     const cli = normalizeCommandCli(ext, source, commandId, localId, command.cli, runtime, index.cliKeys);
 
-    const bindings = (source.definition.surface ?? []).flatMap((element, surfaceIndex) => {
-      if (element.kind !== "action" || element.command.id !== localId) return [];
-      const { kind: _kind, command: _command, ...action } = element;
-      return [{ ...action, surfaceIndex }];
-    });
     const legacy = (Array.isArray(command.menus) ? command.menus : []).filter((menu, index) => {
       if (!isRecord(menu)) return false;
       return hasCompatibleSlotKind({
@@ -260,9 +255,8 @@ export const registerCommands = (
       run: command.run as RuntimeCommandRecord["run"],
     };
 
-    if (registerCommandRecord(record, runtime, index) && (legacy.length || bindings.length)) {
-      // Only a validated JSX surface can set layout or influence authored ordering.
-      runtime.actionBindings[commandId] = [...legacy.map(legacyAction), ...bindings];
+    if (registerCommandRecord(record, runtime, index) && legacy.length) {
+      runtime.actionBindings[commandId] = legacy.map(legacyAction);
     }
   }
 };

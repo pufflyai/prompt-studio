@@ -16,7 +16,6 @@ import { FullscreenControls } from "../workbench/fullscreen-controls";
 import { WorkbenchPanelToggles } from "../workbench/workbench-panel-toggles";
 import { WorkbenchContentHeader } from "./content-header";
 import { WorkbenchHeaderActions } from "./header-actions";
-import { WorkbenchBreadcrumbActions } from "./resource-actions";
 import { WorkbenchPresence } from "./workbench-presence";
 
 interface WorkbenchNavChromeProps {
@@ -70,9 +69,6 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
           <WorkbenchBreadcrumbView workbench={workbench} />
         </Box>
       ) : null}
-      <HStack data-workbench-breadcrumb-action-slot="" flexShrink={0} gap="2xs" h="6" justifyContent="center" minW="6">
-        <WorkbenchBreadcrumbActions workbench={workbench} />
-      </HStack>
       <Box flex={hasMainHeader ? "1" : "0"} h="full" minW="0" overflow="hidden">
         <WorkbenchRegion workbench={workbench} region="main-header" title={translate("mainHeader")} />
       </Box>

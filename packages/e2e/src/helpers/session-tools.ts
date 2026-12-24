@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { isSessionChatAction } from "./session-chat-actions";
+import { openViewActions, viewAction } from "./view-actions";
 
 export const verifySessionTools = async (page: Page) => {
   const main = page.locator('[data-workbench-panel="main"]');
@@ -27,8 +28,8 @@ export const verifySessionTools = async (page: Page) => {
   );
   await expect(main.getByRole("tab")).toHaveCount(0);
   const mainUrl = page.url();
-  await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
+  await openViewActions(page);
+  await viewAction(page, "New session").click();
   await expect(page).toHaveURL(/\/conversations\/new\?/);
   await expect(breadcrumb).toContainText("New session");
   await page.goBack();
@@ -38,7 +39,7 @@ export const verifySessionTools = async (page: Page) => {
   if (await showSide.isVisible()) await showSide.click();
   const side = page.locator('[data-workbench-panel="side"]');
   await side.getByRole("button", { name: "Add panel", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
+  await viewAction(page, "New session").click();
   const draft = side.getByRole("tab", { name: "New session", exact: true });
   await expect(draft).toBeVisible();
   const sideCreated = page.waitForResponse((response) => isSessionChatAction(response.request(), "submit"));
@@ -96,7 +97,7 @@ export const verifySessionTools = async (page: Page) => {
   if (await showSide.isVisible()) await showSide.click();
   await expect(side.getByRole("group", { name: "Available tabs" })).toBeVisible();
   await side.getByRole("button", { name: "Add panel", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
+  await viewAction(page, "New session").click();
   await expect(draft).toBeVisible();
   await expect(side.getByTestId("content-editable").filter({ visible: true })).toBeVisible();
 };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ViewChild } from "../extension-kernel/types/views";
 import {
   isActionLayout,
   isViewPresentation,
@@ -6,6 +7,7 @@ import {
   type ViewPresentation,
   viewParts,
 } from "../extension-kernel/view-presentation";
+import { localizableStringSchema } from "./common";
 
 const nativeKinds = Object.keys(viewParts).filter((kind) => kind !== "card") as ViewPresentation["kind"][];
 
@@ -30,3 +32,39 @@ export const viewPresentationSchema: z.ZodType<ViewPresentation> = z
     card: layoutSchema.optional(),
   })
   .refine(isViewPresentation);
+
+const id = z.string().min(1);
+const ref = <T extends string>(kind: T) => z.strictObject({ id, kind: z.literal(kind), extensionId: id.optional() });
+const condition = z
+  .strictObject({ metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])) })
+  .optional();
+export const viewContentSchema: z.ZodType<(Exclude<ViewChild, { kind: "live" }> | { kind: "live" })[]> = z
+  .array(
+    z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("body") }),
+      z.strictObject({ kind: z.literal("live") }),
+      z.strictObject({
+        kind: z.literal("action"),
+        command: ref("command"),
+        subject: z.union([ref("resource-kind"), z.enum(["selection", "view"])]),
+        icon: z.string().optional(),
+        label: localizableStringSchema.optional(),
+        layout: actionLayoutSchema,
+        when: condition,
+        disabledWhen: condition,
+        disabledReason: localizableStringSchema.optional(),
+      }),
+      z.strictObject({
+        kind: z.literal("panel"),
+        id,
+        view: ref("view"),
+        side: z.enum(["left", "right"]),
+        defaultOpen: z.boolean().optional(),
+      }),
+    ]),
+  )
+  .max(64)
+  .refine(
+    (children) => children.filter((item) => item.kind === "body").length === 1,
+    "Compose the view body exactly once",
+  );

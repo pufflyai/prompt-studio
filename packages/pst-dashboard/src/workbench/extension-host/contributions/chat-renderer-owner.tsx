@@ -25,6 +25,7 @@ import type { ChatRecord } from "./chat-renderer-contributions";
 import { observeChatRendererRefresh } from "./chat-renderer-refresh";
 import type { ChatSession } from "./chat-session";
 import { createChatSessionProvider } from "./chat-session-provider";
+import { viewComposition } from "./view-content";
 
 interface ChatRendererSessionOwner {
   session: ChatSession;
@@ -263,7 +264,7 @@ export const createChatRendererOwner = (
           id: currentView.id,
           title: text(currentView.title, currentView.id),
           icon: currentView.icon,
-          presentation: currentView.presentation,
+          ...viewComposition(currentView),
           header: currentView.header ? { viewId: contributionRefId(currentView.header.view) } : undefined,
           body: {
             kind: "react",

@@ -6,7 +6,6 @@ import {
   localizableStringSchema,
 } from "./common";
 import { workbenchMenuTargetSchema } from "./targets";
-import { actionLayoutSchema } from "./view-presentation";
 
 const commandParamDescriptorSchema = z
   .object({ type: z.string(), description: localizableStringSchema.optional() })
@@ -82,7 +81,6 @@ export const workbenchExtensionAutomationRecordSchema = z.object({
 });
 
 export const extensionMenuContributionSchema = z.object({
-  layout: actionLayoutSchema.optional(),
   id: z.string(),
   extensionId: z.string(),
   commandId: z.string(),

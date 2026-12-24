@@ -25,8 +25,9 @@ export const createWorkbenchResourceActions = (
   workbench: WorkbenchCoreContributionContext,
   subject: ResourceRef,
   options: Pick<CreateMenuItemsInput, "onRequestParams" | "onCommandError" | "context"> = {},
+  includeContent = false,
 ) => {
-  const menu = resolveResourceActionMenu(workbench, subject, options.onRequestParams);
+  const menu = resolveResourceActionMenu(workbench, subject, options.onRequestParams, includeContent);
   if (!menu) return [];
   return createMenuItems({
     ...menu,
@@ -55,5 +56,6 @@ export const useWorkbenchResourceActionResolver = (workbench: WorkbenchCoreContr
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);
   useWorkbenchStore(workbench.context.store, (state) => state.values);
   useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
-  return (resource: ResourceRef) => createWorkbenchResourceActions(workbench, resource);
+  useWorkbenchStore(workbench.views.store, (state) => state.views);
+  return (resource: ResourceRef) => createWorkbenchResourceActions(workbench, resource, {}, true);
 };

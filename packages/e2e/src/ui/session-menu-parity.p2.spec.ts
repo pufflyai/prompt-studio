@@ -1,3 +1,4 @@
+import { inlineActions, openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import {
   createResourceActionsProject,
@@ -51,13 +52,21 @@ test("Session menus share resource actions and switch through the full history",
   await expect(page).toHaveURL(route);
   const side = page.locator('[data-workbench-panel-header="side"]');
   await side.getByRole("tab", { name: "Inspect this session", exact: true }).click({ button: "right" });
-  await expect(resourceGroup().getByRole("menuitem")).toHaveText(expected);
-  await expect(page.getByRole("group", { name: "Sessions", exact: true }).getByRole("menuitem")).toHaveText([
-    "New session",
-    "Switch session",
-  ]);
   await expect(page.getByRole("group", { name: "Tab", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Switch session", exact: true }).click();
+  await expect(resourceGroup()).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await openViewActions(page, "side");
+  if (await inlineActions(page, "side").count()) {
+    for (const name of [...expected, "New session", "Switch session"])
+      await expect(viewAction(page, name, "side")).toBeVisible();
+  } else {
+    await expect(resourceGroup().getByRole("menuitem")).toHaveText(expected);
+    await expect(page.getByRole("group", { name: "Sessions", exact: true }).getByRole("menuitem")).toHaveText([
+      "New session",
+      "Switch session",
+    ]);
+  }
+  await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   const search = picker.getByRole("textbox");
   await expect(search).toBeFocused();
@@ -99,10 +108,12 @@ test("Session menus share resource actions and switch through the full history",
   await expect(picker).toBeHidden();
   await expect(side.getByRole("tab", { name: "History 00", exact: true })).toBeVisible();
   await expect(page).toHaveURL(route);
-  await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-  await expect(resourceGroup().getByRole("menuitem")).toHaveText(expected);
+  await page.locator("[data-view-location]:visible").click();
   await expect(page.getByRole("menuitem", { name: "Copy link", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Switch session", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await openViewActions(page);
+  for (const name of expected) await expect(viewAction(page, name)).toBeVisible();
+  await viewAction(page, "Switch session").click();
   await picker.getByRole("textbox").fill("History 01");
   await expect(picker.getByRole("option", { name: "History 01", exact: true })).toBeVisible();
   await picker.getByRole("textbox").press("Enter");

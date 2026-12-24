@@ -1,5 +1,5 @@
 import { Button, HStack, IconButton } from "@chakra-ui/react";
-import { ActionLayout, ListRow, ScopedMenu as Menu, Portal, Tooltip } from "@pstdio/ui";
+import { ListRow, ScopedMenu as Menu, Portal, Tooltip } from "@pstdio/ui";
 import { Fragment } from "react";
 import {
   getAnchorResource,
@@ -62,11 +62,8 @@ const WorkbenchInlineHeaderAction = (props: {
         disabled={item.disabled}
         onClick={onClick}
       >
-        <ActionLayout
-          layout={item.actionLayout}
-          icon={item.icon ? <WorkbenchIcon name={item.icon} size={14} /> : null}
-          label={item.label}
-        />
+        {item.icon ? <WorkbenchIcon name={item.icon} size={14} /> : null}
+        {item.label}
       </Button>
     );
   }
@@ -151,7 +148,6 @@ export const WorkbenchHeaderActions = (props: WorkbenchHeaderActionsProps) => {
                         variant="full-width"
                         id={item.id}
                         label={item.label}
-                        actionLayout={item.actionLayout}
                         icon={item.icon ? <WorkbenchIcon name={item.icon} size={16} /> : undefined}
                         disabled={item.disabled}
                         endContent={createMenuEndContent({ disabledReason: item.disabledReason })}

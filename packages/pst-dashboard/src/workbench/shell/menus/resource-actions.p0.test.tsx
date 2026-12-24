@@ -29,11 +29,11 @@ describe("createWorkbenchResourceActions", () => {
       commandId: "rename",
       disabledWhen: 'workbench.resource.metadata.writable == "false"',
       disabledReason: "Notes are read-only.",
-      actionLayout: ["label", "icon"],
     });
     expect(
-      createWorkbenchResourceActions(workbench, { type: "note", id: "b", metadata: { writable: false } })[1],
-    ).toMatchObject({ isDisabled: true, actionLayout: ["label", "icon"] });
+      createWorkbenchResourceActions(workbench, { type: "note", id: "b", metadata: { writable: false } })[1]
+        ?.isDisabled,
+    ).toBe(true);
   });
   test("uses current owner data when a tab's reference predates a status change", () => {
     const workbench = createWorkbench();

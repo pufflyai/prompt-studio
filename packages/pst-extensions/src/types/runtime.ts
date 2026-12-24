@@ -234,11 +234,8 @@ export interface ExtensionDiagnostic {
 export interface ExtensionRuntime {
   extensions: NormalizedExtension[];
   commands: RuntimeCommandRecord[];
-  /** Visual bindings belong to the extension surface. The command index contains only behavior. */
-  actionBindings: Record<
-    string,
-    (MenuContribution & { surfaceIndex?: number; layout?: import("@pstdio/sdk/extensions").ViewNode[] })[]
-  >;
+  /** Compatibility for legacy command declarations only. */
+  actionBindings: Record<string, MenuContribution[]>;
   connections: RuntimeConnectionRecord[];
   privateHandlers: RuntimePrivateHandlerRecord[];
   middlewares: RuntimeMiddlewareRecord[];

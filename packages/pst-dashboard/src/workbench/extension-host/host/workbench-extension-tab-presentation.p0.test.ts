@@ -456,3 +456,37 @@ test("a removed resource's tab keeps the title it last showed", async () => {
     await workbench.dispose();
   }
 });
+
+test("live view queries see new metadata even when the resource key stays the same", async () => {
+  const workbench = createWorkbench();
+  const seen: unknown[] = [];
+  const source = createWorkbenchExtensionTabPresentation(
+    {
+      workbench,
+      projectId: "project",
+      metadata: emptyWorkbenchExtensionMetadata,
+      executeCommand: async (_id, input) => {
+        seen.push(input?.resource?.metadata?.canStop);
+        return { content: [] };
+      },
+    },
+    { liveContent: true, extensionId: "test", placementId: "machine", queryHandlerId: "query" },
+  );
+  try {
+    for (const canStop of [true, false]) {
+      const instance = {
+        instanceId: "test",
+        panelId: "machine",
+        closable: true,
+        resource: { type: "machine", id: "1", metadata: { canStop } },
+      };
+      const subscription = source.subscribe!(() => {}, instance);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      if (typeof subscription === "function") subscription();
+      else subscription?.dispose();
+    }
+    expect(seen).toEqual([true, false]);
+  } finally {
+    source.dispose();
+  }
+});

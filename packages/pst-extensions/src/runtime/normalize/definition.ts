@@ -42,7 +42,6 @@ const contributionKeys = new Set(
     textSources: true,
     translations: true,
     views: true,
-    surface: true,
     viewMenus: true,
     workspaceTypes: true,
   }),

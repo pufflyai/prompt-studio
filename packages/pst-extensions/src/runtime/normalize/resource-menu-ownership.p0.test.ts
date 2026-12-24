@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { defineCommand, defineExtension, defineResourceKind, resourceMenuSlotRef } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  defineExtension,
+  defineResourceKind,
+  defineView,
+  resourceMenuSlotRef,
+} from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
@@ -109,71 +115,26 @@ test("same-kind owners retain their own private slots and resolve explicit publi
   );
 });
 
-test("the runtime resolves React actions without adding presentation to commands", () => {
-  const cmd = defineCommand({ id: "pin", title: "Pin", async run() {} });
-  const ticket = defineResourceKind({ id: "ticket" });
-  const layout = ["label", "icon"];
-  const surface = [
-    { kind: "resource", resource: ticket.ref, id: "tools", placement: "context-menu", access: "owner" },
-    { kind: "action", command: cmd.ref, slot: resourceMenuSlotRef(ticket.ref, "tools"), layout },
-  ] as const;
-  const definition = defineExtension({ commands: [cmd], resourceKinds: [ticket], surface });
-  const runtime = normalizeExtensionSources([source("owner", definition)]);
-  expect(runtime.commands[0]).not.toHaveProperty("menus");
-  layout[0] = "changed";
-  expect(runtime.actionBindings[runtime.commands[0]!.id]).toMatchObject([
-    { slot: { id: "pstdio.owner.resource-kind.ticket.tools" }, layout: ["label", "icon"] },
-  ]);
-  for (const action of [
-    { ...surface[1], command: { ...cmd.ref, extensionId: "other" } },
-    { ...surface[1], layout: ["icon", "icon"] },
-  ]) {
-    const bad = normalizeExtensionSources([source("owner", { ...definition, surface: [action] })]);
-    expect(bad.diagnostics.some((d) => d.code === "invalid_extension_surface")).toBe(true);
-    expect(bad.actionBindings).toEqual({});
-  }
-});
-
-test("preexisting resource slots coexist with a React surface and cannot be redefined", () => {
-  const resource = defineResourceKind({ id: "ticket" });
-  const slot = {
-    kind: "resource",
-    resource: resource.ref,
-    id: "tools",
-    placement: "context-menu",
-    access: "owner",
-  } as const;
-  const legacy = { legacy: { placement: "header-primary", external: false } };
-  const load = (id: string) =>
-    normalizeExtensionSources([
-      source("owner", {
-        resourceKinds: [{ ...resource, menuSlots: legacy as never }],
-        surface: [{ ...slot, id }],
-      }),
-    ]);
-  expect(load("tools").resourceKinds[0]?.contribution.menuSlots).toMatchObject({
-    ...legacy,
-    tools: { placement: "context-menu", external: false },
-  });
-  expect(load("legacy").diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_extension_surface" }));
-});
-
-test("uncloneable or cyclic action data cannot prevent unrelated extensions from loading", () => {
-  const cmd = defineCommand({ id: "open", title: "Open", async run() {} });
-  const slot = resourceMenuSlotRef(defineResourceKind({ id: "ticket" }).ref, "tools");
-  const cycle: Record<string, unknown> = {};
-  cycle.self = cycle;
-  for (const data of [
-    { layout: Object.assign(["label", "icon"], { callback: () => {} }) },
-    { layout: ["label", "icon"], params: cycle },
+test("malformed rich children never turn into chrome or disable the underlying view", () => {
+  const view = defineView({ id: "test", title: "Test", body: { kind: "terminal", session: async () => ({}) } });
+  const command = defineCommand({ id: "start", title: "Start", async run() {} });
+  const action = { kind: "action", subject: "view", command: command.ref, layout: ["icon", "label"] };
+  const cyclic: Record<string, unknown> = {};
+  cyclic.meta = cyclic;
+  for (const child of [
+    { ...action, when: cyclic },
+    { ...action, layout: () => null },
+    { ...action, command: { ...command.ref, extensionId: "other" } },
+    { ...action, subject: { kind: "resource-kind", id: "ticket", extensionId: "other" } },
+    { ...action, slot: { id: "header" } },
+    { kind: "panel", id: "self", view: view.ref, side: "left" },
   ]) {
     const runtime = normalizeExtensionSources([
-      source("bad", { commands: [cmd], surface: [{ kind: "action", command: cmd.ref, slot, ...data } as never] }),
-      source("good", defineExtension({ commands: [cmd] })),
+      source("owner", { commands: [command], views: [{ ...view, content: [{ kind: "body" }, child] as never }] }),
     ]);
-    expect(runtime.diagnostics).toContainEqual(
-      expect.objectContaining({ code: "invalid_extension_surface", extensionId: "pstdio.bad" }),
-    );
-    expect(runtime.commands.some((c) => c.extensionId === "pstdio.good")).toBe(true);
+    expect(runtime.diagnostics.some((d) => d.code === "invalid_view_content")).toBe(true);
+    expect(runtime.views).toHaveLength(1);
+    expect(runtime.views[0].contribution.content).toBeUndefined();
+    expect(Object.keys(runtime.actionBindings)).toEqual([]);
   }
 });

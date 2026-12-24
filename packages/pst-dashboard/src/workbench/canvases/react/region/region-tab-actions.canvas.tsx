@@ -77,7 +77,6 @@ const NoteTabActions = () => {
           contributionId: "note-slot",
           resource: { type: "note", id: "note-1", label: "Existing title" },
         }}
-        groups={[]}
       />
       <PaletteParamsDialog workbench={workbench} />
     </Stack>

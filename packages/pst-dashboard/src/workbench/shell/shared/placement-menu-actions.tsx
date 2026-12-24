@@ -11,7 +11,7 @@ import type { NavigationInvocationContext } from "../../model/registries/navigat
 import { WorkbenchIcon } from "./icon";
 import { runPlacementAction } from "./run-placement-action";
 
-const placementRowAction = (
+export const placementRowAction = (
   workbench: WorkbenchCore,
   row: WorkbenchTabMenuRow,
   resource: ResourceRef | undefined,

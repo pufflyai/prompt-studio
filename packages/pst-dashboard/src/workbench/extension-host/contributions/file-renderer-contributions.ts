@@ -16,6 +16,7 @@ import { unwrapCommandValue } from "../host/command-response";
 import type { InternalWorkbenchExtensionMetadata as WorkbenchExtensionMetadata } from "../host/internal-workbench-extension-metadata";
 import { executeWorkbenchExtensionCommandResponse } from "../host/workbench-extension-command";
 import { attachFileStorageVersions, fileStorageVersions } from "./file-storage-versions";
+import { viewComposition } from "./view-content";
 
 type FileRendererRecord = NonNullable<WorkbenchExtensionMetadata["fileRenderers"]>[number];
 export interface RegisterWorkbenchExtensionFileRenderersInput {
@@ -110,7 +111,7 @@ const registerFileRenderer = (input: RegisterWorkbenchExtensionFileRenderersInpu
   return input.workbench.views.registerView(
     {
       id: record.id,
-      presentation: record.presentation,
+      ...viewComposition(record),
       header: record.headerViewId ? { viewId: record.headerViewId } : undefined,
       title: text(record.title, record.id),
       icon: record.icon,

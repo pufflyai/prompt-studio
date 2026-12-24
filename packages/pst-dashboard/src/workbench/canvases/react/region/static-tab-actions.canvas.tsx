@@ -61,7 +61,7 @@ const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: b
       </ResourceActionMenu>
       {created ? <Text>Tool created</Text> : null}
       <WorkbenchTabWindowContext.Provider value={desktop ? async () => setOpenedWindow(true) : undefined}>
-        <RegionTabMenu menu={menu} label="Tool" groups={[]} placement={placement} workbench={workbench} />
+        <RegionTabMenu menu={menu} label="Tool" placement={placement} workbench={workbench} />
       </WorkbenchTabWindowContext.Provider>
     </Stack>
   );

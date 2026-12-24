@@ -209,7 +209,6 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
       <RegionTabMenu
         menu={behavior.menu}
         label={label}
-        groups={snapshot.menu ?? []}
         placement={placement}
         region={props.region}
         workbench={workbench}

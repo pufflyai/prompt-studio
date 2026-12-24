@@ -5,6 +5,7 @@ import { WorkbenchActionBar } from "../../shell/action-bar/action-bar";
 import { executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
 import { toActionBarSnapshot } from "./action-bar-snapshot";
+import { viewComposition } from "./view-content";
 
 export const registerWorkbenchExtensionActionBars = (input: RegisterWorkbenchExtensionContributionsInput) => {
   const registrations = input.metadata.views.flatMap((view) => {
@@ -27,7 +28,7 @@ export const registerWorkbenchExtensionActionBars = (input: RegisterWorkbenchExt
         id: view.id,
         title: text(view.title, view.id),
         icon: view.icon,
-        presentation: view.presentation,
+        ...viewComposition(view),
         header: view.header ? { viewId: contributionRefId(view.header.view) } : undefined,
         body: {
           kind: "react",

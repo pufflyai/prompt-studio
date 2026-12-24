@@ -45,6 +45,7 @@ export interface RuntimeMonacoTheme {
 }
 
 export interface RuntimeViewRecord {
+  live?: RuntimePlacementTab;
   id: string;
   localId: string;
   extensionId: string;

@@ -158,7 +158,7 @@ export interface CommandDefinition<
   title: Localizable<string>;
   description?: Localizable<string>;
   params?: TSchema;
-  /** @deprecated Compose Action elements in the extension surface instead. */
+  /** @deprecated Compose the controls inside renderView. */
   menus?: readonly MenuContribution[];
   palette?: readonly CommandPaletteContribution<SchemaParams<TSchema>>[];
   cli?: true | CliContribution;
@@ -379,14 +379,7 @@ export interface PackageManifest {
 }
 
 /** UI surface contributions: views, typed references, and placements. */
-/** The extension owns the presentation. Actions refer to local commands without changing their definitions. */
-export type SurfaceElement =
-  | (MenuContribution & { kind: "action"; command: CommandRef; layout: import("../view-presentation").ViewNode[] })
-  | (Omit<ViewMenuContribution, "ref"> & { kind: "panel" })
-  | (import("./composition").ResourceMenuSlotDefinition & { kind: "resource"; resource: ResourceKindRef });
-
 export interface UiContributions {
-  surface?: readonly SurfaceElement[];
   boardLanes?: readonly {
     target: ViewRef & { extensionId: string };
     /** Limit the lane to one column grouping on that board. */
@@ -396,7 +389,7 @@ export interface UiContributions {
     refreshEvents?: readonly import("./renderer-base").RendererEventReference[];
   }[];
   views?: readonly ViewContribution[];
-  /** @deprecated Compose ViewPanel elements in the extension surface instead. */
+  /** @deprecated Compose the controls inside renderView. */
   viewMenus?: readonly ViewMenuContribution[];
   placements?: readonly PlacementContribution[];
   navigationItems?: readonly NavigationItemContribution[];

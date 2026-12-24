@@ -2,30 +2,26 @@ import { type UseMenuReturn, VisuallyHidden } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useContext, useId, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
+import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../model";
 import { createWorkbenchTabTarget } from "../../model/controllers/composition/open-workbench-tab";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../model/controllers/composition/reopen-tab";
 import { findPlacementByWidgetId } from "../../model/registries/layout/layout-operations";
 import { workbenchPanelRegions } from "../../model/registries/layout/layout-regions";
 import { runUserAction } from "../../model/shared/run-user-action";
-import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
-import { createWorkbenchResourceMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
 import { WorkbenchTabWindowContext } from "./tab-window-context";
 
 interface RegionTabMenuProps {
   menu: UseMenuReturn;
   label: string;
-  groups: readonly WorkbenchTabMenuGroup[];
   placement: WorkbenchWidgetPlacement;
   region?: WorkbenchPanelRegion;
   workbench: WorkbenchCore;
 }
 export const RegionTabMenu = (props: RegionTabMenuProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { menu, label, groups, placement, region, workbench } = props;
+  const { menu, label, placement, region, workbench } = props;
   const labelId = useId();
-  useWorkbenchResourceActionResolver(workbench);
   const root = useUiScope()?.root;
   const pending = useRef<ResourceContextAction | null>(null);
   const openWindow = useContext(WorkbenchTabWindowContext);
@@ -69,7 +65,6 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
           },
         ]
       : []),
-    ...createWorkbenchResourceMenu(workbench, placement.resource, { menu: groups }, placement),
     ...(placement.tabRetention
       ? [
           tabAction("pin", placement.tabRetention === "preview" ? translate("pinTab") : translate("unpinTab"), "pin", {

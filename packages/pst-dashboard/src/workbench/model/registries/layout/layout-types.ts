@@ -87,6 +87,7 @@ export interface WorkbenchTabSnapshot {
   label?: string;
   icon?: string;
   indicator?: { icon: string; color?: string; label?: string };
+  content?: readonly WorkbenchTabMenuGroup[];
   menu?: readonly WorkbenchTabMenuGroup[];
 }
 
