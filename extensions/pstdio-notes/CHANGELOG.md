@@ -1,5 +1,13 @@
 # pstdio-notes
 
+## 0.47.7
+
+_2026-12-23_
+
+### Patch Changes
+
+- 2f3a42a: Show notes sooner in the link picker and command palette, including while typing a word that matches no note title.
+
 ## 0.47.6
 
 _2026-12-19_

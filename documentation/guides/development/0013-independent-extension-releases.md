@@ -62,7 +62,20 @@ for publishing, even if a later commit has the same version number.
 
 ## Release a fix
 
-Add a changeset for the changed extension and merge it. In a clean workspace
+Add a Changeset for each changed extension and merge it to main. Version
+Extensions reads all pending extension entries, updates the shared extension
+version PR and submits its checked commit to the merge queue after CI passes.
+Host entries in mixed Changesets remain pending. A failed check leaves the PR
+open. After fixing the cause, run Version Extensions on main to retry.
+
+Release Extensions compares the previous and new main commits when extension
+manifests change. It publishes only stable version increases from that exact
+merge. New manifests need a subsequent version bump or an explicit first
+publication. Source changes at an unchanged version never trigger a release.
+
+### Version selected extensions manually
+
+For a selective release, in a clean workspace
 based on main, pass the full PSX IDs for the extensions you want to version.
 
 ~~~bash
@@ -96,7 +109,7 @@ preview does not add that API to existing hosts.
 
 ## Publish to PSX
 
-After merging the extension version PR, dispatch Release Extensions on main
+To retry a failed publication, dispatch Release Extensions on main
 with the same PSX IDs and the full merge SHA in `merge_sha`.
 
 ~~~bash

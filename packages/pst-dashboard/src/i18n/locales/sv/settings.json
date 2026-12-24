@@ -71,7 +71,6 @@
     }
   },
   "appearance": {
-    "showSidePanelBubble": "Visa sidopanelens knapp",
     "title": "Utseende",
     "description": "Välj hur Prompt Studio ser ut. Du kan också byta tema med Alt+Skift+T.",
     "theme": "Tema",
@@ -79,12 +78,6 @@
     "language": "Språk",
     "languageHelper": "Gäller Prompt Studio och tillägg som stöder språket.",
     "systemLanguage": "Följ systemet",
-    "defaultSidePanel": "Förvald sidopanel",
-    "defaultSidePanelHelper": "Öppnas när du klickar på knappen.",
-    "defaultPanel": "Förvald ({{panel}})",
-    "newSession": "Ny session",
-    "sidePanel": "Sidopanel",
-    "unavailableSidePanel": "Panelen är inte tillgänglig",
     "floatingPanelMovement": "Placering av flytande paneler",
     "snapToAlignment": "Fäst mot kanter",
     "moveFreely": "Flytta fritt"

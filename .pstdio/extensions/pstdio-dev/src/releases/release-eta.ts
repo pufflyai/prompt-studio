@@ -1,4 +1,4 @@
-import { TEST_CATEGORIES, type TestCategory } from "./test-counts";
+import { isTestJob, TEST_CATEGORIES, type TestCategory, testJobCategory } from "./test-counts";
 import type { ReleaseHealth } from "./types";
 
 /**
@@ -28,31 +28,61 @@ export interface EtaBreakdown {
 
 export interface ReleaseEta {
   run: ReleaseHealth;
-  /** Failing tests that block a release. */
-  blocking: number;
+  /** Distinct failed jobs. Missing evidence cannot establish zero blockers. */
+  blocking?: number;
+  withoutFailures: number | null;
+  partial: boolean;
   hours: number;
   breakdown: EtaBreakdown[];
-  /** True when the run predates per-category failures and used the fallback rate. */
   estimated: boolean;
 }
 
-export const releaseEta = (run: ReleaseHealth) => {
-  if (!run.failedCategories) {
-    // Older runs only recorded a total, which can include quarantined and performance failures.
-    const blocking = run.counts.failed;
-    return { run, blocking, hours: blocking * FALLBACK_HOURS_PER_FAILURE, breakdown: [], estimated: true };
-  }
+const summaryGate = /(?:^| \/ )(?:validation_results|(?:macos_|windows_|production_)?ci_passed|certify)$/;
+
+const postRelease = /^(?:benchmarks|nightly_prune|version_pr)(?: \/ |$)/;
+
+const blockingJobs = (run: ReleaseHealth) => {
+  const failed = run.failedJobs.filter(
+    ({ name }) => AGENTIC_HOURS_PER_FAILURE[testJobCategory(name)] > 0 && !postRelease.test(name),
+  );
+  // A canceled setup with failed verification gates still blocks. Older snapshots did not
+  // distinguish cancellations across a whole matrix from independent failures.
+  if (
+    run.conclusion === "cancelled" &&
+    !failed.some((job) => job.conclusion === "failure" || job.conclusion === "timed_out")
+  )
+    return [];
+  const causes = failed.filter(({ name }) => !summaryGate.test(name));
+  return causes.length ? causes : failed.slice(0, 1);
+};
+
+export const releaseEta = (run: ReleaseHealth): ReleaseEta => {
+  // Cached failures establish candidacy, but cannot count against an unverified rerun.
+  const hasJobEvidence = run.published !== null;
+  const blockers = hasJobEvidence ? blockingJobs(run) : [];
+  const partial =
+    run.status !== "completed" ||
+    run.pendingJobs > 0 ||
+    run.reportedJobs < run.testJobs ||
+    run.errors.length > 0 ||
+    (run.conclusion === "cancelled" && !blockers.length);
+  const clean = !partial && (run.conclusion === "success" || run.published) && run.counts.reports > 0;
+  const blocking = blockers.length || (clean ? 0 : undefined);
+  const withoutFailures = hasJobEvidence
+    ? blockers.filter((job) => job.failedTests === 0 || !isTestJob(job.name)).length
+    : null;
+  const attributed = run.evidenceVersion !== undefined || !blockers.length;
   const breakdown = TEST_CATEGORIES.flatMap(({ id }) => {
-    const failed = run.failedCategories?.[id] ?? 0;
-    return failed ? [{ category: id, failed, hours: failed * AGENTIC_HOURS_PER_FAILURE[id] }] : [];
+    const count = attributed
+      ? blockers.filter((job) => testJobCategory(job.name) === id).reduce((sum, job) => sum + (job.failedTests ?? 0), 0)
+      : (run.failedCategories?.[id] ?? 0);
+    return count ? [{ category: id, failed: count, hours: count * AGENTIC_HOURS_PER_FAILURE[id] }] : [];
   });
-  return {
-    run,
-    blocking: breakdown.filter(({ hours }) => hours > 0).reduce((sum, { failed }) => sum + failed, 0),
-    hours: breakdown.reduce((sum, { hours }) => sum + hours, 0),
-    breakdown,
-    estimated: false,
-  };
+  const hours =
+    attributed || run.failedCategories
+      ? breakdown.reduce((sum, item) => sum + item.hours, 0)
+      : run.counts.failed * FALLBACK_HOURS_PER_FAILURE;
+  return { run, blocking, withoutFailures, partial, hours, breakdown, estimated: !run.failedCategories };
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -72,28 +102,38 @@ export const etaBucket = (createdAt: string, grouping: EtaGrouping, id: number) 
 
 export interface EtaPoint {
   key: string;
-  /** The latest finished run in the bucket: the ETA describes the state of the branch, not a sum. */
+  /** The latest candidate in the bucket: the ETA describes the state of the branch, not a sum. */
   latest: ReleaseEta;
+  peak: ReleaseEta;
   runs: number;
 }
 
-/**
- * An ETA is known only when every test log was read and a failed run recorded the failures behind it.
- * Otherwise a missing report would show as a confident 0h.
- */
-const hasCompleteEvidence = (run: ReleaseHealth) =>
-  run.counts.reports > 0 && !run.errors.length && !(run.failedJobs.length && !run.counts.failed);
-
-/** Group finished runs with complete evidence and keep the latest one of each bucket, oldest bucket first. */
+// A build-only nightly must not replace the most recent production validation.
 export const etaSeries = (runs: ReleaseHealth[], grouping: EtaGrouping) => {
-  const finished = runs.filter((run) => run.status === "completed" && hasCompleteEvidence(run));
+  const candidates = runs.filter((run) => {
+    if (run.conclusion === "cancelled" && !blockingJobs(run).length) return false;
+    return run.production || run.testJobs || run.counts.reports || blockingJobs(run).length > 0;
+  });
   const buckets = new Map<string, EtaPoint>();
-  for (const run of [...finished].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+  for (const run of [...candidates].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const key = etaBucket(run.createdAt, grouping, run.id);
     const current = buckets.get(key);
-    buckets.set(key, { key, latest: releaseEta(run), runs: (current?.runs ?? 0) + 1 });
+    const latest = releaseEta(run);
+    const peak = current && (current.peak.blocking ?? -1) > (latest.blocking ?? -1) ? current.peak : latest;
+    buckets.set(key, { key, latest, peak, runs: (current?.runs ?? 0) + 1 });
   }
   return [...buckets.values()];
+};
+
+export const blockerLabel = ({ run, blocking, partial }: ReleaseEta) => {
+  if (blocking === undefined) return run.status === "completed" ? "Unknown" : "Pending";
+  const label = `${blocking} blocking ${blocking === 1 ? "job" : "jobs"}`;
+  return partial ? `${label} so far` : label;
+};
+
+export const repairLabel = (eta: ReleaseEta) => {
+  if (eta.hours) return formatHours(eta.hours);
+  return eta.blocking === 0 ? "0h" : "Unknown";
 };
 
 export const formatEtaKey = (key: string, grouping: EtaGrouping) => {

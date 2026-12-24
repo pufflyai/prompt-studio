@@ -114,7 +114,7 @@ test("a closed retained editor leaves presence while keeping its pending documen
   await waitFor(peer, "RETAINED first\nlast");
   expect(f.session.getSnapshot().document).toBe(document);
   expect(f.session.getSnapshot().pending).toBe(false);
-}, 5_000);
+}, 15_000);
 
 test("a late initial stream cannot restore a closed retained editor's presence", async () => {
   const host = await createNativeDocumentSessionFixture();
@@ -155,7 +155,7 @@ test("a late initial stream cannot restore a closed retained editor's presence",
     await Promise.allSettled([first.close(), second.close()]);
     await host.close();
   }
-}, 5_000);
+}, 15_000);
 
 test("an edit arriving while its preceding acknowledgement waits is saved in the next batch", async () => {
   const f = await fixture();

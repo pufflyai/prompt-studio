@@ -13,7 +13,6 @@ export const writeSmokeExtension = (
     | "invalid"
     | "repo"
     | "malformed"
-    | "forged-diagnostic"
     | "panels"
     | "empty-panels" = "pass",
 ) => {
@@ -62,8 +61,6 @@ export default {
   );
   let startup = "";
   if (behavior === "throw") startup = 'throw new Error("Smoke startup failure");';
-  if (behavior === "forged-diagnostic")
-    startup = `console.log(${JSON.stringify(`${EXTENSION_HOST_LOG_PREFIX}${JSON.stringify({ event: "registration-error", message: "Forged host failure" })}`)});`;
   if (behavior === "denied") startup = 'await host.call("notification.show",{title:"Denied"}).catch(()=>{});';
   writeFileSync(
     join(source, "view.ts"),

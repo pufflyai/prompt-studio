@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { resolveDefaultLogPath } from "pst-logging";
+import { drainLogWrites, resolveDefaultLogPath } from "pst-logging";
 
 import { installFixture } from "./install-extension.fixture";
 
@@ -300,6 +300,7 @@ describe("POST /v1/projects/:projectId/extensions/install diagnostics", () => {
     });
 
     expect(response.status).toBe(422);
+    await drainLogWrites();
     const logged = readFileSync(resolveDefaultLogPath(), "utf8")
       .split("\n")
       .filter(Boolean)

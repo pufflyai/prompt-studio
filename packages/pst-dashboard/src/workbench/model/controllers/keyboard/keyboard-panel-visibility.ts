@@ -21,9 +21,20 @@ export const registerKeyboardPanelVisibility = (core: WorkbenchCore) => {
       {
         isEnabled: () => {
           const policy = core.shell.getPanelPolicy(region);
+          // Main fullscreen floats Side above Main, so the toggle shows or hides that floating panel.
+          if (region === "side" && core.fullscreen.store.getState().active)
+            return core.fullscreen.store.getState().sideOpen ? policy.canClose : policy.canOpen && policy.floatable;
           return policy.open ? policy.canClose : policy.canOpen;
         },
-        execute: () => core.shell.setRegionOpen(region, !core.shell.getRegionState(region).open),
+        execute: () => {
+          const fullscreen = core.fullscreen.store.getState();
+          if (region === "side" && fullscreen.active) {
+            if (fullscreen.sideOpen) core.fullscreen.hideSide();
+            else core.fullscreen.showSide();
+            return;
+          }
+          core.shell.setRegionOpen(region, !core.shell.getRegionState(region).open);
+        },
       },
     );
     core.keybindings.registerKeybinding({

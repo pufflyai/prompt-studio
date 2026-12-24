@@ -59,6 +59,7 @@ test("publishes confirmed settings and restores them in a new sync snapshot", as
       teams_enabled: true,
       managed_extensions_enabled: true,
       machine_tokens_enabled: false,
+      sessions_widget_enabled: false,
       max_concurrent_sessions: 2,
     });
     unsubscribe();

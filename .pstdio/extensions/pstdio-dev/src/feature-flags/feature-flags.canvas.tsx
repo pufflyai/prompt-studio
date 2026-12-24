@@ -13,6 +13,7 @@ export const Widget = () => {
     machine_tokens_enabled: false,
     teams_enabled: false,
     managed_extensions_enabled: false,
+    sessions_widget_enabled: false,
   });
   const control = (key: keyof typeof flags) => ({
     onChange: (checked: boolean) => setFlags((current) => ({ ...current, [key]: checked })),
@@ -29,6 +30,7 @@ export const Widget = () => {
             machine_tokens_enabled: control("machine_tokens_enabled"),
             teams_enabled: control("teams_enabled"),
             managed_extensions_enabled: control("managed_extensions_enabled"),
+            sessions_widget_enabled: control("sessions_widget_enabled"),
           }}
           onRetry={() => {}}
           onRestartTour={() => {}}

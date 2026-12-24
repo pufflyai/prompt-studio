@@ -1,5 +1,13 @@
 # pstdio-artifacts
 
+## 0.47.5
+
+_2026-12-23_
+
+### Patch Changes
+
+- 4d6e15f: Use the renamed `pst-dashboard` directory in the Artifacts guide’s component test references.
+
 ## 0.47.4
 
 _2026-12-16_

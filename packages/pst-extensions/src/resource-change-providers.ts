@@ -14,7 +14,10 @@ const sessions = {
 };
 
 export const navigationChangeProvider = (runtime: ExtensionRuntime, itemId: string) => {
-  const item = runtime.navigationItems.find((candidate) => candidate.id === itemId);
+  // Navigation items and native status bar items share the unseen activity declaration.
+  const item =
+    runtime.navigationItems.find((candidate) => candidate.id === itemId) ??
+    runtime.statusBarItems.find((candidate) => candidate.id === itemId);
   const activity = item?.contribution.activity;
   if (!item || !activity) return undefined;
   const owner = item.extensionId;
