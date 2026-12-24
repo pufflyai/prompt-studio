@@ -19,6 +19,8 @@ import { waitForOpencodeIdle } from "./opencode-session-wait";
 import { toSessionSnapshot } from "./opencode-snapshot";
 import { createSteeringApi } from "./opencode-steering";
 
+import { createRequestEnvironment } from "./request-environment";
+
 type OpencodeServiceDeps = {
   reuseExisting?: boolean;
   startServer: OpencodeServerStarter;
@@ -29,6 +31,7 @@ type OpencodeServiceDeps = {
 };
 
 type OpencodeSessionStartInput = {
+  prepare?: (id: string) => Promise<void>;
   signal?: AbortSignal;
   prompt: string;
   harnessRequestId?: string;
@@ -166,6 +169,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
         input.signal.throwIfAborted();
       }
 
+      await input.prepare?.(sessionId);
       const messageComplete = postSessionMessage(
         baseUrl,
         sessionId,
@@ -289,6 +293,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     getModelCatalog,
     dispose,
     cancelPendingStartup,
+    withRequest: createRequestEnvironment(deps.fetcher, withServerUrl),
     startSession,
     sendSessionMessage,
     getSessionMessages,

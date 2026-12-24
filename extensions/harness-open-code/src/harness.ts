@@ -190,94 +190,93 @@ export const createOpencodeHarness = (
     start: (ctx, input) =>
       services.run(ctx, async (signal) => {
         const opencode = await serviceFor(ctx);
-        const { sessionId, messageComplete } = await opencode.startSession({
-          signal,
-          prompt: input.prompt,
-          harnessRequestId: readHarnessRequestId(input),
-          attachments: input.attachments,
-          model: input.model,
-          params: input.params,
-          cwd: input.cwd,
-        });
+        const session = await opencode.withRequest(input, async (prepare) => {
+          const { sessionId, messageComplete } = await opencode.startSession({
+            prepare,
+            signal,
+            prompt: input.prompt,
+            harnessRequestId: readHarnessRequestId(input),
+            attachments: input.attachments,
+            model: input.model,
+            params: input.params,
+            cwd: input.cwd,
+          });
 
-        const abortController = new AbortController();
-        const done = pollOpencodeMessages({
-          loadMessages: opencode.getSessionMessages,
-          sessionId,
-          cwd: input.cwd,
-          events: input.events,
-          onHistoryRecovery: historyRecoveryLogger(ctx, sessionId),
-          baselineCount: 0,
-          messageComplete,
-          abortSignal: abortController.signal,
-          pollIntervalMs: deps.pollIntervalMs,
-        });
+          const abortController = new AbortController();
+          const done = pollOpencodeMessages({
+            loadMessages: opencode.getSessionMessages,
+            sessionId,
+            cwd: input.cwd,
+            events: input.events,
+            onHistoryRecovery: historyRecoveryLogger(ctx, sessionId),
+            baselineCount: 0,
+            messageComplete,
+            abortSignal: abortController.signal,
+            pollIntervalMs: deps.pollIntervalMs,
+          });
 
-        return services.track(
-          ctx,
-          toHarnessSession({
+          return toHarnessSession({
             agentSessionId: sessionId,
             abortController,
             abortSession: () => opencode.abortSession(sessionId, input.cwd),
             done,
             steer: steerRun(opencode, { ...input, sessionId, done, abortController }),
-          }),
-        );
+          });
+        });
+        return services.track(ctx, session);
       }),
 
     resume: (ctx, input) =>
       services.run(ctx, async (signal) => {
         const opencode = await serviceFor(ctx);
-        if (input.questionResponse) {
-          return services.track(
-            ctx,
-            await resumeOpencodeQuestion({
+        const session = await opencode.withRequest(input, async (prepare) => {
+          await prepare(input.agentSessionId);
+          if (input.questionResponse) {
+            return resumeOpencodeQuestion({
               opencode,
               input,
               questionResponse: input.questionResponse,
               signal,
               pollIntervalMs: deps.pollIntervalMs,
               onHistoryRecovery: historyRecoveryLogger(ctx, input.agentSessionId),
-            }),
-          );
-        }
+            });
+          }
 
-        const baselineCount = await fetchBaselineCount(ctx, input.agentSessionId, input.cwd);
+          const baselineCount = await fetchBaselineCount(ctx, input.agentSessionId, input.cwd);
 
-        const { messageAccepted, messageComplete } = opencode.sendSessionMessage({
-          signal,
-          sessionId: input.agentSessionId,
-          prompt: input.prompt,
-          harnessRequestId: readHarnessRequestId(input),
-          attachments: input.attachments,
-          model: input.model,
-          params: input.params,
-          cwd: input.cwd,
-        });
-        const abortController = new AbortController();
-        const done = pollOpencodeMessages({
-          loadMessages: opencode.getSessionMessages,
-          sessionId: input.agentSessionId,
-          cwd: input.cwd,
-          events: input.events,
-          onHistoryRecovery: historyRecoveryLogger(ctx, input.agentSessionId),
-          baselineCount,
-          messageAccepted,
-          messageComplete,
-          abortSignal: abortController.signal,
-          pollIntervalMs: deps.pollIntervalMs,
-        });
+          const { messageAccepted, messageComplete } = opencode.sendSessionMessage({
+            signal,
+            sessionId: input.agentSessionId,
+            prompt: input.prompt,
+            harnessRequestId: readHarnessRequestId(input),
+            attachments: input.attachments,
+            model: input.model,
+            params: input.params,
+            cwd: input.cwd,
+          });
+          const abortController = new AbortController();
+          const done = pollOpencodeMessages({
+            loadMessages: opencode.getSessionMessages,
+            sessionId: input.agentSessionId,
+            cwd: input.cwd,
+            events: input.events,
+            onHistoryRecovery: historyRecoveryLogger(ctx, input.agentSessionId),
+            baselineCount,
+            messageAccepted,
+            messageComplete,
+            abortSignal: abortController.signal,
+            pollIntervalMs: deps.pollIntervalMs,
+          });
 
-        return services.track(
-          ctx,
-          toHarnessSession({
+          return toHarnessSession({
             agentSessionId: input.agentSessionId,
             abortController,
             abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
             done,
             steer: steerRun(opencode, { ...input, sessionId: input.agentSessionId, done, abortController }),
-          }),
-        );
+          });
+        });
+        return services.track(ctx, session);
       }),
 
     reattach: (ctx, input) =>

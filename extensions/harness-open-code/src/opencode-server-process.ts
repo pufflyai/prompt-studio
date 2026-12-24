@@ -18,7 +18,7 @@ export const startOpencodeServer = async (options: OpencodeServerOptions, comman
   const launcher = opencodeServerCommand(file!);
   const password = crypto.randomUUID();
   const child = spawn(launcher.file, [...args, "serve", "--hostname", host, "--port", String(port)], {
-    env: { ...process.env, OPENCODE_PASSWORD: password },
+    env: { ...process.env, PSTDIO_INVOCATION_TOKEN: "", OPENCODE_PASSWORD: password },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
     signal,
