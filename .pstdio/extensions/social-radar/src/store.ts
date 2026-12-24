@@ -1,5 +1,6 @@
 import { defineArtifactMount, defineResourceKind, type ExtensionContextBase, eventRef } from "@pstdio/sdk/extensions";
-import type { Idea, Run, Thread } from "./schemas";
+import { readRadar } from "./radar-records";
+import type { Run, Thread } from "./schemas";
 
 export const radarChanged = eventRef<{ id?: string }>({ extensionId: "pstdio.social-radar", id: "radar.changed" });
 export const threadResource = defineResourceKind({ id: "thread", label: "Thread", icon: "message-square" });
@@ -13,14 +14,11 @@ export const settingsSection = defineResourceKind({
 });
 export const channelResource = defineResourceKind({ id: "channel", label: "Channel", icon: "radio-tower" });
 
-export const runsOf = (ctx: ExtensionContextBase) => ctx.storage.collection<Run>("runs");
-export const threadsOf = (ctx: ExtensionContextBase) => ctx.storage.collection<Thread>("threads");
-export const ideasOf = (ctx: ExtensionContextBase) => ctx.storage.collection<Idea>("ideas");
 export const changed = (ctx: ExtensionContextBase, id?: string) => ctx.events.emit(radarChanged, { id });
 export const newest = <T>(items: T[], date: (item: T) => string) =>
   items.sort((a, b) => date(b).localeCompare(date(a)));
 export const requireThread = async (ctx: ExtensionContextBase, id: string) => {
-  const thread = await threadsOf(ctx).get(id);
+  const thread = await readRadar(ctx, "threads", id);
   if (!thread) throw new Error("Thread not found.");
   return thread;
 };

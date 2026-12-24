@@ -1,8 +1,11 @@
-import { ScopedPopover as Popover, Portal, UiScopeActivity } from "@pstdio/ui";
+import { Box } from "@chakra-ui/react";
+import { ScopedPopover as Popover, PopoverHeader, Portal, UiScopeActivity } from "@pstdio/ui";
 import { PopoverWidthContext } from "pst-extensions/bridge/host";
 import { type ReactNode, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
 import { WorkbenchWidgetHost } from "../region/widget-host";
+import { WorkbenchIcon } from "../shared/icon";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
 
 interface StatusItemPopoverProps {
@@ -25,6 +28,8 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
     viewId,
     title: workbench.views.getView(viewId)?.title,
   };
+  const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
+  const headerViewId = view?.header?.viewId;
   return (
     <Popover.Root
       open={open}
@@ -42,6 +47,33 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
         {/* A closed popover still lays out its iframe so it can report its height. */}
         <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
           <Popover.Content w={width ? `${width}px` : undefined} aria-label={detail.title} hidden={false}>
+            {/* A view with header controls gets a titled header, like the panel tab it replaces. */}
+            {headerViewId ? (
+              <PopoverHeader
+                icon={view?.icon ? <WorkbenchIcon name={view.icon} size={16} /> : null}
+                title={<Popover.Title>{view?.title}</Popover.Title>}
+                flexShrink="0"
+                actions={
+                  <Box display="flex" minW="0">
+                    <UiScopeActivity active={open}>
+                      <WorkbenchWidgetHost
+                        workbench={workbench}
+                        region="main"
+                        statusBar
+                        // Its own read owner: sharing the list's would cancel one of the two reads.
+                        placement={{
+                          ...detail,
+                          widgetId: JSON.stringify(["status-popover-header", placement.widgetId]),
+                          placementIdentity: undefined,
+                        }}
+                        viewId={headerViewId}
+                        visible={open}
+                      />
+                    </UiScopeActivity>
+                  </Box>
+                }
+              />
+            ) : null}
             <Popover.Body>
               <ViewActivityContext value={open}>
                 <UiScopeActivity active={open}>

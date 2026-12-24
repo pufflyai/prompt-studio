@@ -9,6 +9,7 @@ export const canonicalNavigationOwners = (target: NavigationTarget): NavigationT
   if (target.kind === "href") return target;
   if (target.kind === "command")
     return { ...target, target: { ...target.target, command: ownedRef(target.target.command) } };
+  if (target.kind === "status") return { ...target, item: ownedRef(target.item) };
   if (target.kind === "compound")
     return { ...target, targets: target.targets.map((item) => canonicalNavigationOwners(item) as typeof item) };
   if (target.kind === "page")

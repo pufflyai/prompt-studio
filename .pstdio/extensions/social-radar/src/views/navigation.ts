@@ -1,9 +1,10 @@
 import { defineView, type NavigationTarget, type TreeNode, workbenchPanels } from "@pstdio/sdk/extensions";
 import { commands } from "../commands";
+import { radarItems, threadSummaries } from "../radar-records";
 import { isNewPost, type Run, type Thread } from "../schemas";
 import { readSettings } from "../settings";
 import { channelNames } from "../sites";
-import { newest, pageRef, radarChanged, runLabel, runRef, runsOf, threadsOf } from "../store";
+import { newest, pageRef, radarChanged, runLabel, runRef } from "../store";
 import { plural } from "../text";
 import { sectionRef } from "./settings-menu";
 
@@ -76,8 +77,8 @@ export const radarTree = defineView({
     refreshEvents: [radarChanged],
     defaultExpandedSectionIds: ["runs"],
     async body(ctx) {
-      const runs = newest(await runsOf(ctx).list(), (run) => run.startedAt).slice(0, 14);
-      const threads = await threadsOf(ctx).list();
+      const runs = newest(await radarItems(ctx, "runs"), (run) => run.startedAt).slice(0, 14);
+      const threads = await threadSummaries(ctx);
       const names = channelNames((await readSettings(ctx.settings)).channels);
       return [
         {

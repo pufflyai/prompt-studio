@@ -1,21 +1,22 @@
 import { defineCommand, type JsonObject, params } from "@pstdio/sdk/extensions";
+import { addRadar, readRadar, reviseRadar } from "../radar-records";
 import { requireRunning } from "../run-lifecycle";
 import { ideaStatus, isNewPost, saveIdea, updateIdea } from "../schemas";
-import { changed, ideasOf, requireThread } from "../store";
+import { changed, requireThread } from "../store";
 
-const requireIdea = async (ctx: Parameters<typeof ideasOf>[0], id: string) => {
-  const idea = await ideasOf(ctx).get(id);
+const requireIdea = async (ctx: Parameters<typeof readRadar>[0], id: string) => {
+  const idea = await readRadar(ctx, "ideas", id);
   if (!idea) throw new Error("Reply idea not found.");
   return idea;
 };
 
-const persistIdea = async (ctx: Parameters<typeof ideasOf>[0], data: ReturnType<typeof saveIdea.parse>) => {
+const persistIdea = async (ctx: Parameters<typeof readRadar>[0], data: ReturnType<typeof saveIdea.parse>) => {
   const thread = await requireThread(ctx, data.threadId);
   if (isNewPost(thread)) throw new Error("A new post has no reply ideas; revise its draft instead.");
   if (data.replyTo && !thread.snapshot?.comments.some((comment) => comment.id === data.replyTo))
     throw new Error("replyTo must name a comment in the thread's snapshot.");
   const id = crypto.randomUUID();
-  await ideasOf(ctx).put(id, { ...data, id, status: "new", createdAt: new Date().toISOString() });
+  await addRadar(ctx, "ideas", { ...data, id, status: "new", createdAt: new Date().toISOString() });
   await changed(ctx, thread.id);
   return { id };
 };
@@ -62,7 +63,7 @@ export const updateIdeaCommand = defineCommand({
   async run(ctx, { id, input }) {
     const patch = updateIdea.parse(input);
     const idea = await requireIdea(ctx, id);
-    await ideasOf(ctx).update(id, { ...idea, ...patch });
+    await reviseRadar(ctx, "ideas", idea, { ...idea, ...patch });
     await changed(ctx, idea.threadId);
     return { id };
   },
@@ -76,7 +77,7 @@ export const setIdeaStatus = defineCommand({
   async run(ctx, { id, status }) {
     const value = ideaStatus.parse(status);
     const idea = await requireIdea(ctx, id);
-    await ideasOf(ctx).update(id, { ...idea, status: value });
+    await reviseRadar(ctx, "ideas", idea, { ...idea, status: value });
     await changed(ctx, idea.threadId);
     return { id };
   },

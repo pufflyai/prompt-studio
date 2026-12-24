@@ -7,6 +7,8 @@ export const featureFlagsSchema = z.object({
   machine_tokens_enabled: z.boolean(),
   teams_enabled: z.boolean(),
   managed_extensions_enabled: z.boolean(),
+  /** Show the experimental Sessions status-bar widget beside the Sessions page. Older servers omit it. */
+  sessions_widget_enabled: z.boolean().optional(),
 });
 
 export const settingsSchema = featureFlagsSchema.extend({

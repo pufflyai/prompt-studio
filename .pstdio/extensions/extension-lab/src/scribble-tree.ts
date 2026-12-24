@@ -89,9 +89,9 @@ export const scribbleTree = defineView({
       const positions = new Map(entries.map((entry) => [entry.document.id, entry.position]));
       await updateScribblePageFields(ctx.storage, source.id, {
         ...(book ? { book } : {}),
-        position: ctx.storage.positions.between(
-          positions.get(documents[index - 1]?.id),
-          positions.get(documents[index + 1]?.id),
+        position: ctx.storage.records.positions.between(
+          positions.get(documents[index - 1]?.id) ?? null,
+          positions.get(documents[index + 1]?.id) ?? null,
         ),
       });
       await ctx.events.emit(examplesChanged, { name: "scribble" });

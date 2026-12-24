@@ -1,3 +1,4 @@
+import { contributionRefId } from "@pstdio/sdk/extensions";
 import { prepareWorkbenchNavigation } from "./controllers/navigation/compound-navigation";
 import { openPageDialog } from "./controllers/navigation/page-dialog";
 import { canOpenCorePanel } from "./controllers/navigation/panel-target";
@@ -55,6 +56,7 @@ export const createCoreNavigationRegistry = (
           return core.viewers.change(context.viewer, target, context);
         },
         openDialogTarget: (target) => openPageDialog(core, target),
+        openStatusTarget: (target) => core.statusBar.openItem(contributionRefId(target.item)),
         openPageTarget: (target, context) => {
           const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), {
             insertInMainTabs: Boolean(context?.trayAction),

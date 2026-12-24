@@ -1,3 +1,4 @@
+import { contributionRefId } from "@pstdio/sdk/extensions";
 import { workbenchNavigationName, workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps, type RegisteredKeybinding } from "../../registries/keybindings/keybinding-registry";
 import { WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID } from "../../registries/keybindings/keyboard-entry-commands";
@@ -37,13 +38,14 @@ export const shortcutLabel = (core: WorkbenchCore, binding: RegisteredKeybinding
   }
   return shortcutActionLabel(core, action);
 };
-type AvailabilityCore = Pick<WorkbenchCore, "context" | "commands" | "keyboard">;
+type AvailabilityCore = Pick<WorkbenchCore, "context" | "commands" | "keyboard" | "statusBar">;
 const applicable = (core: AvailabilityCore, binding: RegisteredKeybinding, target?: KeyboardPresentation) => {
   const values = target
     ? scopeWorkbenchResourceContextValues(core.context.snapshot(), target.resource)
     : core.context.snapshot();
   if (target) values["workbench.view.id"] = target.viewId;
   if (!matchesContextExpression(values, binding.when)) return false;
+  if (binding.action.kind === "status") return core.statusBar.canOpenItem(contributionRefId(binding.action.item));
   if (binding.action.kind !== "command") return true;
   const context = target ? { resource: target.resource, region: target.region } : undefined;
   const record = core.commands.getCommand(binding.action.commandId);
@@ -85,10 +87,14 @@ export const resolveShortcutCatalog = (
   core: WorkbenchCore,
   visibleTargets = visibleKeyboardTargets(core),
 ): ResolvedShortcut[] => {
-  const bindings = core.keybindings.listCatalog().map((declared) => ({
-    declared,
-    binding: core.keybindings.resolve(declared),
-  }));
+  const bindings = core.keybindings
+    .listCatalog()
+    .map((declared) => ({ declared, binding: core.keybindings.resolve(declared) }))
+    // A hidden status-bar item, such as a widget behind a flag, has no shortcut to list.
+    .filter(
+      ({ binding }) =>
+        binding.action.kind !== "status" || core.statusBar.canOpenItem(contributionRefId(binding.action.item)),
+    );
   const navigation = new Set(
     bindings
       .filter(({ binding }) => binding.layer === "go")

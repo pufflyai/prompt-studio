@@ -19,7 +19,7 @@ type NavigationItem = WorkbenchExtensionMetadata["navigationItems"][number];
 type NavigationTree = WorkbenchExtensionMetadata["navigationTrees"][number];
 
 export interface RegisterWorkbenchExtensionNavigationItemsInput {
-  createWhenExpression?: (when: NavigationItem["when"]) => string | undefined;
+  createWhenExpression?: (when: NavigationItem["when"], item: NavigationItem) => string | undefined;
   metadata: Pick<WorkbenchExtensionMetadata, "navigationItems" | "navigationTrees">;
   workbench: WorkbenchModuleContext;
 }
@@ -35,7 +35,7 @@ const isVisible = (
   item: NavigationItem,
   createWhenExpression: RegisterWorkbenchExtensionNavigationItemsInput["createWhenExpression"],
 ) => {
-  const expression = createWhenExpression?.(item.when);
+  const expression = createWhenExpression?.(item.when, item);
   if (!expression) return true;
   return workbench.context.matches(expression);
 };
@@ -107,6 +107,22 @@ const registerItems = (input: RegisterWorkbenchExtensionNavigationItemsInput) =>
       defaultExpandedSectionIds: defaultExpandedGroupIds(items),
       ...(!resourceDependent ? { resolveResource: () => undefined } : {}),
       getSections: () => toSections(input.workbench, items, nodes, input.createWhenExpression),
+      // Rows with a visibility condition appear and disappear as the workbench context changes.
+      subscribeRefresh: items.some((item) => input.createWhenExpression?.(item.when, item))
+        ? (listener) => {
+            const visible = () =>
+              items.map((item) => isVisible(input.workbench, item, input.createWhenExpression)).join();
+            let current = visible();
+            return {
+              dispose: input.workbench.context.store.subscribe(() => {
+                const next = visible();
+                if (next === current) return;
+                current = next;
+                listener();
+              }),
+            };
+          }
+        : undefined,
       listActions: () =>
         items.map((item) => ({
           label: text(item.label, item.id),

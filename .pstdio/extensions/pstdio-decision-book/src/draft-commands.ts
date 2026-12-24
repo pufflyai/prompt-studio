@@ -35,7 +35,7 @@ const editingValue = (value: Draft | undefined, revision: string) => ({
 const storedEdit = async (ctx: ExtensionContextBase, operationId: string) => {
   const saved = await ctx.storage.records.outcome(operationId);
   if (!saved) return false;
-  if (saved.state === "needs-attention" || saved.state === "refused")
+  if (saved.state === "refused" || (saved.state === "synced" && saved.dropped?.length))
     throw new Error("The authoring draft changed. Reload before saving.");
   return true;
 };
@@ -223,7 +223,7 @@ export const submitDraft = async (
   if (previous.value?.submissionId) throw new Error("A submission from this draft still needs to be checked.");
   if (input.expectedRevision !== undefined && input.expectedRevision !== previous.record.revision)
     throw new Error("The authoring draft changed. Reload before submitting.");
-  const submissionId = ctx.storage.ids.create();
+  const submissionId = ctx.storage.records.ids.create();
   const draft: Draft = {
     id,
     workspaceId: input.workspaceId,
@@ -238,7 +238,7 @@ export const submitDraft = async (
     const current = await readRecord<Draft>(ctx.storage, "draft", id);
     if (current.value?.submissionId !== submissionId || current.value.submissionStatus !== "writing")
       throw new Error("The submitted draft changed.");
-    const editId = ctx.storage.ids.create();
+    const editId = ctx.storage.records.ids.create();
     await saveRecord(
       ctx.storage,
       "draft",

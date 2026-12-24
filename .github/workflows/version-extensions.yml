@@ -1,0 +1,137 @@
+name: Version Extensions
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Each run reads current main and includes any changesets from intervening pushes.
+concurrency:
+  group: extension-version-pr
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BRANCH: chore/version-psx-extensions
+    steps:
+      # A cancelled or timed-out run may still own a queued PR. Read main only after it finishes.
+      - name: Wait for an earlier candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          while true; do
+            # GraphQL binds its own variables.
+            # shellcheck disable=SC2016
+            queued=$(gh api graphql -f owner="$GITHUB_REPOSITORY_OWNER" -f name="${GITHUB_REPOSITORY#*/}" -f branch="$BRANCH" -f query='
+            query($owner: String!, $name: String!, $branch: String!) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(headRefName: $branch, baseRefName: "main", states: OPEN, first: 1) {
+                  nodes { mergeQueueEntry { id } }
+                }
+              }
+            }' --jq '.data.repository.pullRequests.nodes[0].mergeQueueEntry.id // ""')
+            if [[ -z "$queued" ]]; then break; fi
+            sleep 30
+          done
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26.7.0"
+      - run: bun install --frozen-lockfile
+      - name: Version pending extensions together
+        id: version
+        run: |
+          set -euo pipefail
+          pending=$(bun scripts/release/extension-rollout.ts pending)
+          if [[ -z "$pending" ]]; then exit 0; fi
+          read -ra ids <<< "$pending"
+          bun scripts/release/version-extensions.ts "${ids[@]}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -u -- .changeset bun.lock extensions
+          git add -- ':(glob)extensions/*/CHANGELOG.md'
+          git diff --exit-code
+          git diff --cached --stat
+          git commit -m "chore(release): version pending PSX extensions"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Open or refresh the extension version PR and run required checks
+        if: steps.version.outputs.head != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.version.outputs.head }}
+        run: |
+          set -euo pipefail
+          git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          pr=$(gh pr list --base main --head "$BRANCH" --json number --jq '.[0].number')
+          if [[ -z "$pr" ]]; then
+            pr=$(gh pr create --base main --head "$BRANCH" --title "chore(release): version pending PSX extensions" \
+              --body "Consume pending extension Changesets. Publish the version increases to PSX after merge.")
+          fi
+          # Bot pushes do not reliably trigger pull_request CI. Dispatch the existing gate on this exact head.
+          gh workflow run test-and-build.yml --ref "$BRANCH" -f profile=merge_queue -f source_sha="$HEAD_SHA"
+          while true; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=ci_passed" \
+              --jq '.check_runs | map(select(.app.slug == "github-actions")) | first | .conclusion // "pending"')
+            case "$result" in
+              success) break ;;
+              pending) sleep 30 ;;
+              *) echo "ci_passed ended with $result"; exit 1 ;;
+            esac
+          done
+          # Enqueue the checked head directly. Repository auto-merge is disabled.
+          number=${pr##*/}
+          id=$(gh pr view "$number" --json id --jq .id)
+          # shellcheck disable=SC2016
+          gh api graphql -f id="$id" -f sha="$HEAD_SHA" -f query='
+            mutation($id: ID!, $sha: GitObjectID!) {
+              enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $sha}) {
+                mergeQueueEntry { id }
+              }
+            }'
+          # Bot enqueues can suppress merge_group. Validate each new synthetic head once.
+          checked=""
+          while true; do
+            sleep 30
+            # shellcheck disable=SC2016
+            entry=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$number" -f query='
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $number) {
+                    state
+                    mergeQueueEntry { headCommit { oid } }
+                  }
+                }
+              }' --jq '.data.repository.pullRequest')
+            if [[ "$(jq -r .state <<< "$entry")" == MERGED ]]; then break; fi
+            if [[ "$(jq -r .mergeQueueEntry <<< "$entry")" == null ]]; then
+              echo "Version PR left the queue without merging"
+              exit 1
+            fi
+            sha=$(jq -r '.mergeQueueEntry.headCommit.oid // empty' <<< "$entry")
+            if [[ -z "$sha" || "$sha" == "$checked" ]]; then continue; fi
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-and-build.yml/runs?head_sha=$sha" \
+              --jq '[.workflow_runs[] | select(.event == "merge_group" or .event == "workflow_dispatch")] | length')
+            if [[ "$runs" == 0 ]]; then
+              refs=$(git ls-remote --heads origin "refs/heads/gh-readonly-queue/main/pr-$number-*")
+              ref=$(awk -v sha="$sha" '$1 == sha {sub("^refs/heads/", "", $2); print $2; exit}' <<< "$refs")
+              if [[ -z "$ref" ]]; then continue; fi
+              gh workflow run test-and-build.yml --ref "$ref" -f profile=merge_queue -f source_sha="$sha"
+            fi
+            checked=$sha
+          done

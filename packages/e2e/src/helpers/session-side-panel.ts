@@ -15,6 +15,24 @@ export const switchSession = async (page: Page, title: string) => {
   await expect(picker).toBeHidden();
 };
 
+/**
+ * Shows the attached Side Panel. When it has no tab yet, starts a New session from its available
+ * tabs, so the panel always ends with a selected tab.
+ */
+export const showSideSession = async (page: Page) => {
+  const show = page.getByRole("button", { name: "Show Side Panel", exact: true });
+  const hide = page.getByRole("button", { name: "Hide Side Panel", exact: true });
+  await expect(show.or(hide)).toBeVisible();
+  if (await show.isVisible()) await show.click();
+  const header = page.locator('[data-workbench-panel-header="side"]');
+  const selected = header.getByRole("tab", { selected: true });
+  const chooser = page.locator('[data-workbench-panel="side"]').getByRole("group", { name: "Available tabs" });
+  await expect(selected.or(chooser)).toBeVisible();
+  if (await chooser.isVisible()) await chooser.getByRole("button", { name: "New session", exact: true }).click();
+  await expect(selected).toBeVisible();
+  return header;
+};
+
 // Creates a project with two finished fake-harness sessions and shows both, one after the other, in
 // a single Side Panel tab. The tab ends on the last session.
 export const openSessionsInOneSidePanelTab = async (page: Page, request: APIRequestContext, projectName: string) => {
@@ -45,19 +63,14 @@ export const openSessionsInOneSidePanelTab = async (page: Page, request: APIRequ
     );
   }, project.id);
   await page.goto(`/projects/${project.id}/`);
-  await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-  await page.getByRole("button", { name: "Reattach Side Panel", exact: true }).click();
-  const header = page.locator('[data-workbench-panel-header="side"]');
+  const header = await showSideSession(page);
   const switchTab = async (from: string, to: string) => {
     await header.getByRole("tab", { name: from, exact: true }).click({ button: "right" });
     if (to === "New session") await page.getByRole("menuitem", { name: "New session", exact: true }).click();
     else await switchSession(page, to);
     await expect(header.getByRole("tab", { name: to, exact: true })).toBeVisible();
   };
-  if ((await header.getByRole("tab", { name: "New session", exact: true }).count()) === 0) {
-    await header.getByRole("button", { name: "Add panel", exact: true }).click();
-    await page.getByRole("menuitem", { name: "New session", exact: true }).click();
-  }
+  await expect(header.getByRole("tab", { name: "New session", exact: true })).toBeVisible();
   await switchTab("New session", "Session A");
   await switchTab("Session A", "Session B");
   return { header, project: project as { id: string }, sessions, switchTab };

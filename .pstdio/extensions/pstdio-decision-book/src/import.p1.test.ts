@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { makeCommandArgs } from "@pstdio/sdk/testing";
 import { bookCommands } from "./import";
 import { bookFixture } from "./model.fixture";
+import { bookStorage } from "./records.fixture";
 import { readRepository, writeRepository } from "./repository";
 
 test("bulk import refuses competing authority and stale writes, and changes only the working branch", async () => {
@@ -38,7 +39,7 @@ test("bulk import refuses competing authority and stale writes, and changes only
     };
     let incoming = bookFixture();
     const [ctx] = makeCommandArgs({
-      storage: createMemoryStorage(),
+      storage: bookStorage(),
       params: {},
       overrides: {
         extensionId: "pstdio.decision-book",

@@ -52,6 +52,48 @@ const Section = (props: { title: string; description: string; children: React.Re
   </Stack>
 );
 
+const SqliteReport = ({ files }: { files: NonNullable<StorageReport["database"]["sqlite"]> }) => (
+  <>
+    <Section title="SQLite files" description="Database, write-ahead log, and separate document files for each space.">
+      <DataTable
+        fullWidth
+        noBorder
+        data={files.map((file) => ({
+          id: file.path,
+          file: file.path,
+          database: megabytes(file.bytes),
+          wal: megabytes(file.wal),
+          documents: megabytes(file.documents),
+        }))}
+        hiddenColumns={["id"]}
+        getRowId={(row) => String(row.id)}
+        initialPageSize={10}
+        defaultSettings={{ rowNumbers: false }}
+        compactHeaders={{ file: "File", database: "Database (MB)", wal: "Log (MB)", documents: "Documents (MB)" }}
+        toolbarStorageKey="storage-report-sqlite-files"
+        itemLabel="file"
+      />
+    </Section>
+    <Section title="Records by kind" description="Current items and retained deletions in each records database.">
+      <DataTable
+        fullWidth
+        noBorder
+        data={files.flatMap((file) =>
+          file.kinds.map((group) => ({ id: JSON.stringify([file.path, group.kind]), file: file.path, ...group })),
+        )}
+        hiddenColumns={["id"]}
+        getRowId={(row) => String(row.id)}
+        initialPageSize={10}
+        defaultSettings={{ rowNumbers: false }}
+        compactHeaders={{ file: "File", kind: "Kind", live: "Live", deleted: "Deleted" }}
+        filterableColumns={["file", "kind"]}
+        toolbarStorageKey="storage-report-sqlite-kinds"
+        itemLabel="kind"
+      />
+    </Section>
+  </>
+);
+
 const Report = (props: { report: StorageReport; schema: DatabaseSchema | null; onSelect: (id: string) => void }) => {
   const { report, schema, onSelect } = props;
   const { database } = report;
@@ -67,11 +109,18 @@ const Report = (props: { report: StorageReport; schema: DatabaseSchema | null; o
           value={bytes(database.totalBytes)}
           detail={`${bytes(database.walBytes)} write-ahead log`}
         />
-        <Figure
-          label="Large values in the database"
-          value={bytes(largeValues)}
-          detail={`${Math.round(blobShare * 100)}% of it`}
-        />
+        {database.sqlite ? (
+          <Figure
+            label="Document files"
+            value={bytes(database.sqlite.reduce((total, file) => total + file.documents, 0))}
+          />
+        ) : (
+          <Figure
+            label="Large values in the database"
+            value={bytes(largeValues)}
+            detail={`${Math.round(blobShare * 100)}% of it`}
+          />
+        )}
         <Figure label="App data folder" value={bytes(sum("app"))} detail={report.home} />
         <Figure label="Project extension storage" value={bytes(sum("project"))} />
       </SimpleGrid>
@@ -81,74 +130,80 @@ const Report = (props: { report: StorageReport; schema: DatabaseSchema | null; o
           references only (rule 0006.2.16); bytes belong in file storage.
         </AlertMessage>
       ) : null}
-      <Section
-        title="Database tables"
-        description="On-disk size per table. Large values are field values Postgres stores out of line (TOAST): in practice, blobs."
-      >
-        <DataTable
-          fullWidth
-          noBorder
-          data={database.tables.map((table) => ({
-            id: table.name,
-            table: table.name,
-            total: megabytes(table.totalBytes),
-            rows: megabytes(table.heapBytes),
-            large: megabytes(table.largeValueBytes),
-            indexes: megabytes(table.indexBytes),
-          }))}
-          hiddenColumns={["id"]}
-          getRowId={(row) => String(row.id)}
-          initialPageSize={10}
-          defaultSettings={{ rowNumbers: false }}
-          compactHeaders={{
-            table: "Table",
-            total: "Total (MB)",
-            rows: "Rows (MB)",
-            large: "Large values (MB)",
-            indexes: "Indexes (MB)",
-          }}
-          toolbarStorageKey="storage-report-tables"
-          itemLabel="table"
-          onRowClick={(row) => {
-            const table = schema?.tables.find((table) => table.name === row.table);
-            if (table) onSelect(table.id);
-          }}
-          isRowInteractive={(row) => Boolean(schema?.tables.some((table) => table.name === row.table))}
-        />
-      </Section>
-      <Section
-        title="Stored documents by owner"
-        description="Estimated state bytes by extension and document kind, sampled from a running database. Unknown bytes have no confirmed transaction state."
-      >
-        <DataTable
-          fullWidth
-          noBorder
-          data={database.documents.map((group) => ({
-            id: `${group.owner}/${group.kind}`,
-            owner: group.owner,
-            kind: group.kind,
-            rows: group.rows,
-            live: megabytes(group.liveBytes),
-            dead: megabytes(group.deadBytes),
-            unknown: megabytes(group.unknownBytes ?? 0),
-          }))}
-          hiddenColumns={["id"]}
-          getRowId={(row) => String(row.id)}
-          initialPageSize={10}
-          defaultSettings={{ rowNumbers: false }}
-          compactHeaders={{
-            owner: "Owner",
-            kind: "Kind",
-            rows: "Rows",
-            live: "Live (MB)",
-            dead: "Dead (MB)",
-            unknown: "Unknown (MB)",
-          }}
-          filterableColumns={["owner", "kind"]}
-          toolbarStorageKey="storage-report-documents"
-          itemLabel="group"
-        />
-      </Section>
+      {database.sqlite ? (
+        <SqliteReport files={database.sqlite} />
+      ) : (
+        <>
+          <Section
+            title="Database tables"
+            description="On-disk size per table. Large values are field values Postgres stores out of line (TOAST): in practice, blobs."
+          >
+            <DataTable
+              fullWidth
+              noBorder
+              data={database.tables.map((table) => ({
+                id: table.name,
+                table: table.name,
+                total: megabytes(table.totalBytes),
+                rows: megabytes(table.heapBytes),
+                large: megabytes(table.largeValueBytes),
+                indexes: megabytes(table.indexBytes),
+              }))}
+              hiddenColumns={["id"]}
+              getRowId={(row) => String(row.id)}
+              initialPageSize={10}
+              defaultSettings={{ rowNumbers: false }}
+              compactHeaders={{
+                table: "Table",
+                total: "Total (MB)",
+                rows: "Rows (MB)",
+                large: "Large values (MB)",
+                indexes: "Indexes (MB)",
+              }}
+              toolbarStorageKey="storage-report-tables"
+              itemLabel="table"
+              onRowClick={(row) => {
+                const table = schema?.tables.find((table) => table.name === row.table);
+                if (table) onSelect(table.id);
+              }}
+              isRowInteractive={(row) => Boolean(schema?.tables.some((table) => table.name === row.table))}
+            />
+          </Section>
+          <Section
+            title="Stored documents by owner"
+            description="Estimated document sizes by extension and kind. Multiple rows can reference the same file. Unknown bytes have no confirmed transaction state."
+          >
+            <DataTable
+              fullWidth
+              noBorder
+              data={database.documents.map((group) => ({
+                id: `${group.owner}/${group.kind}`,
+                owner: group.owner,
+                kind: group.kind,
+                rows: group.rows,
+                live: megabytes(group.liveBytes),
+                dead: megabytes(group.deadBytes),
+                unknown: megabytes(group.unknownBytes ?? 0),
+              }))}
+              hiddenColumns={["id"]}
+              getRowId={(row) => String(row.id)}
+              initialPageSize={10}
+              defaultSettings={{ rowNumbers: false }}
+              compactHeaders={{
+                owner: "Owner",
+                kind: "Kind",
+                rows: "Rows",
+                live: "Live (MB)",
+                dead: "Dead (MB)",
+                unknown: "Unknown (MB)",
+              }}
+              filterableColumns={["owner", "kind"]}
+              toolbarStorageKey="storage-report-documents"
+              itemLabel="group"
+            />
+          </Section>
+        </>
+      )}
       <Section
         title="Files"
         description="App data folder entries and this project's extension storage folders, largest first."
@@ -249,7 +304,7 @@ export const StorageView = (props: StorageViewProps) => {
             ) : (
               <EmptyState
                 title={measuring ? "Measuring storage" : "No storage report yet"}
-                description="Measuring reads the database files and walks the data folders. It takes about 20 seconds and does not open the database."
+                description="Measuring checks file sizes and reads record counts from SQLite in read-only mode."
               />
             )}
           </Stack>

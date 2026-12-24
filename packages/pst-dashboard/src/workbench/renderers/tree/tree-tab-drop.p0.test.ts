@@ -8,7 +8,7 @@ import {
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { viewerHostKey } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { createTreeNavigator } from "./tree-navigator";
-import { createTreeTabDropHandler, openTreeTab, treePageTarget } from "./tree-tab-drop";
+import { createTreeTabDropHandler, openTreeTab, treePageTarget, treeTabTarget } from "./tree-tab-drop";
 
 for (const [tabs, open] of [
   [false, undefined],
@@ -78,6 +78,30 @@ for (const attribute of ["data-workbench-panel-header", "data-workbench-tab-tray
       else Reflect.deleteProperty(globalThis, "document");
     }
   });
+
+test("dropping a session row on the Side panel body opens it as a Side tab, as on the Side header", () => {
+  const { w } = createResourceViewerFixture();
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const hit = {
+    closest: (selector: string) => (selector.includes('[data-workbench-panel="side"]') ? hit : null),
+    getAttribute: (name: string) => (name === "data-workbench-panel" ? "side" : null),
+  };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { elementFromPoint: () => hit } });
+  try {
+    const opened: unknown[] = [];
+    w.navigation.openTarget = async (target) => {
+      opened.push(target);
+      return [];
+    };
+    const drop = createTreeTabDropHandler(w);
+    const payload = { kind: "panel", panel: viewerPanel, resource: viewerResource("note") };
+    expect(drop({ id: "note", label: "Note", navigationIntent: { id: "target", payload } }, { x: 0, y: 0 })).toBe(true);
+    expect(opened).toMatchObject([{ kind: "panel", resource: { id: "note" }, region: "side" }]);
+  } finally {
+    if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
+    else Reflect.deleteProperty(globalThis, "document");
+  }
+});
 
 for (const compound of [false, true])
   for (const header of [false, true])
@@ -329,4 +353,16 @@ test("dropping a compound note target opens its collection and note in Main", as
   await openTreeTab(w, target, "main");
   expect(w.pages.store.getState().location?.page).toEqual(viewerPage("notes"));
   expect(w.layout.listPanelInstances("main").some((tab) => tab.resource?.id === "note")).toBe(true);
+});
+
+test("dropping a panel resource row onto Main tabs opens its resource page instead of the panel", () => {
+  const { w } = createResourceViewerFixture({ tabs: true });
+  const resource = viewerResource("note");
+  const target = treeTabTarget(w, { kind: "panel", panel: viewerPanel, resource, open: "preview" }, "main");
+  expect(target).toMatchObject({ kind: "page", page: viewerPage("reader"), resource });
+  expect(treeTabTarget(w, { kind: "panel", panel: viewerPanel, resource }, "side")).toMatchObject({
+    kind: "panel",
+    panel: viewerPanel,
+    region: "side",
+  });
 });

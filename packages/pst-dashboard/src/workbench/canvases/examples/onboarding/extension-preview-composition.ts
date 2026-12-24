@@ -35,6 +35,7 @@ export const previewNavigationTarget = (target: NavigationTarget): MetadataTarge
   if (target.kind === "command")
     return { kind: "command", target: { ...target.target, command: previewRef(target.target.command) } };
   if (target.kind === "href") return target;
+  if (target.kind === "status") return { ...target, item: previewRef(target.item) };
   return {
     kind: "compound",
     targets: target.targets.map((item) =>

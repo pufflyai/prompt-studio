@@ -31,15 +31,10 @@ export const verifyPackagedPreviewSelection = async (page: Page, projectId: stri
     const open = async (title: string) => {
       logTestPhase(`Preview selection open ${title}`);
       const showSide = isolated.getByRole("button", { name: "Show Side Panel", exact: true });
-      const openSide = isolated.getByRole("button", { name: "Open Side Panel", exact: true });
       const reattach = isolated.getByRole("button", { name: "Reattach Side Panel", exact: true });
       const addPanel = header.getByRole("button", { name: "Add panel", exact: true });
-      await expect(showSide.or(openSide).or(reattach).or(addPanel).filter({ visible: true }).first()).toBeVisible();
+      await expect(showSide.or(reattach).or(addPanel).filter({ visible: true }).first()).toBeVisible();
       if (await showSide.isVisible()) await showSide.click();
-      if (await openSide.isVisible()) {
-        await openSide.click();
-        await expect(reattach).toBeVisible();
-      }
       if (await reattach.isVisible()) await reattach.click();
       await addPanel.click();
       const newSession = header.getByRole("tab", { name: "New session", exact: true, selected: true });

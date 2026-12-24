@@ -1,9 +1,10 @@
 import { type ControlGroup, type ControlParam, type ControlValueMap, defineView } from "@pstdio/sdk/extensions";
 import { needsLogin } from "../channel-state";
+import { radarItems } from "../radar-records";
 import type { Run } from "../schemas";
 import { agentSchema, type Channel, type RadarSettings, readSettings } from "../settings";
 import { changeSettings } from "../settings-lifecycle";
-import { newest, radarChanged, runsOf } from "../store";
+import { newest, radarChanged } from "../store";
 import { plural } from "../text";
 import { type SettingsPart, settingsPartOf } from "./settings-menu";
 
@@ -138,7 +139,7 @@ export const settingsView = defineView({
     refreshEvents: [radarChanged],
     async query(ctx, { renderer }) {
       const settings = await readSettings(ctx.settings);
-      const runs = newest(await runsOf(ctx).list(), (run) => run.startedAt);
+      const runs = newest(await radarItems(ctx, "runs"), (run) => run.startedAt);
       const groups = partGroups(settingsPartOf(renderer.resource), settings, runs);
       return {
         groups,

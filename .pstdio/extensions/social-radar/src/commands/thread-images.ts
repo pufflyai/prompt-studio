@@ -1,6 +1,7 @@
 import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
+import { reviseRadar } from "../radar-records";
 import { type Snapshot, type SnapshotImage, snapshotSchema } from "../schemas";
-import { changed, requireThread, threadMedia, threadsOf } from "../store";
+import { changed, requireThread, threadMedia } from "../store";
 
 const imageFile = /\.(png|jpe?g|webp|gif)$/i;
 const maxImageBytes = 5_000_000;
@@ -51,7 +52,7 @@ export const addThreadImage = defineCommand({
     if (!looksLikeImage(bytes)) throw new Error(`${input.path} is not an image. Check the download.`);
     if (bytes.length > maxImageBytes) throw new Error("Keep images under 5 MB.");
     await ctx.artifacts.mount(threadMedia.id).writeBytes(`${thread.id}/${file}`, bytes);
-    await threadsOf(ctx).update(thread.id, { ...thread, snapshot });
+    await reviseRadar(ctx, "threads", thread, { ...thread, snapshot });
     await changed(ctx, thread.id);
     return { file };
   },
