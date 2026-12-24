@@ -54,7 +54,13 @@ const commands = {
 async function checkReload(ctx: Pick<CommandContext, "commands" | "extensions">, code?: string) {
   if (code !== "command_not_found") return;
   const inventory = await ctx.extensions?.list();
-  if (inventory?.extensions.some((e) => e.extensionId === "pstdio.agents" && e.enabled && e.status === "pending"))
+  // Inventory and command registration change independently. Absence during
+  // promotion cannot prove removal. Never admit work without a valid receipt.
+  const entries = inventory?.extensions.filter((e) => e.extensionId === "pstdio.agents");
+  if (
+    entries &&
+    (!entries.length || entries.some((e) => e.enabled && (e.status === "pending" || e.status === "loaded")))
+  )
     throw channelError("extension_runtime_load_failed", "Supervisor is loading.");
 }
 

@@ -50,7 +50,10 @@ async function selectedSource(storage: ExtensionStorageApi, connection: Connecti
 }
 
 export async function alertRoute(ctx: ExtensionContextBase, connection: Connection, agentId?: string) {
-  if (connection.threads === false || connection.health === "provider_unavailable") return;
+  // Queue against the saved source during an in-place upgrade. Only the
+  // verified worker for that installation can deliver the queued post.
+  if (connection.threads === false || (connection.health === "provider_unavailable" && !connection.installation))
+    return;
   const route = await selectedSource(ctx.storage, connection, agentId);
   if (!route || route === "ambiguous") return route;
   const { enabled, appId, teamId, channelId, agentTarget } = route.source;

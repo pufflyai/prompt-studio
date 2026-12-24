@@ -7,7 +7,7 @@ import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writ
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
-import { post } from "./post";
+import { enqueuePost, post, postAllowed } from "./post";
 import { permit, providerTransport } from "./provider-worker";
 import { recoverReaction } from "./reaction-recovery";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
@@ -2129,4 +2129,27 @@ test.each([
     kind: code === "handler_threw" ? "uncertain" : "authorizationPending",
   });
   expect(await transport.slackFile?.({ target, eventId: "event", fileId: "F123" })).toEqual({ kind: "retry" });
+});
+
+test("a queued Supervisor thread post waits while policy verification reloads", async () => {
+  const { ctx, task, storage, state, drain } = await reactionFixture("Supervisor");
+  state.messages = planned;
+  await drain(2);
+  const execute = ctx.commands.execute;
+  let busy = false;
+  ctx.commands.execute = (async (ref, input) => {
+    if (ref.id !== "external-policy") return execute(ref, input);
+    if (busy) return { ok: false, status: "rejected", code: "extension_overloaded", reason: "busy" };
+    return { ok: true, status: "success", value: { ...agentTarget, enabled: true, contractVersion: 1 } };
+  }) as typeof ctx.commands.execute;
+  try {
+    const queued = await enqueuePost(task, { message: "Update" });
+    const delivery = (await deliveryJournal(storage).read(queued.id))!;
+    busy = true;
+    expect(await postAllowed(ctx, delivery)).toBe("pending");
+    busy = false;
+    expect(await postAllowed(ctx, delivery)).toBe(true);
+  } finally {
+    reactionRoutes.delete(ctx.projectId);
+  }
 });

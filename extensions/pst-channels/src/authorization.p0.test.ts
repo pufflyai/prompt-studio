@@ -1126,3 +1126,19 @@ test("a rate-limited post retries the original bytes and mirrors only its origin
     await worker;
   }
 });
+
+test("a routine queues during provider replacement and rechecks authorization when Slack returns", async () => {
+  const { storage, commands, ctx, automated, input, changeRevision } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const saved = { ...connection.value!, inboundAppId: "A123", installation: "original" };
+  await writeConnection(storage, connection.record, { ...saved, health: "provider_unavailable" });
+  await writeBinding(storage, source);
+  const result = await commands.enqueuePost(automated, input);
+  expect(result.status).toBe("queued");
+  const queued = (await deliveryJournal(storage).read(result.id))!;
+  await writeConnection(storage, (await readConnection(storage)).record, { ...saved, health: "verified" });
+  expect(await commands.postAllowed(ctx, queued)).toBe(true);
+  changeRevision("new");
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
+});
