@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
-import {
-  createWorkbench,
-  matchesContextExpression,
-  workbenchBreadcrumbLocationMenuPath,
-} from "@/workbench/public/index";
+import { createWorkbench, matchesContextExpression, workbenchPageLocationMenuPath } from "@/workbench/public/index";
 import { registerCopyPageLink } from "./copy-page-link";
 import { createHeadersModule } from "./module";
 
@@ -50,7 +46,7 @@ test("Copy link starts in the selection gesture and confirms the copy in its own
     const action = workbench.commands.executeCommand("dashboard.page.copyLink");
     const visibleLabels = () =>
       workbench.layout
-        .listMenuItems(workbenchBreadcrumbLocationMenuPath)
+        .listMenuItems(workbenchPageLocationMenuPath)
         .filter((item) => matchesContextExpression(workbench.context.snapshot(), item.when))
         .map((item) => item.label ?? workbench.commands.getCommand(item.commandId)?.command.label);
     expect(writes).toEqual([url]);

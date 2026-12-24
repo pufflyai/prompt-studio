@@ -2,7 +2,7 @@ import { Icon } from "@chakra-ui/react";
 import type { ResourceContextAction, TreeListActionMenuItem } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { ResourceRef, WorkbenchCoreContributionContext } from "../../model";
-import { workbenchBreadcrumbLocationMenuPath } from "../../model";
+import { workbenchPageLocationMenuPath } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { type CreateMenuItemsInput, createMenuItems } from "./command-menu-items";
 import { resolveResourceActionMenu, subscribeResourceKinds } from "./resource-action-menu";
@@ -43,7 +43,7 @@ export const createWorkbenchLocationActions = (
   resource: ResourceRef | undefined,
 ) =>
   createMenuItems({
-    menuPath: workbenchBreadcrumbLocationMenuPath,
+    menuPath: workbenchPageLocationMenuPath,
     workbench,
     context: resource ? { resource } : undefined,
     onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),

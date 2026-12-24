@@ -13,10 +13,10 @@ import {
   type MenuPath,
   resourceContextMenuPath,
   workbenchCommandPaletteMenuPath,
+  workbenchPageLocationMenuPath,
   workbenchResourceMetadataContextKey,
   workbenchResourceOwnerContextKey,
   workbenchResourceTypeContextKey,
-  workbenchTopHeaderTrailingMenuPath,
   workbenchViewIdContextKey,
 } from "@/workbench/public/index";
 import type { ResolvedWorkbenchExtensionMetadata } from "./extension-localization";
@@ -100,6 +100,8 @@ type ResourceKindMenuMetadata = Pick<
 
 const hostResourceKinds = Object.values(workbenchResourceKindDefinitions) as ResourceKindMenuMetadata[];
 
+// Published project slots and navigation targets follow the page. Resource-specific
+// actions are redirected to the matching resource by resourceMenuRegistrations.
 const menuSlotConfig = (
   resourceKind: ResourceKindMenuMetadata,
   slot: NonNullable<ResourceKindMenuMetadata["menuSlots"]>[number],
@@ -116,10 +118,10 @@ const menuSlotConfig = (
     };
   }
   if (slot.placement === "header-primary") {
-    return { menuPath: workbenchTopHeaderTrailingMenuPath, group: "primary", resourceGroup };
+    return { menuPath: workbenchPageLocationMenuPath, group: "primary", resourceGroup };
   }
   return {
-    menuPath: workbenchTopHeaderTrailingMenuPath,
+    menuPath: workbenchPageLocationMenuPath,
     group: "overflow",
     resourceGroup,
     overflowLabel: slot.label ?? `${resourceKind.label ?? "Resource"} actions`,
@@ -154,15 +156,15 @@ export const buildDashboardMenuSlotRegistry = (metadata: DashboardExtensionMetad
 };
 
 export const dashboardMenuTargetsById = new Map<string, WorkbenchExtensionMenuSlotConfig>([
-  ["workbench.nav.actions", { menuPath: workbenchTopHeaderTrailingMenuPath, group: "primary" }],
+  ["workbench.nav.actions", { menuPath: workbenchPageLocationMenuPath, group: "primary" }],
   [
     "workbench.nav.overflow",
-    { menuPath: workbenchTopHeaderTrailingMenuPath, group: "overflow", overflowLabel: "Extension actions" },
+    { menuPath: workbenchPageLocationMenuPath, group: "overflow", overflowLabel: "Extension actions" },
   ],
-  ["workbench.top.actions", { menuPath: workbenchTopHeaderTrailingMenuPath, group: "primary" }],
+  ["workbench.top.actions", { menuPath: workbenchPageLocationMenuPath, group: "primary" }],
   [
     "workbench.top.overflow",
-    { menuPath: workbenchTopHeaderTrailingMenuPath, group: "overflow", overflowLabel: "Extension actions" },
+    { menuPath: workbenchPageLocationMenuPath, group: "overflow", overflowLabel: "Extension actions" },
   ],
   ["workbench.commandPalette", { menuPath: workbenchCommandPaletteMenuPath }],
 ]);
