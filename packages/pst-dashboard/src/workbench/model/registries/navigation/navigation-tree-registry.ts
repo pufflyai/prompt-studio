@@ -1,3 +1,4 @@
+import type { QueryChangeEnvelope } from "@pstdio/sdk/extensions";
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore } from "../../shared/store/workbench-store";
 import { runWorkbenchEffect } from "../../shared/workbench-effect";
@@ -48,6 +49,16 @@ const readIdentity = (contribution: NavigationTreeContribution, context: Navigat
   contribution.id,
   resourceReadIdentity(readContext(contribution, context).resource),
 ];
+
+// A view refreshes through its renderer's data; other contributions may report their own changes.
+const subscribeRefresh = (
+  input: CreateNavigationTreeRegistryInput,
+  contribution: NavigationTreeContribution,
+  refresh: (event?: QueryChangeEnvelope) => void,
+) =>
+  contribution.viewId
+    ? input.subscribeViewRefresh?.(contribution.viewId, refresh)
+    : contribution.subscribeRefresh?.(() => refresh());
 
 export const createNavigationTreeRegistry = (input: CreateNavigationTreeRegistryInput = {}): NavigationTreeRegistry => {
   const contributions = new Map<string, NavigationTreeContribution>();
@@ -123,12 +134,11 @@ export const createNavigationTreeRegistry = (input: CreateNavigationTreeRegistry
       });
       registrations.set(contribution.id, registration);
       try {
-        if (contribution.viewId)
-          refreshSubscription = input.subscribeViewRefresh?.(contribution.viewId, (event) => {
-            if (disposed || contributions.get(contribution.id) !== contribution) return;
-            snapshots.invalidate(contribution, event);
-            emit();
-          });
+        refreshSubscription = subscribeRefresh(input, contribution, (event) => {
+          if (disposed || contributions.get(contribution.id) !== contribution) return;
+          snapshots.invalidate(contribution, event);
+          emit();
+        });
       } catch (error) {
         registration.dispose();
         throw error;

@@ -50,6 +50,7 @@ export type PageRef = ContributionRef<"page">;
 export type PlacementRef = ContributionRef<"placement">;
 export type ResourceKindRef = ContributionRef<"resource-kind">;
 export type SettingsSectionRef = ContributionRef<"settings-section">;
+export type StatusBarItemRef = ContributionRef<"status-bar-item">;
 export interface SettingsSlotRef {
   readonly id: string;
 }

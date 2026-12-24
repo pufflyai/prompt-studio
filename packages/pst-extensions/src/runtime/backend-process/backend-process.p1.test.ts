@@ -1243,8 +1243,8 @@ test("an endless loop or a memory hog is stopped from outside the worker", async
     }
   };
   await verify("endless", { heartbeatMs: 50, unresponsiveMs: 500 }, "did not respond");
-  // Well above an idle worker on every runner (about 55 MiB on Linux), well below the 256 MiB hog.
-  await verify("hog", { heartbeatMs: 50, memoryLimitBytes: 160 * 1024 * 1024 }, "memory limit");
+  // Cloud workers can reach 212 MiB before invocation. Keep the threshold below the 256 MiB allocation.
+  await verify("hog", { heartbeatMs: 50, memoryLimitBytes: 240 * 1024 * 1024 }, "memory limit");
 }, 10_000);
 
 test("a worker that keeps failing waits out a cooldown instead of restarting in a loop", async () => {
