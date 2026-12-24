@@ -13,7 +13,7 @@ import {
   startPackagedServe,
   stopProcess,
 } from "../packaged/packaged-serve-helpers";
-import { sqliteWorkloadEnvironment } from "./sqlite-workload-home";
+import { sqliteWorkloadEnvironment } from "./critical/sqlite-workload-home";
 import { configuredContainer, startContainerRuntime } from "./storage-scale-container";
 
 export interface ScaleFixture {

@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runScenario } from "pst-benchmarks/writer";
 import { isRuntimePidAlive, readRuntimeDescriptor, requestRuntimeShutdown } from "pstdio/runtime";
-import { sqliteWorkloadHome } from "../sqlite-workload-home";
 import { desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, wait } from "./desktop-project";
+import { sqliteWorkloadHome } from "./sqlite-workload-home";
 
 // One desktop-runtime.log per spawn. Read the runtime's own monotonic measurement
 // independently of renderer restoration and the time it takes to inspect the log.

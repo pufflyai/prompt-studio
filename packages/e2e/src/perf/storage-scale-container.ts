@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { contract, type Profile } from "storage-scale-fixture";
 import type { RuntimeDescriptor } from "../packaged/packaged-serve-helpers";
-import { sqliteWorkloadHome } from "./sqlite-workload-home";
+import { sqliteWorkloadHome } from "./critical/sqlite-workload-home";
 
 export interface ContainerRuntime {
   home: string;

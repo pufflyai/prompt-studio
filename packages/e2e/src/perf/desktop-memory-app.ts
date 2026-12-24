@@ -5,7 +5,7 @@ import { chromium } from "@playwright/test";
 import { workspaceExtensions, workspaceStarters } from "pst-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
-import { sqliteWorkloadEnvironment, sqliteWorkloadHome } from "./sqlite-workload-home";
+import { sqliteWorkloadEnvironment, sqliteWorkloadHome } from "./critical/sqlite-workload-home";
 
 const repo = join(import.meta.dirname, "../../../..");
 const desktopFixtureExtensions = ["workspaces", "base-themes", "agent-quotas", "pstdio-terminal"];

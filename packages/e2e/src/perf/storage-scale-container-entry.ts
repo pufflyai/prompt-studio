@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import type { RuntimeDescriptor } from "../packaged/packaged-serve-helpers";
-import { sqliteWorkloadEnvironment, sqliteWorkloadHome } from "./sqlite-workload-home";
+import { sqliteWorkloadEnvironment, sqliteWorkloadHome } from "./critical/sqlite-workload-home";
 
 const home = process.env.PSTDIO_HOME!;
 const binary = process.env.PSTDIO_SCALE_LINUX_BINARY!;
