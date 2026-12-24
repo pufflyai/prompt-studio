@@ -51,6 +51,10 @@ const commands = {
   read: commandRef<TargetLookup, TargetResult>({ extensionId: "pstdio.agents", id: "external-receipt" }),
 };
 
+export class SupervisorUnavailable extends Error {
+  readonly code = "extension_runtime_load_failed";
+}
+
 async function checkReload(ctx: Pick<CommandContext, "commands" | "extensions">, code?: string) {
   if (code !== "command_not_found") return;
   const inventory = await ctx.extensions?.list();
@@ -61,7 +65,7 @@ async function checkReload(ctx: Pick<CommandContext, "commands" | "extensions">,
     entries &&
     (!entries.length || entries.some((e) => e.enabled && (e.status === "pending" || e.status === "loaded")))
   )
-    throw channelError("extension_runtime_load_failed", "Supervisor is loading.");
+    throw new SupervisorUnavailable("Supervisor is loading.");
 }
 
 const notAvailable = () =>

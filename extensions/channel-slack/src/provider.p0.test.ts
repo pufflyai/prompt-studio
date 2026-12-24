@@ -109,7 +109,7 @@ test.each([
   const child = context("worker", "pstdio.channel-slack.command.gateway");
   child.workspaces.getDefault = async () => ({ id: "workspace", rootPath: "/test" }) as never;
   child.process.run = async ({ envFromHost }) => {
-    if (code === "missing_scope") return { exitCode: 2, stdout: "" } as never;
+    if (code === "missing_scope") return { exitCode: 2, stdout: '{"error":"app"}' } as never;
     if (envFromHost?.length === 1) return { exitCode: 0, stdout: '{"teamId":"T123"}' } as never;
     throw Object.assign(new Error("Missing grant"), { code });
   };

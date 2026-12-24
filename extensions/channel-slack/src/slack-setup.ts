@@ -5,6 +5,7 @@ import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 
 export type SlackDetails = { teamId: string; teamName?: string; appId?: string; channelName?: string };
 export class InvalidCredentials extends Error {}
+const appLookupFailed = JSON.stringify({ error: "app" });
 const argument = "--channels-discover";
 
 // Only this subprocess sees credentials. Keep the API endpoint fixed and never forward SDK errors or response bodies.
@@ -31,7 +32,7 @@ if (Bun.main === import.meta.path && process.argv[2] === argument) {
       channel ? client.conversations.info({ channel }).catch(() => undefined) : undefined,
     ]);
     if (process.env[slackAppTokenVariable] && !bot?.bot?.app_id) {
-      process.stdout.write(JSON.stringify({ error: "app" }));
+      process.stdout.write(appLookupFailed);
       process.exitCode = 2;
     } else {
       const details: SlackDetails = {
@@ -71,7 +72,7 @@ export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string
       return null;
     });
   if (result?.exitCode === 3) throw new InvalidCredentials("Check the Slack bot token and reconnect.");
-  if (result?.exitCode === 2)
+  if (result?.exitCode === 2 && result.stdout.trim() === appLookupFailed)
     throw new InvalidCredentials(
       "Slack could not identify the app. Check the bot’s users:read permission and reconnect.",
     );

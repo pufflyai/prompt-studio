@@ -1,5 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { admissionErrorCode, isHostBusy, readAgentRequest, resolveAgentRequest } from "./agent-target";
+import * as agent from "./agent-target";
 import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
 import { type InboundContext, replyContext, setInboundStatus, supervisorWaiting } from "./inbound-status";
 import {
@@ -97,7 +97,7 @@ const getAdmission = async (
 ) => {
   const key = keyOf(event);
   const recovered = binding.agentTarget
-    ? await resolveAgentRequest(ctx, event, binding, "read")
+    ? await agent.resolveAgentRequest(ctx, event, binding, "read")
     : await ctx.sessions.submissions.get({ key });
   if (recovered || event.status !== "submitting") return recovered;
   // Recover the durable thread first. Only new submissions need admission.
@@ -112,7 +112,7 @@ const getAdmission = async (
   // guard all passed. Dispatch before submission without awaiting any reaction I/O.
   if (!event.files?.length) ctx.startWorking?.(event);
   if (binding.agentTarget)
-    return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments, join);
+    return agent.resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments, join);
   const service = event.teamId.startsWith("@") ? event.teamId.slice(1, event.teamId.indexOf("/")) : "Slack";
   const prompt = `Message from ${service} user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (binding.sessionId) {
@@ -204,7 +204,7 @@ const advanceInbound = async (
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true || !binding.agentTarget) return allowed;
-    const current = await readAgentRequest(ctx, event, binding);
+    const current = await agent.readAgentRequest(ctx, event, binding);
     if (!current) return "pending";
     return current.requestId === receipt.requestId ? permit() : false;
   };
@@ -295,7 +295,7 @@ const recordAdmissionError = async (
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  const code = admissionErrorCode(error);
+  const code = agent.admissionErrorCode(error);
   if (code === "agent_off") return setInboundStatus(ctx, event, "skipped", code);
   if (!code) return;
   // A deleted session can no longer confirm its request, but a plan it posted still gets a stopped note.
@@ -308,12 +308,12 @@ const recordAdmissionError = async (
       if (gateway !== true) return gateway;
       // A lookup that fails without a refusal code may succeed later, so it waits.
       const lookup = await (binding.agentTarget
-        ? resolveAgentRequest(ctx, event, binding, "read")
+        ? agent.resolveAgentRequest(ctx, event, binding, "read")
         : ctx.sessions.submissions.get({ key: keyOf(event) })
       ).then(
         () => "pending" as const,
         (reason: unknown) => {
-          const refusal = admissionErrorCode(reason);
+          const refusal = agent.admissionErrorCode(reason);
           return refusal ? sessionGone.has(refusal) : ("pending" as const);
         },
       );
@@ -360,12 +360,12 @@ export const drainInbound = async (
       if (binding?.agentTarget) await supervisorWaiting(ctx, value, false);
     } catch (error) {
       // Back off Supervisor lookups without blocking independent session bindings.
-      if (binding?.agentTarget && isHostBusy(error)) {
+      if (binding?.agentTarget && error instanceof agent.SupervisorUnavailable) {
         supervisorBusy = true;
         await supervisorWaiting(ctx, value, true);
         return;
       }
-      if (isHostBusy(error)) return "busy";
+      if (agent.isHostBusy(error)) return "busy";
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   };
