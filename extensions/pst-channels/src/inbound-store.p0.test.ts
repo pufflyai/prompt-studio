@@ -150,8 +150,17 @@ test("retired uncertain deliveries remain available without blocking new ingress
     const saved = await readInbound(storage, inboundId(event));
     await writeInbound(storage, saved.record, { ...saved.value!, status: "uncertain" });
   }
+  let bindingReads = 0;
+  const get = storage.records.get.bind(storage.records);
+  storage.records.get = async (id) => {
+    const row = await get(id);
+    if (row?.kind === "bindings") bindingReads++;
+    return row;
+  };
   const fresh = { ...root, messageTs: "1710000101.000001", threadTs: "1710000101.000001" };
   expect(await acceptInbound(storage, fresh)).toBe("retry");
+  // Admission and capacity each need at most one read for this channel.
+  expect(bindingReads).toBeLessThanOrEqual(2);
   await writeBinding(storage, { ...binding, generation: 2 });
   expect(await acceptInbound(storage, fresh)).toBe("persisted");
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
