@@ -68,6 +68,9 @@ export const privateCursors = async (tx: Transaction, ownerId: number) => {
 
 // Called only after privatePages has verified every referenced session, head,
 // ordered payload and file, including the original writer’s transcript.
+// An offline session edit is staged separately. It cannot advance a confirmed
+// append log. Require an exact, complete log on that device before separating
+// the two. A pending head or an unverified legacy page still blocks conversion.
 export const privateTranscriptHeads = async (tx: Transaction, ownerId: number) => {
   const { rows } = await tx.query<{
     session: string;
@@ -78,7 +81,11 @@ export const privateTranscriptHeads = async (tx: Transaction, ownerId: number) =
   }>(
     `
     SELECT h.record_id AS session,h.device_id AS writer,h.value->>'sequence' AS seq,h.value->>'format' AS format,
-      h.pending_id IS NOT NULL OR s.pending_id IS NOT NULL AS pending
+      h.pending_id IS NOT NULL OR (s.pending_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM log_streams l WHERE (l.owner_id,l.stream,l.scope)=(h.owner_id,h.device_id,h.record_id)
+          AND l.log_name='session' AND h.value->>'format'='append-log-v1'
+          AND l.head::text=h.value->>'sequence' AND l.complete_through=l.head
+      )) AS pending
     FROM history_rows h JOIN history_rows s ON (s.owner_id,s.kind,s.device_id,s.record_id)=(h.owner_id,'sessions',h.device_id,h.record_id)
     WHERE h.owner_id=$1 AND h.kind='heads' ORDER BY h.device_id,h.record_id`,
     [ownerId],
