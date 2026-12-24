@@ -112,7 +112,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       let translationDisposable: Disposable | undefined;
       const chatRendererOwners = createWorkbenchExtensionChatRendererOwners();
       const terminalRendererOwners = createWorkbenchExtensionTerminalRendererOwners();
-      const pageRefresh = createExtensionPageRefresh(ctx);
+      const pageRefresh = createExtensionPageRefresh(ctx, () => (input.queries ?? sharedQueries).getScope().accountId);
       let retiredSettings: ReturnType<typeof createExtensionSettingsRetirement> | undefined;
 
       const clearContributions = (preserveChatOwners = false) => {

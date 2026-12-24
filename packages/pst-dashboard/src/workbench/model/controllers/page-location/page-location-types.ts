@@ -92,7 +92,7 @@ export interface WorkbenchPageLocationController {
   isCurrentProjectUrl(projectId: string): boolean;
   hasCurrentPageUrl(projectId: string): boolean;
   /** Resolves the URL, saved location, or configured default without changing navigation. */
-  getBootLocation(projectId: string): PageLocation | undefined;
+  getBootLocation(projectId: string, source?: "url-only"): PageLocation | undefined;
   boot(projectId: string): WorkbenchPageNavigationResult;
   switchProject(projectId: string): WorkbenchPageNavigationResult;
   onDidNavigate(listener: (location: PageLocation) => void): { dispose(): void };
