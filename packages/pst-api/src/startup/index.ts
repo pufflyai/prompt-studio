@@ -303,7 +303,12 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
         signal?.throwIfAborted();
         if (!(await deps.projectService.get(projectId))) continue;
         await deps.extensionRuntimeCatalog.activate(projectId).catch((error) => {
-          if (!(error instanceof ProjectNotFoundError) || error.projectId !== projectId) throw error;
+          if (error instanceof ProjectNotFoundError && error.projectId === projectId) return;
+          signal?.throwIfAborted();
+          apiLogger.error(
+            { err: error, event: "startup.project_activation.error", project_id: projectId },
+            "Project extensions could not be activated during startup",
+          );
         });
       }
     }),
