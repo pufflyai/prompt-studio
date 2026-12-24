@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { dockedWorkbenchRegions, extensionPanelRegions } from "../extension-kernel/types/composition";
-import { isViewPresentation, type ViewPresentation } from "../extension-kernel/view-presentation";
 import { projectCompositionSchema } from "../project-composition";
 import { resourceActivityCapabilitiesSchema } from "../resource-activity";
 import { chatRendererSnapshotSchema } from "./chat-renderer";
@@ -34,6 +33,7 @@ import { extensionFileRendererRecordSchema, extensionTreeRendererRecordSchema } 
 import { placementItemSchema } from "./resource-binding-metadata";
 import { resourceHierarchyProviderMetadataSchema, resourcePresentationRecordSchema } from "./resource-presentation";
 import { extensionSettingDefinitionRecordSchema, extensionSettingsSectionRecordSchema } from "./settings";
+import { viewPresentationSchema } from "./view-presentation";
 import { viewToolbarActionSchema } from "./view-toolbar-action";
 import { resourceChangeProviderMetadataSchema } from "./workbench-resource-changes";
 
@@ -167,7 +167,7 @@ export const workbenchExtensionViewRecordSchema = z
     extensionId: z.string(),
     title: localizableStringSchema,
     icon: z.string().optional(),
-    presentation: z.custom<ViewPresentation>(isViewPresentation).optional(),
+    presentation: viewPresentationSchema.optional(),
     body: workbenchExtensionViewBodySchema,
   })
   .refine(

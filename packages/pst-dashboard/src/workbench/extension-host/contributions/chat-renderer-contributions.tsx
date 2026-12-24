@@ -45,14 +45,9 @@ export const registerWorkbenchExtensionChatRenderers = (input: RegisterWorkbench
 };
 
 const ownerKey = (projectId: string, view: ChatRecord) => JSON.stringify([projectId, view.id]);
-// Registration can move or rearrange the live parts without replacing their data source.
-const ownerDeclaration = (metadata: WorkbenchExtensionMetadata, view: ChatRecord) =>
-  JSON.stringify([
-    metadata.extensions.find((extension) => extension.id === view.extensionId),
-    view.extensionId,
-    view.id,
-    view.body,
-  ]);
+// Keep the existing declaration lifecycle, but allow a new layout to reuse a live session.
+const ownerDeclaration = (metadata: WorkbenchExtensionMetadata, { presentation: _presentation, ...view }: ChatRecord) =>
+  JSON.stringify([metadata.extensions.find((extension) => extension.id === view.extensionId), view]);
 
 /** One project contribution lifecycle owns this collection; registration disposal only detaches views. */
 export const createWorkbenchExtensionChatRendererOwners = () => {
