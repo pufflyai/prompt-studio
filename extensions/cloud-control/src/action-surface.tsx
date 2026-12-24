@@ -10,16 +10,6 @@ import { previewWorkspace } from "./testing/workspace-preview";
 
 export const surface = composeSurface(
   <>
-    <ResourceActions resource={machineKind.ref} id="actions" placement="context-menu" access="owner">
-      <Action command={machineLifecycleActions.relaunch.ref} icon="rotate-cw" />
-      <Action command={machineLifecycleActions.resume.ref} icon="play" when={{ metadata: { canResume: true } }} />
-      <Action command={connectMachineRow.ref} icon="messages-square" when={{ metadata: { canConnect: true } }} />
-    </ResourceActions>
-    <ResourceActions resource={deployedMachineKind.ref} id="actions" placement="context-menu" access="owner">
-      <Action command={deleteDeployedMachine.ref} icon="trash-2" />
-      <Action command={openDeployedPreview.ref} icon="external-link" when={{ metadata: { canOpenPreview: true } }} />
-      <Action command={stopDeployedWorkspace.ref} icon="square" when={{ metadata: { canStop: true } }} />
-    </ResourceActions>
     <Action
       command={previewWorkspace.ref}
       slot={workspaceSlots.headerOverflow}
@@ -29,5 +19,15 @@ export const surface = composeSurface(
         metadata: { workspaceReadOnly: false, workspaceExecutionKind: "local", workspaceProviderState: "ready" },
       }}
     />
+    <ResourceActions resource={deployedMachineKind.ref} id="actions" placement="context-menu" access="owner">
+      <Action command={openDeployedPreview.ref} icon="external-link" when={{ metadata: { canOpenPreview: true } }} />
+      <Action command={deleteDeployedMachine.ref} icon="trash-2" />
+      <Action command={stopDeployedWorkspace.ref} icon="square" when={{ metadata: { canStop: true } }} />
+    </ResourceActions>
+    <ResourceActions resource={machineKind.ref} id="actions" placement="context-menu" access="owner">
+      <Action command={connectMachineRow.ref} icon="messages-square" when={{ metadata: { canConnect: true } }} />
+      <Action command={machineLifecycleActions.relaunch.ref} icon="rotate-cw" />
+      <Action command={machineLifecycleActions.resume.ref} icon="play" when={{ metadata: { canResume: true } }} />
+    </ResourceActions>
   </>,
 );

@@ -13,6 +13,13 @@ export const createSurface = (owner: ViewRef, view: ViewRef) =>
   composeSurface(
     <>
       <Action
+        command={showDelete.ref}
+        slot={workspaceSlots.headerOverflow}
+        icon="trash-2"
+        when={{ ...mutableWhen, metadata: { ...mutableWhen.metadata, workspaceSupportsDelete: true } }}
+      />
+      <Action command={showRename.ref} slot={workspaceSlots.headerOverflow} icon="pencil" when={mutableWhen} />
+      <Action
         command={open.ref}
         slot={workspaceSlots.headerOverflow}
         icon="folder-open"
@@ -29,13 +36,6 @@ export const createSurface = (owner: ViewRef, view: ViewRef) =>
         slot={workspaceSlots.headerOverflow}
         icon="history"
         when={{ resourceType: [workbenchResourceKinds.workspace], metadata: { workspaceReadOnly: true } }}
-      />
-      <Action command={showRename.ref} slot={workspaceSlots.headerOverflow} icon="pencil" when={mutableWhen} />
-      <Action
-        command={showDelete.ref}
-        slot={workspaceSlots.headerOverflow}
-        icon="trash-2"
-        when={{ ...mutableWhen, metadata: { ...mutableWhen.metadata, workspaceSupportsDelete: true } }}
       />
       <ViewPanel id="file-tree" owner={owner} view={view} side="left" />
     </>,

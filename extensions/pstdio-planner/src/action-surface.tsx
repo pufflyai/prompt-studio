@@ -18,6 +18,7 @@ export const createSurface = (owner: ViewRef, view: ViewRef) =>
         access="owner"
         label={l10n("resourceKinds.ticket.actions", "Ticket actions")}
       >
+        <Action command={startWorkCommand.ref} label={startWorkCommand.title} icon="play" />
         <Action
           command={refineTicketCommand.ref}
           label={l10n("kanbanRenderers.tickets.rowActions.refineTicket", "Refine ticket")}
@@ -29,7 +30,6 @@ export const createSurface = (owner: ViewRef, view: ViewRef) =>
           label={l10n("kanbanRenderers.tickets.rowActions.breakIntoSubTickets", "Break into sub-tickets")}
           icon="list-tree"
         />
-        <Action command={startWorkCommand.ref} label={startWorkCommand.title} icon="play" />
         <Action
           command={archiveTicketCommand.ref}
           label={l10n("kanbanRenderers.tickets.rowActions.archive", "Archive")}

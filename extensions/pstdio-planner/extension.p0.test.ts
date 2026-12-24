@@ -53,9 +53,9 @@ describe("pst planner extension contributions", () => {
     expect(extension.surface).toContainEqual(
       expect.objectContaining({ kind: "panel", id: "ticket.properties", side: "right" }),
     );
-    expect(extension.commands?.some((command) => command.menus)).toBe(false);
-    expect(extension.resourceKinds?.some((resource) => resource.menuSlots)).toBe(false);
-    expect(extension.viewMenus).toBeUndefined();
+    expect(extension.commands?.some((command) => "menus" in command)).toBe(false);
+    expect(extension.resourceKinds?.some((resource) => "menuSlots" in resource)).toBe(false);
+    expect(extension).not.toHaveProperty("viewMenus");
   });
 
   test("registers each command once", () => {

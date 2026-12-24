@@ -11,17 +11,17 @@ const readOnly = {
 export const surface = composeSurface(
   <ResourceActions resource={note.ref} id="actions" placement="context-menu" access="owner">
     <Action
+      command={deleteNoteCommand.ref}
+      {...readOnly}
+      label={l10n("tree.actions.deleteNote", "Delete")}
+      icon="trash"
+    />
+    <Action
       command={renameNoteCommand.ref}
       {...readOnly}
       placement="first"
       label={l10n("tree.actions.renameNote", "Rename note")}
       icon="pencil"
-    />
-    <Action
-      command={deleteNoteCommand.ref}
-      {...readOnly}
-      label={l10n("tree.actions.deleteNote", "Delete")}
-      icon="trash"
     />
   </ResourceActions>,
 );
