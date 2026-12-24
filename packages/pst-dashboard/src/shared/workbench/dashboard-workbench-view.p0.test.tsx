@@ -2,7 +2,7 @@ import { expect, jest, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
 import { createWorkbench } from "@/workbench/public/index";
-import { useInitialCatalog } from "./dashboard-workbench-view";
+import { hasSavedResource, useInitialCatalog } from "./dashboard-workbench-view";
 
 const initialLayout = async (
   testLayout: (layout: { stage(): string; publish(): Promise<void>; deadline(): Promise<void> }) => Promise<void>,
@@ -53,3 +53,19 @@ test("a stalled catalog releases navigation and a late reply cannot unmount it",
     await publish();
     expect(stage()).toBe("shell");
   }));
+
+test("desktop prioritizes only a resource saved for the selected project", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  };
+  const key = "dashboard-wb2:page-location:one";
+  values.set(key, JSON.stringify({ version: 1, location: { resource: { id: "note" } } }));
+  expect(hasSavedResource(storage, "one")).toBe(true);
+  expect(hasSavedResource(storage, "two")).toBe(false);
+  values.set(key, JSON.stringify({ version: 1, location: { page: { id: "home" } } }));
+  expect(hasSavedResource(storage, "one")).toBe(false);
+  values.set(key, "invalid");
+  expect(hasSavedResource(storage, "one")).toBe(false);
+});

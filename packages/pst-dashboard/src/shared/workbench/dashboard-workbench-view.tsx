@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workbench-storage-keys";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import {
   getDashboardExtensionsRegisteredProjectId,
@@ -6,16 +7,23 @@ import {
 } from "@/shared/extensions/extension-readiness";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { Workbench } from "@/workbench/public/react";
-import type { WorkbenchStorageLike } from "@/workbench/public/storage";
+import { createLocalStoragePageLocationPersistence, type WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DashboardHostPreferences } from "./dashboard-host-preferences";
 
 interface DashboardWorkbenchViewProps {
   workbench: WorkbenchCore;
   storage: WorkbenchStorageLike | undefined;
   prioritizeResource?: boolean;
+  restoreProjectId?: string;
   titleBar?: ReactNode;
   panelControlsPlacement: "host" | "nav";
 }
+
+export const hasSavedResource = (storage: WorkbenchStorageLike | undefined, projectId: string | undefined) => {
+  if (!projectId || !storage) return false;
+  const saved = createLocalStoragePageLocationPersistence({ namespace: dashboardWorkbenchStorageNamespace, storage });
+  return Boolean(saved.load(projectId)?.location?.resource);
+};
 
 // A saved resource can be resolved as soon as the local catalog arrives.
 // Coalesce an empty first layout with that update, but always show the full
@@ -43,7 +51,8 @@ export const useInitialCatalog = (workbench: WorkbenchCore, requested: boolean) 
 
 export const DashboardWorkbenchView = (props: DashboardWorkbenchViewProps) => {
   const { workbench, storage, titleBar, panelControlsPlacement } = props;
-  const stage = useInitialCatalog(workbench, Boolean(props.prioritizeResource));
+  const [prioritize] = useState(() => props.prioritizeResource ?? hasSavedResource(storage, props.restoreProjectId));
+  const stage = useInitialCatalog(workbench, prioritize);
   return (
     <Workbench
       catalogPending={stage === "loading"}
