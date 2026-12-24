@@ -4,8 +4,10 @@ import { withDerivedTicketState } from "../data/collections";
 import { migratePlannerStorage } from "../data/migrate-storage";
 import { createTicketRecordStorage, plannerStorage } from "../data/planner-storage.fixture";
 import { readReviewRequestPage } from "../data/review-request-storage";
+import { testAtScale } from "../data/scale.fixture";
 import { observeTicketRecords } from "../data/storage-reads.fixture";
 import { seedTicketIdentity } from "../data/ticket-context.fixture";
+import { navigationModel } from "../data/ticket-order-model";
 import { ticketValue } from "../data/ticket-records";
 import type { Ticket } from "../data/types";
 import { makeCommandContext } from "./command-context.fixture";
@@ -122,39 +124,47 @@ test("ticket relationship pages retain every child and dependent without duplica
   }
 });
 
-test("opening a ticket with 5,000 records reads only its content and related navigation data", async () => {
-  const selected = ticket("selected", { parentId: "parent", dependsOn: ["dependency"] });
-  const related = [
-    selected,
-    ticket("parent"),
-    ticket("dependency"),
-    ticket("child", { parentId: selected.id }),
-    ticket("dependent", { dependsOn: [selected.id] }),
-    ticket("legacy", { dependsOn: selected.shorthand }),
-    ticket("archived-child", { parentId: selected.id, archived: true }),
-  ];
-  const rows = [...related, ...Array.from({ length: 5000 - related.length }, (_, index) => ticket(`other-${index}`))];
-  const storage = await createTicketRecordStorage(rows);
-  for (const row of related) seedTicketIdentity(storage, row);
-  const tickets = observeTicketRecords(storage);
-  storage.records = tickets.storage.records;
-  const ctx = makeCommandContext({ storage, params: {} });
-  const resource = { type: "ticket", id: selected.id };
-  expect(await getTicketContent(ctx, { resource })).toMatchObject({ content: selected.content });
-  const sections = await listTicketFilesTree(ctx, { renderer: { rendererId: "ticket-files", resource } });
-  expect(sections.find(({ id }) => id === "parent")?.nodes[0].resource?.id).toBe("parent");
-  expect(sections.find(({ id }) => id === "depends-on")?.nodes[0].resource?.id).toBe("dependency");
-  expect(sections.find(({ id }) => id === "sub-tickets")?.nodes.map((node) => node.resource?.id)).toEqual(["child"]);
-  expect(
-    sections
-      .find(({ id }) => id === "required-by")
-      ?.nodes.map((node) => node.resource?.id)
-      .sort(),
-  ).toEqual(["dependent", "legacy"]);
-  expect(tickets.reads.filter((id) => id.startsWith("other-"))).toEqual([]);
-  expect(
-    tickets.scans.filter((kind) =>
-      ["ticket", "tickets", "planner-review-requests", "planner-review-request-outcomes"].includes(kind),
-    ),
-  ).toEqual([]);
-});
+testAtScale(
+  "opening a ticket with 5,000 records reads only its content and related navigation data",
+  async () => {
+    const selected = ticket("selected", { parentId: "parent", dependsOn: ["dependency"] });
+    const related = [
+      selected,
+      ticket("parent"),
+      ticket("dependency"),
+      ticket("child", { parentId: selected.id }),
+      ticket("dependent", { dependsOn: [selected.id] }),
+      ticket("legacy", { dependsOn: selected.shorthand }),
+      ticket("archived-child", { parentId: selected.id, archived: true }),
+    ];
+    const rows = [...related, ...Array.from({ length: 5000 - related.length }, (_, index) => ticket(`other-${index}`))];
+    const storage = await createTicketRecordStorage(rows);
+    for (const row of related) seedTicketIdentity(storage, row);
+    const index = await storage.records.readModels.prepare({ bundle: navigationModel.id });
+    await index.close();
+    return { storage, selected };
+  },
+  async ({ storage, selected }) => {
+    const tickets = observeTicketRecords(storage);
+    storage.records = tickets.storage.records;
+    const ctx = makeCommandContext({ storage, params: {} });
+    const resource = { type: "ticket", id: selected.id };
+    expect(await getTicketContent(ctx, { resource })).toMatchObject({ content: selected.content });
+    const sections = await listTicketFilesTree(ctx, { renderer: { rendererId: "ticket-files", resource } });
+    expect(sections.find(({ id }) => id === "parent")?.nodes[0].resource?.id).toBe("parent");
+    expect(sections.find(({ id }) => id === "depends-on")?.nodes[0].resource?.id).toBe("dependency");
+    expect(sections.find(({ id }) => id === "sub-tickets")?.nodes.map((node) => node.resource?.id)).toEqual(["child"]);
+    expect(
+      sections
+        .find(({ id }) => id === "required-by")
+        ?.nodes.map((node) => node.resource?.id)
+        .sort(),
+    ).toEqual(["dependent", "legacy"]);
+    expect(tickets.reads.filter((id) => id.startsWith("other-"))).toEqual([]);
+    expect(
+      tickets.scans.filter((kind) =>
+        ["ticket", "tickets", "planner-review-requests", "planner-review-request-outcomes"].includes(kind),
+      ),
+    ).toEqual([]);
+  },
+);
