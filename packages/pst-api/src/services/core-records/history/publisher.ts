@@ -1,3 +1,4 @@
+import type { ApprovalRequest } from "pst-api-contracts";
 import type { HistoryCapture, HistoryChange, HistorySourceOwner } from "pst-db/sqlite";
 import { jsonSchema } from "pst-sync-contracts";
 import type { RecordsService } from "../../records/types";
@@ -16,6 +17,7 @@ export interface HistoryPublisherInput {
   deviceId: string;
   owner: HistorySourceOwner;
   signal?: AbortSignal;
+  pendingApprovals?: (id: string) => ApprovalRequest[];
   publishReference?: (change: HistoryChange, owner: HistorySourceOwner, signal: AbortSignal) => Promise<void>;
   onSkipped?: (change: HistoryChange) => void;
 }
@@ -46,7 +48,10 @@ export const createHistoryPublisher = (input: HistoryPublisherInput) => {
       entityId: change.id,
       revision: change.revision,
     };
-    const prepared = await prepareHistoryEdits({ capture, source, assets, signal });
+    // Take the approval snapshot alongside the matching journal capture,
+    // before waiting for transcript staging or any other asynchronous work.
+    const approvals = capture.kind === "session" && !change.deleted ? input.pendingApprovals?.(change.id) : undefined;
+    const prepared = await prepareHistoryEdits({ capture, source, assets, signal, approvals });
     let committed = false;
     try {
       signal.throwIfAborted();

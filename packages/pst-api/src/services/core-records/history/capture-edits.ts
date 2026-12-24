@@ -1,3 +1,4 @@
+import type { ApprovalRequest } from "pst-api-contracts";
 import type { ExtensionAssetsApi, RecordEdit } from "pst-api-contracts/extension-kernel";
 import type { HistoryCapture } from "pst-db/sqlite";
 import { jsonSchema } from "pst-sync-contracts";
@@ -30,9 +31,10 @@ const sessionEdits = (
   capture: Extract<HistoryCapture, { kind: "session" }>,
   source: HistorySource,
   transcript: Awaited<ReturnType<typeof stageTranscript>>["value"] | null,
+  approvals?: ApprovalRequest[],
 ) => {
   if (!capture.row) throw new Error("History session capture is missing its row");
-  const row = capture.row;
+  const row = approvals ? { ...capture.row, approval_requests: approvals } : capture.row;
   const id = (kind: string) => historyItemId(kind, source.deviceId, source.entityId);
   const value = historySessionSchema.parse({
     ...source,
@@ -68,6 +70,7 @@ const workspaceEdits = (
 
 export const prepareHistoryEdits = async (input: {
   capture: HistoryCapture;
+  approvals?: ApprovalRequest[];
   source: HistorySource;
   assets: ExtensionAssetsApi;
   signal: AbortSignal;
@@ -104,7 +107,7 @@ export const prepareHistoryEdits = async (input: {
   try {
     const edits =
       capture.kind === "session"
-        ? sessionEdits(capture, source, staged?.value ?? null)
+        ? sessionEdits(capture, source, staged?.value ?? null, input.approvals)
         : workspaceEdits(capture, source, staged?.value ?? null);
     return {
       edits,

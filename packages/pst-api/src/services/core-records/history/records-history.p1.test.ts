@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { streamPersonalSession } from "../../../features/sessions/endpoints/stream-personal-session";
+import { recordModelError } from "../../records/read-model-inputs";
 import { historyItemId } from "./identity";
 import { createRecordsHistory } from "./records-history";
 import { sessionReadsFixture } from "./session-reads.fixture";
@@ -261,6 +262,89 @@ test("a completed SQLite stream sends a replacement checkpoint committed during 
       await feed.close();
     }
   } finally {
+    await close();
+  }
+});
+
+test("a session listing discards its partial page if a remote edit arrives during projection", async () => {
+  const { f, base, service, close } = await setup();
+  try {
+    const { records, sessionId } = await f.session("moving");
+    const history = base.state.manager.core.history;
+    const anchors = history.readHistoryAnchors;
+    let reads = 0;
+    history.readHistoryAnchors = async (...args) => {
+      if (++reads === 1)
+        await records.commit({
+          operationId: "incoming-title",
+          edits: [{ id: sessionId, kind: "history-session", set: { "/row/title": "updated" } }],
+        });
+      return anchors(...args);
+    };
+    expect((await service.querySessions("p")).rows).toMatchObject([{ id: "moving", title: "updated" }]);
+    expect(reads).toBe(2);
+  } finally {
+    await close();
+  }
+});
+
+test.each(["continuous edits", "identity change"])("a session listing stops on %s", async (reason) => {
+  const { f, base, service, close } = await setup();
+  try {
+    const { records, sessionId } = await f.session("moving");
+    const history = base.state.manager.core.history;
+    const anchors = history.readHistoryAnchors;
+    let reads = 0;
+    history.readHistoryAnchors = async (...args) => {
+      reads++;
+      if (reason === "identity change") {
+        base.holdStatus("bob").release();
+        throw recordModelError("model_read_stale");
+      }
+      await records.commit({
+        operationId: `incoming-${reads}`,
+        edits: [{ id: sessionId, kind: "history-session", set: { "/row/title": `updated-${reads}` } }],
+      });
+      return anchors(...args);
+    };
+    await expect(service.querySessions("p")).rejects.toThrow("model_read_stale");
+    expect(reads).toBe(reason === "identity change" ? 1 : 2);
+  } finally {
+    await close();
+  }
+});
+
+test("a workspace listing reselects if a remote change arrives during projection", async () => {
+  const { base, service, close } = await setup();
+  try {
+    const workspace = await base.snapshot("remote");
+    const history = base.state.manager.core.history;
+    const anchors = history.readHistoryAnchors;
+    let reads = 0;
+    history.readHistoryAnchors = async (...args) => {
+      if (++reads === 1) await workspace.put({ ...workspace.value, row: { ...workspace.value.row, name: "updated" } });
+      return anchors(...args);
+    };
+    expect((await service.queryWorkspaces("p")).rows).toMatchObject([{ id: "remote", name: "updated" }]);
+    expect(reads).toBe(2);
+  } finally {
+    await close();
+  }
+});
+
+test("an unpinned listing prepares again if an incoming edit invalidates its model before selection", async () => {
+  const { f, base, service, close } = await setup();
+  const records = base.state.manager.records;
+  const original = records.forReadModels.bind(records);
+  const spy = spyOn(records, "forReadModels").mockImplementationOnce((owner) => ({
+    ...original(owner),
+    select: async () => Promise.reject(recordModelError("model_not_ready")),
+  }));
+  try {
+    await f.session("moving");
+    expect((await service.querySessions("p")).rows).toMatchObject([{ id: "moving" }]);
+  } finally {
+    spy.mockRestore();
     await close();
   }
 });

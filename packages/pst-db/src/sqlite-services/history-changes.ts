@@ -94,6 +94,17 @@ export const createSqliteHistoryChangesService = (db: CoreClient) => ({
       )
       .run();
   },
+  // Pending approvals live in the session host. Journal their invalidation
+  // without changing the user-visible timestamps or reviving a removed row.
+  requestSessionPublication(id: string) {
+    return db.transaction(
+      (tx) => {
+        if (!tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.id, id)).get()) return false;
+        return !!markHistoryChange(tx, "session", id);
+      },
+      { behavior: "immediate" },
+    );
+  },
   /** Existing committed journal clock; a notification hint never replaces pending/capture authority. */
   revision: () => historyRevision(db),
   change(kind: Kind, id: string) {

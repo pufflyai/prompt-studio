@@ -27,8 +27,8 @@ export const runtimeAuthorization = (descriptor: Pick<RuntimeDescriptor, "token"
 const runtimeClosers = new WeakMap<ChildProcess, () => Promise<void>>();
 
 // Page loads never sign a browser in (ADR 0054). Sign in the way `pst` does: open a single-use
-// login link that a bearer holder created. The dashboard stores the session before checking
-// runtime readiness. Wait for that authenticated check before navigating away (ADR 0057).
+// login link that a bearer holder created. Redemption already requires a ready runtime.
+// Verify the stored session in this browser before navigating away (ADR 0057).
 export const signInBrowser = async (
   page: Page,
   descriptor: Pick<RuntimeDescriptor, "origin" | "token">,
@@ -41,14 +41,18 @@ export const signInBrowser = async (
   });
   if (!response.ok) throw new Error(`Browser login failed with HTTP ${response.status}`);
   const redeemed = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/runtime/browser-session");
-  const ready = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/runtime/ready");
   const url = new URL(((await response.json()) as { url: string }).url);
   url.pathname = path;
   await page.goto(url.href);
   const session = await redeemed;
   if (!session.ok()) throw new Error(`Browser session redemption failed with HTTP ${session.status()}`);
-  const runtime = await ready;
-  if (!runtime.ok()) throw new Error(`Browser authentication failed with HTTP ${runtime.status()}`);
+  await page.waitForFunction(() => Boolean(localStorage.getItem("pstdio.browserSession")));
+  const status = await page.evaluate(async () => {
+    const secret = localStorage.getItem("pstdio.browserSession");
+    const response = await fetch("/runtime/ready", { headers: { authorization: `Bearer ${secret}` } });
+    return response.status;
+  });
+  if (status !== 200) throw new Error(`Browser authentication failed with HTTP ${status}`);
 };
 
 export interface PackagedRuntimeObservation {
