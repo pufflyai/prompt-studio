@@ -27,6 +27,7 @@ import { provisionWorkspacesUsingSource } from "./features/extensions/extension-
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
 import { createInvocationAuthority } from "./features/invocation-authority/authority";
 import { runtimeOperationOrigin } from "./features/performance/operation-origin";
+import { listBlockedProjectFolders } from "./features/runtime/folder-access";
 import type { RuntimeRouteDeps } from "./features/runtime/routes";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
@@ -72,7 +73,8 @@ const registerAppRuntime = (
   input: CreateAppInput,
   runtime: Parameters<typeof createRuntimeRouteDeps>[0],
 ) => {
-  const runtimeDeps = createRuntimeRouteDeps(runtime);
+  const hostDeps = createRuntimeRouteDeps(runtime);
+  const runtimeDeps = hostDeps && { ...hostDeps, blockedFolders: () => listBlockedProjectFolders(deps) };
   if (runtimeDeps) deps.runtime = runtimeDeps;
   registerApi(app, deps, {
     security: apiSecurity(input.host, runtimeDeps),

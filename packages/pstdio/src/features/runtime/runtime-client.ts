@@ -4,6 +4,9 @@ import { createLogger } from "pst-logging";
 import { isRuntimePidAlive } from "./process-liveness";
 import { type RuntimeDescriptor, readRuntimeDescriptor } from "./runtime-descriptor";
 
+// A pending macOS permission prompt holds the read open. Startup must not wait for it.
+const FOLDER_ACCESS_TIMEOUT_MS = 3_000;
+
 type RuntimeFetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 const runtimeRequest = (
@@ -34,6 +37,25 @@ export const readRuntimeActivity = async (descriptor: RuntimeDescriptor, fetcher
   });
   if (!response.ok) throw new Error(`Runtime activity request failed with status ${response.status}`);
   return (await response.json()) as RuntimeActivitySummary;
+};
+
+/** Lists project folders the runtime may not read. A runtime that cannot answer counts as unblocked. */
+export const readBlockedFolders = async (
+  descriptor: RuntimeDescriptor,
+  fetcher: RuntimeFetcher = fetch,
+  signal?: AbortSignal,
+) => {
+  const timeout = AbortSignal.timeout(FOLDER_ACCESS_TIMEOUT_MS);
+  try {
+    const response = await fetcher(`${descriptor.origin}/runtime/folder-access`, {
+      headers: { authorization: `Bearer ${descriptor.token}` },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    const body = response.ok ? ((await response.json()) as { blocked?: unknown }) : null;
+    return Array.isArray(body?.blocked) ? body.blocked.filter((path) => typeof path === "string") : [];
+  } catch {
+    return [];
+  }
 };
 
 const parseRuntimeEvent = (block: string) => {

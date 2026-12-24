@@ -11,7 +11,8 @@ const readShellPath = (shell: string, env: NodeJS.ProcessEnv, signal: AbortSigna
       // A login argv[0] also works for csh/tcsh, whose -l flag cannot be combined with -c.
       argv0: `-${basename(shell)}`,
       cwd: env.HOME,
-      env,
+      // A shell profile that runs pst must not start a runtime, which would run this shell again.
+      env: { ...env, PSTDIO_DISABLE_API_AUTO_START: "1" },
       detached: true,
       stdio: ["ignore", "pipe", "ignore"],
     });
@@ -64,4 +65,19 @@ export const resolveRuntimeEnvironment = async (
       `unexpected_exit: Could not load the executable search path from ${shell}. Check your shell startup configuration.`,
     );
   }
+};
+
+/**
+ * A background job starts pst with a minimal PATH, so a runtime it starts cannot find tools such as
+ * Bun. Adds the login shell's entries after the inherited ones. A terminal has already loaded them.
+ */
+export const resolveAutostartEnvironment = async (
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+) => {
+  if (platform !== "darwin" || env.TERM) return env;
+  // A slow or broken shell profile must not stop the runtime from starting.
+  const shell = await resolveRuntimeEnvironment(AbortSignal.timeout(5_000), env, platform).catch(() => env);
+  const entries = [env.PATH, shell.PATH].flatMap((path) => path?.split(":") ?? []).filter(Boolean);
+  return { ...env, PATH: [...new Set(entries)].join(":") };
 };

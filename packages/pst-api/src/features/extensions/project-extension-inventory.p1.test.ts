@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withBackgroundPreparation } from "pst-extensions";
@@ -164,3 +164,45 @@ test("PSX clients receive registry icons and legacy clients retain a type-safe e
     await rm(root, { recursive: true, force: true });
   }
 });
+
+// Windows and root ignore these permission bits.
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "one unreadable extension folder is reported on its own row and the others stay listed",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "extension-inventory-denied-"));
+    const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
+    process.env.PSTDIO_HOME = join(root, "home");
+    process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify(["base-themes", "denied-tool"]);
+    const denied = join(root, "home/extensions/denied-tool");
+    writeExtension(join(root, "home/extensions/base-themes"), "base-themes");
+    writeExtension(denied, "denied-tool");
+    let handle: Awaited<ReturnType<typeof createTestApp>> | undefined;
+    try {
+      handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
+      const response = await handle.app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Inventory" })),
+      });
+      const { id } = (await response.json()) as { id: string };
+      await chmod(denied, 0o000);
+      const listed = await handle.app.request(`/v1/projects/${id}/extensions`);
+      expect(listed.status).toBe(200);
+      const { extensions } = (await listed.json()) as { extensions: { installName: string }[] };
+      const row = (name: string) => extensions.find(({ installName }) => installName === name);
+      expect(row("base-themes")).toMatchObject({ status: "loaded" });
+      expect(row("denied-tool")).toMatchObject({
+        status: "error",
+        lastError: { code: "extension_folder_denied", message: expect.stringContaining(denied) },
+      });
+    } finally {
+      await chmod(denied, 0o755);
+      await handle?.close();
+      if (previous.home === undefined) delete process.env.PSTDIO_HOME;
+      else process.env.PSTDIO_HOME = previous.home;
+      if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+      else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

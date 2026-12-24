@@ -13,6 +13,7 @@ import { resolveDefaultExtensionsConfig } from "../features/extensions/default-e
 import { refreshProjectSkillsInRepos } from "../features/extensions/extension-skill-cleanup";
 import { syncRepoExtensionsForProjectFolder } from "../features/extensions/repo-extensions";
 import { resumeRestoredFolderSetup } from "../features/projects/project-folder";
+import { listBlockedProjectFolders } from "../features/runtime/folder-access";
 import { resolveOrphanedSessions } from "../features/sessions/startup";
 import {
   inProjectWorkspaceQueue,
@@ -212,6 +213,20 @@ const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortS
   }
 };
 
+const reportBlockedFolders = async (deps: RouteDeps, signal?: AbortSignal) => {
+  // A pending macOS permission prompt holds a read open. Shutdown must not wait for the answer.
+  const stopped = new Promise<string[]>((resolve) => {
+    if (signal?.aborted) resolve([]);
+    signal?.addEventListener("abort", () => resolve([]), { once: true });
+  });
+  const folders = await Promise.race([listBlockedProjectFolders(deps), stopped]);
+  if (!folders.length) return;
+  apiLogger.error(
+    { event: "runtime.folder_access.blocked", folders },
+    "The operating system does not let this runtime read some project folders. On macOS it applies the permissions of the app that started the runtime. Restart Prompt Studio from the desktop app.",
+  );
+};
+
 export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, options?: StartupTaskOptions) => {
   const defaultExtensionPreparation = (async () => {
     signal?.throwIfAborted();
@@ -250,9 +265,16 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
       workspaceService: deps.workspaceService,
     }).catch((error) => {
       // A project removed while startup ran has nothing left to sync.
-      if (!(error instanceof ProjectNotFoundError) || error.projectId !== project.id) throw error;
+      if (error instanceof ProjectNotFoundError && error.projectId === project.id) return;
+      signal?.throwIfAborted();
+      // One project's folder must not keep the remaining projects from starting.
+      apiLogger.error(
+        { err: error, event: "startup.repo_extensions.error", project_id: project.id },
+        "Project extensions could not be synced during startup",
+      );
     });
   }
+  registerBackgroundTask(reportBlockedFolders(deps, signal), options);
   registerBackgroundTask(
     defaultExtensionPreparation.then(async (installed) => {
       if (signal?.aborted || projectIds.length === 0) return;

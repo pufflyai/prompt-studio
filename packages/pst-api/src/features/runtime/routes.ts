@@ -46,6 +46,8 @@ export type RuntimeRouteDeps = {
   browserSessions: BrowserSessions;
   activity: () => Promise<RuntimeActivitySummary>;
   cancelActivity: () => Promise<void>;
+  /** Project folders the operating system does not let this process read. */
+  blockedFolders: () => Promise<string[]>;
 };
 
 const isExpectedInstance = (value: unknown, instanceId: string) => {
@@ -116,6 +118,8 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
   );
 
   routes.get("/activity", async (c) => c.json(await deps.activity()));
+
+  routes.get("/folder-access", async (c) => c.json({ blocked: await deps.blockedFolders() }));
 
   routes.post("/promote", async (c) => {
     const body = await readJson(c.req.raw);

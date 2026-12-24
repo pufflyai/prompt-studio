@@ -47,6 +47,7 @@ const createHarness = (
     cancelActivity: async () => {
       calls.push("cancel");
     },
+    blockedFolders: async () => ["/projects/protected"],
   };
   const app = new OpenAPIHono<AppBindings>();
   app.route("/runtime", createBrowserSessionRoutes(deps));
@@ -61,6 +62,12 @@ const waitFor = async (condition: () => boolean | Promise<boolean>) => {
 };
 
 describe("runtime control routes", () => {
+  test("reports project folders this process may not read to runtime token holders only", async () => {
+    const { app, request } = createHarness();
+    expect((await app.request("/runtime/folder-access")).status).toBe(401);
+    expect(await (await request("/runtime/folder-access")).json()).toEqual({ blocked: ["/projects/protected"] });
+  });
+
   test("releases the event subscription when the reader cancels", async () => {
     const { request, listeners } = createHarness();
     const response = await request("/runtime/events");
