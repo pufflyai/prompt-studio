@@ -1,4 +1,3 @@
-import type { ViewContribution } from "@pstdio/sdk/extensions";
 import {
   accountEvents,
   defineCommand,
@@ -9,8 +8,7 @@ import {
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { defineComponentView, Live, NavigationAction, renderView, Section } from "@pstdio/sdk/extensions/components";
-import { refresh } from "./commands";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import {
   cancelDeployedWorkspace,
   deployedName,
@@ -26,7 +24,6 @@ import {
   projectDeployedMachineResource,
   recordMachineAction,
 } from "./deployed-machine-resource";
-import { openDeployedPreview } from "./deployed-preview";
 import {
   deployedInstanceTarget,
   deployedMachineId,
@@ -195,52 +192,6 @@ export const deployedWorkspaceLogsView = logView(
   "No logs yet",
 );
 
-export const renderMachine = <V extends ViewContribution>(view: V) =>
-  renderView(view, (body) => (
-    <>
-      <Live>
-        {(_ctx, { renderer }) => {
-          const machineId = deployedMachineId(renderer.resource?.id);
-          const expectedCloudSignIn = workspaceMutationSignIn(renderer.resource);
-          return (
-            <Section id="actions">
-              {renderer.resource?.metadata?.projectPreview === true && renderer.resource.id ? (
-                <NavigationAction
-                  id="preview"
-                  label={openDeployedPreview.title}
-                  icon="external-link"
-                  action={{
-                    kind: "command",
-                    target: { command: openDeployedPreview.ref, params: { machineId: renderer.resource.id } },
-                  }}
-                />
-              ) : null}
-              {renderer.resource?.metadata?.canStop === true && machineId ? (
-                <NavigationAction
-                  id="stop"
-                  label={l10n("cloud-workspaces.stop-workspace", "Shut down workspace")}
-                  icon="square"
-                  action={{
-                    kind: "command",
-                    target: {
-                      command: stopDeployedWorkspace.ref,
-                      params: { machineId, ...(expectedCloudSignIn && { expectedCloudSignIn }) },
-                    },
-                  }}
-                />
-              ) : null}
-              <NavigationAction
-                id="refresh"
-                label={l10n("cloud-workspaces.refresh", "Refresh")}
-                action={{ kind: "command", target: { command: refresh.ref } }}
-              />
-            </Section>
-          );
-        }}
-      </Live>
-      {body}
-    </>
-  ));
 const machineTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
 
 export const deployedMachinePage = definePage({

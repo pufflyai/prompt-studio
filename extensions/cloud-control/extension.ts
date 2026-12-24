@@ -20,7 +20,6 @@ import {
   deployedTestOutputView,
   deployedWorkspaceLogsView,
   openDeployedMachine,
-  renderMachine,
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
 } from "./src/deployed-machine";
@@ -37,7 +36,7 @@ import { createMachineProvider } from "./src/machines";
 import { machinesView, templatesView, workspacesView } from "./src/native-tables";
 import { commands as relayCommands } from "./src/relay/commands";
 import { deployedInstanceKind, deployedMachineKind, instanceKind, machineKind, templateKind } from "./src/resources";
-import { renderDeployments, renderMachines, renderWorkspaces } from "./src/rich-views";
+import { renderDeployments, renderMachine, renderMachines, renderWorkspaces } from "./src/rich-views";
 import { selectionCommands } from "./src/selection-commands";
 import { tableCommands } from "./src/table-commands";
 import { deleteTemplateRow, openCatalog, saveTemplate, viewTemplateRow } from "./src/template-commands";
