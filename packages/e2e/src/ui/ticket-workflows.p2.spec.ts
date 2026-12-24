@@ -123,7 +123,7 @@ for (const action of ["Delete workspace"]) {
       .getByRole("option")
       .filter({ has: page.getByText(workspace.workspace_shorthand, { exact: true }) });
     // A ticket's linked workspace previews its Files landing in Side, so the ticket stays open in Main.
-    // Its file tree reads exactly this workspace, and deleting from that tab removes it from the ticket.
+    // Its file tree reads exactly this workspace, and deleting from the Files view removes it from the ticket.
     const workspaceTree = page.waitForRequest(
       (sent) => sent.url().includes("file-tree.tree.body/execute") && (sent.postData() ?? "").includes(workspace.id),
     );
@@ -135,12 +135,13 @@ for (const action of ["Delete workspace"]) {
     await workspaceTree;
     await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect(page.getByRole("tab", { name: "Workspaces", exact: true })).toHaveCount(0);
-    await workspaceTab.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Delete workspace", exact: true })).toBeVisible();
+    await openViewActions(page, "side");
+    const remove = viewAction(page, action, "side");
+    await expect(remove).toBeVisible();
     const response = page.waitForResponse(
       (response) => response.url().includes(".command.show-delete/execute") && response.request().method() === "POST",
     );
-    await page.getByRole("menuitem", { name: action, exact: true }).click();
+    await remove.click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete workspace", exact: true }).click();
     expect((await response).ok()).toBe(true);
     await openTicket(page, fixture.project.id);

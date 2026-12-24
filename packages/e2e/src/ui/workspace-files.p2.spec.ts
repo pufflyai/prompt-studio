@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, startPlannerWork } from "../helpers/planner-api";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import {
@@ -87,11 +88,8 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       await route.continue();
     });
     try {
-      // A workspace page keeps its Files and Changes tabs, so its open tab carries the workspace actions.
-      await page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }).click({
-        button: "right",
-      });
-      await page.getByRole("menuitem", { name: "Rename workspace", exact: true }).click();
+      await openViewActions(page);
+      await viewAction(page, "Rename workspace").click();
       await formRequested.promise;
       const action = page.frameLocator('iframe[title="Workspace action"]');
       await expect(action.getByText("Loading workspace…", { exact: true })).toBeVisible();

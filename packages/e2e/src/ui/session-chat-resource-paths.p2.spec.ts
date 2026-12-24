@@ -65,8 +65,8 @@ test("previews note and artifact paths from chat beside the conversation", async
     await expect(noteTab).toHaveAttribute("aria-selected", "true");
     await expectConversationInMain();
     // The path resolved to the note: its preview offers the note's own actions.
-    await noteTab.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Rename note", exact: true })).toBeVisible();
+    await openViewActions(page, "side");
+    await expect(viewAction(page, "Rename note", "side")).toBeVisible();
     await page.keyboard.press("Escape");
 
     await message.getByText("Launch report", { exact: true }).click();
