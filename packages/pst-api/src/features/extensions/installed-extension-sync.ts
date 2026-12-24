@@ -91,6 +91,7 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
         return;
       }
     }
+    const sourceHash = await hash(sourcePath);
     if (
       loaded.metadata.id === "pstdio.workspaces" &&
       "definition" in loaded &&
@@ -106,7 +107,7 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
       extensionId: loaded.metadata.id,
       manifest: loaded.manifest,
       name: loaded.metadata.name,
-      sourceHash: await hash(sourcePath),
+      sourceHash,
       sourcePath,
       version: loaded.metadata.version,
     };

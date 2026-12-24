@@ -136,7 +136,7 @@ export const observeRuntimeShutdown = async (
 
 export type RuntimeShutdownResult =
   | { state: "accepted" }
-  | { state: "active"; activity: RuntimeActivitySummary }
+  | { state: "active"; activity: RuntimeActivitySummary; confirmation?: string }
   | { state: "failed" };
 
 export const requestRuntimeShutdown = async (
@@ -144,13 +144,23 @@ export const requestRuntimeShutdown = async (
   force: boolean,
   fetcher: RuntimeFetcher = fetch,
   signal?: AbortSignal,
+  confirmation?: string,
 ): Promise<RuntimeShutdownResult> => {
   try {
-    const response = await runtimeRequest(descriptor, "/runtime/shutdown", { force }, fetcher, signal);
+    const response = await runtimeRequest(descriptor, "/runtime/shutdown", { force, confirmation }, fetcher, signal);
     if (response.status === 202) return { state: "accepted" };
     if (response.status === 409) {
-      const body = (await response.json()) as { activity?: RuntimeActivitySummary; error?: string };
-      if (body.error === "runtime_active" && body.activity) return { state: "active", activity: body.activity };
+      const body = (await response.json()) as {
+        activity?: RuntimeActivitySummary;
+        confirmation?: unknown;
+        error?: string;
+      };
+      if (body.error === "runtime_active" && body.activity)
+        return {
+          state: "active",
+          activity: body.activity,
+          ...(typeof body.confirmation === "string" ? { confirmation: body.confirmation } : {}),
+        };
     }
     return { state: "failed" };
   } catch {

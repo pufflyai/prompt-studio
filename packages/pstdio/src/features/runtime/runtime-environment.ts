@@ -18,12 +18,17 @@ const readShellPath = (shell: string, env: NodeJS.ProcessEnv, signal: AbortSigna
     });
     let stdout = "";
     const cancel = () => {
-      if (child.pid === undefined) return;
+      // A detached descendant may keep the pipe open after the shell exits.
+      // Settle cancellation without waiting for the child process close event.
       try {
+        if (child.pid === undefined) return;
         // Interactive shells can ignore SIGTERM. Own the group so startup children stop too.
         process.kill(-child.pid, "SIGKILL");
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ESRCH") reject(error);
+      } finally {
+        child.stdout.destroy();
+        reject(signal.reason);
       }
     };
     child.stdout.setEncoding("utf8");

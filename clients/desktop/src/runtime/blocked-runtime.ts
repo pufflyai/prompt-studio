@@ -66,29 +66,23 @@ export const stopBlockedRuntime = async (
   // A folder this app cannot open either would stay unreadable after a restart.
   if (!folders.length) return false;
 
-  const stop = async (force: boolean) => {
+  const stop = async (confirmation?: string) => {
     const result = await waitForStartup(signal, () =>
-      deps.requestRuntimeShutdown(descriptor, force, undefined, signal),
+      deps.requestRuntimeShutdown(descriptor, false, undefined, signal, confirmation),
     );
     // The runtime persists shutdown intent before its HTTP response can be lost.
     const receipt = result.state === "failed" ? readRuntimeShutdown(descriptorPath) : null;
     const stopping = receipt?.pid === descriptor.pid && receipt.instanceId === descriptor.instanceId;
     return stopping ? { state: "accepted" as const } : result;
   };
-  const agreed = new Set<string>();
-  let shutdown = await stop(false);
+  let shutdown = await stop();
   while (shutdown.state === "active") {
-    const { activity } = shutdown;
-    const work = [...activity.sessions, ...activity.terminals, ...activity.jobs].map(({ id }) => id);
-    // Work that started while the question was open has not been agreed to.
-    if (agreed.size && work.every((id) => agreed.has(id))) {
-      shutdown = await stop(true);
-      break;
-    }
+    const { activity, confirmation } = shutdown;
+    // Never send an unconditional force request, even to an older runtime.
+    if (!confirmation) return false;
     const confirmed = await waitForStartup(signal, () => input.confirm({ folders, activity }));
     if (!confirmed) return false;
-    for (const id of work) agreed.add(id);
-    shutdown = await stop(false);
+    shutdown = await stop(confirmation);
   }
   if (shutdown.state !== "accepted") return false;
   await waitForStartup(signal, () =>

@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { BROWSER_LOGIN_FRAGMENT_PARAM, type RuntimeReadyResponse } from "pst-api-contracts";
 import type { AppBindings } from "../../types";
+import type { RuntimeAdmission } from "./runtime-admission";
 import {
   type BrowserSessions,
   isRuntimeBearerAuthorized,
@@ -45,7 +46,8 @@ export type RuntimeRouteDeps = {
   host: RuntimeHost;
   browserSessions: BrowserSessions;
   activity: () => Promise<RuntimeActivitySummary>;
-  cancelActivity: () => Promise<void>;
+  admission: RuntimeAdmission;
+  cancelActivity: (activity: RuntimeActivitySummary) => Promise<void>;
   /** Project folders the operating system does not let this process read. */
   blockedFolders: () => Promise<string[]>;
 };
@@ -138,12 +140,13 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
     }
 
     const force = (body as Record<string, unknown>).force === true;
-    const activity = await deps.activity();
-    if (hasActivity(activity) && !force) {
-      return c.json({ activity, error: "runtime_active" }, 409);
+    const result = await deps.admission.shutdown(deps.activity, force, (body as Record<string, unknown>).confirmation);
+    if (result.state === "closing") return c.json({ error: "runtime_closing" }, 409);
+    if (result.state === "active") {
+      return c.json({ activity: result.activity, confirmation: result.confirmation, error: "runtime_active" }, 409);
     }
 
-    if (force) await deps.cancelActivity();
+    if (force || hasActivity(result.activity)) await deps.cancelActivity(result.activity);
     deps.host.announceShutdown();
     setTimeout(() => void deps.host.shutdown(), 0);
     return c.json({ ok: true as const }, 202);

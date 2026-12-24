@@ -10,6 +10,7 @@ import { type CronFactory, createFileWatermarkStore, createScheduler, type Job }
 
 const EXTENSION_SCHEDULE_TIMEOUT_MS = 15_000;
 interface Input {
+  admit?: () => boolean;
   deps: ScheduleAdmissionDeps;
   listProjectIds: () => Promise<string[]>;
   watermarkPath: string;
@@ -81,6 +82,7 @@ export const createExtensionScheduler = (input: Input) => {
     return jobs;
   };
   const scheduler = createScheduler({
+    admit: input.admit,
     now: input.now,
     cron: input.cron,
     logger: apiLogger,

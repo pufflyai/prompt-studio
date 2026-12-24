@@ -68,12 +68,20 @@ const createDesktop = (input: {
       canReadFolder: async () => input.appCanRead ?? true,
       readBlockedFolders: async (descriptor) =>
         descriptor.instanceId === blockedRuntime.instanceId ? ["/Users/me/Documents/app"] : [],
-      requestRuntimeShutdown: async (descriptor, force): Promise<RuntimeShutdownResult> => {
-        calls.push(force ? "force stop" : "stop");
+      requestRuntimeShutdown: async (
+        descriptor,
+        force,
+        _fetch,
+        _signal,
+        confirmation,
+      ): Promise<RuntimeShutdownResult> => {
+        calls.push(force ? "force stop" : (confirmation ?? "stop"));
         if (input.active && !force) {
           const late = input.lateSession && calls.some((call) => call.startsWith("confirm"));
           const sessions = late ? [...activity.sessions, { id: "late", label: "Late" }] : activity.sessions;
-          return { state: "active", activity: { ...activity, sessions } };
+          const current = late ? "second consent" : "first consent";
+          if (confirmation !== current)
+            return { state: "active", activity: { ...activity, sessions }, confirmation: current };
         }
         writeFileSync(`${descriptorPath}.shutdown`, JSON.stringify(descriptor));
         running = null;
@@ -151,7 +159,7 @@ test("keeps a runtime when restarting it would not restore access", async () => 
 
 test.each([
   { confirm: false, instance: blockedRuntime.instanceId, after: [] },
-  { confirm: true, instance: ownRuntime.instanceId, after: ["stop", "force stop", "spawn"] },
+  { confirm: true, instance: ownRuntime.instanceId, after: ["first consent", "spawn"] },
 ])("stops active work only with consent (confirmed: $confirm)", async ({ confirm, instance, after }) => {
   const desktop = createDesktop({ running: blockedRuntime, active: true, confirm });
   expect(await desktop.start()).toBe(instance);
@@ -162,7 +170,7 @@ test("asks again about work that started while the question was open", async () 
   const desktop = createDesktop({ running: blockedRuntime, active: true, confirm: true, lateSession: true });
   await desktop.start();
   const ask = "confirm /Users/me/Documents/app";
-  expect(desktop.calls).toEqual(["stop", ask, "stop", ask, "stop", "force stop", "spawn"]);
+  expect(desktop.calls).toEqual(["stop", ask, "first consent", ask, "second consent", "spawn"]);
 });
 
 test.each([

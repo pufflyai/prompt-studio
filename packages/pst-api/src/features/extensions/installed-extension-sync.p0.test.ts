@@ -292,3 +292,32 @@ describe("syncInstalledExtensionsForProject", () => {
     }
   });
 });
+
+test("keeps the Git provider when hashing the combined workspaces provider is denied", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pstdio-combined-denied-"));
+  const combined = join(root, "workspaces");
+  writeExtension(combined, "workspaces");
+  writeExtension(join(root, "git-workspaces"), "git-workspaces");
+  try {
+    const synced = await syncInstalledExtensionsForProject({
+      extensionsRoot: root,
+      projectId: "project",
+      extensionService: { syncInstalledSourceForProject: async () => ({}) },
+      loadExtension: async (path) => {
+        const name = path === combined ? "workspaces" : "git-workspaces";
+        return {
+          metadata: { id: `pstdio.${name}`, name, displayName: name, version: "1.0.0" },
+          definition: { workspaceTypes: [{ id: "git" }] },
+          manifest: {},
+        } as never;
+      },
+      hashExtension: (path) => {
+        if (path === combined) throw Object.assign(new Error("denied"), { code: "EACCES" });
+        return "healthy";
+      },
+    });
+    expect(synced.map(({ installName }) => installName)).toEqual(["git-workspaces"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
