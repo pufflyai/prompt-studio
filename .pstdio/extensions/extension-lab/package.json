@@ -22,7 +22,7 @@
   "dependencies": {
     "@chakra-ui/react": "^3.0.0",
     "@emotion/react": "^11.0.0",
-    "@pstdio/sdk": "workspace:*",
+    "@pstdio/sdk": "0.52.0-preview.sha-a1804149a74cf91895b1d7d10764c478aacb434d",
     "@pstdio/ui": "0.52.0-preview.sha-a1804149a74cf91895b1d7d10764c478aacb434d",
     "@tanstack/react-query": "^5.90.21",
     "lucide-react": "^0.556.0",
