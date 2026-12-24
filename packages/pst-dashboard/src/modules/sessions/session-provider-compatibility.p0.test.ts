@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { contributionRefId, sessionBrowser, workbenchPages, workbenchPanels } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { markHostContext } from "pst-extensions";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { createWorkbench } from "@/workbench/public/index";
@@ -130,7 +130,7 @@ const productionProvider = async () => {
   const { loadExtensionSources, normalizeExtensionSources } = await import("pst-extensions");
   const { createWorkbenchExtensionMetadata } = await import("pst-extensions/workbench");
   const loaded = await loadExtensionSources({
-    extensionApiMode: legacyExtensionApi,
+    extensionApiMode: recordsExtensionApi,
     extensionPackages: [
       { path: resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser"), sourceKind: "local_path" },
     ],
@@ -209,15 +209,15 @@ test("legacy switch and rename collect the actual provider's missing parameters"
 test("legacy saved panel and page use the installed provider's title and New/Switch actions", async () => {
   const { metadata, runtime } = await productionProvider();
   const { registerWorkbenchExtensionContributions } = await import("@/workbench/public/extensions");
-  const { createMemoryStorage, makeLegacyCommandContext: makeCommandContext } = await import(
-    "pstdio-legacy-import/testing"
-  );
+  const { makeCommandContext } = await import("@pstdio/sdk/testing");
+  const { createMemoryRecords } = await import("@pstdio/sdk/testing/bun");
+  const fixture = createMemoryRecords({ kinds: {}, projectId: "p" });
   const wb = createWorkbench();
   const module = wb.registerModule(createSessionsModule());
   // Handlers run in extension workers, which give a host-marked ctx its surface.
   const ctx = markHostContext(
     makeCommandContext({
-      storage: createMemoryStorage(),
+      storage: fixture.storage,
       params: {},
       overrides: { sessions: { get: async () => ({ id: "saved", title: "Saved", status: "completed" }) as never } },
     }),
@@ -270,6 +270,7 @@ test("legacy saved panel and page use the installed provider's title and New/Swi
     }
   } finally {
     provider.dispose();
+    await fixture.close();
     module.dispose();
   }
 }, 15_000);
