@@ -59,6 +59,17 @@ const compareRangeRows = (left: ModelQueryRow, right: ModelQueryRow, keys: reado
   }
   return 0;
 };
+const nextRangeHead = (groups: Iterable<RangeHead>) => {
+  let chosen: RangeHead | undefined;
+  let active = 0;
+  for (const group of groups) {
+    if (!group.head) continue;
+    active++;
+    if (!chosen || compareRangeRows(group.head, chosen.head!, group.partition.keys) < 0) chosen = group;
+  }
+  return { chosen, active };
+};
+
 const advanceRangeHeads = (
   groups: Iterable<RangeHead>,
   row: ModelQueryRow,
@@ -78,6 +89,7 @@ export const mergeModelRanges = (
   offset: number,
   read: (specs: readonly ModelQuerySpec[], limit: number) => ModelQueryRow[],
 ) => {
+  if (!limit) return [];
   const groups = new Map<number, RangeHead>();
   for (const spec of specs) {
     const partition = spec.partition!;
@@ -96,14 +108,19 @@ export const mergeModelRanges = (
   const rows: ModelQueryRow[] = [];
   let skipped = 0;
   while (rows.length < limit) {
-    let chosen: RangeHead | undefined;
-    for (const group of groups.values())
-      if (group.head && (!chosen || compareRangeRows(group.head, chosen.head!, group.partition.keys) < 0))
-        chosen = group;
+    const { chosen, active } = nextRangeHead(groups.values());
     if (!chosen?.head) break;
     const row = chosen.head;
     if (skipped < offset) skipped++;
     else rows.push(row);
+    if (rows.length === limit) break;
+    // With no competing range left, the remaining ordered rows are unique.
+    // Read straight into the bounded page instead of preparing a seek for each item.
+    if (active === 1 && skipped === offset) {
+      const after = chosen.partition.keys.map((_, index) => row[`k${index}`]);
+      rows.push(...read(chosen.partition.resume(after), limit - rows.length));
+      break;
+    }
     advanceRangeHeads(groups.values(), row, read);
   }
   return rows;
