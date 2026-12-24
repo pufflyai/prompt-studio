@@ -36,7 +36,7 @@ export const credentialsRestored = async (
   ctx: ExtensionContextBase,
   saved: { teamId: string; inboundAppId?: string },
 ) => {
-  if (!saved.inboundAppId || saved.teamId.startsWith("@")) return false;
+  if (saved.teamId.startsWith("@")) return false;
   const details = await discoverSlack(ctx, "").catch(() => null);
-  return details?.teamId === saved.teamId && details.appId === saved.inboundAppId;
+  return details?.teamId === saved.teamId && (!saved.inboundAppId || details.appId === saved.inboundAppId);
 };

@@ -148,6 +148,15 @@ const canDispatch = (delivery: Delivery, at: number) =>
   (delivery.status === "queued" || (delivery.status === "failed" && delivery.retryAt !== null)) &&
   (delivery.retryAt === null || at >= delivery.retryAt);
 
+// Sleep may outlast the retry window before a Slack reply or routine has
+// attempted a write. Reauthorize it on wake. Actual retries keep their limits.
+const expired = (delivery: Delivery, now: number) => {
+  if (delivery.attempts >= maxAttempts) return true;
+  const conversation = delivery.target.threadTs || delivery.post?.routineId || delivery.id.startsWith("alert-");
+  if (delivery.attempts === 0 && conversation && !delivery.target.teamId.startsWith("@")) return false;
+  return now >= delivery.createdAt + deliveryWindowMs;
+};
+
 type DispatchInput = {
   id: string;
   journal: DeliveryJournal;
@@ -169,7 +178,7 @@ const attemptDelivery = async ({
 }: DispatchInput) => {
   const pending = await journal.read(id);
   if (!pending || !canDispatch(pending, now())) return pending;
-  if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
+  if (expired(pending, now())) {
     return update(journal, pending, { status: "failed", error: "retry_window_expired", retryAt: null });
   }
   const permission = await authorize(pending);

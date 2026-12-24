@@ -1,6 +1,6 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { slackTeamId, slackTokenVariable } from "./gateway-protocol";
-import { credentialRejected, errorCode } from "./slack-errors";
+import { credentialRejected, errorCode, platformError } from "./slack-errors";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 
 export type SlackDetails = { teamId: string; teamName?: string; appId?: string; channelName?: string };
@@ -24,7 +24,10 @@ if (Bun.main === import.meta.path && process.argv[2] === argument) {
     if (!auth.team_id || !auth.bot_id || auth.is_enterprise_install) throw new Error();
     const channel = process.argv[3];
     const [bot, info] = await Promise.all([
-      client.bots.info({ bot: auth.bot_id }).catch(() => undefined),
+      client.bots.info({ bot: auth.bot_id }).catch((error) => {
+        if (process.env[slackAppTokenVariable] && platformError(error) !== "missing_scope") throw error;
+        return undefined;
+      }),
       channel ? client.conversations.info({ channel }).catch(() => undefined) : undefined,
     ]);
     if (process.env[slackAppTokenVariable] && !bot?.bot?.app_id) {
@@ -69,7 +72,9 @@ export const discoverSlack = async (ctx: ExtensionContextBase, channelId: string
     });
   if (result?.exitCode === 3) throw new InvalidCredentials("Check the Slack bot token and reconnect.");
   if (result?.exitCode === 2)
-    throw new Error("Slack could not identify the app. Check the bot’s users:read permission and reconnect.");
+    throw new InvalidCredentials(
+      "Slack could not identify the app. Check the bot’s users:read permission and reconnect.",
+    );
   try {
     if (!result) throw new Error();
     if (result.exitCode !== 0) throw new Error();

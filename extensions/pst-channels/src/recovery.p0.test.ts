@@ -856,40 +856,8 @@ test.each([
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued", inboundAppId: "A123" });
   ctx.source = "automation";
   mockWorker(ctx, async () => "verified");
-  await writeBinding(storage, {
-    schema: 1,
-    generation: 1,
-    teamId: "T123",
-    channelId: "C123",
-    appId: "A123",
-    enabled: true,
-    workspaceId: baseConnection.workspaceId,
-    senderIds: ["U123"],
-    agentTarget: { agentId: "agent", revision: "source:current" },
-  });
-  const id = "alert-test";
-  const alert: Delivery = {
-    id,
-    revision: 1,
-    destination: "updates",
-    target: { teamId: "T123", channelId: "C123", generation: 1 },
-    grantId: "routine",
-    grantRevision: "approved",
-    sourceRevision: (await readBinding(storage, "C123")).record.revision,
-    grantSubject: {
-      kind: "automation",
-      deviceId: baseConnection.deviceId,
-      runId: "routine-run",
-      commandRef: "pstdio.agents.command.run",
-    },
-    status: "queued",
-    attempts: 0,
-    receipt: null,
-    error: null,
-    retryAt: null,
-    createdAt: Date.now(),
-  };
-  await stageDelivery(storage, alert, "synthetic alert");
+  const alert = await stageRoutine(storage);
+  const { id } = alert;
   if (phase === "mixed" || phase === "slow") {
     const count = phase === "mixed" ? 2 : 19;
     for (let index = 0; index < count; index++) {
@@ -1122,28 +1090,128 @@ test("late provider discovery cannot enqueue a gateway after the startup deadlin
   }
 });
 
-test("an enabled Slack provider loading during upgrade keeps pending deliveries for the same installation", async () => {
+async function stageRoutine(storage: Awaited<ReturnType<typeof setup>>["storage"], age = 0) {
+  await writeBinding(storage, {
+    schema: 1,
+    generation: 1,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A123",
+    enabled: true,
+    workspaceId: baseConnection.workspaceId,
+    senderIds: ["U123"],
+    agentTarget: { agentId: "agent", revision: "source:current" },
+  });
+  const id = "alert-test";
+  const alert: Delivery = {
+    id,
+    revision: 1,
+    destination: "updates",
+    target: { teamId: "T123", channelId: "C123", generation: 1 },
+    grantId: "routine",
+    grantRevision: "approved",
+    sourceRevision: (await readBinding(storage, "C123")).record.revision,
+    grantSubject: {
+      kind: "automation",
+      deviceId: baseConnection.deviceId,
+      runId: "routine-run",
+      commandRef: "pstdio.agents.command.run",
+    },
+    status: "queued",
+    attempts: 0,
+    receipt: null,
+    error: null,
+    retryAt: null,
+    createdAt: Date.now() - age,
+  };
+  await stageDelivery(storage, alert, "synthetic alert");
+  return alert;
+}
+
+test.each([
+  "pending",
+  "absent",
+])("an upgrade with Slack %s resumes a queued routine once after sleep", async (state) => {
   const installation = JSON.stringify(["provider", "now"]);
-  const { ctx, storage, runs } = await setup({ ...baseConnection, installation, health: "queued" });
+  const { ctx, storage, runs } = await setup({
+    ...baseConnection,
+    installation,
+    health: "queued",
+    inboundAppId: "A123",
+  });
+  const alert = await stageRoutine(storage, 20 * 60_000);
   ctx.source = "automation";
+  let loaded = false;
+  const provider = { id: "provider", extensionId: "pstdio.channel-slack", enabled: true, instanceUpdatedAt: "now" };
+  let posts = 0;
   mockWorker(ctx, async () => "verified");
   ctx.extensions!.list = async () =>
     ({
-      extensions: [
-        {
-          id: "provider",
-          extensionId: "pstdio.channel-slack",
-          enabled: true,
-          status: "pending",
-          instanceUpdatedAt: "now",
-        },
-      ],
+      extensions: !loaded && state === "absent" ? [] : [{ ...provider, status: loaded ? "loaded" : "pending" }],
     }) as never;
   await connectionCommands.supervise.run(ctx, { generation: 1 });
+  loaded = true;
   await connectionCommands.reconcile.run(ctx, {});
   await connectionCommands.reconcile.run(ctx, {});
   expect(runs).toEqual(["slack:2"]);
   expect((await readConnection(storage)).value).toMatchObject({ deliveryGeneration: 1, installation });
+  const subject = ctx.invocation.authority!.subject!;
+  if (subject.kind !== "automation") throw new Error("Missing worker");
+  subject.runId = "slack:2";
+  const execute = ctx.commands.execute;
+  ctx.commands.execute = (async (ref, input) => {
+    const operation = (input?.params as { request?: { operation: string } }).request?.operation;
+    if (operation === "post") {
+      posts++;
+      return { ok: true, status: "success", value: { kind: "delivered", messageId: "1234567890.123456" } };
+    }
+    if (ref.id === "routines.show")
+      return {
+        ok: true,
+        status: "success",
+        value: {
+          id: "routine",
+          agentId: "agent",
+          enabled: true,
+          agentEnabled: true,
+          deviceId: baseConnection.deviceId,
+          revision: "approved",
+        },
+      };
+    if (ref.id === "external-policy")
+      return {
+        ok: true,
+        status: "success",
+        value: { agentId: "agent", revision: "source:current", contractVersion: 1, enabled: true },
+      };
+    const result = await execute(ref, input);
+    if (result.ok) Object.assign(result.value as object, { appId: "A123" });
+    return result;
+  }) as typeof ctx.commands.execute;
+  const controller = new AbortController();
+  Object.assign(ctx, { signal: controller.signal });
+  jest.useFakeTimers();
+  const work = connectionCommands.supervise.run(ctx, { generation: 2 });
+  try {
+    for (let i = 0; i < 4; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      jest.advanceTimersByTime(5000);
+    }
+    expect((await readConnection(storage)).value?.health).toBe("verified");
+    expect(await deliveryJournal(storage).read(alert.id)).toMatchObject({ status: "delivered", attempts: 1 });
+    expect(posts).toBe(1);
+  } finally {
+    controller.abort();
+    await work;
+    jest.useRealTimers();
+  }
+});
+
+test("a send-only worker resumes after its saved bot token becomes available", async () => {
+  const { ctx, runs } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  ctx.process.run = async () => ({ exitCode: 0, stdout: '{"teamId":"T123"}', stderr: "" });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
 });
 
 test("an inbound worker resumes only when restored credentials verify its saved workspace and app", async () => {

@@ -2090,8 +2090,43 @@ test("Supervisor reload and a network drop before posting resume one accepted me
   await acceptInbound(storage, root);
   gateway.up = true;
   hooks.beforeWrite = async () => {};
-  await drain(5, { ...running, generation: 2, deliveryGeneration: 1, runId: "restarted" });
+  try {
+    setSystemTime(new Date(Date.now() + 20 * 60_000));
+    await drain(5, { ...running, generation: 2, deliveryGeneration: 1, runId: "restarted" });
+  } finally {
+    setSystemTime();
+  }
   expect(state.prompts).toHaveLength(1);
   expect(posts).toEqual([opening, "The build is green again."]);
   expect((await inbound())?.status).toBe("completed");
+});
+
+test.each([
+  "command_not_found",
+  "extension_overloaded",
+  "handler_threw",
+])("provider %s preserves the certainty of posts and file requests", async (code) => {
+  const { ctx } = await setup();
+  ctx.commands.execute = async () => ({ ok: false, code, status: "rejected", reason: "unavailable" }) as never;
+  const { transport } = providerTransport(ctx, running, {
+    write: {
+      ...commandRef({ id: "deliver", extensionId: "pstdio.channel-slack" }),
+      extensionId: "pstdio.channel-slack",
+    },
+    info: {
+      account: "T123",
+      appId: "A123",
+      features: ["threads", "files"],
+      workerId: "gateway-run",
+      health: "verified",
+    },
+    inspect: async () => {
+      throw new Error("unused");
+    },
+  });
+  const target = { teamId: "T123", channelId: "C123", generation: 1, threadTs: root.threadTs };
+  expect(await transport.post({ target, text: "answer", authorize: async () => true })).toEqual({
+    kind: code === "handler_threw" ? "uncertain" : "authorizationPending",
+  });
+  expect(await transport.slackFile?.({ target, eventId: "event", fileId: "F123" })).toEqual({ kind: "retry" });
 });

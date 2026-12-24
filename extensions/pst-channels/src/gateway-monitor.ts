@@ -142,7 +142,9 @@ export const gatewayHealth = (value: Connection, health: Health, providerWorker?
     ...(installation && value.installation && value.installation !== installation
       ? { legacyRevoked: true, deliveryGeneration: value.generation }
       : {}),
-    ...(health === "provider_unavailable" ? { legacyRevoked: true } : {}),
+    // An in-place upgrade can briefly remove the provider from inventory. With a saved
+    // installation the verification above fences a replacement or disable/re-enable.
+    ...(health === "provider_unavailable" && !value.installation ? { legacyRevoked: true } : {}),
   };
 };
 

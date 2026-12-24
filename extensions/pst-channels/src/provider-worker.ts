@@ -92,6 +92,11 @@ function fileResult(result: object & { kind: unknown }, maxBytes?: number): Slac
     return { kind: "unavailable", reason: "missing_scope" };
   return { kind: "unavailable" };
 }
+const beforeDispatch = (code: string | undefined, operation: Operation["operation"]) => {
+  if (code !== "command_not_found" && code !== "extension_overloaded") return;
+  return operation === "file" ? { kind: "retry" } : { kind: "authorizationPending" };
+};
+
 export const providerTransport = (
   ctx: CommandContext,
   running: Connection,
@@ -123,9 +128,9 @@ export const providerTransport = (
     try {
       if (payload.operation === "post" && payload.deliveryId) sending?.();
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
-      // A missing command never entered the provider. Other failures may have posted.
+      // Only pre-handler failures prove the provider could not have posted.
       if (outcome.ok) return outcome.value;
-      if (outcome.code === "command_not_found") return { kind: "authorizationPending" };
+      return beforeDispatch(outcome.code, payload.operation);
     } finally {
       ctx.signal.removeEventListener("abort", revoke);
       revoke();

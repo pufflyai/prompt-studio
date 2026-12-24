@@ -139,7 +139,9 @@ export const startConnection = async (ctx: ExtensionContextBase, expectedRevisio
     generation,
     // Crash recovery starts a new worker for the same authorized connection.
     deliveryGeneration:
-      value.desired && value.health !== "provider_unavailable" ? connectionDeliveryGeneration(value) : generation,
+      value.desired && (value.installation || value.health !== "provider_unavailable")
+        ? connectionDeliveryGeneration(value)
+        : generation,
     runId: null,
   };
   if (!(await writeConnection(ctx.storage, record, next))) {
