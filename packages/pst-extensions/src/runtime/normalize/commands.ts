@@ -1,4 +1,4 @@
-import { type CommandDefinition, contributionRefId } from "@pstdio/sdk/extensions";
+import { type CommandDefinition, contributionRefId, type MenuContribution } from "@pstdio/sdk/extensions";
 import { canonicalCliPath, historicalCliPaths } from "pst-api-contracts/extension-host";
 import { normalizeCliPath } from "../../artifacts/path-normalization";
 import type { NormalizedExtension, RuntimeCliContribution, RuntimeCommandRecord } from "../../types/runtime";
@@ -9,6 +9,20 @@ import { normalizeCommandContracts } from "./command-contracts";
 import { contributionArray, uniqueContributions } from "./contribution-collection";
 import { asLocalizableString, isLocalizableString } from "./localizable";
 import { hasCompatibleSlotKind } from "./slot-kind";
+
+// Read declared legacy properties (including getters) and exclude private extension metadata.
+const legacyAction = (menu: MenuContribution): MenuContribution => ({
+  slot: menu.slot,
+  label: menu.label,
+  group: menu.group,
+  placement: menu.placement,
+  icon: menu.icon,
+  when: menu.when,
+  disabledWhen: menu.disabledWhen,
+  disabledReason: menu.disabledReason,
+  params: menu.params,
+  presentation: menu.presentation,
+});
 
 const splitCommandKey = (key: string) => key.split(".");
 
@@ -196,10 +210,10 @@ export const registerCommands = (
 
     const cli = normalizeCommandCli(ext, source, commandId, localId, command.cli, runtime, index.cliKeys);
 
-    const bindings = (source.definition.surface ?? []).flatMap((element) => {
+    const bindings = (source.definition.surface ?? []).flatMap((element, surfaceIndex) => {
       if (element.kind !== "action" || element.command.id !== localId) return [];
       const { kind: _kind, command: _command, ...action } = element;
-      return [action];
+      return [{ ...action, surfaceIndex }];
     });
     const legacy = (Array.isArray(command.menus) ? command.menus : []).filter((menu, index) => {
       if (!isRecord(menu)) return false;
@@ -247,7 +261,8 @@ export const registerCommands = (
     };
 
     if (registerCommandRecord(record, runtime, index) && (legacy.length || bindings.length)) {
-      runtime.actionBindings[commandId] = [...legacy, ...bindings];
+      // Only a validated JSX surface can set layout or influence authored ordering.
+      runtime.actionBindings[commandId] = [...legacy.map(legacyAction), ...bindings];
     }
   }
 };

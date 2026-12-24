@@ -16,6 +16,7 @@ import {
   resourceMenuSlotRef,
   workbenchModes,
   workbenchSlots,
+  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import type { LoadedExtensionSource } from "../../runtime/loader";
@@ -575,4 +576,53 @@ test("an extension navigation item can opt into activity for its own resource ki
   ]);
   expect(metadata.navigationItems[1].activityRefreshEvents).toBeUndefined();
   expect(metadata.navigationItems[2].activityRefreshEvents).toBeUndefined();
+});
+
+test("action order follows the surface across repeated commands, preserving per-command IDs", () => {
+  const alpha = defineCommand({ id: "alpha", title: "Alpha", async run() {} });
+  const beta = defineCommand({ id: "beta", title: "Beta", async run() {} });
+  const surface = [beta, alpha, beta].map(({ ref }) => ({
+    kind: "action" as const,
+    command: ref,
+    slot: workspaceSlots.headerOverflow,
+    layout: ["icon", "label"],
+  }));
+  for (const commands of [
+    [alpha, beta],
+    [beta, alpha],
+  ]) {
+    const runtime = normalizeExtensionSources([source(defineExtension({ commands, surface }))]);
+    const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+    expect(metadata.menuContributions.map((action) => action.id)).toEqual([
+      "pstdio.lab.command.beta.menu.0",
+      "pstdio.lab.command.alpha.menu.0",
+      "pstdio.lab.command.beta.menu.1",
+    ]);
+  }
+});
+
+test("old declarations do not opt into a layout via unrelated fields", () => {
+  const legacy = { slot: workspaceSlots.headerOverflow, layout: "dense", surfaceIndex: 42 };
+  const action = defineCommand({ id: "action", title: "Action", menus: [legacy], async run() {} });
+  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [action] }))]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.menuContributions[0]).not.toHaveProperty("layout");
+});
+
+test("older definitions retain inherited placement and disabled conditions", () => {
+  class LegacyAction {
+    get slot() {
+      return workspaceSlots.headerOverflow;
+    }
+    get disabledWhen() {
+      return { metadata: { locked: true } };
+    }
+  }
+  const action = defineCommand({ id: "lock", title: "Lock", menus: [new LegacyAction()], async run() {} });
+  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [action] }))]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.menuContributions[0]).toMatchObject({
+    slotId: workspaceSlots.headerOverflow.id,
+    disabledWhen: { metadata: { locked: true } },
+  });
 });

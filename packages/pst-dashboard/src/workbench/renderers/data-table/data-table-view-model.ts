@@ -77,6 +77,7 @@ export const resolveDataTableRendererResourceActions = (
     .map((action) => ({
       label: action.label,
       icon: action.icon,
+      ...(action.actionLayout && { actionLayout: action.actionLayout }),
       runOnSelect: Boolean(action.onSelect),
       onSelect: (_context?: unknown) => {
         action.onSelect?.();

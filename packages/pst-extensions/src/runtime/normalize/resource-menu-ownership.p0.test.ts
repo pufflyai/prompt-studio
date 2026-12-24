@@ -157,3 +157,23 @@ test("preexisting resource slots coexist with a React surface and cannot be rede
   });
   expect(load("legacy").diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_extension_surface" }));
 });
+
+test("uncloneable or cyclic action data cannot prevent unrelated extensions from loading", () => {
+  const cmd = defineCommand({ id: "open", title: "Open", async run() {} });
+  const slot = resourceMenuSlotRef(defineResourceKind({ id: "ticket" }).ref, "tools");
+  const cycle: Record<string, unknown> = {};
+  cycle.self = cycle;
+  for (const data of [
+    { layout: Object.assign(["label", "icon"], { callback: () => {} }) },
+    { layout: ["label", "icon"], params: cycle },
+  ]) {
+    const runtime = normalizeExtensionSources([
+      source("bad", { commands: [cmd], surface: [{ kind: "action", command: cmd.ref, slot, ...data } as never] }),
+      source("good", defineExtension({ commands: [cmd] })),
+    ]);
+    expect(runtime.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "invalid_extension_surface", extensionId: "pstdio.bad" }),
+    );
+    expect(runtime.commands.some((c) => c.extensionId === "pstdio.good")).toBe(true);
+  }
+});

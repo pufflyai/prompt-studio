@@ -85,7 +85,15 @@ export const readSurface = (source: LoadedExtensionSource, runtime: Accumulator)
     );
     return [];
   };
-  const surface = surfaceSchema.safeParse(definition.surface);
+  let surface: ReturnType<typeof surfaceSchema.safeParse>;
+  try {
+    // Snapshot once. Both structured cloning and the workbench JSON transport must succeed.
+    const snapshot = structuredClone(definition.surface);
+    JSON.stringify(snapshot);
+    surface = surfaceSchema.safeParse(snapshot);
+  } catch {
+    return invalid("Surface must contain serializable action and panel data");
+  }
   if (!surface.success) return invalid(surface.error.message);
   const owns = (ref: { id: string; extensionId?: string }, items: readonly { id: string }[] | undefined) =>
     (!ref.extensionId || ref.extensionId === manifest.id) &&
@@ -105,5 +113,5 @@ export const readSurface = (source: LoadedExtensionSource, runtime: Accumulator)
       targets.add(key);
     }
   }
-  return structuredClone(surface.data);
+  return surface.data;
 };

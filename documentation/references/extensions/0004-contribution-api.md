@@ -357,7 +357,7 @@ const tabActions = composeTabActions(
 );
 ```
 
-Spread `...tabActions` into the tab presentation. Use `composeTreeActions` with `TreeAction` for live tree rows or their background, and `composeGroupActions` with `NavigationAction` for collection groups. Build these from query results in the presentation module. Keep storage and query helpers independent of React. Resource actions still operate on the clicked resource.
+Spread `...tabActions` into the tab presentation. Spread the result of `composeTreeActions` with `TreeAction` into a live tree row. For the background of a standalone tree, set `actions: composeTreeActions(elements).contextMenuActions` on its section. The Sidenav background keeps its customization controls. Use `composeGroupActions` with `NavigationAction` for collection groups. Build these from query results in the presentation module. Keep storage and query helpers independent of React. Resource actions still operate on the clicked resource.
 
 The SDK translates these elements into serializable snapshots for the host. Existing `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` declarations remain supported during deprecation. Remove each old declaration when moving its action or view to JSX to avoid duplicate controls.
 
