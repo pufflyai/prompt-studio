@@ -7,8 +7,6 @@ import {
   params,
   type ResourceRef,
   workbenchModes,
-  workbenchResourceKinds,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { terminalPresentation } from "./presentations";
@@ -96,17 +94,6 @@ export const openWorkspaceTerminal = defineCommand({
   title: l10n("terminal.openWorkspace", "Open workspace terminal"),
   cli: true,
   params: { workspaceId: params.text({ required: true, resolvedFrom: "resource" }) },
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      label: l10n("terminal.open", "Open terminal"),
-      icon: "square-terminal",
-      when: {
-        resourceType: [workbenchResourceKinds.workspace],
-        metadata: { workspaceReadOnly: false, workspaceExecutionKind: "local", workspaceProviderState: "ready" },
-      },
-    },
-  ],
   async run(ctx, input) {
     ctx.signal.throwIfAborted();
     return openInWorkspace(ctx, input.workspaceId);

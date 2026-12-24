@@ -1,3 +1,17 @@
+import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
+import { pinSession } from "./session-pins";
+
+const renderSessionRow = (sessionId: string, pinned: boolean) =>
+  renderTreeRow(
+    <TreeAction
+      id="pin"
+      label={pinned ? l10n("commands.unpin", "Unpin session") : l10n("commands.pin", "Pin session")}
+      icon={pinned ? "pin-off" : "pin"}
+      command={pinSession.ref}
+      params={{ sessionId, pinned: !pinned }}
+    />,
+  );
+
 import {
   defineCommandPaletteResource,
   type ExtensionContextBase,
@@ -16,7 +30,7 @@ import { sessionBrowser } from "../refs";
 import { create } from "./navigation";
 import { sessionId, sessionResource, sessionTarget } from "./resource";
 import { isNicknamePrefix, sessionNickname } from "./session-nickname";
-import { pinSession, readPinnedSessions, readSessionPins, setSessionPinned } from "./session-pins";
+import { readPinnedSessions, readSessionPins, setSessionPinned } from "./session-pins";
 
 const pinnedSessionsGroupId = "pinned-sessions";
 // TODO(SDK): set `canReorder: false` directly once the released SDK types it.
@@ -81,15 +95,7 @@ const sessionNodes = async (
       canDrop: true,
       // History follows activity order: a drop there only unpins and never moves a session to another day.
       ...(pinned ? {} : fixedRow),
-      contextMenuActions: [
-        {
-          id: "pin",
-          label: pinned ? l10n("commands.unpin", "Unpin session") : l10n("commands.pin", "Pin session"),
-          icon: pinned ? "pin-off" : "pin",
-          command: pinSession.ref,
-          params: { sessionId: session.id, pinned: !pinned },
-        },
-      ],
+      ...renderSessionRow(session.id, pinned),
       // The widget and workspace lists open sessions beside the current page.
       target: side
         ? { kind: "panel", panel: sessionBrowser.panels.conversation, resource, open: "preview" }

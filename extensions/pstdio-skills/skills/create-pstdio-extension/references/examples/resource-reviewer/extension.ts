@@ -5,7 +5,6 @@ import {
   definePage,
   defineResourceKind,
   defineView,
-  defineViewMenu,
   l10n,
   type NavigationTarget,
   packageAsset,
@@ -13,6 +12,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { catalog, getItem } from "./catalog";
 import { commands } from "./commands";
+import { renderPreview } from "./content";
 import { inspector } from "./inspector";
 
 const itemKind = defineResourceKind({ id: "review-item", label: l10n("item.label", "Review item"), icon: "file" });
@@ -91,11 +91,7 @@ export default defineExtension({
   commands: Object.values(commands),
   resourceKinds: [itemKind],
   pages: [rootPage, page],
-  views: [preview, tree, inspector],
-  viewMenus: [
-    defineViewMenu({ id: "items", owner: preview.ref, view: tree.ref, side: "left" }),
-    defineViewMenu({ id: "properties", owner: preview.ref, view: inspector.ref, side: "right" }),
-  ],
+  views: [renderPreview(preview, tree.ref, inspector.ref), tree, inspector],
   navigationItems: [
     defineNavigationItem({
       id: "reviewer",

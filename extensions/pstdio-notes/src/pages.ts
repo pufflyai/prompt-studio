@@ -92,21 +92,7 @@ export const notesPage = definePage({
     view: editor.ref,
     cardinality: "one",
     tab: {
-      query: () => ({
-        menu: [
-          {
-            id: "notes",
-            rows: [
-              {
-                id: "create",
-                label: l10n("commands.create", "New note"),
-                icon: "plus",
-                action: { kind: "command", target: { command: { kind: "command", id: "notes.create" } } },
-              },
-            ],
-          },
-        ],
-      }),
+      query: () => ({}),
     },
   },
   slots: [],

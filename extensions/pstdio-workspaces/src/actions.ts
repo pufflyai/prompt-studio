@@ -6,8 +6,6 @@ import {
   params,
   type ResourceAnchor,
   workbenchCommands,
-  workbenchResourceKinds,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { selectionAfterDelete } from "./file-selection";
@@ -26,10 +24,6 @@ const showForm = (ctx: CommandContext, operation: string, workspaceId?: string, 
       ...(filePath(ctx.resource) ? { selected: filePath(ctx.resource)! } : {}),
     },
   });
-const mutableWhen = {
-  resourceType: [workbenchResourceKinds.workspace],
-  metadata: { workspaceReadOnly: false, workspaceIsDefault: false },
-};
 export const showCreate = defineCommand({
   id: "show-create",
   title: "New workspace",
@@ -61,7 +55,6 @@ export const showRename = defineCommand({
   title: "Rename workspace",
   cli: true,
   params: { id: params.text({ resolvedFrom: "resource" }) },
-  menus: [{ slot: workspaceSlots.headerOverflow, icon: "pencil", when: mutableWhen }],
   async run(ctx, args) {
     const workspace = await requireWorkspace(ctx, ctx.resource, args.id);
     if (workspace.isDefault) throw new Error("The project folder cannot be renamed here.");
@@ -74,13 +67,6 @@ export const showDelete = defineCommand({
   mutating: true,
   resourceMutation: { kind: "remove", resourceType: "workspace", idParam: "id" },
   params: { id: params.text({ resolvedFrom: "resource" }) },
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "trash-2",
-      when: { ...mutableWhen, metadata: { ...mutableWhen.metadata, workspaceSupportsDelete: true } },
-    },
-  ],
   async run(ctx, args) {
     const id = args.id ?? ctx.resource?.id;
     if (!id) throw new Error("Choose a workspace.");

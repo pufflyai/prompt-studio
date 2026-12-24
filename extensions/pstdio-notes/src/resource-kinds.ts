@@ -1,4 +1,4 @@
-import { defineResourceKind, l10n, resourceMenuSlotRef } from "@pstdio/sdk/extensions";
+import { defineResourceKind, l10n } from "@pstdio/sdk/extensions";
 import { documentPaths } from "./mounts";
 
 export const note = defineResourceKind({
@@ -8,6 +8,4 @@ export const note = defineResourceKind({
   icon: "file-text",
   resolve: { kind: "command", id: "notes.resolve" },
   paths: documentPaths.map((prefix) => ({ prefix, resolve: { kind: "command", id: "notes.resolve-path" } })),
-  menuSlots: [{ id: "actions", placement: "context-menu", access: "owner" }],
 });
-export const noteActionsSlot = resourceMenuSlotRef(note.ref, "actions");

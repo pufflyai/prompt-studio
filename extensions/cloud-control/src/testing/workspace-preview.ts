@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { defineCommand, l10n, workbenchResourceKinds, workspaceSlots } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n } from "@pstdio/sdk/extensions";
 import { openDeployedMachine } from "../deployed-machine";
 import { cloudMachineResourceId } from "../lab-navigation";
 import { usesSignedInRunner } from "./cloud-runner";
@@ -11,16 +11,6 @@ export const previewWorkspace = defineCommand({
   id: "preview.workspace",
   title: l10n("cloud-workspaces.run-preview", "Run preview"),
   mutating: true,
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "play",
-      when: {
-        resourceType: [workbenchResourceKinds.workspace],
-        metadata: { workspaceReadOnly: false, workspaceExecutionKind: "local", workspaceProviderState: "ready" },
-      },
-    },
-  ],
   async run(ctx) {
     const target = ctx.resource;
     const unavailable = "Choose a ready local workspace to run a Cloud preview.";

@@ -3,7 +3,6 @@ import {
   defineReactView,
   defineSettingsPanel,
   defineSettingsSection,
-  defineViewMenu,
   l10n,
   type PageRef,
   packageAsset,
@@ -21,6 +20,7 @@ import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
 import { plannerTicketsChanged } from "./events";
 import { milestonesChanged } from "./milestones/contracts";
 import { controlsPresentation, filePresentation, treePresentation } from "./presentations";
+import { renderBoard, renderTicket } from "./rich-views";
 import { loadTicketText } from "./text-source";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
@@ -165,8 +165,8 @@ export const createPlannerUi = (baseUrl: string) => {
   return {
     views: [
       statusSettings,
-      tickets,
-      editor,
+      renderBoard(tickets),
+      renderTicket(editor, properties.ref),
       files,
       properties,
       tagSettings,
@@ -177,15 +177,6 @@ export const createPlannerUi = (baseUrl: string) => {
     ],
     pages: [ticketsPage, ticketDetailPage, requestsPage],
     placements: [ticketBoardPanel],
-    viewMenus: [
-      defineViewMenu({
-        id: "ticket.properties",
-        owner: editor.ref,
-        view: properties.ref,
-        side: "right",
-        placement: "first",
-      }),
-    ],
     navigationTrees: [
       defineNavigationTree({
         id: "planning-navigation",

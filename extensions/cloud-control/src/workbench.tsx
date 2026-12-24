@@ -1,3 +1,4 @@
+import type { ViewContribution } from "@pstdio/sdk/extensions";
 import {
   defineNavigationItem,
   definePage,
@@ -8,6 +9,7 @@ import {
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { Live, NavigationAction, renderView, Section } from "@pstdio/sdk/extensions/components";
 import { catalogView } from "./catalog-view";
 import { psxTitle, psxView, usersTitle, usersView } from "./deployed-directory";
 import { deployedMachinesView, deployedTemplatesView } from "./deployed-workbench";
@@ -21,82 +23,82 @@ import { changed, deployedInstanceKind, instanceKind } from "./resources";
 
 import { workspaceMonitoringView } from "./workspace-monitoring-view";
 
-const instanceTab = (label: Localizable<string>) =>
-  ({
-    refreshEvents: [changed],
-    async query(ctx, { renderer }) {
-      const instances = await instancesFor(ctx.projectId).list();
-      const current = renderer.resource?.id;
-      return {
-        label,
-        menu: [
-          {
-            id: "instances",
-            label: l10n("cloud-workspaces.pocketcoder-instances", "PocketCoder instances"),
-            rows: instances
-              .filter((instance) => instance.state === "running" || instance.id === current)
-              .sort((a, b) => Number(b.state === "running") - Number(a.state === "running"))
-              .map((instance) => ({
-                id: instance.id,
-                label: instance.state === "running" ? instance.name : `${instance.name} (stopped)`,
-                icon: "server",
-                selected: instance.id === current,
-                action: {
-                  kind: "command" as const,
-                  target: { command: labCommands["lab.select"].ref, params: { instance: instance.id } },
-                },
-              })),
-          },
-          {
-            id: "manage",
-            rows: [
-              {
-                id: "browse",
-                label: l10n("cloud-workspaces.manage-instances", "Manage instances"),
-                icon: "server",
-                action: { kind: "page" as const, page: instancesPageRef },
-              },
-              ...(current
-                ? [
-                    {
-                      id: "start",
-                      label: l10n("cloud-workspaces.start-instance", "Start instance"),
-                      icon: "play",
-                      action: {
-                        kind: "command" as const,
+export const renderInstances = <V extends ViewContribution>(view: V) =>
+  renderView(view, (body) => (
+    <>
+      <Live refreshEvents={[changed]}>
+        {async (ctx, { renderer }) => {
+          const instances = await instancesFor(ctx.projectId).list();
+          const current = renderer.resource?.id;
+          return (
+            <>
+              <Section id="instances" label={l10n("cloud-workspaces.pocketcoder-instances", "PocketCoder instances")}>
+                {instances
+                  .filter((instance) => instance.state === "running" || instance.id === current)
+                  .sort((a, b) => Number(b.state === "running") - Number(a.state === "running"))
+                  .map((instance) => (
+                    <NavigationAction
+                      key={instance.id}
+                      id={instance.id}
+                      label={instance.state === "running" ? instance.name : `${instance.name} (stopped)`}
+                      icon="server"
+                      selected={instance.id === current}
+                      action={{
+                        kind: "command",
+                        target: { command: labCommands["lab.select"].ref, params: { instance: instance.id } },
+                      }}
+                    />
+                  ))}
+              </Section>
+              <Section id="manage">
+                <NavigationAction
+                  id="browse"
+                  label={l10n("cloud-workspaces.manage-instances", "Manage instances")}
+                  icon="server"
+                  action={{ kind: "page", page: instancesPageRef }}
+                />
+                {current ? (
+                  <>
+                    <NavigationAction
+                      id="start"
+                      label={l10n("cloud-workspaces.start-instance", "Start instance")}
+                      icon="play"
+                      action={{
+                        kind: "command",
                         target: { command: startInstance.ref, params: { instanceId: current } },
-                      },
-                    },
-                    {
-                      id: "stop",
-                      label: l10n("cloud-workspaces.stop-instance", "Stop instance"),
-                      icon: "square",
-                      action: {
-                        kind: "command" as const,
+                      }}
+                    />
+                    <NavigationAction
+                      id="stop"
+                      label={l10n("cloud-workspaces.stop-instance", "Stop instance")}
+                      icon="square"
+                      action={{
+                        kind: "command",
                         target: { command: stopInstance.ref, params: { instanceId: current } },
-                      },
-                    },
-                    ...(instances.find((instance) => instance.id === current)?.state === "stopped"
-                      ? [
-                          {
-                            id: "remove",
-                            label: l10n("cloud-workspaces.remove-instance", "Remove instance"),
-                            icon: "trash-2",
-                            action: {
-                              kind: "command" as const,
-                              target: { command: removeInstance.ref, params: { instanceId: current } },
-                            },
-                          },
-                        ]
-                      : []),
-                  ]
-                : []),
-            ],
-          },
-        ],
-      };
-    },
-  }) satisfies PlacementTabPresentation;
+                      }}
+                    />
+                    {instances.find((instance) => instance.id === current)?.state === "stopped" && (
+                      <NavigationAction
+                        id="remove"
+                        label={l10n("cloud-workspaces.remove-instance", "Remove instance")}
+                        icon="trash-2"
+                        action={{
+                          kind: "command",
+                          target: { command: removeInstance.ref, params: { instanceId: current } },
+                        }}
+                      />
+                    )}
+                  </>
+                ) : null}
+              </Section>
+            </>
+          );
+        }}
+      </Live>
+      {body}
+    </>
+  ));
+const instanceTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
 
 // The deployment page is resource-backed, so untitled tabs would all show the controller name.
 const deploymentTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;

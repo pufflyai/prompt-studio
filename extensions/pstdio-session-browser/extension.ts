@@ -8,7 +8,6 @@ import {
   definePage,
   definePlacement,
   defineStatusBarItem,
-  defineViewMenu,
   l10n,
   packageAsset,
   viewDataEvents,
@@ -52,6 +51,7 @@ import {
 import { actionBarPresentation, chatPresentation, treePresentation } from "./src/presentations";
 import { quotaAvailability } from "./src/quota-availability";
 import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
+import { renderConversation } from "./src/rich-views";
 import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
 import { composerControls, readSnapshot } from "./src/snapshot";
 import { conversationTab } from "./src/tab";
@@ -244,7 +244,7 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [conversation, list, widgetList, listHeader, links],
+  views: [renderConversation(conversation, links.ref), list, widgetList, listHeader, links],
   pages: [sessions, compose, session, draft],
   placements: [viewer],
   statusBarItems: [sessionsStatus],
@@ -272,7 +272,6 @@ export default defineExtension({
       resourceScope: "project",
     }),
   ],
-  viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
   commandPaletteResources: [search],
   resourcePresentations: [
     {

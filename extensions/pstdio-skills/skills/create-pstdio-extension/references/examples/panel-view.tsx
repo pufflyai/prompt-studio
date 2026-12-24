@@ -13,6 +13,8 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 
+import { Live, NavigationAction, renderView, Section } from "@pstdio/sdk/extensions/components";
+
 const note = defineResourceKind({ id: "note", label: "Note" });
 const draft = defineResourceKind({ id: "note-draft", label: "Draft" });
 export const notePage = { kind: "page", id: "note" } as const;
@@ -56,37 +58,26 @@ const newViewer = defineCommand({
   },
 });
 const tab: PlacementTabPresentation = {
-  async query(ctx, input) {
-    const from = input.renderer.resource;
-    const notes = (await ctx.storage.records.list()).flatMap((record) => {
-      const value = record.value;
-      if (
-        !value ||
-        typeof value !== "object" ||
-        Array.isArray(value) ||
-        value.type !== note.id ||
-        typeof value.id !== "string" ||
-        typeof value.title !== "string"
-      )
-        return [];
-      return [
-        {
-          id: value.id,
-          label: value.title,
-          action: {
-            kind: "viewer" as const,
-            operation: "switch" as const,
-            from,
-            resource: { type: note.id, id: value.id, label: value.title },
-            ...(!from ? { page: notePage } : {}),
-          },
-        },
-      ];
-    });
-    return { label: from?.label ?? "New note", menu: [{ id: "notes", rows: notes }] };
-  },
+  query: (_ctx, { renderer }) => ({ label: renderer.resource?.label ?? "New note" }),
 };
-const editor = defineView({
+
+const readNotes = async (ctx: Pick<CommandContext, "storage">) => {
+  return (await ctx.storage.records.list()).flatMap((record) => {
+    const value = record.value;
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      value.type !== note.id ||
+      typeof value.id !== "string" ||
+      typeof value.title !== "string"
+    )
+      return [];
+    return [{ id: value.id, title: value.title }];
+  });
+};
+
+const reader = defineView({
   id: "editor",
   title: "Note",
   body: {
@@ -95,6 +86,35 @@ const editor = defineView({
     capabilities: ["commands.execute", "navigation.open"],
   },
 });
+const editor = renderView(reader, (body) => (
+  <>
+    <Live>
+      {async (ctx, { renderer }) => {
+        const from = renderer.resource;
+        const notes = await readNotes(ctx);
+        return (
+          <Section id="notes">
+            {notes.map(({ id, title }) => (
+              <NavigationAction
+                key={id}
+                id={id}
+                label={title}
+                action={{
+                  kind: "viewer",
+                  operation: "switch",
+                  from,
+                  resource: { type: note.id, id, label: title },
+                  ...(!from ? { page: notePage } : {}),
+                }}
+              />
+            ))}
+          </Section>
+        );
+      }}
+    </Live>
+    {body}
+  </>
+));
 const viewer = definePlacement({
   id: "notes",
   mode: workbenchModes.project,

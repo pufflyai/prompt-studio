@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import extension from "../extension";
 import { amendmentCommands } from "./amendments";
-import { bookMenu, decisionPanelMenu } from "./book-menu";
+import { bookTitle } from "./book-presentation";
 import { advance, tabExample } from "./decisions";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
@@ -97,10 +98,12 @@ test("book review retains current labels and stored history without separate rev
       panel: { kind: "placement", id: "decision" },
       resource: { type: "decision", id: ref },
     });
-    const panelTab = await decisionPanelMenu.query!(ctx, {
+    const decisionPanel = extension.views[0].content?.find((c) => c.kind === "live");
+    if (!decisionPanel?.query) throw new Error("Missing book content");
+    const panelTab = await decisionPanel.query!(ctx, {
       renderer: { resource: { type: "decision", id: ref }, pageParams: {} },
     } as never);
-    expect(panelTab.menu?.[0].rows[0]).toMatchObject({
+    expect(panelTab.content?.[0].rows[0]).toMatchObject({
       label: "Open as page",
       action: { kind: "page", page: { id: "decision" }, parent: { page: { id: "book" } }, resource: { id: ref } },
     });
@@ -110,7 +113,7 @@ test("book review retains current labels and stored history without separate rev
     expect((await idea.resolve.run(ctx, { reference: ref }))?.label).toContain(book.rules[0].title);
     expect(
       (
-        await bookMenu.query!(ctx, {
+        await bookTitle.query!(ctx, {
           renderer: { resource: { type: "idea", id: approved.id }, pageParams: {} },
         } as never)
       ).label,
@@ -124,15 +127,15 @@ test("book review retains current labels and stored history without separate rev
       open: "pin",
       resource: { type: "idea", id: "IDEA-002" },
     });
-    const ideaTab = await decisionPanelMenu.query!(ctx, {
+    const ideaTab = await decisionPanel.query!(ctx, {
       renderer: { resource: { type: "idea", id: "IDEA-002" } },
     } as never);
-    expect(ideaTab.menu?.[0].rows[0]).toMatchObject({
+    expect(ideaTab.content?.[0].rows[0]).toMatchObject({
       action: { page: { id: "idea" }, resource: { type: "idea", id: "IDEA-002" } },
     });
     expect(
       (
-        await bookMenu.query!(ctx, {
+        await bookTitle.query!(ctx, {
           renderer: { resource: { type: "idea", id: "IDEA-002" }, pageParams: {} },
         } as never)
       ).label,
@@ -168,7 +171,7 @@ test("book review retains current labels and stored history without separate rev
     commands.length = 0;
     const first = await resolver.run(ctx, { reference: book.rules[0].ref });
     expect(first?.label).toBe(book.rules[0].title);
-    const presentation = await bookMenu.query!(ctx, {
+    const presentation = await bookTitle.query!(ctx, {
       renderer: { resource: { type: "requirement", id: book.rules[0].ref }, pageParams: {} },
     } as never);
     expect(presentation.menu).toBeUndefined();

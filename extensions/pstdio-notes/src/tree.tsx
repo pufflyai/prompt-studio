@@ -1,3 +1,9 @@
+import type { TreeAction as Command } from "@pstdio/sdk/extensions";
+import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
+
+const renderNoteRow = (...actions: Command[]) =>
+  renderTreeRow(actions.map((action) => <TreeAction key={action.id} {...action} />));
+
 import { artifactChanged, defineNavigationTree, l10n, viewDataEvents, workbenchModes } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { notesFileAccess } from "./file-access";
@@ -35,7 +41,7 @@ export const notesTree = defineComponentView({
         icon: "file-text",
         canDrag: writable,
         canDrop: writable,
-        contextMenuActions: [renameNoteAction(note.id, writable)],
+        ...renderNoteRow(renameNoteAction(note.id, writable)),
         resource: noteResource(note.id, note.title, ctx, writable),
         target: noteTarget(note.id, note.title, ctx, writable),
       });
@@ -53,7 +59,7 @@ export const notesTree = defineComponentView({
               collapsible: true,
               canHide: true,
               actions: [newNoteAction(writable), newFolderAction(writable)],
-              contextMenuActions: [newNamedNoteAction(writable)],
+              ...renderNoteRow(newNamedNoteAction(writable)),
               children: [
                 ...folders.map((folder) => ({
                   id: `folder:${folder.id}`,
@@ -62,7 +68,7 @@ export const notesTree = defineComponentView({
                   canDrop: writable,
                   collapsible: true,
                   actions: [newNoteAction(writable, folder.id)],
-                  contextMenuActions: [newNamedNoteAction(writable, folder.id), ...folderActions(folder, writable)],
+                  ...renderNoteRow(newNamedNoteAction(writable, folder.id), ...folderActions(folder, writable)),
                   children: notes.filter((note) => note.folderId === folder.id).map(noteNode),
                 })),
                 ...notes.filter((note) => !note.folderId || !folderIds.has(note.folderId)).map(noteNode),

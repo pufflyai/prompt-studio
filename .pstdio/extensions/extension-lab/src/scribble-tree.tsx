@@ -1,9 +1,26 @@
 import { l10n, params } from "@pstdio/sdk/extensions";
+import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
+import { updateScribblePageCommand } from "./scribble-commands";
+
+const renderScribbleRow = (id: string, title: string) =>
+  renderTreeRow(
+    <TreeAction
+      id="rename"
+      label={l10n("scribble.renamePage", "Rename note")}
+      icon="pencil"
+      command={updateScribblePageCommand.ref}
+      params={{ id }}
+      input={{
+        title: params.text({ required: true, label: l10n("scribble.pageName", "Note name"), defaultValue: title }),
+      }}
+      submitLabel="Rename"
+    />,
+  );
+
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { type ScribbleBook, scribbleBooks } from "./apps/scribble-data";
 import { readExampleState } from "./example-state";
 import { treePresentation } from "./presentations";
-import { updateScribblePageCommand } from "./scribble-commands";
 import { filterScribbleDocuments, moveScribbleDocument } from "./scribble-pages-state";
 import { readScribblePageEntries, updateScribblePageFields } from "./scribble-pages-storage";
 import { scribbleDocumentPage, scribbleResource } from "./scribble-refs";
@@ -45,23 +62,7 @@ export const scribbleTree = defineComponentView({
                   canDrag: true,
                   canDrop: true,
                   metadata: { book },
-                  contextMenuActions: [
-                    {
-                      id: "rename",
-                      label: l10n("scribble.renamePage", "Rename note"),
-                      icon: "pencil",
-                      command: updateScribblePageCommand.ref,
-                      params: { id: document.id },
-                      input: {
-                        title: params.text({
-                          required: true,
-                          label: l10n("scribble.pageName", "Note name"),
-                          defaultValue: document.title,
-                        }),
-                      },
-                      submitLabel: "Rename",
-                    },
-                  ],
+                  ...renderScribbleRow(document.id, document.title),
                   // The tree shows a resource's own icon, so the icon picker's choice appears here too.
                   resource: { ...scribbleResource(document.id, document.title, ctx), icon: document.icon },
                   target: {

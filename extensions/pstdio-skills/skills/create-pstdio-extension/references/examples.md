@@ -3,7 +3,7 @@
 Use these TypeScript and TSX files as the source for authoring snippets. They are compiled by the skills package's typecheck and shipped with this skill. All use public SDK imports. Copy each example with its local imports; the resource reviewer is a folder, not a single-file snippet.
 
 - [Resource reviewer](examples/resource-reviewer/extension.ts) combines a searchable catalog, native tree, custom preview, attached native inspector, and event-driven refresh. Start here for a review or editing tool.
-- [Commands and resource actions](examples/commands.ts) shows typed parameters and resource menu ownership.
+- [Commands and resource actions](examples/commands.ts) shows typed parameters and commands independent of rendering.
 - [Scribble documents](examples/scribble.ts) shows an editable native file view, note bodies stored as files in an artifact mount, routed resources, pinned tabs, and a navigation tree.
 - [Zipline inspector](examples/zipline.ts) shows a native board and a Side resource binding.
 - [Pigeon reader](examples/pigeon.ts) shows a table, explicit row activation, and a resource-bound reader.
@@ -33,7 +33,7 @@ Copy the complete `examples/resource-reviewer` folder into an extension package.
 | File | Responsibility |
 | --- | --- |
 | [catalog.ts](examples/resource-reviewer/catalog.ts) | Synthetic items, defaults, and a typed change-event reference |
-| [extension.ts](examples/resource-reviewer/extension.ts) | Resource page, tree, palette provider, navigation, and attached menus |
+| [extension.ts](examples/resource-reviewer/extension.ts) | Resource page, tree, palette provider, navigation, and [inline panels](examples/resource-reviewer/content.tsx) |
 | [commands.ts](examples/resource-reviewer/commands.ts) | Read and save settings by resource ID; emit after saving |
 | [inspector.ts](examples/resource-reviewer/inspector.ts) | Native grouped controls, information, and explicit Apply |
 | [style-types.ts](examples/resource-reviewer/style-types.ts) | TypeScript declaration for the shared CSS import |

@@ -9,7 +9,6 @@ import {
 export const askAgent = defineCommand({
   id: "ask-about-selection",
   title: l10n("commands.askAgent", "Ask agent"),
-  menus: [{ slot: editorSlots.selection, icon: "sparkles" }],
   run(ctx) {
     const slot = ctx.slot;
     if (slot?.id !== editorSlots.selection.id) throw new Error("Select a passage in an editor first.");

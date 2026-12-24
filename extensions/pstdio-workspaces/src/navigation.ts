@@ -1,25 +1,10 @@
-import {
-  defineCommand,
-  l10n,
-  params,
-  sessionBrowser,
-  workbenchCommands,
-  workbenchResourceKinds,
-  workspaceSlots,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, params, sessionBrowser, workbenchCommands } from "@pstdio/sdk/extensions";
 import { sessionTarget, workspaceTarget } from "./model";
 import { listSessions } from "./query";
 import { workspacePages } from "./refs";
 export const open = defineCommand({
   id: "open",
   title: "Open workspace",
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "folder-open",
-      when: { resourceType: [workbenchResourceKinds.workspace] },
-    },
-  ],
   cli: true,
   params: { id: params.text({ resolvedFrom: "resource" }), selected: params.text() },
   async run(ctx, args) {
@@ -53,13 +38,6 @@ export const openFiles = defineCommand({
 export const openSession = defineCommand({
   id: "open-session",
   title: "Open session",
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "message-square",
-      when: { resourceType: [workbenchResourceKinds.workspace], metadata: { workspaceReadOnly: false } },
-    },
-  ],
   cli: true,
   params: { id: params.text({ resolvedFrom: "resource" }) },
   async run(ctx, args) {
@@ -106,13 +84,6 @@ export const openHistory = defineCommand({
   id: "open-history",
   title: "Open session history",
   cli: true,
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "history",
-      when: { resourceType: [workbenchResourceKinds.workspace], metadata: { workspaceReadOnly: true } },
-    },
-  ],
   async run(ctx) {
     if (!ctx.resource?.id) throw new Error("Choose a workspace.");
     const workspace = await ctx.workspaces.get(ctx.resource.id);

@@ -1,4 +1,4 @@
-import { defineResourceKind, l10n, projectPrefix, resourceMenuSlotRef } from "@pstdio/sdk/extensions";
+import { defineResourceKind, l10n, projectPrefix } from "@pstdio/sdk/extensions";
 import { resolveTicketPathCommand } from "./commands/resolve-ticket-path";
 import { resolveTicketResourcesCommand } from "./commands/resolve-ticket-resources";
 import { ticketActivityContextCommand } from "./commands/ticket-activity";
@@ -15,16 +15,4 @@ export const ticketResourceKind = defineResourceKind({
   icon: "component",
   paths: ticketPathPrefixes.map((prefix) => ({ prefix, resolve: resolveTicketPathCommand.ref })),
   resolveMany: resolveTicketResourcesCommand.ref,
-  menuSlots: [
-    {
-      id: "header-overflow",
-      placement: "header-overflow",
-      label: l10n("resourceKinds.ticket.actions", "Ticket actions"),
-      access: "owner",
-    },
-  ],
 });
-
-export const ticketMenuSlots = {
-  headerOverflow: resourceMenuSlotRef(ticketResourceKind.ref, "header-overflow"),
-};

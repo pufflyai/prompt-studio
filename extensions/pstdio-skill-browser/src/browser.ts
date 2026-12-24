@@ -6,7 +6,6 @@ import {
   definePage,
   defineResourceKind,
   defineView,
-  defineViewMenu,
   l10n,
   packageAsset,
   viewDataEvents,
@@ -14,6 +13,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { filePresentation, treePresentation } from "./presentations";
+import { renderSkill } from "./rich-views";
 import { readSkill, selectedSkillFile } from "./skill-content";
 import { skillNavigation } from "./skill-navigation";
 
@@ -139,9 +139,8 @@ export const commands = {
 export const browser = {
   resourceKinds: [skill],
   commands: Object.values(commands),
-  views: [viewer, list, details],
+  views: [renderSkill(viewer, details.ref), list, details],
   pages: [skills, detail],
-  viewMenus: [defineViewMenu({ id: "skill-details", owner: viewer.ref, view: details.ref, side: "right" })],
   navigationItems: [
     defineNavigationItem({
       id: "skills",

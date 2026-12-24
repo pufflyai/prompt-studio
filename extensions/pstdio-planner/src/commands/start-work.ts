@@ -3,7 +3,6 @@ import { workspaceTicketLinks } from "../data/linked-workspaces";
 import { renderOwnedTemplate } from "../data/template-store";
 import { readReadinessWarnings } from "../data/ticket-readiness";
 import { withWriteGuard } from "../data/write-guard";
-import { ticketMenuSlots } from "../resource-kinds";
 import {
   harnessInput,
   prepareTicketWorkspace,
@@ -146,7 +145,6 @@ export const startWorkCommand = defineCommand({
     description: "Create a workspace for the ticket and start its implementation conversation.",
     examples: ["pst pstdio.planner start-work --ticket PS-1"],
   },
-  menus: [{ slot: ticketMenuSlots.headerOverflow, label: implementationLabel, icon: "play" }],
   params: startWorkParams,
   run: startWork,
 });
