@@ -140,3 +140,38 @@ test("an activity-enabled item renders a dot without custom refresh events", asy
   expect(sections[0].nodes[0].endContent).toBeDefined();
   await workbench.dispose();
 });
+
+test("a host visibility condition on a navigation item follows the workbench context", async () => {
+  const workbench = createWorkbench();
+  registerWorkbenchExtensionNavigationItems({
+    workbench,
+    createWhenExpression: (_when, item) => (item.id === "pstdio.lab.navigation-item.lab" ? "!labHidden" : undefined),
+    metadata: {
+      navigationTrees: [],
+      navigationItems: [
+        {
+          id: "pstdio.lab.navigation-item.lab",
+          extensionId: "pstdio.lab",
+          owner: projectOwner,
+          slot: "content",
+          label: "Lab",
+          action: { kind: "page", page: { extensionId: "pstdio.lab", kind: "page", id: "lab" } },
+        },
+      ],
+    },
+  });
+  const labels = async () =>
+    (await workbench.navigationTrees.getSections(projectOwner)).flatMap((section) =>
+      section.nodes.map((node) => node.label),
+    );
+  let changes = 0;
+  workbench.navigationTrees.onDidChange(() => changes++);
+  expect(await labels()).toEqual(["Lab"]);
+  workbench.context.set("unrelated", true);
+  expect(changes).toBe(0);
+  workbench.context.set("labHidden", true);
+  expect(changes).toBe(1);
+  expect(await labels()).toEqual([]);
+  workbench.context.set("labHidden", false);
+  expect(await labels()).toEqual(["Lab"]);
+});

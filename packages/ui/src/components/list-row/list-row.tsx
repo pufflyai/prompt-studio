@@ -118,13 +118,13 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   };
 
   const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
-    onClick?.(event);
-    if (event.defaultPrevented) return;
-
+    // A disabled row ignores clicks, as a disabled button would.
     if (isDisabled) {
       event.preventDefault();
       return;
     }
+    onClick?.(event);
+    if (event.defaultPrevented) return;
     handleActivate();
   };
 
@@ -217,7 +217,9 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     );
   }
 
-  if (hasInteractiveAccessories || (showChevron && !expandOnClick)) {
+  // A disabled row, such as a date label or an empty state, is static text and not a button. It can still
+  // accept drops, which browsers never deliver to a disabled button.
+  if (isDisabled || hasInteractiveAccessories || (showChevron && !expandOnClick)) {
     return wrap(
       <chakra.div
         ref={ref}
@@ -225,7 +227,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
         {...rowProps}
         {...dragProps}
         {...activationProps}
-        tabIndex={rootProps.tabIndex ?? 0}
+        tabIndex={isDisabled && !hasInteractiveAccessories ? rootProps.tabIndex : (rootProps.tabIndex ?? 0)}
         {...{ onKeyDown: handleKeyDown, onPointerMove }}
       >
         {content}

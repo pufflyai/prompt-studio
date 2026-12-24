@@ -1,5 +1,13 @@
 # pstdio-workspaces
 
+## 0.4.4
+
+_2026-12-23_
+
+### Patch Changes
+
+- 374b59e: Speed up file searches in large workspaces and prevent overlapping rows when expanding matching folders.
+
 ## 0.4.3
 
 _2026-12-18_

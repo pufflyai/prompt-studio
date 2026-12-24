@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { switchSession } from "../helpers/session-side-panel";
+import { showSideSession, switchSession } from "../helpers/session-side-panel";
 import { type APIRequestContext, expect, type Page, type Request, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
@@ -32,9 +32,7 @@ const setup = async (page: Page, request: APIRequestContext, prompts = ["Session
     localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
   }, project.id);
   await page.goto(`/projects/${project.id}/`);
-  await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-  await page.getByRole("button", { name: "Reattach Side Panel", exact: true }).click();
-  const header = page.locator('[data-workbench-panel-header="side"]');
+  const header = await showSideSession(page);
   for (const session of sessions) {
     const draft = header.getByRole("tab", { name: "New session", exact: true });
     if ((await draft.count()) === 0) {

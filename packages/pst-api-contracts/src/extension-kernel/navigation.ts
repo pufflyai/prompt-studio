@@ -56,6 +56,11 @@ const isItemTarget = (value: unknown): value is Exclude<NavigationTarget, { kind
       Object.keys(value).every((key) => ["kind", "page", "resource", "params"].includes(key))
     );
   if (value.kind === "panel") return isPanelTarget(value);
+  if (value.kind === "status")
+    return (
+      isContributionRef(value.item, "status-bar-item") &&
+      Object.keys(value).every((key) => ["kind", "item"].includes(key))
+    );
   if (value.kind === "viewer")
     return (
       (value.operation === "switch" || value.operation === "replace") &&
@@ -130,6 +135,7 @@ export const qualifyNavigationTarget = (
           : withExtensionOwner(target.panel, extensionId),
       ...(target.resource ? { resource: qualifyResource(target.resource, extensionId, projectId) } : {}),
     };
+  if (target.kind === "status") return { ...target, item: withExtensionOwner(target.item, extensionId) };
   if (target.kind === "command")
     return { ...target, target: { ...target.target, command: withExtensionOwner(target.target.command, extensionId) } };
   if (target.kind === "href") return target;

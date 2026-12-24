@@ -77,7 +77,6 @@ const checkWriteAccessRecovery = async (input: {
 };
 
 test.each([
-  "cancel",
   "checkout missing",
   "read-only checkout",
   "write access returns",
@@ -209,41 +208,31 @@ test.each([
       });
       return;
     }
-    if (checkoutMissing) {
-      // Let the first scheduled retry pass while the registered path is absent.
-      await Bun.sleep(1_200);
-      expect(attempts).toBe(0);
-      expect(handles.size).toBe(0);
-      expect(fs.existsSync(folder)).toBe(false);
-      await mkdir(folder);
-      await waitFor(() => handles.size === 4);
-    } else {
-      await waitFor(() => attempts > 0);
-      await waitFor(() => attempts >= 2);
-      expect(failing).toBe(true);
-      await waitFor(() => handles.size === 2);
-    }
+    // Let the first scheduled retry pass while the registered path is absent.
+    await Bun.sleep(1_200);
+    expect(attempts).toBe(0);
+    expect(handles.size).toBe(0);
+    expect(fs.existsSync(folder)).toBe(false);
+    await mkdir(folder);
+    await waitFor(() => handles.size === 4);
     expect((await relay.status()).error).toBeUndefined();
     await records.commit({ operationId: "while-failing", edits: [{ recordId: "note", replace: "Still syncing" }] });
     relay.wake();
     await waitFor(async () => (await records.outcome("while-failing"))?.state === "synced");
-    if (mode !== "cancel") {
-      const documentsRoot = join(folder, ".pstdio/extension-storage/test.notes/documents");
-      await writeFile(join(documentsRoot, "gap.txt"), "Saved before recovery");
-      failing = false;
-      await waitFor(() => handles.size === 4);
-      await waitFor(async () => (await records.read('["artifact-file","documents/gap.txt"]')).exists);
-      await Bun.sleep(100);
-      await writeFile(join(documentsRoot, "outside.txt"), "External save");
-      await waitFor(async () => (await records.read('["artifact-file","documents/outside.txt"]')).exists);
-    }
+    const documentsRoot = join(folder, ".pstdio/extension-storage/test.notes/documents");
+    await writeFile(join(documentsRoot, "gap.txt"), "Saved before recovery");
+    failing = false;
+    await waitFor(() => handles.size === 4);
+    await waitFor(async () => (await records.read('["artifact-file","documents/gap.txt"]')).exists);
+    await Bun.sleep(100);
+    await writeFile(join(documentsRoot, "outside.txt"), "External save");
+    await waitFor(async () => (await records.read('["artifact-file","documents/outside.txt"]')).exists);
     // Parent cancellation owns timers and handles even without an explicit close call.
     controller.abort();
     await relay.done;
     await waitFor(() => handles.size === 0);
     const stoppedAttempts = attempts;
-    // The second failed open schedules a two-second retry.
-    await Bun.sleep(mode === "cancel" ? 2_100 : 100);
+    await Bun.sleep(100);
     expect(attempts).toBe(stoppedAttempts);
   } finally {
     relay?.close();

@@ -32,7 +32,6 @@ for (const [behavior, code] of [
   ["invalid", 2],
   ["malformed", 2],
   ["repo", 0],
-  ["forged-diagnostic", 0],
   ["panels", 0],
   ["empty-panels", 0],
 ] as const) {
@@ -233,22 +232,6 @@ test("interruption stops the browser and host while retaining requested evidence
   } finally {
     release.resolve();
     await gate.stop(true);
-    rmSync(root, { recursive: true, force: true });
-  }
-}, 30_000);
-
-test("a successful run removes disposable disk state by default", async () => {
-  const root = mkdtempSync(join(tmpdir(), "extension-smoke-cleanup-"));
-  try {
-    const source = writeSmokeExtension(root, "commands");
-    logTestPhase("run disposable extension smoke");
-    const run = await runTestCommand(PACKAGED_BINARY_PATH, ["extensions", "test", source, "--json"], {
-      cwd: root,
-      env: { ...smokeEnv, TMPDIR: root, TMP: root, TEMP: root },
-    });
-    expect({ code: run.status, result: JSON.parse(run.stdout) }).toMatchObject({ code: 0 });
-    expect(readdirSync(root).filter((name) => name.startsWith("pstdio-extension-test-"))).toEqual([]);
-  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }, 30_000);

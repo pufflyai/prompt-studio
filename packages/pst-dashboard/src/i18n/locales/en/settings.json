@@ -71,7 +71,6 @@
     }
   },
   "appearance": {
-    "showSidePanelBubble": "Show Side Panel bubble",
     "title": "Appearance",
     "description": "Choose how Prompt Studio looks. You can also change the theme with Alt+Shift+T.",
     "theme": "Theme",
@@ -79,12 +78,6 @@
     "language": "Language",
     "languageHelper": "Applies to Prompt Studio and extensions that support the language.",
     "systemLanguage": "Use system language",
-    "defaultSidePanel": "Default Side Panel",
-    "defaultSidePanelHelper": "Opens when you click the bubble.",
-    "defaultPanel": "Default ({{panel}})",
-    "newSession": "New session",
-    "sidePanel": "Side Panel",
-    "unavailableSidePanel": "Unavailable panel",
     "floatingPanelMovement": "Floating panel movement",
     "snapToAlignment": "Snap to alignment",
     "moveFreely": "Move freely"
