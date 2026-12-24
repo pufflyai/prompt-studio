@@ -12,11 +12,11 @@ Contributions are what an extension adds to Prompt Studio. This page lists every
 | `hooks`                                           | Event observers that run after a product event is emitted.                                        |
 | `schedules`                                       | Cron-driven command invocation.                                                                   |
 | `views`                                           | Reusable webview, tree, file, controls, chat, terminal, table, and Kanban bodies.                                  |
-| `viewMenus`                                       | View bodies attached as menus owned by another view.                                               |
+| `surface`                                         | React actions and view-owned panels.                                               |
 | `pages`                                           | Routed screens with resource constraints, Main presentation, and extra panel slots.                                 |
 | `placements`                                      | Mode-wide static views or resource bindings.                                                        |
 | `navigationItems`, `navigationTrees`              | Explicit actions and Sidenav trees owned by a mode or page.                                        |
-| `resourceKinds`                                   | Domain resource identity, labels, icons, menus, and hierarchy.                                     |
+| `resourceKinds`                                   | Domain resource identity, labels, icons and hierarchy.                                     |
 | `resourceHierarchyProviders`                      | Domain parent lookup for resources. Page targets supply breadcrumb destinations.                                   |
 | `statusBarItems`                                  | Views in the host status bar with device-local user order and alignment.                 |
 | `statuses`                                        | Deprecated workflow providers; use query-owned enums and an extension settings panel.                     |
@@ -243,7 +243,7 @@ Dashboard UI contributions have one ownership model:
 - a placement owns a shared mode panel with a static-view or resource-binding item
 - a navigation item uses a typed action instead of encoded route or command fields
 - a navigation tree adds a tree view to a mode or page in the shared Sidenav
-- a view menu references its owner view and menu view
+- a `ViewPanel` references its owner and attached view
 - status-bar and settings contributions reference views; they do not duplicate view bodies
 
 Local ids are explicit. The runtime normalizes them as
@@ -317,23 +317,49 @@ Tree rows use `resource` as their action subject and `target` as their normal-cl
 a row resolves the registered actions for its resource kind and adds its `contextMenuActions`. The command and
 any parameter dialog keep the clicked resource as their context, even when another resource is open.
 
-Declare resource operations once through a menu slot on the resource kind. The same contributions appear in navigation, tab, and breadcrumb resource menus. Owner-only slots keep their existing access rules; public slots accept other extensions' contributions. The host preserves the subject for visibility, parameters, confirmation, and execution. A command can have several distinct menu contributions with different parameters.
+### Compose actions and panels
 
-Use `disabledWhen` with the same subject conditions as `when` to keep an unavailable action visible. Supply a localized `disabledReason` for its explanation. For example, `disabledWhen: { metadata: { writable: false } }` disables a note mutation when its owner reports read-only access. The command must still check current permissions before writing.
+Define the command and its parameters in a module that has no UI imports. Put each action, its conditions and its position in a TSX module. Pass the result of `composeSurface` as `surface` to `defineExtension`. Register the commands, resource kinds and views in their ordinary collections.
 
-### Custom menu sections
+```tsx
+import { Action, composeSurface, ResourceActions, ViewPanel } from "@pstdio/sdk/extensions/components";
 
-Use placement `tab` presentation for view-specific navigation or controls. It supplements resource actions and does not choose the action subject. A group has `id`, an optional localized `label`, and `rows`. Tab controls follow custom groups; breadcrumbs add location actions instead.
-
-```ts
-menu: [{
-  id: "documents",
-  label: l10n("menus.documents", "Documents"),
-  rows: [newDocumentRow, switchDocumentRow, viewAllDocumentsRow],
-}]
+export const surface = composeSurface(
+  <>
+    <ResourceActions resource={ticket.ref} id="tools" placement="header-overflow" access="owner">
+      <Action command={archive.ref} icon="archive" when={{ metadata: { archived: false } }}>
+        {({ icon, label }) => <>{icon}{label}</>}
+      </Action>
+    </ResourceActions>
+    <ViewPanel id="ticket.properties" owner={editor.ref} view={properties.ref} side="right" />
+  </>,
+);
 ```
 
-Use custom rows for view-specific controls and navigation. Move resource operations to resource-owned slots rather than copying them into each menu.
+Omit the children of `Action` for the default icon and label. A layout can arrange both parts once using fragments, `Row` and `Column`. The host renders validated structure and handles focus, disabled state, parameter dialogs, confirmation and execution. Arbitrary DOM and hooks belong in an isolated React view. Attach a registered view with `ViewPanel` and keep its existing ID to retain the user's layout.
+
+Declare resource operations once. The same actions appear in navigation, tab and breadcrumb controls. Set `access="public"` to accept contributions from other extensions. Use `access="owner"` for private actions. To target an existing host slot directly, put an action such as `<Action command={run.ref} slot={workspaceSlots.headerOverflow} />` outside `ResourceActions`. One command can supply several actions with different parameters.
+
+Use `disabledWhen` with the same subject conditions as `when` to keep an unavailable action visible. Supply a localized `disabledReason` for its explanation. For example, `disabledWhen={{ metadata: { writable: false } }}` disables a note mutation when its owner reports read-only access. The command must still check current permissions before writing.
+
+### Tab and row actions
+
+Use `composeTabActions` in the tab presentation for view-specific navigation or controls. The following TSX defines a section for a tab and its breadcrumb.
+
+```tsx
+import { ActionGroup, composeTabActions, NavigationAction } from "@pstdio/sdk/extensions/components";
+
+const tabActions = composeTabActions(
+  <ActionGroup id="documents" label="Documents">
+    <NavigationAction id="new" label="New document"
+      action={{ kind: "command", target: { command: newDocument.ref } }} />
+  </ActionGroup>,
+);
+```
+
+Spread `...tabActions` into the tab presentation. Use `composeTreeActions` with `TreeAction` for live tree rows or their background, and `composeGroupActions` with `NavigationAction` for collection groups. Build these from query results in the presentation module. Keep storage and query helpers independent of React. Resource actions still operate on the clicked resource.
+
+The SDK translates these elements into serializable snapshots for the host. Existing `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` declarations remain supported during deprecation. Remove each old declaration when moving its action or view to JSX to avoid duplicate controls.
 
 The host refreshes the tree after a section or row action runs. An action command calls
 `ctx.navigation.open(target)` to move the page, for example back to the ticket body after deleting an open
@@ -360,18 +386,6 @@ Missing local owners and missing pages/modes in a present foreign extension rema
 Missing local views, missing views in a present provider, and references to non-tree views also remain errors.
 Without the corresponding opt-in, missing owners and views retain their existing validation errors.
 
-
-Inside a command declaration, use a typed menu slot and limit visibility with `when`. Import `workspaceSlots` and `workbenchResourceKinds` from `@pstdio/sdk/extensions`:
-
-```ts
-menus: [
-  {
-    slot: workspaceSlots.headerOverflow,
-    label: "Run review",
-    when: { resourceType: [workbenchResourceKinds.workspace] },
-  },
-];
-```
 
 Workspace resources use the host project mode. Target workspace actions with
 `workbenchResourceKinds.workspace`; the SDK does not export a host workspace mode.
@@ -495,7 +509,7 @@ alongside its `body`. The toolbar is another declared view, using a native body 
 a bounded webview. Header references must name an available view and cannot form
 cycles.
 
-Pages place these controls and `viewMenus` openers in their existing page header.
+Pages place these controls and `ViewPanel` openers in their existing page header.
 Tabs alone get a separate menu header, hidden when its effective contributions
 are empty. Users can dock a tab's menu header at any edge and reorder controls
 by dragging or using Alt + arrow keys. Menu icons are rightmost by default.
@@ -522,7 +536,7 @@ need a larger surface should open a declared single-view page with
 content can close it with `placement.close`. A native `actionBar` body is also available for host-rendered buttons
 and menus. Menu sides are an initial layout preset, not a permission: menus on
 different edges can always remain open together. First-party tools group menus
-on the right by default, except Files in Files/Workspaces, which opens left. Extensions can declare different `viewMenus.side`
+on the right by default, except Files in Files/Workspaces, which opens left. Extensions can declare different `ViewPanel` side
 arrangements, including several initially open edges. Menus sharing one edge
 use that edge's selected content pane. User placement and open-state choices
 win over the initial arrangement.

@@ -75,7 +75,14 @@ const registerViewMenus = (ext: NormalizedExtension, source: LoadedExtensionSour
     source,
     runtime,
     kind: "view-menu",
-    contributions: contributionArray<ViewMenuContribution>(source.definition.viewMenus),
+    contributions: [
+      ...contributionArray<ViewMenuContribution>(source.definition.viewMenus),
+      ...(source.definition.surface ?? []).flatMap((element) => {
+        if (element.kind !== "panel") return [];
+        const { kind: _kind, ...panel } = element;
+        return [{ ...panel, ref: { kind: "view-menu" as const, id: panel.id } }];
+      }),
+    ],
   });
   for (const contribution of contributions) {
     const base = recordBase(ext, source, "view-menu", contribution.id);

@@ -14,6 +14,7 @@ const toResourceContextAction = (item: TreeListActionMenuItem): ResourceContextA
   isSelected: item.selected,
   closeOnSelect: item.closeOnSelect,
   icon: typeof item.icon === "function" ? <Icon as={item.icon} boxSize="16px" /> : item.icon,
+  ...(item.actionLayout && { actionLayout: item.actionLayout }),
   endContent: item.endContent,
   isDisabled: item.disabled,
   separatorBefore: item.separatorBefore,

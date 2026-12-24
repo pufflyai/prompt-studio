@@ -47,3 +47,20 @@ export const ViewLayout = <K extends PartKind>({ name, parts }: { name: K; parts
   const elements: Record<string, ReactNode> = parts;
   return <>{arrange(nodes ?? Object.keys(elements), elements)}</>;
 };
+
+interface ActionLayoutProps {
+  layout?: ViewNode[];
+  icon: ReactNode;
+  label: ReactNode;
+}
+
+/** Keep selection, focus, shortcuts and confirmation in the accessible host control. */
+export const ActionLayout = ({ layout, icon, label }: ActionLayoutProps) =>
+  layout ? (
+    arrange(layout, { icon, label })
+  ) : (
+    <>
+      {icon}
+      {label}
+    </>
+  );

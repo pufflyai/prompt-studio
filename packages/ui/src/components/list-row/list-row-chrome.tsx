@@ -25,6 +25,7 @@ export const createResourceContextActions = (
     commandId: entry.commandId,
     group: entry.group,
     icon: typeof entry.icon === "function" ? <Icon as={entry.icon} boxSize="16px" /> : entry.icon,
+    ...(entry.actionLayout && { actionLayout: entry.actionLayout }),
     endContent: entry.endContent,
     isDisabled: entry.disabled,
     separatorBefore: entry.separatorBefore,

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { isViewPresentation, type ViewPresentation, viewParts } from "../extension-kernel/view-presentation";
+import {
+  isActionLayout,
+  isViewPresentation,
+  type ViewNode,
+  type ViewPresentation,
+  viewParts,
+} from "../extension-kernel/view-presentation";
 
 const nativeKinds = Object.keys(viewParts).filter((kind) => kind !== "card") as ViewPresentation["kind"][];
 
@@ -14,6 +20,8 @@ const layoutSchema = z.array(
     }),
   ]),
 );
+
+export const actionLayoutSchema: z.ZodType<ViewNode[]> = layoutSchema.refine(isActionLayout);
 
 export const viewPresentationSchema: z.ZodType<ViewPresentation> = z
   .strictObject({

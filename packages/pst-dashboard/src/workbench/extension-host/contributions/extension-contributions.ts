@@ -98,6 +98,7 @@ const createMenuItem = (input: {
   return {
     commandId,
     id: contribution.id,
+    ...(contribution.layout && { actionLayout: contribution.layout }),
     sourceCommandId: contribution.commandId,
     label: resolveString(contribution.label, contribution.extensionId),
     icon: contribution.icon,

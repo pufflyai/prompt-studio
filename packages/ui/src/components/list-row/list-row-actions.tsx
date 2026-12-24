@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
+import { ActionLayout } from "../view-layout";
 import { ActionIconButton } from "./action-icon-button";
 import type { ListRowAction } from "./list-row.types";
 import { preventRowAccessoryDrag } from "./list-row-accessory-events";
@@ -63,8 +64,11 @@ export const RowActions = (props: RowActionsProps) => {
                           >
                             <HStack gap="2" minW="0" w="full" justify="space-between">
                               <HStack gap="2" minW="0">
-                                {item.icon ? <Box>{item.icon as never}</Box> : null}
-                                <Box minW="0">{item.label}</Box>
+                                <ActionLayout
+                                  layout={item.actionLayout}
+                                  icon={item.icon ? <Box>{item.icon as never}</Box> : null}
+                                  label={<Box minW="0">{item.label}</Box>}
+                                />
                               </HStack>
                               {item.endContent ? <Box flexShrink={0}>{item.endContent}</Box> : null}
                             </HStack>

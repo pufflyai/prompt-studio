@@ -21,6 +21,7 @@ const placementRowAction = (
   const target = row.action?.kind === "navigation" ? row.action.target : row.action;
   return {
     key: row.id,
+    ...(row.actionLayout && { actionLayout: row.actionLayout }),
     label: row.label,
     commandId: target?.kind === "command" ? target.commandId : undefined,
     icon: row.icon ? <WorkbenchIcon name={row.icon} size={14} color={row.iconColor} /> : undefined,

@@ -112,6 +112,7 @@ const buildListRowItem = (item: KanbanRendererListItem, hasChildren: boolean): L
     icon: action.icon ?? undefined,
     disabled: action.isDisabled,
     separatorBefore: action.separatorBefore,
+    ...(action.actionLayout && { actionLayout: action.actionLayout }),
     endContent: action.endContent,
     runOnSelect: Boolean(action.onSelect),
     onAction: () => {

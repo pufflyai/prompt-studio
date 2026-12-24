@@ -196,7 +196,12 @@ export const registerCommands = (
 
     const cli = normalizeCommandCli(ext, source, commandId, localId, command.cli, runtime, index.cliKeys);
 
-    const menus = (Array.isArray(command.menus) ? command.menus : []).filter((menu, index) => {
+    const bindings = (source.definition.surface ?? []).flatMap((element) => {
+      if (element.kind !== "action" || element.command.id !== localId) return [];
+      const { kind: _kind, command: _command, ...action } = element;
+      return [action];
+    });
+    const legacy = (Array.isArray(command.menus) ? command.menus : []).filter((menu, index) => {
       if (!isRecord(menu)) return false;
       return hasCompatibleSlotKind({
         runtime,
@@ -226,7 +231,7 @@ export const registerCommands = (
       title: command.title,
       description: asLocalizableString(command.description),
       params,
-      menus: menus as RuntimeCommandRecord["menus"],
+
       palette: normalizeCommandPalette(command.palette),
       cli,
       automation: command.automation === true,
@@ -241,6 +246,8 @@ export const registerCommands = (
       run: command.run as RuntimeCommandRecord["run"],
     };
 
-    registerCommandRecord(record, runtime, index);
+    if (registerCommandRecord(record, runtime, index) && (legacy.length || bindings.length)) {
+      runtime.actionBindings[commandId] = [...legacy, ...bindings];
+    }
   }
 };

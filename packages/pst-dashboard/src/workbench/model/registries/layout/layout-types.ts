@@ -65,6 +65,7 @@ export type WorkbenchTabAction =
   | { kind: "navigation"; target: NavigationTarget };
 
 export interface WorkbenchTabMenuRow {
+  actionLayout?: import("@pstdio/sdk/extensions").ViewNode[];
   id: string;
   label: string;
   icon?: string;

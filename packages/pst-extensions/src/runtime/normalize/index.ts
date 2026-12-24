@@ -25,6 +25,7 @@ import { validateResourcePrefixes } from "./resource-prefixes";
 import { normalizeResourcePresentations } from "./resource-presentations";
 import { registerSchedules } from "./schedules";
 import { registerSettings, validateSettingOptions } from "./settings";
+import { readSurface } from "./surface";
 import { normalizeTemplateParamIdentities } from "./template-param-identities";
 import { registerTextSources } from "./text-sources";
 import { registerTranslations } from "./translations";
@@ -114,9 +115,16 @@ export const normalizeExtensionSources = (
     const ext = registerExtension(source, runtime, extensionsById);
     if (!validateExtensionDefinition(ext, source, runtime)) continue;
 
-    registerCommands(ext, source, runtime, index);
+    const presentationSource =
+      source.definition.surface === undefined
+        ? source
+        : {
+            ...source,
+            definition: { ...source.definition, surface: readSurface(source, runtime) },
+          };
+    registerCommands(ext, presentationSource, runtime, index);
     registerTextSources(ext, source, runtime, index);
-    collectCompositionContributions(ext, source, runtime);
+    collectCompositionContributions(ext, presentationSource, runtime);
     registerKeybindings(ext, source, runtime, index);
     registerMiddlewares(ext, source, runtime);
     registerHooks(ext, source, runtime);
@@ -124,7 +132,7 @@ export const normalizeExtensionSources = (
     registerSettings(ext, source, runtime);
     registerArtifactMounts(ext, source, runtime, index);
     registerModes(ext, source, runtime);
-    registerUiModel(ext, source, runtime, index);
+    registerUiModel(ext, presentationSource, runtime, index);
     registerPages(ext, source, runtime, index);
     registerCommandPaletteResources(ext, source, runtime, index);
     registerContent(ext, source, runtime);

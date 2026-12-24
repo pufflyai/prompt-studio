@@ -41,6 +41,16 @@ const normalizeResourceMenuSlots = (value: unknown) =>
       )
     : (value ?? {});
 
+const resourceSlots = (source: LoadedExtensionSource, contribution: ResourceKindDefinition) => {
+  const groups = (source.definition.surface ?? []).flatMap((element) =>
+    element.kind === "resource" && element.resource.id === contribution.id ? [element] : [],
+  );
+  const legacy = normalizeResourceMenuSlots(contribution.menuSlots);
+  if (!groups.length || !isRecord(legacy)) return legacy;
+  const slots = normalizeResourceMenuSlots(groups);
+  return isRecord(slots) ? { ...legacy, ...slots } : legacy;
+};
+
 export const collectCompositionContributions = (
   ext: NormalizedExtension,
   source: LoadedExtensionSource,
@@ -56,7 +66,7 @@ export const collectCompositionContributions = (
   for (const contribution of resourceKinds) {
     const localId = contribution.id;
     if (!isRecord(contribution)) continue;
-    const menuSlots = normalizeResourceMenuSlots(contribution.menuSlots);
+    const menuSlots = resourceSlots(source, contribution);
     if (!isRecord(menuSlots)) continue;
     runtime.resourceKinds.push({
       ...recordBase(ext, source, localId),

@@ -99,6 +99,8 @@ export {
 } from "./types/webview-capabilities";
 export type * from "./types/webview-service-query";
 export {
+  actionParts,
+  isActionLayout,
   isViewPresentation,
   type NativeViewKind,
   type ViewNode,

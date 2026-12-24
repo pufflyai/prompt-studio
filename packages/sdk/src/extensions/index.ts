@@ -46,6 +46,7 @@ export {
   editorSlots,
   extensionPanelRegions,
   gitEvents,
+  isActionLayout,
   isFileSourcePosition,
   isLocalizedString,
   isNavigationTarget,

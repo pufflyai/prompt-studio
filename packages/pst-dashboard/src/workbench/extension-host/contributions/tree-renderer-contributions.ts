@@ -1,5 +1,5 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
-import { commandRefId } from "@pstdio/sdk/extensions";
+import { commandRefId, isActionLayout } from "@pstdio/sdk/extensions";
 import { text } from "pst-extensions/workbench";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
@@ -121,6 +121,7 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
     const command = input.metadata.commands.find((entry) => entry.id === commandId);
     return {
       id: action.id,
+      ...(isActionLayout(action.actionLayout) && { actionLayout: action.actionLayout }),
       resourceMutation: command?.resourceMutation,
       copyResultToClipboard: command?.copyResultToClipboard,
       label: text(action.label),

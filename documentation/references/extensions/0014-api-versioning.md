@@ -50,6 +50,10 @@ for all nine native view kinds. Existing declarations retain the default layout.
 Require `^0.6.8` or later and pin a supporting SDK for custom layouts. Isolated React entries keep
 the existing webview asset and capability contract.
 
+The pending API 0.6.8 release also adds [React actions and panels](0004-contribution-api.md#compose-actions-and-panels).
+Move command `menus`, resource `menuSlots` and `viewMenus` to `composeSurface`. The older declarations
+remain supported during deprecation. Wait for a supporting SDK and host before adopting the helpers.
+
 API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
 
 API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports

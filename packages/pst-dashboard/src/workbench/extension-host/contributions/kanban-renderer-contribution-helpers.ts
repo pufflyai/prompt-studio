@@ -4,11 +4,13 @@ import type {
   KanbanRendererBoardColumnConfig as WireBoardColumnConfig,
   NavigationTarget as WireNavigationTarget,
 } from "@pstdio/sdk/extensions";
-import { deriveMarkdownTitle } from "@pstdio/sdk/extensions";
+import { deriveMarkdownTitle, isActionLayout } from "@pstdio/sdk/extensions";
 import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
+import { createElement } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { KanbanRendererCreateField, KanbanRendererCreateFieldType, ResourceRef } from "../../model";
 import { createWorkbenchStore } from "../../model/shared/store/workbench-store";
+import { WorkbenchIcon } from "../../public/react";
 import type {
   ReactAttributeDescriptor as AttributeDescriptor,
   ReactKanbanRendererContribution as KanbanRendererContribution,
@@ -65,6 +67,8 @@ const localizeAttributes = (
               contextMenuActions: option.contextMenuActions?.map((item) => ({
                 id: item.id,
                 label: localize(item.label, item.id),
+                ...(item.icon && { icon: createElement(WorkbenchIcon, { name: item.icon, size: 16 }) }),
+                ...(isActionLayout(item.actionLayout) && { actionLayout: item.actionLayout }),
                 disabled: item.disabled,
                 onAction: () => openNote?.(item.action),
               })),

@@ -43,7 +43,7 @@ describe("resource menu slot ownership", () => {
       source("intruder", defineExtension({ commands: [intruder] })),
     ]);
 
-    expect(runtime.commands.find((command) => command.localId === "intrude")?.menus).toEqual([
+    expect(runtime.actionBindings["pstdio.intruder.command.intrude"]).toEqual([
       expect.objectContaining({ slot: expect.objectContaining({ id: "pstdio.owner.resource-kind.ticket.public" }) }),
     ]);
     expect(runtime.diagnostics).toContainEqual(
@@ -98,14 +98,62 @@ test("same-kind owners retain their own private slots and resolve explicit publi
     source("owner", defineExtension({ resourceKinds: [kind], commands: [command] })),
     source("other", defineExtension({ resourceKinds: [kind], commands: [command, external] })),
   ]);
-  expect(runtime.commands.find((entry) => entry.extensionId === "pstdio.owner")?.menus[0]?.slot.id).toBe(
+  expect(runtime.actionBindings["pstdio.owner.command.action"][0]?.slot.id).toBe(
     "pstdio.owner.resource-kind.item.private",
   );
-  expect(
-    runtime.commands.find((entry) => entry.extensionId === "pstdio.other" && entry.localId === "action")?.menus[0]?.slot
-      .id,
-  ).toBe("pstdio.other.resource-kind.item.private");
-  expect(runtime.commands.find((entry) => entry.localId === "external")?.menus[0]?.slot.id).toBe(
+  expect(runtime.actionBindings["pstdio.other.command.action"][0]?.slot.id).toBe(
+    "pstdio.other.resource-kind.item.private",
+  );
+  expect(runtime.actionBindings["pstdio.other.command.external"][0]?.slot.id).toBe(
     "pstdio.owner.resource-kind.item.public",
   );
+});
+
+test("the runtime resolves React actions without adding presentation to commands", () => {
+  const cmd = defineCommand({ id: "pin", title: "Pin", async run() {} });
+  const ticket = defineResourceKind({ id: "ticket" });
+  const layout = ["label", "icon"];
+  const surface = [
+    { kind: "resource", resource: ticket.ref, id: "tools", placement: "context-menu", access: "owner" },
+    { kind: "action", command: cmd.ref, slot: resourceMenuSlotRef(ticket.ref, "tools"), layout },
+  ] as const;
+  const definition = defineExtension({ commands: [cmd], resourceKinds: [ticket], surface });
+  const runtime = normalizeExtensionSources([source("owner", definition)]);
+  expect(runtime.commands[0]).not.toHaveProperty("menus");
+  layout[0] = "changed";
+  expect(runtime.actionBindings[runtime.commands[0]!.id]).toMatchObject([
+    { slot: { id: "pstdio.owner.resource-kind.ticket.tools" }, layout: ["label", "icon"] },
+  ]);
+  for (const action of [
+    { ...surface[1], command: { ...cmd.ref, extensionId: "other" } },
+    { ...surface[1], layout: ["icon", "icon"] },
+  ]) {
+    const bad = normalizeExtensionSources([source("owner", { ...definition, surface: [action] })]);
+    expect(bad.diagnostics.some((d) => d.code === "invalid_extension_surface")).toBe(true);
+    expect(bad.actionBindings).toEqual({});
+  }
+});
+
+test("preexisting resource slots coexist with a React surface and cannot be redefined", () => {
+  const resource = defineResourceKind({ id: "ticket" });
+  const slot = {
+    kind: "resource",
+    resource: resource.ref,
+    id: "tools",
+    placement: "context-menu",
+    access: "owner",
+  } as const;
+  const legacy = { legacy: { placement: "header-primary", external: false } };
+  const load = (id: string) =>
+    normalizeExtensionSources([
+      source("owner", {
+        resourceKinds: [{ ...resource, menuSlots: legacy as never }],
+        surface: [{ ...slot, id }],
+      }),
+    ]);
+  expect(load("tools").resourceKinds[0]?.contribution.menuSlots).toMatchObject({
+    ...legacy,
+    tools: { placement: "context-menu", external: false },
+  });
+  expect(load("legacy").diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_extension_surface" }));
 });

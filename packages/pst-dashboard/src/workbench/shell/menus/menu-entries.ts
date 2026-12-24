@@ -80,6 +80,7 @@ export const resolveMenuEntries = (input: ResolveMenuEntriesInput) => {
     return [
       {
         id: action.id,
+        ...(action.actionLayout && { actionLayout: action.actionLayout }),
         action: {
           kind: "command" as const,
           commandId: action.sourceCommandId ?? record.command.id,

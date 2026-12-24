@@ -47,6 +47,9 @@ const isLayout = (input: unknown, names: readonly string[]) => {
   return visit(input, 0) && !remaining.size;
 };
 
+export const actionParts = ["icon", "label"] as const;
+export const isActionLayout = (value: unknown): value is ViewNode[] => isLayout(value, actionParts);
+
 export const isViewPresentation = (input: unknown): input is ViewPresentation => {
   if (!input || typeof input !== "object" || !Object.hasOwn(input, "kind") || !Object.hasOwn(input, "layout"))
     return false;

@@ -53,6 +53,7 @@ export interface TreeRendererMoveParams extends TreeRendererQueryParams {
 export type TreeNodeTarget = NavigationTarget;
 
 export interface TreeAction {
+  readonly actionLayout?: import("../view-presentation").ViewNode[];
   id: string;
   label?: Localizable<string>;
   icon?: string;

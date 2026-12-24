@@ -117,6 +117,7 @@ export type PlacementItem =
 export type PlacementMountStrategy = "active" | "keep-mounted";
 
 export interface PlacementTabMenuRow {
+  readonly actionLayout?: import("../view-presentation").ViewNode[];
   readonly id: string;
   readonly label: Localizable<string>;
   readonly icon?: string;

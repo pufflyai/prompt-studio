@@ -40,6 +40,7 @@ export interface ResourceKindDefinition extends ContributionDefinition<"resource
   readonly prefix?: string | { readonly $prefix: "project" };
   readonly label?: Localizable<string>;
   readonly icon?: string;
+  /** @deprecated Use ResourceActions in the extension surface. */
   readonly menuSlots?: readonly ResourceMenuSlotDefinition[];
   /**
    * A command of this extension that returns the current reference for an open

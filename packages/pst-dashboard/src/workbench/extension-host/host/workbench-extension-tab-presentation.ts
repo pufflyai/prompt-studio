@@ -1,6 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import {
   createScopedQueryClient,
+  isActionLayout,
   isNavigationTarget,
   resourceKey,
   type ScopedQuery,
@@ -34,6 +35,7 @@ const toRows = (value: unknown, extensionId: string, projectId?: string) =>
         return [
           {
             id: row.id,
+            ...(isActionLayout(row.actionLayout) && { actionLayout: row.actionLayout }),
             label: text(row.label as Parameters<typeof text>[0], row.id),
             icon: typeof row.icon === "string" ? row.icon : undefined,
             iconColor: typeof row.iconColor === "string" ? row.iconColor : undefined,
