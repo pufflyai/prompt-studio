@@ -3,7 +3,7 @@ import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
-import { nativeMacBytecodeFlags } from "./build-targets";
+import { nativeBytecodeFlags } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
 import { assertCoreBinarySize } from "./core-binary-size";
@@ -55,7 +55,7 @@ const registryRef = bakedExtensionReleaseRef();
   ];
 
 console.log(`\nCompiling for ${target}...`);
-await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} --outfile ${outfile}`;
+await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} --outfile ${outfile}`;
 assertCoreBinarySize(outfile);
 
 // 4. Verify the binary works
