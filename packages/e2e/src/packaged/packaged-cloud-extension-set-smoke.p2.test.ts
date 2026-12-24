@@ -180,27 +180,39 @@ test(
       const seed = await a.command<Identity>(project.id, "allocate");
       for (const device of [b, c])
         await waitFor(async () => !!(await device.command<Identity | null>(project.id, "identity", { id: seed.id })));
+      const devicesByOrder = [a, b] as const;
+      const environments = await Promise.all(devicesByOrder.map((device) => device.client.runtime.environment()));
       await peer.stop();
-      const allocated = await Promise.all([a, b].map((device) => device.command<Identity>(project.id, "allocate")));
+      const allocated = await Promise.all(
+        devicesByOrder.map((device) => device.command<Identity>(project.id, "allocate")),
+      );
       expect(allocated.map((identity) => identity.shorthand)).toEqual(["NI-2", "NI-2"]);
+      // SQLite honors relay order. Deliver the larger ID first so ID sorting cannot pass by chance.
+      const later = allocated[0]!.id < allocated[1]!.id ? 0 : 1;
+      const winner = allocated[1 - later]!;
+      const loser = allocated[later]!;
+      const delayed = environments[later]!.environmentId;
+      peer.blockDevice(delayed, true);
       peer.restart();
-      const [winner, loser] = allocated.sort((x, y) => (x.id < y.id ? -1 : 1));
+      await waitFor(async () => !!(await c.command<Identity | null>(project.id, "identity", { id: winner.id })));
+      expect(await c.command(project.id, "identity", { id: loser.id })).toBeNull();
+      peer.blockDevice(delayed, false);
       for (const device of [a, b, c]) {
         await waitFor(
           async () =>
-            (await device.command<Identity | null>(project.id, "identity", { id: loser!.id }))?.shorthand === "NI-3",
+            (await device.command<Identity | null>(project.id, "identity", { id: loser.id }))?.shorthand === "NI-3",
         );
-        expect(await device.command(project.id, "identity", { id: winner!.id })).toMatchObject({
+        expect(await device.command(project.id, "identity", { id: winner.id })).toMatchObject({
           shorthand: "NI-2",
           aliases: [],
         });
-        expect(await device.command(project.id, "identity", { id: loser!.id })).toMatchObject({
+        expect(await device.command(project.id, "identity", { id: loser.id })).toMatchObject({
           shorthand: "NI-3",
           aliases: ["NI-2"],
         });
         expect(
           (await device.command<Identity[]>(project.id, "find", { shorthand: "NI-2" })).map((identity) => identity.id),
-        ).toEqual([winner!.id, loser!.id]);
+        ).toEqual([winner.id, loser.id]);
       }
       const afterRepair = await a.command<Identity>(project.id, "allocate");
       expect(afterRepair.shorthand).toBe("NI-4");

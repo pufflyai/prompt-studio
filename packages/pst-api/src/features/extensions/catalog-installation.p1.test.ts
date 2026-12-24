@@ -5,6 +5,7 @@ import { openSqliteDatabase } from "pst-db/sqlite";
 import { testProjectHome } from "../../test-utils/test-project-home";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
 import { writeExtension } from "./default-extensions-test-fixtures";
+import { syncRepoExtensionsForProjectFolder } from "./repo-extensions";
 
 for (const { publisher, repoScoped = false } of [
   { publisher: "pstdio" },
@@ -44,6 +45,8 @@ for (const { publisher, repoScoped = false } of [
             name: "Project folder",
           });
           await setupProjectExtensions(deps, current.id, false);
+          // This fixture creates workspaces directly. Complete repository discovery just as project setup does.
+          if (repoScoped) await syncRepoExtensionsForProjectFolder({ ...deps, projectId: current.id });
         }
         await deps.extensionService.enableInstalledSourceForProject({
           projectId: project.id,
