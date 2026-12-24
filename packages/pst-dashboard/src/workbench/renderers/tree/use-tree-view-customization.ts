@@ -61,7 +61,17 @@ interface TreeViewCustomizationOptions {
   allowGroups?: boolean;
   groupScope?: TreeGroupScope;
   openVisibility?: () => void;
+  /** Rows the renderer moves itself. They follow its order, not a local order saved for them. */
+  hostMovedNodeIds?: ReadonlySet<string>;
 }
+
+// An order saved before a row moved natively, such as a session pinned by dragging, must not hold it in place.
+const withoutHostMovedNodes = (order: Record<string, string[]>, hostMoved?: ReadonlySet<string>) =>
+  hostMoved?.size
+    ? Object.fromEntries(
+        Object.entries(order).map(([id, nodeIds]) => [id, nodeIds.filter((nodeId) => !hostMoved.has(nodeId))]),
+      )
+    : order;
 
 const toStringLabel = (label: ReactNode, fallback: string) => (typeof label === "string" ? label : fallback);
 
@@ -243,7 +253,12 @@ const customizeTree = (
   ]);
   const orderedSectionsBySlot: Record<TreeViewSlot, TreeListSection[]> = { header: [], content: [], footer: [] };
   const orderedAllSections = withGroupControls(
-    applyTreeListOrder(sourceSections, sectionOrder, activeNodeOrder, groups),
+    applyTreeListOrder(
+      sourceSections,
+      sectionOrder,
+      withoutHostMovedNodes(activeNodeOrder, options?.hostMovedNodeIds),
+      groups,
+    ),
     orderForCurrentLevel,
   );
   for (const section of orderedAllSections) {

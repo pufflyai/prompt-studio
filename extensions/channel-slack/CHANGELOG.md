@@ -1,5 +1,13 @@
 # channel-slack
 
+## 0.1.1
+
+_2026-12-23_
+
+### Patch Changes
+
+- e5e7765: Report stalled gateways offline so Channels can restart delivery before queued alerts expire.
+
 ## 0.1.0
 
 _2026-12-21_

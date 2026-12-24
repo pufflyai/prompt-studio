@@ -3,6 +3,7 @@ import { registerOpenSessionDraft } from "./open-session-draft";
 import { registerSessionProviderCompatibility } from "./session-provider-compatibility";
 import { registerSessionResourceRetention } from "./session-resource-retention";
 import { registerSessionResourceSync } from "./session-resource-sync";
+import { registerSessionsWidgetFlag } from "./sessions-widget-flag";
 
 /** Core owns canonical identity and resource lifetime; Sessions owns all presentation. */
 export const createSessionsModule = () =>
@@ -19,12 +20,14 @@ export const createSessionsModule = () =>
       const compatibility = registerSessionProviderCompatibility(ctx);
       const stopSync = registerSessionResourceSync(ctx);
       const stopRetention = registerSessionResourceRetention(ctx);
+      const widgetFlag = registerSessionsWidgetFlag(ctx);
       return {
         dispose() {
           openDraft.dispose();
           compatibility.dispose();
           stopSync();
           stopRetention();
+          widgetFlag.dispose();
         },
       };
     },

@@ -121,6 +121,10 @@ export interface InternalWorkbenchExtensionMetadata {
     extensionId: string;
     viewId: string;
     popoverViewId?: string;
+    /** Native button text and icon for an item without its own view. */
+    label?: string;
+    icon?: string;
+    activity?: boolean;
     slot: "leading" | "center" | "trailing";
     order?: number;
     when?: {

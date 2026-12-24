@@ -46,6 +46,8 @@ export interface NavigationTreeContribution {
   getStructure?(context: NavigationTreeContext): TreeViewSection[];
   getSections?(context: NavigationTreeContext): Promise<TreeViewSection[]> | TreeViewSection[];
   getChildren?(node: TreeNode, context: NavigationTreeContext): Promise<TreeNode[]> | TreeNode[];
+  /** Notifies the registry when rows change for reasons outside a view, such as a visibility condition. */
+  subscribeRefresh?(listener: () => void): Disposable;
   /** Authored actions for discovery, independent of tree data and visibility context. */
   listActions?(): DeclaredNavigationAction[];
 }

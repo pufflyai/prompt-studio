@@ -175,7 +175,8 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       .getByTestId("page-body-scroll")
       .locator("[data-part=viewport]");
     await expect(listScroll).toBeVisible();
-    expect(await listScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    // The viewport can mount before the asynchronous registry rows arrive.
+    await expect.poll(() => listScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await listScroll.evaluate((node) => {
       node.scrollTop = node.scrollHeight;
     });

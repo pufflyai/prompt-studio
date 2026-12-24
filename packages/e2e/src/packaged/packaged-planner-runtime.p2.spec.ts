@@ -221,7 +221,6 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     const host = started;
     phase("runtime ready");
     const conflicting = await createProject(host, "conflicting-track");
-    const valid = await createProject(host, "valid-track");
 
     phase("install start");
     await installPlanner(
@@ -235,6 +234,8 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
         },
       ),
     );
+    // Let project setup discover the installed source without waiting for a filesystem event.
+    const valid = await createProject(host, "valid-track");
     await enablePlanner(host, valid.id);
     phase("install complete; seed start");
     const [conflictData, validData] = await Promise.all([

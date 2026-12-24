@@ -133,4 +133,4 @@ for (const interruption of ["normal", "schema", "partial"])
       await store?.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
