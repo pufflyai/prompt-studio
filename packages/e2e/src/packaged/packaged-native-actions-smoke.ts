@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
+import { savedViewsKind } from "@pstdio/sdk/extensions";
 import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeNativeActionsExtension = (root: string, publisher = "test") => {
@@ -25,6 +26,7 @@ const choices = {kind:"command",id:"choices"};
 const run = {kind:"command",id:"run"};
 const input = {value:{type:"select",options:{command:choices,valueField:"id",labelField:"name"}}};
 export default {
+  storage:${JSON.stringify({ kinds: { view: savedViewsKind } })},
   harnesses:[{id:"worker",ref:{kind:"harness",id:"worker"},label:"Research agent",capabilities:()=>[],
     detect:()=>({available:true}),
     getAuthentication:()=>({status:"signed_out",providers:[{id:"native",label:"Native",status:"signed_out",canLogout:false,methods:[{id:"oauth",label:"Browser",kind:"oauth"}]}]}),
@@ -48,7 +50,7 @@ export default {
     resolve:(_ctx,input)=>({state:"ready",executionKind:"remote",providerRef:input.providerRef,
       capabilities:{files:"none",diff:false,merge:false,rebase:false,archive:false,delete:false}}),
   }],
-  views:[{id:"history",ref:{kind:"view",id:"history"},title:"History",body:{kind:"tree",body:()=>[{id:"sessions",nodes:[],nextCursor:"older"}],page:(_ctx,input)=>({nodes:[{id:"older",label:input.cursor}]})}},...["dataTable","kanban","resourceList"].map(kind=>({id:kind.toLowerCase(),ref:{kind:"view",id:kind.toLowerCase()},title:kind,body:{kind,...(kind==="dataTable"?{columns:[{id:"approved",type:"boolean"}]}:{schemaRefreshEvents:[],...(kind==="kanban"?{onMove:(_ctx,input)=>input}:{}),attributes:[{id:"approved",label:"Approved",type:{kind:"boolean"},filterable:true}]}),query:()=>({rows:[kind==="dataTable"?{id:"one",values:{approved:false}}:{id:"one",title:"One",attributes:{approved:false}}]}),toolbarActions:[{id:"run",label:"Run",command:run,presentation:"primary",input}]}})),
+  views:[{id:"history",ref:{kind:"view",id:"history"},title:"History",body:{kind:"tree",body:()=>[{id:"sessions",nodes:[],nextCursor:"older"}],page:(_ctx,input)=>({nodes:[{id:"older",label:input.cursor}]})}},...["dataTable","kanban","resourceList"].map(kind=>({id:kind.toLowerCase(),ref:{kind:"view",id:kind.toLowerCase()},title:kind,body:{kind,views:{kind:"view"},...(kind==="dataTable"?{columns:[{id:"approved",type:"boolean"}]}:{schemaRefreshEvents:[],...(kind==="kanban"?{onMove:(_ctx,input)=>input}:{}),attributes:[{id:"approved",label:"Approved",type:{kind:"boolean"},filterable:true}]}),query:()=>({rows:[kind==="dataTable"?{id:"one",values:{approved:false}}:{id:"one",title:"One",attributes:{approved:false}}]}),toolbarActions:[{id:"run",label:"Run",command:run,presentation:"primary",input}]}})),
     {id:"conversation",ref:{kind:"view",id:"conversation"},title:"Native conversation",body:{kind:"chat",draftKey:"compose",initial:{messages:[],values:{}},query:(ctx)=>({messages:[],notice:ctx.projectId}),onAction:(_ctx,input)=>({draft:{text:input.action.text,attachments:input.action.attachments,values:input.action.values}})}},
     {id:"agent",ref:{kind:"view",id:"agent"},title:"Research agent",body:{kind:"controls",query:()=>({params:[{id:"agent",name:"Model",type:"harness",defaultValue:{harnessId:"test.native-actions.harness.worker",model:"research",params:{effort:"high"}}}]}),onApply:(_ctx,input)=>input.values}},
     {id:"tools",ref:{kind:"view",id:"tools"},title:"Tools",body:{kind:"actionBar",orientation:"horizontal",query:(_ctx,input)=>({items:[

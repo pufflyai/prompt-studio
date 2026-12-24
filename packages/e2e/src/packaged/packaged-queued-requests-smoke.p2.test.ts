@@ -101,7 +101,9 @@ describe("packaged queued requests", () => {
           native: "/plan",
           operation: { status: "completed", message: "Native result" },
           resolved: session.id,
+          // 0.7 exposes session state instead of the legacy lifecycle activity feed.
           archived: true,
+          readBack: true,
           deleted: null,
         },
       },

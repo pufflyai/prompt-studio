@@ -69,7 +69,7 @@ test("serves compiled webviews through linked package directories", async () => 
     const modulePath = new URL(view.body.webview.moduleUrl!, started.baseUrl).pathname.split("/");
     const installedExtensionId = modulePath[5];
     const bundle = join(
-      root,
+      started.home,
       "cache/extension-webviews",
       installedExtensionId,
       "test.dep-ext.view.linked/dist/module.js",
