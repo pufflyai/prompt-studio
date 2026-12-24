@@ -2,6 +2,7 @@ import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core"
 import { createContext, type ReactNode, useRef } from "react";
 import { ReorderOverlay } from "../primitives/drag-image";
 import type { TreeListNode, TreeListSection } from "./tree-list.types";
+import { TreeListDropOutsideContext } from "./tree-list-drag";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
 import { findNodeLocation, type TreeListMovePolicy, verticalTreeDrag } from "./tree-list-reorder";
 
@@ -27,6 +28,14 @@ export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
   const collisionDetection = treeListCollisionDetection(sections, canMove);
   const point = useRef<{ x: number; y: number } | null>(null);
   const handleDragEnd = createTreeListDropHandler({ sections, canMove, onReorderSections, onReorderNodes });
+  const { onDropOutside } = props;
+  // Rows that save moves drag natively, so they report drops outside the tree on dragend.
+  const dropOutside = onDropOutside
+    ? (nodeId: string, at: { x: number; y: number }) => {
+        const node = findNodeLocation(sections, nodeId)?.node;
+        return Boolean(node && onDropOutside(node, at));
+      }
+    : undefined;
 
   return (
     <DndContext
@@ -42,7 +51,9 @@ export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
       }}
       {...(props.onDropOutside ? {} : verticalTreeDrag)}
     >
-      <SharedTreeListDragContext.Provider value>{children}</SharedTreeListDragContext.Provider>
+      <SharedTreeListDragContext.Provider value>
+        <TreeListDropOutsideContext.Provider value={dropOutside}>{children}</TreeListDropOutsideContext.Provider>
+      </SharedTreeListDragContext.Provider>
       <ReorderOverlay />
     </DndContext>
   );

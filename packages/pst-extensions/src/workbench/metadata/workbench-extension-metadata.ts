@@ -272,8 +272,12 @@ export const createWorkbenchExtensionMetadata = (
   statusBarItems: input.runtime.statusBarItems.map((item) => ({
     id: item.id,
     extensionId: item.extensionId,
-    view: normalizedRef(item.contribution.view, item.extensionId),
+    view: item.contribution.view ? normalizedRef(item.contribution.view, item.extensionId) : undefined,
+    label: item.contribution.label,
+    icon: item.contribution.icon,
     popover: item.contribution.popover ? normalizedRef(item.contribution.popover, item.extensionId) : undefined,
+    activityRefreshEvents: navigationChangeProvider(input.runtime, item.id)?.refreshEvents,
+    activityRefreshFields: navigationChangeProvider(input.runtime, item.id)?.refreshFields,
     slot: item.contribution.slot,
     order: item.contribution.order,
     when: normalizeWhen(item.contribution.when, item.extensionId),

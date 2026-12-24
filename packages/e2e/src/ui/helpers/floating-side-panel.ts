@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { homePage } from "../../helpers/home-loading";
+import { showSideSession } from "../../helpers/session-side-panel";
 import { expect } from "../../scripts/session-test";
 
 const verifySnapCorner = async (
@@ -67,11 +68,18 @@ const verifySnappedResize = async (page: Page, panel: Locator, openHeaderMenu: (
   await expect(panel.locator('[data-resize-direction="ne"]')).toHaveCount(0);
 };
 
+/** Shows the Side Panel with a session tab and floats it; a closed Side Panel reopens attached. */
+export const openFloatingSidePanel = async (page: Page) => {
+  await showSideSession(page);
+  await page.getByRole("button", { name: "Float Side Panel", exact: true }).click();
+  const panel = page.getByTestId("workbench-side-panel-floating");
+  await expect(panel).toBeVisible();
+  return panel;
+};
+
 // Critical risk: moving and resizing a live Side iframe must keep its draft and controls reachable.
 export const verifyFreeFloatingSidePanel = async (page: Page) => {
-  const bubble = page.getByRole("button", { name: "Open Side Panel", exact: true });
-  await bubble.click();
-  const panel = page.getByTestId("workbench-side-panel-floating");
+  const panel = await openFloatingSidePanel(page);
   const header = panel.locator('[data-workbench-panel-header="side"]');
   const openHeaderMenu = async () => {
     const bounds = (await header.boundingBox())!;
@@ -136,14 +144,12 @@ export const verifyFreeFloatingSidePanel = async (page: Page) => {
   await expect(draft).toContainText("Keep this draft through free movement and resizing");
   const saved = (await panel.boundingBox())!;
   await panel.getByRole("button", { name: "Close Side Panel", exact: true }).click();
-  await bubble.click();
+  await openFloatingSidePanel(page);
   await expect.poll(() => panel.boundingBox()).toEqual(saved);
   await panel.getByRole("button", { name: "Close Side Panel", exact: true }).click();
   await page.reload();
   await expect(homePage(page)).toBeVisible();
-  await expect(bubble).toBeVisible();
-  await bubble.click();
-  await expect(panel).toBeVisible();
+  await openFloatingSidePanel(page);
   await expect.poll(() => panel.boundingBox()).toEqual(saved);
   await panel.getByRole("button", { name: "Close Side Panel", exact: true }).click();
   await page.getByRole("option", { name: "Settings", exact: true }).click();
@@ -152,7 +158,7 @@ export const verifyFreeFloatingSidePanel = async (page: Page) => {
   await page.getByRole("menuitemradio", { name: "Snap to alignment", exact: true }).click();
   await expect(panel).toHaveAttribute("data-floating-panel-movement", "snap");
   await page.keyboard.press("Escape");
-  await bubble.click();
+  await openFloatingSidePanel(page);
   await openHeaderMenu();
   await page.getByRole("menuitem", { name: "Move freely", exact: true }).click();
   await expect(panel).toHaveAttribute("data-floating-panel-movement", "free");

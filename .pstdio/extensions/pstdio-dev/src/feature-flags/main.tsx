@@ -54,6 +54,7 @@ const Widget = () => {
     machine_tokens_enabled: useFlag("machine_tokens_enabled", save),
     teams_enabled: useFlag("teams_enabled", save),
     managed_extensions_enabled: useFlag("managed_extensions_enabled", save),
+    sessions_widget_enabled: useFlag("sessions_widget_enabled", save),
   };
   return (
     <FeatureFlags

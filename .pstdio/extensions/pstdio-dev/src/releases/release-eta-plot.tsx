@@ -1,3 +1,4 @@
+import { Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { chartColor } from "@pstdio/ui/charts";
 import { defineChart, dot, lineY, text } from "@tanstack/charts";
@@ -9,21 +10,20 @@ import { HealthChartFrame, HealthPlot, useHealthChartAppearance } from "./health
 import { formatDuration } from "./health-charts";
 import {
   AGENTIC_HOURS_PER_FAILURE,
+  blockerLabel,
   type EtaGrouping,
   etaSeries,
   FALLBACK_HOURS_PER_FAILURE,
   formatEtaKey,
   formatHours,
+  repairLabel,
 } from "./release-eta";
 import { TEST_CATEGORIES } from "./test-counts";
 import type { ReleaseHealth } from "./types";
 
 const labelOf = (id: string) => TEST_CATEGORIES.find((category) => category.id === id)?.label ?? id;
-const rates = TEST_CATEGORIES.filter(({ id }) => AGENTIC_HOURS_PER_FAILURE[id] > 0)
-  .map(({ id, label }) => `${label} ${formatHours(AGENTIC_HOURS_PER_FAILURE[id])}`)
-  .join(" · ");
-
-export const RELEASE_ETA_DESCRIPTION = `Blocking failing tests × agentic hours to fix each (${rates}). Quarantined and performance failures don't block. Latest run per period, UTC.`;
+export const RELEASE_ETA_DESCRIPTION =
+  "Latest blocking jobs per period, UTC. Extra dots show earlier peaks. Test repair estimates exclude setup, review, CI and publication.";
 
 interface ReleaseEtaPlotProps {
   runs: ReleaseHealth[];
@@ -31,28 +31,36 @@ interface ReleaseEtaPlotProps {
   onChoose: (id: number) => void;
 }
 
-// ETA to release: failing tests that block a release × agentic hours to fix each, per category.
 export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps) => {
   const appearance = useHealthChartAppearance();
   const points = etaSeries(runs, grouping);
-  if (!points.length) return <EmptyState title="No release ETA in this range" />;
+  const latest = points.at(-1)?.latest;
+  if (!latest) return <EmptyState title="No production checks in this range" />;
 
   const stroke = appearance.color ?? chartColor("vis.categorical.4");
-  const rows = points.map((point) => ({ key: point.key, hours: point.latest.hours, point }));
-  const latest = rows.at(-1)!;
-  const latestLabel = latest.hours === 0 ? "0h" : formatDuration(latest.hours * 3600);
-  const hours = scaleLinear()
-    .domain([0, Math.max(1, ...rows.map((row) => row.hours))])
+  const rows = points.flatMap((point) =>
+    point.latest.blocking === undefined ? [] : [{ key: point.key, count: point.latest.blocking, point }],
+  );
+  const peaks = points.flatMap((point) =>
+    point.peak !== point.latest && point.peak.blocking !== undefined
+      ? [{ key: point.key, count: point.peak.blocking, point }]
+      : [],
+  );
+  const latestLabel = blockerLabel(latest);
+  const last = rows.filter((row) => row.point.latest === latest);
+  const counts = scaleLinear()
+    .domain([0, Math.max(1, ...points.map((point) => point.peak.blocking ?? 0))])
     .nice();
   const definition = defineChart({
     marks: [
-      lineY(rows, { x: "key", y: "hours", stroke, strokeWidth: 2 }),
-      dot(rows, { x: "key", y: "hours", fill: stroke, r: 3 }),
+      lineY(points, { x: "key", y: (point) => point.latest.blocking, stroke, strokeWidth: 2 }),
+      dot(rows, { x: "key", y: "count", fill: stroke, r: 3 }),
+      dot(peaks, { x: "key", y: "count", fill: stroke, r: 2 }),
       decorative(
-        text([latest], {
+        text(last, {
           x: "key",
-          y: "hours",
-          text: () => latestLabel,
+          y: "count",
+          text: () => String(latest.blocking),
           dy: -11,
           fill: chartColor("vis.text.primary"),
           fontSize: 12,
@@ -63,7 +71,7 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
     scales: {
       x: {
         scale: scaleBand<string>()
-          .domain(rows.map((row) => row.key))
+          .domain(points.map((point) => point.key))
           .padding(0.2),
         axis: {
           ticks: { format: (key: string) => formatEtaKey(key, grouping) },
@@ -71,9 +79,14 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
         },
       },
       y: {
-        scale: hours,
+        scale: counts,
         grid: true,
-        axis: { ticks: { values: hours.ticks(5), format: (value: number) => formatHours(value) } },
+        axis: {
+          ticks: {
+            values: counts.ticks(5).filter(Number.isInteger),
+            format: (value: number) => value.toLocaleString(),
+          },
+        },
       },
     },
     focus: "group-x",
@@ -81,13 +94,22 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
       use: tooltip,
       anchor: "group-center",
       content: (items) => {
-        const row = rows.find((entry) => entry.key === items[0]!.xValue)!;
-        const eta = row.point.latest;
+        const point = points.find((entry) => entry.key === items[0]!.xValue)!;
+        const eta = point.latest;
         return {
-          title: formatEtaKey(row.key, grouping),
+          title: formatEtaKey(point.key, grouping),
           rows: [
-            { label: "ETA to release", value: formatHours(eta.hours), color: stroke },
-            { label: "Blocking failures", value: eta.blocking.toLocaleString() },
+            { label: "Latest", value: blockerLabel(eta), color: stroke },
+            ...(point.peak !== eta
+              ? [{ label: "Earlier peak", value: `${blockerLabel(point.peak)} · run ${point.peak.run.id}` }]
+              : []),
+            { label: "Estimated test repairs", value: repairLabel(eta) },
+            ...(eta.withoutFailures
+              ? [{ label: "Jobs without a reported test failure", value: String(eta.withoutFailures) }]
+              : []),
+            ...(eta.run.runDurationSeconds
+              ? [{ label: "Actual CI time", value: formatDuration(eta.run.runDurationSeconds) }]
+              : []),
             ...eta.breakdown.map(({ category, failed, hours: categoryHours }) => ({
               label: labelOf(category),
               value: `${failed.toLocaleString()} × ${formatHours(AGENTIC_HOURS_PER_FAILURE[category])} = ${formatHours(categoryHours)}`,
@@ -96,7 +118,7 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
               ? [{ label: "Estimate", value: `${formatHours(FALLBACK_HOURS_PER_FAILURE)} per failure (no categories)` }]
               : []),
             { label: "Run", value: `${eta.run.id} · ${eta.run.sha.slice(0, 7)}` },
-            ...(row.point.runs > 1 ? [{ label: "Runs in period", value: `${row.point.runs} (latest shown)` }] : []),
+            ...(point.runs > 1 ? [{ label: "Runs in period", value: `${point.runs} (latest shown)` }] : []),
           ],
         };
       },
@@ -105,15 +127,24 @@ export const ReleaseEtaPlot = ({ runs, grouping, onChoose }: ReleaseEtaPlotProps
 
   return (
     <HealthChartFrame>
-      <HealthPlot
-        definition={definition}
-        ariaLabel={`ETA to release by ${grouping}, UTC`}
-        ariaDescription={`Latest estimated time to fix release-blocking tests is ${latestLabel}.`}
-        onFocusChange={(focused) => {
-          const row = rows.find((entry) => entry.key === String(focused?.xValue));
-          if (row) onChoose(row.point.latest.run.id);
-        }}
-      />
+      <Text textStyle="label/S/regular" color="fg.muted">
+        {latestLabel} · Test repair estimate · {repairLabel(latest)}
+        {latest.run.runDurationSeconds ? ` · CI took ${formatDuration(latest.run.runDurationSeconds)}` : ""}
+        {latest.run.published ? " · Published" : ""}
+      </Text>
+      {rows.length || peaks.length ? (
+        <HealthPlot
+          definition={definition}
+          ariaLabel={`Release blockers by ${grouping}, UTC`}
+          ariaDescription={`Latest result · ${latestLabel}. Estimated test repairs · ${repairLabel(latest)}.`}
+          onFocusChange={(focused) => {
+            const point = points.find((entry) => entry.key === String(focused?.xValue));
+            if (point) onChoose(point.latest.run.id);
+          }}
+        />
+      ) : (
+        <EmptyState title="Waiting for job results" />
+      )}
     </HealthChartFrame>
   );
 };

@@ -1,5 +1,4 @@
 ---
-"agent-quotas": minor
 "pstdio": patch
 ---
 
