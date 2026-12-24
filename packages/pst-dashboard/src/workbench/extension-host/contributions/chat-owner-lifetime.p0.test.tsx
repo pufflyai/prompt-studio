@@ -457,7 +457,7 @@ test("synchronous contribution replacement retains pending chat reads and stream
   const loaded = Promise.withResolvers<void>();
   const reads: AbortSignal[] = [];
   const streams: AbortSignal[] = [];
-  const register = () =>
+  const register = (layout = ["transcript", "composer"]) =>
     registerWorkbenchExtensionChatRenderers({
       workbench: core,
       chatRendererOwners: owners,
@@ -465,7 +465,11 @@ test("synchronous contribution replacement retains pending chat reads and stream
       metadata: {
         ...metadata,
         views: [
-          { ...view, body: { ...view.body, stream: { kind: "command", extensionId: "acme.chat", id: "watch" } } },
+          {
+            ...view,
+            presentation: { kind: "chat", layout },
+            body: { ...view.body, stream: { kind: "command", extensionId: "acme.chat", id: "watch" } },
+          },
         ],
       },
       executeCommand: async (_id, _input, signal) => {
@@ -486,8 +490,9 @@ test("synchronous contribution replacement retains pending chat reads and stream
     await tick();
     owners.replaceRegistrations(() => {
       registration.dispose();
-      registration = register();
+      registration = register(["composer", "transcript"]);
     });
+    expect(core.views.getView(view.id)?.presentation?.layout).toEqual(["composer", "transcript"]);
     expect(render(core).props.session).toBe(session);
     expect(reads).toHaveLength(1);
     expect(streams).toHaveLength(1);

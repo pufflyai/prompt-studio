@@ -539,27 +539,53 @@ resource, expansion, selection, search and scroll remain bound to its owner.
 
 ## Compose a view in React
 
-### Keep a board in the workbench
+### Compose native views
 
-Use `defineBoardView` from `@pstdio/sdk/extensions` for a board with workbench paging, saved views, keyboard actions and drag handling. Supply a query adapter in `source` and presentation settings and handlers in `board`. Only the names of the chosen parts cross the extension boundary. The query receives the same inputs regardless of the arrangement.
+Use `@pstdio/sdk/extensions/components` in a React 19 extension. Keep data reads and operations in ordinary TypeScript modules. In a separate TSX module, use `composeView` to arrange live React elements. Connect the two at registration with `defineComponentView`. Keep the old view ID, title, header, source callbacks and settings to preserve navigation, saved views and actions.
+
+```tsx
+// presentation.tsx
+import { composeView, Row } from "@pstdio/sdk/extensions/components"
+
+export const itemsPresentation = composeView(
+  "kanban",
+  ({ toolbar, content, dialog }) => <>{content}{toolbar}{dialog}</>,
+  ({ heading, title, properties }) => <><Row>{heading}{title}</Row>{properties}</>,
+)
+```
 
 ```ts
-import { defineBoardView } from "@pstdio/sdk/extensions"
+// views.ts
+import { defineComponentView } from "@pstdio/sdk/extensions/components"
+import { itemsPresentation } from "./presentation"
 import { queryItems, attributes, moveItem } from "./items-board"
 
-export const items = defineBoardView({
+export const items = defineComponentView({
   id: "items",
   title: "Items",
-  source: { query: queryItems, queryMode: "paged", initialPageSize: 50 },
-  board: {
-    attributes,
-    layout: { toolbar: "bottom", card: ["title", "heading", "properties"] },
-    onMove: moveItem,
-  },
+  presentation: itemsPresentation,
+  source: { query: queryItems, queryMode: "paged", initialPageSize: 50, attributes, onMove: moveItem },
 })
 ```
 
-This produces a `kanban` body. Keep the same ID when migrating an existing view. The optional layout in API 0.6.8 places the toolbar at the top or bottom. Give each card part exactly once. The default order is `heading` (ID and workspace), `title`, then `properties` (badges and controls). The displayed fields still come from the user's saved view. The dialog stays mounted with the board. The layout does not change list rows.
+The example puts the toolbar below the content and the heading beside the title. In the layout callback, use each part exactly once. Compose fragments, `Row` and `Column` in pure functions. The optional second callback for a board controls the contents of a card. Omit it for the default card. Existing `defineView` declarations keep their default layouts.
+
+| View | Parts in default order |
+| --- | --- |
+| `kanban` | `toolbar`, `content`, `dialog` |
+| Board card | `heading`, `title`, `properties` |
+| `resourceList` | `toolbar`, `content`, `dialog` |
+| `dataTable` | `toolbar`, `content`, `pagination` |
+| `tree` | `header`, `navigation`, `search`, `notice`, `nodes`, `footer`, `dialogs` |
+| `controls` | `notice`, `actions`, `fields`, `footer` |
+| `file` | `header`, `editor` |
+| `chat` | `transcript`, `composer` |
+| `terminal` | `unavailable`, `session` |
+| `actionBar` | `actions`, `notice` |
+
+The extension evaluates the layout once at declaration time. The host validates part names and groups before mounting live components. Each layout can have up to 32 nodes and five nested groups. Only the structure travels with view metadata. The host retains input focus, keyboard and drag handling, document saves, chat streams and terminal sessions. Parts can be empty, for example when the terminal is unavailable or the user has hidden a toolbar.
+
+Use the isolated entry below for hooks, custom DOM, per-record logic or custom event handlers. Both approaches can read the same data through existing extension callbacks or authorized commands.
 
 ### Compose a custom component in an isolated view
 

@@ -18,6 +18,9 @@ test("a production React view keeps keyboard and pointer card actions separate f
   await page.setContent('<div id="root"></div>');
   await page.addScriptTag({ path: testInfo.outputPath("bundle/react-view-composition.fixture.js") });
   const button = page.getByRole("button", { name: "Inspect 1" });
+  const group = page.getByText("First item").locator("..");
+  await expect(group).toHaveCSS("flex-direction", "row");
+  await expect(group).toHaveCSS("display", "flex");
   await button.press("Enter");
   await expect(page.locator("output")).toHaveText("inspect");
   await button.press("Space");

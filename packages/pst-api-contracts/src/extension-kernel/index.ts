@@ -98,5 +98,12 @@ export {
   WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES,
 } from "./types/webview-capabilities";
 export type * from "./types/webview-service-query";
+export {
+  isViewPresentation,
+  type NativeViewKind,
+  type ViewNode,
+  type ViewPresentation,
+  viewParts,
+} from "./view-presentation";
 export { artifactMountId, EXTENSION_EVENTS_SCOPE, RESOURCE_ACTIONS_EVENTS_SCOPE } from "./webview-protocol";
 export { workspaceCommands, workspacePages, workspaceViews } from "./workspace-refs";

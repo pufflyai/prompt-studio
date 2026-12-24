@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  defineBoardView,
-  defineCommand,
-  defineExtension,
-  defineResourceKind,
-  defineView,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, defineExtension, defineResourceKind, defineView } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import type { LoadedExtensionSource } from "../../runtime/loader";
@@ -28,36 +23,42 @@ const source = (definition: LoadedExtensionSource["definition"]): LoadedExtensio
 });
 
 test("native board composition survives registration without changing the source or view identity", () => {
-  const layout = {
-    toolbar: "bottom",
+  const presentation = {
+    kind: "kanban" as const,
+    layout: ["content", "toolbar", "dialog"],
     card: ["title", "properties", "heading"],
-  } satisfies import("@pstdio/sdk/extensions").BoardLayout;
+  };
   const query = async () => ({ rows: [] });
-  const view = defineBoardView({
+  const view = defineComponentView({
     id: "items",
     title: "Items",
     source: { query, queryMode: "paged", initialPageSize: 50 },
-    board: { layout },
+    presentation,
   });
   expect(view.ref).toEqual({ kind: "view", id: "items" });
   expect(view.body.query).toBe(query);
   const runtime = normalizeExtensionSources([source(defineExtension({ views: [view] }))]);
   const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
-  expect(metadata.views[0]?.body).toMatchObject({ kind: "kanban", layout, initialPageSize: 50 });
-  expect(() =>
-    defineBoardView({
-      id: "bad",
-      title: "Bad",
-      source: { query },
-      board: { layout: { ...layout, card: ["title", "title", "heading"] } },
-    }),
-  ).toThrow("exactly once");
+  expect(metadata.views[0]?.body).toMatchObject({ kind: "kanban", initialPageSize: 50 });
+  expect(metadata.views[0]?.presentation).toEqual(presentation);
+  presentation.layout.shift();
+  presentation.card.pop();
+  expect(metadata.views[0]?.presentation?.layout).toEqual(["content", "toolbar", "dialog"]);
+  expect(
+    workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime })).views[0]?.presentation?.card,
+  ).toEqual(["title", "properties", "heading"]);
 });
 
 test("a raw board declaration cannot send duplicate or missing parts to the workbench", () => {
   const view = defineView({ id: "bad", title: "Bad", body: { kind: "kanban", query: () => ({ rows: [] }) } });
-  const layout: import("@pstdio/sdk/extensions").BoardLayout = { toolbar: "top", card: ["heading", "title", "title"] };
-  const malformed = { ...view, body: { ...view.body, layout } };
+  const malformed = {
+    ...view,
+    presentation: {
+      kind: "kanban" as const,
+      layout: ["toolbar", "content", "dialog"],
+      card: ["heading", "title", "title"],
+    },
+  };
   const runtime = normalizeExtensionSources([source(defineExtension({ views: [malformed] }))]);
   expect(runtime.diagnostics.length).toBeGreaterThan(0);
   expect(runtime.views).toHaveLength(0);

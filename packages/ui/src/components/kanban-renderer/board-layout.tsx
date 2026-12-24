@@ -1,5 +1,6 @@
 import { Stack } from "@chakra-ui/react";
 import { Fragment, type ReactNode } from "react";
+import { ViewLayout } from "@/components/view-layout";
 
 export interface BoardParts {
   toolbar: ReactNode;
@@ -21,10 +22,12 @@ export const BoardFrame = ({
   toolbarPosition?: "top" | "bottom";
 }) => (
   <Stack data-testid="kanban-renderer" height="100%" minH="0" gap="0" background="bg" overflow="hidden">
-    {toolbarPosition === "top" ? parts.toolbar : null}
-    {parts.content}
-    {toolbarPosition === "bottom" ? parts.toolbar : null}
-    {parts.dialog}
+    <ViewLayout
+      name="kanban"
+      parts={
+        toolbarPosition === "top" ? parts : { content: parts.content, toolbar: parts.toolbar, dialog: parts.dialog }
+      }
+    />
   </Stack>
 );
 
@@ -35,12 +38,4 @@ export const BoardCardBody = ({
   parts: BoardCardParts;
   order?: readonly (keyof BoardCardParts)[];
 }) =>
-  order ? (
-    order.map((key) => <Fragment key={key}>{parts[key]}</Fragment>)
-  ) : (
-    <>
-      {parts.heading}
-      {parts.title}
-      {parts.properties}
-    </>
-  );
+  order ? order.map((key) => <Fragment key={key}>{parts[key]}</Fragment>) : <ViewLayout name="card" parts={parts} />;

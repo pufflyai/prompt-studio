@@ -1,10 +1,10 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
-import { type InputGroup, ParamEditor, type ParamValue, resolveParamEditorValues } from "@pstdio/ui/param-editor";
+import { ActionErrorSlot, AlertMessage, ScrollArea, ViewLayout } from "@pstdio/ui";
+import { type ParamValue, resolveParamEditorValues } from "@pstdio/ui/param-editor";
 import { controlValueSchema, controlValuesSchema } from "pst-api-contracts";
-import { type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
@@ -23,9 +23,9 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { type ControlsViewState, mergeControlDraft, reconcileControls } from "./control-draft";
+import { ControlsContent } from "./controls-content";
 import { controlsExtras } from "./controls-extras";
 import { ControlsFooter } from "./controls-footer";
-import { HarnessControl } from "./harness-control";
 import { SettingsControlsReset } from "./settings-controls-reset";
 import { useSettingsCredentials } from "./use-settings-credentials";
 
@@ -81,7 +81,7 @@ const canShowCredentials = (contribution: RegisteredControlsRendererContribution
 
 const isDirty = (changed: ControlsViewState["changed"], credentials: boolean) =>
   credentials || Object.keys(changed).length > 0;
-const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
+const useControlsForm = (props: WorkbenchControlsViewProps) => {
   const { workbench, contribution, placement, renderParamField } = props;
   const resource = placement.resource;
   const settingsPage = useContext(SettingsPageContext);
@@ -267,95 +267,84 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       renderParamField={renderParamField}
     />
   );
+  return {
+    settingsPage,
+    read,
+    content,
+    dirty,
+    contribution,
+    pending,
+    submit,
+    actionError,
+    layout,
+    showFooter,
+    dialog,
+    placement,
+    close,
+  };
+};
+const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
+  const {
+    settingsPage,
+    read,
+    content,
+    dirty,
+    contribution,
+    pending,
+    submit,
+    actionError,
+    layout,
+    showFooter,
+    dialog,
+    placement,
+    close,
+  } = useControlsForm(props);
   if (settingsPage)
     return (
       <Stack gap="md" position="relative">
-        {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
-        <SettingsControlsReset
-          dirty={dirty}
-          contribution={contribution}
-          pending={pending}
-          submit={submit}
-          error={actionError}
+        <ViewLayout
+          name="controls"
+          parts={{
+            notice: read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null,
+            actions: (
+              <SettingsControlsReset
+                dirty={dirty}
+                contribution={contribution}
+                pending={pending}
+                submit={submit}
+                error={actionError}
+              />
+            ),
+            fields: content,
+            footer: null,
+          }}
         />
-        {content}
       </Stack>
     );
   return (
     <Stack position="relative" h={layout.height} minH="0" gap="0" bg="bg" overflow="hidden">
-      {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
-      {actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>}
-      <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
-        {read.value || read.loading ? content : null}
-      </ScrollArea>
-      <ControlsFooter
-        visible={showFooter}
-        contribution={contribution}
-        pending={pending}
-        submit={submit}
-        dialog={dialog}
-        onClose={placement.closable ? close : undefined}
+      <ViewLayout
+        name="controls"
+        parts={{
+          notice: read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null,
+          actions: actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>,
+          fields: (
+            <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
+              {read.value || read.loading ? content : null}
+            </ScrollArea>
+          ),
+          footer: (
+            <ControlsFooter
+              visible={showFooter}
+              contribution={contribution}
+              pending={pending}
+              submit={submit}
+              dialog={dialog}
+              onClose={placement.closable ? close : undefined}
+            />
+          ),
+        }}
       />
     </Stack>
-  );
-};
-
-interface ControlsContentProps {
-  extras?: ReactNode;
-  groupForm: (group: InputGroup) => ReactNode;
-  groupFooter: (group: InputGroup) => ReactNode;
-  groupActions?: (group: InputGroup) => ReactNode;
-  state: ControlsViewState;
-  contribution: RegisteredControlsRendererContribution;
-  readOnly: boolean;
-  onChange(id: string, value: ParamValue): void;
-  renderParamField?: CommandParamFieldRenderer;
-}
-const ControlsContent = (props: ControlsContentProps) => {
-  const { t: translate } = useWorkbenchTranslation();
-  const { state, contribution, readOnly, onChange, renderParamField } = props;
-  const settingsPage = useContext(SettingsPageContext);
-  if (state.loading) return <SettingsContentSkeleton />;
-  if (state.params.length || state.groups.length)
-    return (
-      <>
-        <ParamEditor
-          changeDelay={contribution.apply ? 0 : undefined}
-          variant={settingsPage ? "settings" : "default"}
-          fullWidth={!settingsPage}
-          params={state.params}
-          groups={state.groups}
-          renderGroupForm={props.groupForm}
-          renderGroupFooter={props.groupFooter}
-          renderGroupActions={props.groupActions}
-          defaultValues={state.values}
-          readOnly={readOnly}
-          onChange={onChange}
-          renderHarnessControl={(param) => (
-            <HarnessControl
-              presentation={settingsPage ? "settings" : undefined}
-              param={param}
-              value={state.values[param.id] ?? param.defaultValue}
-              readOnly={readOnly}
-              renderParamField={renderParamField}
-              onChange={(value) => onChange(param.id, value)}
-            />
-          )}
-        />
-        {props.extras}
-      </>
-    );
-  if (props.extras) return props.extras;
-  return (
-    <Box p="md">
-      <Text textStyle="label/M/medium" color="fg">
-        {contribution.emptyTitle || translate("noControls")}
-      </Text>
-      {contribution.emptyDescription ? (
-        <Text textStyle="label/S/regular" color="fg.muted" mt="2xs">
-          {contribution.emptyDescription}
-        </Text>
-      ) : null}
-    </Box>
   );
 };

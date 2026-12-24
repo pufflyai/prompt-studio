@@ -1,5 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { LoadingState } from "@pstdio/ui";
+import { LoadingState, ViewComposition } from "@pstdio/ui";
 import { createContext, lazy, type ReactNode, Suspense, useContext, useLayoutEffect } from "react";
 import {
   getWorkbenchRenderers,
@@ -66,6 +66,7 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
       return (
         <WorkbenchTreeView
           {...common}
+          statusBar={input.statusBar}
           treeViewId={binding.id}
           readOwnerKey={rendererReadKey(instance)}
           resource={instance.resource}
@@ -108,5 +109,10 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
 
 export const ViewContent = (props: ViewProps) => {
   const options = useContext(ViewContext);
-  return <BoundView {...props} {...options} />;
+  const presentation = props.input.workbench.views.getView(props.binding.id)?.presentation;
+  return (
+    <ViewComposition value={presentation}>
+      <BoundView {...props} {...options} />
+    </ViewComposition>
+  );
 };

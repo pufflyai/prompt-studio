@@ -1,5 +1,6 @@
 import { Stack } from "@chakra-ui/react";
 import { useState } from "react";
+import { ViewLayout } from "@/components/view-layout";
 import { withTitleField } from "../collection-view/collection-view-fields";
 import { countFilterRules } from "../collection-view/collection-view-filter";
 import { useCollectionViews } from "../collection-view/use-collection-views";
@@ -118,9 +119,7 @@ export const ResourceListRenderer = (props: ResourceListRendererProps) => {
 
   return (
     <Stack data-testid="resource-list-renderer" height="full" minH="0" gap="0" bg="bg" overflow="hidden">
-      {toolbar}
-      {content}
-      {dialog}
+      <ViewLayout name="resourceList" parts={{ toolbar, content, dialog }} />
     </Stack>
   );
 };

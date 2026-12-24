@@ -9,6 +9,7 @@ bun add @pstdio/sdk
 | Entry point | Purpose |
 | --- | --- |
 | `@pstdio/sdk/extensions` | Contributions, typed refs, commands, storage contracts, and webview clients |
+| `@pstdio/sdk/extensions/components` | Compose native view layouts in JSX and bind independent sources |
 | `@pstdio/sdk/extensions/react` | React query and mutation hooks for webviews |
 | `@pstdio/sdk/client` | HTTP client |
 | `@pstdio/sdk/api` | API request and response types |

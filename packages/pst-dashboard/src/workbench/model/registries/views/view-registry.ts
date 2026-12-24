@@ -53,6 +53,7 @@ export interface WorkbenchViewContribution {
   title: string;
   icon?: string;
   header?: { viewId: string };
+  presentation?: import("@pstdio/sdk/extensions").ViewPresentation;
   body: WorkbenchViewBody;
 }
 

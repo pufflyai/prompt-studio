@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dockedWorkbenchRegions, extensionPanelRegions } from "../extension-kernel/types/composition";
+import { isViewPresentation, type ViewPresentation } from "../extension-kernel/view-presentation";
 import { projectCompositionSchema } from "../project-composition";
 import { resourceActivityCapabilitiesSchema } from "../resource-activity";
 import { chatRendererSnapshotSchema } from "./chat-renderer";
@@ -55,6 +56,7 @@ const normalizedWhenSchema = z.object({
 });
 
 const rendererBaseOmissions = {
+  presentation: true,
   id: true,
   extensionId: true,
   title: true,
@@ -157,15 +159,21 @@ export const workbenchExtensionViewBodySchema = z.discriminatedUnion("kind", [
   dataTableBodySchema,
 ]);
 
-export const workbenchExtensionViewRecordSchema = z.object({
-  header: z.object({ view: viewRefSchema }).optional(),
-  id: z.string(),
-  localId: z.string(),
-  extensionId: z.string(),
-  title: localizableStringSchema,
-  icon: z.string().optional(),
-  body: workbenchExtensionViewBodySchema,
-});
+export const workbenchExtensionViewRecordSchema = z
+  .object({
+    header: z.object({ view: viewRefSchema }).optional(),
+    id: z.string(),
+    localId: z.string(),
+    extensionId: z.string(),
+    title: localizableStringSchema,
+    icon: z.string().optional(),
+    presentation: z.custom<ViewPresentation>(isViewPresentation).optional(),
+    body: workbenchExtensionViewBodySchema,
+  })
+  .refine(
+    (view) => !view.presentation || view.presentation.kind === view.body.kind,
+    "Presentation does not match the view source",
+  );
 
 const workbenchExtensionModeRecordSchema = z.object({
   id: z.string(),

@@ -1,9 +1,8 @@
 import type { KanbanViewBody } from "../extension-kernel/types";
 
 export const normalizeKanbanViewDefaults = (
-  body: Pick<KanbanViewBody, "layout" | "defaultSettings" | "defaultFilter" | "defaultSorts" | "defaultViews">,
+  body: Pick<KanbanViewBody, "defaultSettings" | "defaultFilter" | "defaultSorts" | "defaultViews">,
 ) => ({
-  ...(body.layout ? { layout: body.layout } : {}),
   defaultSettings: body.defaultSettings ?? {},
   defaultFilter: body.defaultFilter ?? { conjunction: "and" as const, rules: [] },
   defaultSorts: body.defaultSorts ?? [],

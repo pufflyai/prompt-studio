@@ -4,4 +4,4 @@
 "@pstdio/ui": minor
 ---
 
-Compose boards, resource lists, tables and custom cards in isolated React views, with the existing defaults for extensions that keep their current definitions.
+Define the layout of all nine native view kinds in extension JSX. Existing declarations retain their default layouts. Use isolated React entries for custom components with hooks and event handlers.

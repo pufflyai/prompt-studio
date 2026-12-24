@@ -108,7 +108,6 @@ export interface KanbanRendererContribution<
 
   /** Per-board-column overrides (color, creation, custom actions). */
   getBoardColumnConfig?: (groupKey: string) => BoardColumnConfig<TIcon>;
-  layout?: import("@pstdio/sdk/extensions").BoardLayout;
   hideToolbar?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;

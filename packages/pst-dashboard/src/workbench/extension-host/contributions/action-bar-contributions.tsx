@@ -27,6 +27,7 @@ export const registerWorkbenchExtensionActionBars = (input: RegisterWorkbenchExt
         id: view.id,
         title: text(view.title, view.id),
         icon: view.icon,
+        presentation: view.presentation,
         header: view.header ? { viewId: contributionRefId(view.header.view) } : undefined,
         body: {
           kind: "react",

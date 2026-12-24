@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { psTheme } from "@/theme";
+import { ViewComposition, ViewLayout } from "../view-layout";
 import { Board, ResourceList } from "./index";
 
 for (const Surface of [Board, ResourceList]) {
@@ -23,3 +24,21 @@ for (const Surface of [Board, ResourceList]) {
     expect(html).toContain("Waiting for items");
   });
 }
+
+test("hidden controls leave no empty groups around the board content", () => {
+  const html = renderToStaticMarkup(
+    <ViewComposition
+      value={{
+        kind: "kanban",
+        layout: [
+          { direction: "column", children: [{ direction: "row", children: ["toolbar"] }] },
+          "content",
+          { direction: "row", children: ["dialog"] },
+        ],
+      }}
+    >
+      <ViewLayout name="kanban" parts={{ toolbar: null, content: <main>Board</main>, dialog: false }} />
+    </ViewComposition>,
+  );
+  expect(html).toBe("<main>Board</main>");
+});

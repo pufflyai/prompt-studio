@@ -1,12 +1,12 @@
 import {
   chatRendererSnapshotSchema,
   controlValuesSchema,
-  extensionKanbanRendererRecordSchema,
   extensionTreeRendererRecordSchema,
   localizableStringSchema,
   packageAssetDescriptorSchema,
   viewToolbarActionSchema,
 } from "pst-api-contracts";
+import { isViewPresentation, type ViewPresentation } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { callbackSchema } from "./composition-declarations";
 import { localRefSchema } from "./navigation-declaration";
@@ -101,7 +101,6 @@ const body = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("kanban"),
-      layout: extensionKanbanRendererRecordSchema.shape.layout,
       ...native,
       supportsFieldsOnly: z.boolean().optional(),
       query: callbackSchema,
@@ -141,6 +140,11 @@ export const viewDeclarationSchema = z
       .object({ view: localRefSchema("view") })
       .strict()
       .optional(),
+    presentation: z.custom<ViewPresentation>(isViewPresentation).optional(),
     body,
   })
-  .strict();
+  .strict()
+  .refine(
+    (view) => !view.presentation || view.presentation.kind === view.body.kind,
+    "Presentation does not match the view source",
+  );

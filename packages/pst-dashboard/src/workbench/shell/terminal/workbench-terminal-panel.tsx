@@ -1,6 +1,6 @@
 import { Box, Center, Text } from "@chakra-ui/react";
 import type { TerminalViewBinding } from "@pstdio/sdk/api";
-import { useThemePreference } from "@pstdio/ui";
+import { useThemePreference, ViewLayout } from "@pstdio/ui";
 import { createTerminalThemeFromPreference, Terminal, type TerminalBridge } from "@pstdio/ui/terminal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ResourceRef, WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "../../model";
@@ -129,25 +129,30 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
     }
   }, [sessionId, processTitle, placement.instanceId, workbench.layout, updateShellPlacement]);
 
-  if (!workbench.terminal.isAvailable()) {
-    return (
-      <Center h="full" px="md">
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
-          Terminal sessions are not available in this workbench host.
-        </Text>
-      </Center>
-    );
-  }
-
+  const available = workbench.terminal.isAvailable();
   return (
-    <Box h="full" minH="0" minW="0" w="full">
-      <Terminal
-        bridge={bridge}
-        theme={createTerminalThemeFromPreference(preference)}
-        autoFocus={active && !keyboardActive}
-        killOnUnmount={false}
-        onSessionOpen={setSessionId}
-      />
-    </Box>
+    <ViewLayout
+      name="terminal"
+      parts={{
+        unavailable: available ? null : (
+          <Center h="full" px="md">
+            <Text textStyle="paragraph/S/regular" color="fg.muted">
+              Terminal sessions are not available in this workbench host.
+            </Text>
+          </Center>
+        ),
+        session: available ? (
+          <Box h="full" minH="0" minW="0" w="full">
+            <Terminal
+              bridge={bridge}
+              theme={createTerminalThemeFromPreference(preference)}
+              autoFocus={active && !keyboardActive}
+              killOnUnmount={false}
+              onSessionOpen={setSessionId}
+            />
+          </Box>
+        ) : null,
+      }}
+    />
   );
 };

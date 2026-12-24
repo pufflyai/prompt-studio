@@ -1,3 +1,4 @@
+import { ViewLayout } from "@/components/view-layout";
 import "./data-table.css";
 
 import { Box, Flex } from "@chakra-ui/react";
@@ -265,9 +266,7 @@ const DatasetDataTable = (props: DataTableProps) => {
       width="100%"
       overflow="hidden"
     >
-      {toolbar}
-      {content}
-      {pagination}
+      <ViewLayout name="dataTable" parts={{ toolbar, content, pagination }} />
     </Flex>
   );
 };

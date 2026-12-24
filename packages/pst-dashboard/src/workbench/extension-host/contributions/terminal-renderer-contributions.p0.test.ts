@@ -25,6 +25,7 @@ const metadata: WorkbenchExtensionMetadata = {
       localId: "shell",
       extensionId: "example.console",
       title: "Shell",
+      presentation: { kind: "terminal", layout: ["session", "unavailable"] },
       body: { kind: "terminal", sessionHandlerId: `${viewId}.terminal.session` },
     },
   ],
@@ -49,6 +50,7 @@ test("native terminals survive movement and retain an unconfirmed stop after clo
   };
   let registration = registerWorkbenchExtensionContributions(input);
   expect(w.views.getView(viewId)?.body.kind).toBe("terminal");
+  expect(w.views.getView(viewId)?.presentation).toEqual(metadata.views[0]?.presentation);
   w.modes.registerMode({ id: "project", panels: ["main", "secondary", "side"], activate() {} });
   w.pageLocations.setProject("project");
   w.shellPlacements.registerPlacement({

@@ -239,7 +239,7 @@ export const createChatRendererOwner = (
   return {
     preserveRegistrations: replacement.preserve,
     active: () => registrations > 0 || [...sessions.values()].some((owner) => owner.session.active()),
-    register(nextInput: RegisterWorkbenchExtensionContributionsInput) {
+    register(nextInput: RegisterWorkbenchExtensionContributionsInput, currentView: ChatRecord) {
       input = nextInput;
       const token = {};
       const slots = new Map<
@@ -260,10 +260,11 @@ export const createChatRendererOwner = (
       );
       const registration = input.workbench.views.registerView(
         {
-          id: view.id,
-          title: text(view.title, view.id),
-          icon: view.icon,
-          header: view.header ? { viewId: contributionRefId(view.header.view) } : undefined,
+          id: currentView.id,
+          title: text(currentView.title, currentView.id),
+          icon: currentView.icon,
+          presentation: currentView.presentation,
+          header: currentView.header ? { viewId: contributionRefId(currentView.header.view) } : undefined,
           body: {
             kind: "react",
             render: (render) => {

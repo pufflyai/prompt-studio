@@ -2,6 +2,7 @@ import { Box, Flex, Table, useSlotRecipe } from "@chakra-ui/react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import { ViewLayout } from "@/components/view-layout";
 import { dataTableRecipe } from "@/theme/recipes/data-table";
 import { DataTableColumnDrag } from "./data-table-column-drag";
 import {
@@ -246,9 +247,7 @@ export const EditModeDataTable = (props: DataTableProps) => {
 
   return (
     <Flex direction="column" width="100%" gap="2xs">
-      {toolbar}
-      {content}
-      {pagination}
+      <ViewLayout name="dataTable" parts={{ toolbar, content, pagination }} />
     </Flex>
   );
 };

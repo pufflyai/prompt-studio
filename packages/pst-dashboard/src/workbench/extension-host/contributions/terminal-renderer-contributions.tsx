@@ -54,6 +54,7 @@ const createOwner = (
           id: view.id,
           title: text(currentView.title, view.id),
           icon: currentView.icon,
+          presentation: currentView.presentation,
           header: currentView.header ? { viewId: contributionRefId(currentView.header.view) } : undefined,
           body: {
             kind: "terminal",

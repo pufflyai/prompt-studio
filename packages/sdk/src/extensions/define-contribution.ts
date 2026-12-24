@@ -9,7 +9,6 @@ import type {
   ExtensionConnectionContribution,
   FileIconThemeContribution,
   HarnessProvider,
-  KanbanViewBody,
   KeybindingContribution,
   McpExtensionConnection,
   ModeContribution,
@@ -73,20 +72,8 @@ type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition,
 
 type ViewDefinition = Omit<ViewContribution, "ref">;
 
-const createView = (definition: ViewDefinition) => {
+export const createView = (definition: ViewDefinition) => {
   const body = definition.body;
-  if (body.kind === "kanban" && body.layout) {
-    const { card, toolbar } = body.layout;
-    if (toolbar !== "top" && toolbar !== "bottom") throw new Error("Place the board toolbar at the top or bottom");
-    if (
-      !Array.isArray(card) ||
-      card.length !== 3 ||
-      !card.includes("heading") ||
-      !card.includes("title") ||
-      !card.includes("properties")
-    )
-      throw new Error("A board card must contain heading, title and properties exactly once");
-  }
   if (body.kind !== "kanban" && body.kind !== "resourceList" && body.kind !== "dataTable")
     return defineContribution("view")(definition);
   if (body.queryMode === "static" && (!Number.isInteger(body.maxRows) || body.maxRows! < 1 || body.maxRows! > 500))
@@ -101,23 +88,6 @@ export const defineView = createView as <const Definition extends ViewDefinition
   (Definition["body"] extends { kind: "kanban" | "resourceList" | "dataTable" }
     ? { body: Definition["body"] & { queryMode?: "paged" | "static" } }
     : unknown);
-
-type BoardSource = Pick<
-  KanbanViewBody,
-  "query" | "queryMode" | "maxRows" | "initialPageSize" | "supportsFieldsOnly" | "refreshEvents" | "schemaRefreshEvents"
->;
-type BoardViewDefinition = Omit<ViewDefinition, "body"> & {
-  source: BoardSource;
-  board: Omit<KanbanViewBody, "kind" | keyof BoardSource>;
-};
-
-/** Combine a query adapter with native board parts. The existing view reference owns saved views and actions. */
-export const defineBoardView = <const Definition extends BoardViewDefinition>(
-  definition: NoExtraFields<Definition, BoardViewDefinition>,
-) => {
-  const { source, board, ...view }: BoardViewDefinition = definition;
-  return defineView({ ...view, body: { ...source, ...board, kind: "kanban" } });
-};
 
 type ReactViewDefinition = Omit<ViewDefinition, "body"> &
   Pick<Extract<ViewDefinition["body"], { kind: "webview" }>, "entry" | "capabilities">;

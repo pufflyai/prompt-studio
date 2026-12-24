@@ -40,7 +40,6 @@ import { useRendererPages } from "../use-renderer-pages";
 import { useRendererRead } from "../use-renderer-read";
 import { useRendererViews } from "../use-renderer-views";
 import { ViewToolbarActions } from "../view-toolbar-actions";
-import { boardComposition } from "./board-composition";
 import { bindKanbanColumnAction, bindKanbanRowWrites, isPlannerTicketsBoard } from "./kanban-move";
 import type { ReactRegisteredKanbanRendererContribution } from "./kanban-presentation";
 import { loadKanbanRows, resolveKanbanQueryPresentation } from "./kanban-query-result";
@@ -317,7 +316,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
         emptyTitle={contribution.emptyTitle}
         emptyDescription={contribution.emptyDescription}
         getBoardColumnConfig={presentation.getBoardColumnConfig}
-        {...boardComposition(contribution)}
+        hideToolbar={contribution.hideToolbar}
         onRowClick={contribution.onRowActivate || rows.some(hasKanbanRowTarget) ? handleOpenRow : undefined}
         onActionError={(error, action) => reportUserActionError(workbench, action, error)}
         {...bindKanbanRowWrites(contribution, mutations.submit)}

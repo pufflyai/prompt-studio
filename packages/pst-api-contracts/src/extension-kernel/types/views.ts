@@ -1,4 +1,5 @@
 import type { Localizable } from "../l10n";
+import type { ViewPresentation } from "../view-presentation";
 import type { ActionBarViewBody } from "./action-bar";
 import type { ChatRendererContribution } from "./chat-renderer";
 import type { CommandRef } from "./commands";
@@ -26,14 +27,7 @@ export type WebviewViewBody = { readonly kind: "webview" } & WebviewContribution
 export type TreeViewBody = NativeViewBody<"tree", TreeRendererContribution>;
 export type FileViewBody = NativeViewBody<"file", FileRendererContribution>;
 export type ControlsViewBody = NativeViewBody<"controls", ControlsRendererContribution>;
-/** The native board can arrange these React parts without running extension code in the host. */
-export interface BoardLayout {
-  toolbar: "top" | "bottom";
-  /** Each part occurs once. The existing display settings still determine which properties are visible. */
-  card: ("heading" | "title" | "properties")[];
-}
-
-export type KanbanViewBody = NativeViewBody<"kanban", KanbanRendererContribution> & { layout?: BoardLayout };
+export type KanbanViewBody = NativeViewBody<"kanban", KanbanRendererContribution>;
 export type ResourceListViewBody = NativeViewBody<"resourceList", ResourceListRendererContribution>;
 export type DataTableViewBody = NativeViewBody<"dataTable", DataTableRendererContribution>;
 export type ChatViewBody = NativeViewBody<"chat", ChatRendererContribution>;
@@ -71,6 +65,7 @@ export interface ViewContribution extends ContributionDefinition<"view"> {
   readonly icon?: string;
   /** Controls that follow this live view into its movable menu header. */
   readonly header?: { readonly view: ViewRef };
+  readonly presentation?: ViewPresentation;
   readonly body: ViewBody;
 }
 
