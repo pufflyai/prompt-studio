@@ -35,34 +35,41 @@ export const viewPresentationSchema: z.ZodType<ViewPresentation> = z
 
 const id = z.string().min(1);
 const ref = <T extends string>(kind: T) => z.strictObject({ id, kind: z.literal(kind), extensionId: id.optional() });
-const condition = z
-  .strictObject({ metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])) })
-  .optional();
-export const viewContentSchema: z.ZodType<(Exclude<ViewChild, { kind: "live" }> | { kind: "live" })[]> = z
-  .array(
-    z.discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("body") }),
-      z.strictObject({ kind: z.literal("live") }),
-      z.strictObject({
-        kind: z.literal("action"),
-        command: ref("command"),
-        subject: z.union([ref("resource-kind"), z.enum(["selection", "view"])]),
-        icon: z.string().optional(),
-        label: localizableStringSchema.optional(),
-        layout: actionLayoutSchema,
-        when: condition,
-        disabledWhen: condition,
-        disabledReason: localizableStringSchema.optional(),
-      }),
-      z.strictObject({
-        kind: z.literal("panel"),
-        id,
-        view: ref("view"),
-        side: z.enum(["left", "right"]),
-        defaultOpen: z.boolean().optional(),
-      }),
-    ]),
-  )
+const conditionValue = z.union(
+  [z.string(), z.number(), z.boolean(), z.null()],
+  "Expected a string, number, boolean or null",
+);
+const condition = z.strictObject({ metadata: z.record(z.string(), conditionValue) }).optional();
+export const viewChildSchema: z.ZodType<Exclude<ViewChild, { kind: "live" }> | { kind: "live" }> = z.discriminatedUnion(
+  "kind",
+  [
+    z.strictObject({ kind: z.literal("body") }),
+    z.strictObject({ kind: z.literal("live") }),
+    z.strictObject({
+      kind: z.literal("action"),
+      command: ref("command"),
+      subject: z.union(
+        [ref("resource-kind"), z.enum(["selection", "view"])],
+        'Expected "view", "selection" or a resource kind reference',
+      ),
+      icon: z.string().optional(),
+      label: localizableStringSchema.optional(),
+      layout: actionLayoutSchema,
+      when: condition,
+      disabledWhen: condition,
+      disabledReason: localizableStringSchema.optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("panel"),
+      id,
+      view: ref("view"),
+      side: z.enum(["left", "right"]),
+      defaultOpen: z.boolean().optional(),
+    }),
+  ],
+);
+export const viewContentSchema = z
+  .array(viewChildSchema)
   .max(64)
   .refine(
     (children) => children.filter((item) => item.kind === "body").length === 1,

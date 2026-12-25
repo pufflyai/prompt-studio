@@ -57,3 +57,33 @@ test("inline children stay out of chrome, act on the clicked resource, and disap
   view.dispose();
   expect(viewActions(workbench, { resource })).toEqual([]);
 });
+
+test("a command that several views compose for one resource is listed once", () => {
+  const workbench = createWorkbench();
+  const resource = { extensionId: "pstdio", type: "workspace", id: "one", metadata: { archived: true } };
+  const action = (label: string, archived?: boolean) => ({
+    kind: "action" as const,
+    label,
+    command: { kind: "command" as const, id: "rename" },
+    subject: { kind: "resource-kind" as const, extensionId: "pstdio", id: "workspace" },
+    layout: ["label"],
+    ...(archived !== undefined && { when: { metadata: { archived } } }),
+  });
+  const register = (extensionId: string, name: string, children: ReturnType<typeof action>[]) =>
+    workbench.views.registerView({
+      id: `${extensionId}.view.${name}`,
+      title: name,
+      content: { extensionId, children: [...children, { kind: "body" }] },
+      body: { kind: "react", render: () => null },
+    });
+  register("owner", "hidden", [action("Hidden", false)]);
+  register("owner", "files", [action("Files")]);
+  register("owner", "changes", [action("Changes"), action("Changes again")]);
+  register("other", "files", [action("Other extension")]);
+  const labels = (viewId?: string) => viewActions(workbench, { viewId, resource }).map((item) => item.label);
+  expect(labels()).toEqual(["Other extension", "Changes"]);
+  expect(labels("pstdio.view.session")).toEqual(["Other extension", "Changes"]);
+  // A view keeps every action it declares and gains only what it lacks from other views.
+  expect(labels("owner.view.files")).toEqual(["Other extension", "Files"]);
+  expect(labels("owner.view.changes")).toEqual(["Other extension", "Changes", "Changes again"]);
+});

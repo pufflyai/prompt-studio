@@ -243,7 +243,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
             name="chat"
             parts={{
               transcript: (
-                <ChatPrimitives.Root key={messageListKey} containerType="inline-size" css={outlineStyles}>
+                <ChatPrimitives.Root key={messageListKey} containerType="inline-size" minW="50%" css={outlineStyles}>
                   <AutoScroll
                     revealLatest={props.revealLatest}
                     conversationKey={messageListKey ?? null}

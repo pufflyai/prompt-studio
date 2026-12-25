@@ -70,6 +70,11 @@ The floating menu is as tall as its content. Taller content stops at the bottom
 of the viewport, and the menu body scrolls under its title. It is a temporary view.
 Opening or dismissing it does not change whether the menu is open.
 
+Panels that a view declares open inside that view. The workbench saves which ones are open and
+restores them after a reload. A view 580 px wide or narrower shows its content first. Opening a panel
+there replaces the content until the panel closes or the view widens, and does not change the saved
+choice. A workspace file view with no file selected shows its file tree instead.
+
 An open menu attaches again as soon as its panel is wide enough. When space is
 short, menus that cannot be closed attach first, then open menus from left to
 right. Main, Secondary, and Side panel menus use the same rule.
@@ -117,4 +122,4 @@ Panel content stays mounted while closed, so minimizing and reopening preserves 
 [menu selection gallery](../../../packages/ui/examples/gallery/gallery/overlays.canvas.tsx)
 and [Side Panel stories](../../../packages/pst-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
 
-*Updated at: 2026-11-23*
+*Updated at: 2026-12-25*

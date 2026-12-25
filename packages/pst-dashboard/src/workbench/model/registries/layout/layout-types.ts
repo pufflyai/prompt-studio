@@ -241,6 +241,8 @@ export interface WorkbenchPanelInstance {
   resourceKey?: string;
   ownerResourceKey?: string;
   menuOwnerWidgetId?: string;
+  /** Panels composed inside a view share its placement. This path tells their reads apart. */
+  viewPanelPath?: readonly string[];
   title?: string;
   pinned?: boolean;
   closable: boolean;

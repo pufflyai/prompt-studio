@@ -1,10 +1,18 @@
 import { expect, test } from "bun:test";
 import type { NavigationTargetPage, PageOpenIntent } from "@pstdio/sdk/extensions";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { createWorkbench, getWorkbenchRenderers, type TreeViewSection, type WorkbenchPanelInstance } from "../../model";
+import {
+  createWorkbench,
+  getWorkbenchRenderers,
+  type RegisteredWorkbenchView,
+  type TreeViewSection,
+  type WorkbenchPanelInstance,
+} from "../../model";
 import { viewerHostKey } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { resolvePanelMenuRegionState } from "../../shell/panel-menu/panel-menu-placements";
+import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
+import { ViewContent } from "../view-content";
 import { useTreePresentationState, useTreeViewState } from "./tree-presentation-state";
 import { openTreeTab } from "./tree-tab-drop";
 import { createTreeNavigator } from "./tree-view";
@@ -22,11 +30,11 @@ const file = (path: string) => ({
 });
 
 // A Files page like pstdio.workspaces: its file view owns a Files tree menu whose rows target documents.
-const filesWorkbench = (resourceMenu = false, tabs = false) => {
+const filesWorkbench = (resourceMenu = false, tabs = false, content?: RegisteredWorkbenchView["content"]) => {
   const w = createWorkbench({ initialSidePanelMode: "attached" });
   w.modes.registerMode({ id: "project", activate() {} });
-  for (const id of ["file", "home"])
-    w.views.registerView({ id, title: id, body: { kind: "react", render: () => null } });
+  w.views.registerView({ id: "file", title: "file", content, body: { kind: "react", render: () => null } });
+  w.views.registerView({ id: "home", title: "home", body: { kind: "react", render: () => null } });
   w.views.registerView({
     id: "tree",
     title: "Files",
@@ -54,14 +62,15 @@ const filesWorkbench = (resourceMenu = false, tabs = false) => {
       getChildren: () => [],
     },
   });
-  w.viewMenus.registerViewMenu({
-    id: "files.tree",
-    ownerViewId: "file",
-    viewId: "tree",
-    side: "left",
-    purpose: resourceMenu ? "resources" : undefined,
-    config: resourceMenu ? { pageId: "files" } : undefined,
-  });
+  if (!content)
+    w.viewMenus.registerViewMenu({
+      id: "files.tree",
+      ownerViewId: "file",
+      viewId: "tree",
+      side: "left",
+      purpose: resourceMenu ? "resources" : undefined,
+      config: resourceMenu ? { pageId: "files" } : undefined,
+    });
   w.pages.registerPage({
     id: "home",
     ref: page("home"),
@@ -186,6 +195,69 @@ for (const [region, params] of (["side", "secondary"] as const).flatMap((region)
         await render();
         expect(tree?.activeNodeId).toBe("src/app.ts");
       }
+    } finally {
+      await act(async () => renderer?.unmount());
+      await w.dispose();
+      environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    }
+  });
+
+for (const region of ["side", "secondary"] as const)
+  test(`a Files tree in nested Panels follows its ${region} document`, async () => {
+    const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+    environment.IS_REACT_ACT_ENVIRONMENT = true;
+    const panel = (id: string): NonNullable<RegisteredWorkbenchView["content"]> => ({
+      extensionId: "example",
+      children: [{ kind: "panel", id, side: "left", defaultOpen: true, view: { kind: "view", id } }, { kind: "body" }],
+    });
+    const w = filesWorkbench(false, false, panel("navigator"));
+    let tree: Parameters<Parameters<typeof MenuTree>[0]["capture"]>[0] | undefined;
+    w.views.registerView({
+      id: "example.view.navigator",
+      title: "Navigator",
+      content: panel("files"),
+      body: { kind: "react", render: () => null },
+    });
+    w.views.registerView({
+      id: "example.view.files",
+      title: "Files",
+      body: {
+        kind: "react",
+        render: ({ instance }) => (
+          <MenuTree workbench={w} placement={{ ...instance, viewId: "tree" }} capture={(value) => (tree = value)} />
+        ),
+      },
+    });
+    let renderer: ReactTestRenderer | undefined;
+    const paths = () => w.layout.getLayout().regions[region].widgets.map((entry) => entry.resource?.metadata?.path);
+    try {
+      await w.navigation.openTarget({ kind: "page", page: page("files"), resource: file("src/app.ts") });
+      w.movePanel(w.pages.getContent()!.widgetId, region);
+      await act(async () => {
+        renderer = create(
+          <WorkbenchThemeProvider>
+            <ViewContent
+              binding={getWorkbenchRenderers(w).getRenderer("file")!}
+              input={{
+                workbench: w,
+                panel: { id: "file", title: "File", region, rendererId: "file" },
+                instance: toPanelInstance(w.layout.getLayout().regions[region].widgets[0]!),
+                refresh() {},
+              }}
+            />
+          </WorkbenchThemeProvider>,
+        );
+      });
+      expect(tree?.activeNodeId).toBe("src/app.ts");
+      await act(async () =>
+        tree!.navigate({
+          nodeId: "src/other.ts",
+          intent: { id: "target", payload: { kind: "page", page: page("files"), resource: file("src/other.ts") } },
+        }),
+      );
+      expect(paths()).toEqual(["src/other.ts"]);
+      expect(w.pages.store.getState().location?.page).toEqual(page("home"));
     } finally {
       await act(async () => renderer?.unmount());
       await w.dispose();

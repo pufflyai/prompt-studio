@@ -72,6 +72,17 @@ describe("extension convention diagnostics", () => {
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]?.metadata).toMatchObject({ icon: "definitely-not-an-icon" });
   });
+  test("flags unknown icon names on actions composed inside a view", () => {
+    const open = defineCommand({ id: "open", title: "Open", async run() {} });
+    const editor = defineView({ id: "editor", title: "Editor", body: { kind: "terminal", session: async () => ({}) } });
+    const action = { kind: "action" as const, subject: "view" as const, command: open.ref, layout: ["icon", "label"] };
+    const content = [{ kind: "body" as const }, { ...action, icon: "archive" }, { ...action, icon: "archvie" }];
+    const runtime = normalizeExtensionSources([
+      wrap("lab", defineExtension({ commands: [open], views: [{ ...editor, content }] })),
+    ]);
+    const diagnostics = collectConventionDiagnostics(runtime).filter((item) => item.code === "extension_icon_unknown");
+    expect(diagnostics.map((item) => item.metadata?.icon)).toEqual(["archvie"]);
+  });
   test("accepts dotted kebab-case local ids", () => {
     const runtime = normalizeExtensionSources([
       wrap(

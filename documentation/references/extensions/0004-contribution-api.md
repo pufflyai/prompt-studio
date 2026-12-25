@@ -341,13 +341,17 @@ export default defineExtension({
 
 Include the body exactly once. Use `subject="view"` for a control scoped to this view, `subject="selection"` for selected text, and a resource kind for controls on that resource and its rows. Resource checks use the clicked row. Requests keep that resource through the parameter dialog. Use `disabledWhen={{ metadata: { writable: false } }}` and a localized `disabledReason` to explain read-only access. Commands must check current permissions before writing.
 
+`Action` accepts resource kinds of its own extension, plus `workbenchResourceKinds.session` and `workbenchResourceKinds.workspace`. It does not accept `workbenchResourceKinds.project` or another extension's resource kind. Keep `menus` for commands on those resources, including public menu slots of other extensions.
+
+The template is read once, when the extension loads. Use elements, fragments and conditions. Your own wrapper components are not rendered, so call them as functions. Text outside an element fails the import. If a composed action, panel or `Live` fails validation when the extension registers, the host drops only that element. It reports `invalid_view_content` with the field path and the command, panel or resource kind.
+
 An optional `Action` child function can arrange the icon and label with fragments, `Row` and `Column`. The host accepts a bounded, serializable layout. Put arbitrary DOM and hooks in an isolated React entry. Neither the command nor the data source needs to know how the action appears.
 
 ### Live content
 
-Place `Live` inside `renderView` for data-dependent controls. Its async child receives the resource and may return `Section` and `NavigationAction` elements. The view owns this query wherever it mounts. Only the title and indicator belong in the tab. Render tree and collection row controls with `renderTreeRow` and `renderGroup` in the row presentation. The existing row wire format stays compatible. Keep query and storage helpers free of UI imports.
+Place `Live` inside `renderView` for data-dependent controls. Its async child receives the resource and may return `Section` and `NavigationAction` elements. The view owns this query wherever it mounts. Only the title and indicator belong in the tab. Render tree and collection row controls with `renderTreeRow` and `renderGroup` in the row presentation. `renderGroup` rejects `iconColor` and `selected` because group menus cannot show them. The existing row wire format stays compatible. Keep query and storage helpers free of UI imports.
 
-Older installed packages can still supply `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` during deprecation. Remove these declarations as each view migrates. New code should never register controls separately.
+Older installed packages can still supply `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` during deprecation. Remove these declarations as each view migrates. New code should register controls separately only for resources that `Action` does not accept.
 
 The host refreshes the tree after a section or row action runs. An action command calls
 `ctx.navigation.open(target)` to move the page, for example back to the ticket body after deleting an open

@@ -2,7 +2,15 @@ import { expect, test } from "bun:test";
 import { ViewLayout } from "@pstdio/ui";
 import { viewParts } from "pst-api-contracts/extension-kernel";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createWorkbench, getWorkbenchRenderers, type WorkbenchPanelRenderInput } from "../model";
+import {
+  createWorkbench,
+  getWorkbenchRenderers,
+  resourceContextMenuPath,
+  type WorkbenchPanelRenderInput,
+  type WorkbenchRegion,
+} from "../model";
+import { workbenchSingleTabContextKey } from "../model/workbench-built-ins";
+import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
 import { ViewContent } from "./view-content";
 
 test("the mounted view owns composition, including a companion header on another view's placement", () => {
@@ -30,8 +38,6 @@ test("the mounted view owns composition, including a companion header on another
     expect(workbench.views.getView(name)).toBeUndefined();
   }
 });
-
-import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
 
 test("the mounted composition preserves authored order, nested controls and both panel edges", () => {
   const workbench = createWorkbench();
@@ -120,4 +126,57 @@ test("reused default-open descendants have a bounded number of mounted bodies", 
     </WorkbenchThemeProvider>,
   );
   expect(mounted).toBe(31);
+});
+
+test("companions and popovers show their own controls without repeating the page's resource actions", () => {
+  const workbench = createWorkbench();
+  const resource = { type: "workspace", id: "one", extensionId: "pstdio" };
+  for (const name of ["refresh", "archive", "old"])
+    workbench.commands.registerCommand({ id: `owner.command.${name}`, label: name }, { execute() {} });
+  const id = "owner.view.page";
+  for (const [name, action] of [
+    ["page", { command: { kind: "command" as const, id: "refresh" }, subject: "view" as const }],
+    [
+      "other",
+      {
+        command: { kind: "command" as const, id: "archive" },
+        subject: { kind: "resource-kind" as const, extensionId: "pstdio", id: "workspace" },
+      },
+    ],
+  ] as const)
+    workbench.views.registerView({
+      id: `owner.view.${name}`,
+      title: name,
+      content: { extensionId: "owner", children: [{ kind: "action", layout: ["label"], ...action }, { kind: "body" }] },
+      body: { kind: "react", render: () => null },
+    });
+  workbench.layout.registerMenuItem(resourceContextMenuPath("workspace"), {
+    id: "old",
+    commandId: "owner.command.old",
+  });
+  const shown = (region: WorkbenchRegion, input: Partial<WorkbenchPanelRenderInput> = {}) => {
+    const html = renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <ViewContent
+          binding={getWorkbenchRenderers(workbench).getRenderer(id)!}
+          input={{
+            workbench,
+            panel: { id, title: "Page", region, rendererId: id },
+            instance: { instanceId: "tab", panelId: id, viewId: id, closable: true, resource },
+            refresh() {},
+            ...input,
+          }}
+        />
+      </WorkbenchThemeProvider>,
+    );
+    return ["refresh", "archive", "data-view-resource-actions"].filter((name) => html.includes(name));
+  };
+  expect(shown("side")).toEqual(["refresh", "archive", "data-view-resource-actions"]);
+  for (const region of ["main-right-menu", "side-bottom-menu", "overlay"] as const)
+    expect(shown(region)).toEqual(["refresh"]);
+  expect(shown("main", { statusBar: true, sizing: "bounded-height" })).toEqual(["refresh"]);
+  // Main shows the earlier menu in its page location, which a detached window does not have.
+  expect(shown("main")).toEqual(["refresh", "archive"]);
+  workbench.context.set(workbenchSingleTabContextKey, true);
+  expect(shown("main")).toEqual(["refresh", "archive", "data-view-resource-actions"]);
 });

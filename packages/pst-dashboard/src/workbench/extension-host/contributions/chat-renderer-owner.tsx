@@ -4,6 +4,7 @@ import type { ChatRendererActionResult } from "pst-api-contracts";
 import { text } from "pst-extensions/workbench";
 import { type ComponentType, createElement } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchPanelRenderInput } from "../../model";
+import { resolveInstanceWidgetId } from "../../model/registries/layout/layout-operations";
 import {
   getWorkbenchPanelForMenuRegion,
   type WorkbenchPanelMenuRegion,
@@ -99,9 +100,11 @@ const isPanelMenuRegion = (region: string): region is WorkbenchPanelMenuRegion =
 // Read when a link opens, because a conversation can move between panels while it is shown.
 const conversationRegion = (render: WorkbenchPanelRenderInput): WorkbenchPanelRegion | undefined => {
   const { workbench, instance } = render;
-  if (workbench.pages.getContent()?.widgetId === instance.instanceId) return "main";
-  for (const [region, state] of Object.entries(workbench.layout.getLayout().regions)) {
-    if (!state.widgets.some((widget) => widget.widgetId === instance.instanceId)) continue;
+  const layout = workbench.layout.getLayout();
+  const widgetId = resolveInstanceWidgetId(layout, instance);
+  if (workbench.pages.getContent()?.widgetId === widgetId) return "main";
+  for (const [region, state] of Object.entries(layout.regions)) {
+    if (!state.widgets.some((widget) => widget.widgetId === widgetId)) continue;
     if ((workbenchPanelRegions as readonly string[]).includes(region)) return region as WorkbenchPanelRegion;
     // A conversation in a panel menu sits beside that panel's content.
     if (isPanelMenuRegion(region)) return getWorkbenchPanelForMenuRegion(region);

@@ -14,6 +14,7 @@ export const createResourceActionSource = (
     workbench.commands.store.getState().commands,
     workbench.context.store.getState().values,
     workbench.layout.menuStore.getState().itemsByPath,
+    workbench.views.store.getState().views,
   ];
   let current: unknown[] | undefined;
   let value: ReturnType<typeof createWorkbenchResourceActions> = [];
@@ -21,7 +22,7 @@ export const createResourceActionSource = (
     const next = inputs();
     if (!current || next.some((input, index) => input !== current?.[index])) {
       current = next;
-      value = resource ? createWorkbenchResourceActions(workbench, resource, { context }) : [];
+      value = resource ? createWorkbenchResourceActions(workbench, resource, { context }, true) : [];
     }
     return value;
   };

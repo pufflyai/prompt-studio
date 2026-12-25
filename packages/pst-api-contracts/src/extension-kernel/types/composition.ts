@@ -40,7 +40,10 @@ export interface ResourceKindDefinition extends ContributionDefinition<"resource
   readonly prefix?: string | { readonly $prefix: "project" };
   readonly label?: Localizable<string>;
   readonly icon?: string;
-  /** @deprecated Compose the controls inside renderView. */
+  /**
+   * @deprecated Compose controls for this kind inside renderView. Keep a public slot only while other extensions
+   * add commands to it; Action cannot target another extension's kind.
+   */
   readonly menuSlots?: readonly ResourceMenuSlotDefinition[];
   /**
    * A command of this extension that returns the current reference for an open

@@ -75,8 +75,8 @@ export type ViewChild =
       icon?: string;
       label?: Localizable<string>;
       layout: import("../view-presentation").ViewNode[];
-      when?: { metadata: JsonObject };
-      disabledWhen?: { metadata: JsonObject };
+      when?: { metadata: Record<string, string | number | boolean | null> };
+      disabledWhen?: { metadata: Record<string, string | number | boolean | null> };
       disabledReason?: Localizable<string>;
     };
 export interface ViewContribution extends ContributionDefinition<"view"> {

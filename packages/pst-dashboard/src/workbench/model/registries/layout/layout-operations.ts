@@ -2,6 +2,7 @@ export { buildUpdatedPlacement, createPlacement } from "./widget-placement";
 
 import type {
   WorkbenchLayout,
+  WorkbenchPanelInstance,
   WorkbenchPanelRegion,
   WorkbenchRegion,
   WorkbenchRegionState,
@@ -32,6 +33,11 @@ export const findPlacementByWidgetId = (layout: WorkbenchLayout, widgetId: strin
   }
   return undefined;
 };
+/** The layout widget behind an instance. A view in another view's Panel follows the widget that shows them. */
+export const resolveInstanceWidgetId = (
+  layout: WorkbenchLayout,
+  { instanceId, menuOwnerWidgetId }: Pick<WorkbenchPanelInstance, "instanceId" | "menuOwnerWidgetId">,
+) => (menuOwnerWidgetId && !findPlacementByWidgetId(layout, instanceId) ? menuOwnerWidgetId : instanceId);
 export const createUniqueWidgetId = (layout: WorkbenchLayout, contributionId: string) => {
   const widgetIds = new Set(
     Object.values(layout.regions).flatMap((region) => region.widgets.map((placement) => placement.widgetId)),

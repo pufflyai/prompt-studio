@@ -3,7 +3,8 @@ import type {
   PlacementTabMenuRow,
   TreeAction as TreeCommand,
 } from "pst-api-contracts/extension-kernel";
-import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { forEachElement, unsupported } from "./children";
 import { actionLayout, type Layout } from "./layout";
 
 type RowProps<T> = Omit<T, "actionLayout"> & { children?: Layout<"action"> };
@@ -17,12 +18,10 @@ export const TreeAction = (_props: RowProps<TreeCommand>) => null;
 // the checked presentation leave the extension, using the existing snapshot format.
 const collect = <T>(nodes: ReactNode, element: (props: T) => null): T[] => {
   const items: T[] = [];
-  Children.forEach(nodes, (child) => {
-    if (child === null) return;
-    if (!isValidElement(child)) throw new Error("Expected an action element");
+  forEachElement(nodes, element.name, (child) => {
     if (child.type === Fragment) items.push(...collect((child.props as { children: ReactNode }).children, element));
     else if (child.type === element) items.push(child.props as T);
-    else throw new Error("Unexpected action element");
+    else throw unsupported(child, element.name);
   });
   return items;
 };
@@ -45,8 +44,9 @@ export const renderTreeRow = (children: ReactNode): { contextMenuActions: TreeCo
 /** Collection group headers support navigation to a command, page or resource. */
 export const renderGroup = (children: ReactNode) => ({
   contextMenuActions: collect(children, NavigationAction).map((item) => {
-    const { id, label, action, icon, disabled, actionLayout } = row<PlacementTabMenuRow>(item);
+    const { id, label, action, icon, iconColor, selected, disabled, actionLayout } = row<PlacementTabMenuRow>(item);
     if (!action) throw new Error("Group actions require a navigation target");
+    if (iconColor || selected) throw new Error(`Group action "${id}" does not support iconColor or selected`);
     return {
       id,
       label,
