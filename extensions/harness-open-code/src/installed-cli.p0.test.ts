@@ -60,3 +60,64 @@ describe.if(enabled)("installed OpenCode CLI", () => {
     expect(state.commands.length).toBeGreaterThan(1);
   }, 5_000);
 });
+
+test.if(enabled)(
+  "Supervisor shells keep host routing and can post Activity and Slack with the delegated credential",
+  async () => {
+    const posts: string[] = [];
+    const host = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(req) {
+        if (req.headers.get("x-pstdio-invocation-token") !== "test-request") return new Response(null, { status: 403 });
+        posts.push(new URL(req.url).pathname);
+        return new Response(null, { status: 204 });
+      },
+    });
+    const previous = process.env.PSTDIO_API_URL;
+    process.env.PSTDIO_API_URL = host.url.origin;
+    writeFileSync(
+      join(home, "post.ts"),
+      `
+    const token=process.env.PSTDIO_INVOCATION_TOKEN;
+    if(token!=="test-request" || process.env.PSTDIO_API_URL!==${JSON.stringify(host.url.origin)})process.exit(1);
+    for(const path of ["/pstdio.agents/activity/post","/pstdio.channels/post"]){
+      await fetch(process.env.PSTDIO_API_URL+path,{method:"POST",headers:{"x-pstdio-invocation-token":token}});
+    }
+  `,
+    );
+    // Substitute a native shell invocation for model generation. All environment writes and shell execution are real.
+    const provider = createOpencodeHarness(
+      { pollIntervalMs: 10 },
+      {
+        reuseExisting: false,
+        fetcher: async (url, init) => {
+          const endpoint = new URL(String(url));
+          if (endpoint.pathname.endsWith("/message")) return Response.json({ data: [], cursor: {} });
+          if (!endpoint.pathname.endsWith("/prompt")) return fetch(url, init);
+          endpoint.pathname = endpoint.pathname.replace(/\/prompt$/, "/shell");
+          const response = await fetch(endpoint, { ...init, body: JSON.stringify({ command: "bun post.ts" }) });
+          return response.ok ? Response.json({ data: { id: "shell" } }) : response;
+        },
+      },
+    );
+    try {
+      const input = {
+        sessionId: "host",
+        invocationToken: "test-request",
+        cwd: home,
+        prompt: "post",
+        events: { push: () => {}, getMessages: () => [] },
+      };
+      const session = await provider.start(context, input);
+      await session.done;
+      expect(posts).toEqual(["/pstdio.agents/activity/post", "/pstdio.channels/post"]);
+    } finally {
+      await provider.dispose!(context);
+      if (previous === undefined) delete process.env.PSTDIO_API_URL;
+      else process.env.PSTDIO_API_URL = previous;
+      host.stop(true);
+    }
+  },
+  15000,
+);

@@ -55,7 +55,8 @@ export default defineExtension({
     },
   },
   commands: [quotasCommand],
-  harnesses: [defineHarness(createOpencodeHarness())],
+  // Never send request credentials to a server discovered on a local port.
+  harnesses: [defineHarness(createOpencodeHarness({}, { reuseExisting: false }))],
   hooks: [
     defineHook({
       id: "provision",

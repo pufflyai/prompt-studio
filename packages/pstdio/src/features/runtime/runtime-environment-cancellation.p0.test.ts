@@ -74,3 +74,41 @@ for (const shell of ["/bin/bash", "/bin/zsh"]) {
     10_000,
   );
 }
+
+test.skipIf(process.platform === "win32")(
+  "cancellation releases stdout held by a detached shell descendant",
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), "pst-detached-shell-"));
+    const shell = join(home, "shell");
+    const pidFile = join(home, "daemon.pid");
+    writeFileSync(
+      shell,
+      `#!/bin/sh
+exec "$BUN" -e 'const child = require("node:child_process").spawn("/bin/sleep", ["30"], {detached:true, stdio:["ignore","inherit","ignore"]}); child.unref(); require("node:fs").writeFileSync("daemon.pid", String(child.pid));'
+`,
+      { mode: 0o700 },
+    );
+    const controller = new AbortController();
+    const outcome = resolveRuntimeEnvironment(controller.signal, {
+      HOME: home,
+      SHELL: shell,
+      BUN: process.execPath,
+    }).catch((error) => error);
+    try {
+      for (let i = 0; i < 300 && !existsSync(pidFile); i++) await Bun.sleep(10);
+      expect(existsSync(pidFile)).toBe(true);
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      controller.abort();
+      expect(await Promise.race([outcome, Bun.sleep(500).then(() => "still waiting")])).toBe(controller.signal.reason);
+      expect(isRunning(pid)).toBe(true);
+    } finally {
+      controller.abort();
+      if (existsSync(pidFile)) {
+        const pid = Number(readFileSync(pidFile, "utf8"));
+        if (pid > 0 && isRunning(pid)) process.kill(pid, "SIGKILL");
+      }
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  6000,
+);

@@ -11,13 +11,13 @@ import { registerApi } from "./app-routing";
 import {
   closeAppDatabase,
   createAppTerminalSupervisor,
-  createRuntimeRouteDeps,
   startAppArtifactMountWatch,
   startAppDeadRowCleanup,
   startAppExtensionScheduler,
   startAppLifecycle,
   startNotificationWakeTimer,
 } from "./app-runtime";
+import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createAppSessions } from "./app-sessions";
 import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
@@ -27,7 +27,9 @@ import { provisionWorkspacesUsingSource } from "./features/extensions/extension-
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
 import { createInvocationAuthority } from "./features/invocation-authority/authority";
 import { runtimeOperationOrigin } from "./features/performance/operation-origin";
+import { listBlockedProjectFolders } from "./features/runtime/folder-access";
 import type { RuntimeRouteDeps } from "./features/runtime/routes";
+import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
 import { EventBus } from "./features/sync/event-bus";
@@ -72,7 +74,8 @@ const registerAppRuntime = (
   input: CreateAppInput,
   runtime: Parameters<typeof createRuntimeRouteDeps>[0],
 ) => {
-  const runtimeDeps = createRuntimeRouteDeps(runtime);
+  const hostDeps = createRuntimeRouteDeps(runtime);
+  const runtimeDeps = hostDeps && { ...hostDeps, blockedFolders: () => listBlockedProjectFolders(deps) };
   if (runtimeDeps) deps.runtime = runtimeDeps;
   registerApi(app, deps, {
     security: apiSecurity(input.host, runtimeDeps),
@@ -226,7 +229,8 @@ export const buildApp = async (
     projectWork: work,
   });
 
-  const sessions = createAppSessions({ sessionsDBService, eventBus, deps: () => deps });
+  const admission = new RuntimeAdmission();
+  const sessions = createAppSessions({ admission, sessionsDBService, eventBus, deps: () => deps });
   const { sessionQueueLifecycle, sessionService } = sessions;
   const settingsService = await createAppSettingsService({
     eventBus,
@@ -240,7 +244,7 @@ export const buildApp = async (
     activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
     onCapacityAvailable: () => sessions.drainSessionQueue(),
   });
-  const terminalSupervisor = createAppTerminalSupervisor();
+  const terminalSupervisor = createAppTerminalSupervisor(admission);
 
   const { nativeDocuments, textEditing } = createAppNativeDocuments(
     environmentId,
@@ -305,7 +309,7 @@ export const buildApp = async (
   await deps.nativeDocuments.recover();
   await automationService.recoverInterruptedRuns();
 
-  const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot);
+  const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot, admission);
   const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
   const notificationWakeTimer = startNotificationWakeTimer(notificationService);
   let stopDeadRowCleanup = async () => {};
@@ -313,6 +317,7 @@ export const buildApp = async (
   try {
     registerBenchmarkCounters(app, db, runtimeHost);
     registerAppRuntime(app, deps, input, {
+      admission,
       extensionScheduler,
       host: runtimeHost,
       sessionService,

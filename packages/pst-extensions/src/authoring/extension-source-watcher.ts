@@ -295,6 +295,18 @@ export const createExtensionSourceWatcher = async (
     if (row && !registrations.has(sourcePath)) addRegistration(row);
   };
 
+  // A folder the operating system refuses must not stop the other extensions from being watched.
+  // The next full refresh tries it again.
+  const reportDenied = async (attach: () => Promise<void>) => {
+    try {
+      await attach();
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "EPERM" && code !== "EACCES") throw error;
+      reportError(error);
+    }
+  };
+
   const refresh = async (sourcePath?: string) => {
     if (disposed) return;
 
@@ -307,12 +319,13 @@ export const createExtensionSourceWatcher = async (
     }
 
     for (const [registeredSourcePath, registration] of registrations) {
-      await refreshRegistration(registeredSourcePath, registration, rows);
+      await reportDenied(() => refreshRegistration(registeredSourcePath, registration, rows));
       if (disposed) return;
     }
 
     for (const row of rows) {
-      if (!registrations.has(row.source_path)) addRegistration(row);
+      if (!registrations.has(row.source_path)) await reportDenied(async () => addRegistration(row));
+      if (disposed) return;
     }
   };
 
