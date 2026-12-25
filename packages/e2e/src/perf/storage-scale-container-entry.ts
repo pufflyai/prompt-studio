@@ -33,8 +33,8 @@ while (child.exitCode === null) {
     const headers = { authorization: `Bearer ${descriptor.token}`, "content-type": "application/json" };
     const ready = await fetch(`${origin}/runtime/ready`, { headers });
     if (ready.ok && ((await ready.json()) as { instanceId: string }).instanceId === descriptor.instanceId) {
-      const projects = await fetch(`${origin}/v1/projects`, { headers });
-      if (!((await projects.json()) as unknown[]).length) {
+      const projects = await fetch(`${origin}/v1/projects/query`, { headers });
+      if (!((await projects.json()).items as unknown[]).length) {
         const folder = join(home, "project");
         mkdirSync(folder, { recursive: true });
         const created = await fetch(`${origin}/v1/projects`, {

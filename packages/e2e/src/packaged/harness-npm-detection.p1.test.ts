@@ -117,9 +117,12 @@ for (const broken of [false, true]) {
       // Reuse the same cache key and let the five-second availability TTL expire.
       if (broken) await Bun.sleep(5_001);
       logTestPhase("query harness availability");
-      const agents = await fetch(`${started.baseUrl}/v1/agents/info?project=${project.id}`, { headers });
+      const agents = await fetch(`${started.baseUrl}/v1/agents/query?projectId=${project.id}`, { headers });
       expect(agents.status).toBe(200);
-      const result = (await agents.json()) as Array<{ id: string; availability: { type: string; reason?: string } }>;
+      const result = (await agents.json()).items as Array<{
+        id: string;
+        availability: { type: string; reason?: string };
+      }>;
       expect(result).toHaveLength(harnesses.length);
       for (const harness of harnesses) {
         expect(result).toContainEqual(
@@ -141,15 +144,17 @@ for (const broken of [false, true]) {
       if (!broken) {
         logTestPhase("query installed harness models");
         const models = await fetch(
-          `${started.baseUrl}/v1/agents/${harnessId(harnesses[0])}/models?project=${project.id}`,
+          `${started.baseUrl}/v1/agents/${harnessId(harnesses[0])}/models/query?projectId=${project.id}`,
           { headers },
         );
         expect(models.status).toBe(200);
-        expect(await models.json()).toEqual([expect.objectContaining({ id: "opencode/test-model" })]);
+        expect((await models.json()).items).toEqual([expect.objectContaining({ id: "opencode/test-model" })]);
         const selected = await createProject("selected", [harnessId(harnesses[0])]);
         logTestPhase("query project-selected harnesses");
-        const scoped = await fetch(`${started.baseUrl}/v1/agents/info?project=${selected.id}`, { headers });
-        expect(((await scoped.json()) as Array<{ id: string }>).map(({ id }) => id)).toEqual([harnessId(harnesses[0])]);
+        const scoped = await fetch(`${started.baseUrl}/v1/agents/query?projectId=${selected.id}`, { headers });
+        expect(((await scoped.json()).items as Array<{ id: string }>).map(({ id }) => id)).toEqual([
+          harnessId(harnesses[0]),
+        ]);
       }
     },
     PACKAGED_TEST_TIMEOUT,
@@ -168,11 +173,11 @@ test(
         harnesses.map(async (harness) => {
           logTestPhase("query hanging harness models");
           const response = await fetch(
-            `${runtime.baseUrl}/v1/agents/${harnessId(harness)}/models?project=${project.id}`,
+            `${runtime.baseUrl}/v1/agents/${harnessId(harness)}/models/query?projectId=${project.id}`,
             { headers, signal: AbortSignal.timeout(4_000) },
           );
           expect(response.status).toBe(200);
-          expect(await response.json()).toEqual([]);
+          expect((await response.json()).items).toEqual([]);
         }),
       );
       for (const result of results)
@@ -187,9 +192,9 @@ test(
       logTestPhase("wait for harness availability cache expiry");
       await Bun.sleep(5_001);
       logTestPhase("verify repaired harness availability");
-      const recovered = await fetch(`${runtime.baseUrl}/v1/agents/info?project=${project.id}`, { headers });
+      const recovered = await fetch(`${runtime.baseUrl}/v1/agents/query?projectId=${project.id}`, { headers });
       expect(recovered.status).toBe(200);
-      const agents = (await recovered.json()) as Array<{ id: string; availability: { type: string } }>;
+      const agents = (await recovered.json()).items as Array<{ id: string; availability: { type: string } }>;
       for (const harness of harnesses)
         expect(agents).toContainEqual(
           expect.objectContaining({
@@ -199,13 +204,13 @@ test(
         );
       logTestPhase("verify repaired harness models");
       const models = await fetch(
-        `${runtime.baseUrl}/v1/agents/${harnessId(harnesses[0])}/models?project=${project.id}`,
+        `${runtime.baseUrl}/v1/agents/${harnessId(harnesses[0])}/models/query?projectId=${project.id}`,
         {
           headers,
         },
       );
       expect(models.status).toBe(200);
-      expect(await models.json()).toEqual([expect.objectContaining({ id: "opencode/test-model" })]);
+      expect((await models.json()).items).toEqual([expect.objectContaining({ id: "opencode/test-model" })]);
     } finally {
       // A failing regression must not leave fixtures alive after the test runtime exits.
       for (const harness of harnesses) {

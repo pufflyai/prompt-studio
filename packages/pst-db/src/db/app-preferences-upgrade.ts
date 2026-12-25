@@ -7,9 +7,6 @@ import { preferences } from "./schemas/preferences";
 
 interface GlobalPreferencesSnapshot {
   settings?: {
-    notifications_enabled: boolean;
-    machine_tokens_enabled: boolean;
-    max_concurrent_sessions: number | null;
     created_at: string;
     updated_at: string;
   };
@@ -40,7 +37,7 @@ export const prepareAppPreferencesUpgrade = async (db: DbClient, path: string) =
     snapshot = {};
     if (tables.settings) {
       const { rows } = await db.execute<NonNullable<GlobalPreferencesSnapshot["settings"]>>(sql`
-        SELECT notifications_enabled, machine_tokens_enabled, max_concurrent_sessions, created_at, updated_at
+        SELECT created_at, updated_at
         FROM settings WHERE id = 'global'
       `);
       snapshot.settings = rows[0];
@@ -69,8 +66,7 @@ export const prepareAppPreferencesUpgrade = async (db: DbClient, path: string) =
     const owner = { scope: "global", scope_id: "global", extension_id: "", sync: "device" } as const;
     const rows: (typeof preferences.$inferInsert)[] = [];
     if (captured.settings) {
-      const { created_at, updated_at, ...values } = captured.settings;
-      for (const [key, value] of Object.entries(values)) rows.push({ ...owner, key, value, updated_at });
+      const { created_at } = captured.settings;
       rows.push({ ...owner, key: "settings_created_at", value: created_at, updated_at: created_at });
     }
     if (captured.environmentId)

@@ -30,41 +30,41 @@ describe("createClient", () => {
     expect(calls[0]!.method).toBe("POST");
   });
 
-  it("client.projects.list calls GET /v1/projects", async () => {
+  it("client.projects.query calls GET /v1/projects/query", async () => {
     const { fetchFn, calls } = trackingFetch();
     const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
 
-    await client.projects.list();
+    await client.projects.query();
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("http://test:1234/v1/projects");
+    expect(calls[0]!.url).toBe("http://test:1234/v1/projects/query");
     expect(calls[0]!.method).toBe("GET");
   });
 
-  it("client.sessions.list calls GET /v1/sessions?projectId=:id", async () => {
+  it("client.sessions.query calls GET /v1/projects/:id/sessions", async () => {
     const { fetchFn, calls } = trackingFetch();
     const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
 
-    await client.sessions.list("proj-1");
+    await client.sessions.query("proj-1");
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("http://test:1234/v1/sessions?projectId=proj-1");
+    expect(calls[0]!.url).toBe("http://test:1234/v1/projects/proj-1/sessions");
   });
 
-  it("client.sessions.list encodes supported filters", async () => {
+  it("client.sessions.query encodes supported filters", async () => {
     const { fetchFn, calls } = trackingFetch();
     const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
 
-    await client.sessions.list("proj-1", {
-      status: "queued",
+    await client.sessions.query("proj-1", {
+      status: ["queued"],
       agent: "opencode",
       workspaceId: "workspace-1",
-      archived: true,
+      includeArchived: true,
     });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(
-      "http://test:1234/v1/sessions?projectId=proj-1&status=queued&agent=opencode&workspace_id=workspace-1&archived=true",
+      "http://test:1234/v1/projects/proj-1/sessions?status=queued&agent=opencode&workspaceId=workspace-1&includeArchived=true",
     );
   });
 
@@ -79,59 +79,26 @@ describe("createClient", () => {
     expect(calls[0]!.method).toBe("GET");
   });
 
-  it("client.notifications.create calls POST /v1/projects/:id/notifications", async () => {
-    const { fetchFn, calls } = trackingFetch();
-    const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
-
-    await client.notifications.create({
-      projectId: "proj-1",
-      title: "Review ticket",
-      kind: "needs_review",
-      dedupeKey: "planner:ticket:PS-95:review",
-    });
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("http://test:1234/v1/projects/proj-1/notifications");
-    expect(calls[0]!.method).toBe("POST");
-    expect(JSON.parse(calls[0]!.body!)).toEqual({
-      title: "Review ticket",
-      kind: "needs_review",
-      dedupeKey: "planner:ticket:PS-95:review",
-    });
-  });
-
-  it("client.notifications.list encodes repeated filters", async () => {
-    const { fetchFn, calls } = trackingFetch();
-    const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
-
-    await client.notifications.list("proj-1", { status: ["open", "read"], priority: ["high", "urgent"], limit: 25 });
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe(
-      "http://test:1234/v1/projects/proj-1/notifications?status=open%2Cread&priority=high%2Curgent&limit=25",
-    );
-  });
-
   it("client.settings.update calls PATCH /v1/settings", async () => {
     const { fetchFn, calls } = trackingFetch();
     const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
 
-    await client.settings.update({ max_concurrent_sessions: 3 });
+    await client.settings.update({ teams_enabled: true });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("http://test:1234/v1/settings");
     expect(calls[0]!.method).toBe("PATCH");
-    expect(JSON.parse(calls[0]!.body!)).toEqual({ max_concurrent_sessions: 3 });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ teams_enabled: true });
   });
 
-  it("client.workspaces.list calls GET /v1/workspaces?projectId=:id", async () => {
+  it("client.workspaces.query calls GET /v1/projects/:id/workspaces", async () => {
     const { fetchFn, calls } = trackingFetch();
     const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
 
-    await client.workspaces.list("proj-1");
+    await client.workspaces.query("proj-1");
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("http://test:1234/v1/workspaces?projectId=proj-1");
+    expect(calls[0]!.url).toBe("http://test:1234/v1/projects/proj-1/workspaces");
   });
 
   it("client.workspaces.rename calls PATCH /v1/workspaces/:id", async () => {
@@ -177,17 +144,5 @@ describe("createClient", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("http://test:1234/v1/projects/project-1/extensions/instance%2Fone/upgrade");
     expect(calls[0]!.method).toBe("POST");
-  });
-
-  it("client.skills.updatePreferences calls PUT /v1/projects/:id/skills/:name", async () => {
-    const { fetchFn, calls } = trackingFetch();
-    const client = createClient({ baseUrl: "http://test:1234", fetch: fetchFn });
-
-    await client.skills.updatePreferences("proj-1", "triage", { enabled: false });
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("http://test:1234/v1/projects/proj-1/skills/triage");
-    expect(calls[0]!.method).toBe("PUT");
-    expect(JSON.parse(calls[0]!.body!)).toEqual({ enabled: false });
   });
 });

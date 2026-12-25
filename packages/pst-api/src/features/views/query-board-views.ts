@@ -11,7 +11,11 @@ export const queryBoardViewsRoute = createRoute({
       description: "One saved-view page",
       content: {
         "application/json": {
-          schema: z.object({ items: z.array(boardViewSchema), nextCursor: z.string().nullable() }),
+          schema: z.object({
+            items: z.array(boardViewSchema),
+            defaultViewId: z.string().optional(),
+            nextCursor: z.string().nullable(),
+          }),
         },
       },
     },

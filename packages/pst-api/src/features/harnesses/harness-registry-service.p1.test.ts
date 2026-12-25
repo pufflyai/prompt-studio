@@ -18,8 +18,8 @@ const fixtureAgents = [
     supportsModels: true,
   },
   ...[
-    ["native-modes", "Native modes fixture"],
     ["native-action", "Native action fixture"],
+    ["native-modes", "Native modes fixture"],
   ].map(([id, name]) => ({
     id: `pstdio.workbench-fixture.harness.${id}`,
     extensionId: "pstdio.workbench-fixture",
@@ -70,8 +70,8 @@ describe("harness registry", () => {
     });
 
     try {
-      const res = await app.request("/v1/agents/info");
-      const agents = (await res.json()) as Array<{ id: string; name: string; availability: { type: string } }>;
+      const res = await app.request("/v1/agents/query");
+      const agents = (await res.json()).items as Array<{ id: string; name: string; availability: { type: string } }>;
 
       expect(agents).toEqual(fixtureAgents);
     } finally {
@@ -92,8 +92,8 @@ describe("harness registry", () => {
     });
 
     try {
-      const res = await app.request("/v1/agents/info");
-      const agents = (await res.json()) as Array<{ id: string; name: string; availability: { type: string } }>;
+      const res = await app.request("/v1/agents/query");
+      const agents = (await res.json()).items as Array<{ id: string; name: string; availability: { type: string } }>;
 
       expect(agents).toEqual(fixtureAgents);
     } finally {
@@ -129,13 +129,13 @@ describe("harness registry", () => {
         })
       ).json();
 
-      const scoped = (await (await app.request(`/v1/agents/info?project=${project.id}`)).json()) as Array<{
+      const scoped = (await (await app.request(`/v1/agents/query?projectId=${project.id}`)).json()).items as Array<{
         id: string;
       }>;
       expect(scoped.map((agent) => agent.id)).toEqual(fixtureAgents.map((agent) => agent.id));
 
       // Globally both harnesses stay installed and listed.
-      const globalInfo = (await (await app.request("/v1/agents/info")).json()) as Array<{ id: string }>;
+      const globalInfo = (await (await app.request("/v1/agents/query")).json()).items as Array<{ id: string }>;
       expect(globalInfo.map((agent) => agent.id).sort()).toEqual(
         ["pstdio.second-harness.harness.second", ...fixtureAgents.map((agent) => agent.id)].sort(),
       );

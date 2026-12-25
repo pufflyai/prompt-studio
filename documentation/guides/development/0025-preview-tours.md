@@ -18,8 +18,9 @@ Write a new tour for each change in a temporary JSON file outside the checkout. 
 
 Set `target` to a CSS selector for a single clickable element. Use a stable attribute from the running app. Avoid positional selectors, generated IDs and screen coordinates.
 
-- For a dashboard control, use a selector such as `[data-tree-list-node-id='dashboard.notifications.sidenav']`. Copy the attribute from the running app, not from a guess.
-- Inside a sandboxed extension view, also set `view` to the host's exact `data-workbench-view` value. The selector runs inside that view. For example, the Dev tools popover has `view` set to `pstdio.dev.view.feature-flag-controls`. The selector `label:has(input[aria-label='Notifications'])` highlights the visible switch around its hidden checkbox.
+- For a dashboard control, use a selector such as `[data-status-bar-item='pstdio.dev.status-bar-item.feature-flags']`. Copy the attribute from the running app, not from a guess.
+- Inside a sandboxed extension view, also set `view` to the host's exact `data-workbench-view` value. The selector runs inside that view. For example, the Dev tools popover has `view` set to `pstdio.dev.view.feature-flag-controls`. The selector `label:has(input[aria-label='Teams'])` highlights the visible switch around its hidden checkbox.
+- The example uses English labels. Match the labels to the preview language when targeting translated controls.
 - Choose the steps in the order the reviewer can perform them. Start with a visible control. If a click opens a menu, put the menu item in the next step. The tour waits for it to appear. Prepare the starting state so the same actions work in the reviewer's browser.
 
 Keep it short. The text travels in the launch command and may appear in logs. Leave out secrets, private links and personal data. Do not commit the temporary file.

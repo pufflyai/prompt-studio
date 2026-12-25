@@ -11,7 +11,7 @@ Open a folder to create a local project, or to return to one you already opened.
 
 The folder does not need to be a Git repository, and you do not need a coding agent installed yet. You can add both later.
 
-The first project does need the `git` command and an internet connection. Prompt Studio uses `git` to download the default extensions from GitHub when you open your first folder. It needs `git` for this download even when your folder is not a Git repository. Without these extensions, the agent list stays empty. If the download fails, see [Troubleshooting](0005-troubleshooting.md#default-extensions-did-not-install).
+You can open your first folder without Git or a network connection. Prompt Studio includes its starter extensions. Git is only needed for Git operations such as creating worktrees or installing from a Git repository. If a starter tool is missing, see [Troubleshooting](0005-troubleshooting.md#default-extensions-did-not-install).
 
 ![Open project folder dialog with a folder path, a list of folders, and an Open folder button.](../../images/open-project-folder.png)
 

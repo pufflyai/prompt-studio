@@ -26,7 +26,7 @@ The session composer shows the model menu only for harnesses that implement `lis
 
 OpenCode model discovery uses `api GET /api/model --standalone`. Standalone discovery uses the runtime's environment and credentials without leaving a background service running. It preserves provider-qualified model IDs and native thinking choices. Models use their catalog ID, which can differ from the upstream provider's model ID. Disabled models are omitted. Failed discovery is logged without native output and can recover on the next request. Sessions, commands, questions, and account actions use OpenCode 2's native `/api` protocol and require OpenCode 2.2.5 or newer.
 
-`/v1/agents/info` returns each harness's `capabilities` and `supportsModels`. The `Attachments` capability marks a harness that accepts files. The host does not act on it yet; the composer and server will use it once the built-in harnesses declare it.
+`/v1/agents/query` returns each harness's `capabilities` and `supportsModels`. The `Attachments` capability marks a harness that accepts files. The host does not act on it yet; the composer and server will use it once the built-in harnesses declare it.
 
 ## Installation and sign-in
 

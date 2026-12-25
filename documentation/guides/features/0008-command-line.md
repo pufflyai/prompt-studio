@@ -25,7 +25,7 @@ pst pstdio.planner list-tickets
 - From another folder, add `--project-id <project-id>` to target a project.
 - Commands that stream output accept `--stream` and print one JSON line per chunk.
 
-Core groups include `pst projects`, `pst agents`, `pst sessions`, `pst workspaces`, `pst extensions`, and `pst notifications`. The desktop app includes `pst`. Without the app, install it as described in [Install Prompt Studio](../getting-started/0001-install.md#install-only-the-command-line-tool).
+Core groups include `pst projects`, `pst agents`, `pst sessions`, `pst workspaces`, and `pst extensions`. The desktop app includes `pst`. Without the app, install it as described in [Install Prompt Studio](../getting-started/0001-install.md#install-only-the-command-line-tool).
 
 Prompt Studio Skills includes a `pstdio` skill that teaches agents to use Prompt Studio and `pst`. Install it with `pst agents setup <agent-id>`.
 
@@ -55,6 +55,5 @@ Return IDs and saved state from commands that change data, and add read or list 
 - [CLI overview](../../references/cli/0001-overview.md) lists every core command.
 - [Make actions CLI-ready](../extensions/0007-cli-ready-actions.md) shows the full authoring pattern.
 - [CLI contributions](../../references/extensions/0003-command-and-process-api.md#cli-contributions) covers paths, flags, and results.
-- [Remote automation](../../references/cli/0007-automation.md) explains scoped machine tokens.
 
 *Updated at: 2026-11-22*

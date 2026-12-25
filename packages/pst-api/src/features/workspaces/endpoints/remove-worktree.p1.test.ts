@@ -103,9 +103,9 @@ describe("POST /v1/workspaces/:id/remove-worktree", () => {
     const branchOutput = execSync(`git branch --list ${workspace.branch}`, { cwd: repoRoot, encoding: "utf8" }).trim();
     expect(branchOutput).toBe("");
 
-    const listRes = await app.request(`/v1/workspaces?project_id=${projectId}`);
+    const listRes = await app.request(`/v1/projects/${projectId}/workspaces`);
     expect(listRes.status).toBe(200);
-    const workspaces = (await listRes.json()) as Array<{
+    const workspaces = (await listRes.json()).items as Array<{
       id: string;
       branch: string | null;
       root_path: string | null;

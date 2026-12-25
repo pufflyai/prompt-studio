@@ -8,7 +8,6 @@ export * from "./schemas/enums";
 export * from "./schemas/extensions";
 export * from "./schemas/file-projections";
 export * from "./schemas/files";
-export * from "./schemas/notifications";
 export * from "./schemas/owners";
 export * from "./schemas/preferences";
 export * from "./schemas/projects";

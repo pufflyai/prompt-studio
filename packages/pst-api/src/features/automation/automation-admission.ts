@@ -11,7 +11,7 @@ import {
 
 export const admitAutomationRun = async (input: {
   deps: AutomationPolicyDeps;
-  auth: { principal: { id: string } } & ({ token: { id: string } } | { token: null; extensionId: string });
+  auth: { principal: { id: string }; extensionId: string };
   projectId: string;
   idempotencyKey: string;
   body: CreateAutomationRunInput;
@@ -72,9 +72,7 @@ export const admitAutomationRun = async (input: {
 
   const command = snapshot.runtime.commands.find(
     (candidate) =>
-      candidate.id === body.commandId &&
-      candidate.automation &&
-      (auth.token !== null || candidate.extensionId === auth.extensionId),
+      candidate.id === body.commandId && candidate.automation && candidate.extensionId === auth.extensionId,
   );
   if (!command) throw new AutomationRequestError("automation_scope_denied", "Automation command scope denied.", 403);
   const validation = validateCommandParams(command.params, body.input.params ?? {});
@@ -83,7 +81,6 @@ export const admitAutomationRun = async (input: {
   const stored = await deps.automationDBService.createRun({
     projectId,
     principalId: auth.principal.id,
-    tokenId: auth.token?.id ?? null,
     commandId: body.commandId,
     idempotencyKey,
     inputHash: hash,
