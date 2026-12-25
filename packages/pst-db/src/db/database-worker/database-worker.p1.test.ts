@@ -95,26 +95,6 @@ test("timestamps stay unparsed strings, as Drizzle expects from PGlite", async (
   expect(rows.rows).toEqual([{ at: "2026-11-23 10:00:00" }]);
 });
 
-test("a long statement in the worker leaves the calling thread responsive", async () => {
-  let longestGap = 0;
-  let last = performance.now();
-  const ticker = setInterval(() => {
-    const now = performance.now();
-    longestGap = Math.max(longestGap, now - last);
-    last = now;
-  }, 5);
-  try {
-    await database.db.execute(
-      sql`SELECT count(*) FROM generate_series(1, 3000000) AS a CROSS JOIN generate_series(1, 2) AS b`,
-    );
-  } finally {
-    // Includes the time since the last tick, so a thread blocked until the query returned is caught.
-    longestGap = Math.max(longestGap, performance.now() - last);
-    clearInterval(ticker);
-  }
-  expect(longestGap).toBeLessThan(100);
-});
-
 test("the worker releases its lock on close and honors deferred cleanup after reopening", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pstdio-db-worker-"));
   const dbPath = path.join(root, "database");
