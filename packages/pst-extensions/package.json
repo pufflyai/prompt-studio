@@ -18,6 +18,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./types": "./src/types/index.ts",
+    "./process-identities": "./src/runtime/backend-process/worker-tree-rows.ts",
     "./bridge/contract": "./src/bridge/contract/index.ts",
     "./bridge/guest": "./src/bridge/guest/index.ts",
     "./bridge/host": "./src/bridge/host/index.ts",

@@ -1,4 +1,4 @@
-import type { HarnessSession } from "pst-api-contracts";
+import type { HarnessSession, HarnessStartInput } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "../sessions/deps";
 import type { ActiveSession } from "../sessions/session-store";
 import { submittedRequestId } from "../sessions/submitted-message-identity";
@@ -11,7 +11,7 @@ export const withSessionInvocation = async (
   input: { sessionId: string; projectId?: string; submittedQueuePosition?: number; signal?: AbortSignal },
   deps: Deps,
   entry: ActiveSession,
-  start: (invocationToken?: string) => Promise<HarnessSession>,
+  start: (invocationToken?: string, bindCli?: HarnessStartInput["bindCli"]) => Promise<HarnessSession>,
 ) => {
   const authority = deps.invocationAuthority;
   const position = input.submittedQueuePosition;
@@ -51,11 +51,24 @@ export const withSessionInvocation = async (
     if (entry.invocationLease === lease) entry.invocationLease = undefined;
     lease.revoke();
   };
+  // Remote argument callbacks expire when a worker returns. Keep verification on
+  // its live session handle. A shell launched during startup can arrive first.
+  const verifier = Promise.withResolvers<HarnessSession["ownsCliShell"]>();
+  const register = lease.bindCli;
+  const bindCli =
+    register &&
+    ((pid: number) =>
+      register(pid, async (pids) => {
+        const check = await verifier.promise;
+        return check ? check(pids) : false;
+      }));
   try {
-    const running = await start(lease.token);
+    const running = await start(lease.token, bindCli);
+    verifier.resolve(running.ownsCliShell?.bind(running));
     void running.done.then(revoke, revoke);
     return running;
   } catch (error) {
+    verifier.resolve(undefined);
     revoke();
     throw error;
   }

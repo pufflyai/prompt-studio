@@ -95,3 +95,6 @@ export {
 export { isProcessAlive, isProcessGroupAlive } from "./process-liveness";
 
 export { applyRuntimeEnvironment, reservedRuntimeTokens } from "./runtime-environment";
+
+// Short enough for sockaddr_un even with a long home directory.
+export const invocationSocket = (pid: number) => `/tmp/pst-cli-${process.getuid!()}/${pid}.sock`;

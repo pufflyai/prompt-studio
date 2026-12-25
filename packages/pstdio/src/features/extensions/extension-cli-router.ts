@@ -243,6 +243,7 @@ const showNamespaceHelp = (parts: string[], table: ExtensionCommandTable, deps: 
 
 export const dispatchExtensionCliCommand = async (input: {
   rawArgs: string[];
+  proof?: Promise<string | undefined>;
   deps?: Partial<DispatchDeps>;
   onCommandResolved?: (command: ExtensionCommandRecord) => void;
 }) => {
@@ -285,15 +286,17 @@ export const dispatchExtensionCliCommand = async (input: {
     return 1;
   }
 
+  const proof = input.proof && (await input.proof);
+  const client = proof ? apiClient(proof).extensions : undefined;
   if (parsed.stream)
     return printExtensionCommandStream({
       commandId: command.id,
       request: { projectId, workspaceId, params, source: "cli" },
-      streamCommand: deps.streamCommand,
+      streamCommand: client?.streamCommand ?? deps.streamCommand,
       log: deps.log,
     });
 
-  const response = await deps.execute(command.id, {
+  const response = await (client?.execute ?? deps.execute)(command.id, {
     projectId,
     workspaceId,
     params,

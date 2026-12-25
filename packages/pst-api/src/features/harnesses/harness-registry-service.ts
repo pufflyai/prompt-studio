@@ -239,7 +239,7 @@ export const createHarnessRegistryService = (input: {
     for (;;) {
       ensureActive();
       const generation = resolutionGeneration;
-      const snapshot = await input.extensionRuntimeCatalog.get(projectId).catch(async (error: unknown) => {
+      const snapshot = await input.extensionRuntimeCatalog.get(projectId, "current").catch(async (error: unknown) => {
         if (error instanceof ExtensionRuntimeProjectMissingError) {
           projectRegistries.delete(projectId);
           await lifecycle.remove(projectId);

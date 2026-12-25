@@ -29,8 +29,8 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
 - `session-request` identifies one project, device, session and canonical queued
   request (`<sessionId>:<queuePosition>`). The host creates a random opaque
   credential only after validating a durable queue dispatch. It supplies it as
-  optional `HarnessStartInput.invocationToken`. A supporting harness forwards it
-  only to that request's tool environment as `PSTDIO_INVOCATION_TOKEN`.
+  optional `HarnessStartInput.invocationToken` for compatibility with harnesses
+  that forward it to a request-specific tool environment.
 - `automation` identifies the exact host-claimed run and its original command
   reference. The executor checks machine credentials again before starting
   queued work. Extension-owned automations use their host-owned run as well.
@@ -46,6 +46,23 @@ receive identity as data. The host retains authority over its use.
 `source`, metadata, environment session IDs and command parameters never prove
 identity. This trust boundary does not isolate hostile code running as the same
 OS user with access to the owner's host credentials.
+
+## Native shell verification
+
+On macOS and Linux, a supporting harness calls `input.bindCli(providerPid)`
+before starting the prompt and returns `ownsCliShell(pids)` on its live
+`HarnessSession`. The host gets the caller PID from a local socket, walks only
+its ancestors and checks their process start times again after verification.
+Exactly one live request under the matching provider must confirm the shell.
+OpenCode checks the owned server's running shells for a matching PID, native
+session and start time after request preparation. It omits the invocation
+credential and server password from tool environments.
+
+The local `pst` CLI asks for verification during extension command discovery.
+The host issues a single-use proof valid for up to ten seconds on the same
+request and project. Only command execution receives it. Older hosts and
+Windows use the existing request environment transport. Direct SDK callers
+still need an explicit credential or a supporting environment.
 
 ## Task credential lifetime
 

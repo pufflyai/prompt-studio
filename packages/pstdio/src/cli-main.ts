@@ -6,6 +6,7 @@ import { shouldEnsureApiForCommand } from "./features/cli-api-startup";
 import type { bindCliOutput } from "./features/cli-output";
 import { findProjectRoot, readConfig } from "./features/config/config";
 import { ensureApi } from "./features/ensure-api";
+import { cliProof } from "./features/extensions/cli-proof";
 import { dispatchExtensionCliCommand } from "./features/extensions/extension-cli-router";
 import {
   firstCommandToken,
@@ -65,10 +66,11 @@ const tryDispatchExtensionCommand = async (
 
   try {
     helpers.applyApiPortFromArgs();
-    await ensureApi(helpers.resolveRequestedApiUrl());
+    const runtime = await ensureApi(helpers.resolveRequestedApiUrl());
     commandTracker.captureArgv({ _: rawArgs });
     const exitCode = await dispatchExtensionCliCommand({
       rawArgs,
+      proof: runtime ? cliProof(runtime.pid) : undefined,
       onCommandResolved: (command) => {
         commandTracker.setMutating(command.mutating === true);
         commandTracker.logStart();
