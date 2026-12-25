@@ -13,7 +13,7 @@ export const createOpencodeHarnessService = (overrides: Parameters<typeof create
   const retired = new WeakSet<HarnessContext>();
   let service: Promise<ReturnType<typeof createOpencodeService>> | undefined;
   const previous = new Set<Promise<ReturnType<typeof createOpencodeService>>>();
-  let reuseExisting = true;
+  let reuseExisting = overrides.reuseExisting ?? true;
   let closing = Promise.resolve();
 
   const releasePrevious = () => {
