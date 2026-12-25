@@ -52,6 +52,7 @@ const Widget = () => {
   const controls = {
     teams_enabled: useFlag("teams_enabled", save),
     managed_extensions_enabled: useFlag("managed_extensions_enabled", save),
+    sessions_widget_enabled: useFlag("sessions_widget_enabled", save),
   };
   return (
     <FeatureFlags

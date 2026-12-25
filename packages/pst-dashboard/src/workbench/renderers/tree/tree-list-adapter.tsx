@@ -182,7 +182,8 @@ const toTreeListNode = (
   let contextMenuItems: TreeListActionMenuItem[] | undefined;
   const resolveMenuItems = () => {
     if (menuItems) return menuItems;
-    const copyLink = context.isSidenav && !node.disabled && createTreeCopyLinkAction(context.workbench, node.target);
+    const linkable = context.isSidenav || (node.target?.kind === "page" && node.target.resource);
+    const copyLink = linkable && !node.disabled && createTreeCopyLinkAction(context.workbench, node.target);
     const treeActions = createTreeContextMenuItems({
       actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
       menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,

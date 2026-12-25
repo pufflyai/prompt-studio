@@ -46,6 +46,7 @@ test("publishes confirmed settings and restores them in a new sync snapshot", as
     expect(await settings.get()).toEqual({
       teams_enabled: true,
       managed_extensions_enabled: true,
+      sessions_widget_enabled: false,
     });
     unsubscribe();
   } finally {

@@ -7,7 +7,7 @@ import { MoveContent, TreeListNodeRow } from "./tree-list-node-row";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
 import type { TreeListPreview } from "./tree-list-preview";
 import { TreeListReveal } from "./tree-list-reveal";
-import { canStartTreeListDrag, SortableHost } from "./tree-list-sortable-host";
+import { canStartTreeListDrag, isSortableNode, SortableHost } from "./tree-list-sortable-host";
 
 interface TreeListNodesProps
   extends Omit<ComponentProps<typeof TreeListNodeRow>, "node" | "level" | "onFocus" | "tabIndex"> {
@@ -75,7 +75,12 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
   if (sortable && level === 0 && !group) {
     return (
       <Box position="relative" minW="0" mt={gapBefore}>
-        <SortableHost id={node.id} disabled={node.canReorder === false} preview={preview} handle="child">
+        <SortableHost
+          id={node.id}
+          disabled={!isSortableNode(node, Boolean(rowProps.onMoveNode))}
+          preview={preview}
+          handle="child"
+        >
           {(listeners) => (
             <>
               <Box

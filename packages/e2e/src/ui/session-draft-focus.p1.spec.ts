@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { folderProjectInput } from "../helpers/folder-project";
+import { showSideSession } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
@@ -45,10 +46,9 @@ test("new session tabs focus their composer and keep workspace selection availab
     await expect(mainInput).toHaveText("Main session draft");
     await expect(main.getByRole("button", { name: "Open workspace", exact: true })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
+    const header = await showSideSession(page);
     const side = page.locator('[data-workbench-panel="side"]');
     await expect(side.locator('[data-testid="content-editable"][contenteditable="true"]')).toBeFocused();
-    const header = page.locator('[data-workbench-panel-header="side"]');
     await header.getByRole("button", { name: "Add panel", exact: true }).click();
     await page.getByRole("menuitem", { name: "New session", exact: true }).click();
     const sideInput = side.locator('[data-testid="content-editable"][contenteditable="true"]:visible');

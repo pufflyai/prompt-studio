@@ -74,7 +74,6 @@ export type {
   WorkbenchSidePanelPresentation,
 } from "../controllers/shell/shell-controller";
 export { floatingSidePanelPreferences } from "../controllers/side-panel/floating-side-panel-preferences";
-export { getSidePanelBubblePanels, sidePanelBubblePreferences } from "../controllers/side-panel/side-panel-bubble";
 export type {
   CreateWorkbenchSidePanelControllerInput,
   WorkbenchSidePanelChangeListener,
@@ -82,6 +81,7 @@ export type {
   WorkbenchSidePanelMode,
 } from "../controllers/side-panel/side-panel-controller";
 export { createWorkbenchSidePanelController } from "../controllers/side-panel/side-panel-controller";
+export { sidePanelPreferences } from "../controllers/side-panel/side-panel-preferences";
 export type {
   WorkbenchTerminalController,
   WorkbenchTerminalSessionAdapter,

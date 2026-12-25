@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { SessionMessage } from "@pstdio/sdk/extensions";
 import { createOpencodeHarness } from "./harness";
 import { ctx, harnessDefaults, serviceOverrides } from "./harness.test-helpers";
-import { nativeMessagesResponse } from "./native-api.test-helpers";
+import { nativeMessagesResponse, pendingResponse } from "./native-api.test-helpers";
 import {
   completedAssistant,
   inFlightAssistant,
@@ -37,7 +37,7 @@ test.each([
     const method = init?.method ?? "GET";
     if (method === "POST" && url.includes("/api/session?"))
       return new Response(JSON.stringify({ data: { id: "oc-1" } }));
-    if (method === "POST" && url.includes("/api/session/oc-1/prompt")) return new Promise<Response>(() => {});
+    if (method === "POST" && url.includes("/api/session/oc-1/prompt")) return pendingResponse(init!.signal!);
     if (method === "POST" && url.includes("/session/oc-1/interrupt")) {
       abortCalls += 1;
       return new Response("true");

@@ -1,5 +1,13 @@
 # harness-pi
 
+## 0.47.1
+
+_2026-12-22_
+
+### Patch Changes
+
+- 6ee3cea: Update Pi to 1.11.0 and offer supported thinking levels for models including Claude Opus and Sonnet 5.6.
+
 ## 0.47.0
 
 _2026-12-19_

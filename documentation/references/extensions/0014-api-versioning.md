@@ -687,6 +687,13 @@ Status-bar webviews and their popovers receive the optional `statusBarContext` h
 API 0.6.2 step. Existing contributions keep their placement and resource binding. Consumers can use the prop
 when present and fall back on older hosts. See [status bar widgets](0004-contribution-api.md#status-bar-widgets).
 
+## Native status-bar widgets on main
+
+A status-bar item with a `popover` can declare `label`, `icon` and `activity` instead of its own `view`. The
+`{ kind: "status", item }` navigation target opens that popover, for example from a keybinding. Both are
+additive steps on main. Older hosts reject an item without a view and the `status` target. See
+[status bar widgets](0004-contribution-api.md#status-bar-widgets).
+
 ## Indexed reads during collection moves on main
 
 A collection index may set `movedToKeyPrefix` to page remaining collection items and already moved records together. This additive option shares the unreleased API step on main. Older hosts index the original collection. See [storage indexes](../sdk/0004-storage.md).

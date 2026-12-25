@@ -59,11 +59,12 @@ describe("/v1/settings", () => {
     expect(await response.json()).toEqual({
       teams_enabled: false,
       managed_extensions_enabled: false,
+      sessions_widget_enabled: false,
     });
   });
 });
 
-for (const flag of ["managed_extensions_enabled", "teams_enabled"])
+for (const flag of ["managed_extensions_enabled", "teams_enabled", "sessions_widget_enabled"])
   test(`keeps ${flag} independent of other settings`, async () => {
     const patch = (body: unknown) =>
       context.app.request("/v1/settings", {

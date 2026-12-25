@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "GitHub",
   "description": "Link pull requests and CI runs to project resources and open them on GitHub.",
   "publisher": "pstdio",

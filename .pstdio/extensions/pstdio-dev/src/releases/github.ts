@@ -40,19 +40,25 @@ export const listReleaseRuns = async (ctx: Context) =>
 export const getReleaseRun = (ctx: Context, id: string) =>
   ghJson<ReleaseRun>(ctx, ["api", `repos/{owner}/{repo}/actions/runs/${encodeURIComponent(id)}`]);
 
-export const listReleaseJobs = async (ctx: Context, run: ReleaseRun) =>
-  (
-    await gh(ctx, [
+export const listReleaseJobs = async (ctx: Context, run: ReleaseRun) => {
+  const read = (size: number) =>
+    gh(ctx, [
       "api",
       "--paginate",
-      `repos/{owner}/{repo}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
+      `repos/{owner}/{repo}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=${size}`,
       "--jq",
-      ".jobs[]",
-    ])
-  )
+      ".jobs[] | {id,name,status,conclusion,html_url}",
+    ]);
+  // Large attempts can time out partway through pagination. Discard partial output.
+  const output = await read(50).catch((error: unknown) => {
+    if (!/HTTP 50[234]\b/.test(String(error))) throw error;
+    return read(20);
+  });
+  return output
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line) as ReleaseJob);
+};
 
 // Main pushes can resume an unpublished release as well as update the version PR.
 export const releaseSelection = (run: ReleaseRun, jobs: ReleaseJob[]) => {
@@ -63,10 +69,12 @@ export const releaseSelection = (run: ReleaseRun, jobs: ReleaseJob[]) => {
     };
   if (
     jobs.some(
-      (job) => /^(release_build|production \/|production_unchanged \/)/.test(job.name) && job.conclusion !== "skipped",
+      (job) =>
+        /^(prepare_patch$|release_build|production \/|production_unchanged \/)/.test(job.name) &&
+        job.conclusion !== "skipped",
     )
   )
-    return { eligible: true, reason: "Release build or production validation is present." };
+    return { eligible: true, reason: "Patch preparation, release build or production validation is present." };
   if (run.event !== "push" && jobs.some((job) => job.name === "plan" && job.conclusion !== "skipped"))
     return { eligible: true, reason: "A manual or scheduled release reached planning." };
   return {

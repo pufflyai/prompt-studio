@@ -50,6 +50,7 @@ export function normalizeTarget(target: NavigationTarget, extensionId: string): 
     } as MetadataNavigationTarget;
   }
   if (target.kind === "dialog") return { ...target, page: normalizedRef(target.page, extensionId) };
+  if (target.kind === "status") return { ...target, item: normalizedRef(target.item, extensionId) };
   if (target.kind === "panel") {
     return {
       ...target,

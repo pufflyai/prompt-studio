@@ -6,6 +6,7 @@ const owner = { scope: "global", scope_id: "global", extension_id: "" } as const
 const defaults = {
   teams_enabled: false,
   managed_extensions_enabled: false,
+  sessions_widget_enabled: false,
 };
 type Settings = typeof defaults;
 
@@ -23,6 +24,7 @@ export const createSettingsDBService = (db: DbClient) => {
       updated_at: timestamps.sort().at(-1) ?? created_at,
       teams_enabled: values.get("teams_enabled") === true,
       managed_extensions_enabled: values.get("managed_extensions_enabled") === true,
+      sessions_widget_enabled: values.get("sessions_widget_enabled") === true,
     };
   };
   const get = async () => {

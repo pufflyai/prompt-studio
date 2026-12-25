@@ -125,6 +125,8 @@ export interface TreeNode {
   /** Opt in to native dragging and owner-handled drops. */
   canDrag?: boolean;
   canDrop?: boolean;
+  /** Set false for a drop target that keeps its place, such as a date heading; dropped rows do not preview beside it. */
+  canReorder?: boolean;
   metadata?: JsonObject;
 }
 

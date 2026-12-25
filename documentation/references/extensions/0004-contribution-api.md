@@ -401,6 +401,13 @@ remain available in status widgets without a popover. Keep the indicator's
 background transparent so the host can paint one surface across the widget,
 including its hover and focus states.
 
+A widget with a `popover` can omit its own `view` and declare a `label`, an `icon`
+and an optional `activity`, like a navigation item. The host then draws the
+indicator and shows the unseen-activity dot. To open the popover from a
+keybinding, command result or link, use the navigation target
+`{ kind: "status", item: statusItem.ref }`. Only one status popover is open at a
+time. The target fails when the item has no popover or the current mode hides it.
+
 Status-bar webviews and their popovers receive optional `WebviewHostProps.statusBarContext` through
 the reactive `propsStore`. It contains the active mode, the routed Main page, and the focused or
 selected content view with its region and instance ID. A widget keeps its own placement and resource
@@ -1005,6 +1012,39 @@ Dynamic computed or related date values must supply `date.dayField`,
 Declared local dates and literal or conditional computed dates are formatted by
 the helper using the viewer's locale and time zone.
 Publish the supporting host and SDK before releasing independent consumers.
+
+To share a projection between a command and several views, define the source
+once in a data module. This SDK helper adds no host contribution.
+
+```ts
+import { defineCollectionSource } from "@pstdio/sdk/data"
+
+export const items = defineCollectionSource({
+  index: {
+    name: "items",
+    collection: "items",
+    fields: {
+      id: { type: "string", derive: { kind: "collectionKey" } },
+      title: { type: "string", path: ["title"] },
+      phase: { type: "string", path: ["phase"] },
+    },
+  },
+  fields: { state: { field: "phase", kind: "string" } },
+})
+```
+
+In a command, call `items.read(ctx.storage, { page, filter, sorts, groups })`.
+The result contains `records` and `page`. Each record includes the indexed ID,
+title and requested fields under their storage names. For example, requesting
+`state` selects `phase`. Use `idField` and `titleField` for custom index keys.
+A direct read defaults to ID and title. Declare `storageIndexes: [items.index]`
+in the extension when using the source without a native view.
+
+In the UI module, pass `{ ...items, attributes }` to `collectionViewQuery` or
+`{ ...items, columns }` to `collectionTableQuery`. Keep the existing view ID
+and settings. Both adapters share the projection and install its index once.
+The source stays local to the extension. A webview can use the existing typed
+command client to read the data its command exposes.
 
 The host passes `params.page` with a limit of at most 500, a zero-based offset,
 optional cursor and expected revision, search text, selected field IDs, and

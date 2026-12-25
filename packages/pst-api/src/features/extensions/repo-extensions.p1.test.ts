@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
@@ -205,72 +205,130 @@ describe("syncRepoExtensionsForProject", () => {
     expect(result.newlyMissing).toEqual(["worktree-bootstrap"]);
   });
 
-  test("keeps the accepted repo-local revision when its mutable package.json is deleted", async () => {
-    const project = await projectService.create({ name: "Repo Extensions" });
-    const repoPath = join(tempRoot, "repo");
-    const extensionPath = join(repoPath, ".pstdio", "extensions", "worktree-bootstrap");
-    writeExtension(extensionPath, "worktree-bootstrap");
+  // Windows and root ignore these permission bits.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "keeps an extension enabled while its folder cannot be read and still syncs the others",
+    async () => {
+      const project = await projectService.create({ name: "Denied Repo Extension" });
+      const repoPath = join(tempRoot, "repo");
+      const denied = join(repoPath, ".pstdio", "extensions", "a-denied");
+      writeExtension(denied, "a-denied");
+      const sync = () =>
+        syncRepoExtensionsForProject({
+          extensionService,
+          installedExtensionSourcesService,
+          projectId: project.id,
+          repoPath,
+        });
+      await sync();
+      writeExtension(join(repoPath, ".pstdio", "extensions", "b-readable"), "b-readable");
+      chmodSync(denied, 0o000);
+      try {
+        expect(await sync()).toMatchObject({ enabled: ["b-readable"], missing: [], skipped: ["a-denied"] });
+        const records = await extensionService.listProjectExtensionInstances(project.id);
+        expect(records.map(({ instance }) => instance.enabled)).toEqual([true, true]);
+      } finally {
+        chmodSync(denied, 0o755);
+      }
+    },
+  );
 
-    await syncRepoExtensionsForProject({
-      extensionService,
-      installedExtensionSourcesService,
-      projectId: project.id,
-      repoPath,
-    });
-    const installed = await installedExtensionSourcesService.getBySourcePath(extensionPath);
-    const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
+  test.skipIf(process.getuid?.() === 0 || process.platform === "win32").each(["", ".pstdio"])(
+    "keeps extensions enabled while the project folder cannot be read (%p)",
+    async (deniedFolder) => {
+      const project = await projectService.create({ name: "Denied Project" });
+      const repoPath = join(tempRoot, "repo");
+      writeExtension(join(repoPath, ".pstdio", "extensions", "tool"), "tool");
+      const sync = () =>
+        syncRepoExtensionsForProject({
+          extensionService,
+          installedExtensionSourcesService,
+          projectId: project.id,
+          repoPath,
+        });
+      await sync();
+      chmodSync(join(repoPath, deniedFolder), 0o000);
+      try {
+        // An `.rejects` matcher would block the worker messages this read waits for.
+        const error = await sync().then(
+          () => null,
+          (cause) => cause,
+        );
+        expect(String(error)).toContain("EACCES");
+      } finally {
+        chmodSync(join(repoPath, deniedFolder), 0o755);
+      }
+      const [record] = await extensionService.listProjectExtensionInstances(project.id);
+      expect(record).toMatchObject({ instance: { enabled: true }, installedSource: { status: "loaded" } });
+    },
+  );
+});
 
-    rmSync(join(extensionPath, "package.json"), { force: true });
-    const result = await syncRepoExtensionsForProject({
-      extensionService,
-      installedExtensionSourcesService,
-      projectId: project.id,
-      repoPath,
-    });
+test("keeps the accepted repo-local revision when its mutable package.json is deleted", async () => {
+  const project = await projectService.create({ name: "Repo Extensions" });
+  const repoPath = join(tempRoot, "repo");
+  const extensionPath = join(repoPath, ".pstdio", "extensions", "worktree-bootstrap");
+  writeExtension(extensionPath, "worktree-bootstrap");
 
-    const missing = installed ? await installedExtensionSourcesService.get(installed.id) : null;
-    const disabled = instance ? await extensionInstancesService.get(instance.id) : null;
+  await syncRepoExtensionsForProject({
+    extensionService,
+    installedExtensionSourcesService,
+    projectId: project.id,
+    repoPath,
+  });
+  const installed = await installedExtensionSourcesService.getBySourcePath(extensionPath);
+  const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
 
-    expect(result).toMatchObject({
-      conflicting: [],
-      enabled: ["worktree-bootstrap"],
-      missing: [],
-      skipped: [],
-    });
-    expect(missing?.status).toBe("loaded");
-    expect(disabled?.enabled).toBe(true);
+  rmSync(join(extensionPath, "package.json"), { force: true });
+  const result = await syncRepoExtensionsForProject({
+    extensionService,
+    installedExtensionSourcesService,
+    projectId: project.id,
+    repoPath,
   });
 
-  test("marks repo-local folders missing when discovery is disabled", async () => {
-    const project = await projectService.create({ name: "Repo Extensions" });
-    const repoPath = join(tempRoot, "repo");
-    const extensionPath = join(repoPath, ".pstdio", "extensions", "worktree-bootstrap");
-    writeExtension(extensionPath, "worktree-bootstrap");
+  const missing = installed ? await installedExtensionSourcesService.get(installed.id) : null;
+  const disabled = instance ? await extensionInstancesService.get(instance.id) : null;
 
-    await syncRepoExtensionsForProject({
-      extensionService,
-      installedExtensionSourcesService,
-      projectId: project.id,
-      repoPath,
-    });
-    const installed = await installedExtensionSourcesService.getBySourcePath(extensionPath);
-    const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
-
-    const result = await syncRepoExtensionsForProject({
-      discover: false,
-      extensionService,
-      installedExtensionSourcesService,
-      projectId: project.id,
-      repoPath,
-    });
-
-    const missing = installed ? await installedExtensionSourcesService.get(installed.id) : null;
-    const disabled = instance ? await extensionInstancesService.get(instance.id) : null;
-
-    expect(result).toMatchObject({ conflicting: [], enabled: [], missing: ["worktree-bootstrap"], skipped: [] });
-    expect(missing?.status).toBe("missing");
-    expect(disabled?.enabled).toBe(false);
+  expect(result).toMatchObject({
+    conflicting: [],
+    enabled: ["worktree-bootstrap"],
+    missing: [],
+    skipped: [],
   });
+  expect(missing?.status).toBe("loaded");
+  expect(disabled?.enabled).toBe(true);
+});
+
+test("marks repo-local folders missing when discovery is disabled", async () => {
+  const project = await projectService.create({ name: "Repo Extensions" });
+  const repoPath = join(tempRoot, "repo");
+  const extensionPath = join(repoPath, ".pstdio", "extensions", "worktree-bootstrap");
+  writeExtension(extensionPath, "worktree-bootstrap");
+
+  await syncRepoExtensionsForProject({
+    extensionService,
+    installedExtensionSourcesService,
+    projectId: project.id,
+    repoPath,
+  });
+  const installed = await installedExtensionSourcesService.getBySourcePath(extensionPath);
+  const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
+
+  const result = await syncRepoExtensionsForProject({
+    discover: false,
+    extensionService,
+    installedExtensionSourcesService,
+    projectId: project.id,
+    repoPath,
+  });
+
+  const missing = installed ? await installedExtensionSourcesService.get(installed.id) : null;
+  const disabled = instance ? await extensionInstancesService.get(instance.id) : null;
+
+  expect(result).toMatchObject({ conflicting: [], enabled: [], missing: ["worktree-bootstrap"], skipped: [] });
+  expect(missing?.status).toBe("missing");
+  expect(disabled?.enabled).toBe(false);
 });
 
 test("rediscovery retains the original release of a catalog install in the project folder", async () => {

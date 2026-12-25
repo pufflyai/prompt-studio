@@ -298,3 +298,24 @@ describe("createScheduler dispose", () => {
     blocker.resolve();
   });
 });
+
+test("shutdown closes scheduled job admission before a cron tick can launch work", async () => {
+  const cron = createTestCronDriver();
+  let runs = 0;
+  let open = false;
+  const scheduler = createScheduler({
+    cron: cron.factory,
+    admit: () => open,
+    listJobs: async () => [{ key: "a", cron: "* * * * *", timeoutMs: 1000, catchup: "skip" }],
+    runJob: async () => {
+      runs++;
+    },
+  });
+  schedulers.push(scheduler);
+  await waitFor(() => cron.size() === 1);
+  await cron.fireAll();
+  expect(runs).toBe(0);
+  open = true;
+  await cron.fireAll();
+  expect(runs).toBe(1);
+});

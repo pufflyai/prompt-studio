@@ -32,6 +32,7 @@ const runs: HealthRun[] = Array.from({ length: 6 }, (_, index) => {
       reports: 40,
       quarantined,
     },
+    failedCategories: failed ? { "end-to-end": failed } : {},
     categories: index === 0 ? undefined : categories,
     runDurationSeconds: index === 5 ? undefined : 2700 + index * 120 + (index % 2 ? 45 : 0),
     testJobs: 40,
@@ -40,8 +41,14 @@ const runs: HealthRun[] = Array.from({ length: 6 }, (_, index) => {
     failedJobs:
       index % 2
         ? []
-        : [{ name: "Signed desktop functional tests", url: "https://github.com/pufflyai/prompt-studio/actions" }],
-    published: true,
+        : [
+            {
+              name: "Signed desktop functional tests",
+              failedTests: failed,
+              url: "https://github.com/pufflyai/prompt-studio/actions",
+            },
+          ],
+    published: index % 2 === 1 && index !== 5,
     errors: [],
   };
 });
@@ -116,6 +123,7 @@ const ReleaseHealthPreview = ({ compact }: { compact: boolean }) => {
       <Box flex="1" minH="0">
         <HealthView
           today="2026-11-18"
+          syncedAt={hasHistory ? "2026-11-18T13:00:00Z" : undefined}
           runs={hasHistory && state !== "merges only" ? runs : []}
           pullRequestMergesDaily={showMerges ? merges : undefined}
           pullRequestMergesHourly={showMerges && state !== "totals only" ? hourlyMerges : undefined}
@@ -149,6 +157,7 @@ const ReleaseHealthPreview = ({ compact }: { compact: boolean }) => {
 export const ReleaseHealth = {
   args: { compact: false },
   controls: { compact: { type: "boolean", label: "Compact width" } },
-  description: "Compare the header in view and edit modes, then resize the ETA chart to check its last-point label.",
+  description:
+    "Compare the header in view and edit modes, then resize the Release blockers chart to check its last-point label.",
   render: ReleaseHealthPreview,
 };

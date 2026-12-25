@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
@@ -59,6 +59,40 @@ test("drops queued source inspection after the extension is uninstalled", async 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
+  "watches the other extensions while one folder cannot be read, then picks it up",
+  async () => {
+    const denied = join(root, "denied");
+    const paths = [join(denied, "extension"), join(root, "readable")];
+    for (const path of paths) mkdirSync(path, { recursive: true });
+    const errors: unknown[] = [];
+    const watched: string[] = [];
+    chmodSync(denied, 0o000);
+    try {
+      const watcher = await createExtensionSourceWatcher({
+        listInstalledSources: async () => paths.map((path) => ({ install_name: path, source_path: path })),
+        onSourceChanged: async () => {},
+        onError: (error) => errors.push(error),
+        watch: (path, callback) => {
+          watched.push(path);
+          return new FakeWatcher(callback);
+        },
+      });
+      expect(watched).toContain(paths[1]!);
+      expect(watched).not.toContain(paths[0]!);
+      expect(errors).toHaveLength(1);
+
+      chmodSync(denied, 0o700);
+      await watcher.refresh();
+      expect(watched).toContain(paths[0]!);
+      watcher.dispose();
+    } finally {
+      chmodSync(denied, 0o700);
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
 
 describe("createExtensionSourceWatcher", () => {
   test("filters watched events through the extension .gitignore", async () => {
