@@ -84,14 +84,25 @@ export const layerStyles = defineLayerStyles({
       pointerEvents: "none",
     },
   },
-  // A targeted panel edge opens the docked panel.
+  // The area a dragged panel takes on release. The content below stays visible.
   panelDropPreview: {
     value: {
       borderRadius: "sm",
-      borderWidth: "1px",
-      borderColor: "border.default",
-      bg: "bg",
+      borderWidth: "2px",
+      borderColor: "bg.drop",
+      bg: "bg.drop/15",
       overflow: "hidden",
+    },
+  },
+  panelDropLabel: {
+    value: {
+      maxWidth: "full",
+      paddingInline: "sm",
+      paddingBlock: "xs",
+      borderRadius: "sm",
+      bg: "bg",
+      color: "fg",
+      boxShadow: "sm",
     },
   },
   widgetDropIndicator: { value: dropDot },

@@ -39,6 +39,13 @@ interface TabDrop {
   edge?: "before" | "after";
   panelPosition?: WorkbenchPanelPosition;
 }
+const panelNames = {
+  activity: "activityBar",
+  main: "main",
+  secondary: "bottomPanel",
+  side: "sidePanel",
+  sidenav: "sidenav",
+} as const;
 const draggedPlacement = (workbench: WorkbenchCore, id: string) => {
   const content = workbench.pages.getContent();
   return content?.widgetId === id ? content : findPlacementByWidgetId(workbench.layout.getLayout(), id)?.placement;
@@ -106,11 +113,12 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
     } satisfies TabDrop;
   };
   const placement = activeId ? draggedPlacement(workbench, activeId) : undefined;
+  const title = activePanel ? translate(panelNames[activePanel]) : (placement?.title ?? placement?.resource?.label);
   return (
     <TabDragContext
       value={{
         activeId,
-        activeTitle: placement?.title ?? placement?.resource?.label,
+        activeTitle: title,
         drop,
         activePanel,
         panelDrop,
@@ -198,7 +206,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
             });
         }}
       >
-        <PanelDragMotion />
+        <PanelDragMotion title={title} />
         <ReorderSettle skip={isPanelDrag} />
         {children}
         {activeId ? <TabOverlay title={placement?.title ?? placement?.resource?.label} /> : null}

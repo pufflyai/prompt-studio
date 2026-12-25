@@ -222,9 +222,10 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   await expect.poll(async () => (await header.boundingBox())!.x).toBeCloseTo(box.x, 0);
   const target = (await edge.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
-  await expect.poll(async () => (await source.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
+  // The tray stays put. The marked area already has the width the tray takes in Side.
   const docked = preview.locator("[data-panel-preview]");
-  await expect(docked).toHaveCSS("opacity", "1");
+  await expect.poll(async () => (await docked.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
+  expect(await header.boundingBox()).toEqual(box);
   await page.mouse.up();
   await expect(docked).toHaveCount(0);
   const side = preview.locator('[data-workbench-panel="side"]:visible');

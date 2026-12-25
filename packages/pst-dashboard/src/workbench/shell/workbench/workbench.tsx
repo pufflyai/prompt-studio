@@ -186,7 +186,6 @@ const WorkbenchContent = (props: WorkbenchProps) => {
           </ViewActivityContext>
         }
         resizableSide={arrangement.sidenav}
-        previewingPlacement={arrangement.previewingPlacement}
         contentPanel={
           <WorkbenchSidePanelBoundary
             workbench={workbench}

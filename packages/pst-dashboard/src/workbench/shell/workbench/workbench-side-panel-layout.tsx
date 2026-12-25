@@ -90,7 +90,6 @@ export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePan
         minW="0"
         w="full"
         resizableSide={arrangement.side}
-        previewingPlacement={arrangement.previewingPlacement}
         contentPanel={contentPanel}
         resizablePanel={
           <WorkbenchAttachedSidePanel workbench={workbench} contentSlotRef={onAttachedSlotChange} header={header} />

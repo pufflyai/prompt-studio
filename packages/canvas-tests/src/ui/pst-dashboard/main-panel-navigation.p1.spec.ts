@@ -17,7 +17,7 @@ test("the navigation header moves Main and preserves its live content", async ({
   await draft.press("Tab");
   await expect(preview.getByRole("separator", { name: "Resize Secondary Panel", exact: true })).toBeFocused();
 
-  // Simulate a browser without state-preserving DOM moves during the preview.
+  // Simulate a browser without state-preserving DOM moves during the drag.
   await main.evaluate((element) => {
     Object.defineProperty(element.parentElement!.parentElement!, "moveBefore", {
       configurable: true,
@@ -31,14 +31,15 @@ test("the navigation header moves Main and preserves its live content", async ({
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 10 * scale, { steps: 3 });
   const hit = preview.locator('[data-workbench-edge-hit="panel-bottom"]');
   await expect(hit).toBeVisible();
-  // Targets appear before the live panel lifts, then the panel follows the grab.
-  await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
+  // Until another place is closer, the outline marks the current one.
+  await expect(preview.locator('[data-workbench-current-place="main"]')).toBeVisible();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 28 * scale, { steps: 3 });
-  await expect.poll(async () => (await nav.boundingBox())!.y).toBeGreaterThan(start.y + 5);
+  expect((await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
   const target = (await hit.boundingBox())!;
   const moveToBottom = () => page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
   await moveToBottom();
-  await expect.poll(async () => (await main.boundingBox())!.y > (await secondary.boundingBox())!.y).toBe(true);
+  await expect(preview.locator('[data-workbench-edge-drop="panel-bottom"]')).toContainText("Main");
+  expect((await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
