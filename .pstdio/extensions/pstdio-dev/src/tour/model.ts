@@ -24,7 +24,7 @@ export function parseTour(value: unknown) {
 export type Tour = ReturnType<typeof parseTour>;
 
 /** Reads one tour, or a list of titled tours when a preview combines several changes. */
-export function parseTours(value: unknown): Tour[] {
+export function parseTours(value: unknown) {
   if (!Array.isArray(value)) return [parseTour(value)];
   if (!value.length) throw new Error("Provide at least one preview tour.");
   const tours = value.map(parseTour);
@@ -33,9 +33,24 @@ export function parseTours(value: unknown): Tour[] {
   return tours;
 }
 
-export const encodeTours = (value: unknown) => Buffer.from(JSON.stringify(parseTours(value))).toString("base64url");
+export const encodeTours = (value: unknown) => {
+  const tours = parseTours(value);
+  // Older --ref revisions read a single object directly.
+  return Buffer.from(JSON.stringify(tours.length === 1 ? tours[0] : tours)).toString("base64url");
+};
+
+export const identifyTours = (tours: Tour[]) => {
+  const counts = new Map<string, number>();
+  return tours.map((tour) => {
+    const hash = Bun.hash.wyhash(JSON.stringify(tour)).toString(36);
+    const occurrence = counts.get(hash) ?? 0;
+    counts.set(hash, occurrence + 1);
+    return { ...tour, id: `${hash}-${occurrence}` };
+  });
+};
 
 export interface TourChoice {
+  id: string;
   title?: string;
   reference?: string;
   seen: boolean;

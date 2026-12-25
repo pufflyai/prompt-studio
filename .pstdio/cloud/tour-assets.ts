@@ -1,8 +1,8 @@
 import { join } from "node:path";
-import { readTours } from "../extensions/pstdio-dev/src/tour/model";
+import { identifyTours, readTours } from "../extensions/pstdio-dev/src/tour/model";
 
 export async function tourAssets() {
-  const tours = readTours();
+  const tours = identifyTours(readTours());
   const build = async (file: string) => {
     const result = await Bun.build({
       entrypoints: [join(import.meta.dir, "../extensions/pstdio-dev/src/tour", file)],

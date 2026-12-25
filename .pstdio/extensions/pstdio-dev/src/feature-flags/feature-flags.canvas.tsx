@@ -41,14 +41,14 @@ const DevTools = ({ tours }: { tours: TourChoice[] }) => {
   );
 };
 
-export const Widget = () => <DevTools tours={[{ seen: false }]} />;
+export const Widget = () => <DevTools tours={[{ id: "single", seen: false }]} />;
 
 export const SeveralTours = () => (
   <DevTools
     tours={[
-      { title: "Extensions open in a dialog", reference: "PS-101 · #201", seen: true },
-      { title: "Drag previews and queue editing", reference: "PS-102 · #202", seen: false },
-      { title: "Simpler workspace settings", seen: false },
+      { id: "extensions", title: "Extensions open in a dialog", reference: "PS-101 · #201", seen: true },
+      { id: "settings", title: "Extensions open in a dialog", reference: "PS-102 · #202", seen: false },
+      { id: "workspace", title: "Simpler workspace settings", seen: false },
     ]}
   />
 );

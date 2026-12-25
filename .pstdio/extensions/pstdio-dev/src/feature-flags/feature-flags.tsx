@@ -69,7 +69,7 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
             <Text textStyle="label/M/medium">{t("devTools.reviewTours", "Review tours")}</Text>
             {tours.map((tour, index) => (
               <Button
-                key={tour.title}
+                key={tour.id}
                 size="sm"
                 variant="outline"
                 h="auto"

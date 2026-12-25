@@ -2,19 +2,21 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { createRoot } from "react-dom/client";
 import type { Tour, TourChoice } from "./model";
 import { PreviewTour } from "./preview-tour";
+import { createSeenTours } from "./seen";
 
-declare const PREVIEW_TOURS: Tour[];
-const seenKey = "psdev.tour.seen";
+declare const PREVIEW_TOURS: (Tour & { id: string })[];
+const seen = createSeenTours(() => sessionStorage);
 const mount = document.createElement("div");
 document.body.append(mount);
 const root = createRoot(mount);
 let run = 0;
 const devTools = '[data-status-bar-item="pstdio.dev.status-bar-item.feature-flags"]';
 // With several tours, the first tip only shows where to choose one.
-const welcome: Tour =
+const welcome: Tour & { id: string } =
   PREVIEW_TOURS.length === 1
     ? PREVIEW_TOURS[0]
     : {
+        id: `welcome:${PREVIEW_TOURS.map((tour) => tour.id).join(",")}`,
         title: undefined,
         reference: undefined,
         setup: "Several changes to review.",
@@ -27,21 +29,14 @@ const welcome: Tour =
           },
         ],
       };
-const readSeen = (): string[] => {
-  try {
-    return JSON.parse(sessionStorage.getItem(seenKey) ?? "[]");
-  } catch {
-    return [];
-  }
-};
 const devToolsFrame = () =>
   document.querySelector<HTMLIFrameElement>('[data-workbench-view="pstdio.dev.view.feature-flag-controls"] iframe');
 const sendTours = () => {
-  const seen = readSeen();
-  const tours: TourChoice[] = PREVIEW_TOURS.map(({ title, reference }) => ({
+  const tours: TourChoice[] = PREVIEW_TOURS.map(({ id, title, reference }) => ({
+    id,
     title,
     reference,
-    seen: !!title && seen.includes(title),
+    seen: seen.has(id),
   }));
   devToolsFrame()?.contentWindow?.postMessage({ kind: "psdev.tour.list", tours }, "*");
 };
@@ -60,23 +55,18 @@ const close = () => {
   previous = null;
   root.render(null);
 };
-const finish = (tour: Tour) => {
+const finish = (id: string) => {
   close();
-  if (!tour.title) return;
-  try {
-    sessionStorage.setItem(seenKey, JSON.stringify([...new Set([...readSeen(), tour.title])]));
-  } catch {
-    // Storage may be disabled. The tour still closes.
-  }
+  seen.mark(id);
   sendTours();
 };
-const start = (tour: Tour) => {
+const start = (tour: Tour & { id: string }) => {
   run++;
   rememberFocus();
   document.addEventListener("focusin", rememberFocus, true);
   root.render(
     <ChakraProvider value={psTheme}>
-      <PreviewTour key={run} tour={tour} onClose={() => finish(tour)} />
+      <PreviewTour key={run} tour={tour} onClose={() => finish(tour.id)} />
     </ChakraProvider>,
   );
 };
@@ -96,4 +86,6 @@ window.addEventListener("message", (event) => {
   trigger.focus({ preventScroll: true });
   start(tour);
 });
-start(welcome);
+// The widget may have requested its list before this listener loaded.
+sendTours();
+if (!seen.has(welcome.id)) start(welcome);
