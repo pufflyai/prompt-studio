@@ -327,3 +327,35 @@ test.each([
     await harness.dispose!(ctx);
   }
 });
+
+test("a new CLI peer cannot inherit a shell list captured before its shell started", async () => {
+  const { createRequestEnvironment } = await import("./request-environment");
+  const first = Promise.withResolvers<Response>();
+  const finished = Promise.withResolvers<{ status: "completed" }>();
+  let calls = 0;
+  const row = (pid: number) => ({
+    status: "running",
+    pid,
+    metadata: { sessionID: "session" },
+    time: { started: Date.now() + 1 },
+  });
+  const env = createRequestEnvironment(
+    async (_url, init) => {
+      if (init?.method === "PUT") return new Response(null, { status: 204 });
+      if (++calls === 1) return first.promise;
+      return Response.json({ data: [row(2)] });
+    },
+    async (run) => run("http://localhost", { pid: 3, running: true, url: "http://localhost", dispose: async () => {} }),
+  );
+  const session = await env.withRequest({ bindCli: async () => {} }, async (prepare) => {
+    await prepare("session");
+    return { done: finished.promise, stop: () => {} };
+  });
+  const a = session.ownsCliShell!([1]);
+  const b = session.ownsCliShell!([2]);
+  first.resolve(Response.json({ data: [row(1)] }));
+  const results = await Promise.all([a, b]);
+  finished.resolve({ status: "completed" });
+  await session.done;
+  expect(results).toEqual([true, true]);
+});

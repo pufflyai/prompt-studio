@@ -121,3 +121,70 @@ test.if(enabled)(
   },
   15000,
 );
+
+test.if(enabled && process.platform !== "win32")(
+  "a native OpenCode shell proves its session without an invocation environment variable",
+  async () => {
+    const verifier = Promise.withResolvers<(pids: number[]) => Promise<boolean>>();
+    const results: boolean[] = [];
+    const host = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(req) {
+        const pid = Number(await req.text());
+        const verify = await verifier.promise;
+        if (verify) {
+          results.push(await verify([process.pid]));
+          results.push(await verify([pid]));
+        }
+        return new Response(null, { status: 204 });
+      },
+    });
+    writeFileSync(
+      join(home, "identify.ts"),
+      `
+    if(process.env.PSTDIO_INVOCATION_TOKEN!==undefined || process.env.OPENCODE_PASSWORD) process.exit(1);
+    await fetch("${host.url.origin}",{method:"POST",body:String(process.pid)});
+  `,
+    );
+    const provider = createOpencodeHarness(
+      { pollIntervalMs: 10 },
+      {
+        reuseExisting: false,
+        fetcher: async (url, init) => {
+          const endpoint = new URL(String(url));
+          if (endpoint.pathname.endsWith("/message")) return Response.json({ data: [], cursor: {} });
+          if (!endpoint.pathname.endsWith("/prompt")) return fetch(url, init);
+          endpoint.pathname = endpoint.pathname.replace(/\/prompt$/, "/shell");
+          const response = await fetch(endpoint, {
+            ...init,
+            body: JSON.stringify({ command: "exec bun identify.ts" }),
+          });
+          return response.ok ? Response.json({ data: { id: "shell" } }) : response;
+        },
+      },
+    );
+    try {
+      const input = {
+        sessionId: "host",
+        invocationToken: "never-expose",
+        cwd: home,
+        prompt: "identify",
+        events: { push: () => {}, getMessages: () => [] },
+        async bindCli(pid: number) {
+          expect(pid).toBeGreaterThan(1);
+        },
+      };
+      const session = await provider.start(context, input);
+      const verify = (session as typeof session & { ownsCliShell: (pids: number[]) => Promise<boolean> }).ownsCliShell;
+      verifier.resolve(verify);
+      await session.done;
+      expect(results).toEqual([false, true]);
+      expect(await verify!([process.pid])).toBe(false);
+    } finally {
+      await provider.dispose!(context);
+      host.stop(true);
+    }
+  },
+  15000,
+);
