@@ -112,6 +112,7 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
       data-status-bar-slot={item?.slot}
       data-sortable={sortable || undefined}
       data-dragging={isDragging || undefined}
+      data-drop-placeholder={isDragging && previewLeft !== undefined ? "" : undefined}
       css={styles.item}
       display={item ? "flex" : "none"}
       inert={!item}
