@@ -9,8 +9,7 @@ import {
 } from "../../model";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
 import { useModeChrome } from "../region/mode-chrome";
-import { useWorkbenchActiveModeId, useWorkbenchLocationResource } from "../shared/use-workbench-location-resource";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { usePanelSelection } from "../shared/use-workbench-store";
 
 interface WorkbenchRegionContentOptions {
   locationScoped?: boolean;
@@ -22,17 +21,17 @@ export const useWorkbenchRegionContent = (
   options: WorkbenchRegionContentOptions = {},
 ) => {
   const chrome = useModeChrome(workbench, region);
-  const resource = useWorkbenchLocationResource(workbench);
-  const modeId = useWorkbenchActiveModeId(workbench);
-  const hasPageContent = useWorkbenchStore(workbench.pages.store, (state) => {
-    const page = state.pages[state.activePageId ?? ""];
-    return region === "main" && Boolean(resolvePageContent(state) || page?.main.empty);
-  });
-  const modePanel = getWorkbenchModePanelForRegion(region);
-  const panelAvailable =
-    !modePanel || isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, modePanel);
+  return usePanelSelection(workbench, () => {
+    const state = workbench.layout.store.getState();
+    const modeId = workbench.modes.getActiveModeId();
+    const pages = workbench.pages.store.getState();
+    const resource = pages.location?.resource;
+    const page = pages.pages[pages.activePageId ?? ""];
+    const hasPageContent = region === "main" && Boolean(resolvePageContent(pages) || page?.main.empty);
+    const modePanel = getWorkbenchModePanelForRegion(region);
+    const panelAvailable =
+      !modePanel || isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, modePanel);
 
-  return useWorkbenchStore(workbench.layout.store, (state) => {
     if (chrome !== undefined) return chrome !== false;
     if (!panelAvailable) return false;
     if (hasPageContent) return true;

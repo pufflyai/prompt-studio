@@ -26,7 +26,7 @@ const focusRegion = (
 export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
   const { workbench, region, children, ...boxProps } = props;
   const keyboardActive = useWorkbenchStore(workbench.keyboard.store, (state) => state.active);
-  const activeRegion = useWorkbenchStore(workbench.focus.store, (state) => state.activeRegion);
+  const focused = useWorkbenchStore(workbench.focus.store, (state) => state.activeRegion === region);
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -47,8 +47,8 @@ export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
   }, [workbench, region]);
 
   useEffect(() => {
-    focusRegion(ref.current, region, activeRegion, keyboardActive);
-  }, [activeRegion, region, keyboardActive]);
+    if (focused) focusRegion(ref.current, region, region, keyboardActive);
+  }, [focused, region, keyboardActive]);
 
   return (
     <Box

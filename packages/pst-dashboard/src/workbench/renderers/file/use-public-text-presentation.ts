@@ -17,9 +17,14 @@ export const usePublicTextPresentation = (connect: () => NativeTextPresentation,
   const [openingError, setOpeningError] = useState<string>();
   const retryRef = useRef<() => Promise<void>>(async () => {});
   const [presentation] = useState(() => createRetainedTextPresentation(() => connectRef.current()));
+  // The inert host controls input. The keyed editor lifetime owns the connection.
+  useEffect(
+    () => () => {
+      void presentation.close().catch(() => {});
+    },
+    [presentation],
+  );
   useEffect(() => {
-    // Retained views keep their document DOM while their public authority closes and reopens.
-    setOpeningError(undefined);
     if (!open) return;
     let mounted = true;
     const receive = async (operation: () => Promise<TextEditingSession | undefined>) => {
@@ -36,11 +41,10 @@ export const usePublicTextPresentation = (connect: () => NativeTextPresentation,
       }
     };
     retryRef.current = () => receive(presentation.retry);
-    void receive(presentation.open);
+    void receive(presentation.resume);
     return () => {
       mounted = false;
       retryRef.current = async () => {};
-      void presentation.close().catch(() => {});
     };
   }, [open, presentation]);
   return { session, openingError, presentation, retry: () => retryRef.current() };

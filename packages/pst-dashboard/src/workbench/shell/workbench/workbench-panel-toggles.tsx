@@ -6,8 +6,7 @@ import { resolveArrangement } from "../../model/registries/layout/panel-position
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
 import { WorkbenchIcon } from "../shared/icon";
 import { usePanelPolicy } from "../shared/use-panel-policy";
-import { useWorkbenchCompositionPanels } from "../shared/use-workbench-composition-panels";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { usePanelSelection, useWorkbenchStore } from "../shared/use-workbench-store";
 import { useWorkbenchRegionContent } from "./use-workbench-region-content";
 
 export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
@@ -17,9 +16,16 @@ export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
   const secondary = usePanelPolicy(workbench, "secondary");
   const side = usePanelPolicy(workbench, "side");
   const hasNavigation = useWorkbenchRegionContent(workbench, "sidenav");
-  const composition = useWorkbenchCompositionPanels(workbench, ["secondary", "side"]);
-  const hasSide = useWorkbenchRegionContent(workbench, "side") || composition.side.addable.length > 0;
-  const hasBottom = useWorkbenchRegionContent(workbench, "secondary") || composition.secondary.addable.length > 0;
+  const addable = usePanelSelection(
+    workbench,
+    () => ({
+      side: workbench.composition.panelsFor("side").addable.length > 0,
+      secondary: workbench.composition.panelsFor("secondary").addable.length > 0,
+    }),
+    "composition",
+  );
+  const hasSide = useWorkbenchRegionContent(workbench, "side") || addable.side;
+  const hasBottom = useWorkbenchRegionContent(workbench, "secondary") || addable.secondary;
   const panels = [
     {
       region: "sidenav",

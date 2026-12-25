@@ -23,7 +23,7 @@ import { toTreeListSection } from "./tree-list-adapter";
 import { TreeModeReturn } from "./tree-mode-return";
 import { TreeParamsDialog } from "./tree-params-dialog";
 import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
-import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
+import { useTreeViewState } from "./tree-presentation-state";
 import { createTreeTabDropHandler } from "./tree-tab-drop";
 import { TreeViewBody } from "./tree-view-body";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
@@ -138,6 +138,12 @@ const createTreeListRegions = (
   };
 };
 
+const hasDraggableResource = (section: TreeViewSection) =>
+  section.nodes.some(
+    (node) =>
+      node.canDrag && (node.target?.kind === "page" || node.target?.kind === "panel") && Boolean(node.target.resource),
+  );
+
 export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { workbench, treeViewId, activeNodeId, resource, viewId } = props;
   const { renderParamField, onOpenResourceError, onSidenavContextActionsChange } = props;
@@ -230,7 +236,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     childrenByNodeId,
   });
 
-  useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
   const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading || Boolean(treeState.loading));
 
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
@@ -251,17 +256,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   });
   // Resource rows that open as pages or panels can be dragged out to tabs from Navigation,
   // docked widgets and status-bar popovers.
-  const tabDrag =
-    isSidenav ||
-    ((hostRegion !== "main" || Boolean(props.statusBar)) &&
-      body.some((section) =>
-        section.nodes.some(
-          (node) =>
-            node.canDrag &&
-            (node.target?.kind === "page" || node.target?.kind === "panel") &&
-            Boolean(node.target.resource),
-        ),
-      ));
+  const tabDrag = isSidenav || ((hostRegion !== "main" || Boolean(props.statusBar)) && body.some(hasDraggableResource));
   const treeControls = {
     draggable: tabDrag,
     onToggleSection: toggleSection,
@@ -312,6 +307,8 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           }}
         >
           <TreeViewBody
+            deferRows={levelTransition.depth > 0}
+            restore={{ key: presentationKey, query, top: presentation.scrollTop }}
             {...treeControls}
             activeNodeId={activeNodeSelection}
             expandedNodeIds={treeState.expandedNodeIds}

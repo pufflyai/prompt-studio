@@ -55,10 +55,12 @@ export const useTabDrag = () => useContext(TabDragContext);
 export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; children: ReactNode }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, children } = props;
-  useWorkbenchStore(workbench.layout.store, (state) => state.layout);
-  useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);
   const [activeId, setActiveId] = useState<string>();
   const [activePanel, setActivePanel] = useState<WorkbenchPositionedRegion>();
+  // Only an in-flight drag needs to recompute its destinations on layout changes.
+  const dragging = Boolean(activeId || activePanel);
+  useWorkbenchStore(workbench.layout.store, (state) => dragging && state.layout);
+  useWorkbenchStore(workbench.modes.store, (state) => dragging && state.activeModeId);
   const [panelDrop, setPanelDrop] = useState<WorkbenchPanelPosition>();
   const [drop, setDrop] = useState<TabDrop>();
   const origin = useRef<{ x: number; y: number } | undefined>(undefined);

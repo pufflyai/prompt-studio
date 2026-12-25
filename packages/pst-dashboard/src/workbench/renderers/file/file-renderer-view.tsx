@@ -132,13 +132,48 @@ const useFileLoadNotice = (
   });
 };
 
+// The focus plugin mounts once per visit. A refresh within that visit must
+// never pull focus back from a control the user chose in the meantime.
+const useFileFocusHandoff = (props: WorkbenchFileRendererViewProps, cacheKey: string, open: boolean) => {
+  const { workbench } = props;
+  const visible = open && props.presentationInput?.visible !== false;
+  const focusHandoff = useRef({ cacheKey, attempted: false });
+  useLayoutEffect(() => {
+    if (!visible || focusHandoff.current.cacheKey !== cacheKey) focusHandoff.current = { cacheKey, attempted: false };
+  }, [cacheKey, visible]);
+  if (!visible) return undefined;
+  return (editor: HTMLElement) => {
+    if (focusHandoff.current.attempted) return false;
+    focusHandoff.current.attempted = true;
+    const panelRegion = props.presentationInput?.panel.region;
+    const region = editor.closest("[data-workbench-focus-region]");
+    const active = editor.ownerDocument.activeElement;
+    return (
+      workbench.activation.isActive() &&
+      !workbench.keyboard.store.getState().active &&
+      workbench.focus.getActiveRegion() === panelRegion &&
+      region?.getAttribute("data-workbench-focus-region") === panelRegion &&
+      (active === region || active === editor.ownerDocument.body)
+    );
+  };
+};
+
+const useFilePlacementOpen = (props: WorkbenchFileRendererViewProps) => {
+  const { workbench } = props;
+  const hostedOpen = props.presentationInput?.placementOpen;
+  const openPlacements = useOpenPlacementIds(
+    workbench,
+    hostedOpen === undefined && Boolean(props.placement?.placementIdentity),
+  );
+  return !props.placement?.placementIdentity || (hostedOpen ?? openPlacements.has(props.placement.instanceId));
+};
+
 export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, contribution } = props;
   const resource = props.placement?.resource;
   const instanceId = props.placement?.instanceId;
-  const openPlacements = useOpenPlacementIds(workbench);
-  const open = !props.placement?.placementIdentity || openPlacements.has(props.placement.instanceId);
+  const open = useFilePlacementOpen(props);
   const position = props.placement?.position;
   const sectionNavigation = getFileSectionNavigation(resource);
   const requestedSection = props.placement?.section;
@@ -173,10 +208,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
     authority,
   });
   const rendererRef = useRef<HTMLDivElement>(null);
-  const focusHandoff = useRef({ cacheKey, attempted: false });
-  useLayoutEffect(() => {
-    if (focusHandoff.current.cacheKey !== cacheKey) focusHandoff.current = { cacheKey, attempted: false };
-  }, [cacheKey]);
+  const focusOnOpen = useFileFocusHandoff(props, cacheKey, open);
   useFileSectionSelection(workbench, resource, sectionNavigation);
   const currentLoaded = isCurrentLoadedFile(loaded, loadKey) ? loaded : null;
   const loadError = error?.loadKey === loadKey ? error.message : undefined;
@@ -235,23 +267,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
           content={currentLoaded}
           position={position}
           editorKey={editorKey}
-          focusOnOpen={(editor) => {
-            // Refreshes can remount the editor without opening another document.
-            if (focusHandoff.current.attempted) return false;
-            focusHandoff.current.attempted = true;
-            const panelRegion = props.presentationInput?.panel.region;
-            const region = editor.closest("[data-workbench-focus-region]");
-            const active = editor.ownerDocument.activeElement;
-            return (
-              open &&
-              props.presentationInput?.visible !== false &&
-              workbench.activation.isActive() &&
-              !workbench.keyboard.store.getState().active &&
-              workbench.focus.getActiveRegion() === panelRegion &&
-              region?.getAttribute("data-workbench-focus-region") === panelRegion &&
-              (active === region || active === editor.ownerDocument.body)
-            );
-          }}
+          focusOnOpen={focusOnOpen}
           errorNotice={errorNotice}
           selectionToolbar={
             <ResourceMarkdownSelectionActions
