@@ -1,18 +1,12 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { e2eExtensions } from "../default-extensions";
 import { cleanupDirs, createGitRepo, runPstdioAsync } from "./helpers";
-import { type ApiInstance, getFreePort, startApi } from "./start-api";
+import { type ApiInstance, startApi } from "./start-api";
 import { FLOW_TIMEOUT, SETUP_TIMEOUT } from "./timeouts";
-
-type OpencodeRequest = {
-  type: "session.create" | "session.model" | "session.message";
-  directory: string | null;
-  body: unknown;
-};
 
 type SessionResponse = {
   id: string;
@@ -23,9 +17,13 @@ type SessionResponse = {
 };
 
 let api: ApiInstance;
-let opencodeServer: ReturnType<typeof Bun.serve>;
+let requestLog: string;
 const dirs: string[] = [];
-const opencodeRequests: OpencodeRequest[] = [];
+const readRequests = () =>
+  readFileSync(requestLog, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
 const sessionId = "opencode-e2e-session";
 
 const run = (args: string[], cwd: string, timeout?: number) =>
@@ -45,14 +43,14 @@ const readProjectId = (repo: string) => {
   return config.project_id;
 };
 
-// This is a hermetic OpenCode binary stub. It only supports the discovery
-// commands pstdio needs for availability/model listing and fails every other
-// invocation, so CI cannot accidentally launch a real token-backed provider.
+// Run the mock as the harness-owned child. OpenCode ignores previously stored server URLs.
 const createOpencodeBinary = () => {
   const binDir = join(tmpdir(), `pstdio-e2e-opencode-bin-${crypto.randomUUID()}`);
   mkdirSync(binDir, { recursive: true });
   dirs.push(binDir);
 
+  requestLog = join(binDir, "opencode.requests");
+  writeFileSync(requestLog, "");
   const opencodePath = join(binDir, "opencode");
   writeFileSync(
     opencodePath,
@@ -66,6 +64,9 @@ const createOpencodeBinary = () => {
       '  echo \'[{"id":"openai/gpt-5.5"},{"id":"openai/gpt-5.3-codex"}]\'',
       "  exit 0",
       "fi",
+      'if [ "$1" = "serve" ]; then',
+      '  exec bun "$OPENCODE_FIXTURE" "$0.requests" "$@"',
+      "fi",
       'echo "unexpected opencode command: $*" >&2',
       "exit 1",
       "",
@@ -76,99 +77,6 @@ const createOpencodeBinary = () => {
   return binDir;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === "object" && !Array.isArray(value);
-
-const isCreateModel = (body: unknown) => {
-  if (!isRecord(body) || !isRecord(body.model)) return false;
-  return body.model.providerID === "openai" && body.model.id === "gpt-5.5";
-};
-
-const invalidModelResponse = (body: unknown) =>
-  new Response(JSON.stringify({ success: false, error: "invalid model payload", body }), {
-    status: 400,
-    headers: { "content-type": "application/json" },
-  });
-
-const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-
-const completedMessages = () => [
-  { type: "user", id: "msg_e2e_user", time: { created: 1 }, text: "external repo session smoke" },
-  {
-    type: "assistant",
-    id: "msg_e2e_assistant",
-    agent: "build",
-    model: { id: "gpt-5.5", providerID: "openai" },
-    time: { created: 2 },
-    content: [{ type: "text", text: "done" }],
-  },
-  { type: "idle", id: "msg_e2e_idle", outcome: "succeeded", time: { created: 3 } },
-];
-
-// This is a protocol mock for the OpenCode HTTP server. The test exercises
-// pstdio's OpenCode adapter payloads without starting OpenCode itself.
-const startOpencodeServer = async () => {
-  const port = await getFreePort();
-
-  return Bun.serve({
-    hostname: "127.0.0.1",
-    port,
-    async fetch(request) {
-      const url = new URL(request.url);
-      const route = `${request.method} ${url.pathname}`;
-
-      if (url.pathname === "/api/info") {
-        return jsonResponse({ version: "2.2.5" });
-      }
-
-      if (route === "POST /api/session") {
-        const body = await request.json();
-        opencodeRequests.push({ type: "session.create", directory: url.searchParams.get("location[directory]"), body });
-
-        if (!isCreateModel(body)) return invalidModelResponse(body);
-        return jsonResponse({ data: { id: sessionId } });
-      }
-
-      if (route === `POST /api/session/${sessionId}/model`) {
-        const body = await request.json();
-        opencodeRequests.push({ type: "session.model", directory: url.searchParams.get("location[directory]"), body });
-        if (!isCreateModel(body)) return invalidModelResponse(body);
-        return new Response(null, { status: 204 });
-      }
-      if (url.pathname.endsWith("/wait")) return new Response(null, { status: 204 });
-      if (["/api/provider", "/api/integration", "/api/command"].includes(url.pathname))
-        return jsonResponse({ data: [] });
-
-      if (route === `POST /api/session/${sessionId}/prompt`) {
-        const body = await request.json();
-        opencodeRequests.push({
-          type: "session.message",
-          directory: url.searchParams.get("location[directory]"),
-          body,
-        });
-
-        return jsonResponse({ data: { id: "msg_e2e_prompt" } });
-      }
-
-      if (route === `GET /api/session/${sessionId}/message`) {
-        return jsonResponse({ data: completedMessages(), cursor: {} });
-      }
-
-      return jsonResponse({ error: `Unexpected OpenCode request ${request.method} ${url.pathname}` }, 404);
-    },
-  });
-};
-
-const pointApiAtOpencodeServer = (url: string) => {
-  const storeDir = join(api.homePath, "state");
-  mkdirSync(storeDir, { recursive: true });
-  writeFileSync(join(storeDir, "pstdio.harness-open-code.json"), `${JSON.stringify({ serverUrl: url }, null, 2)}\n`);
-};
-
 const waitForCompletedSession = async (createdSessionId: string) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const res = await fetch(`${api.url}/v1/sessions/${createdSessionId}`);
@@ -177,35 +85,33 @@ const waitForCompletedSession = async (createdSessionId: string) => {
 
     if (session.status === "completed") return session;
     if (session.status === "failed") {
-      throw new Error(`OpenCode session failed. Requests: ${JSON.stringify(opencodeRequests)}`);
+      throw new Error(`OpenCode session failed. Requests: ${JSON.stringify(readRequests())}`);
     }
 
     await Bun.sleep(100);
   }
 
-  throw new Error(`OpenCode session did not complete. Requests: ${JSON.stringify(opencodeRequests)}`);
+  throw new Error(`OpenCode session did not complete. Requests: ${JSON.stringify(readRequests())}`);
 };
 
 beforeAll(async () => {
   const binDir = createOpencodeBinary();
-  opencodeServer = await startOpencodeServer();
+
   api = await startApi({
     env: {
       PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions("harness-open-code"),
+      OPENCODE_FIXTURE: join(import.meta.dir, "opencode-server-fixture.ts"),
       PATH: `${binDir}:${process.env.PATH ?? ""}`,
     },
   });
-  pointApiAtOpencodeServer(opencodeServer.url.toString());
 }, SETUP_TIMEOUT);
 
 afterAll(async () => {
-  await api?.stop();
-  opencodeServer?.stop(true);
-});
-
-afterEach(() => {
-  opencodeRequests.length = 0;
-  cleanupDirs(dirs);
+  try {
+    await api?.stop();
+  } finally {
+    cleanupDirs(dirs);
+  }
 });
 
 describe("pst sessions create with mocked OpenCode protocol", () => {
@@ -239,7 +145,7 @@ describe("pst sessions create with mocked OpenCode protocol", () => {
       expect(session.last_selected_model).toBe("openai/gpt-5.5");
       expect(session.agent_session_id).toBe(sessionId);
 
-      expect(opencodeRequests).toEqual([
+      expect(readRequests()).toEqual([
         {
           type: "session.create",
           directory: repoPath,
