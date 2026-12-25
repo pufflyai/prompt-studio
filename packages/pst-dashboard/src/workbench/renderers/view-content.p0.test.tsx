@@ -89,6 +89,46 @@ test("the mounted composition preserves authored order, nested controls and both
   expect(workbench.viewMenus.listViewMenus()).toEqual([]);
 });
 
+test("a panel opens at the width its view declares", () => {
+  const workbench = createWorkbench();
+  const show = (size?: { defaultPx: number }) => {
+    const id = size ? "owner.view.sized" : "owner.view.plain";
+    workbench.views.registerView({
+      id,
+      title: id,
+      content: {
+        extensionId: "owner",
+        children: [
+          { kind: "body" },
+          { kind: "panel", id: "side", side: "right", defaultOpen: true, size, view: { kind: "view", id: "details" } },
+        ],
+      },
+      body: { kind: "react", render: () => <span>body</span> },
+    });
+    return renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <ViewContent
+          binding={getWorkbenchRenderers(workbench).getRenderer(id)!}
+          input={
+            {
+              workbench,
+              panel: { region: "main" },
+              instance: { viewId: id, instanceId: "instance" },
+            } as WorkbenchPanelRenderInput
+          }
+        />
+      </WorkbenchThemeProvider>,
+    );
+  };
+  workbench.views.registerView({
+    id: "owner.view.details",
+    title: "Details",
+    body: { kind: "react", render: () => <span>details</span> },
+  });
+  expect(show()).toContain('aria-valuenow="320"');
+  expect(show({ defaultPx: 220 })).toContain('aria-valuenow="220"');
+});
+
 test("reused default-open descendants have a bounded number of mounted bodies", () => {
   const workbench = createWorkbench();
   let mounted = 0;

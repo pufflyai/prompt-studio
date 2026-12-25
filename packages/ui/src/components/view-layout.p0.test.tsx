@@ -89,6 +89,19 @@ test("a toolbar beside only the pagination takes the spare width of its row", ()
   expect(toolbarStyles([row("toolbar", "content"), "pagination"])).toHaveLength(1);
 });
 
+test("a toolbar draws its border on the side of the content", () => {
+  const borders = (layout: ViewNode[]) =>
+    stylesAround(<Board storageKey="border" rows={[]} attributes={[]} />, 'aria-label="Filter', {
+      kind: "kanban",
+      layout,
+    })
+      .map((css) => css.match(/border-(top|bottom)-width:1px/)?.[1])
+      .filter(Boolean);
+  expect(borders(["toolbar", "content", "dialog"])).toEqual(["bottom"]);
+  expect(borders(["content", "toolbar", "dialog"])).toEqual(["top"]);
+  expect(borders([column("content", row("toolbar")), "dialog"])).toEqual(["top"]);
+});
+
 test("the transcript and composer stay visible beside each other, including inside nested columns", () => {
   const chat = (
     <ChatPanel messages={[]} emptyStateTitle="No messages" emptyStateDescription="" chatInputPlaceholder="Message" />

@@ -127,7 +127,22 @@ const GroupedInspector: Story = {
 const SmallInspector: Story = {
   id: "patterns-param-editor-inspector--small-inspector",
   ...GroupedInspector,
-  args: { ...GroupedInspector.args, variant: "small" },
+  args: {
+    ...GroupedInspector.args,
+    variant: "small",
+    groups: [
+      {
+        id: "placement",
+        title: "Placement",
+        params: [
+          { id: "position", type: "vector", name: "Position", defaultValue: { x: 85, y: 690 } },
+          { id: "opacity", type: "number", name: "Opacity", defaultValue: 80, min: 0, max: 100, step: 1 },
+          { id: "layer", type: "readOnly", name: "Layer", value: "Caption" },
+        ],
+      },
+      ...GroupedInspector.args!.groups!,
+    ],
+  },
 };
 const SerializableReadOnlyValues: Story = {
   id: "patterns-param-editor-inspector--serializable-read-only-values",

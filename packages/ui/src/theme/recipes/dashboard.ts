@@ -106,7 +106,8 @@ export const dashboardRecipe = defineSlotRecipe({
       "&[data-moving=true] [data-dashboard-controls]": { opacity: "0", pointerEvents: "none" },
       "&[data-moving=true] [data-dashboard-selection]": { opacity: "0" },
     },
-    cardHeader: { display: "flex", alignItems: "center", gap: "xs", p: "sm", minW: "0" },
+    // As tall as the editing controls it can hold, so editing does not push the content down.
+    cardHeader: { display: "flex", alignItems: "center", gap: "xs", p: "sm", minW: "0", minH: "12" },
     cardHeading: { flex: "1", minW: "0", gap: "2xs", overflowWrap: "anywhere" },
     cardDescription: { textStyle: "label/XS/regular", color: "fg.muted", lineClamp: 2, overflowWrap: "anywhere" },
     widgetToolbar: {

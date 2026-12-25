@@ -12,6 +12,7 @@ import {
   useRef,
 } from "react";
 import { ListRow } from "../list-row/list-row";
+import { computeTreePaddingLeft } from "../list-row/list-row-root-props";
 import { nativeReorderMotion } from "../primitives/reorder-motion";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
 import {
@@ -213,7 +214,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
 
   const rowProps = {
     ...listRowItem,
-    depth: level,
+    pl: computeTreePaddingLeft(level, hasChildren),
     variant: nodeRowVariant ?? rowVariant,
     isSelected: isActive,
     isExpanded: expanded,

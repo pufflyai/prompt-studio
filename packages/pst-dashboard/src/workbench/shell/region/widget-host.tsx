@@ -65,6 +65,12 @@ const WorkbenchRenderedWidgetFrame = (props: { children: ReactNode; centered: bo
   );
 };
 
+// A tree owns its scrollbar. Its virtual spacer must not size the region to the full file list
+// and turn every row into a visible row. A view with side panels divides the region's height,
+// so a long panel scrolls alone and does not push the body and the action strip out of view.
+const scrollsItself = (view: RegisteredWorkbenchView | undefined) =>
+  view?.body.kind === "tree" || view?.content?.children.some((child) => child.kind === "panel");
+
 const noopRefresh = () => undefined;
 
 const toHostedPanel = (input: {
@@ -140,9 +146,7 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
       w="full"
       position="relative"
       overflow="hidden"
-      // A tree owns its scrollbar. Its virtual spacer must not size the region
-      // to the full file list and turn every row into a visible row.
-      contain={view?.body.kind === "tree" && !sizesToContentHeight(props.sizing) ? "size" : undefined}
+      contain={scrollsItself(view) && !sizesToContentHeight(props.sizing) ? "size" : undefined}
     >
       <WorkbenchActionErrors workbench={workbench} target={placement.widgetId} />
       {renderer ? (

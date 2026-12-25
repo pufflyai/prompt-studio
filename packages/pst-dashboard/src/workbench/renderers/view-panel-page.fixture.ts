@@ -10,6 +10,7 @@ export const installViewPanelPage = () => {
       focus() {}
     },
     querySelector: () => ({}),
+    getElementById: () => null,
   });
   for (const name of names)
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: page });

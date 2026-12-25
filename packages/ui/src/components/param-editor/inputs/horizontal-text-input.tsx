@@ -68,7 +68,7 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
   if (readOnly) {
     return (
       <Box position="relative" flex="1" minW="12.5rem">
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <ParamEditorReadOnlyValue preserveWhitespace>{value}</ParamEditorReadOnlyValue>
         </Flex>
@@ -78,7 +78,7 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
 
   return (
     <Box position="relative" flex="1" minW="12.5rem">
-      <Box position="relative" minHeight="2rem">
+      <Box position="relative" minHeight="var(--param-row-height, 2rem)">
         {!isExpanded ? (
           <Flex alignItems="center" justifyContent="space-between" height="2rem" gap="xs">
             {!hideLabel && <ParamEditorLabel name={name} description={description} />}

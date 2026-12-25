@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, Text } from "@chakra-ui/react";
+import { Box, chakra, HStack, Icon, Text } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
 import type { DragEvent } from "react";
 import { HighlightedText } from "../collection-view/highlighted-text";
@@ -35,9 +35,22 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
     );
   }
 
+  const weight = item.emphasized ? "semibold" : undefined;
   return (
     <HStack gap="compact" minW="0" maxW="full" flex="1">
-      {item.eyebrow ? (
+      {item.lead ? (
+        <Text
+          textStyle="paragraph/S/regular"
+          w={item.lead.width ? `${item.lead.width}px` : undefined}
+          maxW="40%"
+          flexShrink={0}
+          fontWeight={weight}
+          truncate
+        >
+          <HighlightedText text={item.lead.text} query={item.highlight ?? ""} />
+        </Text>
+      ) : null}
+      {item.eyebrow && !item.lead ? (
         <Text
           data-testid="list-row-eyebrow"
           minW="0"
@@ -51,7 +64,14 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
         </Text>
       ) : null}
       <Text textStyle="paragraph/S/regular" minW="0" truncate>
-        <HighlightedText text={item.title} query={item.highlight ?? ""} />
+        <chakra.span fontWeight={weight}>
+          <HighlightedText text={item.title} query={item.highlight ?? ""} />
+        </chakra.span>
+        {item.summary ? (
+          <chakra.span color="fg.muted" ms="xs">
+            {item.summary}
+          </chakra.span>
+        ) : null}
       </Text>
     </HStack>
   );
@@ -70,7 +90,7 @@ const KanbanRendererListStatusIcon = (props: KanbanRendererListItemContentProps)
         aria-hidden={!item.statusLabel}
         boxSize="1rem"
         colorPalette={item.statusColorPalette ?? item.countColorPalette ?? "gray"}
-        color={item.statusColor ?? (item.isGroup || item.statusColorPalette ? "colorPalette.solid" : "fg.muted")}
+        color={item.statusColor ?? (item.isGroup || item.statusColorPalette ? "colorPalette.fg" : "fg.muted")}
       />
     </Tooltip>
   );

@@ -9,6 +9,7 @@ import type { KanbanRendererColumnGroup } from "./kanban-renderer-grouping";
 import {
   collectDisplayBadges,
   collectDisplayCustomSlots,
+  collectRowText,
   findEnumOption,
   resolveListDropTargetColumnKey,
 } from "./kanban-renderer-helpers";
@@ -73,16 +74,19 @@ export const buildKanbanRendererListItems = <TRow extends KanbanRendererRow>(
     input.hasPageGroupCounts && group.count !== undefined ? Math.max(0, group.count - group.rows.length) : undefined;
 
   const toListItem = (row: TRow, placement?: { columnKey?: string; rowKey?: string }): KanbanRendererListItem => {
+    const { text, rest } = collectRowText(row, attributes, listDisplayProperties);
     const shorthand = typeof row.attributes.id === "string" ? row.attributes.id : undefined;
 
     return {
       id: row.id,
       eyebrow: shorthand && shorthand !== row.title ? shorthand : undefined,
       title: row.title,
+      ...text,
+      emphasized: row.emphasized,
       highlight: search,
       ...getRowStatusPresentation(row),
-      badges: collectDisplayBadges(row, attributes, listDisplayProperties),
-      customSlots: collectDisplayCustomSlots(row, attributes, listDisplayProperties),
+      badges: collectDisplayBadges(row, attributes, rest),
+      customSlots: collectDisplayCustomSlots(row, attributes, rest),
       contextMenuActions: getRowContextMenuActions?.(row),
       onClick: () => onRowClick?.(row),
       onBadgeChange: onAttributeChange

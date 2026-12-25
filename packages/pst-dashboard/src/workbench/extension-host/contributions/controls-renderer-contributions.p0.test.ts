@@ -14,9 +14,18 @@ test("Settings queries pass the current display language for dynamic labels", as
         return { groups: [] };
       },
     },
-    [{ id: "settings", extensionId: "owner.one", title: "Settings", queryHandlerId: "settings.query" }],
+    [
+      {
+        id: "settings",
+        extensionId: "owner.one",
+        title: "Settings",
+        density: "compact",
+        queryHandlerId: "settings.query",
+      },
+    ],
   );
   const renderer = getWorkbenchRenderers(workbench).getControlsRenderer("settings")!;
+  expect(renderer.density).toBe("compact");
   await renderer.executeQuery(undefined, new AbortController().signal, undefined, true, "fr");
   await renderer.executeQuery(undefined, new AbortController().signal, undefined, false, "ja");
   expect(calls[0]).toMatchObject({ locale: "fr", supportsCredentialFields: true });

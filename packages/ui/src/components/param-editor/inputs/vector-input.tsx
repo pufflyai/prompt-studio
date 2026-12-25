@@ -21,6 +21,7 @@ interface VectorInputProps {
   onChange: (id: string, value: VectorValue) => void;
   readOnly?: boolean;
   fullWidth?: boolean;
+  size?: "xs" | "sm";
 }
 
 interface VectorAxisFieldProps {
@@ -30,12 +31,13 @@ interface VectorAxisFieldProps {
   min?: number;
   max?: number;
   step?: number;
+  size?: "xs" | "sm";
   onCommit: (value: number) => void;
 }
 
 // A single axis: the shared NumberInput (label/slider hidden) prefixed with its axis letter.
 const VectorAxisField = (props: VectorAxisFieldProps) => {
-  const { label, fieldId, value, min, max, step, onCommit } = props;
+  const { label, fieldId, value, min, max, step, size, onCommit } = props;
 
   return (
     <Flex alignItems="center" gap="1" flexShrink={0}>
@@ -52,6 +54,7 @@ const VectorAxisField = (props: VectorAxisFieldProps) => {
         step={step}
         hideLabel
         hideSlider
+        size={size}
         onChange={(_, next) => onCommit(next)}
       />
     </Flex>
@@ -93,7 +96,12 @@ export const VectorInput = (props: VectorInputProps) => {
   }
 
   return (
-    <ParamEditorControlItem hideLabel={props.hideLabel} name={name} description={description} orientation="stacked">
+    <ParamEditorControlItem
+      hideLabel={props.hideLabel}
+      name={name}
+      description={description}
+      orientation={props.size === "xs" ? "inline" : "stacked"}
+    >
       <ParamEditorInlineGroup>
         <VectorAxisField
           label={xLabel}
@@ -102,6 +110,7 @@ export const VectorInput = (props: VectorInputProps) => {
           min={min}
           max={max}
           step={step}
+          size={props.size}
           onCommit={(next) => commitAxis("x", next)}
         />
         <VectorAxisField
@@ -111,6 +120,7 @@ export const VectorInput = (props: VectorInputProps) => {
           min={min}
           max={max}
           step={step}
+          size={props.size}
           onCommit={(next) => commitAxis("y", next)}
         />
       </ParamEditorInlineGroup>

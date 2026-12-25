@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { MermaidZoomControls } from "./mermaid-toolbar";
 import { createSvgDataUrl } from "./svg-data-url";
 
+// Inside a document the controls would hide part of the diagram, so they wait for the pointer or the keyboard.
+const controlsOnDemand = {
+  "@media (hover: hover)": {
+    "&:not(:hover, :focus-within) [data-mermaid-controls]": { opacity: 0 },
+  },
+};
+
 interface MermaidSvgViewProps {
   svg: string;
   zoom: number;
@@ -78,6 +85,7 @@ export const MermaidSvgView = (props: MermaidSvgViewProps) => {
   return (
     <Box
       data-testid="mermaid-diagram-surface"
+      css={overlayActions ? controlsOnDemand : undefined}
       position="relative"
       minHeight={minHeight}
       maxHeight={maxHeight}

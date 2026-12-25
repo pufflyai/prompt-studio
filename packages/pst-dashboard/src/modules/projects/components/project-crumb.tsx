@@ -49,7 +49,7 @@ interface ProjectCrumbProps {
   workbench: WorkbenchCore;
 }
 
-// The project breadcrumb returns the Sidenav to the project's navigation root.
+// The project breadcrumb leaves an app mode and returns the Sidenav to the project's navigation root.
 export const ProjectCrumb = (props: ProjectCrumbProps) => {
   const { workbench } = props;
   const projectName = useDashboardProjectName(workbench);
@@ -63,9 +63,7 @@ export const ProjectCrumb = (props: ProjectCrumbProps) => {
         maxW="2xs"
         minW="0"
         justifyContent="flex-start"
-        onClick={() => {
-          workbench.pages.setNavigationLocation(null);
-        }}
+        onClick={() => workbench.pageLocations.navigateToProject()}
         {...projectButtonInteraction}
       >
         <HStack gap="xs" minW="0">

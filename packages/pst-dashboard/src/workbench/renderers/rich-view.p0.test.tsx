@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { Button } from "@chakra-ui/react";
 import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import {
@@ -210,4 +211,37 @@ test("every view in a composition loads its own data, including one view shown i
   await act(async () => toggle.props.onClick());
   expect(handles()).toHaveLength(2);
   expect(findBody()).toBe(body);
+});
+
+test("a Panel's toggle sits at the Panel's end of the row and is filled only while the Panel is open", async () => {
+  const { workbench } = setup(
+    [
+      { kind: "panel", id: "properties", side: "right", view: { kind: "view", id: "properties" } },
+      { kind: "live" },
+      { kind: "panel", id: "layers", side: "left", view: { kind: "view", id: "layers" } },
+      { kind: "body" },
+    ],
+    {
+      getSnapshot: () => ({ content: [{ id: "tools", rows: [{ id: "undo", label: "Undo" }] }] }),
+      subscribe: () => () => {},
+    },
+  );
+  for (const [name, title] of [
+    ["properties", "Properties"],
+    ["layers", "Layers"],
+  ])
+    workbench.views.registerView({
+      id: `owner.view.${name}`,
+      title: title!,
+      body: { kind: "react", render: () => null },
+    });
+  await render(workbench);
+  const controls = () => renderer!.root.findAllByType(Button).map((node) => node.props);
+  const label = (props: ReturnType<typeof controls>[number]) => props["aria-label"] ?? [props.children].flat().at(-1);
+  const labels = () => controls().map(label);
+  const variant = (name: string) => controls().find((props) => label(props) === name)!.variant;
+  expect(labels()).toEqual(["Layers", "Undo", "Properties"]);
+  expect([variant("Layers"), variant("Properties")]).toEqual(["ghost", "ghost"]);
+  await act(async () => buttons().at(-1)!.props.onClick());
+  expect([variant("Layers"), variant("Properties")]).toEqual(["ghost", "subtle"]);
 });

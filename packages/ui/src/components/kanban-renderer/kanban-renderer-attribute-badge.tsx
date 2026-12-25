@@ -1,4 +1,4 @@
-import { Badge, Icon } from "@chakra-ui/react";
+import { Badge, Icon, Text } from "@chakra-ui/react";
 import { Check, ChevronDown } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
 import { getIconComponent } from "@/components/primitives/icon-options";
@@ -45,6 +45,12 @@ export const KanbanRendererAttributeBadge = (props: KanbanRendererAttributeBadge
       </Switch>
     );
   }
+  if (badge.plain)
+    return (
+      <Text textStyle="label/XS" color="fg.muted" px="2xs" whiteSpace="nowrap">
+        {badge.label}
+      </Text>
+    );
   const options = badge.options ?? [];
   const canEdit = Boolean(onChange && badge.isEditable && options.length > 0);
   const isMultiValue = Array.isArray(badge.value);

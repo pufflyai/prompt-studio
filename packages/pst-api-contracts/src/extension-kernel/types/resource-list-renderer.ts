@@ -11,11 +11,15 @@ export interface ResourceListRendererSettings extends Omit<KanbanRendererSetting
 /** A child resource. Children can have their own children, rendered at increasing indents. */
 export interface ResourceListRendererChildRow extends KanbanRendererRow {
   icon?: string;
+  /** Make the row stand out, such as an unread message. */
+  emphasized?: boolean;
   children?: ResourceListRendererChildRow[];
 }
 
 export interface ResourceListRendererRow extends KanbanRendererRow {
   icon?: string;
+  /** Make the row stand out, such as an unread message. */
+  emphasized?: boolean;
   /** Child resources, rendered underneath their parent. */
   children?: ResourceListRendererChildRow[];
 }

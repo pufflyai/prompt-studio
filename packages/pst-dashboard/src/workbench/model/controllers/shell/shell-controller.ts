@@ -59,7 +59,7 @@ export const createWorkbenchShellController = (input: {
       requireAction(region, open ? "open" : "close");
       if (region === "side") {
         if (!open) input.sidePanel.setMode("closed");
-        else if (input.sidePanel.getMode() === "closed") input.sidePanel.setMode("attached");
+        else input.sidePanel.open();
         return;
       }
       input.layout.setRegionVisible(region, open);

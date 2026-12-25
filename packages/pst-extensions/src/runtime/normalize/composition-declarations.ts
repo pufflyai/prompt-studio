@@ -147,6 +147,7 @@ export const modeDeclarationSchema = z
     regions: z.array(region),
     floatingPanels: z.enum(["visible", "hidden"]).optional(),
     canFullscreen: z.boolean().optional(),
+    singleHeader: z.boolean().optional(),
     defaultTheme: localRefSchema("theme").optional(),
     chrome: z
       .object(

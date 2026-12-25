@@ -10,6 +10,7 @@ export const extensionControlsRendererRecordSchema = extensionRendererRecordBase
   applyHandlerId: z.string().optional(),
   resetHandlerId: z.string().optional(),
   defaultValues: controlValuesSchema.optional(),
+  density: z.enum(["compact"]).optional(),
 });
 
 export type ExtensionControlsRendererRecord = z.infer<typeof extensionControlsRendererRecordSchema>;

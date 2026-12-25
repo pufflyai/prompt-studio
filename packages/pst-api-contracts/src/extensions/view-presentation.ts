@@ -8,6 +8,7 @@ import {
   viewParts,
 } from "../extension-kernel/view-presentation";
 import { localizableStringSchema } from "./common";
+import { regionSizeSchema } from "./placement-metadata";
 
 const nativeKinds = Object.keys(viewParts).filter((kind) => kind !== "card") as ViewPresentation["kind"][];
 
@@ -65,6 +66,7 @@ export const viewChildSchema: z.ZodType<Exclude<ViewChild, { kind: "live" }> | {
       view: ref("view"),
       side: z.enum(["left", "right"]),
       defaultOpen: z.boolean().optional(),
+      size: regionSizeSchema.strict().optional(),
     }),
   ],
 );

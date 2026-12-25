@@ -202,6 +202,7 @@ const registerModes = (input: InternalRegisterWorkbenchExtensionContributionsInp
       regionSettings: mode.regionSettings,
       floatingPanels: mode.floatingPanels,
       canFullscreen: mode.canFullscreen,
+      singleHeader: mode.singleHeader,
       defaultTheme: mode.defaultTheme,
       chrome: mode.chrome,
       activate: () => undefined,

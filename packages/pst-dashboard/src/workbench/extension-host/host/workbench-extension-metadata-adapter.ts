@@ -209,6 +209,7 @@ const modes = (metadata: WorkbenchExtensionMetadata): InternalWorkbenchExtension
     regionSettings: mode.regionSettings,
     floatingPanels: mode.floatingPanels,
     canFullscreen: mode.canFullscreen,
+    singleHeader: mode.singleHeader,
     ...(mode.defaultTheme ? { defaultTheme: contributionRefId(mode.defaultTheme) } : {}),
     ...(mode.chrome
       ? {

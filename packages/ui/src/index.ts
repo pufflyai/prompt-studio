@@ -166,7 +166,7 @@ export {
   SettingsPage,
   type SettingsPageProps,
 } from "./components/settings/settings-page";
-export { ActionLayout, ViewComposition, ViewLayout } from "./components/view-layout";
+export { ActionLayout, useBarBorder, ViewComposition, ViewLayout, ViewToolbarHost } from "./components/view-layout";
 export { HostStorageScope } from "./utils/host-storage";
 export { ScopedDialog, ScopedMenu, ScopedPopover, ScopedTooltip, useScopedMenu } from "./utils/scoped-overlays";
 export { TooltipPanel } from "./utils/scoped-tooltip";

@@ -22,6 +22,8 @@ export interface WorkbenchPageLocationBrowser {
   replace(entry: WorkbenchPageBrowserEntry): void;
   back(): void;
   forward(): void;
+  /** Moves by several entries at once. False when the browser cannot reach that entry. */
+  go(delta: number): boolean;
   onPopState(listener: (entry: WorkbenchPageBrowserEntry) => void): { dispose(): void };
 }
 
@@ -29,7 +31,7 @@ export interface PersistedWorkbenchPageLocation {
   location?: PageLocation;
   // A locationless Main retains its mode while content lives in auxiliary panels.
   modeId?: string;
-  // The last location outside every Sidenav level. Users return here when a level hides the project rows.
+  // The last location in the project mode. Users return here when an app replaces the project Sidenav.
   rootLevel?: PageLocation;
   remembered?: readonly RememberedWorkbenchPageLocation[];
 }
@@ -52,6 +54,12 @@ export interface WorkbenchPageLocationDiagnostic {
   message: string;
 }
 
+/** A history entry in another mode that the user came through. The project root has no location. */
+export interface ModeVisit {
+  index: number;
+  location?: PageLocation;
+}
+
 export interface WorkbenchPageHistoryState {
   kind: "pstdio.page-location";
   index: number;
@@ -59,6 +67,10 @@ export interface WorkbenchPageHistoryState {
   routeKey?: string;
   location?: PageLocation;
   modeId?: string;
+  /** The way out of the entry's app, oldest first. */
+  modeVisits?: readonly ModeVisit[];
+  /** A saved page could not load here, so a later visit still tries it. */
+  unrestored?: true;
   removalVersion?: number;
   removalEpoch?: string;
 }
@@ -102,8 +114,10 @@ export interface WorkbenchPageLocationController {
   /** Update Main's route after selecting a view already in its current tray. */
   select(location: PageLocation): WorkbenchPageNavigationResult;
   navigateToParent(): WorkbenchPageNavigationResult;
-  /** Opens the last location outside every Sidenav level, or the configured default when there is none. */
-  navigateToRootLevel(): WorkbenchPageNavigationResult;
+  /** Shows the project's navigation root. From an app mode, first returns to the last project page. */
+  navigateToProject(): void;
+  /** Returns to where the user was before the active mode, or to the project when that is unknown. */
+  navigateToPreviousMode(): void;
   navigateToDefaultPage(): WorkbenchPageNavigationResult;
   closePlacement(identity: PlacementIdentity): WorkbenchPageNavigationResult;
   removeResource(resource: ResourceRef, retained: readonly PlacementIdentity[], placementsChanged?: boolean): void;

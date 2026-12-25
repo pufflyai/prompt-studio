@@ -11,7 +11,12 @@ import { getIconComponent } from "../primitives/icon-options";
 import { type KanbanActionErrorHandler, runKanbanAction } from "./kanban-renderer-action";
 import { narrowKanbanRows } from "./kanban-renderer-board-columns";
 import { groupRows } from "./kanban-renderer-grouping";
-import { collectDisplayBadges, collectDisplayCustomSlots, findEnumOption } from "./kanban-renderer-helpers";
+import {
+  collectDisplayBadges,
+  collectDisplayCustomSlots,
+  collectRowText,
+  findEnumOption,
+} from "./kanban-renderer-helpers";
 import type { KanbanRendererListItem } from "./kanban-renderer-list";
 import { applyKanbanPageCounts } from "./kanban-renderer-page";
 import {
@@ -79,27 +84,32 @@ export const buildResourceListItems = (input: ResourceListItemsInput): KanbanRen
   });
   const properties = settings.displayProperties.filter((property) => property !== "id");
   const sorted = (values: KanbanRendererRow[]) => (input.page ? values : sortRowsByView(values, sorts, fields));
-  const rowItem = (row: KanbanRendererRow): KanbanRendererListItem => ({
-    id: resourceListRowId(row.id),
-    title: row.title,
-    expandOnClick: false,
-    eyebrow: typeof row.attributes.id === "string" ? row.attributes.id : undefined,
-    highlight: search,
-    ...resourceStatus(row),
-    badges: collectDisplayBadges(row, attributes, properties),
-    customSlots: collectDisplayCustomSlots(row, attributes, properties),
-    onBadgeChange: input.onAttributeChange
-      ? (attributeId, value) =>
-          runKanbanAction(
-            "Update attribute",
-            () => input.onAttributeChange!(row.id, attributeId, value),
-            input.onActionError,
-          )
-      : undefined,
-    onClick: onRowClick ? () => onRowClick(row) : undefined,
-    contextMenuActions: getRowContextMenuActions?.(row),
-    children: settings.showChildren !== false ? sorted(row.children ?? []).map(rowItem) : undefined,
-  });
+  const rowItem = (row: KanbanRendererRow): KanbanRendererListItem => {
+    const { text, rest } = collectRowText(row, attributes, properties);
+    return {
+      id: resourceListRowId(row.id),
+      title: row.title,
+      ...text,
+      emphasized: row.emphasized,
+      expandOnClick: false,
+      eyebrow: typeof row.attributes.id === "string" ? row.attributes.id : undefined,
+      highlight: search,
+      ...resourceStatus(row),
+      badges: collectDisplayBadges(row, attributes, rest),
+      customSlots: collectDisplayCustomSlots(row, attributes, rest),
+      onBadgeChange: input.onAttributeChange
+        ? (attributeId, value) =>
+            runKanbanAction(
+              "Update attribute",
+              () => input.onAttributeChange!(row.id, attributeId, value),
+              input.onActionError,
+            )
+        : undefined,
+      onClick: onRowClick ? () => onRowClick(row) : undefined,
+      contextMenuActions: getRowContextMenuActions?.(row),
+      children: settings.showChildren !== false ? sorted(row.children ?? []).map(rowItem) : undefined,
+    };
+  };
   if (settings.columnGrouping === "none") return sorted(visibleRows).map((row) => rowItem(row));
   const field = attributes.find((field) => field.id === settings.columnGrouping);
   const subFields = (settings.subGroupings ?? []).flatMap((id) => findAttribute(attributes, id) ?? []);

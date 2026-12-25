@@ -1,5 +1,6 @@
-import { Box, HStack, IconButton } from "@chakra-ui/react";
+import { Box, Flex, HStack, IconButton } from "@chakra-ui/react";
 import { ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { createPortal } from "react-dom";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
@@ -15,8 +16,10 @@ import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { FullscreenControls } from "../workbench/fullscreen-controls";
 import { WorkbenchPanelToggles } from "../workbench/workbench-panel-toggles";
 import { WorkbenchContentHeader } from "./content-header";
+import { ControlSlot, useControlSlot } from "./control-slot";
 import { WorkbenchHeaderActions } from "./header-actions";
 import { PageLocation } from "./page-location";
+import { useSingleHeader } from "./use-single-header";
 import { WorkbenchPresence } from "./workbench-presence";
 
 interface WorkbenchNavChromeProps {
@@ -81,18 +84,80 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
   );
 };
 
-const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fillsHeader: boolean }) => {
-  const { workbench, tabbed, fillsHeader } = props;
+const MainPageControls = (props: {
+  workbench: WorkbenchCore;
+  tabbed: boolean;
+  fillsHeader: boolean;
+  grow: boolean;
+}) => {
+  const { workbench, tabbed, fillsHeader, grow } = props;
   if (tabbed && fillsHeader) return null;
   return (
-    <Box flex="1" minW="0" h="full">
+    <Box flex={grow ? "1" : undefined} minW="0" h="full">
       {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
     </Box>
   );
 };
 
-export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
+// The page's own controls take the spare width only when no toolbar follows them.
+const besideToolbar = {
+  "&:empty": { display: "none" },
+  "&:has(+ [data-control-slot]:not(:empty))": { flex: "none" },
+};
+
+interface HeaderContentProps {
+  workbench: WorkbenchCore;
+  hasNav: boolean;
+  hasMainHeader: boolean;
+  tabbed: boolean;
+  fullscreen: boolean;
+  singleHeader: boolean;
+}
+
+/** The page's location and controls, in the main panel's own header or in the app header. */
+const HeaderContent = (props: HeaderContentProps) => {
   const { t: translate } = useWorkbenchTranslation();
+  const { workbench, hasNav, hasMainHeader, tabbed, fullscreen, singleHeader } = props;
+  const chrome = useModeChrome(workbench, "nav");
+  const ownLocation = chrome === undefined && !fullscreen;
+  const showNav = hasNav && !fullscreen;
+  return (
+    <>
+      <Box display={ownLocation ? "contents" : "none"}>
+        <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderLeadingMenuPath} />
+        <WorkbenchNavigationControls workbench={workbench} />
+      </Box>
+      <Box
+        display={showNav ? "block" : "none"}
+        flex={chrome ? "1" : undefined}
+        h="full"
+        minW="0"
+        maxW={chrome ? undefined : "60%"}
+        overflow="hidden"
+      >
+        <WorkbenchRegion workbench={workbench} region="nav" title={translate("navChrome")} />
+      </Box>
+      <Box display={ownLocation ? "contents" : "none"}>
+        <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
+      </Box>
+      {singleHeader ? (
+        <Flex flex="1" align="center" h="full" minW="0" overflowX="auto" scrollbarWidth="none">
+          <ControlSlot name="page-controls" flex="1 0 auto" css={besideToolbar} />
+          <ControlSlot name="page-toolbar" flex="1 0 auto" />
+        </Flex>
+      ) : null}
+      <MainPageControls
+        workbench={workbench}
+        tabbed={tabbed}
+        fillsHeader={Boolean(chrome && showNav)}
+        grow={!singleHeader}
+      />
+      <WorkbenchPresence workbench={workbench} />
+    </>
+  );
+};
+
+export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
   const {
     workbench,
     hasNav,
@@ -108,10 +173,22 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
   const border = useWorkbenchStore(workbench.layout.store, () => workbench.layout.getRegionHeaderBorderBottom("nav"));
   const chrome = useModeChrome(workbench, "nav");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
-  const navFillsHeader = Boolean(chrome && hasNav && !fullscreen);
 
   const hasParticipants = useWorkbenchStore(workbench.presence.store, (state) => state.participants.length > 0);
   const positionActions = usePanelPositionActions(workbench, "main");
+
+  const singleHeader = useSingleHeader(workbench);
+  const appHeader = useControlSlot("app-header");
+
+  const content = <HeaderContent {...{ workbench, hasNav, hasMainHeader, tabbed, fullscreen, singleHeader }} />;
+
+  if (singleHeader && appHeader)
+    return createPortal(
+      <Flex data-workbench-region="nav" align="center" gap="xs" h="full" w="full" minW="0">
+        {content}
+      </Flex>,
+      appHeader,
+    );
 
   return (
     <ResourceContextMenu actions={fullscreen ? [] : positionActions} keepMountedWhenEmpty>
@@ -120,7 +197,9 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
         region="main"
         data-workbench-region="nav"
         data-workbench-panel-header="main"
-        display={fullscreenControlsInTitleBar && !hasParticipants && !menus.headerPresent ? "none" : "flex"}
+        display={
+          fullscreenControlsInTitleBar && !singleHeader && !hasParticipants && !menus.headerPresent ? "none" : "flex"
+        }
         variant="main"
         padding={chrome ? "0" : undefined}
         bg={workbenchBackgrounds.main}
@@ -132,25 +211,7 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
         borderColor="border.subtle"
         overflowY="hidden"
       >
-        <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
-          <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderLeadingMenuPath} />
-          <WorkbenchNavigationControls workbench={workbench} />
-        </Box>
-        <Box
-          display={hasNav && !fullscreen ? "block" : "none"}
-          flex={chrome ? "1" : undefined}
-          h="full"
-          minW="0"
-          maxW={chrome ? undefined : "60%"}
-          overflow="hidden"
-        >
-          <WorkbenchRegion workbench={workbench} region="nav" title={translate("navChrome")} />
-        </Box>
-        <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
-          <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
-        </Box>
-        <MainPageControls workbench={workbench} tabbed={tabbed} fillsHeader={navFillsHeader} />
-        <WorkbenchPresence workbench={workbench} />
+        {content}
         {panelControls && !fullscreen ? <WorkbenchPanelToggles workbench={workbench} /> : null}
         {!fullscreenControlsInTitleBar && (panelControls || fullscreen) ? (
           <FullscreenControls workbench={workbench} />

@@ -58,7 +58,7 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
     if (readOnly) {
       return (
         <Box position="relative" flex="1" minW="12.5rem">
-          <Flex alignItems="center" minHeight="2rem">
+          <Flex alignItems="center" minHeight="var(--param-row-height, 2rem)">
             <ParamEditorReadOnlyValue preserveWhitespace>{value}</ParamEditorReadOnlyValue>
           </Flex>
         </Box>
@@ -67,7 +67,7 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
 
     return (
       <Box position="relative" flex="1" minW="12.5rem">
-        <Box position="relative" minHeight="2rem">
+        <Box position="relative" minHeight="var(--param-row-height, 2rem)">
           {!isExpanded ? (
             <Input
               className="nodrag"

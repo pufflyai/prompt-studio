@@ -121,6 +121,12 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
   const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
   const policy = usePanelPolicy(workbench, "side");
   const visible = available && canFloat && (fullscreen.active ? fullscreen.sideOpen : mode === "floating");
+  // A mode that opens the panel floating also sizes it. Other modes size only the docked panel.
+  const modeWidth = useWorkbenchStore(workbench.modes.store, () =>
+    workbench.layout.getRegionSettings("side")?.presentation === "floating"
+      ? workbench.layout.getRegionSize("side")?.defaultPx
+      : undefined,
+  );
   const panelRef = useRef<HTMLDivElement>(null);
   const position = useFloatingSidePanel({
     workbench,
@@ -145,6 +151,9 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
       <BubblePanel
         ref={panelRef}
         isOpen={visible}
+        width={modeWidth ? `${modeWidth}px` : undefined}
+        // Leaves the title bar and the page's header row in view.
+        height={modeWidth ? "min(52rem, calc(100dvh - 6rem))" : undefined}
         aria-label={translate("sidePanel")}
         testId="workbench-side-panel-floating"
         closeLabel={translate("closeSidePanel")}

@@ -49,7 +49,13 @@ export const ParamEditorControlItem = (props: ParamEditorControlItemProps) => {
   }
 
   return (
-    <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs" minW="0">
+    <Flex
+      alignItems="center"
+      justifyContent="space-between"
+      minHeight="var(--param-row-height, 2rem)"
+      gap="xs"
+      minW="0"
+    >
       {label}
       <Flex alignItems="center" gap="xs" minW="0">
         {labelTrailing}

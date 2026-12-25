@@ -27,6 +27,7 @@ const createBrowser = () => {
     },
     back: () => undefined,
     forward: () => undefined,
+    go: () => false,
     onPopState: (listener) => {
       listeners.add(listener);
       return { dispose: () => listeners.delete(listener) };

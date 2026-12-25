@@ -93,3 +93,24 @@ test("fixed resource rows keep visible numeric adornments", () => {
     expect(rows[0]?.kind).toBe("node");
   }
 });
+
+test("a nested row starts to the right of its parent's icon", () => {
+  const markup = renderToStaticMarkup(
+    <ChakraProvider value={psTheme}>
+      <TreeList
+        expandedNodeIds={["folder"]}
+        sections={[
+          { id: "layers", nodes: [{ id: "folder", label: "Folder", children: [{ id: "leaf", label: "Leaf" }] }] },
+        ]}
+      />
+    </ChakraProvider>,
+  );
+  const leaf = markup.match(
+    /class="[^"]*?(css-\w+)"[^>]*data-tree-list-node-id="leaf"|data-tree-list-node-id="leaf"[^>]*class="[^"]*?(css-\w+)"/,
+  );
+  const styles = markup.slice(markup.indexOf(`.${leaf?.[1] ?? leaf?.[2]}{`)).split("}")[0]!;
+  // The last declaration wins. The row's own inset, one step, and the parent's chevron with its gap.
+  expect(styles.match(/padding(?:-inline(?:-start)?|-left)?:[^;]+/g)?.at(-1)).toBe(
+    "padding-left:calc(var(--chakra-spacing-sm) + 1 * 12px + 12px + var(--chakra-spacing-2))",
+  );
+});

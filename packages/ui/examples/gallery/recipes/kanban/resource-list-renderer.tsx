@@ -162,4 +162,37 @@ export const NestedGroups = () => {
   );
 };
 
-export const ResourceListRendererExamples = createExamples(meta, { GroupedAndNested, Empty, NestedGroups });
+/** Text columns read like a mail client: who, what, the opening words, and when. */
+const TextColumns = () => (
+  <ResourceListRenderer
+    storageKey="resource-list-text-columns"
+    attributes={[
+      { id: "from", label: "From", type: { kind: "string" }, display: { kind: "text", position: "lead", width: 160 } },
+      { id: "preview", label: "Preview", type: { kind: "string" }, display: { kind: "text", position: "title" } },
+      { id: "time", label: "Time", type: { kind: "string" }, display: { kind: "text" } },
+    ]}
+    defaultSettings={{ viewMode: "list", columnGrouping: "none", displayProperties: ["from", "preview", "time"] }}
+    rows={[
+      {
+        id: "unread",
+        title: "Cold start numbers",
+        icon: "inbox",
+        emphasized: true,
+        attributes: { from: "Iris Bell", preview: "Down to 1.8 s on the slow laptop.", time: "09:02" },
+      },
+      {
+        id: "read",
+        title: "Studio visit next week",
+        icon: "inbox",
+        attributes: { from: "Lena Ortiz", preview: "Thursday afternoon works well for us.", time: "Yesterday" },
+      },
+    ]}
+  />
+);
+
+export const ResourceListRendererExamples = createExamples(meta, {
+  GroupedAndNested,
+  Empty,
+  NestedGroups,
+  TextColumns,
+});

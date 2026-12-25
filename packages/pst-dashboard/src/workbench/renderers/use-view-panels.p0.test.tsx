@@ -73,10 +73,19 @@ test("a narrow view shows its body until the user opens a panel, and widening re
   expect(open()).toEqual(["right"]);
   await act(async () => current.toggle(right));
   expect(open()).toEqual([]);
-  await resize(900);
+  await resize(1000);
   expect(open()).toEqual(["left", "right"]);
   // A hidden tab reports no width. It must not close its panels.
   await resize(0);
+  expect(open()).toEqual(["left", "right"]);
+});
+
+test("panels that open by default leave the body room, unless the user opens them", async () => {
+  const [left, right] = [panel("left", "left", true), panel("right", "right", true)];
+  await render({ workbench: createWorkbench(), panels: [left, right] });
+  await resize(800);
+  expect(open()).toEqual(["left"]);
+  await act(async () => current.toggle(right));
   expect(open()).toEqual(["left", "right"]);
 });
 

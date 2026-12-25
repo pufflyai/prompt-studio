@@ -56,7 +56,11 @@ export interface CollectionBadgeItem {
   resource?: ResourceRef;
 }
 
-export type KanbanRendererAttributeDisplay = { kind: "badge-list"; itemsAttributeId: string };
+export type KanbanRendererAttributeDisplay =
+  | { kind: "badge-list"; itemsAttributeId: string }
+  /** Plain text instead of a badge, for strings, numbers, dates and people. In a list, `lead` gives it a column before the title and `title` a muted place
+   * after it. Boards show every position with the card's other properties. Defaults to `end`. */
+  | { kind: "text"; position?: "lead" | "title" | "end"; width?: number };
 
 export interface KanbanRendererAttributeDescriptor {
   id: string;

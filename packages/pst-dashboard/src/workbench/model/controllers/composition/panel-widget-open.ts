@@ -55,7 +55,5 @@ export const openPanelWidget = async (input: OpenPanelWidgetInput) => {
   if (region === "secondary") {
     workbench.shell.setRegionOpen("secondary", true);
   }
-  if (region === "side" && workbench.sidePanel.getMode() === "closed") {
-    workbench.sidePanel.setMode("attached");
-  }
+  if (region === "side") workbench.sidePanel.open();
 };

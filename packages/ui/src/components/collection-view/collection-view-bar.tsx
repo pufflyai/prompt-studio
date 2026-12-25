@@ -1,11 +1,13 @@
 import { Box, Button, HStack, Icon, Stack } from "@chakra-ui/react";
 import { ListFilter, RotateCcw } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useContext, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
+import { useBarBorder, ViewToolbarHost } from "../view-layout";
 import { addAdvancedGroup, normalFilter, setAdvancedGroup } from "./advanced-filter";
 import { AdvancedFilterPill } from "./advanced-filter-pill";
 import { CollectionItemLabelContext } from "./collection-item-label";
@@ -108,41 +110,41 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
     setFilter(addAdvancedGroup(filter));
   };
 
+  const edge = useBarBorder();
+  const host = useContext(ViewToolbarHost);
+  // The host draws the bar, so only filters keep a row above the content.
+  const border = host && !showCriteria ? undefined : edge;
+  const bar = (
+    <HStack height="view-bar" flex={host ? "1" : undefined} minW="0" gap="2xs" paddingX="xs">
+      {leading}
+      <CollectionViewTabs
+        views={views}
+        activeViewId={activeViewId}
+        viewsSource={viewsSource}
+        dirty={dirty}
+        busy={busy}
+        state={state}
+        onActivate={activateView}
+        run={run}
+        createView={createView}
+      />
+      {align === "split" ? <Box flex="1" /> : null}
+      <ViewSearchField value={search} onValueChange={onSearchChange} resultLabel={searchResultLabel} />
+      <CountButton
+        label="Filter"
+        icon={ListFilter}
+        count={countFilterRules(filter)}
+        buttonRef={filterButtonRef}
+        onClick={open}
+      />
+      {displayControl}
+      {actions}
+    </HStack>
+  );
   return (
     <CollectionItemLabelContext.Provider value={props.itemLabel ?? "Item"}>
-      <Stack
-        position="relative"
-        data-testid="collection-view-bar"
-        gap="0"
-        flexShrink={0}
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
-      >
-        <HStack height="view-bar" minW="0" gap="2xs" paddingX="xs">
-          {leading}
-          <CollectionViewTabs
-            views={views}
-            activeViewId={activeViewId}
-            viewsSource={viewsSource}
-            dirty={dirty}
-            busy={busy}
-            state={state}
-            onActivate={activateView}
-            run={run}
-            createView={createView}
-          />
-          {align === "split" ? <Box flex="1" /> : null}
-          <ViewSearchField value={search} onValueChange={onSearchChange} resultLabel={searchResultLabel} />
-          <CountButton
-            label="Filter"
-            icon={ListFilter}
-            count={countFilterRules(filter)}
-            buttonRef={filterButtonRef}
-            onClick={open}
-          />
-          {displayControl}
-          {actions}
-        </HStack>
+      <Stack position="relative" data-testid="collection-view-bar" gap="0" flexShrink={0} {...border}>
+        {host ? createPortal(bar, host) : bar}
 
         {showCriteria ? (
           <HStack

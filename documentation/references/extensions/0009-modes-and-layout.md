@@ -25,6 +25,8 @@ Mode and page placements are additive. If both use `side`, both appear. Main tab
 
 Set `canFullscreen: false` on a mode to disable Main fullscreen. The host hides its fullscreen control and rejects the matching command and controller entry. Modes allow fullscreen by default. This policy is independent of tab presentation and custom chrome.
 
+Set `singleHeader: true` on a mode whose pages show one view. The project, the page's location, and the view's header controls then share the app header, so the page starts directly below it. In the desktop app, where project tabs fill the title bar, they share the main panel's header instead. Tabbed pages in the same mode keep their usual headers.
+
 A mode may declare `defaultTheme: theme.ref`. References are qualified with the extension owner during normalization. The workbench applies the theme when entering the mode unless the user has saved another theme for that mode. The default does not replace the global preference. Leaving restores the global preference; returning restores the mode preference.
 
 ```ts
@@ -169,8 +171,9 @@ Each permission is independent. The active mode owns the policy; the saved mode 
 | `movable` | Allows moving the whole panel or action bar. Tab acceptance remains independent. Main and Bottom must both allow movement to flip their order. |
 | `resizable` | Allows pointer, keyboard and command resizing. Equal minimum and maximum sizes also prevent resizing. |
 | `floatable` | Side only. Allows floating, independently of visibility. Overrides `floatingPanels`. |
+| `presentation` | Side only. `"floating"` opens the panel in a window over Main, such as a message over an inbox. Users can dock it, and that choice is kept. Defaults to `"attached"`. |
 
-These optional booleans default to true. Unavailable panels reject opening and drops, and stale layouts cannot restore them. Commands validate before publishing navigation. Disallowed controls are omitted. A directional Show or Hide action requires its corresponding permission; a toggle requires both. Tab movement follows the destination panel's availability and `acceptsTabs` policy; Add choices never restrict an existing tab. Side moves left or right of Main. Navigation moves to the far left or right. Main and Bottom can flip their vertical order. The action bar supports all four outer edges. Placement choices persist per project and mode; Reset layout clears them. A mode that disables movement restores that region to its default position.
+The booleans are optional and default to true. Unavailable panels reject opening and drops, and stale layouts cannot restore them. Commands validate before publishing navigation. Disallowed controls are omitted. A directional Show or Hide action requires its corresponding permission; a toggle requires both. Tab movement follows the destination panel's availability and `acceptsTabs` policy; Add choices never restrict an existing tab. Side moves left or right of Main. Navigation moves to the far left or right. Main and Bottom can flip their vertical order. The action bar supports all four outer edges. Placement choices persist per project and mode; Reset layout clears them. A mode that disables movement restores that region to its default position.
 
 `floatingPanels` is deprecated in favor of `regionSettings.side.floatable`. Panel `collapsible` is deprecated in favor of `canOpen`/`canClose`; it keeps its legacy drag-collapse behavior, including explicit Show/Hide, when new permissions are omitted. Panel menus still support `collapsible`. Publish this additive SDK and host release before adopting the new fields in separately released extensions.
 
@@ -198,4 +201,4 @@ The host's Project mode and the workbench's [showcase examples](../../../package
 
 Host modes and extension modes use the same settings.
 
-*Updated at: 2026-12-13*
+*Updated at: 2026-12-26*

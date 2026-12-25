@@ -4,10 +4,12 @@ interface DashboardPageLocationWindow {
   location: { pathname: string; search: string };
   history: {
     readonly state: unknown;
+    readonly length: number;
     pushState(state: unknown, unused: string, url: string): void;
     replaceState(state: unknown, unused: string, url: string): void;
     back(): void;
     forward(): void;
+    go(delta: number): void;
   };
   addEventListener(type: "popstate", listener: () => void): void;
   removeEventListener(type: "popstate", listener: () => void): void;
@@ -27,6 +29,12 @@ export const createDashboardPageLocationBrowser = (
     replace: (entry) => browserWindow.history.replaceState(entry.state, "", entry.url),
     back: () => browserWindow.history.back(),
     forward: () => browserWindow.history.forward(),
+    go: (delta) => {
+      // Browsers drop the oldest entries of a long history.
+      if (Math.abs(delta) >= browserWindow.history.length) return false;
+      browserWindow.history.go(delta);
+      return true;
+    },
     onPopState: (listener) => {
       const handlePopState = () => listener(current());
       browserWindow.addEventListener("popstate", handlePopState);

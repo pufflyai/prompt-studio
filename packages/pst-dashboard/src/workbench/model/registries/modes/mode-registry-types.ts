@@ -31,6 +31,8 @@ export interface WorkbenchModeContribution {
   defaultTheme?: string;
   /** Allow Main fullscreen while this mode is active. Defaults to true. */
   canFullscreen?: boolean;
+  /** Show the page location and a single-view page's controls in the app header. */
+  singleHeader?: boolean;
   floatingPanels?: "visible" | "hidden";
   /** @deprecated Main follows main.presentation. Legacy auxiliary headers use regionSettings.showHeader. */
   panelHeaders?: "legacy";

@@ -32,6 +32,8 @@ Pass a distinct, stable `scope` to `createLocalStorageWorkbenchPersistence` for 
 
 An enclosing `WorkbenchThemeProvider` owns its preference storage, contributions, and controls. Nested workbenches reuse that context and apply it to their own roots. Remounting a workbench does not reset the enclosing choice. Only an active surface applies document styling.
 
+The dashboard does not enclose its workbenches, because an outer provider hides each mode's default theme and the extension themes. Only its sign-in and error screens bring their own provider.
+
 Without an enclosing provider, providers using the same theme storage adapter and preference key share one live choice per window. Mode preference keys remain separate. File-icon choices are shared per window. A provider whose contributions do not include the chosen theme displays a fallback without saving it over the choice. Failed browser storage writes preserve the choice for the current window session.
 
 ## Custom views and overlays

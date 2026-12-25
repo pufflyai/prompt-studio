@@ -5,11 +5,15 @@ import { createWorkbenchEvent } from "../../shared/workbench-event";
 import { eligibleDefaultPage } from "./default-page";
 import { createPageHistoryReplay } from "./page-history-replay";
 import { createPageLocationControllerActions } from "./page-location-actions";
+import { createPageLocationBoot } from "./page-location-boot";
 import {
   createPageHistoryEntry,
   createPageLocationFailureHandler,
   createPageLocationHistory,
+  historyRemovalVersion,
+  restoredModeVisits,
 } from "./page-location-history-entry";
+import { createModeTrail, inAppMode } from "./page-location-modes";
 import {
   normalizeWorkbenchPageLocation,
   normalizeWorkbenchPageTarget,
@@ -24,26 +28,19 @@ import {
   createPageParamsUpdater,
   createPreparedPageLocationPublisher,
 } from "./page-location-publish";
-import { resolveBootLocation, restoreRememberedLocation } from "./page-location-restoration";
-import { createRootLevelLocationTracker } from "./page-location-root-level";
+import { restoreRememberedLocation } from "./page-location-restoration";
 import type {
   CreateWorkbenchPageLocationControllerInput,
   ResolvedPageLocation,
+  WorkbenchPageHistoryState,
   WorkbenchPageLocationController,
-  WorkbenchPageNavigationResult,
 } from "./page-location-types";
-import {
-  clearMissingPage,
-  createUnavailablePagePublisher,
-  prepareUnavailablePage,
-  replayUnavailablePage,
-  restoredUnavailableMode,
-} from "./page-location-unavailable";
+import { clearMissingPage, createUnavailablePagePublisher, replayUnavailablePage } from "./page-location-unavailable";
 import { createPageNavigationMemory } from "./page-navigation-memory";
 import { connectPageOwnerRemoval } from "./page-owner-removal";
 import { createPagePlacementCloser } from "./page-placement-closer";
 import { createPageResourceRemover } from "./page-resource-remover";
-import { createPageUrlResolver, isExplicitPageUrl, isPageHistoryState } from "./page-url-resolver";
+import { createPageUrlResolver } from "./page-url-resolver";
 
 export type {
   CreateWorkbenchPageLocationControllerInput,
@@ -98,7 +95,7 @@ export const createWorkbenchPageLocationController = <Value>(
   const pages = input.registry.listPages;
   const resources = internals.resources;
   const memory = createPageNavigationMemory({ pages, resources });
-  const history = createPageLocationHistory();
+  const history = createPageLocationHistory(() => inAppMode(input.registry.store.getState()));
 
   const fail = createPageLocationFailureHandler(input.reportDiagnostic);
   const historyEntry = createPageHistoryEntry({
@@ -108,12 +105,13 @@ export const createWorkbenchPageLocationController = <Value>(
     removalEpoch: input.getResourceRemovalEpoch,
   });
 
-  const rootLevel = createRootLevelLocationTracker({
-    levels: input,
+  const modeTrail = createModeTrail({
     pages,
-    normalize: (location) => normalizeStored(location),
+    resolve: (location) => normalizeStored(location),
     resourceKey: (resource) => pageResourceStorageKey(resources.normalize(resource), resources),
     start: () => start(),
+    index: history.getIndex,
+    go: (delta) => input.browser.go(delta),
   });
 
   const publish = createPageLocationPublisher(input, internals, {
@@ -121,10 +119,10 @@ export const createWorkbenchPageLocationController = <Value>(
     commitIndex: history.commitIndex,
     entry: historyEntry,
     publish: history.publish,
-    rememberRootLevel: rootLevel.remember,
+    modeTrail,
     rememberLocation: memory.remember,
   });
-  const publishUnavailable = createUnavailablePagePublisher(input, history, historyEntry);
+  const publishUnavailable = createUnavailablePagePublisher(input, history, historyEntry, modeTrail.clear);
   const prepareState = createPageLocationPreparer(input.registry);
   const commit = (
     projectId: string,
@@ -149,7 +147,7 @@ export const createWorkbenchPageLocationController = <Value>(
   const start = () => defaultPageLocation(input);
 
   const missingPage = (projectId: string | undefined, operation: "push" | "replace" | "none", modeId?: string) =>
-    clearMissingPage(input, history, historyEntry, projectId, operation, modeId);
+    clearMissingPage(input, history, historyEntry, modeTrail.clear, projectId, operation, modeId);
 
   const resolveUrl = createPageUrlResolver({
     pages,
@@ -158,65 +156,36 @@ export const createWorkbenchPageLocationController = <Value>(
     root: start,
   });
 
-  const restore = (
-    projectId: string,
-    source: "boot" | "project-switch",
-    useCurrentUrl: boolean,
-    selectedModeId?: string,
-  ): WorkbenchPageNavigationResult => {
-    try {
-      const browserEntry = input.browser.current();
-      if (isPageHistoryState(browserEntry.state) && browserEntry.state.projectId === projectId)
-        history.adopt(browserEntry.state.index);
-      else history.reset();
-      const hasProjectUrl = useCurrentUrl && isExplicitPageUrl(browserEntry.url, projectId);
-      const fromUrl = hasProjectUrl ? resolveUrl(projectId, browserEntry) : undefined;
-      if (hasProjectUrl && !fromUrl) throw new Error(`Cannot resolve page URL: ${browserEntry.url}`);
-      // A URL wins over the saved location, but the saved root level still names the way out of a level.
-      const persisted = input.persistence.load(projectId);
-      memory.load(projectId, persisted?.remembered);
-      rootLevel.restore(persisted?.rootLevel);
-      const unavailableMode = restoredUnavailableMode(input, persisted, hasProjectUrl);
-      if (unavailableMode) {
-        publishUnavailable(prepareUnavailablePage(input, projectId, unavailableMode), () => {}, "replace");
-        return fail(source, new Error("The Main page is unavailable"));
-      }
-      const saved = hasProjectUrl ? undefined : persisted?.location;
-      const resolved = restoreResolved(resolveBootLocation(fromUrl, saved, normalizeStored, start), projectId);
-      const action = source === "boot" ? "bootPageLocation" : "switchPageProject";
-      const matchesSavedLocation = workbenchPageLocationsEqual(
-        persisted?.location,
-        resolved.location,
-        resources,
-        pages(),
-      );
-      const prepare = matchesSavedLocation ? prepareState.restore : prepareState.open;
-      const state = prepare(projectId, resolved, action);
-      const commitRestoration = () => {
-        try {
-          return publish(projectId, state, "replace", action, () => memory.consume(resolved.consumeRemembered));
-        } catch (error) {
-          return fail(source, error);
-        }
-      };
-      const result = commitRestoration();
-      if (result.ok && fromUrl && !matchesSavedLocation) navigation.notify(result.location);
-      return result;
-    } catch (error) {
-      fail(source, error);
-      try {
-        if (missingPage(projectId, "replace", selectedModeId)) return fail(source, error);
-        return commit(projectId, start(), "replace", `${source}StartFallback`);
-      } catch (fallbackError) {
-        return fail(source, fallbackError);
-      }
-    }
+  const removalVersion = historyRemovalVersion(input);
+  const adoptEntry = (state: WorkbenchPageHistoryState) => {
+    history.adopt(state.index);
+    modeTrail.adopt(restoredModeVisits(input, state));
   };
+
+  const restore = createPageLocationBoot({
+    controller: input,
+    resetHistory: history.reset,
+    adoptEntry,
+    modeTrail,
+    loadMemory: memory.load,
+    consumeMemory: memory.consume,
+    resolveUrl,
+    normalizeStored,
+    restoreResolved,
+    start,
+    prepare: prepareState,
+    publish,
+    publishUnavailable,
+    missingPage,
+    commit,
+    notify: navigation.notify,
+    fail,
+  });
 
   const onPopState = createPageHistoryReplay({
     projectId: () => input.registry.store.getState().projectId,
-    removalEpoch: input.getResourceRemovalEpoch,
-    adopt: history.adopt,
+    removalVersion,
+    adopt: adoptEntry,
     resolve: resolveUrl,
     restore: input.navigateHistory
       ? (resolved, _projectId, removalVersion) =>
@@ -229,7 +198,7 @@ export const createWorkbenchPageLocationController = <Value>(
     fail: (error) => missingPage(input.registry.store.getState().projectId, "none") || fail("history", error),
   });
   const popStateSubscription = input.browser.onPopState((entry) => {
-    if (!replayUnavailablePage(input, history, publishUnavailable)) onPopState(entry);
+    if (!replayUnavailablePage(input, adoptEntry, publishUnavailable)) onPopState(entry);
   });
   const pageRemovalSubscription = connectPageOwnerRemoval({
     registry: input.registry,
@@ -255,13 +224,13 @@ export const createWorkbenchPageLocationController = <Value>(
     historyStore: history.store,
     navigation,
     clearProject(projectId) {
-      // The remembered root level belongs to the project the user is leaving.
-      rootLevel.restore(undefined);
+      // The remembered ways out belong to the project the user is leaving.
+      modeTrail.clear();
       memory.load(projectId, projectId ? input.persistence.load(projectId)?.remembered : undefined);
       internals.clearProject(projectId);
     },
     resetHistory: history.reset,
-    rootLevelTarget: rootLevel.target,
+    modeTrail,
     clearMissingPage: () => missingPage(input.registry.store.getState().projectId!, "push"),
     restore,
     resolveUrl,
@@ -283,7 +252,7 @@ export const createWorkbenchPageLocationController = <Value>(
     removeResource: createPageResourceRemover({
       getState: input.registry.store.getState,
       resources,
-      forgetRootLevel: rootLevel.forget,
+      forgetModeTrail: modeTrail.forget,
       forgetMemory: memory.forgetResource,
       persistence: input.persistence,
       start,

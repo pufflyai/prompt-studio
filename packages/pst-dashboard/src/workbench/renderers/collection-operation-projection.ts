@@ -24,6 +24,8 @@ interface CollectionOperationInput {
   projectId?: string;
   row?: CollectionRow;
   move: KanbanRendererMove;
+  /** Names the change in its recovery notice. */
+  title?: string;
 }
 
 const domain = "collection.row";
@@ -70,7 +72,7 @@ export const collectionOperation = (input: CollectionOperationInput) => {
     projectId: source?.projectId ?? projectId,
     subjects: [subject],
     source,
-    title: workbenchText("editCollectionRow"),
+    title: input.title ?? workbenchText("editCollectionRow"),
     draft: move,
     intent: { sourceId, subject, move } satisfies CollectionOperationIntent,
     classify: classifyApiWrite,

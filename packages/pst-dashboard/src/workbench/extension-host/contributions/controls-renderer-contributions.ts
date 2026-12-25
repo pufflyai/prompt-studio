@@ -63,6 +63,7 @@ const registerControlsRenderer = (
       emptyTitle: localize(record.emptyTitle, ""),
       emptyDescription: localize(record.emptyDescription, ""),
       defaultValues: record.defaultValues,
+      density: record.density,
       executeQuery: async (resource, signal, pageParams, supportsCredentialFields, locale) => {
         const value = await run(
           record.queryHandlerId,

@@ -1,13 +1,14 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { moveLoopBoundary, timeLabel } from "./keyframe-model";
-import type { KeyframeLoopRange } from "./keyframe-timeline.types";
+import type { KeyframeLoopRange, TimelineTimeUnit } from "./keyframe-timeline.types";
 import { TimelineLabel, TimelineLane, TimelineLoopBand, TimelineLoopHandle, TimelineRow } from "./timeline-parts";
 
 interface LoopRangeProps {
   range: KeyframeLoopRange;
   duration: number;
   fps: number;
+  timeUnit?: TimelineTimeUnit;
   onChange?: (range: KeyframeLoopRange) => void;
 }
 const Boundary = (props: LoopRangeProps & { boundary: "start" | "end" }) => {
@@ -25,7 +26,7 @@ const Boundary = (props: LoopRangeProps & { boundary: "start" | "end" }) => {
       aria-valuemin={start ? 0 : moveLoopBoundary(range, "end", 0, duration, fps).end}
       aria-valuemax={start ? moveLoopBoundary(range, "start", duration, duration, fps).start : duration}
       aria-valuenow={time}
-      aria-valuetext={timeLabel(time, fps)}
+      aria-valuetext={timeLabel(time, fps, props.timeUnit)}
       left={`${(100 * time) / duration}%`}
       onPointerDown={(event) => {
         if (!onChange || event.button !== 0) return;

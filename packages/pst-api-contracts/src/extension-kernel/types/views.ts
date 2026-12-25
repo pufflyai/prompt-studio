@@ -67,7 +67,15 @@ export type ViewChild =
       query?: RendererCallback<JsonObject, { content: PlacementTabMenuGroup[] }>;
       refreshEvents?: readonly RendererEventReference[];
     }
-  | { kind: "panel"; id: string; view: ViewRef; side: "left" | "right"; defaultOpen?: boolean }
+  | {
+      kind: "panel";
+      id: string;
+      view: ViewRef;
+      side: "left" | "right";
+      defaultOpen?: boolean;
+      /** The width before the user resizes the panel, and how far they can. */
+      size?: import("./composition").RegionSize;
+    }
   | {
       kind: "action";
       command: CommandRef;

@@ -64,6 +64,7 @@ export interface InternalWorkbenchExtensionMetadata {
     regionSettings?: WorkbenchExtensionMetadata["modes"][number]["regionSettings"];
     floatingPanels?: WorkbenchExtensionMetadata["modes"][number]["floatingPanels"];
     canFullscreen?: boolean;
+    singleHeader?: boolean;
   }>;
   pages: WorkbenchPageContribution[];
   placements: Array<

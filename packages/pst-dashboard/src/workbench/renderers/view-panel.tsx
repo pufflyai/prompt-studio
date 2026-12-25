@@ -3,9 +3,8 @@ import { ResizableSplitLayout, useHostStorage } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistration } from "../model";
 import { useWorkbenchTranslation } from "../use-workbench-translation";
-import type { ViewPanelChild } from "./use-view-panels";
+import { type ViewPanelChild, viewPanelSize } from "./use-view-panels";
 
-const panelSize = { defaultPx: 320, minPx: 120 };
 const bodyMinPx = 240;
 const separatorPx = 1;
 
@@ -13,6 +12,7 @@ export interface ResolvedViewPanel {
   child: ViewPanelChild;
   binding: WorkbenchRendererRegistration;
   label: string;
+  icon?: string;
 }
 
 interface ViewPanelsProps {
@@ -55,12 +55,12 @@ const ViewPanel = (props: Pick<ViewPanelsProps, "input" | "nested" | "renderChil
 };
 
 /** Each panel keeps the width the user gave it, wherever its view opens. */
-const usePanelWidth = (viewId: string, panelId: string) => {
+const usePanelWidth = (viewId: string, panel: ViewPanelChild) => {
   // Hosts without their own storage keep component state in the browser, as `HostStorageProvider` describes.
   const storage = useHostStorage() ?? globalThis.localStorage;
   const [chosen, setChosen] = useState<Record<string, number>>({});
-  const key = `view-panel-width:${viewId}:${panelId}`;
-  const width = chosen[key] ?? (Number(storage?.getItem(key)) || panelSize.defaultPx);
+  const key = `view-panel-width:${viewId}:${panel.id}`;
+  const width = chosen[key] ?? (Number(storage?.getItem(key)) || viewPanelSize(panel).defaultPx);
   const setWidth = (next: number) => {
     setChosen((previous) => ({ ...previous, [key]: next }));
     storage?.setItem(key, String(next));
@@ -74,7 +74,8 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
   const panels = props.panels.filter(({ child }) => child.side === side);
   const active = panels.find(({ child }) => open.includes(child));
   const panel = active ?? panels[0]!;
-  const [width, setWidth] = usePanelWidth(viewId, panel.child.id);
+  const [width, setWidth] = usePanelWidth(viewId, panel.child);
+  const { minPx, maxPx } = viewPanelSize(panel.child);
   const singlePane = active ? "panel" : "content";
   return (
     <ResizableSplitLayout
@@ -91,7 +92,8 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
       contentPanel={children}
       collapsed={!active}
       defaultSizePx={width}
-      minSizePx={panelSize.minPx}
+      minSizePx={minPx}
+      maxSizePx={maxPx}
       contentMinSizePx={bodyMinPx + reservedPx}
       resizeLabel={translate("resizeNamed", { name: panel.label })}
       separator="line"
@@ -105,7 +107,7 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
 export const ViewPanels = (props: ViewPanelsProps) => {
   const { panels, open, children } = props;
   const has = (side: string) => panels.some(({ child }) => child.side === side);
-  const rightOpen = open.some(({ side }) => side === "right");
+  const rightOpen = open.find(({ side }) => side === "right");
   const right = has("right") ? (
     <ViewPanelSplit {...props} side="right" reservedPx={0}>
       {children}
@@ -115,7 +117,7 @@ export const ViewPanels = (props: ViewPanelsProps) => {
   );
   if (!has("left")) return right;
   return (
-    <ViewPanelSplit {...props} side="left" reservedPx={rightOpen ? panelSize.minPx + separatorPx : 0}>
+    <ViewPanelSplit {...props} side="left" reservedPx={rightOpen ? viewPanelSize(rightOpen).minPx + separatorPx : 0}>
       {right}
     </ViewPanelSplit>
   );

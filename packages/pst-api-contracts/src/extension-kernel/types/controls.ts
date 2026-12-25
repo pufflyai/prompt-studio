@@ -56,4 +56,6 @@ export interface ControlsRendererContribution extends RendererContributionBase {
   onApply?: RendererCallback<ControlsApplyInput, unknown>;
   onReset?: RendererCallback<ControlsResetInput, unknown>;
   defaultValues?: ControlValueMap;
+  /** `compact` shows more controls at once, for a tool's properties beside its canvas. */
+  density?: "compact";
 }

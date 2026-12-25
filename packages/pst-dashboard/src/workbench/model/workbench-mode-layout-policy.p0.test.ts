@@ -36,6 +36,29 @@ test("a mode without floating panels shows a floating panel attached and preserv
   }
 });
 
+test("a mode can open its Side Panel floating without overriding the user's choice", () => {
+  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  workbench.modes.registerMode({
+    id: "mail",
+    regionSettings: { side: { presentation: "floating" } },
+    activate: () => undefined,
+  });
+  workbench.modes.registerMode({
+    id: "docked",
+    regionSettings: { side: { presentation: "floating", floatable: false } },
+    activate: () => undefined,
+  });
+  workbench.modes.setActiveMode("mail");
+  workbench.shell.setRegionOpen("side", true);
+  expect(workbench.shell.getSidePanelPresentation()).toBe("floating");
+  workbench.shell.setSidePanelPresentation("attached");
+  workbench.shell.setRegionOpen("side", true);
+  expect(workbench.shell.getSidePanelPresentation()).toBe("attached");
+  workbench.modes.setActiveMode("docked");
+  workbench.shell.setRegionOpen("side", true);
+  expect(workbench.shell.getSidePanelPresentation()).toBe("attached");
+});
+
 test("region policy inherits host defaults per setting", () => {
   const size = { defaultPx: 220, minPx: 180 };
   const workbench = createWorkbench({ regionSettings: { secondary: { size, collapsible: false } } });

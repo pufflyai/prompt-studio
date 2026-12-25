@@ -34,7 +34,7 @@ import { useTimelineScrub } from "./use-timeline-scrub";
 import { useTimelineZoom } from "./use-timeline-zoom";
 
 export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
-  const { tracks, duration, framesPerSecond: fps = 60 } = props;
+  const { tracks, duration, framesPerSecond: fps = 60, timeUnit } = props;
   const currentTime = Math.max(0, Math.min(duration, props.currentTime));
   const chevron = useRecipe({ key: "treeChevron" });
   const labels = useRef(new Map<string, HTMLButtonElement>());
@@ -76,7 +76,11 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
   const seekFrame = (time: number) => seek(snapTime(time, duration, fps));
   const scrub = useTimelineScrub({ ruler, playheadHandle, duration, onSeek: seekFrame });
   const groups = [...new Set(tracks.map((entry) => entry.group ?? ""))];
-  const step = 10 ** Math.floor(Math.log10(Math.max(duration / (width / metrics.pixelsPerSecond), 1 / fps)));
+  // Ticks fall on round numbers of whichever unit the ruler counts in.
+  const perSecond = timeUnit === "frames" ? fps : 1;
+  const step =
+    10 ** Math.floor(Math.log10(Math.max(duration / (width / metrics.pixelsPerSecond), 1 / fps) * perSecond)) /
+    perSecond;
   const ticks = Array.from({ length: Math.floor(duration / step) + 1 }, (_, index) => index * step);
   const captionEvery =
     [1, 2, 5, 10].find((multiple) => (width * step * multiple) / duration >= metrics.pixelsPerSecond) ?? 10;
@@ -128,7 +132,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
           </Tooltip>
         )}
         <Text textStyle="mono/XS" role="timer">
-          {timeLabel(currentTime, fps)} / {timeLabel(duration, fps)}
+          {timeLabel(currentTime, fps, timeUnit)} / {timeLabel(duration, fps, timeUnit)}
         </Text>
         <Box flex="1" />
         {props.settings && <TimelineSettings>{props.settings}</TimelineSettings>}
@@ -161,7 +165,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
               aria-valuemin={0}
               aria-valuemax={duration}
               aria-valuenow={currentTime}
-              aria-valuetext={timeLabel(currentTime, fps)}
+              aria-valuetext={timeLabel(currentTime, fps, timeUnit)}
               onKeyDown={(event) => {
                 const change = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
                 if (change) {
@@ -185,7 +189,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
                       index === ticks.length - 1 ||
                       (index % captionEvery === 0 &&
                         ((ticks.length - 1 - index) * width * step) / duration >= metrics.pixelsPerSecond)) && (
-                      <span>{time.toFixed(2)}</span>
+                      <span>{timeUnit === "frames" ? timeLabel(time, fps, timeUnit) : time.toFixed(2)}</span>
                     )}
                   </TimelineTick>
                 ))}
@@ -194,7 +198,13 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
             </TimelineRuler>
           </TimelineRow>
           {props.loopRange && (
-            <LoopRange range={props.loopRange} duration={duration} fps={fps} onChange={props.onLoopRangeChange} />
+            <LoopRange
+              range={props.loopRange}
+              duration={duration}
+              fps={fps}
+              timeUnit={timeUnit}
+              onChange={props.onLoopRangeChange}
+            />
           )}
           {groups.map((group) => (
             <Fragment key={group}>
@@ -225,6 +235,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
                       duration={duration}
                       currentTime={currentTime}
                       fps={fps}
+                      timeUnit={timeUnit}
                       active={track?.id === entry.id}
                       selection={selection}
                       editable={!!props.onTracksChange}

@@ -23,7 +23,7 @@ export const ColumnHeader = (props: ColumnHeaderProps) => {
         data-testid="column-status-icon"
         as={getIconComponent(column.icon)}
         boxSize="0.875rem"
-        color="colorPalette.solid"
+        color="colorPalette.fg"
         flexShrink={0}
       />
       <Text textStyle="label/S/medium">{column.label}</Text>

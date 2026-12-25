@@ -28,6 +28,13 @@ interface CollectionRead {
   dependency?: QueryDependency;
 }
 
+interface CollectionSubmitOptions {
+  refreshAfterHandlerFailure: boolean;
+  title?: string;
+  /** Returns true once the source shows a rejected change itself, which then leaves no recovery notice. */
+  onRejected?: (error: unknown) => boolean;
+}
+
 const reportedHandlerFailure = (error: unknown) =>
   error instanceof CommandOutcomeError && error.outcome.status === "error" && error.code === "handler_threw";
 
@@ -98,16 +105,13 @@ export const useCollectionOperations = <T>(
       }).result;
     },
     originatingRead: observedRead(workbench, read),
-    submit: async (
-      move: KanbanRendererMove,
-      write: () => void | Promise<void>,
-      options?: { refreshAfterHandlerFailure: boolean },
-    ) => {
+    submit: async (move: KanbanRendererMove, write: () => void | Promise<void>, options?: CollectionSubmitOptions) => {
       const project = projectUnobserved && ((value: T) => projectUnobserved(value, move));
       const origin = observedRead<T>(workbench, read, project);
       const failedHandler = (error: unknown) => options?.refreshAfterHandlerFailure && reportedHandlerFailure(error);
-      return operations.submit({
+      const operation = operations.submit({
         ...collectionOperation({
+          title: options?.title,
           sourceId: read.sourceId,
           projectId,
           row: rows.find(({ id }) => id === move.rowId),
@@ -127,7 +131,15 @@ export const useCollectionOperations = <T>(
             }
           : undefined,
         originatingRead: origin,
-      }).result;
+      });
+      try {
+        await operation.result;
+      } catch (error) {
+        const { recovery } = operations.getSnapshot();
+        const rejected = recovery.some(({ id, status }) => id === operation.id && status === "rejected");
+        if (!rejected || !options?.onRejected?.(error)) throw error;
+        operations.discard(operation.id);
+      }
     },
   };
 };

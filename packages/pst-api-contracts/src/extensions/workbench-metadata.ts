@@ -186,6 +186,7 @@ const workbenchExtensionModeRecordSchema = z.object({
   regions: z.array(z.enum(extensionPanelRegions)),
   floatingPanels: z.enum(["visible", "hidden"]).optional(),
   canFullscreen: z.boolean().optional(),
+  singleHeader: z.boolean().optional(),
   regionSettings: z.partialRecord(z.enum(dockedWorkbenchRegions), regionSettingsSchema).optional(),
   defaultTheme: contributionRefSchema("theme").optional(),
   chrome: z

@@ -5,6 +5,7 @@ const createBrowserWindow = () => {
   const listeners = new Set<() => void>();
   const location = { pathname: "/projects/project-1", search: "" };
   let state: unknown;
+  const moves: number[] = [];
   const writes: Array<{ kind: "push" | "replace"; state: unknown; url: string }> = [];
   return {
     window: {
@@ -21,8 +22,10 @@ const createBrowserWindow = () => {
           state = nextState;
           writes.push({ kind: "replace", state: nextState, url });
         },
+        length: 3,
         back() {},
         forward() {},
+        go: (delta: number) => moves.push(delta),
       },
       addEventListener(_type: "popstate", listener: () => void) {
         listeners.add(listener);
@@ -31,6 +34,7 @@ const createBrowserWindow = () => {
         listeners.delete(listener);
       },
     },
+    moves,
     writes,
     pop(url: string, nextState: unknown) {
       const parsed = new URL(url, "http://dashboard.test");
@@ -74,6 +78,14 @@ describe("dashboard page location browser", () => {
       url: "/projects/project-1/extensions/pstdio.extension-lab/lab?section=one",
     });
   });
+});
+
+test("moves several entries back unless the browser no longer holds that entry", () => {
+  const harness = createBrowserWindow();
+  const browser = createDashboardPageLocationBrowser(harness.window);
+  expect(browser.go(-2)).toBe(true);
+  expect(browser.go(-3)).toBe(false);
+  expect(harness.moves).toEqual([-2]);
 });
 
 test("reads the project from a copied document URL", () => {

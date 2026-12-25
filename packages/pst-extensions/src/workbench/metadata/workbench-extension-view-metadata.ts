@@ -129,6 +129,7 @@ const toNativeViewBody = (
       applyHandlerId: handlers.applyHandlerId as string | undefined,
       resetHandlerId: handlers.resetHandlerId as string | undefined,
       defaultValues: body.defaultValues,
+      density: body.density,
     };
   }
   if (body.kind === "dataTable") {

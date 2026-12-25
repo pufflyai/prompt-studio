@@ -8,7 +8,7 @@ export const switchSlotRecipe = defineSlotRecipe({
       alignItems: "center",
       bg: "bg.muted",
       borderWidth: "1px",
-      borderColor: "border",
+      borderColor: "fg.subtle",
       borderRadius: "md",
       color: "fg",
       boxShadow: "none",

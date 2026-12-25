@@ -38,6 +38,20 @@ export interface MutableAttributeSource {
 type UnknownDisplayReporter = (attributeId: string, kind: string) => void;
 export const isQueryResult = (value: unknown): value is QueryResult =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const resolveDisplay = (
+  display: NonNullable<WorkbenchExtensionKanbanRendererRecord["attributes"]>[number]["display"],
+): AttributeDescriptor["display"] => {
+  if (display?.kind === "badge-list" && typeof display.itemsAttributeId === "string")
+    return { kind: "badge-list", itemsAttributeId: display.itemsAttributeId };
+  if (display?.kind !== "text") return undefined;
+  const { position, width } = display as { position?: unknown; width?: unknown };
+  return {
+    kind: "text",
+    position: position === "lead" || position === "title" ? position : "end",
+    width: typeof width === "number" ? width : undefined,
+  };
+};
+
 const localizeAttributes = (
   record: WorkbenchExtensionKanbanRendererRecord,
   attributes: WorkbenchExtensionKanbanRendererRecord["attributes"] | undefined,
@@ -48,10 +62,7 @@ const localizeAttributes = (
 ): AttributeDescriptor[] =>
   (attributes ?? []).map((attribute) => {
     const display = attribute.display;
-    const knownDisplay =
-      display?.kind === "badge-list" && typeof display.itemsAttributeId === "string"
-        ? { kind: "badge-list" as const, itemsAttributeId: display.itemsAttributeId }
-        : undefined;
+    const knownDisplay = resolveDisplay(display);
     if (display && !knownDisplay) reportUnknownDisplay?.(attribute.id, display.kind);
     const resolveType = () => {
       const { type } = attribute;
