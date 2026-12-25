@@ -149,6 +149,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { workbench, treeViewId, activeNodeId, resource, viewId } = props;
   const { renderParamField, onOpenResourceError, onSidenavContextActionsChange } = props;
   const isSidenav = Boolean(onSidenavContextActionsChange);
+  const initial = useContext(InitialResourcePending);
   const treeRef = useRef<HTMLDivElement>(null);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -157,18 +158,19 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { projectId, hostRegion, owner, stateScope, presentationKey, presentation, treeState } = viewState;
   const query = treeRenderer?.searchable ? presentation.filter.trim() || undefined : undefined;
   const { body, childrenByNodeId, moveNode, error, footer, groupScope, header, loadChildren, loading, retry } =
-    useTreeData(
-      workbench,
-      treeViewId,
+    useTreeData(workbench, treeViewId, {
       resource,
       viewId,
-      query,
-      props.readOwnerKey,
-      onOpenResourceError,
-      props.placement,
+      filter: query,
+      ownerKey: props.readOwnerKey,
+      onMoveError: onOpenResourceError,
+      placement: props.placement,
       stateScope,
-      props.visible === false ? undefined : treeRenderer?.title,
-    );
+      noticeTitle: props.visible === false ? undefined : treeRenderer?.title,
+      // Collapsed navigation rows otherwise issue their extension commands
+      // while the editor is still waiting for its first text session.
+      enabled: !(initial && isSidenav),
+    });
   const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);
   const { toggleNode, regions } = createTreeListRegions(
@@ -242,7 +244,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
   const pinnedFooter = usePinnedTreeState(visibleFooterSections, activeNodeSelection, treeState);
 
-  const initial = useContext(InitialResourcePending);
   if (!treeRenderer) return <MissingTreeRenderer />;
 
   const toggleSection = createToggleTreeSection(workbench, treeViewId, stateScope);

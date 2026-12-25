@@ -17,18 +17,30 @@ import { useTreeResourceRefresh } from "./use-tree-resource-refresh";
 // One empty map for every render: the adapter reads children from the nodes themselves.
 const NO_CHILDREN: Record<string, TreeNode[]> = {};
 
-export const useTreeData = (
-  workbench: WorkbenchCore,
-  treeViewId: string,
-  resource?: ResourceRef,
-  viewId?: string,
-  filter?: string,
-  ownerKey = JSON.stringify(["tree", treeViewId, viewId]),
-  onMoveError?: (error: unknown) => void,
-  placement?: WorkbenchPanelInstance,
-  stateScope?: string,
-  noticeTitle?: string,
-) => {
+interface TreeDataOptions {
+  resource?: ResourceRef;
+  viewId?: string;
+  filter?: string;
+  ownerKey?: string;
+  onMoveError?: (error: unknown) => void;
+  placement?: WorkbenchPanelInstance;
+  stateScope?: string;
+  noticeTitle?: string;
+  enabled?: boolean;
+}
+
+export const useTreeData = (workbench: WorkbenchCore, treeViewId: string, options: TreeDataOptions = {}) => {
+  const {
+    resource,
+    viewId,
+    filter,
+    ownerKey = JSON.stringify(["tree", treeViewId, viewId]),
+    onMoveError,
+    placement,
+    stateScope,
+    noticeTitle,
+    enabled = true,
+  } = options;
   const {
     read,
     structure,
@@ -40,12 +52,22 @@ export const useTreeData = (
     changes,
     navigationRegistrations,
     pageParams,
-  } = useTreeRead(workbench, treeViewId, resource, viewId, filter, ownerKey, placement, true, stateScope, noticeTitle);
-  // Only the mounted renderer initializes expansion; presence observers share its finite read.
-  useEffect(
-    () => expandDefaultTreeSections(getWorkbenchRenderers(workbench), treeViewId, stateScope),
-    [workbench, treeViewId, stateScope],
+  } = useTreeRead(
+    workbench,
+    treeViewId,
+    resource,
+    viewId,
+    filter,
+    ownerKey,
+    placement,
+    enabled,
+    stateScope,
+    noticeTitle,
   );
+  // Only the mounted renderer initializes expansion; presence observers share its finite read.
+  useEffect(() => {
+    if (enabled) return expandDefaultTreeSections(getWorkbenchRenderers(workbench), treeViewId, stateScope);
+  }, [workbench, treeViewId, stateScope, enabled]);
   const loaded = {
     body: read.loading && !read.value?.body.length ? structure.body : (read.value?.body ?? []),
     header: read.value?.header ?? structure.header,

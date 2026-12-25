@@ -101,7 +101,10 @@ const MenuTree = (props: {
 }) => {
   const { workbench, placement } = props;
   const { activeLocation, activeResource, hostRegion, owner } = useTreeNavigationState(workbench, placement);
-  const { body, childrenByNodeId } = useTreeData(workbench, "tree", placement.resource, placement.viewId);
+  const { body, childrenByNodeId } = useTreeData(workbench, "tree", {
+    resource: placement.resource,
+    viewId: placement.viewId,
+  });
   const activeNodeId = useTreeSelection(workbench, "tree", {
     sections: body,
     childrenByNodeId,

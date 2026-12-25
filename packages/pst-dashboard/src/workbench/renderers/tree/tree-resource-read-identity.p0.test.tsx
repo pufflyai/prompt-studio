@@ -52,7 +52,7 @@ test.each([
   }
   let current: ReturnType<typeof useTreeData> | undefined;
   const Capture = ({ resource }: { resource: ResourceRef }) => {
-    current = useTreeData(workbench, sourceId, resource, undefined, undefined, "ticket");
+    current = useTreeData(workbench, sourceId, { resource, ownerKey: "ticket" });
     return null;
   };
   const resource: ResourceRef = { type: "ticket", id: "one", projectId: "project", extensionId: "pstdio.lab" };
@@ -117,7 +117,7 @@ test("bound document selection and device authority remain separate tree query i
   });
   let current: ReturnType<typeof useTreeData> | undefined;
   const Capture = ({ resource }: { resource: ResourceRef }) => {
-    current = useTreeData(workbench, treeId, resource, undefined, undefined, "ticket");
+    current = useTreeData(workbench, treeId, { resource, ownerKey: "ticket" });
     return null;
   };
   let resource: ResourceRef = {
