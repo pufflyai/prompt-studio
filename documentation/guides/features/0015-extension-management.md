@@ -26,7 +26,7 @@ Choose an extension to open its page. For an available extension, the Contributi
 
 To share an extension, open its details and choose **Copy link**. The link opens that extension in the same project.
 
-- To [connect a service](0014-privacy-and-safety.md), open **Settings → Extensions** and choose the tool. Select **Connections** if it has several pages. Enter the requested details and choose **Connect**.
+- To [connect a service](0014-privacy-and-safety.md), open **Settings → Extensions** and choose the tool. Select **Connections** if it has several pages. Choose **Connect** next to the service and enter what it asks for.
 - For fields in a **Credentials** group, enter the value and save changes. To forget a saved value, click **Remove** next to its field and save.
 - To manage schedules across extensions, open **Settings → Project → Automations**.
 

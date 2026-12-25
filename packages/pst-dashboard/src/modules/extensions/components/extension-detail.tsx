@@ -147,7 +147,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                     onUpgrade={onUpgrade}
                   />
                 )}
-                {onConfigure && !failed && extension.enabled && (
+                {onConfigure && !failed && (
                   <Button
                     data-extension-action="configure"
                     size="2xs"

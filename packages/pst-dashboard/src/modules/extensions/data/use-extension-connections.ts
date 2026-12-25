@@ -33,7 +33,7 @@ const titles = {
 const endpoint = (value: string) => (URL.canParse(value) ? new URL(value).origin : undefined);
 const signInScope = (scope: ConnectionTarget["scope"]): SavedExtensionSignIn["signInScope"] =>
   scope === "global" ? "global" : "shared";
-export const revokeSignInIntent = (origin: string) => `revoke:${origin}`;
+const revokeSignInIntent = (origin: string) => `revoke:${origin}`;
 export const matchesConnectionSignIn = (item: SavedExtensionSignIn, target: ConnectionTarget) =>
   item.extensionId === target.extensionId &&
   item.connectionId === target.localId &&

@@ -10,6 +10,33 @@ export default {
       allowedMethods: ["GET"],
       allowedPathPrefixes: ["/reports"],
     },
+    {
+      id: "archive",
+      ref: { kind: "connection", id: "archive" },
+      label: "Archive",
+      transport: "http",
+      auth: { type: "bearer" },
+      allowedMethods: ["GET"],
+      allowedPathPrefixes: ["/archive"],
+      check: { method: "GET", path: "/archive/health" },
+    },
+    {
+      id: "device",
+      ref: { kind: "connection", id: "device" },
+      label: "Device",
+      transport: "http",
+      auth: {
+        type: "oauth",
+        flow: "device",
+        baseUrl: "https://example.test",
+        authorizationEndpoint: "https://example.test/device",
+        tokenEndpoint: "https://example.test/token",
+        clientId: "test",
+        scopes: ["read"],
+      },
+      allowedMethods: ["GET"],
+      allowedPathPrefixes: ["/device"],
+    },
   ],
   schedules: [
     {

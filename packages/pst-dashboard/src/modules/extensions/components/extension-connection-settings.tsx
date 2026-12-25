@@ -13,6 +13,7 @@ import { ConnectionCredentialSettings } from "./connection-credential-settings";
 import { ExtensionOAuthConnectionRow } from "./extension-oauth-connection-row";
 
 interface CredentialRowProps {
+  removalOnly?: boolean;
   projectId: string;
   definition: ConnectionDefinition;
   configured?: ExtensionConnectionRecord;
@@ -24,6 +25,7 @@ const CredentialRow = (props: CredentialRowProps) => {
   const actions = useExtensionConnectionActions(projectId, definition);
   return (
     <ConnectionCredentialSettings
+      removalOnly={props.removalOnly}
       definition={definition}
       configured={props.configured}
       savedSignIns={props.savedSignIns}
@@ -39,8 +41,15 @@ const CredentialRow = (props: CredentialRowProps) => {
   );
 };
 
-export const ExtensionConnectionSettings = (props: { projectId: string; definitions: ConnectionDefinition[] }) => {
-  const { projectId, definitions } = props;
+interface ExtensionConnectionSettingsProps {
+  projectId: string;
+  definitions: ConnectionDefinition[];
+  /** Offers only removal, for an extension that is disabled. */
+  removalOnly?: boolean;
+}
+
+export const ExtensionConnectionSettings = (props: ExtensionConnectionSettingsProps) => {
+  const { projectId, definitions, removalOnly } = props;
   const { t } = useTranslation("projects");
   const hasCredentials = definitions.some((definition) => definition.authType !== "oauth");
   const connections = useExtensionConnections(projectId, hasCredentials);
@@ -61,7 +70,7 @@ export const ExtensionConnectionSettings = (props: { projectId: string; definiti
           }
         />
       )}
-      <Stack gap="2xl">
+      <Stack gap="0">
         {definitions.map((definition) => {
           const key = JSON.stringify([
             connections.authority,
@@ -75,6 +84,7 @@ export const ExtensionConnectionSettings = (props: { projectId: string; definiti
             return (
               <ExtensionOAuthConnectionRow
                 key={key}
+                removalOnly={removalOnly}
                 projectId={projectId}
                 definition={definition}
                 authority={connections.authority}
@@ -84,6 +94,7 @@ export const ExtensionConnectionSettings = (props: { projectId: string; definiti
           return (
             <CredentialRow
               key={key}
+              removalOnly={removalOnly}
               projectId={projectId}
               definition={definition}
               savedSignIns={connections.data.savedSignIns}
