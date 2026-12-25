@@ -1,13 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { navigatePackagedPage } from "./packaged-page-navigation";
 import { verifyTabDropPinning } from "./packaged-tab-drop-pinning";
 
 type Navigate = () => Promise<unknown>;
-const tabAction = async (page: Page, tab: Locator, name: string) => {
-  await tab.focus();
-  await page.keyboard.press("Shift+F10");
-  await page.getByRole("menuitem", { name, exact: true }).click();
-};
-
 export const verifyClosedSidePreference = async (page: Page, preview: Locator, leave: Navigate, reopen: Navigate) => {
   const side = page.locator('[data-workbench-panel="side"]:visible');
   const revealPlacedPreview = async () => {
@@ -16,13 +11,15 @@ export const verifyClosedSidePreference = async (page: Page, preview: Locator, l
     await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
   };
   const reset = async () => {
-    const showBottom = page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-    if (await showBottom.isVisible()) await showBottom.click();
-    await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+    const showSide = page.getByRole("button", { name: "Show Side Panel", exact: true });
+    if (await showSide.isVisible()) await showSide.click();
+    await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
-    const bottomTab = page.locator('[data-workbench-panel-header="secondary"]').getByRole("tab").first();
-    await tabAction(page, bottomTab, "Reset layout");
-    await expect(bottomTab).toHaveCount(0);
+    const sideTab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: /Terminal/i });
+    // The newly mounted terminal can claim focus between focus() and a keyboard shortcut.
+    await sideTab.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Reset layout", exact: true }).click();
+    await expect(sideTab).toHaveCount(0);
     await leave();
     await reopen();
     await expect(preview).toBeVisible();
@@ -46,15 +43,22 @@ export const verifyClosedSidePreference = async (page: Page, preview: Locator, l
   await verifyTabDropPinning(page, preview);
 };
 
-export const verifyGlobalBottomState = async (page: Page, terminalTab: Locator, reopen: Navigate, leave: Navigate) => {
+export const verifyGlobalSideState = async (page: Page, terminalTab: Locator, reopen: Navigate, leave: Navigate) => {
   await reopen();
   await expect(terminalTab).toBeVisible();
   await leave();
-  await page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
-  await reopen();
-  await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);
-  await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+  // Use two pages without automatic related openings to check the mode-wide visibility.
+  const listUrl = page.url();
+  const home = new URL(listUrl);
+  home.pathname = `/projects/${home.pathname.split("/")[2]}/extensions/pstdio.home/home`;
+  home.search = "";
+  await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
+  await navigatePackagedPage(page, home.href);
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Home");
+  await expect(page.locator('[data-workbench-panel="side"]:visible')).toHaveCount(0);
+  await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
   await expect(terminalTab).toBeVisible();
-  await leave();
+  await page.goBack();
+  await expect(page).toHaveURL(listUrl);
   await expect(terminalTab).toBeVisible();
 };

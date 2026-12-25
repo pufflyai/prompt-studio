@@ -219,7 +219,7 @@ export const prepareWorkbenchNavigation = (
   for (const rawTarget of targets) {
     const resolved = resolveResourceTabTarget(
       core,
-      auxiliarySlotTarget(core, rawTarget, proposed.activePageId),
+      auxiliarySlotTarget(core, rawTarget, proposed.activePageId, proposed.activeModeId),
       destination,
       options,
     );

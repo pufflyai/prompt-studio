@@ -1,4 +1,4 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "@/components/chat-ui/components/chat-panel";
@@ -29,9 +29,6 @@ const QueuedEditHost = () => {
           onQueuedFollowUpRemove={(itemId) => setQueued((items) => items.filter((item) => item.id !== itemId))}
         />
       </Box>
-      <Text textStyle="label/S/regular" color="fg.subtle">
-        Stored draft: {draft || "(empty)"}
-      </Text>
     </Box>
   );
 };

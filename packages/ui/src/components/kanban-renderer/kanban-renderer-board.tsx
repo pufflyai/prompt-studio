@@ -100,7 +100,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
         event.currentTarget.offsetHeight,
       key: event.currentTarget.closest<HTMLElement>("[data-board-key]")?.dataset.boardKey ?? null,
     });
-    dragScroll.startDrag(event);
+    dragScroll.startDrag(event, itemId);
   };
 
   const handleDragEnd = () => {

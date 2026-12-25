@@ -33,6 +33,15 @@ export const isWorkbenchModePanelAvailable = (
   panel: WorkbenchPanelRegion,
 ) => !mode || panelsForMode(mode).includes(panel);
 
+/** Older Project extensions can still request the former bottom tray explicitly. */
+export const resolveModePanelTarget = <T extends { region?: WorkbenchPanelRegion }>(
+  mode: WorkbenchModeContribution | undefined,
+  target: T,
+): T =>
+  target.region === "secondary" && mode?.id === "project" && !isWorkbenchModePanelAvailable(mode, "secondary")
+    ? { ...target, region: "side" }
+    : target;
+
 const placementById = (layout: WorkbenchLayout, widgetId: string | undefined) => {
   if (!widgetId) return undefined;
   return Object.values(layout.regions)
@@ -117,6 +126,8 @@ export const applyModePanelPolicy = (
   for (const region of ["side", "sidenav", "secondary", "activity"] as const) {
     if (getSettings(region)?.movable === false || (region === "secondary" && getSettings("main")?.movable === false))
       Object.assign(arrangement, { [region]: defaultArrangement[region] });
+    if ((region === "side" || region === "sidenav") && getSettings(region)?.movable === false)
+      arrangement.outer = defaultArrangement.outer;
   }
   const unchanged = (Object.keys(arrangement) as (keyof typeof arrangement)[]).every(
     (region) => arrangement[region] === next.arrangement?.[region],

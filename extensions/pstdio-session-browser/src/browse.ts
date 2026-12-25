@@ -87,6 +87,7 @@ const sessionNodes = async (
       tags: starterTag(session),
       resource,
       canDrag: true,
+      metadata: { reorderPreview: pinned },
       canDrop: true,
       // History follows activity order: a drop there only unpins and never moves a session to another day.
       ...(pinned ? {} : fixedRow),

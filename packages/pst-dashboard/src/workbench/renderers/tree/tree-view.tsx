@@ -138,6 +138,12 @@ const createTreeListRegions = (
   };
 };
 
+const hasDraggableResource = (section: TreeViewSection) =>
+  section.nodes.some(
+    (node) =>
+      node.canDrag && (node.target?.kind === "page" || node.target?.kind === "panel") && Boolean(node.target.resource),
+  );
+
 export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { workbench, treeViewId, activeNodeId, resource, viewId } = props;
   const { renderParamField, onOpenResourceError, onSidenavContextActionsChange } = props;
@@ -251,17 +257,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   });
   // Resource rows that open as pages or panels can be dragged out to tabs from Navigation,
   // docked widgets and status-bar popovers.
-  const tabDrag =
-    isSidenav ||
-    ((hostRegion !== "main" || Boolean(props.statusBar)) &&
-      body.some((section) =>
-        section.nodes.some(
-          (node) =>
-            node.canDrag &&
-            (node.target?.kind === "page" || node.target?.kind === "panel") &&
-            Boolean(node.target.resource),
-        ),
-      ));
+  const tabDrag = isSidenav || ((hostRegion !== "main" || Boolean(props.statusBar)) && body.some(hasDraggableResource));
   const treeControls = {
     draggable: tabDrag,
     onToggleSection: toggleSection,
@@ -303,7 +299,9 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           value={presentation.filter}
           onChange={presentation.setFilter}
         />
-        {error && !isSidenav ? <RendererReadNotice error={error} retry={retry} /> : null}
+        {error && !isSidenav ? (
+          <RendererReadNotice initial={!body.length && !header.length && !footer.length} error={error} retry={retry} />
+        ) : null}
         <TreeViewport
           scrollRef={scrollRef}
           levelTransition={levelTransition}

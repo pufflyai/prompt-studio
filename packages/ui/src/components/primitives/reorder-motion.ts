@@ -14,9 +14,9 @@ export const reorderPreview = (
 ) => {
   const source = items.findIndex((item) => item.id === activeId);
   const target = items.findIndex((item) => item.id === drop?.id);
-  if (source < 0 || target < 0) return () => 0;
   const slot = target + Number(drop?.edge === "after");
-  return (index: number) => reorderShift(index, source, slot);
+  const valid = source >= 0 && target >= 0 && (slot < source || slot > source + 1);
+  return (index: number) => (valid ? reorderShift(index, source, slot) : 0);
 };
 
 interface DragMotion {
@@ -40,18 +40,17 @@ export const reorderMotion = (drag: DragMotion, shift: number, horizontal: boole
     _rtl: horizontal && !drag.isDragging && offset ? { transform: `translateX(${displacement(-shift)})` } : undefined,
     zIndex: drag.isDragging ? "docked" : undefined,
     pointerEvents: drag.isDragging ? "none" : undefined,
-    transition: drag.isDragging || !drag.activeNodeRect ? "none" : "transform {durations.fast} {easings.enter}",
+    transition: drag.isDragging || !drag.activeNodeRect ? "none" : "transform {durations.moderate} {easings.enter}",
     _motionReduce: { transition: "none" },
   } as const;
 };
 
-// Native drags already carry a browser image of the item. Move only the
-// contents of each hit area, after the browser has captured the source.
+// Native drags carry their own copy of the item. Move only the contents of each hit area.
 export const nativeReorderMotion = (offset: number, lifted: boolean, previewing: boolean) =>
   ({
     opacity: lifted ? 0 : undefined,
     transform: offset ? `translateY(${offset}px)` : undefined,
     pointerEvents: previewing ? "none" : undefined,
-    transition: previewing ? "transform {durations.fast} {easings.enter}" : undefined,
+    transition: previewing ? "transform {durations.moderate} {easings.enter}" : undefined,
     _motionReduce: { transition: "none" },
   }) as const;

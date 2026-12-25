@@ -1,6 +1,7 @@
 import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { createContext, type ReactNode, useRef } from "react";
 import { ReorderOverlay } from "../primitives/drag-image";
+import { lockToAxis } from "../primitives/drag-motion";
 import type { TreeListNode, TreeListSection } from "./tree-list.types";
 import { TreeListDropOutsideContext } from "./tree-list-drag";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
@@ -10,7 +11,11 @@ import { findNodeLocation, type TreeListMovePolicy, verticalTreeDrag } from "./t
 const pointerOptions = { activationConstraint: { distance: 4 } };
 export const useTreeListDragSensors = () => useSensors(useSensor(PointerSensor, pointerOptions));
 
-export const SharedTreeListDragContext = createContext(false);
+// Rows stay in their column, and come along once dragged out toward a tab strip.
+const leavableTreeDrag = [lockToAxis("y", true)];
+
+/** Every section of the trees that share one drag, from top to bottom. */
+export const SharedTreeListDragContext = createContext<TreeListSection[] | null>(null);
 
 interface TreeListDragProviderProps {
   sections: TreeListSection[];
@@ -49,9 +54,9 @@ export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
         if (node && point.current && props.onDropOutside?.(node, point.current)) return;
         handleDragEnd(event);
       }}
-      {...(props.onDropOutside ? {} : verticalTreeDrag)}
+      {...(props.onDropOutside ? { modifiers: leavableTreeDrag } : verticalTreeDrag)}
     >
-      <SharedTreeListDragContext.Provider value>
+      <SharedTreeListDragContext.Provider value={sections}>
         <TreeListDropOutsideContext.Provider value={dropOutside}>{children}</TreeListDropOutsideContext.Provider>
       </SharedTreeListDragContext.Provider>
       <ReorderOverlay />

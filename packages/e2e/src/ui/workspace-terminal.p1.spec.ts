@@ -23,7 +23,7 @@ const openWorkspaceTerminal = async (page: import("@playwright/test").Page, work
   await expect(workspaceRow).toBeVisible({ timeout: 30_000 });
   await workspaceRow.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Secondary Panel" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Side Panel" })).toBeVisible();
 };
 
 const openWorkspace = async (page: import("@playwright/test").Page, workspaceName: string) => {
@@ -44,10 +44,10 @@ const openWorkspace = async (page: import("@playwright/test").Page, workspaceNam
   ).toBeVisible();
 };
 
-const showSecondaryPanel = async (page: import("@playwright/test").Page) => {
-  const showSecondary = page.getByRole("button", { name: "Show Bottom Panel" });
-  if (await showSecondary.isVisible()) await showSecondary.click();
-  await expect(page.getByRole("region", { name: "Secondary Panel" })).toBeVisible();
+const showSidePanel = async (page: import("@playwright/test").Page) => {
+  const showSide = page.getByRole("button", { name: "Show Side Panel" });
+  if (await showSide.isVisible()) await showSide.click();
+  await expect(page.getByRole("region", { name: "Side Panel" })).toBeVisible();
 };
 
 const expectTerminalPwd = async (page: import("@playwright/test").Page, expectedPath: string) => {
@@ -70,11 +70,11 @@ const persistHiddenLauncherAsActive = async (page: import("@playwright/test").Pa
       const persisted = JSON.parse(localStorage.getItem(key) ?? "") as {
         layout: {
           activeWidgetId?: string;
-          regions: { secondary: { activeWidgetId?: string } };
+          regions: { side: { activeWidgetId?: string } };
         };
       };
       persisted.layout.activeWidgetId = "workbench.terminal.launcher";
-      persisted.layout.regions.secondary.activeWidgetId = "workbench.terminal.launcher";
+      persisted.layout.regions.side.activeWidgetId = "workbench.terminal.launcher";
       localStorage.setItem(key, JSON.stringify(persisted));
     }
     return keys;
@@ -140,7 +140,7 @@ test("shows a pending terminal until the socket reports the result without repla
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
     await openWorkspaceTerminal(page, "Project folder");
-    const terminal = page.getByRole("region", { name: "Secondary Panel" });
+    const terminal = page.getByRole("region", { name: "Side Panel" });
     await expect(terminal.getByRole("status").filter({ hasText: /opening terminal/i })).toBeVisible();
 
     const socket = await opening.promise;
@@ -166,17 +166,17 @@ test("restores the first terminal when the hidden launcher was persisted active"
     await page.goto(`/projects/${project.id}`);
     await expect(homePage(page)).toBeVisible();
 
-    const showSecondary = page.getByRole("button", { name: "Show Bottom Panel" });
-    if (await showSecondary.isVisible()) await showSecondary.click();
-    await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+    const showSide = page.getByRole("button", { name: "Show Side Panel" });
+    if (await showSide.isVisible()) await showSide.click();
+    await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Hide Bottom Panel" }).click();
+    await page.getByRole("button", { name: "Hide Side Panel" }).click();
     await persistHiddenLauncherAsActive(page);
     await page.reload();
     await expect(homePage(page)).toBeVisible();
-    await page.getByRole("button", { name: "Show Bottom Panel" }).click();
+    await page.getByRole("button", { name: "Show Side Panel" }).click();
 
     await expect(page.locator(".xterm:visible")).toHaveCount(1);
     const terminalInput = page.getByRole("textbox", { name: "Terminal input" });
@@ -212,8 +212,8 @@ test("keeps a workspace terminal in its worktree and alive when the workspace is
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
     await openWorkspace(page, workspace.workspace_shorthand);
-    await showSecondaryPanel(page);
-    await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+    await showSidePanel(page);
+    await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     await page.locator(".xterm:visible").click();
     await expectTerminalPwd(page, workspace.root_path);
@@ -234,14 +234,14 @@ test("keeps a workspace terminal in its worktree and alive when the workspace is
         .first(),
     ).toBeVisible();
     await openWorkspace(page, workspace.workspace_shorthand);
-    await showSecondaryPanel(page);
+    await showSidePanel(page);
     await page.locator(".xterm:visible").click();
     await terminalInput.pressSequentially("printf '__ps296_state__%s__\\n' \"$PSTDIO_TERMINAL_RETURN_STATE\"");
     await terminalInput.press("Enter");
 
     await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__ps296_state__kept__");
     await page.reload();
-    await showSecondaryPanel(page);
+    await showSidePanel(page);
     await page.locator(".xterm:visible").click();
     await terminalInput.pressSequentially("printf '__ps296_reload__%s__\\n' \"$PSTDIO_TERMINAL_RETURN_STATE\"");
     await terminalInput.press("Enter");
@@ -287,9 +287,9 @@ test("closing a terminal tab leaves no shell process behind", async ({ page, req
     // The project layout replaces the initial layout after its data loads.
     await expect(homePage(page)).toBeVisible();
 
-    const showSecondary = page.getByRole("button", { name: "Show Bottom Panel" });
-    if (await showSecondary.isVisible()) await showSecondary.click();
-    await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+    const showSide = page.getByRole("button", { name: "Show Side Panel" });
+    if (await showSide.isVisible()) await showSide.click();
+    await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
 
@@ -297,7 +297,7 @@ test("closing a terminal tab leaves no shell process behind", async ({ page, req
     expect(isAlive(shellPid)).toBe(true);
 
     await page
-      .locator('[data-workbench-panel-header="secondary"]')
+      .locator('[data-workbench-panel-header="side"]')
       .getByRole("button", { name: /^Close / })
       .first()
       .click();
@@ -327,9 +327,9 @@ test("keeps tab-menu focus when the terminal renderer finishes loading", async (
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     await expect(homePage(page)).toBeVisible();
-    const showBottom = page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-    if (await showBottom.isVisible()) await showBottom.click();
-    const header = page.locator('[data-workbench-panel-header="secondary"]');
+    const showSide = page.getByRole("button", { name: "Show Side Panel", exact: true });
+    if (await showSide.isVisible()) await showSide.click();
+    const header = page.locator('[data-workbench-panel-header="side"]');
     await header.getByRole("button", { name: "Add panel", exact: true }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     await requested.promise;
@@ -418,8 +418,8 @@ test("disabling the installed Terminal removes its action and re-enabling opens 
 });
 
 const openHomeTerminal = async (page: import("@playwright/test").Page, marker: string) => {
-  await showSecondaryPanel(page);
-  await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+  await showSidePanel(page);
+  await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   const terminalInput = page.getByRole("textbox", { name: "Terminal input" });
   await expect(terminalInput).toBeFocused();

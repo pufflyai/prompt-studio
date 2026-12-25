@@ -10,7 +10,17 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { ReorderSettle } from "@/components/primitives/drag-image";
+import { glideFrom } from "@/components/primitives/drag-motion";
 import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { dragAnchor, measureGrid } from "./dashboard-grid-geometry";
 import { GridWidget } from "./dashboard-grid-widget";
@@ -39,6 +49,28 @@ interface DragSession {
   delta: { x: number; y: number };
   metrics: ReturnType<typeof measureGrid>;
 }
+
+/** Widgets that make room glide to their new cells while another one moves. */
+const useMakingRoom = (grid: RefObject<HTMLDivElement | null>, movingId: string | undefined, layout: string) => {
+  const places = useRef(new Map<string, { left: number; top: number }>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new layout is what moves the widgets being measured.
+  useLayoutEffect(() => {
+    const next = new Map<string, { left: number; top: number }>();
+    for (const widget of grid.current?.querySelectorAll<HTMLElement>("[data-widget-id]") ?? []) {
+      const id = widget.dataset.widgetId!;
+      const place = { left: widget.offsetLeft, top: widget.offsetTop };
+      next.set(id, place);
+      const previous = places.current.get(id);
+      if (!movingId || id === movingId || !previous) continue;
+      const rect = widget.getBoundingClientRect();
+      glideFrom(widget, {
+        left: rect.left + previous.left - place.left,
+        top: rect.top + previous.top - place.top,
+      });
+    }
+    places.current = next;
+  }, [grid, movingId, layout]);
+};
 
 interface GridSurfaceProps {
   grid: RefObject<HTMLDivElement | null>;
@@ -113,6 +145,7 @@ export function DashboardGrid(props: GridProps) {
     ? resizeWidget(preview, resizing.resize.id, resizing.resize.size, columns, mode, resizing.resize.handle)
     : preview;
   const visible = projectWidgets(sized, columns);
+  useMakingRoom(grid, drag?.id, JSON.stringify([columns, visible.map(({ id, layout }) => [id, layout])]));
   // Keep removed cards in the same keyed list so Cancel restores their content state.
   const cards = [...visible, ...hiddenWidgets];
   useEffect(() => {
@@ -198,6 +231,7 @@ export function DashboardGrid(props: GridProps) {
       }}
       onDragCancel={() => setDrag(null)}
     >
+      <ReorderSettle />
       <GridSurface
         grid={grid}
         columns={columns}
