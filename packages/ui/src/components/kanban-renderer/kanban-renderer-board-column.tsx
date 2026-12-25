@@ -19,6 +19,8 @@ interface BoardColumnCardsProps {
   loadedPage: string | number;
   column: KanbanRendererBoardColumn;
   selectedItemId: string | null;
+  /** Without manual order, cards still move between columns but do not offer reordering. */
+  manualOrder?: boolean;
   draggedKey: string | null;
   draggedHeight?: number;
   revealedItemId: string | null;
@@ -199,6 +201,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
                   entry={entry}
                   index={index}
                   selectedItemId={selectedItemId}
+                  reorderable={props.manualOrder !== false}
                   collapsed={Boolean(group && collapsed[group.key])}
                   dropTarget={Boolean(feedback)}
                   tabIndex={entry.key === tabStopKey ? 0 : -1}

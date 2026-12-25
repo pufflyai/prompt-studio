@@ -16,6 +16,9 @@ export interface KanbanRendererCardProps {
   workspaceBadge?: WorkspaceBadgeProps;
   isSelected?: boolean;
   draggable?: boolean;
+  /** Whether dropping the card can change its position. Defaults to true; a dragged card that can only change
+   * column, group or lane keeps its click cursor instead of the grab cursor. */
+  reorderable?: boolean;
   onBadgeChange?: (attributeId: string, value: unknown) => void;
   onDragStart?: DragEventHandler<HTMLDivElement>;
   onDragEnd?: DragEventHandler<HTMLDivElement>;
@@ -32,6 +35,7 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
     workspaceBadge,
     isSelected = false,
     draggable,
+    reorderable = true,
     onBadgeChange,
     onDragStart,
     onDragEnd,
@@ -41,7 +45,7 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
   const pointerStartedOnControl = useRef(false);
   const hasBadges = badges.length > 0 || customSlots.length > 0;
   const clickCursor = onClick ? "pointer" : "default";
-  const cursor = draggable ? "grab" : clickCursor;
+  const cursor = draggable && reorderable ? "grab" : clickCursor;
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
     const startedOnControl = pointerStartedOnControl.current;
     pointerStartedOnControl.current = false;
