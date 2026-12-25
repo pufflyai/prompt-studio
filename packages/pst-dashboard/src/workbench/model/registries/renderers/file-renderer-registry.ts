@@ -79,6 +79,8 @@ export interface FileRendererContribution {
   ): NativeDocumentSession;
   /** Manual files write only on an explicit save. Defaults to autosave. */
   saveMode?: "auto" | "manual";
+  /** Optional metadata used to choose which editor module to load during a read. */
+  documentMetadataKey?: string;
   /** Stable document identity when unrelated resource metadata may change. */
   documentKey?(resource: ResourceRef | undefined): string;
 

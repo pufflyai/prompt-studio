@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import * as code from "@pstdio/ui/diff";
 import * as markdown from "@pstdio/ui/lazy-markdown-editor";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, type RegisteredFileRendererContribution } from "../../model";
@@ -72,8 +73,19 @@ test("the file renderer grants focus once per open document across content refre
   }
 });
 
-test("an open document loads editor code during the file read without opening a text session", async () => {
+test.each([
+  { path: undefined, markdownLoads: 1, codeLoads: 0 },
+  { path: "notes/today.md", markdownLoads: 1, codeLoads: 0 },
+  { path: "src/index.TS", markdownLoads: 0, codeLoads: 1 },
+  { path: "logo.png", markdownLoads: 0, codeLoads: 0 },
+  { path: "intro.mp4", markdownLoads: 0, codeLoads: 0 },
+])("opens $path with only its likely editor during a pending read and no session", async ({
+  path,
+  markdownLoads,
+  codeLoads,
+}) => {
   const workbench = createWorkbench();
+  const monaco = spyOn(code, "preloadCodeEditor").mockResolvedValue(undefined);
   const preload = spyOn(markdown, "preloadMarkdownEditor").mockResolvedValue(undefined);
   const pending = Promise.withResolvers<{ fileName: string; content: string }>();
   let reads = 0;
@@ -86,6 +98,7 @@ test("an open document loads editor code during the file read without opening a 
     ownerId: "acme.docs",
     priority: 0,
     documentKey: (resource) => resource!.id,
+    documentMetadataKey: "path",
     connectText: () => {
       sessions++;
       throw new Error("Cannot connect before reading access and content");
@@ -99,7 +112,7 @@ test("an open document loads editor code during the file read without opening a 
   const instance = {
     instanceId: "document",
     panelId: panel.id,
-    resource: { type: "file", id: "first" },
+    resource: { type: "file", id: "first", metadata: path ? { path } : undefined },
     closable: true,
   };
   const view = (visible: boolean) => (
@@ -118,11 +131,14 @@ test("an open document loads editor code during the file read without opening a 
       tree = create(view(false));
     });
     expect(preload).not.toHaveBeenCalled();
+    expect(monaco).not.toHaveBeenCalled();
     await act(async () => tree!.update(view(true)));
     expect(reads).toBe(1);
-    expect(preload).toHaveBeenCalledTimes(1);
+    expect(preload).toHaveBeenCalledTimes(markdownLoads);
+    expect(monaco).toHaveBeenCalledTimes(codeLoads);
     expect(sessions).toBe(0);
   } finally {
+    monaco.mockRestore();
     preload.mockRestore();
     await act(async () => tree?.unmount());
     pending.resolve({ fileName: "document.md", content: "" });
