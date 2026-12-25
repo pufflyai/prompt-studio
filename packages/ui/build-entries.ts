@@ -12,6 +12,7 @@ export const entries = {
   "rich-text": path.resolve(import.meta.dirname, "src/components/rich-text/index.ts"),
   "lazy-markdown-editor": path.resolve(import.meta.dirname, "src/components/rich-text/lazy-markdown-editor.tsx"),
   theme: path.resolve(import.meta.dirname, "src/theme/index.ts"),
+  "chat-links": path.resolve(import.meta.dirname, "src/components/chat-ui/links/chat-link.ts"),
   "chat-ui": path.resolve(import.meta.dirname, "src/components/chat-ui/index.ts"),
   "chat-skeleton": path.resolve(import.meta.dirname, "src/components/chat-ui/components/chat-skeleton.tsx"),
   diff: path.resolve(import.meta.dirname, "src/components/diff-viewer/index.ts"),
