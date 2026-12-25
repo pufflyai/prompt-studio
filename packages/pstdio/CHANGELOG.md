@@ -1,5 +1,59 @@
 # pstdio
 
+## 0.54.0-nightly.20261225030223
+
+_2026-12-25_
+
+### Minor Changes
+
+- f1a22dd: Define an indexed data source once with `defineCollectionSource` and reuse it in commands, boards and tables.
+- f1f8f6e: Connect extensions to providers that use a browser and a device code for sign-in.
+- 3a7a1ad: Use `pst` in CLI help and examples, accept short runtime settings and extension manifest fields, and open existing `pstdio://` resource links alongside `pst://` links.
+- 25533ad: Play, seek and loop supported MP4 recordings directly in Project folder.
+
+### Patch Changes
+
+- be48fa1: Quit and restart for updates sooner while extensions are still loading, instead of waiting for every project's extensions to load first.
+- c6ba297: Install Slack separately alongside Channels and reconnect the same Slack app to keep saved routes, permissions and thread history. Supervisor can now continue conversations from other channel providers.
+- 240ab0f: The chat input's "to queue" hint shows Enter as a key, and shortcut hints show Enter with a return-key icon.
+- 6822bc5: Keep the chat cursor visible. During a response, Enter steers when available and otherwise queues. Command+Enter on macOS or Ctrl+Enter elsewhere always queues during a response.
+- ec97428: Keep typing smooth while sessions stream: closed workspace and model menus no longer re-render their rows on every update.
+- 60c161f: Keep panel menus closed until you open them and prevent resizing a panel from reopening menus that no longer fit. Files opens with a file list beside the editor and switches between the list and document on narrow screens.
+- 7196854: Enable default tools when you choose a folder while a Cloud project is still downloading.
+- 978b051: Extensions can now join a specific running request with `steerIfRequestId`. Messages queue separately if a different turn is active. Standalone extension validation also supports toolbar commands supplied by another installed extension.
+- 32a2870: Show all enabled quotas together with striped forecasts and projected overages. Use the graph icon to see balances, projections and limit crossings in one dashboard row per harness.
+- e295583: Open linked pull requests and CI runs on GitHub in projects using the default resource openers.
+- bea2dd5: Allow extension views to request the project's default agent and model without restoring the last selection from a browser.
+- 3f87cb4: Open views refresh while a long-running automation is working. For example, Slack settings show Connected as soon as the gateway connects, without reopening the page.
+- 6b73302: Move dragged items and panels with the pointer and show neighboring items in their new positions before release. Highlight destination groups with the Kanban highlight color. Keep dragged panels above sticky headers and let neighboring panels fill the space during the move.
+- bf42815: Report missing local extension manifests and dependencies in Extensions and in installed CLI checks while keeping the accepted version available.
+- Nightly build of main.
+- 1893325: Keep the Planner board’s search count in sync with its cards when reopening a cached search.
+- b4e5fc2: Start sessions in a prepared project folder as soon as its tools are set up, instead of waiting for extension files to be checked after every app start.
+- 9e156f1: Read less data when reconnecting sessions after a restart and checking which queued messages can run.
+- d7d1536: Open pickers and file trees faster when extensions read unchanged files.
+- 23a2c71: Require API 0.6.8 or later when publishing with only `engines.pst` so Prompt Studio 0.53.0 selects a release it can read.
+- 6df1854: Keep an accepted extension page available when its local entry or manifest disappears, and preserve build errors for other pages during recovery.
+- d7aee2d: The `#` reference menu shows single-line results as each source answers and reuses the last results for the same search.
+- 142149f: Upgrade several extensions together without the project reloading its extensions over and over: changes that arrive together now cause one reload.
+- 11e2871: Wait for project folder setup before restoring Supervisor workspaces and keep saved Slack credentials when an upgrade review installs the unchanged published release.
+- d48a804: Resume setup from the command palette, keep each project's last submitted step and explain how to run an agent when no command-line tool is detected.
+- 351701e: Strike through text from the rich text selection toolbar or with ⌘⇧X (Ctrl+Shift+X on Windows and Linux).
+- 413f9cd: On macOS, Prompt Studio replaces a background server that cannot read your project folders, and one unreadable extension folder no longer stops the other extensions from loading.
+- 9b60131: Preserve workspace creation results and verified Git cleanup during extension reloads, and stop retired storage migrations between pages.
+- b0f0c2a: Keep agent follow-ups, forks and restart recovery in the active workspace and protect shared attachments during overlapping submissions.
+- 99820c3: Show a session's status as a tooltip on its icon in the Sidenav and resource lists, and read the status in plain words. Show navigation tooltips beside the panel to keep its rows visible.
+- 2e9e7ee: Open status-bar popovers from keyboard shortcuts and links, add the Sessions widget flag, and remove the floating Side panel bubble. Status-bar items can show a label, an icon and a new-activity dot, and open a view in their popover. The Side panel shortcut now reopens the Side panel in Main fullscreen. Tree rows that save their own moves, such as pinned sessions, can be dragged out of their group and onto any panel, and those drops show at once. Date labels and empty-state rows are plain text instead of buttons.
+- 3f87cb4: Settings support icon buttons beside group headings and compact inline forms that share the page’s save and reset controls.
+- 3cf2be6: The sidenav slides in when you open a section with its own navigation and slides back when you return, unless your system asks for reduced motion.
+- ec97428: Keep the Sidenav quiet while agents work: when one session changes, the session list updates only that row instead of every row.
+- e2a3968: The Add menu in a tabbed page's Main now offers only that page's own tabs. You can still drag other panels, such as a terminal or notes, into it.
+- 19235c5: A dragged tree row now shows the provider's updated tree as soon as it refreshes. Before, unpinning the last pinned session left the Pinned group hidden until the list was reopened.
+- 8491ab1: Upgrade extensions while other extension commands are running: commands that outlast the reload are stopped instead of blocking every later upgrade.
+- 7239b01: Report missing extension dependencies on Windows when a watched package folder is removed.
+- 2f9e3df: Keep personal history syncing on Windows when a reader briefly holds the index file open.
+- 374b59e: Speed up file searches in large workspaces and prevent overlapping rows when expanding matching folders.
+
 ## 0.53.0
 
 _2026-12-18_

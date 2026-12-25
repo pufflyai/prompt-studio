@@ -1,6 +1,6 @@
 {
   "name": "pstdio",
-  "version": "0.53.0",
+  "version": "0.54.0-nightly.20261225030223",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -51,12 +51,12 @@
     "yargs": "^18.0.0"
   },
   "optionalDependencies": {
-    "@pstdio/cli-darwin-arm64": "0.53.0",
-    "@pstdio/cli-darwin-x64": "0.53.0",
-    "@pstdio/cli-linux-x64": "0.53.0",
-    "@pstdio/cli-linux-arm64": "0.53.0",
-    "@pstdio/cli-win-x64": "0.53.0",
-    "@pstdio/cli-win-arm64": "0.53.0"
+    "@pstdio/cli-darwin-arm64": "0.54.0-nightly.20261225030223",
+    "@pstdio/cli-darwin-x64": "0.54.0-nightly.20261225030223",
+    "@pstdio/cli-linux-x64": "0.54.0-nightly.20261225030223",
+    "@pstdio/cli-linux-arm64": "0.54.0-nightly.20261225030223",
+    "@pstdio/cli-win-x64": "0.54.0-nightly.20261225030223",
+    "@pstdio/cli-win-arm64": "0.54.0-nightly.20261225030223"
   },
   "devDependencies": {
     "@pstdio/sdk": "workspace:*",

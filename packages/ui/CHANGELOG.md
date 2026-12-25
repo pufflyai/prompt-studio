@@ -1,5 +1,24 @@
 # @pstdio/ui
 
+## 0.54.0-nightly.20261225030223
+
+_2026-12-25_
+
+### Patch Changes
+
+- 240ab0f: The chat input's "to queue" hint shows Enter as a key, and shortcut hints show Enter with a return-key icon.
+- 6822bc5: Keep the chat cursor visible. During a response, Enter steers when available and otherwise queues. Command+Enter on macOS or Ctrl+Enter elsewhere always queues during a response.
+- ec97428: Keep typing smooth while sessions stream: closed workspace and model menus no longer re-render their rows on every update.
+- 60c161f: Keep panel menus closed until you open them and prevent resizing a panel from reopening menus that no longer fit. Files opens with a file list beside the editor and switches between the list and document on narrow screens.
+- 6b73302: Move dragged items and panels with the pointer and show neighboring items in their new positions before release. Highlight destination groups with the Kanban highlight color. Keep dragged panels above sticky headers and let neighboring panels fill the space during the move.
+- 3a7a1ad: Use `pst` in CLI help and examples, accept short runtime settings and extension manifest fields, and open existing `pstdio://` resource links alongside `pst://` links.
+- d7aee2d: The `#` reference menu shows single-line results as each source answers and reuses the last results for the same search.
+- 351701e: Strike through text from the rich text selection toolbar or with ⌘⇧X (Ctrl+Shift+X on Windows and Linux).
+- 99820c3: Show a session's status as a tooltip on its icon in the Sidenav and resource lists, and read the status in plain words. Show navigation tooltips beside the panel to keep its rows visible.
+- 2e9e7ee: Open status-bar popovers from keyboard shortcuts and links, add the Sessions widget flag, and remove the floating Side panel bubble. Status-bar items can show a label, an icon and a new-activity dot, and open a view in their popover. The Side panel shortcut now reopens the Side panel in Main fullscreen. Tree rows that save their own moves, such as pinned sessions, can be dragged out of their group and onto any panel, and those drops show at once. Date labels and empty-state rows are plain text instead of buttons.
+- 3f87cb4: Settings support icon buttons beside group headings and compact inline forms that share the page’s save and reset controls.
+- 3cf2be6: The sidenav slides in when you open a section with its own navigation and slides back when you return, unless your system asks for reduced motion.
+
 ## 0.53.0
 
 _2026-12-18_
