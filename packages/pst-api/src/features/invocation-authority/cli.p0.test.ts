@@ -80,7 +80,7 @@ test.skipIf(process.platform === "win32")(
         await resume.promise;
         return true;
       });
-      await b.bindCli!(process.ppid, async () => false);
+      await b.bindCli!(process.ppid, async () => new Promise<boolean>(() => {}));
       const proof = read();
       await started.promise;
       b.revoke();

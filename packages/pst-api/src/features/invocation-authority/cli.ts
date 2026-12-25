@@ -6,6 +6,7 @@ import { readProcesses as readProcessIdentities } from "pst-extensions/process-i
 import { invocationSocket } from "pst-paths";
 
 type Binding = {
+  signal: AbortSignal;
   owns: (pids: number[]) => Promise<boolean>;
   issue: () => string | undefined;
 };
@@ -47,10 +48,18 @@ async function selectOwner(candidates: Set<Binding>, pids: number[], socket: Soc
     }
     await Promise.all(
       pending.map(async (entry) => {
+        const cancelled = Promise.withResolvers<boolean>();
+        const stop = () => cancelled.resolve(false);
+        entry.signal.addEventListener("abort", stop, { once: true });
+        socket.once("close", stop);
         try {
-          checked.set(entry, (await entry.owns([...pids])) === true);
+          const owns = await Promise.race([entry.owns([...pids]), cancelled.promise]);
+          checked.set(entry, owns === true);
         } catch (error) {
           if (candidates.has(entry)) throw error;
+        } finally {
+          entry.signal.removeEventListener("abort", stop);
+          socket.off("close", stop);
         }
       }),
     );
@@ -140,7 +149,7 @@ export const cliBinding = (issue: Binding["issue"], signal: AbortSignal) => {
       throw new Error("Invalid CLI provider.");
     bound = true;
     const entries = bindings.get(pid) ?? new Set<Binding>();
-    const entry = { owns, issue };
+    const entry = { owns, issue, signal };
     entries.add(entry);
     bindings.set(pid, entries);
     const release = () => {
