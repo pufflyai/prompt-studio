@@ -37,7 +37,7 @@ cd ~/my-tools
 pst extensions add pstdio.planner
 ```
 
-The command installs a compatible release and turns it on for this project. You can also install an unpublished extension from a folder or a GitHub repository.
+The command installs a compatible release and turns it on for this project. The registry requires a network connection. Your project folder does not need to be a Git repository. You can also install an unpublished extension from a folder or a GitHub repository.
 
 ```sh
 pst extensions add ~/extensions/my-extension

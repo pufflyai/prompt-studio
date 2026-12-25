@@ -16,7 +16,7 @@ test("a link in a Side conversation previews in Side and retains the conversatio
     await request.post(`${apiBase}/v1/projects`, { data: folderProjectInput({ name: "Side chat links" }, root) })
   ).json();
   try {
-    const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const [workspace] = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const created = await request.post(`${apiBase}/v1/sessions`, {
       data: {
         project_id: project.id,

@@ -19,7 +19,7 @@ test("the Workspaces extension saves shared views and isolates each project's se
     const failures = created.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
     if (failures.length) throw new AggregateError(failures, "Could not create workspace-view projects");
     const [first, second] = projects;
-    const path = `/v1/projects/${first!.id}/boards/${board}/views`;
+    const path = `/v1/projects/${first!.id}/boards/${board}/views/query`;
     await page.addInitScript((projectId) => {
       localStorage.setItem("onboarding-complete", "true");
       if (!localStorage.getItem("dashboard-wb2:selected-project:global"))
@@ -58,7 +58,7 @@ test("the Workspaces extension saves shared views and isolates each project's se
     };
     await saveView(true);
     expect(
-      (await (await request.get(path)).json()).views.find(
+      (await (await request.get(path)).json()).items.find(
         (view: { title: string }) => view.title === "Release workspaces",
       ).settings.showChildren,
     ).toBe(true);
@@ -70,13 +70,13 @@ test("the Workspaces extension saves shared views and isolates each project's se
     await expect(page.getByLabel("Unsaved view changes")).toHaveCount(0);
     const releaseTab = page.getByRole("tab", { name: "Release workspaces", exact: true });
     const saved = await (await request.get(path)).json();
-    expect(saved.views.find((view: { title: string }) => view.title === "Release workspaces")).toMatchObject({
+    expect(saved.items.find((view: { title: string }) => view.title === "Release workspaces")).toMatchObject({
       settings: { showChildren: false },
     });
     await page.reload();
     await expect(releaseTab).toHaveAttribute("aria-selected", "true");
     expect(
-      (await (await request.get(path)).json()).views.find(
+      (await (await request.get(path)).json()).items.find(
         (view: { title: string }) => view.title === "Release workspaces",
       ).settings.showChildren,
     ).toBe(false);
@@ -108,8 +108,8 @@ test("the Workspaces extension saves shared views and isolates each project's se
       await expect(page.getByRole("tab", { name: "By device", exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(releaseTab).toHaveCount(0);
       await expect(page.getByRole("tab", { name: "Compact", exact: true })).toBeVisible();
-      const otherViews = await (await request.get(`/v1/projects/${second!.id}/boards/${board}/views`)).json();
-      expect(otherViews.views).toHaveLength(2);
+      const otherViews = await (await request.get(`/v1/projects/${second!.id}/boards/${board}/views/query`)).json();
+      expect(otherViews.items).toHaveLength(2);
       await page.getByRole("button", { name: "Switch project", exact: true }).click();
       await projectPicker.getByText("Saved workspace views", { exact: true }).click();
       await page.goto(`/projects/${first!.id}/extensions/pstdio.pstdio-workspaces/workspaces`);

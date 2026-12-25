@@ -14,8 +14,8 @@ export const Setup = () => {
   const [open, setOpen] = useState(true);
   return (
     <Stack h="xl" direction="row" align="center" justify="space-between" w="2xl" p="lg" bg="bg">
-      <Button id="step-2">Notifications</Button>
-      <Button id="step-1">Enable Notifications</Button>
+      <Button id="step-2">Managed Extensions</Button>
+      <Button id="step-1">Teams</Button>
       <Button id="step-0" alignSelf="end">
         Dev tools
       </Button>

@@ -46,7 +46,7 @@ const commandName = (module: CommandModuleLike) => {
   return typeof command === "string" ? command.split(" ")[0] : undefined;
 };
 
-/** Paths such as `auth tokens` that name a command group rather than a runnable command. */
+/** Paths such as `projects` that name a command group rather than a runnable command. */
 export const commandGroupPaths = (modules: readonly CommandModuleLike[], parent: string[] = []): string[] =>
   modules.flatMap((module) => {
     const name = commandName(module);

@@ -46,6 +46,23 @@ describe("extension API version declarations", () => {
     expect(result.diagnostics).toEqual([]);
   });
 
+  test.each(["^0.6.0", "^0.6.6", "^0.5.0 || ^0.6.7"])("keeps a 0.6 manifest unchanged on 0.7: %s", (range) => {
+    for (const apiProvider of ["host", "pst"] as const) {
+      const result = readManifest(range, { apiProvider });
+      expect(result.manifest?.enginesPstdio).toBe(range);
+      expect(result.diagnostics).toEqual([]);
+    }
+  });
+
+  test.each([
+    "^0.5.0",
+    "^0.6.8",
+    `^0.6.2 || ^${nextPatch}`,
+    "^0.6.6 || *",
+  ])("does not bypass unsupported ranges: %s", (range) => {
+    expect(readManifest(range).manifest).toBeNull();
+  });
+
   test("names this pst, not a host, when pst checks a source folder", () => {
     const message = readManifest(`^${nextPatch}`, { apiProvider: "pst" }).diagnostics[0]?.message ?? "";
 

@@ -19,14 +19,18 @@ beforeAll(() => {
         return Response.json({ default_agent_id: "disabled", default_agent_model: "old" });
       if (url.pathname === "/v1/projects/project-one")
         return Response.json({ default_agent_id: "codex", default_agent_model: "small" });
-      if (url.pathname === "/v1/agents/info")
-        return Response.json([
-          { id: "codex", name: "Codex", supportsModels: true, availability: { type: "INSTALLED" } },
-          { id: "claude", name: "Claude", supportsModels: true, availability: { type: "INSTALLED" } },
-        ]);
-      if (url.pathname === "/v1/agents/codex/models")
-        return Response.json([{ id: "small" }, { id: "large", isDefault: true }]);
-      if (url.pathname === "/v1/agents/claude/models") return Response.json([{ id: "opus", isDefault: true }]);
+      if (url.pathname === "/v1/agents/query")
+        return Response.json({
+          items: [
+            { id: "codex", name: "Codex", supportsModels: true, availability: { type: "INSTALLED" } },
+            { id: "claude", name: "Claude", supportsModels: true, availability: { type: "INSTALLED" } },
+          ],
+          nextCursor: null,
+        });
+      if (url.pathname === "/v1/agents/codex/models/query")
+        return Response.json({ items: [{ id: "small" }, { id: "large", isDefault: true }], nextCursor: null });
+      if (url.pathname === "/v1/agents/claude/models/query")
+        return Response.json({ items: [{ id: "opus", isDefault: true }], nextCursor: null });
       if (url.pathname.endsWith("/params")) {
         const model = url.searchParams.get("model");
         return Response.json({
@@ -58,8 +62,8 @@ test("embedded harness controls read options for the model they select", async (
     selection: { harnessId: "codex", model: "small" },
     schema: { effort: { options: [{ label: "small" }] } },
   });
-  expect(paths).toContain("/v1/agents/info?projectId=project-one");
-  expect(paths).toContain("/v1/agents/codex/models?projectId=project-one");
+  expect(paths).toContain("/v1/agents/query?projectId=project-one");
+  expect(paths).toContain("/v1/agents/codex/models/query?projectId=project-one");
 });
 
 test("embedded harness controls open on the project's last-used harness like the native field", async () => {
