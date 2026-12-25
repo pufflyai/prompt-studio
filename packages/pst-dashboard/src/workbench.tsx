@@ -9,6 +9,7 @@ import {
 } from "@/shared/app/project-selection-persistence";
 import { migrateLegacyTerminalLayout } from "@/shared/terminal/legacy-terminal-layout";
 import { openInitialExtensionLink, takeInitialExtensionLink } from "@/shared/workbench/extension-link";
+import { migrateProjectPanelLayout } from "@/shared/workbench/project-panel-layout";
 import { createWorkbench, type SettingsRegistry, type WorkbenchPageLocationBrowser } from "@/workbench/public/index";
 import { WORKBENCH_TERMINAL_PANEL_SIZE } from "@/workbench/public/react";
 import { createLocalStorageWorkbenchPersistence, type WorkbenchStorageLike } from "@/workbench/public/storage";
@@ -18,7 +19,6 @@ import { createExtensionsModule } from "./modules/extensions/module";
 import { createHeadersModule } from "./modules/headers/module";
 import { createHelpModule } from "./modules/help/module";
 import { createKeyboardShortcutsModule } from "./modules/keyboard-shortcuts/module";
-import { createNotificationsModule } from "./modules/notifications/module";
 import { createPerformanceModule } from "./modules/performance/module";
 import type { PerformanceMonitoringController } from "./modules/performance/performance-monitoring-controller";
 import { createProjectsModule } from "./modules/projects/module";
@@ -86,7 +86,6 @@ export const createDashboardModules = (input: CreateDashboardModulesInput & { se
     createHelpModule(),
     createCommandPaletteModule(),
     createSessionsModule(),
-    createNotificationsModule(),
     createPerformanceModule(input.settings, input.performance),
     createDesktopNotificationsModule(),
     createUpdatesModule(),
@@ -113,11 +112,13 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
     debounceMs: input.layoutDebounceMs,
   });
 
+  // Migrate on read. Only the workbench that saves a layout should write its new shape.
+  const readLayout = persistence.layoutPersistence.getLayout;
+  persistence.layoutPersistence.getLayout = (scope) => {
+    const layout = readLayout(scope);
+    return layout && migrateProjectPanelLayout(migrateLegacyTerminalLayout(layout), scope);
+  };
   const savedLayouts = persistence.layoutPersistence.listLayouts?.() ?? [];
-  for (const { scope, layout } of savedLayouts) {
-    const migrated = migrateLegacyTerminalLayout(layout);
-    if (migrated !== layout) persistence.layoutPersistence.setLayout(migrated, scope);
-  }
 
   const pageLocationBrowser =
     input.pageLocationBrowser ??

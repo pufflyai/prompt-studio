@@ -118,27 +118,29 @@ headers("keeps a public header view and menus with their live tab across destina
     await tab.click();
     await openToolbar(page, "side");
     await expect(toolbar(page, "side").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
-    await move(page, tab, "Move to Secondary");
-    await openToolbar(page, "secondary");
-    await expect(toolbar(page, "secondary").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
-    await expect(panel(page, "secondary").locator('[data-workbench-content-header="secondary"]')).toBeVisible();
-    const secondaryMenu = panel(page, "secondary")
-      .locator('[data-workbench-content-header="secondary"]')
-      .getByRole("button", { name: /(?:Open|Close) Secondary right menu/ });
-    await expect(secondaryMenu).toBeVisible();
-    await secondaryMenu.click();
+    await tab.click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Move to Secondary" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await openToolbar(page, "side");
+    await expect(toolbar(page, "side").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
+    await expect(panel(page, "side").locator('[data-workbench-content-header="side"]')).toBeVisible();
+    const restoredMenu = panel(page, "side")
+      .locator('[data-workbench-content-header="side"]')
+      .getByRole("button", { name: /(?:Open|Close) Side right menu/ });
+    await expect(restoredMenu).toBeVisible();
+    await restoredMenu.click();
     await expect(
       page.frameLocator('iframe[title="Letter browser"]:visible').getByRole("textbox", { name: "Letter menu draft" }),
     ).toHaveValue("menu state follows A");
     await page.keyboard.press("Escape");
-    await openToolbar(page, "secondary");
-    await toolbar(page, "secondary").getByRole("button", { name: "Read header context" }).click();
-    await expect(toolbar(page, "secondary").getByRole("status", { name: "Header context", exact: true })).toHaveText(
+    await openToolbar(page, "side");
+    await toolbar(page, "side").getByRole("button", { name: "Read header context" }).press("Enter");
+    await expect(toolbar(page, "side").getByRole("status", { name: "Header context", exact: true })).toHaveText(
       "Command for A",
     );
-    const returning = (await panel(page, "secondary")
-      .getByRole("tab", { name: "Letter A", exact: true })
-      .boundingBox())!;
+    await page.keyboard.press("Escape");
+    await tab.hover({ timeout: 5000 });
+    const returning = (await tab.boundingBox())!;
     const destination = (await panel(page, "main").boundingBox())!;
     await page.mouse.move(returning.x + returning.width / 2, returning.y + returning.height / 2);
     await page.mouse.down();

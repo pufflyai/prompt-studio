@@ -89,6 +89,7 @@ export const restoreReleasedPreferenceTables = async (connection: Awaited<Return
     "skill_files",
     "extension_files",
     "automation_principals",
+    "notifications",
     "automation_tokens",
     "automation_runs",
     "settings",
@@ -100,7 +101,7 @@ export const restoreReleasedPreferenceTables = async (connection: Awaited<Return
     "extension_connections",
     "board_default_views",
   ];
-  await connection.pglite.exec("DROP TABLE automation_runs; DROP TABLE automation_tokens");
+  await connection.pglite.exec("DROP TABLE automation_runs; DROP TABLE IF EXISTS automation_tokens");
   const constraints: string[] = [];
   for (const file of files) {
     const source = await readFile(join(folder, file), "utf8");
@@ -114,6 +115,7 @@ export const restoreReleasedPreferenceTables = async (connection: Awaited<Return
           "skill_files",
           "extension_files",
           "automation_principals",
+          "notifications",
           "automation_tokens",
           "automation_runs",
         ].some(

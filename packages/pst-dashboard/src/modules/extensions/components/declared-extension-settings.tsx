@@ -32,7 +32,10 @@ export const DeclaredExtensionSettings = ({
   const update = useUpdateProjectExtensionSetting(projectId);
   const { showError, errorNotice, clearError } = useActionError();
   const error = inventory.error ?? query.error;
-  if (error) return <AlertMessage status="error" title={error instanceof Error ? error.message : String(error)} />;
+  if (error)
+    return (
+      <AlertMessage status="error" dismissible={false} title={error instanceof Error ? error.message : String(error)} />
+    );
   if (!inventory.data || query.isLoading) return <SettingsContentSkeleton />;
   const settings = query.data?.settings;
   if (!extension || !settings?.some((setting) => keys.includes(setting.key)))

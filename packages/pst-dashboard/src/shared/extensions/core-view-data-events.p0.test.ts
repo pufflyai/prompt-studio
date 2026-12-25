@@ -75,7 +75,6 @@ test("view events coalesce by project and dependency, including old workspace ow
   getWriter("workspaces")!.upsert({ id: "w", project_id: "b" });
   getWriter("workspaces")!.remove("w");
   getWriter("files")!.upsert({ id: "f", project_id: "c" });
-  getWriter("notifications")!.upsert({ id: "n", project_id: "c" });
   await Promise.resolve();
   expect(events).toMatchObject([
     { id: "view.sessions.changed", projectId: "a" },

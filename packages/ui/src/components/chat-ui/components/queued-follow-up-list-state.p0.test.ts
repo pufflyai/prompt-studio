@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { QueuedFollowUp } from "./message-types";
-import { moveQueuedFollowUp, reorderQueuedFollowUp, resolveQueuedFollowUp } from "./queued-follow-up-list-state";
+import {
+  moveQueuedFollowUp,
+  queueMoveDistance,
+  reorderQueuedFollowUp,
+  resolveQueuedFollowUp,
+} from "./queued-follow-up-list-state";
 
 const queuedItems: QueuedFollowUp[] = [
   { id: "queued-1", prompt: "First" },
@@ -70,4 +75,12 @@ test("a drop cannot select a queued request that acquired new input after the dr
   const projected = { ...original, prompt: "First\n\nSecond" };
   expect(resolveQueuedFollowUp([projected], original)).toBeUndefined();
   expect(resolveQueuedFollowUp([projected], projected)).toBe(projected);
+});
+
+test("a held delivery between requests cannot create a reorder opportunity", () => {
+  const [a, b, c] = queuedItems;
+  const items = [a!, { ...b!, steeringDelivery: { id: "held", runStartedAt: "now" } }, c!];
+  expect(queueMoveDistance(items, a!.id, c!.id, "before")).toBe(0);
+  expect(queueMoveDistance(items, a!.id, c!.id, "after")).toBe(1);
+  expect(queueMoveDistance(items, c!.id, b!.id, "before")).toBe(0);
 });

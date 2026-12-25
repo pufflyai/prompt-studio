@@ -21,7 +21,6 @@ import {
   invokeHarnessCommandRoute,
 } from "./endpoints/harness-commands";
 import { listSessionActivityHandler, listSessionActivityRoute } from "./endpoints/list-session-activity";
-import { listSessionsHandler, listSessionsRoute } from "./endpoints/list-sessions";
 import {
   combineQueuedFollowUpsHandler,
   combineQueuedFollowUpsRoute,
@@ -76,7 +75,6 @@ export const createSessionRoutes = (
   routes.openapi(uploadSessionAttachmentRoute, uploadSessionAttachmentHandler(deps));
   routes.openapi(getSessionAttachmentContentRoute, getSessionAttachmentContentHandler(deps));
   routes.openapi(deleteSessionAttachmentRoute, deleteSessionAttachmentHandler(deps));
-  routes.openapi(listSessionsRoute, listSessionsHandler(deps));
   routes.openapi(resolveSessionIdRoute, resolveSessionIdHandler(deps));
   routes.openapi(getSessionRoute, getSessionHandler(deps));
   routes.openapi(deleteSessionRoute, deleteSessionHandler(deps));

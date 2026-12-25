@@ -26,7 +26,7 @@ const createFixture = (count: number) => {
           label: "Pinned",
           collapsible: false,
           nodes: pinned.length
-            ? pinned.map(row)
+            ? pinned.map((node) => ({ ...row(node), canReorder: false, reorderPreview: true }))
             : [
                 {
                   id: "pinned-sessions",
@@ -42,7 +42,18 @@ const createFixture = (count: number) => {
           id: "sessions",
           label: "Sessions",
           collapsible: false,
-          nodes: sessions.filter((node) => !pinned.includes(node)).map(row),
+          nodes: sessions
+            .filter((node) => !pinned.includes(node))
+            .flatMap((node, index) => [
+              {
+                id: `day-${node.id}`,
+                label: ["Today", "Yesterday", "Monday"][index]!,
+                disabled: true,
+                canDrop: true,
+                canReorder: false,
+              },
+              { ...row(node), canReorder: false },
+            ]),
         },
       ],
       moveNode: (source, target, { position }) => {
@@ -83,5 +94,5 @@ export const DragOutToUnpin = () => <SessionList count={1} />;
 export default {
   title: "Product/Workbench/Navigation/Tree/Session pinning",
   description:
-    "Drag a session into Pinned. Drag over the edge of a pinned row to see the drop indicator, or drop in Sessions to unpin.",
+    "Drag a session into Pinned. Pinned rows make room for a new position. Dated history stays in order, even when you drop a pinned session there to unpin it.",
 } satisfies CanvasMeta;

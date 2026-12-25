@@ -92,7 +92,7 @@ interface DataTableManagedColumnHeaderProps extends ComponentProps<typeof Table.
 export const DataTableManagedColumnHeader = (props: DataTableManagedColumnHeaderProps) => {
   const { columnId, label, canMove, columnWidth, onResize, children, style, onPointerDown, onKeyDown, ...headerProps } =
     props;
-  const { attributes, listeners, setNodeRef, transform, isDragging, isOver } = useSortable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: columnId,
     disabled: { draggable: !canMove, droppable: !canMove },
   });
@@ -110,7 +110,11 @@ export const DataTableManagedColumnHeader = (props: DataTableManagedColumnHeader
       data-column-moving={isDragging || undefined}
       paddingInlineEnd={onResize ? "lg" : headerProps.paddingInlineEnd}
       position="relative"
-      style={{ ...style, transform: transform ? CSS.Translate.toString({ ...transform, y: 0 }) : undefined }}
+      style={{
+        ...style,
+        transform: transform ? CSS.Translate.toString({ ...transform, y: 0 }) : undefined,
+        transition,
+      }}
       onPointerDown={(event) => {
         onPointerDown?.(event);
         if (event.defaultPrevented || !canMove) return;

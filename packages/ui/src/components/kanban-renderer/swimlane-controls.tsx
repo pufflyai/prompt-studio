@@ -1,11 +1,9 @@
 import { Box, Button, Flex, Icon, IconButton, Text, useSlotRecipe } from "@chakra-ui/react";
 import {
-  closestCenter,
   DndContext,
   type DragEndEvent,
   KeyboardSensor,
   MouseSensor,
-  pointerWithin,
   TouchSensor,
   useSensor,
   useSensors,
@@ -19,6 +17,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, X } from "lucide-react";
+import { lockToAxis, nearestInLane } from "@/components/primitives/drag-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { DisplayMenuSelect } from "./display-menu-select";
 import { getEnumOptions } from "./kanban-renderer-enum-helpers";
@@ -81,6 +80,9 @@ const LaneRow = (props: LaneRowProps) => {
   );
 };
 
+const dragAxis = [lockToAxis("y")];
+const nearestOnAxis = nearestInLane("y");
+
 export const SwimlaneControls = ({ attributes, settings, extensionLaneAvailable, onChange }: SwimlaneControlProps) => {
   const styles = useSlotRecipe({ key: "kanbanLaneRow" })();
   const sensors = useSensors(
@@ -122,11 +124,7 @@ export const SwimlaneControls = ({ attributes, settings, extensionLaneAvailable,
       />
       {field && (
         <ScrollArea maxH="kanban-lane-list" flexShrink={0}>
-          <DndContext
-            sensors={sensors}
-            collisionDetection={(args) => (args.pointerCoordinates ? pointerWithin(args) : closestCenter(args))}
-            onDragEnd={reorder}
-          >
+          <DndContext sensors={sensors} modifiers={dragAxis} collisionDetection={nearestOnAxis} onDragEnd={reorder}>
             <SortableContext items={values} strategy={verticalListSortingStrategy}>
               {selected.map((option) => (
                 <LaneRow

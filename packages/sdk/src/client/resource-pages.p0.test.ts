@@ -1,5 +1,23 @@
 import { expect, test } from "bun:test";
 import { createClient } from "./client";
+import { collectPages } from "./page-query";
+
+test("full catalog reads follow cursors and honour cancellation between pages", async () => {
+  const cursors: (string | undefined)[] = [];
+  const items = await collectPages(async ({ cursor }) => {
+    cursors.push(cursor);
+    return cursor ? { items: [2], nextCursor: null } : { items: [1], nextCursor: "second" };
+  });
+  expect(items).toEqual([1, 2]);
+  expect(cursors).toEqual([undefined, "second"]);
+  const controller = new AbortController();
+  await expect(
+    collectPages(async () => {
+      controller.abort(new Error("closed"));
+      return { items: [], nextCursor: "more" };
+    }, controller.signal),
+  ).rejects.toThrow("closed");
+});
 
 test("resource queries share bounded page results and encode project scope", async () => {
   const paths: string[] = [];
@@ -35,7 +53,7 @@ test("resource queries share bounded page results and encode project scope", asy
   }
 });
 
-test("create methods take project scope first and retain legacy calls", async () => {
+test("create methods take project scope first", async () => {
   const calls: { path: string; body: unknown }[] = [];
   const server = Bun.serve({
     port: 0,
@@ -47,22 +65,10 @@ test("create methods take project scope first and retain legacy calls", async ()
   try {
     const client = createClient({ baseUrl: server.url.origin });
     await client.workspaces.create("project", { providerId: "pstdio.worktree", params: { base: "main" } });
-    await client.workspaces.create({ project_id: "project", provider_id: "pstdio.worktree", params: { base: "main" } });
-    await client.notifications.create("project", { title: "Notice", body: "Ready", kind: "info" });
-    await client.notifications.create({ projectId: "project", title: "Notice", body: "Ready", kind: "info" });
     await client.sessions.create("project", { title: "Work", workspaceId: "workspace" });
-    await client.sessions.create({ project_id: "project", title: "Work", workspace_id: "workspace" });
     expect(calls.map((call) => call.body)).toEqual([
       { projectId: "project", providerId: "pstdio.worktree", params: { base: "main" } },
-      { project_id: "project", provider_id: "pstdio.worktree", params: { base: "main" } },
-      { title: "Notice", body: "Ready", kind: "info" },
-      { title: "Notice", body: "Ready", kind: "info" },
       { projectId: "project", title: "Work", workspaceId: "workspace" },
-      { project_id: "project", title: "Work", workspace_id: "workspace" },
-    ]);
-    expect(calls.slice(2, 4).map((call) => call.path)).toEqual([
-      "/v1/projects/project/notifications",
-      "/v1/projects/project/notifications",
     ]);
   } finally {
     server.stop(true);
@@ -98,7 +104,7 @@ test("dynamic catalogs expose pages and use projectId as the query parameter", a
   }
 });
 
-test("canonical notification and link reads normalize terminal cursors to null", async () => {
+test("canonical link reads normalize terminal cursors to null", async () => {
   const paths: string[] = [];
   const server = Bun.serve({
     port: 0,
@@ -109,32 +115,10 @@ test("canonical notification and link reads normalize terminal cursors to null",
   });
   try {
     const client = createClient({ baseUrl: server.url.origin });
-    expect((await client.notifications.query("project")).nextCursor).toBeNull();
     expect(
       (await client.resources.queryAnchors("project", { resource: { type: "workspace", id: "workspace" } })).nextCursor,
     ).toBeNull();
-    expect(paths).toEqual(["/v1/projects/project/notifications", "/v1/projects/project/resource-anchors/query-page"]);
-  } finally {
-    server.stop(true);
-  }
-});
-
-test("activity filters retain canonical and deprecated event names", async () => {
-  const queries: string[] = [];
-  const server = Bun.serve({
-    port: 0,
-    fetch: (request) => {
-      queries.push(new URL(request.url).search);
-      return Response.json({ events: [], items: [], next_cursor: null, nextCursor: null });
-    },
-  });
-  try {
-    const client = createClient({ baseUrl: server.url.origin });
-    await client.sessions.listActivity("session", { eventType: "changed" });
-    await client.workspaces.listActivity("workspace", { eventType: "changed" });
-    await client.sessions.listActivity("session", { event_type: "changed" });
-    await client.workspaces.listActivity("workspace", { event_type: "changed" });
-    expect(queries).toEqual(["?eventType=changed", "?eventType=changed", "?event_type=changed", "?event_type=changed"]);
+    expect(paths).toEqual(["/v1/projects/project/resource-anchors/query-page"]);
   } finally {
     server.stop(true);
   }

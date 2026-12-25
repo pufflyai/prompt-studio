@@ -22,23 +22,7 @@
     "error": "无法更新通知。"
   },
   "runtimeSettings": {
-    "title": "运行时设置",
-    "description": "配置会话队列调度使用的全局并发值。",
-    "save": "保存",
-    "saveSuccess": "运行时设置已保存",
-    "saveError": "运行时设置保存失败",
-    "loadError": "运行时设置加载失败",
-    "loadErrorDescription": "请重试后再编辑此设置。",
-    "retry": "重试",
-    "maxConcurrentSessions": {
-      "label": "最大并发会话数",
-      "limit": "限制并发会话数",
-      "helper": "关闭后允许无限数量的并发会话。",
-      "placeholder": "无限制",
-      "none": "无限制",
-      "current": "当前值：{{value}}",
-      "invalid": "请输入大于 0 的整数。"
-    }
+    "retry": "重试"
   },
   "harnessesPanel": {
     "defaultModelTitle": "默认模型",
@@ -58,7 +42,6 @@
     "failedToSetDefaultModel": "无法设置默认模型",
     "defaultsLabel": "默认智能体和模型"
   },
-  "machineTokens": "机器令牌",
   "developerTools": {
     "title": "开发者工具",
     "description": "用于检查此应用运行情况的工具。这些设置仅保存在此设备上。"

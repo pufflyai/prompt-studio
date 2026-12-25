@@ -85,7 +85,6 @@ import {
   FAKE_ID,
   waitForCompleted,
 } from "../../sessions/endpoints/session-attachments.test-utils";
-import { createSessionScheduler } from "../../sessions/session-scheduler";
 
 afterEach(cleanupSessionAttachmentTestRoots);
 
@@ -145,8 +144,8 @@ const observeSessionRun = (isolated: Awaited<ReturnType<typeof createTestApp>>, 
   return { completion: completion.promise, unsubscribe };
 };
 
-for (const queued of [false, true]) {
-  test(`the first ${queued ? "queued" : "immediate"} extension message keeps its chosen parameters and model`, async () => {
+{
+  test(`the first extension message keeps its chosen parameters and model`, async () => {
     const starts: HarnessStartInput[] = [];
     const record = createTestHarnessRecord("configured", {
       provider: {
@@ -170,22 +169,12 @@ for (const queued of [false, true]) {
         title: "Connect with parameters",
         harness: { harnessId: record.id, model: "chosen-model", params: { safe: true } },
       });
-      if (queued) {
-        await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
-        await isolated.deps.sessionService.create(
-          { project_id: project.id, title: "Reserved capacity", agent: record.id },
-          { emitStartedHook: false },
-        );
-      }
+
       // Selected-model writes can publish the idle completed row before this run starts.
       const observed = observeSessionRun(isolated, session.id);
       unsubscribe = observed.unsubscribe;
       await api.followup({ sessionId: session.id, prompt: "First configured message" });
-      if (queued) {
-        expect((await api.get(session.id))?.status).toBe("queued");
-        await isolated.deps.settingsService.update({ max_concurrent_sessions: null });
-        await createSessionScheduler(isolated.deps).drainQueue();
-      }
+
       expect(await observed.completion).toBe("completed");
       expect(await api.get(session.id)).toMatchObject({ status: "completed" });
       expect(starts).toHaveLength(1);

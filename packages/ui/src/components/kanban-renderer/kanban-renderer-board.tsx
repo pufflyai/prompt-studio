@@ -48,9 +48,7 @@ export interface KanbanRendererBoardColumn {
   /** Cards in the column before search narrowed it. Set only while a search is active. */
   totalCount?: number;
   /** @deprecated Remove this option. Cards can always be dragged between columns. */
-  canDragIn?: boolean;
   /** @deprecated Remove this option. Cards can always be dragged between columns. */
-  canDragOut?: boolean;
   canCreate: boolean;
   actions: KanbanRendererBoardColumnAction[];
 }
@@ -102,7 +100,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
         event.currentTarget.offsetHeight,
       key: event.currentTarget.closest<HTMLElement>("[data-board-key]")?.dataset.boardKey ?? null,
     });
-    dragScroll.startDrag(event);
+    dragScroll.startDrag(event, itemId);
   };
 
   const handleDragEnd = () => {

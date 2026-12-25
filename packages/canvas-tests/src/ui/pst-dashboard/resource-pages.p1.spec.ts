@@ -175,7 +175,8 @@ test("Main dragging cannot create a closed auxiliary panel", async ({ page }) =>
   const main = preview.locator('[data-workbench-panel="main"]');
   const header = main.locator('[data-workbench-panel-header="main"]');
   await preview.getByRole("button", { name: "Toggle Side", exact: true }).click();
-  await expect(header).not.toHaveAttribute("data-panel-draggable", "true");
+  // Main can still trade places with Navigation.
+  await expect(header).toHaveAttribute("data-panel-draggable", "true");
   const source = (await header.locator("[data-workbench-page-drag-handle]").boundingBox())!;
   const target = (await main.boundingBox())!;
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
@@ -187,8 +188,6 @@ test("Main dragging cannot create a closed auxiliary panel", async ({ page }) =>
   await page.mouse.up();
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toBeVisible();
   await expect(preview.locator('[data-workbench-panel="side"]:visible')).toHaveCount(0);
-  await preview.getByRole("button", { name: "Toggle Side", exact: true }).click();
-  await expect(header).toHaveAttribute("data-panel-draggable", "true");
 });
 
 // Critical: resource references must leave the source editor and its input visible.

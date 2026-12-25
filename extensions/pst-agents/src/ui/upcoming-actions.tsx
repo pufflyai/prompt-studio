@@ -3,6 +3,7 @@ import { Activity, ScopedPopover as Popover, Portal, resolveIconComponent, Toolt
 import type { Translate } from "./shared";
 
 export interface UpcomingAction {
+  kind: "wake" | "routine";
   id: string;
   title: string;
   dueAt: string;
@@ -26,10 +27,11 @@ interface UpcomingActionsProps {
 export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsProps) {
   if (!actions.length) return null;
   const title = t("agents.upcomingActions", "Upcoming actions");
-  const cancel = t("agents.cancelRun", "Cancel this run");
   return (
     <Activity.Timeline gap="xs" aria-label={title}>
       {actions.map((action) => {
+        const wake = action.kind === "wake";
+        const cancel = wake ? t("agents.cancelWake", "Cancel wake") : t("agents.cancelRun", "Cancel this run");
         const when = format.format(new Date(action.dueAt));
         return (
           <Activity.Event
@@ -39,6 +41,11 @@ export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsP
             alignItems="center"
           >
             <Text as="span" color="fg" overflowWrap="anywhere">
+              {wake && (
+                <Text as="span" color="fg.muted">
+                  {t("agents.wakeLabel", "One-time wake")} ·{" "}
+                </Text>
+              )}
               {action.title}
             </Text>
             <HStack as="span" gap="xs" minW="0">
@@ -61,17 +68,23 @@ export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsP
                 <Portal>
                   <Popover.Positioner>
                     <Popover.Content p="md" gap="sm" maxW="calc(100vw - {spacing.md})">
-                      <Popover.Title>{t("agents.confirmCancelRun", "Cancel this run?")}</Popover.Title>
+                      <Popover.Title>
+                        {wake
+                          ? t("agents.confirmCancelWake", "Cancel this wake?")
+                          : t("agents.confirmCancelRun", "Cancel this run?")}
+                      </Popover.Title>
                       <Text textStyle="label/S/regular" overflowWrap="anywhere">
                         {action.title} · {when}
                       </Text>
-                      <Text color="fg.muted" textStyle="label/S/regular">
-                        {t("agents.futureRuns", "Future runs will stay scheduled.")}
-                      </Text>
+                      {!wake && (
+                        <Text color="fg.muted" textStyle="label/S/regular">
+                          {t("agents.futureRuns", "Future runs will stay scheduled.")}
+                        </Text>
+                      )}
                       <HStack justify="end">
                         <Popover.CloseTrigger asChild position="static">
                           <Button size="sm" variant="ghost">
-                            {t("agents.keepRun", "Keep run")}
+                            {wake ? t("agents.keepWake", "Keep wake") : t("agents.keepRun", "Keep run")}
                           </Button>
                         </Popover.CloseTrigger>
                         <Popover.CloseTrigger asChild position="static">

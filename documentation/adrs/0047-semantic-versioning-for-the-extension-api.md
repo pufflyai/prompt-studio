@@ -16,7 +16,7 @@ Status: Accepted and implemented in PS-443. Consolidates the compatibility histo
 2. On `0.x`, breaking changes bump minor; additions and fixes bump patch. From `1.0.0`, use major for breaking changes, minor for additions, and patch for fixes.
 3. Bump at most one step per release, using the highest merged change level.
 4. Add replacements beside deprecated APIs. Name the replacement with `@deprecated`; remove deprecated APIs together in one breaking release. See [extension API guidance](../guidance/0006-engineering.md#7-public-extension-api).
-5. Accept only one or more `^MAJOR.MINOR.PATCH` terms joined by `||` in `engines.pstdio`. Load an extension only when the host satisfies its declaration.
+5. Accept only one or more `^MAJOR.MINOR.PATCH` terms joined by `||` in `engines.pstdio`. Require a matching declaration for registry selection. For local sources and installed extensions, API 0.7 also accepts declarations covering 0.6.7 without an explicit 0.7 minimum. This one upgrade exception keeps existing user extensions available while preserving the minimum set by authors targeting 0.7.
 6. Publish additive SDK support first, compatible extension releases next, and a breaking host cutover last. Extensions own their published SDK/UI dependency ranges; host releases must not rewrite them.
 7. Generate public API reports during verification. Reject changed types without a version bump, multiple version steps, or a version below `main`. Deprecation tags count as API changes.
 8. Build baseline and candidate reports with one current generator and toolchain, each revision's public entrypoints and type dependencies, and stable type ordering. Install historical locked dependencies without lifecycle scripts.

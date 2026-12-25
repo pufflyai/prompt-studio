@@ -1,10 +1,11 @@
+import { collectPages } from "@pstdio/sdk/client";
 import { apiClient } from "@/features/api-client";
 
 export const command = "list";
 export const describe = "List available coding harnesses";
 
 export const handler = async () => {
-  const harnesses = await apiClient().agents.info();
+  const harnesses = await collectPages((page) => apiClient().agents.query(undefined, page));
 
   const rows = harnesses.map((harness) => ({
     Harness: harness.name,

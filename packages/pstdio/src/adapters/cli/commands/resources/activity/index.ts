@@ -4,8 +4,8 @@ import type { PublishResourceActivity } from "@pstdio/sdk/extensions";
 import type { Argv } from "yargs";
 import { resolveApiUrl } from "@/features/api-url";
 import { defineCommandGroup } from "../../../command-group";
-import { resolveProjectId } from "../../notifications/project";
 import { parseResource } from "../index";
+import { resolveProjectId } from "../project";
 
 const options = (argv: Argv) =>
   argv.option("project-id", { type: "string" }).option("resource", {

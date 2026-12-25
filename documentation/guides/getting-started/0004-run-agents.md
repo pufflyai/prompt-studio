@@ -59,9 +59,8 @@ pst sessions follow-up --id <session-id> --prompt "Now add a README"
 pst sessions stop --id <session-id>
 ```
 
-When too many sessions run at once, new ones wait with the status `queued` and start in order. In **Settings → Workbench → Runtime**, turn on **Limit concurrent sessions** and set **Max concurrent sessions**. Turn the switch off for no limit.
+Independent sessions can start together. A follow-up waits in its session’s queue while the agent is busy.
 
-![Runtime settings showing Max concurrent sessions and the Default model and reasoning effort selectors.](../../images/runtime-settings.png)
 
 Choose **Save** after changing the concurrency limit. This limit applies across projects. **Default model** sets the starting choice for new sessions in the current project; you can choose a different model in a session's composer.
 

@@ -319,6 +319,7 @@ export const cancelScheduledWake = defineCommand({
     const wake = await cancelScheduledWakeRecord(ctx, wakeId);
     await cancelWakeJobs(ctx, wake);
     if (!wake.cleanupCompleted) await rememberWakeCleanup(ctx.storage, wakeId);
+    await changed(ctx, wake.agentId).catch(() => undefined);
     return { wakeId, status: "cancelled" as const };
   },
 });

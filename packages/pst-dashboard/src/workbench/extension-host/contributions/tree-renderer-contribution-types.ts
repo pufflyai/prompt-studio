@@ -68,6 +68,7 @@ export interface ExtensionTreeNode {
   canHide?: boolean;
   canDrag?: boolean;
   canDrop?: boolean;
+  metadata?: import("@pstdio/sdk/extensions").TreeNode["metadata"];
   canReorder?: boolean;
 }
 

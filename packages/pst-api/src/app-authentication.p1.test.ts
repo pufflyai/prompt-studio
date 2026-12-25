@@ -15,14 +15,14 @@ afterAll(async () => {
 
 describe("api authentication", () => {
   test("returns 401 when token is missing", async () => {
-    const res = await handle.app.request("/v1/projects");
+    const res = await handle.app.request("/v1/projects/query");
 
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
   });
 
   test("returns 401 when token is invalid", async () => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "Bearer wrong-token",
       },
@@ -33,7 +33,7 @@ describe("api authentication", () => {
   });
 
   test("allows requests with a valid bearer token", async () => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "Bearer test-token",
       },
@@ -43,7 +43,7 @@ describe("api authentication", () => {
   });
 
   test("allows requests with lowercase bearer scheme", async () => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "bearer test-token",
       },
@@ -53,7 +53,7 @@ describe("api authentication", () => {
   });
 
   test("allows requests with extra whitespace around token", async () => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "Bearer   test-token   ",
       },

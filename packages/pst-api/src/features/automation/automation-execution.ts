@@ -48,23 +48,13 @@ export const createAutomationRunExecutor = (deps: AutomationExecutionDeps) => {
   ) => {
     const request = running.input_json as CreateAutomationRunInput;
     try {
-      if (running.token_id) {
-        const auth = await deps.automationDBService.getToken(running.token_id);
-        if (
-          !auth ||
-          auth.token.revoked_at ||
-          auth.principal.disabled_at ||
-          Date.parse(auth.token.expires_at) <= Date.now() ||
-          auth.token.project_id !== running.project_id ||
-          auth.principal.id !== running.principal_id
-        ) {
-          await finishRun(running.id, "rejected", {
-            code: "invalid_machine_token",
-            message: "The run credential is no longer valid.",
-            retryable: false,
-          });
-          return;
-        }
+      if (!running.principal_id.startsWith("extension:")) {
+        await finishRun(running.id, "rejected", {
+          code: "retired_owner",
+          message: "This automation owner is retired.",
+          retryable: false,
+        });
+        return;
       }
       signal.throwIfAborted();
       const response = await deps.executeCommand(deps.getCommandDeps(), {
