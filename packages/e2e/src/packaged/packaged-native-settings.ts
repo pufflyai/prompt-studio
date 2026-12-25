@@ -60,13 +60,12 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
     }),
   });
   expect(response.status).toBe(200);
-  const extensions = page.getByRole("option", { name: "Extensions", exact: true });
+  // Open the project with its fixture already enabled. Reloading during the
+  // initial dashboard navigation can abort the new document in WebKit.
+  await page.goto(`${baseUrl}/projects/${projectId}`);
+  await page.getByRole("option", { name: "Extensions", exact: true }).click();
   const entry = page.getByTestId("extension-entry").filter({ has: page.getByText("Native settings", { exact: true }) });
-  // Let the workbench show the enabled extension before reloading into a fresh dialog.
-  await extensions.click();
   await expect(entry).toBeVisible();
-  await page.reload();
-  await extensions.click();
   await entry.click();
   const configure = page.getByRole("button", { name: "Configure", exact: true });
   await configure.click();
