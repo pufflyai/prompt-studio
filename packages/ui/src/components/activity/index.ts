@@ -4,6 +4,7 @@ import { ActivityComposer } from "./activity-composer";
 import { ActivityEvent } from "./activity-event";
 import { ActivityFeed, ActivityHeader, ActivityRoot } from "./activity-root";
 import { ActivityTimeline } from "./activity-timeline";
+import { ActivityTyping } from "./activity-typing";
 
 export type { ActivityActor } from "./activity.types";
 export type { ActivityAvatarProps } from "./activity-avatar";
@@ -33,5 +34,6 @@ export const Activity = {
   Comment: ActivityComment,
   Reply: ActivityReply,
   Composer: ActivityComposer,
+  Typing: ActivityTyping,
   Avatar: ActivityAvatar,
 };

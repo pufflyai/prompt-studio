@@ -17,7 +17,7 @@ import {
   workspacePages,
 } from "@/workspaces-provider.test-support";
 import { createCommandPaletteModule } from "../command-palette/module";
-import { registerExtensionsPage } from "../extensions/extensions-page";
+import { registerExtensionsDialog } from "../extensions/extensions-dialog";
 import { createHeadersModule } from "../headers/module";
 import { createHelpModule } from "../help/module";
 import { BrowserAppHeader } from "../projects/components/browser-app-header";
@@ -225,7 +225,7 @@ const bootstrapWorkbench = () => {
     {
       id: "story.extensions",
       activate(ctx: WorkbenchModuleContext) {
-        registerExtensionsPage(ctx);
+        registerExtensionsDialog(ctx);
         return [];
       },
     },

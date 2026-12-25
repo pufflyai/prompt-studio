@@ -52,7 +52,8 @@ test("packaged marketplace search finds an extension by its full ID", async () =
     const page = await browser.newPage();
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await signInBrowser(page, started.descriptor);
-    await page.goto(`${started.baseUrl}/projects/${project.id}/extensions`);
+    await page.goto(`${started.baseUrl}/projects/${project.id}`);
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
     const row = page.getByTestId("marketplace-extension-entry").filter({
       has: page.getByText("Planning tools", { exact: true }),
     });

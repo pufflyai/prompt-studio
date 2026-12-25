@@ -7,10 +7,12 @@ import {
   serializeWorkbenchPageUrl,
 } from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { getProjectExtensionMetadata } from "@/shared/extensions/api";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import type { WorkbenchCore } from "@/workbench/public/index";
+import { readExtensionLink } from "./extension-link";
 import { beginDashboardNavigation, cancelDashboardNavigation } from "./navigation-request";
 import { openDashboardResource } from "./resource-openers";
 
@@ -76,6 +78,10 @@ const projectDestination = (
 const unavailableResource = "The linked resource is unavailable. It may have been deleted.";
 
 export const openProjectPageUrl = async (input: ProjectNavigationInput & { href: string; projectId: string }) => {
+  if (readExtensionLink(input.href)) {
+    await getApiClient().projects.get(input.projectId);
+    return assignProjectUrl(input, input.href);
+  }
   const pages = await projectPages(input.workbench, input.projectId);
   const destination = projectDestination(input.href, input.projectId, pages);
   if (!destination) throw new Error("This page or document link is unavailable in its project.");
@@ -128,6 +134,26 @@ const dashboardPath = (href: string) => {
 
 const isDashboardHref = (href: string) => isPromptStudioHref(href) || dashboardPath(href) !== undefined;
 
+const openPageInProject = async (workbench: WorkbenchCore, url: URL, projectId: string) => {
+  const extensionLink = readExtensionLink(url.pathname);
+  if (extensionLink) {
+    await workbench.commands.executeCommand(dashboardCommandIds.openExtensions, extensionLink);
+    return;
+  }
+  const pages = workbench.pages.listPages();
+  const destination = projectDestination(url.pathname + url.search, projectId, pages);
+  const page = destination && pages.find((item) => item.id === destination.pageId);
+  if (!destination || !page) throw new Error("This page or document link is unavailable in this project.");
+  await workbench.navigation.openTarget({
+    kind: "page",
+    page: page.ref,
+    resource: destination.resource,
+    section: destination.section,
+    position: destination.position,
+    params: destination.params,
+  });
+};
+
 /**
  * Open a Prompt Studio link in the app: a dashboard page path or a `pst://` resource link.
  * Links to another project switch to it, and Back returns to the source project.
@@ -168,18 +194,7 @@ export const openDashboardHref = async (workbench: WorkbenchCore, href: string, 
     return leaveProject((isCurrent) =>
       openProjectPageUrl({ workbench, href: url.pathname + url.search, projectId, sourceProjectId, isCurrent }),
     );
-  const pages = workbench.pages.listPages();
-  const destination = projectDestination(url.pathname + url.search, projectId, pages);
-  const page = destination && pages.find((item) => item.id === destination.pageId);
-  if (!destination || !page) throw new Error("This page or document link is unavailable in this project.");
-  await workbench.navigation.openTarget({
-    kind: "page",
-    page: page.ref,
-    resource: destination.resource,
-    section: destination.section,
-    position: destination.position,
-    params: destination.params,
-  });
+  await openPageInProject(workbench, url, projectId);
 };
 
 /** The workbench `href` opener: Prompt Studio links stay in the app, other links open a browser tab. */

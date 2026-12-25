@@ -158,7 +158,10 @@ headers("keeps a public header view and menus with their live tab across destina
   }
 });
 
-test("Extensions search remains usable after its page becomes a tab", async ({ page, request }) => {
+test("Extensions search supports text selection and clearing an empty result in the dialog", async ({
+  page,
+  request,
+}) => {
   const created = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Extensions header" }),
   });
@@ -166,41 +169,25 @@ test("Extensions search remains usable after its page becomes a tab", async ({ p
   const { id } = await created.json();
   try {
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
-    await page.goto(`/projects/${id}/extensions`);
-    const main = panel(page, "main");
-    await expect(
-      main.locator('[data-workbench-panel-header="main"]').getByRole("textbox", { name: /Search extensions/ }),
-    ).toBeVisible();
-    const mainSearch = main.getByRole("textbox", { name: /Search extensions/ });
-    await mainSearch.fill("Canvas search text");
-    await mainSearch.press("Home");
-    const input = (await mainSearch.boundingBox())!;
+    await page.goto(`/projects/${id}`);
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
+    const modal = page.getByRole("dialog", { name: "Extensions" });
+    const search = modal.getByRole("textbox", { name: /Search extensions/ });
+    await search.fill("Canvas search text");
+    await search.press("Home");
+    const input = (await search.boundingBox())!;
     await page.mouse.move(input.x + 12, input.y + input.height / 2);
     await page.mouse.down();
     await page.mouse.move(input.x + 72, input.y + input.height / 2, { steps: 10 });
     await page.mouse.up();
     await expect
       .poll(() =>
-        mainSearch.evaluate((node: HTMLInputElement) =>
-          Math.abs((node.selectionEnd ?? 0) - (node.selectionStart ?? 0)),
-        ),
+        search.evaluate((node: HTMLInputElement) => Math.abs((node.selectionEnd ?? 0) - (node.selectionStart ?? 0))),
       )
       .toBeGreaterThan(0);
-    await mainSearch.fill("Canvas");
-    await page.getByRole("button", { name: "Enter Main fullscreen", exact: true }).click();
-    await expect(main.getByRole("textbox", { name: /Search extensions/ })).toHaveValue("Canvas");
-    await page.getByRole("button", { name: "Exit Main fullscreen", exact: true }).click();
-    await move(page, main.locator('[data-workbench-panel-header="main"]'), "Move to Side");
-    const side = panel(page, "side");
-    await expect(side.getByRole("tab", { name: "Extensions", exact: true })).toBeVisible();
-    const search = page
-      .locator('[data-workbench-header-panel="side"]')
-      .getByRole("textbox", { name: /Search extensions/ });
-    await expect(search).toHaveValue("Canvas");
     await search.fill("no-such-extension-query");
-    await expect(side.getByTestId("extensions-empty")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await side.getByRole("button", { name: "Clear search", exact: true }).click();
+    await expect(modal.getByTestId("extensions-empty")).toBeVisible();
+    await modal.getByRole("button", { name: "Clear search", exact: true }).click();
     await expect(search).toHaveValue("");
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${id}`);

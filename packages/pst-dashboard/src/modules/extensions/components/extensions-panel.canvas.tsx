@@ -1,6 +1,9 @@
+import { Button, CloseButton } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
+import { ScopedDialog as Dialog } from "@pstdio/ui";
 import type { AgentInfo } from "pst-api-contracts";
+import { type ReactNode, useState } from "react";
 import { ExtensionsPanelView } from "./extensions-panel-view";
 
 const installedExtensions: ProjectExtensionInstance[] = [
@@ -166,11 +169,36 @@ const marketplace = [
 ];
 const noop = () => {};
 const failedExtension = installedExtensions[1]!;
+const ExtensionsPreview = ({ children }: { children: ReactNode }) => {
+  const [open, setOpen] = useState(true);
+  return (
+    <Dialog.Root open={open} onOpenChange={({ open }) => setOpen(open)} size="xl" scrollBehavior="inside">
+      <Dialog.Trigger asChild>
+        <Button>Extensions</Button>
+      </Dialog.Trigger>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content aria-label="Extensions" w="94vw" maxW="5xl" h="88dvh" overflow="hidden">
+          {children}
+          <Dialog.CloseTrigger asChild>
+            <CloseButton position="absolute" top="2" right="2" size="sm" aria-label="Close Extensions" />
+          </Dialog.CloseTrigger>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
+  );
+};
 const meta: CanvasMeta<typeof ExtensionsPanelView> = {
   title: "Product/Settings/Extensions/Manage extensions",
   component: ExtensionsPanelView,
-  description:
-    "Search all tools by name. Author and scope remain row details. Open a tool and use its breadcrumb to return to Extensions.",
+  decorators: [
+    (Frame) => (
+      <ExtensionsPreview>
+        <Frame />
+      </ExtensionsPreview>
+    ),
+  ],
+  description: "Search tools in a dialog above the current project. Close it with Escape or the close button.",
   fullscreen: true,
   args: { onUpgrade: noop, onDropFolder: noop, installMenu: { onFolder: noop, onGitHub: noop } },
 };

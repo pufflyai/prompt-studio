@@ -316,3 +316,37 @@ describe("project-switch extension refresh", () => {
     }
   });
 });
+
+test("switching to a project without the connection removes its settings page and controls", async () => {
+  const harness = createBaselineHarness();
+  const { workbench } = harness;
+  try {
+    const extensionId = metadataWithResourceExtension.extensions[0]!.id;
+    harness.appearanceRequests.get("project-a")?.resolve(emptyAppearance);
+    harness.metadataRequests.get("project-a")?.resolve({
+      ...metadataWithResourceExtension,
+      connections: [
+        {
+          extensionId,
+          id: `${extensionId}.connection.service`,
+          localId: "service",
+          label: "Service",
+          authType: "oauth",
+          supportsCheck: false,
+        },
+      ],
+    });
+    await flushMicrotasks();
+    const panel = workbench.settings
+      .listPanels()
+      .find((item) => item.kind === "view" && item.extension?.id === extensionId);
+    if (panel?.kind !== "view") throw new Error("Missing connection settings");
+    expect(workbench.views.getView(panel.viewId)).toBeDefined();
+    selectDashboardProject(workbench, { id: "project-b", name: "Project B" });
+    await harness.settleProject("project-b", "appearance-first");
+    expect(workbench.settings.getPanel(panel.id)).toBeUndefined();
+    expect(workbench.views.getView(panel.viewId)).toBeUndefined();
+  } finally {
+    harness.dispose();
+  }
+});
