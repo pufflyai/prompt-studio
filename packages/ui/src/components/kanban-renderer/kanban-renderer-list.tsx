@@ -152,6 +152,16 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
       ? rows.findIndex((row) => row.id === activeDropTargetId && !row.isGroup)
       : -1;
   const group = listDropGroup(rows, activeDropTargetId);
+  // A sorted list only moves rows between groups: the dragged row's own group headers would change nothing.
+  const ownGroups = new Set<string>();
+  if (props.manualOrder === false && source >= 0) {
+    let depth = rows[source].depth;
+    for (let index = source - 1; index >= 0 && depth > 0; index--) {
+      if (rows[index].depth >= depth) continue;
+      ownGroups.add(rows[index].id);
+      depth = rows[index].depth;
+    }
+  }
   const virtualize = shouldVirtualizeKanban(rows.length);
   const pageBoundary = (row?: FlattenedKanbanRendererListItem) => (
     <CollectionPageBoundary
@@ -233,6 +243,7 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
                       : undefined
                   }
                   draggedItemId={draggedItemId}
+                  acceptsDrop={!ownGroups.has(row.id)}
                   offset={
                     source >= 0 && slot >= 0 && dragged ? reorderShift(index, source, slot) * dragged.height : undefined
                   }
