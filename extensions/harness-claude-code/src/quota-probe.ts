@@ -79,8 +79,6 @@ const stopQuotaProcess = async (child: ChildProcessWithoutNullStreams, exited: P
   }
 };
 
-export class ClaudeQuotaLaunchError extends Error {}
-
 export const readClaudeUsage = async (parentSignal?: AbortSignal, command = [resolveClaudeCommand()]) => {
   // Cold startup and get_usage share the deadline. Leave time for process cleanup in the 15s hourly job.
   const signal = AbortSignal.any([AbortSignal.timeout(12_000), ...(parentSignal ? [parentSignal] : [])]);
@@ -116,7 +114,7 @@ export const readClaudeUsage = async (parentSignal?: AbortSignal, command = [res
   const exited = new Promise<void>((resolve) => {
     child.once("close", () => resolve());
     child.once("error", () => {
-      failed.reject(new ClaudeQuotaLaunchError("Claude quota process failed."));
+      failed.reject(new Error("Claude quota process failed."));
       resolve();
     });
   });

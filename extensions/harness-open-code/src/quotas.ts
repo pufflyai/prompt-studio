@@ -111,17 +111,6 @@ const readGoUsageWithKey = async (ctx: QuotaContext, fetcher: Fetcher, deadline:
   return rejected ? { rejected } : {};
 };
 
-const quotaFailureMessage = (error: unknown) => {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  if (code === "ENOENT" || code === "EACCES") return "Could not start OpenCode. Check its installation.";
-  if (
-    (error instanceof DOMException && error.name === "TimeoutError") ||
-    (error instanceof Error && error.message.includes("Command timed out after"))
-  )
-    return "The OpenCode quota check timed out. Try again in a minute.";
-  return "Could not read OpenCode quotas. Try again in a minute.";
-};
-
 export const readOpencodeQuotas = async (ctx: QuotaContext, fetcher: Fetcher = fetch) => {
   try {
     const deadline = performance.now() + 14_000;
@@ -130,7 +119,7 @@ export const readOpencodeQuotas = async (ctx: QuotaContext, fetcher: Fetcher = f
     if (data?.go) return normalizeOpencodeQuotas(native);
     const fallback = await readGoUsageWithKey(ctx, fetcher, deadline).catch((error) => {
       ctx.signal?.throwIfAborted();
-      if (normalizeOpencodeQuotas(native).status === "available") return {};
+      if (data) return {};
       throw error;
     });
     const report = normalizeOpencodeQuotas({ data: { ...data, ...("go" in fallback ? { go: fallback.go } : {}) } });
@@ -138,13 +127,13 @@ export const readOpencodeQuotas = async (ctx: QuotaContext, fetcher: Fetcher = f
       return { ...report, message: "OpenCode Go rejected the saved key. Replace the API key in OpenCode." };
     }
     return report;
-  } catch (error) {
+  } catch {
     ctx.signal?.throwIfAborted();
     return {
       status: "unavailable" as const,
       checkedAt: new Date().toISOString(),
       limits: [],
-      message: quotaFailureMessage(error),
+      message: "Could not read OpenCode quotas. Check the installation and sign-in.",
     };
   }
 };

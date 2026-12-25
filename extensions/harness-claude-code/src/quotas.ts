@@ -1,5 +1,5 @@
 import { type CommandContext, defineCommand, l10n } from "@pstdio/sdk/extensions";
-import { ClaudeQuotaLaunchError, readClaudeUsage } from "./quota-probe";
+import { readClaudeUsage } from "./quota-probe";
 
 const labels: Record<string, string> = {
   five_hour: "5-hour window",
@@ -52,23 +52,16 @@ export const normalizeClaudeQuotas = (native: Record<string, unknown>) => {
   };
 };
 
-const quotaFailureMessage = (error: unknown) => {
-  if (error instanceof ClaudeQuotaLaunchError) return "Could not start Claude Code. Check its installation.";
-  if (error instanceof DOMException && error.name === "TimeoutError")
-    return "The Claude Code quota check timed out. Try again in a minute.";
-  return "Could not read Claude Code quotas. Try again in a minute.";
-};
-
-export const readClaudeQuotas = async (ctx: Pick<CommandContext, "signal">, command?: string[]) => {
+export const readClaudeQuotas = async (ctx: Pick<CommandContext, "signal">) => {
   try {
-    return normalizeClaudeQuotas(await readClaudeUsage(ctx.signal, command));
-  } catch (error) {
+    return normalizeClaudeQuotas(await readClaudeUsage(ctx.signal));
+  } catch {
     ctx.signal?.throwIfAborted();
     return {
       status: "unavailable" as const,
       checkedAt: new Date().toISOString(),
       limits: [],
-      message: quotaFailureMessage(error),
+      message: "Could not read Claude Code quotas. Check the installation and sign-in.",
     };
   }
 };

@@ -89,6 +89,20 @@ test("a slow standalone startup leaves the remaining time for Go and preserves n
   expect(timeouts[1]).toBeLessThan(timeouts[0]!);
 });
 
+test("a Go timeout preserves the native empty-account message when there are no budgets", async () => {
+  const native = { data: { budgets: [] } };
+  const report = await readOpencodeQuotas({
+    process: {
+      run: async ({ command }: { command: string[] }) => {
+        if (command[3] === "/api/credential") throw new Error("Command timed out");
+        return { exitCode: 0, stdout: JSON.stringify(native), stderr: "" };
+      },
+    },
+  } as never);
+  expect(report.status).toBe("unavailable");
+  expect(report.message).toBe(normalizeOpencodeQuotas(native).message);
+});
+
 test("a missing OpenCode executable gives installation guidance without exposing its path", async () => {
   const report = await readOpencodeQuotas({
     process: {
@@ -100,20 +114,6 @@ test("a missing OpenCode executable gives installation guidance without exposing
   expect(report.status).toBe("unavailable");
   expect(report.message).toMatch(/install/i);
   expect(report.message).not.toContain("private");
-});
-
-test("a standalone timeout is reported without sign-in advice or private command details", async () => {
-  const report = await readOpencodeQuotas({
-    process: {
-      run: async ({ command }: { command: string[] }) => {
-        if (command[3] !== "/api/credential") return { exitCode: 0, stdout: '{"data":{"budgets":[]}}', stderr: "" };
-        throw new Error("Command timed out after 13000 ms: /private/path/opencode");
-      },
-    },
-  } as never);
-  expect(report.status).toBe("unavailable");
-  expect(report.message).toMatch(/timed out/i);
-  expect(report.message).not.toMatch(/sign-in|private/);
 });
 
 const keyedNative = (credentials: unknown[]) => ({

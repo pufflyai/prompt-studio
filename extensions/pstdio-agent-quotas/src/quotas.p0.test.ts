@@ -204,24 +204,35 @@ test("failed refreshes keep the last reading across views until recovery without
   const checkedAt = new Date(Date.now() - 2 * 3600000).toISOString();
   const limits = [{ id: "weekly", label: "Weekly", remainingPercent: 0 }];
   const success = { status: "available", checkedAt, limits };
-  let answer = success;
+  let answer: object = success;
   const { ctx, calls } = fakeHost(() => answer);
-  const storage = createMemoryStorage();
-  await saveQuotaHistory(storage, await readQuotaOverview(ctx, false));
-  answer = { status: "unavailable", checkedAt: new Date().toISOString(), limits: [] };
-  const stale = (await readQuotaStatus(ctx, true)).selected;
-  expect(stale).toMatchObject({ status: "unavailable", lastSuccessfulAt: checkedAt, limits });
-  const [overview] = await saveQuotaHistory(storage, await readQuotaOverview(ctx, false));
-  expect(overview?.limits[0]?.history).toEqual([{ at: checkedAt, usedPercent: 100 }]);
+  const initial = await readQuotaStatus(ctx);
+  const before = await saveQuotaHistory(ctx.storage, [initial.selected!]);
+  answer = { status: "unavailable", checkedAt: new Date().toISOString(), limits: [], message: "Timed out" };
+  expect(await readQuotaStatus(ctx, true)).toEqual(initial);
+  const overview = await saveQuotaHistory(ctx.storage, await readQuotaOverview(ctx, false));
+  expect(overview).toEqual(before);
+  expect(overview[0]?.limits[0]?.history).toEqual([{ at: checkedAt, usedPercent: 100 }]);
   expect(calls).toEqual({ harness: 2, events: 2 });
-  answer = { ...answer, checkedAt: new Date().toISOString() };
-  expect((await readQuotaStatus(ctx, true)).selected?.lastSuccessfulAt).toBe(checkedAt);
+  expect(await readQuotaStatus(ctx, true)).toEqual(initial);
   expect(calls.events).toBe(2);
-  answer = { ...success, checkedAt: new Date().toISOString() };
-  const recovered = (await readQuotaStatus(ctx, true)).selected;
-  expect(recovered?.status).toBe("available");
-  expect(recovered?.lastSuccessfulAt).toBeUndefined();
+  answer = { ...success, checkedAt: new Date().toISOString(), limits: [{ ...limits[0], remainingPercent: 63 }] };
+  expect((await readQuotaStatus(ctx, true)).selected).toMatchObject(answer);
   expect(calls.events).toBe(3);
+});
+
+test("an empty success cannot erase a reading or stop the next automatic refresh", async () => {
+  const limits = [{ id: "weekly", label: "Weekly", remainingPercent: 41 }];
+  const current = new Date().toISOString();
+  let answer = { status: "available", checkedAt: current, limits };
+  const { ctx } = fakeHost(() => answer);
+  const initial = await readQuotaStatus(ctx);
+  answer = { ...answer, limits: [] };
+  expect(await readQuotaStatus(ctx, true)).toEqual(initial);
+  answer = { status: "unavailable", checkedAt: new Date(Date.now() - 61_000).toISOString(), limits: [] };
+  expect(await readQuotaStatus(ctx, true)).toEqual(initial);
+  answer = { status: "available", checkedAt: current, limits: [{ ...limits[0]!, remainingPercent: 32 }] };
+  expect((await readQuotaStatus(ctx)).selected).toMatchObject(answer);
 });
 
 test("the meter and dashboard recover an erased snapshot from the newest saved observation", async () => {
@@ -233,8 +244,8 @@ test("the meter and dashboard recover an erased snapshot from the newest saved o
   const [overview] = await saveQuotaHistory(ctx.storage, await readQuotaOverview(ctx, false), now + 30 * 86400000);
   const { selected } = await readQuotaStatus(ctx);
   for (const report of [overview, selected]) {
-    expect(report?.status).toBe("unavailable");
-    expect(report?.lastSuccessfulAt).toBe(latest.checkedAt);
+    expect(report?.status).toBe("available");
+    expect(report?.checkedAt).toBe(latest.checkedAt);
     expect(report?.limits.map(({ remainingPercent }) => remainingPercent).sort()).toEqual([15, 62]);
   }
   expect(overview?.limits[0]?.history).toHaveLength(2);
@@ -249,7 +260,7 @@ test("even a prolonged outage keeps the last snapshot until the harness returns 
   };
   const { selected } = await readQuotaStatus(ctx, true);
   expect(selected?.limits).toEqual(claude.limits);
-  expect(selected?.lastSuccessfulAt).toBe(checkedAt);
+  expect(selected?.checkedAt).toBe(checkedAt);
 });
 
 test("a harness that stops reporting quotas still shows its last reading", async () => {
@@ -258,7 +269,7 @@ test("a harness that stops reporting quotas still shows its last reading", async
   await readQuotaStatus(ctx);
   answer = { ...answer, status: "unsupported", limits: [] };
   const { selected } = await readQuotaStatus(ctx, true);
-  expect(selected?.status).toBe("unsupported");
+  expect(selected?.status).toBe("available");
   expect(selected?.limits).toEqual(claude.limits);
 });
 

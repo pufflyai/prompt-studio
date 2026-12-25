@@ -2,8 +2,8 @@ import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { ChartLine, Gauge, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { QuotaList } from "./components/quota-list";
-import { hasReadings, type ProviderQuotas } from "./shared";
+import { hasReadings, QuotaList } from "./components/quota-list";
+import type { ProviderQuotas } from "./shared";
 import { useT } from "./translations";
 
 interface QuotaSurfaceProps {

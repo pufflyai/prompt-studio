@@ -38,15 +38,8 @@ test("a long outage preserves the last chart and resumes normal cleanup after re
   await save(storage, [report("2026-11-10T00:10:00Z", 90)]);
   const latest = report("2026-11-10T02:10:00Z", 75);
   const [before] = await save(storage, [latest]);
-  const [during] = await save(storage, [
-    {
-      ...latest,
-      status: "unavailable",
-      checkedAt: "2026-12-10T02:10:00Z",
-      lastSuccessfulAt: latest.checkedAt,
-    },
-  ]);
-  expect(during?.limits).toEqual(before?.limits);
+  const [during] = await saveQuotaHistory(storage, [latest], Date.parse("2026-12-10T02:10:00Z"));
+  expect(during).toEqual(before);
   await save(storage, [report("2026-12-10T02:15:00Z", 95, "2026-12-14T00:00:00Z")]);
   expect(await storage.records.list()).toHaveLength(1);
 });

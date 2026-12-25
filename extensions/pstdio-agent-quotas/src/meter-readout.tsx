@@ -1,16 +1,9 @@
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { QuotaIcon } from "./components/quota-icon";
-import {
-  formatPercent,
-  formatReadingTime,
-  headlineLimits,
-  isModelSpecific,
-  providerSeverity,
-  remainingColor,
-} from "./format";
-import { hasReadings, type ProviderQuotas, type QuotaLimit } from "./shared";
+import { formatPercent, headlineLimits, providerSeverity, remainingColor } from "./format";
+import type { ProviderQuotas } from "./shared";
 import { useT } from "./translations";
 
 /** The harness icon names the provider; the short name stands in when the host listed no icon. */
@@ -26,11 +19,9 @@ const ProviderMark = ({ provider }: { provider: ProviderQuotas }) =>
 const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   const { provider } = props;
   const t = useT();
-  const limits = provider.limits.filter((limit) => !isModelSpecific(limit));
-  const { session, weekly } = headlineLimits({ ...provider, limits });
-  const color = (limit: QuotaLimit) =>
-    provider.lastSuccessfulAt ? "fg.muted" : remainingColor(limit, Date.parse(provider.checkedAt));
-  if (!hasReadings(provider) || !limits.length) {
+  const { session, weekly } = headlineLimits(provider);
+  const observedAt = Date.parse(provider.checkedAt);
+  if (provider.status !== "available" || provider.limits.length === 0) {
     return (
       <HStack gap="2xs" whiteSpace="nowrap">
         <ProviderMark provider={provider} />
@@ -40,12 +31,12 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
       </HStack>
     );
   }
-  if (!session && !weekly && limits[0]) {
-    const limit = limits[0];
+  if (!session && !weekly && provider.limits[0]) {
+    const limit = provider.limits[0];
     return (
       <HStack gap="2xs" whiteSpace="nowrap">
         <ProviderMark provider={provider} />
-        <Text textStyle="mono/XS" color={color(limit)}>
+        <Text textStyle="mono/XS" color={remainingColor(limit, observedAt)}>
           {formatPercent(limit)}
         </Text>
       </HStack>
@@ -55,7 +46,7 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
     <HStack gap="2xs" whiteSpace="nowrap">
       <ProviderMark provider={provider} />
       {session && (
-        <Text textStyle="mono/XS" color={color(session)}>
+        <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
           {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}
         </Text>
       )}
@@ -65,7 +56,7 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
         </Text>
       )}
       {weekly && (
-        <Text textStyle="mono/XS" color={color(weekly)}>
+        <Text textStyle="mono/XS" color={remainingColor(weekly, observedAt)}>
           {t("meter.weekly", "wk {{percent}}", { percent: formatPercent(weekly) })}
         </Text>
       )}
@@ -85,7 +76,6 @@ const Readout = ({ provider, pending }: { provider?: ProviderQuotas; pending?: b
           {pending ? "…" : t("meter.none", "Quotas –")}
         </Text>
       )}
-      {provider?.lastSuccessfulAt && <Clock size={12} aria-hidden="true" />}
       {severity !== "ok" && (
         <Box as="span" color={severity === "error" ? "fg.error" : "fg.warning"} display="inline-flex">
           <AlertTriangle size={12} aria-label={t("details.warning", "At risk")} />
@@ -108,9 +98,6 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
     });
   }
   const hint = t("meter.labelEmpty", "Agent quotas. Show details.");
-  const updated = provider?.lastSuccessfulAt
-    ? t("details.lastUpdated", "Last updated {{time}}", { time: formatReadingTime(provider.lastSuccessfulAt) })
-    : undefined;
   const outgoing = transition.outgoing;
   return (
     <Button
@@ -119,8 +106,7 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
       tabIndex={-1}
       h="100dvh"
       color="fg.muted"
-      title={updated}
-      aria-label={[provider?.label, updated, hint].filter(Boolean).join(" · ")}
+      aria-label={provider ? `${provider.label} · ${hint}` : hint}
       aria-busy={pending || undefined}
     >
       <Box position="relative" textStyle="mono/XS" whiteSpace="nowrap">

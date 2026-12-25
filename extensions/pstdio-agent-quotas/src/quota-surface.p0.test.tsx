@@ -79,25 +79,6 @@ test("the dashboard shows a history for every harness together", () => {
   expect(markup).toContain('aria-pressed="true"');
 });
 
-test("when every refresh fails the list and dashboard keep the readings with their observation time", () => {
-  const lastSuccessfulAt = new Date(Date.now() - 120_000).toISOString();
-  const stale = providers.map((provider) => ({
-    ...provider,
-    status: "unavailable" as const,
-    lastSuccessfulAt,
-    message: "Replace the saved API key.",
-  }));
-  const list = renderPopover(undefined, false, { providers: stale });
-  expect(list.match(/role="progressbar"/g)).toHaveLength(stale.length);
-  expect(list).toContain(lastSuccessfulAt);
-  expect(list).toContain(">Replace the saved API key.</p>");
-  const dashboard = renderPopover(undefined, true, { providers: stale });
-  expect(dashboard).toContain('aria-pressed="true"');
-  expect(dashboard.match(/quota history, percentage used/g)).toHaveLength(stale.length);
-  expect(dashboard).toContain(lastSuccessfulAt);
-  expect(dashboard).toContain(">Replace the saved API key.</p>");
-});
-
 test("the first pending overview shows loading before the host sends its first snapshot", () => {
   expect(renderPopover(undefined, false, {})).toContain('aria-busy="true"');
 });

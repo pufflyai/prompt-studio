@@ -24,7 +24,7 @@ const savedSamples = async (storage: CommandContext["storage"]) =>
   });
 
 // Older failed checks could leave only hourly samples. Rebuild one observation, never a mix of reset periods.
-const restoreReading = (report: ProviderQuotas, samples: SavedSample[]) => {
+const restoreReading = (report: ProviderQuotas, samples: SavedSample[]): ProviderQuotas => {
   if (report.limits.length) return report;
   let latest: string | undefined;
   const limits = new Map<string, QuotaLimit>();
@@ -44,7 +44,8 @@ const restoreReading = (report: ProviderQuotas, samples: SavedSample[]) => {
     });
   }
   if (!latest) return report;
-  return { ...report, limits: [...limits.values()], lastSuccessfulAt: latest };
+  const { id, label, short, icon } = report;
+  return { id, label, short, icon, status: "available", checkedAt: latest, limits: [...limits.values()] };
 };
 
 export const restoreMeterReading = async (storage: CommandContext["storage"], report: ProviderQuotas) => {
@@ -86,7 +87,7 @@ export const saveQuotaHistory = async (
   const reports = readings.map((report) => restoreReading(report, observations));
   const sampleId = (providerId: string, limitId: string, resetsAt: string | null, at: string) =>
     records.id(`quota:${providerId}:${limitId}:${resetsAt ?? "unknown"}:${Math.floor(Date.parse(at) / hour)}`);
-  const current = reports.flatMap((report) =>
+  const current = readings.flatMap((report) =>
     report.status === "available"
       ? report.limits.map((limit) => ({
           recordId: sampleId(report.id, limit.id, limit.resetsAt ?? null, report.checkedAt),
@@ -101,13 +102,8 @@ export const saveQuotaHistory = async (
         }))
       : [],
   );
-  // Freeze each unavailable provider's chart at its last successful reading until new data arrives.
-  const cutoffs = new Map(
-    reports.map(({ id, lastSuccessfulAt }) => [
-      id,
-      (lastSuccessfulAt ? Date.parse(lastSuccessfulAt) : now) - retention,
-    ]),
-  );
+  // Age the chart from the observation, so an outage cannot erase its history.
+  const cutoffs = new Map(reports.map(({ id, checkedAt }) => [id, Math.min(now, Date.parse(checkedAt)) - retention]));
   const retain = (sample: SavedSample) => Date.parse(sample.at) >= (cutoffs.get(sample.providerId) ?? now - retention);
   const previous = legacy.flatMap((value) =>
     retain(value) ? [{ recordId: sampleId(value.providerId, value.limitId, value.resetsAt, value.at), value }] : [],

@@ -1,13 +1,5 @@
 import { expect, test } from "bun:test";
-import { normalizeClaudeQuotas, readClaudeQuotas } from "./quotas";
-
-test("a missing Claude executable gives installation guidance without exposing its path", async () => {
-  const missing = "missing-claude-quota-executable";
-  const report = await readClaudeQuotas({ signal: new AbortController().signal }, [missing]);
-  expect(report.status).toBe("unavailable");
-  expect(report.message).toMatch(/install/i);
-  expect(report.message).not.toContain(missing);
-});
+import { normalizeClaudeQuotas } from "./quotas";
 
 test("Claude reports subscription windows without treating missing utilization as zero", () => {
   const result = normalizeClaudeQuotas({

@@ -1,8 +1,8 @@
 import { Box, HStack, Progress, Stack, Text } from "@chakra-ui/react";
 import { useId } from "react";
-import { formatPercent, formatProjection, formatReadingTime, formatResetIn, quotaBar } from "../format";
+import { formatPercent, formatProjection, formatResetIn, quotaBar } from "../format";
 import { quotaSeries } from "../quota-history";
-import { hasReadings, type ProviderQuotas, type QuotaLimit } from "../shared";
+import type { ProviderQuotas, QuotaLimit } from "../shared";
 import { useT } from "../translations";
 import { QuotaHistoryChart } from "./quota-history-chart";
 import { QuotaIcon } from "./quota-icon";
@@ -16,12 +16,9 @@ interface QuotaListProps {
 const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: boolean; now: number }) => {
   const { limit, provider, detailed, now } = props;
   const t = useT();
-  const observedAt = provider.lastSuccessfulAt ?? provider.checkedAt;
   const reset = formatResetIn(limit.resetsAt, now);
   const leftLabel = t("details.left", "{{percent}} left", { percent: formatPercent(limit) });
-  let resetLabel = reset ? t("details.resetsIn", "Resets in {{time}}", { time: reset }) : undefined;
-  if (provider.lastSuccessfulAt && limit.resetsAt && Date.parse(limit.resetsAt) <= now)
-    resetLabel = t("details.previousWindow", "Previous window");
+  const resetLabel = reset ? t("details.resetsIn", "Resets in {{time}}", { time: reset }) : undefined;
   if (detailed) {
     return (
       <QuotaHistoryChart
@@ -29,11 +26,11 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
         label={limit.label}
         leftLabel={leftLabel}
         resetLabel={resetLabel}
-        {...quotaSeries(limit, observedAt, now)}
+        {...quotaSeries(limit, provider.checkedAt, now)}
       />
     );
   }
-  const { projected, stripedPercent, overflow } = quotaBar(limit, Date.parse(observedAt), now);
+  const { projected, stripedPercent, overflow } = quotaBar(limit, Date.parse(provider.checkedAt), now);
   const solidShare = limit.remainingPercent ? 100 * (1 - stripedPercent / limit.remainingPercent) : 0;
   const fill = overflow ? "fg.error" : "fg";
   const forecast =
@@ -78,6 +75,8 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
   );
 };
 
+export const hasReadings = (provider: ProviderQuotas) => provider.status === "available" && provider.limits.length > 0;
+
 const ProviderSection = (props: { provider: ProviderQuotas; dashboard: boolean; now: number }) => {
   const { provider, dashboard, now } = props;
   const t = useT();
@@ -102,15 +101,6 @@ const ProviderSection = (props: { provider: ProviderQuotas; dashboard: boolean; 
             {provider.label}
           </Text>
         </HStack>
-        {provider.lastSuccessfulAt && (
-          <Text textStyle="label/XS" color="fg.muted">
-            <time dateTime={provider.lastSuccessfulAt}>
-              {t("details.lastUpdated", "Last updated {{time}}", {
-                time: formatReadingTime(provider.lastSuccessfulAt),
-              })}
-            </time>
-          </Text>
-        )}
         {!available && (
           <Text textStyle="label/XS" color="fg.muted">
             {t("details.noData", "No quota data available.")}
@@ -129,7 +119,7 @@ const ProviderSection = (props: { provider: ProviderQuotas; dashboard: boolean; 
           ))}
         </Stack>
       )}
-      {provider.status !== "available" && provider.message && (
+      {!available && provider.message && (
         <Text textStyle="paragraph/S/regular" color="fg.muted">
           {provider.message}
         </Text>

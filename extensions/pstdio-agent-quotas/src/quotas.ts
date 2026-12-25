@@ -1,15 +1,10 @@
 import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
 import { restoreMeterReading } from "./quota-history";
-import {
-  hasReadings,
-  type ProviderQuotas,
-  QUOTA_REFRESH_MS,
-  type QuotaLimit,
-  type QuotaStatus,
-  quotasChanged,
-} from "./shared";
+import { type ProviderQuotas, QUOTA_REFRESH_MS, type QuotaLimit, type QuotaStatus, quotasChanged } from "./shared";
 
-type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short" | "lastSuccessfulAt">;
+type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short">;
+// Keep retry timing private. The views receive exactly the last successful observation.
+type QuotaCheck = ProviderQuotas & { lastReading?: ProviderQuotas };
 
 // Every harness extension exposes the same `quotas` command. Order sets the default selection.
 export const providers = [
@@ -152,7 +147,7 @@ const unavailable = (provider: Provider, message: string): ProviderQuotas => ({
   message,
 });
 
-const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuotas | undefined) => {
+const fetchProvider = async (ctx: Ctx, provider: Provider, previous: QuotaCheck | undefined) => {
   let report: ProviderQuotas;
   try {
     const outcome = await ctx.commands.execute(provider.command, { params: {} });
@@ -167,30 +162,29 @@ const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuo
     ctx.signal?.throwIfAborted();
     report = unavailable(provider, "Could not read quotas.");
   }
-  // Keep the failed attempt's status and retry clock. Only successful checks count as history samples.
-  if (report.status !== "available" && previous && hasReadings(previous)) {
-    report = { ...report, limits: previous.limits, lastSuccessfulAt: previous.lastSuccessfulAt ?? previous.checkedAt };
-  }
+  const lastReading = previous?.status === "available" ? previous : previous?.lastReading;
+  const check: QuotaCheck = report.status !== "available" && lastReading ? { ...report, lastReading } : report;
   // Save first, then tell views to refetch. Views reload on the event and may read again, so an
   // unchanged answer emits nothing: otherwise a harness without data would be asked in a loop.
-  await ctx.storage.collection<ProviderQuotas>(SNAPSHOTS).put(provider.id, report);
-  if (!sameReading(previous, report)) await ctx.events.emit(quotasChanged, { provider: provider.id });
-  return report;
+  await ctx.storage.collection<QuotaCheck>(SNAPSHOTS).put(provider.id, check);
+  if (!sameReading(previous, check)) await ctx.events.emit(quotasChanged, { provider: provider.id });
+  return check;
 };
 
 // Collapses simultaneous reads (meter and popover) into one harness call per provider.
-const inFlight = new Map<string, Promise<ProviderQuotas>>();
+const inFlight = new Map<string, Promise<QuotaCheck>>();
 
 const readProvider = async (ctx: Ctx, provider: Provider, refresh: boolean) => {
-  const cached = await ctx.storage.collection<ProviderQuotas>(SNAPSHOTS).get(provider.id);
-  if (!refresh && cached && isFresh(cached, Date.now())) return cached;
+  const cached = await ctx.storage.collection<QuotaCheck>(SNAPSHOTS).get(provider.id);
+  if (!refresh && cached && isFresh(cached, Date.now())) return cached.lastReading ?? cached;
   const key = JSON.stringify([ctx.projectId, provider.id]);
   let pending = inFlight.get(key);
   if (!pending) {
     pending = fetchProvider(ctx, provider, cached).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
-  return pending;
+  const check = await pending;
+  return check.lastReading ?? check;
 };
 
 const savedSelection = async (ctx: Ctx) =>
