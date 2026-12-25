@@ -9,6 +9,7 @@ const serviceCommands = () => {
       ["bun", "scripts/test-isolated.ts"],
       ["bun", isolation, ...files],
     ];
+  if (service === "pstdio-records-sync" || service === "pst-api") return [["bun", isolation, ...files]];
   if (service === "pst-relay-monitoring") return [["bun", isolation, ...files]];
   if (service === "pst-psx") return [["bun", isolation, ...files]];
 };
