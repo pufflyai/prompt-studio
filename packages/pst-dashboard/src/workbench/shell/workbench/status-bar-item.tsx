@@ -77,7 +77,9 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
   ) : (
     <WorkbenchWidgetHost workbench={workbench} region="status" placement={placement} visible={shown} />
   );
-  const offset = isDragging ? drag.transform?.x : (previewLeft ?? left) - left;
+  // The dragged widget is its own ghost: it waits, see-through, where a release puts it.
+  // Most widgets are live iframes, which a copy cannot show.
+  const offset = (previewLeft ?? left) - left;
   const surface = (
     <Box
       ref={(node: HTMLDivElement | null) => {
@@ -114,7 +116,7 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
       display={item ? "flex" : "none"}
       inert={!item}
       left={`${left}px`}
-      // dnd-kit measures the original hit areas while the neighbors make room visually.
+      // dnd-kit measures the original hit areas while the widgets move visually.
       transform={offset ? `translateX(${offset}px)` : undefined}
       pointerEvents="auto"
       touchAction={sortable ? "pan-y" : undefined}

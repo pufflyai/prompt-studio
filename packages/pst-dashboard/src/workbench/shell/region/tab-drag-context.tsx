@@ -11,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { DragImage, DropPlaceholder } from "@pstdio/ui";
+import { DragImage } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabPosition } from "../../model";
@@ -28,6 +28,7 @@ import { batchWorkbenchChanges } from "../../model/shared/store/workbench-batch"
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { PanelDragMotion } from "./panel-drag-motion";
 import { panelDropCollision } from "./panel-drop-collision";
+import { PanelGhost } from "./panel-ghost";
 import { tabDragDestinations } from "./tab-drag-destinations";
 import { tabEdgeDropCollisions, tabHeaderDropCollisions } from "./tab-edge-drop-collision";
 
@@ -215,7 +216,6 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
   const { droppableContainers } = useDndContext();
   // Hidden tabs remain in the layout but have no mounted tab to anchor a copy.
   const anchor = drop?.widgetId && droppableContainers.get(drop.widgetId)?.node.current;
-  const idleStyle = allowed ? "tabDropZone" : undefined;
   const highlighted = allowed && drop?.region === region && !drop.panelPosition;
   return (
     <Box
@@ -229,9 +229,8 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       // destination. Native file drops still reach the guest outside tab drags.
       pointerEvents={dragging ? "auto" : "none"}
       visibility={dragging ? "visible" : "hidden"}
-      layerStyle={highlighted ? "dropZone.active" : idleStyle}
     >
-      {highlighted && !anchor ? <DropPlaceholder title={activeTitle} /> : null}
+      {highlighted && !anchor ? <PanelGhost title={activeTitle} /> : null}
     </Box>
   );
 };
@@ -241,7 +240,7 @@ const TabOverlay = ({ title }: { title?: string }) => {
   const tab = activeNode?.hasAttribute("data-workbench-tab") && activeNode;
   return (
     <Box asChild pointerEvents="none">
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={null} style={{ zIndex: "var(--chakra-z-index-overlay)" }}>
         {tab ? <DragImage source={tab} /> : null}
         {active?.data.current?.pageContent ? (
           <Box layerStyle="floatingBar" textStyle="label/XS/medium">

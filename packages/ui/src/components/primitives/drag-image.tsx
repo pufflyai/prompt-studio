@@ -66,7 +66,6 @@ export const DragImage = ({ source, placeholder }: { source: HTMLElement; placeh
         pointerEvents="none"
         opacity={0.45}
         borderRadius="xs"
-        bg="bg.drop/20"
         overflow="hidden"
       />
     );

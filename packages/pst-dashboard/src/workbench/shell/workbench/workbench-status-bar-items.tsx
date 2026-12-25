@@ -10,7 +10,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { DropPlaceholder, Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
+import { Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
@@ -47,23 +47,14 @@ const statusBarCollisions: CollisionDetection = (args) => {
 
 const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
 
-const StatusBarDropSlot = (props: {
-  slot: WorkbenchStatusBarSlot;
-  dragging: boolean;
-  left: number;
-  width: number;
-  destination?: WorkbenchStatusBarSlot;
-}) => {
+const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot; left: number; width: number }) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { slot, dragging, destination } = props;
-  const zone = destination === slot ? "dropZone.active" : "tabDropZone";
+  const { slot } = props;
   const target = useDroppable({ id: `status-slot:${slot}`, data: { slot } });
   return (
     <Box
       ref={target.setNodeRef}
       data-status-bar-drop-slot={slot}
-      layerStyle={dragging ? zone : undefined}
-      zIndex={dragging ? "docked" : undefined}
       aria-label={translate(
         { leading: "statusAlignedLeft", center: "statusAlignedCenter", trailing: "statusAlignedRight" }[slot],
       )}
@@ -108,7 +99,6 @@ export const WorkbenchStatusBarItems = (props: {
   const [activeId, setActiveId] = useState<string>();
   const [drop, setDrop] = useState<StatusBarDrop>();
   const layout = useStatusBarLayout(items, activeId, drop);
-  const destination = activeId ? layout.preview?.offsets[activeId] : undefined;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
@@ -154,7 +144,7 @@ export const WorkbenchStatusBarItems = (props: {
         showHorizontalScrollbar
         contentProps={{ h: "full" }}
       >
-        {/* Bound auto-scroll to the measured bar. The translated widget must not extend the scroll range. */}
+        {/* Bound auto-scroll to the measured bar. A previewed widget must not extend the scroll range. */}
         <Box
           ref={layout.root}
           data-status-bar-items
@@ -170,15 +160,8 @@ export const WorkbenchStatusBarItems = (props: {
               width={layout.boundaries[index + 1]! - layout.boundaries[index]!}
               key={slot}
               slot={slot}
-              dragging={!!activeId}
-              destination={drop?.slot}
             />
           ))}
-          {destination !== undefined ? (
-            <Box position="absolute" left={`${destination}px`} top="0" pointerEvents="none">
-              <DropPlaceholder />
-            </Box>
-          ) : null}
           {placements.map((placement) => (
             <UiScopeActivity
               key={placement.widgetId}

@@ -85,26 +85,14 @@ export const layerStyles = defineLayerStyles({
       pointerEvents: "none",
     },
   },
-  tabDropZone: {
-    value: {
-      _after: {
-        content: '""',
-        position: "absolute",
-        inset: "3xs",
-        borderWidth: "1px",
-        borderColor: "bg.drop",
-        borderRadius: "compact",
-        pointerEvents: "none",
-      },
-    },
-  },
-  // A targeted panel edge previews the docked panel's card.
+  // A targeted panel edge shows a ghost of the docked panel's card.
   panelDropPreview: {
     value: {
       borderRadius: "sm",
       borderWidth: "1px",
-      borderColor: "bg.drop",
-      bg: "bg.drop/10",
+      borderColor: "border.default",
+      bg: "bg",
+      opacity: 0.8,
       overflow: "hidden",
     },
   },

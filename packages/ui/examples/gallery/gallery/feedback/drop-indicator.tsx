@@ -15,8 +15,8 @@ const SurfaceFeedback = () => {
       <Button onClick={() => setActive((value) => !value)}>{active ? "Show idle" : "Show active"}</Button>
       <HStack gap="lg" align="start">
         <Stack>
-          <Text>Drop onto an existing panel</Text>
-          <Box position="relative" boxSize="24" layerStyle={active ? "tabDropZone" : undefined} />
+          <Text>Panel ghost</Text>
+          <Box boxSize="24" layerStyle={active ? "panelDropPreview" : undefined} />
           <Text>Panel edge</Text>
           <Flex w="48" h="24">
             {active ? (
