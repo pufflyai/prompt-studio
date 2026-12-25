@@ -13,6 +13,7 @@ import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { resolvePanelMenuRegionState } from "../../shell/panel-menu/panel-menu-placements";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import { ViewContent } from "../view-content";
+import { installViewPanelPage } from "../view-panel-page.fixture";
 import { useTreePresentationState, useTreeViewState } from "./tree-presentation-state";
 import { openTreeTab } from "./tree-tab-drop";
 import { createTreeNavigator } from "./tree-view";
@@ -207,6 +208,7 @@ for (const region of ["side", "secondary"] as const)
     const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
     const previous = environment.IS_REACT_ACT_ENVIRONMENT;
     environment.IS_REACT_ACT_ENVIRONMENT = true;
+    const restorePage = installViewPanelPage();
     const panel = (id: string): NonNullable<RegisteredWorkbenchView["content"]> => ({
       extensionId: "example",
       children: [{ kind: "panel", id, side: "left", defaultOpen: true, view: { kind: "view", id } }, { kind: "body" }],
@@ -261,6 +263,7 @@ for (const region of ["side", "secondary"] as const)
     } finally {
       await act(async () => renderer?.unmount());
       await w.dispose();
+      restorePage();
       environment.IS_REACT_ACT_ENVIRONMENT = previous;
     }
   });

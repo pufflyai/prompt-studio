@@ -16,7 +16,7 @@ import { LegacyViewActions } from "./legacy-view-actions";
 import { LiveContent } from "./live-content";
 import { useViewActions, useViewResource } from "./use-view-actions";
 import { useViewPanels } from "./use-view-panels";
-import { ViewPanel } from "./view-panel";
+import { ViewPanels } from "./view-panel";
 
 interface Props {
   input: WorkbenchPanelRenderInput;
@@ -40,20 +40,6 @@ const Strip = ({ children }: { children: ReactNode }) => (
   >
     {children}
   </Flex>
-);
-
-interface ViewBodyProps {
-  /** Two open panels can be wider than the view together. They shrink before the body disappears. */
-  beside: boolean;
-  hidden: boolean;
-  layout?: { display: string };
-  children: ReactNode;
-}
-
-const ViewBody = ({ beside, hidden, layout, children }: ViewBodyProps) => (
-  <Box flex="1" minH="0" minW={beside ? "240px" : "0"} overflow="hidden" hidden={hidden} {...layout}>
-    {children}
-  </Box>
 );
 
 // One child per edge and at most four generations cap a fully expanded tree at 31 bodies.
@@ -142,23 +128,20 @@ export const RichView = (props: Props) => {
         {legacy && <LegacyViewActions input={input} />}
       </Strip>
       <Flex flex="1" minH="0" minW="0" overflow="hidden" {...layout}>
-        <ViewBody beside={open.length > 0} hidden={narrow && open.length > 0} layout={layout}>
-          {children}
-        </ViewBody>
-        {panels
-          .filter((entry) => open.includes(entry.child))
-          .map(({ child, binding, label }) => (
-            <ViewPanel
-              key={child.id}
-              panel={child}
-              binding={binding}
-              label={label}
-              input={input}
-              narrow={narrow}
-              nested={nested}
-              renderChild={renderChild}
-            />
-          ))}
+        <ViewPanels
+          input={input}
+          viewId={viewId}
+          panels={panels}
+          open={open}
+          narrow={narrow}
+          nested={nested}
+          onClose={toggle}
+          renderChild={renderChild}
+        >
+          <Box flex="1" minH="0" minW="0" overflow="hidden" {...layout}>
+            {children}
+          </Box>
+        </ViewPanels>
       </Flex>
       <Strip>{after}</Strip>
     </Flex>

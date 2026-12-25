@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { useEffect } from "react";
-import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import {
   createWorkbench,
   getWorkbenchRenderers,
@@ -14,18 +14,22 @@ import {
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
 import { useRendererRead } from "./use-renderer-read";
 import { ViewContent } from "./view-content";
+import { installViewPanelPage } from "./view-panel-page.fixture";
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+let restorePage: () => void;
 let renderer: ReactTestRenderer | undefined;
 
 beforeEach(() => {
   environment.IS_REACT_ACT_ENVIRONMENT = true;
+  restorePage = installViewPanelPage();
 });
 afterEach(async () => {
   await act(async () => renderer?.unmount());
   renderer = undefined;
   environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  restorePage();
 });
 
 type Children = NonNullable<RegisteredWorkbenchView["content"]>["children"];
@@ -191,14 +195,19 @@ test("every view in a composition loads its own data, including one view shown i
     );
   });
   await act(async () => Bun.sleep(20));
-  expect(renderer!.root.findAllByType("output").map((node) => node.props.children)).toEqual([
-    "owner.view.studio",
-    "owner.view.list",
-    "owner.view.nested",
-    "owner.view.list",
-  ]);
-  // Two panels can ask for more width than the view has. Its body must stay visible.
-  const minWidths = (node: ReactTestInstance | null): unknown[] =>
-    node ? [node.props.minW, ...minWidths(node.parent)] : [];
-  expect(minWidths(renderer!.root.findAllByType("output")[0]!)).toContain("240px");
+  const loaded = renderer!.root.findAllByType("output").map((node) => node.props.children);
+  expect(loaded.sort()).toEqual(["owner.view.list", "owner.view.list", "owner.view.nested", "owner.view.studio"]);
+  // Open panels resize with the shared split handle, and closing one keeps the body mounted.
+  const handles = () =>
+    renderer!.root
+      .findAll((node) => node.type === "div" && node.props.role === "separator" && node.props.tabIndex === 0)
+      .map((node) => node.props["aria-label"]);
+  expect(handles().sort()).toEqual(["Resize owner.view.list", "Resize owner.view.list", "Resize owner.view.nested"]);
+  const findBody = () =>
+    renderer!.root.find((node) => node.type === Loaded && node.props.instance.viewId === "owner.view.studio");
+  const body = findBody();
+  const toggle = buttons().find((node) => node.props["aria-expanded"] === true)!;
+  await act(async () => toggle.props.onClick());
+  expect(handles()).toHaveLength(2);
+  expect(findBody()).toBe(body);
 });

@@ -4,6 +4,7 @@ import { Terminal } from "@pstdio/ui/terminal";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { ViewContent } from "../../renderers/view-content";
+import { installViewPanelPage } from "../../renderers/view-panel-page.fixture";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import { registerWorkbenchExtensionContributions } from "../host/workbench-extension-host";
 import { emptyWorkbenchExtensionMetadata } from "./extension-contributions";
@@ -27,9 +28,7 @@ test("a terminal in a Panel takes focus with its tab, survives a closed panel, a
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
-  // The terminal compares the focused element when it asks for focus, and the theme updates its style element.
-  const previousDocument = globalThis.document;
-  globalThis.document = { activeElement: null, querySelector: () => ({}) } as unknown as Document;
+  const restorePage = installViewPanelPage();
   const w = createWorkbench();
   const registration = registerWorkbenchExtensionContributions({
     workbench: w,
@@ -104,7 +103,7 @@ test("a terminal in a Panel takes focus with its tab, survives a closed panel, a
     await act(async () => renderer?.unmount());
     registration.dispose();
     await w.dispose();
-    globalThis.document = previousDocument;
+    restorePage();
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });
