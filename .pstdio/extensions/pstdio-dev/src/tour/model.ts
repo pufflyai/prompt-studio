@@ -33,11 +33,11 @@ export function parseTours(value: unknown) {
   return tours;
 }
 
-export const encodeTours = (value: unknown) => {
-  const tours = parseTours(value);
-  // Older --ref revisions read a single object directly.
-  return Buffer.from(JSON.stringify(tours.length === 1 ? tours[0] : tours)).toString("base64url");
-};
+// Older --ref revisions and tour.read callers expect a single object.
+export const tourPayload = (tours: Tour[]) => (tours.length === 1 ? tours[0] : tours);
+
+export const encodeTours = (value: unknown) =>
+  Buffer.from(JSON.stringify(tourPayload(parseTours(value)))).toString("base64url");
 
 export const identifyTours = (tours: Tour[]) => {
   const counts = new Map<string, number>();
