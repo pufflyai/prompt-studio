@@ -3,7 +3,7 @@ import type { ChatRendererSnapshot, ControlValue } from "@pstdio/sdk/extensions"
 import { AlertMessage } from "@pstdio/ui";
 import type { AgentInfo } from "pst-api-contracts";
 import type { ReactNode } from "react";
-import { openExtensionsPage } from "@/shared/workbench/page-navigation";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import type { NativeChatHostProps, NativeChatHostServices } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { nativeHarnessReady } from "./native-harness-readiness";
@@ -24,7 +24,11 @@ const NativeHarnessSetup = (props: {
 }) => {
   const { account, agent, workbench } = props;
   if (agent?.availability.type !== "INSTALLED")
-    return <SessionHarnessUnavailable onReviewExtensions={() => openExtensionsPage(workbench)} />;
+    return (
+      <SessionHarnessUnavailable
+        onReviewExtensions={() => void workbench.commands.executeCommand(dashboardCommandIds.openExtensions)}
+      />
+    );
   if (account.authenticationError)
     return (
       <AlertMessage

@@ -25,5 +25,3 @@ export const createDashboardSessionResource = (
   extensionId: "pstdio",
   projectId,
 });
-export const dashboardExtensionsPage = { kind: "page", extensionId: "pstdio", id: "extensions" } as const;
-export const dashboardExtensionDetailPage = { ...dashboardExtensionsPage, id: "extension-detail" } as const;

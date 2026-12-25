@@ -122,8 +122,10 @@ const runSample = async (variant: Variant, iteration: number, leaveOpen: boolean
     if (leaveOpen) {
       const { url } = await post<{ url: string }>("/runtime/browser-login");
       const dashboard = new URL(url);
-      dashboard.pathname = `/projects/${id}/extensions`;
-      console.log(`Open ${dashboard.href}\nPlanner ${oldVersion} → ${version} is ready. Press Ctrl+C to stop.`);
+      dashboard.pathname = `/projects/${id}`;
+      console.log(
+        `Open ${dashboard.href} and select Extensions.\nPlanner ${oldVersion} → ${version} is ready. Press Ctrl+C to stop.`,
+      );
       console.log(`Demo home: ${home}`);
       if (seedConflict) console.log("The working manifest has a local edit for the upgrade review.");
       await new Promise<void>((done) => {

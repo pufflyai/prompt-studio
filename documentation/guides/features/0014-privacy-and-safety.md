@@ -17,7 +17,7 @@ These limits do not sandbox a tool's own code. An installed extension can read y
 ## Stay safe in Prompt Studio
 
 - **Check repo extensions.** A project folder can bring its own extensions in `.pstdio/extensions`, and they run as soon as you open the folder. Open folders from people you trust, or check that folder first.
-- **Store keys in connections.** Open **Extensions**, choose the tool, and use the **Connections** card in its **Management** tab. Enter the **Endpoint** and **Credential**, then choose **Connect**. **Check** runs the tool's declared health check, and **Revoke** removes the stored credential. The host keeps the credential in a file that only your user account can read.
+- **Store keys in connections.** In **Settings → Extensions**, choose the tool. If it has several pages, select **Connections**. Choose **Connect** next to the service, then enter what it asks for: a service URL, a credential or an API token. For browser sign-in, follow the provider’s instructions. Prompt Studio tests the connection when the tool offers a health check, and shows **Needs attention** if the service refuses the credential. The **…** menu has the rest. **Disconnect project** removes access for this project. **Remove saved sign-in** deletes it from this device for every project. For a disabled tool, open its details in **Extensions** and choose **Configure** to remove its sign-ins.
 - **Limit automation.** A machine token works for one project, only for the commands you list, and only until it expires. Issue one with `pst auth tokens issue`.
 
 To run a connection's health check from the terminal:
