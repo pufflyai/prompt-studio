@@ -45,14 +45,29 @@ const readProjectId = (repo: string) => {
   return config.project_id;
 };
 
-// This is a hermetic OpenCode binary stub. It only supports the discovery
-// commands pstdio needs for availability/model listing and fails every other
-// invocation, so CI cannot accidentally launch a real token-backed provider.
-const createOpencodeBinary = () => {
+// This is a hermetic OpenCode binary stub. It supports the discovery commands
+// pstdio needs for availability/model listing, forwards its server to the mock,
+// and fails every other invocation, so CI cannot launch a real token-backed provider.
+const createOpencodeBinary = (serverUrl: string) => {
   const binDir = join(tmpdir(), `pstdio-e2e-opencode-bin-${crypto.randomUUID()}`);
   mkdirSync(binDir, { recursive: true });
   dirs.push(binDir);
 
+  const serverPath = join(binDir, "serve.ts");
+  writeFileSync(
+    serverPath,
+    `const [hostname, port] = process.argv.slice(2);
+Bun.serve({
+  hostname,
+  port: Number(port),
+  fetch: (request) => {
+    const url = new URL(request.url);
+    return fetch(new Request(new URL(url.pathname + url.search, ${JSON.stringify(serverUrl)}), request));
+  },
+});
+console.log(\`server listening on http://\${hostname}:\${port}\`);
+`,
+  );
   const opencodePath = join(binDir, "opencode");
   writeFileSync(
     opencodePath,
@@ -65,6 +80,9 @@ const createOpencodeBinary = () => {
       'if [ "$1" = "api" ]; then',
       '  echo \'[{"id":"openai/gpt-5.5"},{"id":"openai/gpt-5.3-codex"}]\'',
       "  exit 0",
+      "fi",
+      'if [ "$1" = "serve" ]; then',
+      `  exec "${process.execPath}" "${serverPath}" "$3" "$5"`,
       "fi",
       'echo "unexpected opencode command: $*" >&2',
       "exit 1",
@@ -139,7 +157,7 @@ const startOpencodeServer = async () => {
         if (!isCreateModel(body)) return invalidModelResponse(body);
         return new Response(null, { status: 204 });
       }
-      if (url.pathname.endsWith("/wait")) return new Response(null, { status: 204 });
+      if (/\/(environment|wait)$/.test(url.pathname)) return new Response(null, { status: 204 });
       if (["/api/provider", "/api/integration", "/api/command"].includes(url.pathname))
         return jsonResponse({ data: [] });
 
@@ -163,12 +181,6 @@ const startOpencodeServer = async () => {
   });
 };
 
-const pointApiAtOpencodeServer = (url: string) => {
-  const storeDir = join(api.homePath, "state");
-  mkdirSync(storeDir, { recursive: true });
-  writeFileSync(join(storeDir, "pstdio.harness-open-code.json"), `${JSON.stringify({ serverUrl: url }, null, 2)}\n`);
-};
-
 const waitForCompletedSession = async (createdSessionId: string) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const res = await fetch(`${api.url}/v1/sessions/${createdSessionId}`);
@@ -187,15 +199,14 @@ const waitForCompletedSession = async (createdSessionId: string) => {
 };
 
 beforeAll(async () => {
-  const binDir = createOpencodeBinary();
   opencodeServer = await startOpencodeServer();
+  const binDir = createOpencodeBinary(opencodeServer.url.toString());
   api = await startApi({
     env: {
       PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions("harness-open-code"),
       PATH: `${binDir}:${process.env.PATH ?? ""}`,
     },
   });
-  pointApiAtOpencodeServer(opencodeServer.url.toString());
 }, SETUP_TIMEOUT);
 
 afterAll(async () => {
