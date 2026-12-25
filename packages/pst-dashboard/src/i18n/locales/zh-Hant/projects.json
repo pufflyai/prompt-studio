@@ -245,24 +245,6 @@
         "source": "團隊專案需要此來源。更新和移除由專案擁有者管理。",
         "unavailable": "請連線至 Cloud 以驗證擴充功能管理設定。"
       }
-    },
-    "machineTokens": {
-      "title": "機器權杖",
-      "description": "為此專案中的指定自動化命令簽發有到期時間的憑證。",
-      "issuedTitle": "立即複製此權杖",
-      "issuedDescription": "原始權杖只顯示一次，之後無法復原。",
-      "copy": "複製",
-      "issueTitle": "簽發權杖",
-      "name": "擁有者和用途",
-      "scopes": "允許的命令 ID",
-      "scopesHint": "每行輸入一個已啟用自動化的確切命令 ID。",
-      "expiry": "有效天數",
-      "issue": "簽發權杖",
-      "issueFailed": "無法簽發機器權杖",
-      "activeTitle": "有效權杖",
-      "empty": "沒有有效的機器權杖。",
-      "expires": "到期時間：{{date}}",
-      "revoke": "撤銷"
     }
   },
   "list": {

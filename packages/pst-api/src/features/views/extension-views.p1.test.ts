@@ -119,7 +119,7 @@ export default {
   expect(value.outsideBoard).toBe("View does not belong to this board");
   expect(value.lastView).toContain("at least one");
   expect(value.other.views[0].title).toBe("All");
-  const persisted = await (await request(`/boards/${owner}.view.tasks/views`)).json();
-  expect(persisted).toEqual(value.remaining);
-  expect(persisted.views).toHaveLength(1);
+  const persisted = await (await request(`/boards/${owner}.view.tasks/views/query`)).json();
+  expect({ views: persisted.items, defaultViewId: persisted.defaultViewId }).toEqual(value.remaining);
+  expect(persisted.items).toHaveLength(1);
 });

@@ -3,7 +3,6 @@ import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "
 
 export const setup = () => {
   const storage = createMemoryStorage();
-  const notifications: { title: string }[] = [];
   const events: unknown[] = [];
   const sessions: NonNullable<Awaited<ReturnType<ExtensionSessionsApi["get"]>>>[] = [];
   const settings = new Map<string, unknown>();
@@ -62,12 +61,6 @@ export const setup = () => {
           settings.set(key, value);
         },
       },
-      notify: {
-        action: async (input) => {
-          notifications.push(input);
-          return { ...input, id: "notice" } as never;
-        },
-      },
       events: {
         emit: async (_event, payload) => {
           events.push(payload);
@@ -81,7 +74,6 @@ export const setup = () => {
   return {
     ctx,
     storage,
-    notifications,
     events,
     sessions,
     settings,

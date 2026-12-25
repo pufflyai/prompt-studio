@@ -21,11 +21,11 @@ test("starts independent packaged hosts concurrently", async () => {
     for (const [index, outcome] of outcomes.entries()) {
       if (outcome.status === "rejected") throw outcome.reason;
       const host = outcome.value;
-      const response = await fetch(`${host.baseUrl}/v1/projects`, {
+      const response = await fetch(`${host.baseUrl}/v1/projects/query`, {
         headers: runtimeAuthorization(host.descriptor),
       });
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual([]);
+      expect((await response.json()).items).toEqual([]);
       const identityResponse = await fetch(`${host.baseUrl}/v1/environment`, {
         headers: runtimeAuthorization(host.descriptor),
       });

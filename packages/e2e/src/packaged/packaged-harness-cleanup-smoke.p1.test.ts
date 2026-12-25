@@ -79,7 +79,7 @@ test("packaged host releases project harness resources on disablement, deletion,
         version: null,
       });
       projects.push({ id: project.id, instanceId: enabled.instanceId });
-      const agents = await request(`/agents/info?project=${project.id}`);
+      const agents = (await request(`/agents/query?projectId=${project.id}`)).items;
       expect(agents.find((agent: { id: string }) => agent.id === "test.cleanup-smoke.harness.worker").params).toEqual({
         planning: { type: "boolean", defaultValue: false, control: "command" },
       });
@@ -129,7 +129,7 @@ test("packaged host releases project harness resources on disablement, deletion,
         operation: { kind: "command", text: "/goal  exact native argument" },
       });
       expect(outcome).toMatchObject({ status: "completed", message: "/goal  exact native argument" });
-      await request(`/agents/test.cleanup-smoke.harness.worker/models?project=${project.id}`);
+      (await request(`/agents/test.cleanup-smoke.harness.worker/models/query?projectId=${project.id}`)).items;
     }
     const releases = () =>
       existsSync(evidence)

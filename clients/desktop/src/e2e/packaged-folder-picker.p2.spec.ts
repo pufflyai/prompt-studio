@@ -66,9 +66,9 @@ test("opens a project from another Windows drive through the folder picker", asy
     const project = (await response.json()) as { id: string; name: string };
     expect(project.name).toBe("My tools");
     await expect(picker).toBeHidden();
-    const workspaces = (await (
-      await fetch(`${app.runtime.origin}/v1/workspaces?project_id=${project.id}`, { headers })
-    ).json()) as { root_path: string }[];
+    const workspaces = (
+      await (await fetch(`${app.runtime.origin}/v1/projects/${project.id}/workspaces`, { headers })).json()
+    ).items as { root_path: string }[];
     expect(workspaces).toHaveLength(1);
     expect(directoryIdentity(workspaces[0]!.root_path)).toEqual(directoryIdentity(join(folder, "My tools")));
   } finally {

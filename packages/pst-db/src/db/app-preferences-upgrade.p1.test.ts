@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { createEnvironmentDBService } from "../services/environment/environment";
 import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
 import { withOrderedOwner } from "../services/extension-storage/ordered-journal";
@@ -9,6 +11,7 @@ import { createOrderedLogStore } from "../services/extension-storage/ordered-log
 import { createPersonalHistoryIndex } from "../services/extension-storage/personal-history-index";
 import { createSettingsDBService } from "../services/settings/settings";
 import { createDb } from "./connection.pglite";
+import { applyPgliteMigrations } from "./migrate-pglite";
 import { restoreReleasedPreferenceTables } from "./preference-upgrade.fixture";
 
 test("upgrading preserves device identity and global settings without replaying old values on reopen", async () => {
@@ -41,11 +44,23 @@ test("upgrading preserves device identity and global settings without replaying 
     };
     await createDocumentStorageDBService(connection.db).open({ owner }).records.commit(recordInput);
     await restoreReleasedPreferenceTables(connection);
+    await connection.pglite.query(
+      `INSERT INTO notifications (id, project_id, source, origin, source_extension_id, title, body, kind, created_at, updated_at)
+       VALUES ('old-notice', 'saved-project', 'extension', 'extension', 'private-alice', 'Review', 'draft', 'action', $1, $1)`,
+      [stamp],
+    );
     await connection.pglite.query("INSERT INTO settings VALUES ('global', true, true, 3, $1, $1)", [stamp]);
     await connection.pglite.query("INSERT INTO local_environment VALUES ('local', 'retained-device')");
     await connection.close();
     connection = await createDb({ path });
     const assertStorage = async () => {
+      const archive = await readFile(join(`${path}-migration-exports`, "notifications.jsonl"), "utf8");
+      expect(JSON.parse(archive)).toMatchObject({
+        id: "old-notice",
+        project_id: "saved-project",
+        source_extension_id: "private-alice",
+        body: "draft",
+      });
       const restored = createOrderedLogStore(connection!.db, address);
       expect(await restored.pending(10)).toEqual([{ entry, delivery: undefined }]);
       const restoredHistory = createPersonalHistoryIndex(connection!.db);
@@ -64,18 +79,13 @@ test("upgrading preserves device identity and global settings without replaying 
       id: "global",
       created_at: stamp,
       updated_at: stamp,
-      notifications_enabled: true,
-      machine_tokens_enabled: true,
       teams_enabled: false,
       managed_extensions_enabled: false,
-      max_concurrent_sessions: 3,
     });
     expect(await createEnvironmentDBService(connection.db).get()).toEqual({ environmentId: "retained-device" });
     await store.update({
       teams_enabled: true,
       managed_extensions_enabled: true,
-      notifications_enabled: false,
-      max_concurrent_sessions: 5,
     });
     await connection.close();
     connection = await createDb({ path });
@@ -83,11 +93,8 @@ test("upgrading preserves device identity and global settings without replaying 
     expect(await createSettingsDBService(connection.db).get()).toMatchObject({
       id: "global",
       created_at: stamp,
-      notifications_enabled: false,
-      machine_tokens_enabled: true,
       teams_enabled: true,
       managed_extensions_enabled: true,
-      max_concurrent_sessions: 5,
     });
     expect(await createEnvironmentDBService(connection.db).get()).toEqual({ environmentId: "retained-device" });
   } finally {
@@ -96,3 +103,40 @@ test("upgrading preserves device identity and global settings without replaying 
     await rm(`${path}-index-nodes`, { recursive: true, force: true });
   }
 }, 15_000);
+
+test("upgrade retires only host settings and normalizes existing worktrees", async () => {
+  const engine = new PGlite();
+  try {
+    const migrations = readMigrationFiles({ migrationsFolder: join(import.meta.dirname, "../../drizzle") });
+    await applyPgliteMigrations(engine, migrations.slice(0, 5));
+    const stamp = "2026-11-20T00:00:00.000Z";
+    await engine.query(
+      "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('saved-project','Saved','SAVE',$1,$1)",
+      [stamp],
+    );
+    await engine.query(
+      "INSERT INTO workspaces(id,project_id,name,workspace_shorthand,provider_id,created_at,updated_at) VALUES ('old-tree','saved-project','old','WS-1','pstdio.git-workspaces.workspace-type.git',$1,$1)",
+      [stamp],
+    );
+    await engine.query(
+      "INSERT INTO preferences(scope,scope_id,extension_id,key,sync,value,updated_at) VALUES ('global','global','','max_concurrent_sessions','device','3',$1),('global','global','test.extension','max_concurrent_sessions','device','4',$1)",
+      [stamp],
+    );
+    await applyPgliteMigrations(engine, migrations);
+    expect((await engine.query("SELECT provider_id FROM workspaces WHERE id='old-tree'")).rows).toEqual([
+      { provider_id: "pstdio.worktree" },
+    ]);
+    expect(
+      (await engine.query("SELECT extension_id FROM preferences WHERE key='max_concurrent_sessions'")).rows,
+    ).toEqual([{ extension_id: "test.extension" }]);
+    expect(
+      (
+        await engine.query(
+          "select to_regclass('public.notifications') as inbox,to_regclass('public.automation_tokens') as tokens",
+        )
+      ).rows,
+    ).toEqual([{ inbox: null, tokens: null }]);
+  } finally {
+    await engine.close();
+  }
+}, 15000);

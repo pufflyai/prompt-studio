@@ -73,8 +73,8 @@ describe("createHostCapabilityGate", () => {
     expect(gate.diagnostics).toEqual([]);
   });
 
-  test("accepts terminal session declarations", () => {
-    expect(validateWebviewCapabilityNames(["terminal.session"])).toEqual([]);
+  test("rejects retired terminal session declarations", () => {
+    expect(validateWebviewCapabilityNames(["terminal.session"])).toMatchObject([{ capability: "terminal.session" }]);
   });
 
   test("rejects undeclared capability calls", async () => {

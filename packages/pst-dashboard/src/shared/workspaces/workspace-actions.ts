@@ -4,14 +4,13 @@ import { getApiClient } from "@/lib/api";
 interface CreateDashboardWorkspaceInput extends CreateWorkspaceCommandParams {
   projectId: string;
   providerId: string;
-  params?: Record<string, unknown>;
+  params?: Record<string, import("@pstdio/sdk/extensions").JsonValue>;
 }
 
 export const createDashboardWorkspace = (input: CreateDashboardWorkspaceInput) =>
-  getApiClient().workspaces.create({
-    project_id: input.projectId,
-    provider_id: input.providerId,
+  getApiClient().workspaces.create(input.projectId, {
+    providerId: input.providerId,
     params: input.params,
     anchors: input.anchors,
-    shorthand_base: input.shorthand_base,
+    shorthandBase: input.shorthand_base,
   });

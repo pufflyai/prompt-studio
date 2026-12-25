@@ -3,7 +3,7 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createSessionScheduler } from "./session-scheduler";
 
-test.each(["capacity", "settings", "scheduler"])("shutdown waits for a drain started by %s", async (trigger) => {
+test.each(["session completion", "scheduler"])("shutdown waits for a drain started by %s", async (trigger) => {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const registry = createTestHarnessRegistry([
@@ -37,8 +37,7 @@ test.each(["capacity", "settings", "scheduler"])("shutdown waits for a drain sta
       },
       { emitStartedHook: false },
     );
-    if (trigger === "capacity") draining = app.deps.sessionService.transitionStatus(active.id, "completed");
-    if (trigger === "settings") draining = app.deps.settingsService.update({ max_concurrent_sessions: 3 });
+    if (trigger === "session completion") draining = app.deps.sessionService.transitionStatus(active.id, "completed");
     if (trigger === "scheduler") draining = createSessionScheduler(app.deps).drainQueue();
     await entered.promise;
     let closed = false;

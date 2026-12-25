@@ -85,7 +85,7 @@ test("creates from an explicit Git commit without loading branch choices", async
 
 describe("POST /v1/workspaces", () => {
   test("rejects unsafe shorthand identifiers without storing a workspace", async () => {
-    const before = await (await app.request(`/v1/workspaces?project_id=${projectId}`)).json();
+    const before = (await (await app.request(`/v1/projects/${projectId}/workspaces`)).json()).items;
     for (const shorthand of ["../outside", "foo/../../outside", "foo\\outside", "bad name", "bad~ref"]) {
       const response = await app.request("/v1/workspaces", {
         method: "POST",
@@ -94,7 +94,7 @@ describe("POST /v1/workspaces", () => {
       });
       expect(response.status).toBe(400);
     }
-    expect(await (await app.request(`/v1/workspaces?project_id=${projectId}`)).json()).toEqual(before);
+    expect((await (await app.request(`/v1/projects/${projectId}/workspaces`)).json()).items).toEqual(before);
   });
 
   test("creates a worktree-backed workspace without a ticket", async () => {
@@ -115,8 +115,8 @@ describe("POST /v1/workspaces", () => {
     expect(workspace.root_path).not.toBeNull();
     expect(existsSync(workspace.root_path)).toBe(true);
 
-    const listRes = await app.request(`/v1/workspaces?project_id=${projectId}`);
-    const workspaces = await listRes.json();
+    const listRes = await app.request(`/v1/projects/${projectId}/workspaces`);
+    const workspaces = (await listRes.json()).items;
     expect(workspaces.map((item: { id: string }) => item.id)).toContain(workspace.id);
   });
 
@@ -163,8 +163,8 @@ describe("POST /v1/workspaces", () => {
     expect(renamed.branch).toBe(workspace.branch);
     expect(renamed.root_path).toBe(workspace.root_path);
 
-    const listRes = await app.request(`/v1/workspaces?project_id=${projectId}`);
-    const workspaces = await listRes.json();
+    const listRes = await app.request(`/v1/projects/${projectId}/workspaces`);
+    const workspaces = (await listRes.json()).items;
     expect(workspaces.find((item: { id: string }) => item.id === workspace.id).name).toBe("Spike - API only");
   });
 
@@ -197,8 +197,8 @@ describe("POST /v1/workspaces", () => {
     });
 
     expect(duplicateRes.status).toBe(409);
-    const unchangedRes = await app.request(`/v1/workspaces?project_id=${projectId}`);
-    const workspaces = await unchangedRes.json();
+    const unchangedRes = await app.request(`/v1/projects/${projectId}/workspaces`);
+    const workspaces = (await unchangedRes.json()).items;
     expect(workspaces.find((item: { id: string }) => item.id === second.id).name).toBe(second.name);
   });
 
@@ -237,8 +237,8 @@ describe("POST /v1/workspaces", () => {
     });
     const project = await projectRes.json();
 
-    const listRes = await app.request(`/v1/workspaces?project_id=${project.id}`);
-    const workspaces = await listRes.json();
+    const listRes = await app.request(`/v1/projects/${project.id}/workspaces`);
+    const workspaces = (await listRes.json()).items;
     const defaultWorkspace = workspaces.find((workspace: { is_default: boolean }) => workspace.is_default);
 
     const renameRes = await app.request(`/v1/workspaces/${defaultWorkspace.id}`, {

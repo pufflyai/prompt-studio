@@ -3,7 +3,7 @@ import { ProjectRemovalInProgress } from "../../services/project-work";
 import { workspaceSessionReadiness } from "../workspaces/workspace-session-readiness";
 import type { SessionsRouteDeps } from "./deps";
 import { dispatchQueuedEntry } from "./session-queue-dispatch";
-import { hasCreateCapacity, withSchedulingLock } from "./session-scheduler-internals";
+import { withSchedulingLock } from "./session-scheduler-internals";
 
 const isTerminal = (status: string) =>
   status === "completed" || status === "failed" || status === "cancelled" || status === "disconnected";
@@ -50,17 +50,14 @@ export const createSessionQueueDrain = (deps: SessionsRouteDeps) => {
         // Skip without side-effect; markDispatchStarted would permanently orphan the entry.
         const queued = await deps.sessionService.get(entry.session_id);
         if (!queued || queued.status !== "queued") continue;
-        const hasCapacity = await withSchedulingLock(async () => {
+        await withSchedulingLock(async () => {
           const session = await deps.sessionService.get(entry.session_id);
-          if (session?.status !== "queued" || removing(session.project_id)) return true;
+          if (session?.status !== "queued" || removing(session.project_id)) return;
           const workspace = await deps.workspaceSessionService.getWorkspaceBySessionId(session.id, { forLaunch: true });
-          if (!(await hasCreateCapacity(deps, workspace?.id))) return false;
           // Lifecycle changes and quiet maintenance settlement both wake the queue when it becomes ready.
-          if (workspaceSessionReadiness(workspace).kind === "wait") return true;
+          if (workspaceSessionReadiness(workspace).kind === "wait") return;
           dispatches.push((await admitQueuedDispatch(deps, session, entry))?.settled);
-          return true;
         });
-        if (!hasCapacity) continue;
       }
     };
     await dispatchPending().finally(async () => {

@@ -63,6 +63,7 @@ import { resolveSourceEngineModule, sourceStartupOptions } from "./source-startu
 import { openAdmissionProof } from "./startup-admission-proof";
 import { type DatabaseMaintenancePhase, maintainDatabase } from "./startup-maintenance";
 import { admitStorageFiles } from "./storage-file-admission";
+import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
 
 export { resolveMigrationsFolder } from "./migration-assets";
 
@@ -122,6 +123,15 @@ export type DbOpenPhase =
   | "database_opened"
   | "database_migrated"
   | "database_index_nodes";
+
+// Preserve inbox history outside the retired schema. Never export machine credentials.
+const prepareInboxArchive = (db: DbClient, path: string) =>
+  prepareUpgradeSnapshot(
+    db,
+    path,
+    { table: "notifications", keys: ["id"], name: "notifications", copyJson: true, archive: "notifications" },
+    async () => {},
+  );
 
 export { createDb } from "./open-database";
 export const openLockedDatabase = async (dbPath: string, releaseLock: () => void, options?: DbOpenOptions) => {
@@ -237,6 +247,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       const finishConnectionCredentialsUpgrade = await prepareConnectionCredentialsUpgrade(db, dbPath);
       const finishBoardOwnersUpgrade = await prepareBoardOwnersUpgrade(db, dbPath);
       const finishBoardDefaultsUpgrade = await prepareBoardDefaultsUpgrade(db, dbPath);
+      const inbox = await prepareInboxArchive(db, dbPath);
       const finishAutomationOwnersUpgrade = await prepareAutomationOwnersUpgrade(db, dbPath);
       const retireInstructions = await prepareInstructionRetirement(db, dbPath, storageRoot);
       const finishSessionWorkspaceUpgrade = await prepareSessionWorkspaceUpgrade(db, dbPath);
@@ -246,6 +257,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
         // Every supported source crossing the 0.49 schema can have tools built against an older API.
         await captureToolUpgradeSources(tx);
       });
+      await inbox?.complete();
       await retireInstructions?.();
       await finishProjectExtensionsUpgrade?.();
       await finishLogOwnerUpgrade?.();

@@ -19,7 +19,6 @@ import { createExtensionsModule } from "./modules/extensions/module";
 import { createHeadersModule } from "./modules/headers/module";
 import { createHelpModule } from "./modules/help/module";
 import { createKeyboardShortcutsModule } from "./modules/keyboard-shortcuts/module";
-import { createNotificationsModule } from "./modules/notifications/module";
 import { createPerformanceModule } from "./modules/performance/module";
 import type { PerformanceMonitoringController } from "./modules/performance/performance-monitoring-controller";
 import { createProjectsModule } from "./modules/projects/module";
@@ -87,7 +86,6 @@ export const createDashboardModules = (input: CreateDashboardModulesInput & { se
     createHelpModule(),
     createCommandPaletteModule(),
     createSessionsModule(),
-    createNotificationsModule(),
     createPerformanceModule(input.settings, input.performance),
     createDesktopNotificationsModule(),
     createUpdatesModule(),

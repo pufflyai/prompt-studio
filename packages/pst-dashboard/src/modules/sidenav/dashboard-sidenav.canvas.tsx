@@ -20,7 +20,6 @@ import { createCommandPaletteModule } from "../command-palette/module";
 import { registerExtensionsDialog } from "../extensions/extensions-dialog";
 import { createHeadersModule } from "../headers/module";
 import { createHelpModule } from "../help/module";
-import { createNotificationsModule } from "../notifications/module";
 import { BrowserAppHeader } from "../projects/components/browser-app-header";
 import { createProjectsModule } from "../projects/module";
 import { createSessionsModule } from "../sessions/module";
@@ -234,7 +233,6 @@ const bootstrapWorkbench = () => {
     createProjectsModule(),
     createHeadersModule(),
     createHelpModule(),
-    createNotificationsModule(),
     createSessionsModule(),
     createSettingsModule(),
     createHomeModule(),

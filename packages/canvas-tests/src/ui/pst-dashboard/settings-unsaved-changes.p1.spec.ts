@@ -7,59 +7,25 @@ test("settings preserve edits on Stay and guard both navigation and closing", as
     page,
     "packages/pstdio-workbench/src/react/settings/settings-consistency.canvas.tsx#Settings",
   );
-  const limit = preview.getByRole("spinbutton", { name: "Maximum concurrent sessions" });
-  await expect(limit).toHaveValue("4");
-  await limit.fill("8");
+  await preview.getByText("Project folder", { exact: true }).click();
+  const name = preview.getByRole("textbox");
+  await expect(name).toHaveValue("Prompt Studio");
+  await name.fill("New name");
   await preview.getByText("Appearance", { exact: true }).click();
   await expect(preview.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
   await preview.getByRole("button", { name: "Stay", exact: true }).click();
-  await expect(limit).toHaveValue("8");
+  await expect(name).toHaveValue("New name");
   await preview.getByText("Appearance", { exact: true }).click();
   await preview.getByRole("button", { name: "Save and leave", exact: true }).click();
   await expect(preview.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
-  await preview.getByText("Runtime", { exact: true }).click();
-  await limit.fill("12");
+  await preview.getByText("Project folder", { exact: true }).click();
+  await name.fill("Another edit");
   // The Settings overlay is named after the page it shows.
-  const settings = preview.getByRole("dialog", { name: "Runtime", exact: true });
-  await settings.getByRole("button", { name: "Close Runtime", exact: true }).click();
+  const settings = preview.getByRole("dialog", { name: "Project folder", exact: true });
+  await settings.getByRole("button", { name: "Close Project folder", exact: true }).click();
   await expect(preview.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();
   await preview.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(settings).toHaveCount(0);
-});
-
-// Critical: unlimited concurrency must be an explicit, reversible draft rather than an empty number field.
-test("concurrency toggle stages unlimited sessions and Reset restores the saved limit", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/pstdio-workbench/src/react/settings/settings-consistency.canvas.tsx#Settings",
-  );
-  const toggle = preview.getByRole("checkbox", { name: "Limit concurrent sessions" });
-  const limit = preview.getByRole("spinbutton", { name: "Maximum concurrent sessions" });
-  const save = preview.getByRole("button", { name: "Save", exact: true });
-  const reset = preview.getByRole("button", { name: "Reset", exact: true });
-  await expect(save).toHaveCount(0);
-  await expect(reset).toHaveCount(0);
-  await expect(toggle).toBeChecked();
-  await toggle.press("Space");
-  await expect(limit).toHaveCount(0);
-  await expect(save).toBeEnabled();
-  await expect(reset).toBeEnabled();
-  await reset.click();
-  await expect(toggle).toBeChecked();
-  await expect(limit).toHaveValue("4");
-  await expect(save).toHaveCount(0);
-  await expect(reset).toHaveCount(0);
-  await toggle.press("Space");
-  await preview.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(save).toHaveCount(0);
-  await expect(reset).toHaveCount(0);
-  await toggle.press("Space");
-  await expect(limit).toHaveValue("1");
-  await preview.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(toggle).not.toBeChecked();
-  await expect(limit).toHaveCount(0);
-  await expect(save).toHaveCount(0);
-  await expect(reset).toHaveCount(0);
 });
 
 // Critical: immediate deletion must be confirmed and its header control must unmount when leaving the template.

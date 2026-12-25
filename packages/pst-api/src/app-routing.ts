@@ -1,13 +1,10 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import type { Context, Next } from "hono";
 import { errorDetails, redactSensitiveText } from "pst-logging";
 import { registerClientErrors } from "./client-errors";
 import { createAccountRoutes } from "./features/account/routes";
 import { createResourceActivityRoutes } from "./features/activity/resource-activity-routes";
 import { createAgentRoutes } from "./features/agents/routes";
 import { createAssetRoutes } from "./features/assets/routes";
-import { bearerTokenFrom, MAX_INPUT_BYTES } from "./features/automation/automation-policy";
-import { createAutomationRoutes } from "./features/automation/routes";
 import type { RouteDeps } from "./features/deps";
 import { OAUTH_CALLBACK_PATH } from "./features/extensions/connection-oauth/consent";
 import { createExtensionWebviewAssetRoutes } from "./features/extensions/extension-webview-asset-routes";
@@ -16,7 +13,6 @@ import { createFilesystemRoutes } from "./features/filesystem/routes";
 import { createHealthRoutes } from "./features/health/routes";
 import { createLinkIconRoutes } from "./features/link-icons/routes";
 import { createNativeDocumentRoutes } from "./features/native-documents/routes";
-import { createNotificationsRoutes } from "./features/notifications/routes";
 import { createPerformanceRoutes } from "./features/performance/routes";
 import { createProjectRoutes } from "./features/projects/routes";
 import { createResourceAnchorRoutes } from "./features/resource-anchors/routes";
@@ -47,41 +43,6 @@ import { swagger } from "./swagger";
 import type { AppBindings } from "./types";
 
 const isPublicPath = (path: string) => path === "/healthz" || path === "/ping";
-const isMachineAutomationPath = (path: string) => /^\/v1\/projects\/[^/]+\/automation-runs(?:\/|$)/.test(path);
-const isCreateAutomationPath = (method: string, path: string) =>
-  method === "POST" && /^\/v1\/projects\/[^/]+\/automation-runs$/.test(path);
-
-const automationBodyTooLarge = (c: Context<AppBindings>) =>
-  c.json({ error: "Automation input is too large.", code: "invalid_automation_input" }, 413);
-
-const enforceAutomationBodyLimit = async (c: Context<AppBindings>, next: Next) => {
-  const contentLength = Number(c.req.header("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_INPUT_BYTES) return automationBodyTooLarge(c);
-  if (!c.req.raw.body) return next();
-
-  const chunks: Uint8Array[] = [];
-  const reader = c.req.raw.body.getReader();
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_INPUT_BYTES) {
-      await reader.cancel();
-      return automationBodyTooLarge(c);
-    }
-    chunks.push(value);
-  }
-  const body = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  c.req.raw = new Request(c.req.raw, { body });
-  return next();
-};
-
 const registerSecureTransport = (app: OpenAPIHono<AppBindings>, security: RuntimeSecurity) => {
   app.use("*", async (c, next) => {
     if (isPublicPath(c.req.path)) {
@@ -163,10 +124,6 @@ const registerApiMiddleware = (
     }
   });
 
-  app.use("*", (c, next) =>
-    isCreateAutomationPath(c.req.method, c.req.path) ? enforceAutomationBodyLimit(c, next) : next(),
-  );
-
   if (!security) {
     registerLoopbackTransport(app);
     return;
@@ -184,8 +141,7 @@ const registerApiMiddleware = (
     // Providers navigate to the callback without the runtime bearer header. The callback
     // consumes an expiring state challenge tied to this host principal and callback URL.
     if (c.req.method === "GET" && c.req.path === OAUTH_CALLBACK_PATH) return next();
-    if (!isMachineAutomationPath(c.req.path) && !isRuntimeRequestAuthorized(c.req.raw, security)) {
-      await deps.automationService.auditDeniedRoute(bearerTokenFrom(c.req.raw), c.req.path).catch(() => undefined);
+    if (!isRuntimeRequestAuthorized(c.req.raw, security)) {
       return c.json({ error: "Unauthorized" }, 401);
     }
     c.set("invocationHuman", isRuntimeBrowserAuthorized(c.req.raw, security));
@@ -204,14 +160,12 @@ const registerApiRoutes = (app: OpenAPIHono<AppBindings>, deps: RouteDeps, termi
   app.route("/v1", createAccountRoutes(deps.accountService));
   app.route("/v1", createResourceAnchorRoutes(deps));
   app.route("/v1", createResourceActivityRoutes(deps));
-  app.route("/v1", createAutomationRoutes(deps));
   app.route("/v1", createFilesystemRoutes(deps));
   app.route("/v1", createExtensionRoutes(deps));
   app.route("/v1", createNativeDocumentRoutes(deps.nativeDocuments));
   app.route("/v1", createTextEditingRoutes(deps.textEditing));
   app.route("/v1", createAgentRoutes(deps, { allowedOrigins: terminalOrigins }));
   app.route("/v1", createSkillRoutes(deps));
-  app.route("/v1", createNotificationsRoutes(deps));
   app.route("/v1", createBoardViewsRoutes(deps));
   app.route("/v1", createSessionRoutes(deps));
   app.route("/v1", createSessionImportRoutes(deps.sessionImports));

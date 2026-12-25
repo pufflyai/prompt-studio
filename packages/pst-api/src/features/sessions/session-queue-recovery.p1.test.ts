@@ -161,7 +161,7 @@ test.each(["pending", "claimed"])("restart recovery owns only captured %s entrie
     ]),
   });
   try {
-    await app.deps.settingsService.update({ max_concurrent_sessions: 3 });
+    await createSessionScheduler(app.deps).drainQueue();
     const project = await app.deps.projectService.create({ name: "Startup queue ownership" });
     const queue = (prompt: string) =>
       app.deps.sessionService.createQueuedWithEntry(
@@ -504,7 +504,7 @@ test("a failed recovered checkpoint stays held while later queued work drains", 
   });
   const updateFile = app.deps.fileService.update;
   try {
-    await app.deps.settingsService.update({ max_concurrent_sessions: 3 });
+    await createSessionScheduler(app.deps).drainQueue();
     const project = await app.deps.projectService.create({ name: "Independent recovery" });
     const sender = { type: "user" as const, id: "person", name: "Alex" };
     const session = await app.deps.sessionService.createQueuedWithEntry({
@@ -580,7 +580,7 @@ test.each([
     ]),
   });
   try {
-    await app.deps.settingsService.update({ max_concurrent_sessions: 3 });
+    await createSessionScheduler(app.deps).drainQueue();
     const project = await app.deps.projectService.create({ name: "Recovery guards" });
     const held = await app.deps.sessionService.createQueuedWithEntry({
       project_id: project.id,

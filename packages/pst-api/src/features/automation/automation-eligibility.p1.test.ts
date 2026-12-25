@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAutomationDBService, createDb } from "pst-db";
 import { createTestApp } from "../../test-utils/create-test-app";
-import { COMMAND_ID, createAutomationProject, EXTENSION_ID, PRIVATE_COMMAND_ID } from "./automation-runs.fixture";
+import {
+  COMMAND_ID,
+  createAutomationProject,
+  EXTENSION_ID,
+  INSPECT_COMMAND_ID,
+  PRIVATE_COMMAND_ID,
+  PROVISION_COMMAND_ID,
+} from "./automation-runs.fixture";
 
 let tempRoot: string;
 let previousPstdioHome: string | undefined;
@@ -35,7 +42,6 @@ const queueRuns = async (databasePath: string, projectId: string) => {
       const { run } = await db.createRun({
         projectId,
         principalId: principal.id,
-        tokenId: null,
         commandId,
         idempotencyKey: commandId,
         inputHash: commandId,
@@ -85,3 +91,35 @@ test("startup recovery runs queued work only for commands still exposed to autom
     await recovered.close();
   }
 });
+
+test("cancelling an extension run cleans up provisioning before a session starts", async () => {
+  const handle = await createTestApp({ databasePath: join(tempRoot, "db"), storageRoot: join(tempRoot, "storage") });
+  try {
+    const projectId = await createAutomationProject((path, init) => handle.app.request(path, init), tempRoot);
+    const owner = { projectId, extensionId: EXTENSION_ID };
+    const service = handle.deps.automationService;
+    const run = await service.enqueueForExtension({
+      ...owner,
+      commandId: PROVISION_COMMAND_ID,
+      input: { params: {} },
+      key: "cancel-remote-provisioning",
+    });
+    const inspect = async () => {
+      const response = await handle.app.request(
+        "/v1/projects/" + projectId + "/extensions/commands/" + INSPECT_COMMAND_ID + "/execute",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ source: "api", params: {} }),
+        },
+      );
+      return (await response.json()).outcome.value;
+    };
+    for (let i = 0; i < 100 && !(await inspect()).providerCreateStarted; i++) await Bun.sleep(20);
+    expect((await inspect()).providerCreateStarted).toBe(true);
+    expect(await service.cancelForExtension(owner, run.id)).toMatchObject({ status: "cancelled" });
+    expect(await inspect()).toMatchObject({ providerCancelCount: 1, sessionCount: 0 });
+  } finally {
+    await handle.close();
+  }
+}, 15000);

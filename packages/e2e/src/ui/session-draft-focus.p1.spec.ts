@@ -21,7 +21,7 @@ test("new session tabs focus their composer and keep workspace selection availab
     });
     expect(alternativeResponse.ok()).toBe(true);
     const alternative = await alternativeResponse.json();
-    const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+    const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
     const current = workspaces.find((workspace: { isDefault: boolean }) => workspace.isDefault);
     expect(current).toBeTruthy();
     const workspaceLabel = current.name ?? current.shorthand ?? current.id;

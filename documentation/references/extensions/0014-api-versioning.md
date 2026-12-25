@@ -4,6 +4,20 @@ The extension API has its own semver version. This page explains version ranges,
 
 The decision is recorded in [ADR 0047](../../adrs/0047-semantic-versioning-for-the-extension-api.md).
 
+## Upgrade to API 0.7
+
+Prompt Studio 0.52.0 ships extension API 0.6.6. Prompt Studio 0.53.0 ships API 0.6.7 for migration. API 0.7 is a later upgrade. Installing a compatible extension from PSX does not change your host's API version.
+
+API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. The upgrade exports existing inbox entries to a private `notifications.jsonl` file in the `<database-path>-migration-exports` folder next to the database. It removes machine credentials without exporting them. Move any requests you want to keep active to the relevant resource’s Activity. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
+
+Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspaces.getDevice()` for the local device ID and name. HTTP clients can read the ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Startup scripts and their logs remain available for project setup. Teams and Managed Extensions retain their independent flags.
+
+Use [paged queries](0023-client-conventions.md) for catalogs and `client.sessions.iterate(projectId, filters)` for complete session listings. Pass project scope first on workspace and session creation. Use the shared native-document subscription for live changes. The terminal webview session bridge and obsolete folder-copy helpers have been removed.
+
+Local and installed extensions that worked on 0.6.7 can keep their existing manifest and data. For example, `^0.6.0` still loads on 0.7. A declaration with an explicit 0.7 minimum must satisfy that minimum. The host keeps the last accepted version when you have unreviewed local edits. If it cannot verify the saved inputs, for example because an external file changed, it leaves your files in place. Review the changes and use **Reload** to accept them.
+
+The host does not emulate removed methods. If an extension calls one, update the affected code and rebuild it against the matching published SDK. Extensions using the device method on both releases can declare `^0.6.7 || ^0.7.0`.
+
 ## App, SDK, and extension API versions
 
 Three version numbers matter when you build or install an extension. They answer different questions.
@@ -303,7 +317,7 @@ Whitespace around `||` is allowed. Numbers follow semver rules, so leading zeros
 
 Only caret ranges are accepted because each one stops below the next breaking version. On `0.x` that is the next minor. From `1.0.0` it is the next major. A declaration can never claim support for a breaking version that did not exist when it was written. Exact versions and tilde ranges would force an edit after each additive release.
 
-The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pst-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
+Registry selection and release checks require a matching caret range. The runtime and `pst extensions check` also accept the [0.7 upgrade exception](#upgrade-to-api-07) for local sources and existing installations. A previously verified bundle must still match its declared build API, platform and runtime. The exception does not authorize downloading an older bundle. The parser lives in [`api-versions.ts`](../../../packages/pst-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
 
 ## Diagnostic
 
@@ -320,7 +334,7 @@ A refused extension gets one `extension_manifest_unsupported_api_version` diagno
 
 Declare a caret range that starts at the lowest API version your extension needs, such as `^0.1.0`. The extension then keeps loading across additive and fix releases. Raise the minimum only when the extension starts using a newer API.
 
-On `0.x`, a new minor version is a breaking release. When one arrives, update the extension's code for the new API. Then declare `^0.1.0 || ^0.2.0` if one build supports both versions, or `^0.2.0` if it supports only the new one.
+On `0.x`, a new minor version is a breaking release. For a new release, check the extension against the new API and replace calls to removed methods. Then declare `^0.1.0 || ^0.2.0` if one build supports both versions, or `^0.2.0` if it supports only the new one.
 
 ## What counts as the extension API
 
@@ -349,7 +363,7 @@ workbench packages use `/api` and `/resources`.
 | `/prompts` | Public, reported | Prompt rendering helpers. |
 | `/client` | Public, reported | Typed HTTP clients for agents, scripts and hosts. |
 | `/api` | Public, reported | HTTP request/response and terminal transport contracts. |
-| `/resources` | Public, reported | Shared resource records, including assets and notifications. |
+| `/resources` | Public, reported | Shared resource records, including assets and Activity entries. |
 | `/hooks` | Host-only, deprecated in 0.44 | Old filesystem-hook contexts. Use typed hooks from `/extensions`; removal is planned for 0.45. |
 
 The report entry inventory is `packages/sdk/api-report-entries.json`. Adding a public subpath also
@@ -357,9 +371,8 @@ adds it there. `/testing`, `/data`, `/prompts` and `/client` are versioned APIs 
 has no manifest or bridge effect. A missing in-repo caller does not permit removal of a published
 method. Deprecate it first, then remove it in the next breaking release.
 
-`/resources` owns shared asset and notification type names. The older `/client`, `/api` and
-`/extensions` paths keep deprecated aliases through 0.44. `/api` owns the renderer terminal
-adapter; the separate extension terminal bridge is deprecated with the typed webview cleanup.
+`/resources` exports shared types such as `AssetReference` and `ActivityEntry`.
+`/api` owns the renderer terminal adapter. API 0.7 removes the separate extension terminal bridge.
 
 Host routing, event resolution, capability tables and artifact mount normalization belong to
 `pst-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
@@ -737,19 +750,9 @@ delegation. This shares the current additive step. Publish the matching host and
 SDK, and separately qualify the harness credential transport, before consumers
 enable authorized sends. See [invocation authority](0030-invocation-authority.md).
 
-## Deprecations for API 0.7
-
-API 0.6.7 is the migration window for the inbox, machine credentials and capacity controls. The API 0.7 upgrade deletes all inbox records and machine credentials. It does not copy notifications to Activity. Before upgrading, record outstanding work in the relevant resource’s Activity. For notifications without a target, save any information you need separately.
-
-Use `ctx.activity.publish` for durable feedback on a resource and extension-owned jobs for internal automation. Retire integrations using machine credentials. Remove references to workspace limits and the terminal session webview bridge.
-
-HTTP clients can publish durable feedback through `client.activity.publish`. Read the local device ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Extension commands can read the local name through `ctx.workspaces.getDevice()`. The deprecated HTTP method `client.workspaces.getCapacity()` still returns `deviceName` in API 0.6.7 and goes away in API 0.7.
-
-Stop reading and writing `notifications_enabled`, `machine_tokens_enabled` and `max_concurrent_sessions` through `client.settings`. The `workspace.capacity` device command also retires in API 0.7. Independent sessions and workspaces will start without global limits.
-
 ## Local device identity (API 0.6.7)
 
-Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare `^0.6.7` and use a supporting published SDK.
+Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare a compatible range and use a supporting published SDK.
 
 ## Installed project extension inventory (API 0.6.7)
 
