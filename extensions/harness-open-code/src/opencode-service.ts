@@ -42,6 +42,7 @@ type OpencodeSessionStartInput = {
 
 type OpencodeSessionStartResult = {
   sessionId: string;
+  messageAccepted: Promise<void>;
   messageComplete: Promise<void>;
 };
 
@@ -147,7 +148,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     const mockSessionId = resolveMockSessionId();
 
     if (mockSessionId) {
-      return { sessionId: mockSessionId, messageComplete: Promise.resolve() };
+      return { sessionId: mockSessionId, messageAccepted: Promise.resolve(), messageComplete: Promise.resolve() };
     }
 
     const prompt = input.prompt.trim() || "New session";
@@ -173,7 +174,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
       }
 
       await input.prepare?.(sessionId);
-      const messageComplete = postSessionMessage(
+      const messageAccepted = postSessionMessage(
         baseUrl,
         sessionId,
         directory,
@@ -183,9 +184,10 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
         input.params,
         input.signal,
         input.harnessRequestId,
-      ).then(() => waitForIdle(sessionId, directory, input.signal));
+      );
+      const messageComplete = messageAccepted.then(() => waitForIdle(sessionId, directory, input.signal));
 
-      return { sessionId, messageComplete };
+      return { sessionId, messageAccepted, messageComplete };
     };
 
     return withServerUrl(createAndPrompt);

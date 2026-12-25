@@ -191,9 +191,10 @@ export const createOpencodeHarness = (
       services.run(ctx, async (signal) => {
         const opencode = await serviceFor(ctx);
         const session = await opencode.withRequest(input, async (prepare) => {
-          const { sessionId, messageComplete } = await opencode.startSession({
+          const abortController = new AbortController();
+          const { sessionId, messageAccepted, messageComplete } = await opencode.startSession({
             prepare,
-            signal,
+            signal: AbortSignal.any([signal, abortController.signal]),
             prompt: input.prompt,
             harnessRequestId: readHarnessRequestId(input),
             attachments: input.attachments,
@@ -202,7 +203,6 @@ export const createOpencodeHarness = (
             cwd: input.cwd,
           });
 
-          const abortController = new AbortController();
           const done = pollOpencodeMessages({
             loadMessages: opencode.getSessionMessages,
             sessionId,
@@ -220,6 +220,7 @@ export const createOpencodeHarness = (
             abortController,
             abortSession: () => opencode.abortSession(sessionId, input.cwd),
             done,
+            submission: messageAccepted,
             steer: steerRun(opencode, { ...input, sessionId, done, abortController }),
           });
         });
@@ -244,8 +245,9 @@ export const createOpencodeHarness = (
 
           const baselineCount = await fetchBaselineCount(ctx, input.agentSessionId, input.cwd);
 
+          const abortController = new AbortController();
           const { messageAccepted, messageComplete } = opencode.sendSessionMessage({
-            signal,
+            signal: AbortSignal.any([signal, abortController.signal]),
             sessionId: input.agentSessionId,
             prompt: input.prompt,
             harnessRequestId: readHarnessRequestId(input),
@@ -254,7 +256,6 @@ export const createOpencodeHarness = (
             params: input.params,
             cwd: input.cwd,
           });
-          const abortController = new AbortController();
           const done = pollOpencodeMessages({
             loadMessages: opencode.getSessionMessages,
             sessionId: input.agentSessionId,
@@ -273,6 +274,7 @@ export const createOpencodeHarness = (
             abortController,
             abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
             done,
+            submission: messageAccepted,
             steer: steerRun(opencode, { ...input, sessionId: input.agentSessionId, done, abortController }),
           });
         });

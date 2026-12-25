@@ -211,3 +211,69 @@ test("stopping drains a pending history read before an immediate resume takes th
     await harness.dispose!(ctx);
   }
 });
+
+test.each([
+  "start",
+  "resume",
+  "question",
+] as const)("stop drains pending %s submission before handing the session to another credential", async (operation) => {
+  const entered = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const interrupted = Promise.withResolvers<void>();
+  const posts: string[] = [];
+  let credential = "";
+  const form = { id: "question", metadata: { kind: "question" }, fields: [{ key: "answer", type: "string" }] };
+  const harness = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    isPortOpen: async () => false,
+    fetcher: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/api/session") return Response.json({ data: { id: "native" } });
+      if (path.endsWith("/environment")) credential = JSON.parse(String(init?.body)).variables.PSTDIO_INVOCATION_TOKEN;
+      if (path.endsWith("/message")) return emptyMessages();
+      if (path.endsWith("/form")) return Response.json({ data: [form] });
+      if (path.endsWith("/model") || path.endsWith("/form/question")) {
+        // A response already being processed may arrive even after cancellation.
+        entered.resolve();
+        await finish.promise;
+        return Response.json({ data: form });
+      }
+      if (path.endsWith("/interrupt")) interrupted.resolve();
+      if (path.endsWith("/prompt") || path.endsWith("/reply")) {
+        posts.push(`${credential}:${JSON.parse(String(init?.body)).text ?? "reply"}`);
+        return acceptedPrompt();
+      }
+      return new Response(null, { status: 204 });
+    },
+  });
+  try {
+    const input = { ...request("host", "first"), agentSessionId: "native", model: "local/test" };
+    const first =
+      operation === "start"
+        ? await harness.start(ctx, input)
+        : await harness.resume(ctx, {
+            ...input,
+            questionResponse: operation === "question" ? { answers: [["yes"]] } : undefined,
+          });
+    await entered.promise;
+    let stopped = false;
+    const stopping = Promise.resolve(first.stop()).then(() => {
+      stopped = true;
+    });
+    await interrupted.promise;
+    await Bun.sleep(0);
+    const releasedEarly = stopped;
+    finish.resolve();
+    await stopping;
+    const second = await harness.resume(ctx, {
+      ...request("host", "second"),
+      agentSessionId: "native",
+      prompt: "next",
+    });
+    await second.done;
+    expect({ releasedEarly, posts }).toEqual({ releasedEarly: false, posts: ["second:next"] });
+  } finally {
+    finish.resolve();
+    await harness.dispose!(ctx);
+  }
+});
