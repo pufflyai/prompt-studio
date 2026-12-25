@@ -43,6 +43,11 @@ test("panels are carried into any horizontal order with their live content", asy
   await expect.poll(async () => (await bounds(main)).x - start.main.x).toBeGreaterThan(start.side.width - 1);
   expect((await bounds(side)).width).toBeCloseTo(start.side.width, 0);
   expect((await bounds(main)).width).toBeCloseTo(start.main.width, 0);
+  // Anything the app adds to the page during the drag leaves the panel under the pointer.
+  await header.evaluate((element) => element.ownerDocument.body.append(element.ownerDocument.createElement("div")));
+  const grip = await bounds(header);
+  await page.mouse.move(grip.x + grip.width * 0.9 + 20, grip.y + grip.height / 2, { steps: 4 });
+  await expect.poll(async () => (await bounds(side)).x).toBeCloseTo(start.side.x + pastMain + 20, 0);
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect.poll(async () => (await bounds(side)).x).toBeCloseTo(start.side.x, 0);

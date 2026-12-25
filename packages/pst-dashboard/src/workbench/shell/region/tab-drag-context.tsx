@@ -78,6 +78,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
   const [panelDrop, setPanelDrop] = useState<WorkbenchPanelPosition>();
   const [drop, setDrop] = useState<TabDrop>();
   const origin = useRef<{ x: number; y: number } | undefined>(undefined);
+  const traveled = useRef({ x: 0, y: 0 });
   const carry = useRef<PanelCarry | undefined>(undefined);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -86,6 +87,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
   const destinationsFor = (id: string) => tabDragDestinations(workbench, id);
   const finish = (commit = false) => {
     origin.current = undefined;
+    traveled.current = { x: 0, y: 0 };
     carry.current?.release(commit);
     carry.current = undefined;
     setActiveId(undefined);
@@ -139,7 +141,12 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
       <DndContext
         sensors={sensors}
         collisionDetection={(args) => {
-          if (args.active.data.current?.panelRegion) return panelDropCollision(args, origin.current);
+          if (args.active.data.current?.panelRegion) {
+            const { pointerCoordinates: pointer } = args;
+            const from = origin.current;
+            if (pointer && from) traveled.current = { x: pointer.x - from.x, y: pointer.y - from.y };
+            return panelDropCollision(args, from);
+          }
           const destinations = destinationsFor(String(args.active.id));
           const tabs = tabHeaderDropCollisions(args).filter((collision) =>
             destinations.includes(collision.data?.droppableContainer.data.current?.region),
@@ -219,7 +226,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
           if (target?.panelPosition) openInPlace();
         }}
       >
-        <PanelDragMotion workbench={workbench} carry={carry} />
+        <PanelDragMotion workbench={workbench} carry={carry} traveled={traveled} />
         <ReorderSettle skip={isPanelDrag} />
         {children}
         {activeId ? <TabOverlay title={placement?.title ?? placement?.resource?.label} /> : null}
