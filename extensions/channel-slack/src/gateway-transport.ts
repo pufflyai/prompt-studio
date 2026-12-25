@@ -128,8 +128,10 @@ export const gatewayRequests = (
     authorize?: () => Promise<DeliveryAuthorization>,
     uploads?: import("./contracts").ReplyFile[],
   ): Promise<GatewayResult & { data?: Uint8Array }> => {
-    if (closed || pending || target.teamId !== address.teamId || target.generation !== address.generation)
-      return { kind: "rejected" };
+    if (target.teamId !== address.teamId || target.generation !== address.generation) return { kind: "rejected" };
+    // Nothing reached Slack. Keep an authorized reply queued for the replacement gateway.
+    if (closed || pending)
+      return authorize || operation.kind === "audience" ? { kind: "authorizationPending" } : { kind: "rejected" };
     const correlationId = crypto.randomUUID();
     const frame = encodeGatewayFrame({
       version: 1 as const,

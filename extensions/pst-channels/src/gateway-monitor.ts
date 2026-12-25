@@ -1,5 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import type { Delivery, DeliveryJournal } from "./delivery";
+import { canDispatch, type Delivery, type DeliveryJournal, deferAuthorization } from "./delivery";
 import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
 import { ownsGateway } from "./outbound";
 import { describeConnection, installed, providerOf } from "./providers";
@@ -9,6 +9,12 @@ import { rememberUnsent, restoreClaim } from "./unsent-claim";
 const heartbeatMs = 15_000;
 const stallMs = 5 * 60_000;
 
+async function settledOrScheduled(journal: DeliveryJournal, result: Delivery, prolonged: boolean) {
+  if (!canDispatch(result, Date.now())) return true;
+  if (!prolonged && result.error !== "authorization_pending") return false;
+  return !!(await deferAuthorization(journal, result).catch(() => undefined));
+}
+
 export const monitorGateway = (ctx: CommandContext, running: Connection, workerId: string, revision: string) => {
   const controller = new AbortController();
   const { signal } = controller;
@@ -16,7 +22,8 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
   let reason = "worker_failed";
   let phase = "gateway";
   let lastProgress = Date.now();
-  const deferred = new Map<string, number>();
+  type Lane = "queued" | "failed";
+  const deferred = new Map<string, { since: number; lane: Lane; seen: boolean }>();
   const journal = deliveryJournal(ctx.storage);
   let unsent: { previous: Delivery; write: Promise<boolean> } | undefined;
   // Only one dispatch runs at a time. Remember the original record before the claim write,
@@ -70,7 +77,7 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
 
   // Renew the lease during slow downloads. A successful heartbeat says nothing about queue progress.
   const heartbeat = setInterval(() => {
-    for (const since of deferred.values()) if (Date.now() - since >= stallMs) return stop("dispatch_stalled");
+    // A completed lookup with no decision is progress. Only a stuck worker needs replacing.
     if (Date.now() - lastProgress >= stallMs) return stop("stalled");
     void active("heartbeat").catch(() => stop("heartbeat_failed"));
   }, heartbeatMs);
@@ -89,25 +96,32 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
       if (signal.aborted) rememberUnsent(running.runId, unsent.previous);
       await restoreClaim(journal, running.runId, unsent.previous, unsent.write);
     },
-    batch(ids: Set<string>) {
-      for (const id of deferred.keys()) if (!ids.has(id)) deferred.delete(id);
+    // Each lane wraps independently. Forget a vanished delivery only after
+    // a full scan of its lane misses it, never on a change of page.
+    scanned(lane: Lane) {
+      for (const [id, entry] of deferred) {
+        if (entry.lane !== lane) continue;
+        if (!entry.seen) deferred.delete(id);
+        else entry.seen = false;
+      }
     },
-    async dispatched(id: string, result?: Delivery) {
+    async dispatched(id: string, lane: Lane, result?: Delivery) {
       if (signal.aborted) return;
       if (!result) await this.restoreUnsent();
       unsent = undefined;
-      if (
-        result &&
-        result.status !== "queued" &&
-        !(result.status === "failed" && result.retryAt !== null && result.retryAt <= Date.now())
-      ) {
+      const entry = deferred.get(id);
+      const prolonged = entry && Date.now() - entry.since >= stallMs;
+      if (result && (await settledOrScheduled(journal, result, !!prolonged))) {
         deferred.delete(id);
         return;
       }
-      if (!deferred.has(id)) {
-        deferred.set(id, Date.now());
+      if (entry) {
+        entry.lane = lane;
+        entry.seen = true;
+      } else {
+        deferred.set(id, { since: Date.now(), lane, seen: true });
         const reason = result ? "authorization_pending" : "dispatch_failed";
-        ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, reason });
+        ctx.logger.warn("Channel dispatch deferred.", { runId: running.runId, deliveryId: id, reason });
       }
     },
     progress(step: string) {
@@ -142,7 +156,9 @@ export const gatewayHealth = (value: Connection, health: Health, providerWorker?
     ...(installation && value.installation && value.installation !== installation
       ? { legacyRevoked: true, deliveryGeneration: value.generation }
       : {}),
-    ...(health === "provider_unavailable" ? { legacyRevoked: true } : {}),
+    // An in-place upgrade can briefly remove the provider from inventory. With a saved
+    // installation the verification above fences a replacement or disable/re-enable.
+    ...(health === "provider_unavailable" && !value.installation ? { legacyRevoked: true } : {}),
   };
 };
 
