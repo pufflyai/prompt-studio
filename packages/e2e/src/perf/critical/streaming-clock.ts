@@ -73,7 +73,9 @@ export const installStreamingClock = (page: Page) =>
       entry.parts.push(atob(data));
       if (entry.parts.length !== count) return;
       fragments.delete(id);
-      const bytes = Uint8Array.from(entry.parts.join(""), (character) => character.charCodeAt(0));
+      const text = entry.parts.join("");
+      const bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
       return JSON.parse(new TextDecoder().decode(bytes));
     };
     const seen = new Set<string>();

@@ -174,3 +174,60 @@ test("prefix collisions preserve full string order, cursor continuation and dire
     await f.close();
   }
 });
+
+test("ranked pages sort text only for qualifying ranks and keep all ties at the page boundary", async () => {
+  const f = await createExtensionStorageFixture();
+  try {
+    const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
+    const records = createDocumentStorageDBService(f.db).open({ owner }).records;
+    const ranked: StorageRecordIndex = {
+      name: "ranked",
+      fields: { rank: { path: ["rank"], type: "number" }, label: { path: ["label"], type: "string" } },
+      orderBy: [
+        { field: "rank", direction: "desc" },
+        { field: "label", direction: "asc" },
+      ],
+    };
+    await records.defineIndexes([ranked]);
+    await records.commit({
+      operationId: "ranked",
+      edits: Array.from({ length: 60 }, (_, i) => ({
+        recordId: String(i),
+        replace: { rank: i < 3 ? null : Math.floor(i / 3), label: ["z", "a", "m"][i % 3] },
+      })),
+    });
+    const first = await records.query({ index: ranked.name, limit: 1 });
+    expect(first.records.map((row) => row.recordId)).toEqual(["58"]);
+    const next = await records.query({ index: ranked.name, cursor: first.cursor!, limit: 3 });
+    expect(next.records.map((row) => row.recordId)).toEqual(["59", "57", "55"]);
+    const last = await records.query({ index: ranked.name, offset: 56, limit: 3 });
+    expect(last.records.map((row) => row.recordId)).toEqual(["3", "1", "2"]);
+
+    const source = await readQueryOwner(f.db, owner);
+    const statement = recordPageSql(
+      ranked,
+      ["label"],
+      recordScopeSql(source, ranked),
+      2,
+      0,
+      undefined,
+      source,
+      undefined,
+      true,
+    );
+    const result = await f.db.execute<{ "QUERY PLAN": { Plan: Record<string, unknown> }[] }>(
+      sql`EXPLAIN (ANALYZE, FORMAT JSON) ${statement}`,
+    );
+    const inputs: number[] = [];
+    const visit = (node: Record<string, unknown>) => {
+      const children = (node.Plans ?? []) as Record<string, unknown>[];
+      if (Array.isArray(node["Sort Key"]) && node["Sort Key"].length > 1)
+        inputs.push(Number(children[0]["Actual Rows"]));
+      for (const child of children) visit(child);
+    };
+    visit(result.rows[0]["QUERY PLAN"][0].Plan);
+    expect(inputs).toEqual([3]);
+  } finally {
+    await f.close();
+  }
+});

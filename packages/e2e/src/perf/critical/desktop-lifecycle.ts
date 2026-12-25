@@ -146,6 +146,15 @@ const context = async (capture: ScenarioCapture) => {
     },
   };
 };
+export const lifecyclePage = (browser: Awaited<ReturnType<typeof launchMemoryDesktop>>["browser"]) => {
+  const page = browser
+    .contexts()[0]!
+    .pages()
+    .find((candidate) => candidate.url() === "pstdio://lifecycle/index.html");
+  assert(page, "Missing lifecycle window");
+  return page;
+};
+
 export const afterPaint = (page: import("@playwright/test").Page) =>
   page.evaluate(
     () =>

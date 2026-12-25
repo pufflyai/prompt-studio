@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore } from "../../model";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
 import { getFileContentCache } from "./file-renderer-load-state";
-import { WorkbenchFileRendererView } from "./file-renderer-view";
+import { WorkbenchFileRendererView } from "./lazy-file-renderer-view";
 
 // Track per-core installation so repeated <Workbench> renders are idempotent.
 const installed = new WeakSet<WorkbenchCore>();

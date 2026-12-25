@@ -11,7 +11,7 @@ import {
   resolveHarnessParamDefaults,
 } from "@pstdio/ui/param-editor";
 import { findAgentModel, resolveAgentModelParams } from "pst-api-contracts/agent-model-params";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useEffectEvent } from "react";
 import { resolveSynchronizedModel } from "@/shared/agents/agent-model-selection";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
 import { useAgentModels } from "@/shared/agents/use-agent-models";
@@ -85,6 +85,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
   const effectiveParamDefaults = resolveHarnessParamDefaults(effectiveParamSchema, harnessParamDefaults.data?.defaults);
   const effectiveParams = filterHarnessParamValues(effectiveParamSchema, params);
 
+  const applySelection = useEffectEvent(onChange);
   useEffect(() => {
     // Wait for the agent list so the first-available fallback resolves to a real harness
     // instead of committing an empty value before the options arrive.
@@ -96,27 +97,16 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
       agents,
     });
     if (next.harnessId === harnessId && next.model === model) return;
-    onChange(
+    applySelection(
       serializeParamRecord({
         harnessId: next.harnessId,
         ...(next.model ? { model: next.model } : {}),
         ...(next.params ? { params: next.params } : {}),
       }),
     );
-  }, [
-    agents,
-    defaultAgent,
-    disabled,
-    harnessId,
-    isAgentsLoading,
-    model,
-    onChange,
-    projectId,
-    lockIdentity,
-    preserveSettings,
-  ]);
+  }, [agents, defaultAgent, disabled, harnessId, isAgentsLoading, model, projectId, lockIdentity, preserveSettings]);
 
-  useEffect(() => {
+  const modelCorrection = () => {
     // Saved overrides must survive until both harness and model schemas are known.
     if (disabled || preserveSettings || !isResolvedAgent || !harnessParamDefaults.isSuccess || !modelsQuery.isSuccess)
       return;
@@ -133,26 +123,18 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
     const synchronizedSchema = resolveAgentModelParams(baseParamSchema, synchronizedModelInfo);
     const synchronizedParams = filterHarnessParamValues(synchronizedSchema, params);
     if ((next === undefined || next === model) && harnessParamValuesEqual(params, synchronizedParams)) return;
-    onChange(
-      serializeParamRecord({
-        harnessId,
-        ...(synchronizedModel ? { model: synchronizedModel } : {}),
-        ...(Object.keys(synchronizedParams).length ? { params: synchronizedParams } : {}),
-      }),
-    );
-  }, [
-    baseParamSchema,
-    preserveSettings,
-    disabled,
-    harnessId,
-    harnessParamDefaults.isSuccess,
-    isResolvedAgent,
-    model,
-    models,
-    modelsQuery,
-    onChange,
-    params,
-  ]);
+    return serializeParamRecord({
+      harnessId,
+      ...(synchronizedModel ? { model: synchronizedModel } : {}),
+      ...(Object.keys(synchronizedParams).length ? { params: synchronizedParams } : {}),
+    });
+  };
+  // The host can render the same draft while handling a control command. A new
+  // callback or query object must not submit that correction again.
+  const correction = modelCorrection();
+  useEffect(() => {
+    if (correction !== undefined && correction !== value) applySelection(correction);
+  }, [correction, value]);
 
   const handleSelectAgent = (agent: string) => {
     if (lockIdentity) return;

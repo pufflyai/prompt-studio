@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import type { EventStore, EventSubscriptionOptions, JsonPatch } from "pst-api-contracts";
 
 const DEFAULT_MAX_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+// Limit the number of deltas ahead of an approval even when history is large.
+const MAX_REPLAY_PATCHES = 128;
 const PATCH_EVENT = "patch";
 const CLOSE_EVENT = "close";
 
@@ -59,6 +61,8 @@ export const createEventStore = (options?: EventStoreOptions) => {
       const queue: StoredPatch[] = [];
       let queuedBytes = 0;
       let conversationChanged = false;
+      // Distance from the end of shared history. Never hold an evicted payload.
+      let replayDistance = 0;
       let activityPending = false;
       let controlsBeforeSnapshot = 0;
       let resolve: ((value: IteratorResult<JsonPatch>) => void) | null = null;
@@ -71,16 +75,22 @@ export const createEventStore = (options?: EventStoreOptions) => {
         ready({ value: patch, done: false });
         return true;
       };
+      const markConversationChanged = () => {
+        if (conversationChanged) return;
+        controlsBeforeSnapshot = queue.length;
+        replayDistance = options?.replayConversation ? 1 : 0;
+        conversationChanged = true;
+      };
       const onPatch = (entry: StoredPatch) => {
         if (options?.activityOnly) {
           activityPending = !deliver({ op: "replace", path: "/activity" });
           return;
         }
         if (deliver(entry.patch)) return;
+        if (replayDistance > 0) replayDistance++;
         if (options?.conversationSnapshot && /^\/messages(?:\/|$)/.test(entry.patch.path)) {
           // Keep the owner reference in options, never a snapshot per producer update.
-          if (!conversationChanged) controlsBeforeSnapshot = queue.length;
-          conversationChanged = true;
+          markConversationChanged();
           return;
         }
         queue.push(entry);
@@ -114,6 +124,25 @@ export const createEventStore = (options?: EventStoreOptions) => {
         return entry.patch;
       };
 
+      const replay = () => {
+        if (!replayDistance || replayDistance > MAX_REPLAY_PATCHES) return;
+        const entry = history[history.length - replayDistance];
+        if (!entry) return;
+        // A control was also saved independently in case the history rolled over.
+        if (queue[0] === entry) {
+          queue.shift();
+          queuedBytes -= entry.size;
+        }
+        if (--replayDistance === 0) conversationChanged = false;
+        return entry.patch;
+      };
+      const nextConversationPatch = () => {
+        const patch = replay();
+        if (patch) return patch;
+        replayDistance = 0;
+        conversationChanged = false;
+        return options!.conversationSnapshot!();
+      };
       return {
         next: () => {
           if (activityPending) {
@@ -121,8 +150,7 @@ export const createEventStore = (options?: EventStoreOptions) => {
             return Promise.resolve({ value: { op: "replace" as const, path: "/activity" }, done: false });
           }
           if (conversationChanged && controlsBeforeSnapshot === 0) {
-            conversationChanged = false;
-            return Promise.resolve({ value: options!.conversationSnapshot!(), done: false });
+            return Promise.resolve({ value: nextConversationPatch(), done: false });
           }
           const queued = takeQueued();
           if (queued) return Promise.resolve({ value: queued, done: false });

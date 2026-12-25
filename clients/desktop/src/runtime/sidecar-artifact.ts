@@ -91,8 +91,8 @@ const readBinaryChecksum = async (path: string, signal?: AbortSignal) => {
   const hash = createHash("sha256");
   const file = await open(path, "r");
   try {
-    // Native Electron buffer allocation is expensive; reuse one bounded buffer for the whole binary.
-    const buffer = Buffer.allocUnsafe(64 * 1024);
+    // Reuse one buffer. A 200 MB sidecar otherwise needs over 3,000 asynchronous 64 KiB reads.
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
     while (true) {
       signal?.throwIfAborted();
       const { bytesRead } = await file.read(buffer, 0, buffer.length, null);

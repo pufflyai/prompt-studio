@@ -72,3 +72,47 @@ test("queued byte diagnostics count controls without discarded output between th
   );
   await iterator.return?.();
 });
+
+test("a following reader catches up in order from shared history with no per-reader message backlog", async () => {
+  const events = createEventStore();
+  const conversation = createSessionConversation(events);
+  const read = conversation.snapshotAndSubscribe({ replayConversation: true }).stream[Symbol.asyncIterator]();
+  const patches = [
+    { op: "add", path: "/messages/0", value: message("a") },
+    { op: "replace", path: "/approval_request", value: { id: "request" } },
+    { op: "replace", path: "/messages/0", value: message("b") },
+  ] as const;
+  for (const patch of patches) conversation.push(patch);
+  expect(events.diagnostics().queuedEvents).toBe(1);
+  conversation.close();
+  for (const patch of patches) expect((await read.next()).value).toEqual(patch);
+  expect((await read.next()).done).toBe(true);
+});
+
+test("a following reader recovers once from evicted messages and still receives controls", async () => {
+  const conversation = createSessionConversation(createEventStore({ maxSizeBytes: 120 }));
+  const read = conversation.snapshotAndSubscribe({ replayConversation: true }).stream[Symbol.asyncIterator]();
+  const approval = { op: "replace" as const, path: "/approval_request", value: { id: "a" } };
+  conversation.push(approval);
+  conversation.push({ op: "add", path: "/messages/0", value: message("a") });
+  conversation.push(approval);
+  conversation.push({ op: "replace", path: "/messages/0", value: message("b") });
+  expect((await read.next()).value).toEqual(approval);
+  expect((await read.next()).value).toEqual({ op: "replace", path: "/messages", value: [message("b")] });
+  expect((await read.next()).value).toEqual(approval);
+  await read.return?.();
+});
+
+test("long follower stalls fall back to one snapshot before pending approval", async () => {
+  const events = createEventStore();
+  const conversation = createSessionConversation(events, [message("a")]);
+  const read = conversation.snapshotAndSubscribe({ replayConversation: true }).stream[Symbol.asyncIterator]();
+  for (let index = 0; index < 256; index++)
+    conversation.push({ op: "replace", path: "/messages/0", value: message("a", String(index)) });
+  expect(events.diagnostics().queuedBytes).toBe(0);
+  const approval = { op: "replace" as const, path: "/approval_request", value: { id: "approval" } };
+  conversation.push(approval);
+  expect((await read.next()).value).toEqual({ op: "replace", path: "/messages", value: [message("a", "255")] });
+  expect((await read.next()).value).toEqual(approval);
+  await read.return?.();
+});

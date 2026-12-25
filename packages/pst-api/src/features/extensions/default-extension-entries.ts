@@ -8,6 +8,7 @@ import { isPackagedRuntime } from "pst-paths";
 import { DEFAULT_REGISTRY_REF } from "../../app-config";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import type { DefaultExtensionEntry, DefaultExtensionsConfig } from "./default-extensions-config";
+import { bundledStarter } from "./extension-bootstrap";
 import {
   createSharedNamedSourceCheckout,
   type InstallExtensionSourceInput,
@@ -73,6 +74,19 @@ export const sourceModeDefaultEntry = async (
 };
 
 type LoadScope = "user" | "repo";
+
+// Only skip a user-scope probe after reading the verified package for this exact
+// bundled release. A repo install still unpacks and validates its own copy.
+const repoReleases = new Map<string, string>();
+const bundledHash = (entry: DefaultExtensionEntry) => {
+  if (entryRef(entry)) return;
+  return bundledStarter(sourceFor(entry))?.release.sha256;
+};
+
+export const knownRepoDefault = (entry: DefaultExtensionEntry) => {
+  const hash = repoReleases.get(sourceFor(entry));
+  return hash !== undefined && hash === bundledHash(entry);
+};
 
 const repoDefaultInstallName = (entry: DefaultExtensionEntry, sourcePath: string) => {
   if (typeof entry !== "string" && entry.installName) return entry.installName;
@@ -184,15 +198,19 @@ export const withResolvedDefaultEntries = async <T>(
       input.signal?.throwIfAborted();
       const source = sourceFor(entry);
       try {
-        const sourcePath = isLocalExtensionSource(source)
-          ? resolveLocalSource(source)
-          : (await prepareNamedSource(source, "", entryRef(entry), input.signal)).path;
+        const prepared = isLocalExtensionSource(source)
+          ? { path: resolveLocalSource(source), bundledSourceHash: undefined }
+          : await prepareNamedSource(source, "", entryRef(entry), input.signal);
+        const sourcePath = prepared.path;
         if (!sourcePath) continue;
 
+        const scope = readDefaultScope(sourcePath);
+        if (scope === "repo" && !input.prepareSharedCheckout && prepared.bundledSourceHash)
+          repoReleases.set(source, prepared.bundledSourceHash);
         resolved.push({
           entry,
           installName: repoDefaultInstallName(entry, sourcePath),
-          scope: readDefaultScope(sourcePath),
+          scope,
           source,
         });
       } catch (error) {

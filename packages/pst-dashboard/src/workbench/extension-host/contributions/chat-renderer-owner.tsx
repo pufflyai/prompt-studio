@@ -12,8 +12,8 @@ import {
 } from "../../model/registries/layout/layout-regions";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
 import { recordCreatedSession } from "../../renderers/chat/chat-references";
+import { NativeChatView } from "../../renderers/chat/lazy-native-chat-view";
 import type { NativeChatHostProps } from "../../renderers/chat/native-chat-host";
-import { NativeChatView } from "../../renderers/chat/native-chat-view";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
 import { chatDraftOwnerKey } from "./chat-browser-draft-key";
 import { createChatCommandBinding } from "./chat-command-binding";
@@ -266,6 +266,7 @@ export const createChatRendererOwner = (
           header: view.header ? { viewId: contributionRefId(view.header.view) } : undefined,
           body: {
             kind: "react",
+            managesActivity: true,
             render: (render) => {
               if (!hosts.has(render.workbench))
                 hosts.set(render.workbench, input.createChatHost?.(render.workbench, input.projectId));

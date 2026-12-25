@@ -312,3 +312,46 @@ test("sums use saved decimal values and round once in both database and memory",
     ).rejects.toThrow("finite JavaScript range");
   }
 });
+
+test("filtered string-list joins keep later eligible duplicates, Unicode and missing values", async () => {
+  const f = await fixture();
+  const index: StorageRecordIndex = {
+    name: "links",
+    prefix: "links/",
+    fields: {
+      id: { path: ["id"], type: "string", derive: { kind: "expression", expression: { variable: "value" } } },
+      links: { path: ["links"], type: "array", derive: { kind: "stringList", trim: true } },
+      done: { path: ["done"], type: "boolean" },
+    },
+  };
+  for (const records of [f.db, f.memory]) {
+    await records.defineIndexes([index]);
+    await records.commit({
+      operationId: "links",
+      edits: [
+        { recordId: "links/1", replace: { id: "é", done: true, links: ["other"] } },
+        { recordId: "links/2", replace: { id: "é", done: false } },
+        { recordId: "links/3", replace: { id: "other", done: false, links: [" é ", "é", "closed"] } },
+        { recordId: "links/4", replace: { id: "closed", done: true, links: [] } },
+        { recordId: "links/5", replace: { done: false, links: ["closed"] } },
+        { recordId: "outside", replace: { id: "closed", done: false, links: ["other"] } },
+      ],
+    });
+    for (const op of ["contains", "containedBy"] as const) {
+      const [sourceField, relatedField] = op === "contains" ? ["links", "id"] : ["id", "links"];
+      const where: StoragePredicate = {
+        exists: {
+          index: "links",
+          on: [{ sourceField, relatedField, op }],
+          where: { field: "done", op: "eq", value: false },
+        },
+      };
+      const ids = async (where: StoragePredicate) =>
+        (await records.query({ index: "links", fields: [], where })).records.map((row) => row.recordId).sort();
+      expect(await ids(where)).toEqual(op === "contains" ? ["links/1", "links/3"] : ["links/1", "links/2", "links/4"]);
+      expect(await ids({ not: where })).toEqual(
+        op === "contains" ? ["links/2", "links/4", "links/5"] : ["links/3", "links/5"],
+      );
+    }
+  }
+});

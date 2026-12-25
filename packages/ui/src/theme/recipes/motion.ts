@@ -14,7 +14,9 @@ export const treeRevealRecipe = defineRecipe({
       transition: "grid-template-rows {durations.tree-expand} {easings.enter}, visibility 0s",
       _motionReduce: { transition: "none" },
     },
-    "&[data-open=true]:has([data-tree-preview]) > *": { overflow: "visible" },
+    // Only the inner wrapper clips the drag preview. A wildcard after :has()
+    // forces Chromium to reconsider unrelated descendants on every text edit.
+    "&[data-open=true] > :has([data-tree-preview])": { overflow: "visible" },
     // Clip the reveal without becoming the scroll container for sticky descendants.
     "& > *": { minHeight: "0", overflow: "clip" },
     _motionReduce: { transition: "none" },

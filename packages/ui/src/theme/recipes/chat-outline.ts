@@ -31,10 +31,12 @@ export const chatOutlineRecipe = defineRecipe({
         "&:not(:hover, :has(:focus-visible))": {
           // A native scrollbar can be wider than the resting strip in beveled themes.
           "--chakra-pstdio-scrollbar-size": "0px",
-          "& [data-part=scrollbar]": { visibility: "hidden" },
-          "& [data-outline-mark]": { width: "50%" },
-          "& [aria-current] [data-outline-mark]": { width: "75%" },
+          // Keep :has() on the rail so text edits elsewhere don't invalidate its descendants.
+          "--chat-outline-scrollbar": "hidden",
+          "--chat-outline-mark": "50%",
+          "--chat-outline-current-mark": "75%",
         },
+        "& [data-part=scrollbar]": { visibility: "var(--chat-outline-scrollbar, inherit)" },
         "&:is(:hover, :has(:focus-visible))": {
           width: "full",
           bg: chatWorkspaceBackground,
@@ -53,14 +55,17 @@ export const chatOutlineRecipe = defineRecipe({
       focusVisibleRing: "inside",
     },
     "& [data-outline-mark]": {
-      width: "2",
+      width: "var(--chat-outline-mark, {sizes.2})",
       h: "0.5",
       bg: "fg.muted",
       transition:
         "width {durations.panel-close} {easings.enter}, background-color {durations.panel-close} {easings.enter}",
       _motionReduce: { transition: "none" },
     },
-    "& [data-outline-entry][aria-current] [data-outline-mark]": { width: "3", bg: "fg" },
+    "& [data-outline-entry][aria-current] [data-outline-mark]": {
+      width: "var(--chat-outline-current-mark, {sizes.3})",
+      bg: "fg",
+    },
     "& [data-outline-entry]:is(:hover, :focus-visible) [data-outline-mark]": { width: "5", bg: "fg" },
     // The inline rail fits beside the 46rem reading column when each side has a 3rem gutter.
     "@container (min-width: 52rem)": {

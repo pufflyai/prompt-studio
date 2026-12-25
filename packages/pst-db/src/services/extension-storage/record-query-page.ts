@@ -6,7 +6,14 @@ import { recordPrefixCandidatesSql } from "./record-prefix-candidates";
 import { projectionKey } from "./record-projection-codec";
 import { recordCandidateSourceSql, recordRelatedOrderCandidatesSql } from "./record-query-candidates";
 import { createQueryFieldCache, queryFieldCacheSourceSql } from "./record-query-field-cache";
-import { orderingPrefix, type QuerySqlOwner, queryOwnerKey, recordFieldSql, sqlLiteral } from "./record-query-sql";
+import {
+  orderingPrefix,
+  type QuerySqlOwner,
+  queryOwnerKey,
+  recordFieldSql,
+  sortFieldSql,
+  sqlLiteral,
+} from "./record-query-sql";
 import { hasTextOrder, orderedFieldPartsSql, orderedValuePartsSql } from "./record-text-order";
 
 export const pageOrderSql = (
@@ -30,6 +37,20 @@ export const pageOrderSql = (
     sql`, `,
   );
 
+// Metadata-only orders have no B-tree to stop at the page boundary. Compare the
+// numeric key first, retaining every tie (including nulls) before computing the
+// full text order. The outer query still applies the original offset and limit.
+const rankedCandidates = (index: StorageRecordIndex, where: SQL, count: number, owner: QuerySqlOwner) => {
+  const [rank, secondary] = index.orderBy ?? [];
+  if (!rank || !secondary || index.fields[secondary.field].type !== "string") return;
+  const field = index.fields[rank.field];
+  if (field.type !== "number" || !field.path || field.lookup || field.expression || field.cases || field.format) return;
+  return sql`(SELECT record_id AS selected_record_id FROM records WHERE ${where}
+    ORDER BY ${sortFieldSql(index, rank.field)} ${sql.raw(rank.direction)} NULLS LAST
+    FETCH FIRST ${count} ROWS WITH TIES) AS candidates INNER JOIN records
+    ON records.record_id = candidates.selected_record_id AND records.owner_id = ${queryOwnerKey(owner)}`;
+};
+
 export const recordPageSql = (
   index: StorageRecordIndex,
   fields: string[],
@@ -39,6 +60,7 @@ export const recordPageSql = (
   resolve?: (name: string) => StorageRecordIndex,
   owner?: QuerySqlOwner,
   predicate?: StoragePredicate,
+  metadataOnly = false,
 ) => {
   const original = index;
   const candidates =
@@ -47,7 +69,10 @@ export const recordPageSql = (
   const orderedCandidates = candidates
     ? undefined
     : recordRelatedOrderCandidatesSql(index, where, limit, offset, resolve, owner);
-  const sourceCandidates = candidates ?? orderedCandidates;
+  const sourceCandidates =
+    candidates ??
+    orderedCandidates ??
+    (metadataOnly && owner ? rankedCandidates(index, where, limit + offset, owner) : undefined);
   const selectedOrder = orderedCandidates ? sql`candidates.selected_order` : pageOrderSql(original, resolve, owner);
   const complex = fields.some((name) => {
     const field = queryField(index, name);

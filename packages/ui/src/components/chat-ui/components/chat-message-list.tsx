@@ -42,7 +42,9 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const animatedKeys = useMessageAnimationKeys(rowKeys);
   const activity = useContext(ToolActivityContext);
   const [toolExpansion] = useState(() => new Map<string, Set<string>>());
-  const initialHeight = scrollRef.current?.clientHeight || 1;
+  // The virtualizer observes resizes after mount. Reading clientHeight on each
+  // streamed update can force layout while React is rendering the transcript.
+  const [initialHeight] = useState(() => scrollRef.current?.clientHeight || 1);
   const gapCount = rows.reduce((count, _row, index) => count + Number(hasChatRowGap(rows, index)), 0);
   const { virtualizer, virtualItems, totalSize } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,

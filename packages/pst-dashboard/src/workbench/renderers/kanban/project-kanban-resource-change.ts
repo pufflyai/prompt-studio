@@ -1,5 +1,5 @@
 import type { CollectionPage, ResourceRef, ViewFilterGroup } from "@pstdio/sdk/extensions";
-import { filterRowsByView, withTitleField } from "@pstdio/ui/collection-view";
+import { filterRowsByView, withTitleField } from "@pstdio/ui/collection-view-model";
 import type { KanbanRendererRow, KanbanRendererSettings } from "../../model";
 import type { OperationPreview } from "../../model/registries/mutations/operation-types";
 import { resourceOperationSubject } from "../../model/registries/mutations/operations";

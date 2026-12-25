@@ -1,6 +1,6 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
-import { type ChatLinkCandidate, type ChatLinkHandler, isGuessedChatLink, parseChatLink } from "@pstdio/ui/chat-ui";
+import { type ChatLinkCandidate, type ChatLinkHandler, isGuessedChatLink, parseChatLink } from "@pstdio/ui/chat-model";
 import {
   defaultPageResourceCodec,
   parseResourceLink,

@@ -4,7 +4,7 @@ import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { queryExpressionSql } from "./query-expression-sql";
 import { expressionArray, expressionComparable } from "./query-expression-values";
 import { predicateSql, recordEqualitySql, recordFieldSql, recordScopeSql } from "./record-query-sql";
-import { relatedScalarMembershipSql } from "./record-related-membership";
+import { relatedMembershipSql } from "./record-related-membership";
 import { relatedReferenceCandidatesSql } from "./record-related-reference-candidates";
 
 export const loadRelatedQueryIndexes = async (
@@ -40,7 +40,7 @@ export const relatedRecordPredicateSql = (
       (outer, selection, _alias, negated) => {
         const target = indexFor(selection.index);
         const targetAlias = `related_${statement}_${depth}`;
-        const membership = relatedScalarMembershipSql(
+        const membership = relatedMembershipSql(
           owner,
           outer,
           target,

@@ -18,7 +18,9 @@ export const backendWorkerCommand = () =>
  * worker that can no longer answer is forgotten, and only the next request starts another: no restart loop.
  */
 // A disabled or removed extension stops being called, so idle retirement also releases its worker.
-const IDLE_MS = 10 * 60_000;
+// Startup can touch many tools once. Release their isolated heaps after a
+// quiet minute. Busy calls, live handles and subscriptions keep their worker.
+const IDLE_MS = 60_000;
 
 // A worker that keeps crashing, hanging or failing to start gets a cooldown instead of a restart loop.
 const RESTART_BUDGET = { failures: 3, windowMs: 60_000, cooldownMs: 30_000 };

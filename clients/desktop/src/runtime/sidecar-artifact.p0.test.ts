@@ -93,7 +93,7 @@ describe("desktop sidecar artifact", () => {
   });
 
   test("checks every byte across complete reads and a partial final read", async () => {
-    const content = Uint8Array.from({ length: 3 * 65_536 + 17 }, (_, index) => index % 251);
+    const content = Uint8Array.from({ length: 3 * 1024 * 1024 + 17 }, (_, index) => index % 251);
     const artifact = createArtifact({}, content);
     const input = {
       resourcesPath: artifact.resourcesPath,

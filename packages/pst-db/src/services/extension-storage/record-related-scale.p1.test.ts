@@ -22,6 +22,8 @@ const indexes: StorageRecordIndex[] = [
       parent: { path: ["parent"], type: "string" },
       title: { path: ["title"], type: "string" },
       dependencies: { path: ["dependencies"], type: "array" },
+      projectedId: { path: ["id"], type: "string", derive: { kind: "expression", expression: { variable: "value" } } },
+      projectedDependencies: { path: ["dependencies"], type: "array", derive: { kind: "stringList" } },
       breadcrumb: { path: ["breadcrumb"], type: "string" },
       group: {
         type: "string",
@@ -230,6 +232,26 @@ test("dependency membership probes only referenced targets including empty sourc
       })
     ).records.map((record) => record.fields.id),
   ).toEqual(["299"]);
+});
+
+test.each([
+  "contains",
+  "containedBy",
+] as const)("filtered dependency membership reads targets once (%s)", async (op) => {
+  const [sourceField, relatedField] =
+    op === "contains" ? ["projectedDependencies", "projectedId"] : ["projectedId", "projectedDependencies"];
+  const where = {
+    exists: {
+      index: "resources",
+      on: [{ sourceField, relatedField, op }],
+      where: { not: { field: "title", op: "in" as const, value: ["Resource 1"] } },
+    },
+  };
+  const plan = await explain((owner) => relatedRecordPredicateSql(owner, indexes[0], where, resolve));
+  const targets = plan.filter((node) => String(node.Alias).startsWith("related_"));
+  expect(targets.map((node) => [node["Actual Loops"], node["Actual Rows"]])).toEqual([[1, 299]]);
+  const page = await records.query({ index: "resources", fields: ["id"], where });
+  expect(page.records.map((record) => record.fields.id)).toEqual([op === "contains" ? "299" : "0"]);
 });
 
 test("breadcrumbs skip absent parents and probe the parent key for the one child", async () => {
