@@ -1,6 +1,6 @@
-import { Box, Button, chakra, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, HStack, IconButton, Input, Stack } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { EmptyState, Tooltip } from "@pstdio/ui";
+import { Tooltip } from "@pstdio/ui";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { EditingError } from "../../editing-error";
 import { ExampleIcon } from "../../icon";
@@ -8,31 +8,46 @@ import { MarmaladeCanvasLayer } from "./marmalade-canvas-layer";
 import { type MarmaladeDrawing, marmaladeDrawingAction } from "./marmalade-drawing";
 import { MarmaladeExport } from "./marmalade-export";
 import { useMarmaladeGesture } from "./marmalade-gesture";
+import { MarmaladeGroupOutlines } from "./marmalade-group-outlines";
 import { marmaladeLayers } from "./marmalade-layers";
 import { marmaladeStore, useMarmalade } from "./marmalade-store";
-import { marmaladeTools } from "./marmalade-tools";
+import { MarmaladeZoom } from "./marmalade-zoom";
 
 const defaultDrawingColor = "#f4b860";
 
 type DrawingGesture = MarmaladeDrawing & { boundary: ReturnType<typeof marmaladeStore.getGestureBoundary> };
 
-/** The active tool, its options and undo/redo, above the canvas as in the showcase. */
+/** The drawing color, undo/redo and export float over the canvas, so it needs no bar of its own. */
 const MarmaladeToolOptions = (props: { drawingColor: string; onDrawingColorChange(color: string): void }) => {
   const { drawingColor, onDrawingColorChange } = props;
   const state = useMarmalade((projection) => projection.state);
-  const tool = marmaladeTools.find((item) => item.id === state.tool);
   const drawingTool = state.tool === "rectangle" || state.tool === "ellipse" || state.tool === "brush";
   return (
-    <HStack px="sm" h="10" gap="xs" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle">
-      <ExampleIcon name={tool?.icon ?? "MousePointer2"} size={14} />
-      <Text fontWeight="medium">{tool?.label.default}</Text>
+    <HStack
+      position="absolute"
+      left="sm"
+      bottom="sm"
+      gap="1"
+      p="1"
+      borderWidth="1px"
+      borderColor="border"
+      borderRadius="xs"
+      bg="bg.panel"
+    >
       {drawingTool ? (
-        <HStack gap="1" ms="xs">
-          <chakra.label htmlFor="marmalade-drawing-color" fontSize="xs" color="fg.muted">
+        <HStack gap="1" mx="xs">
+          <chakra.label
+            htmlFor="marmalade-drawing-color"
+            fontSize="xs"
+            color="fg.muted"
+            whiteSpace="nowrap"
+            hideBelow="sm"
+          >
             Drawing color
           </chakra.label>
           <Input
             id="marmalade-drawing-color"
+            aria-label="Drawing color"
             type="color"
             size="xs"
             w="8"
@@ -42,8 +57,6 @@ const MarmaladeToolOptions = (props: { drawingColor: string; onDrawingColorChang
           />
         </HStack>
       ) : null}
-      <Box flex="1" />
-      <MarmaladeExport />
       {(["undo", "redo"] as const).map((type) => (
         <Tooltip key={type} content={type === "undo" ? "Undo" : "Redo"}>
           <IconButton
@@ -57,6 +70,7 @@ const MarmaladeToolOptions = (props: { drawingColor: string; onDrawingColorChang
           </IconButton>
         </Tooltip>
       ))}
+      <MarmaladeExport />
     </HStack>
   );
 };
@@ -76,6 +90,8 @@ const MarmaladeCanvasContent = () => {
   const [draft, setDraft] = useState<DrawingGesture>();
   // The showcase keeps the drawing color with the tool options; it colors new shapes and strokes.
   const [drawingColor, setDrawingColor] = useState(defaultDrawingColor);
+  const [editingId, setEditingId] = useState<string>();
+  const createdText = useRef<string | undefined>(undefined);
   const boundary = marmaladeStore.getGestureBoundary();
   useEffect(() => {
     const current = drawing.current;
@@ -89,7 +105,14 @@ const MarmaladeCanvasContent = () => {
     const matrix = target?.getScreenCTM();
     return matrix ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) : { x: 0, y: 0 };
   };
-  const zoomKey = (event: import("react").KeyboardEvent) => {
+  const clearSelection = () => {
+    if (state.selectedIds.length) void marmaladeStore.dispatch({ type: "select", ids: [] });
+  };
+  const workspaceKey = (event: import("react").KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      clearSelection();
+    }
     if (event.target !== event.currentTarget) return;
     if (event.key === "+" || event.key === "=") {
       event.preventDefault();
@@ -104,19 +127,19 @@ const MarmaladeCanvasContent = () => {
   const draftEnd = draft?.points.at(-1);
   return (
     <Stack h="full" minH="0" gap="0" bg="bg" position="relative">
-      <MarmaladeToolOptions drawingColor={drawingColor} onDrawingColorChange={setDrawingColor} />
       {error ? <EditingError error={error} retry={() => marmaladeStore.retry()} /> : null}
       <Box
         flex="1"
         minH="0"
         minW="0"
         p="lg"
+        bg="bg.muted"
         overflow="hidden"
         position="relative"
         role="region"
         aria-label="Drawing workspace"
         tabIndex={0}
-        onKeyDown={zoomKey}
+        onKeyDown={workspaceKey}
       >
         <svg
           ref={svg}
@@ -126,7 +149,12 @@ const MarmaladeCanvasContent = () => {
           height="100%"
           viewBox={`0 0 ${state.document.width} ${state.document.height}`}
           onPointerDown={(event) => {
-            event.currentTarget.parentElement?.focus();
+            // Pointer work needs the shortcuts, not the keyboard focus ring.
+            event.currentTarget.parentElement?.focus({ focusVisible: false, preventScroll: true });
+            // The first press outside text only saves it.
+            if (editingId) return;
+            // Editable layers stop this event, so it means the empty artboard or a locked layer.
+            if (state.tool === "move" && !event.metaKey && !event.ctrlKey) clearSelection();
             if (state.tool === "hand") {
               gesture.begin("presentation");
               event.currentTarget.setPointerCapture(event.pointerId);
@@ -134,8 +162,10 @@ const MarmaladeCanvasContent = () => {
               setPan({ startX: next.x, startY: next.y, ...state.pan, dx: 0, dy: 0 });
             } else if (state.tool === "text") {
               const next = point(event, documentGroup.current);
+              createdText.current = crypto.randomUUID();
               void marmaladeStore.dispatch({
                 type: "create",
+                id: createdText.current,
                 kind: "text",
                 x: Math.round(next.x),
                 y: Math.round(next.y),
@@ -170,6 +200,9 @@ const MarmaladeCanvasContent = () => {
             }
           }}
           onPointerUp={(event) => {
+            // The press that made the text would take the focus away again, so typing starts on release.
+            if (createdText.current) setEditingId(createdText.current);
+            createdText.current = undefined;
             if (pan) {
               const next = point(event, svg.current);
               void gesture.complete({
@@ -195,7 +228,7 @@ const MarmaladeCanvasContent = () => {
             setDraft(undefined);
             setPan(undefined);
           }}
-          onKeyDown={zoomKey}
+          onKeyDown={workspaceKey}
           onClick={(event) => {
             if (state.tool === "zoom")
               void marmaladeStore.dispatch({
@@ -208,9 +241,23 @@ const MarmaladeCanvasContent = () => {
             ref={documentGroup}
             transform={`translate(${pan ? pan.x + pan.dx : state.pan.x} ${pan ? pan.y + pan.dy : state.pan.y}) scale(${state.zoom})`}
           >
+            <rect
+              width={state.document.width}
+              height={state.document.height}
+              fill={state.document.background || "none"}
+              stroke="var(--chakra-colors-border-emphasized)"
+              vectorEffect="non-scaling-stroke"
+            />
             {marmaladeLayers(state).map((layer) => (
-              <MarmaladeCanvasLayer key={layer.id} layer={layer} state={state} />
+              <MarmaladeCanvasLayer
+                key={layer.id}
+                layer={layer}
+                state={state}
+                editing={layer.id === editingId}
+                onEditing={(editing) => setEditingId(editing ? layer.id : undefined)}
+              />
             ))}
+            <MarmaladeGroupOutlines state={state} />
             {draftStart && draftEnd && draft?.tool === "brush" ? (
               <polyline
                 points={draft.points.map((p) => p.join(",")).join(" ")}
@@ -243,46 +290,8 @@ const MarmaladeCanvasContent = () => {
             ) : null}
           </g>
         </svg>
-        {!state.document.layers.length ? (
-          <Box position="absolute" inset="0" display="grid" placeItems="center" pointerEvents="none">
-            <EmptyState title="No layers" />
-          </Box>
-        ) : null}
-        <HStack
-          position="absolute"
-          right="sm"
-          bottom="sm"
-          gap="1"
-          p="1"
-          borderWidth="1px"
-          borderColor="border"
-          borderRadius="xs"
-          bg="bg.panel"
-        >
-          <IconButton
-            aria-label="Zoom out"
-            size="xs"
-            variant="ghost"
-            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: Math.max(0.25, state.zoom - 0.25) })}
-          >
-            <ExampleIcon name="Minus" />
-          </IconButton>
-          <IconButton
-            aria-label="Zoom in"
-            size="xs"
-            variant="ghost"
-            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: Math.min(4, state.zoom + 0.25) })}
-          >
-            <ExampleIcon name="Plus" />
-          </IconButton>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: 1, pan: { x: 0, y: 0 } })}
-          >
-            Fit to content
-          </Button>
-        </HStack>
+        <MarmaladeToolOptions drawingColor={drawingColor} onDrawingColorChange={setDrawingColor} />
+        <MarmaladeZoom canvas={svg} state={state} />
       </Box>
     </Stack>
   );

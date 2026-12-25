@@ -1,5 +1,6 @@
 import type { MarmaladeLayer } from "./marmalade.types";
 import { defaultAdjustments } from "./marmalade-layers";
+import { marmaladeLineHeight, marmaladeTextAnchor, marmaladeTextStyle } from "./marmalade-text";
 
 export const MarmaladeSvgArtwork = (props: { layer: MarmaladeLayer; imageHref: string }) => {
   const { layer, imageHref } = props;
@@ -66,20 +67,19 @@ export const MarmaladeSvgArtwork = (props: { layer: MarmaladeLayer; imageHref: s
       />
     );
   if (layer.kind === "text") {
-    const alignment = layer.align ?? "left";
-    const x = { left: 0, center: layer.width / 2, right: layer.width }[alignment];
-    const anchor = ({ left: "start", center: "middle", right: "end" } as const)[alignment];
+    const { x, anchor } = marmaladeTextAnchor(layer);
+    const style = marmaladeTextStyle(layer);
     return (
-      <text
-        x={x}
-        y={layer.fontSize ?? layer.height * 0.8}
-        fontFamily={layer.fontFamily ?? "sans-serif"}
-        fontWeight={layer.fontWeight ?? "400"}
-        textAnchor={anchor}
-        style={{ fontSize: layer.fontSize ?? layer.height * 0.8 }}
-        fill={layer.color ?? "#ffffff"}
-      >
-        {layer.text}
+      // The theme styles text elements, and only inline styles win over it.
+      <text textAnchor={anchor} style={style} fill={layer.color ?? "#ffffff"}>
+        {(layer.text ?? "")
+          .split("\n")
+          .map((line, index) => ({ line, y: style.fontSize * (1 + index * marmaladeLineHeight) }))
+          .map(({ line, y }) => (
+            <tspan key={y} x={x} y={y}>
+              {line}
+            </tspan>
+          ))}
       </text>
     );
   }

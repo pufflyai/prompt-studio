@@ -41,7 +41,6 @@ interface ExampleEnvironment {
 interface ExampleDefinition extends ExampleEnvironment {
   primary: ViewRef;
   slots?: PageSlot[];
-  initialResource?: boolean;
   params?: PageContribution["params"];
 }
 export const defineExampleEnvironment = (input: ExampleEnvironment) => {
@@ -67,61 +66,13 @@ export const defineExampleEnvironment = (input: ExampleEnvironment) => {
     chrome: input.chrome,
     floatingPanels: input.floatingPanels,
     canFullscreen: input.canFullscreen,
+    singleHeader: true,
     regionSettings: { main: { alwaysShowTabs: false }, ...input.regionSettings },
   });
   return { theme, resourceKind, mode };
 };
 
-export const defineExample = (input: ExampleDefinition) => {
-  const { theme, resourceKind, mode } = defineExampleEnvironment(input);
-  const { name, label, icon } = input;
-  const homePage = definePage({
-    id: name,
-    title: l10n(`pages.${name}`, label),
-    icon,
-    path: name,
-    mode: mode.ref,
-    params: input.params,
-    main: {
-      kind: "view",
-      view: input.primary,
-      cardinality: "one",
-    },
-    slots: [],
-  });
-  const page = definePage({
-    id: `${name}-resource`,
-    title: l10n(`pages.${name}`, label),
-    icon,
-    path: `${name}/resource`,
-    mode: mode.ref,
-    parent: homePage.ref,
-    params: input.params,
-    resource: {
-      kinds: [resourceKind.ref],
-    },
-    main: {
-      kind: "view",
-      view: input.primary,
-      cardinality: "one",
-    },
-    slots: [...(input.slots ?? [])],
-  });
-  const navigation = defineNavigationItem({
-    id: name,
-    label: l10n(`navigation.${name}`, label),
-    icon,
-    owner: workbenchModes.project,
-    group: "Examples",
-    slot: "content",
-    action: input.initialResource
-      ? { kind: "page", page: page.ref, resource: exampleResources[name][0] }
-      : { kind: "page", page: homePage.ref },
-  });
-  return { theme, resourceKind, mode, homePage, page, navigation };
-};
-
-export const definePageExample = (input: Omit<ExampleDefinition, "initialResource">) => {
+export const definePageExample = (input: ExampleDefinition) => {
   const { theme, resourceKind, mode } = defineExampleEnvironment(input);
   const { name, label, icon } = input;
   const page = definePage({

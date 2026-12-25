@@ -5,8 +5,8 @@ export const planLayout = composeView(
   "kanban",
   ({ toolbar, content, dialog }) => (
     <>
-      {content}
       {toolbar}
+      {content}
       {dialog}
     </>
   ),

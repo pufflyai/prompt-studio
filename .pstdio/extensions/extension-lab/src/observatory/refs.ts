@@ -1,11 +1,10 @@
 import type { ExtensionContextBase, NavigationTarget } from "@pstdio/sdk/extensions";
-import type { PlannedTarget } from "./data";
+import { type PlannedTarget, statusAttribute } from "./data";
 
 export const observatoryPages = {
-  plan: { kind: "page", id: "observatory" },
+  tonight: { kind: "page", id: "observatory" },
+  plan: { kind: "page", id: "observatory-plan" },
   log: { kind: "page", id: "observatory-log" },
-  sky: { kind: "page", id: "observatory-sky" },
-  target: { kind: "page", id: "observatory-target" },
 } as const;
 export const targetKind = { kind: "resource-kind", id: "observatory.target" } as const;
 
@@ -15,13 +14,11 @@ export const targetResource = (target: PlannedTarget, scope: Scope) => ({
   type: targetKind.id,
   id: target.id,
   label: target.name,
+  icon: statusAttribute.type.options.find(({ value }) => value === target.status)!.icon,
   extensionId: scope.extensionId,
   projectId: scope.projectId,
   metadata: { status: target.status },
 });
-export const openTarget = (target: PlannedTarget, scope: Scope) =>
-  ({
-    kind: "page",
-    page: observatoryPages.target,
-    resource: targetResource(target, scope),
-  }) satisfies NavigationTarget;
+/** Points the telescope view at a target. The scene, the list and the camera settings all follow this parameter. */
+export const showTarget = (id: string) =>
+  ({ kind: "page", page: observatoryPages.tonight, params: { selection: id } }) satisfies NavigationTarget;

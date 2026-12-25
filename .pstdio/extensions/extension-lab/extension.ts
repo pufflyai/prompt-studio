@@ -1,6 +1,7 @@
 import {
   defineExtension,
   defineKeybinding,
+  type NavigationItemContribution,
   type PageContribution,
   type ViewContribution,
 } from "@pstdio/sdk/extensions";
@@ -23,11 +24,14 @@ export default defineExtension({
     createZiplineIssue,
     ...Object.values(commands),
     ...Object.values(marmaladeCommands),
+    ...kiln.commands,
+    ...pigeon.commands,
     ...scribble.commands,
+    ...zipline.commands,
     ...observatory.commands,
     ...remix.commands,
   ],
-  modes: examples.flatMap((example) => example.modes),
+  modes: [...examples.flatMap((example) => example.modes), ...remix.modes],
   placements: [...scribble.placements, ...boombox.placements, ...kiln.placements],
   themes: examples.flatMap((example) => example.themes),
   resourceKinds: examples.flatMap((example) => example.resourceKinds),
@@ -46,5 +50,8 @@ export default defineExtension({
       ),
     ),
   ],
-  navigationItems: [...examples.flatMap((example) => example.navigationItems), ...remix.navigationItems],
+  navigationItems: [
+    ...examples.flatMap<NavigationItemContribution>((example) => example.navigationItems),
+    ...remix.navigationItems,
+  ],
 });

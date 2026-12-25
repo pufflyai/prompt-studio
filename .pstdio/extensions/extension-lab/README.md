@@ -1,24 +1,34 @@
 # Extension Lab
 
-Extension Lab has six small, working tools and two layout demos, all built with the public extension API. Try them, then copy their code when you build your own.
+Extension Lab has eight example apps, all built with the public extension API. Try them, then copy their code when you build your own.
 
-| Example   | Resources         | Features                                                                                      |
-| --------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| Scribble  | Notes             | Notebook tree, Markdown editing, note search, linked notes, favorites, new pages, saved edits |
-| Boombox   | Tracks            | Synthesized audio, seeking, likes, ordered queue                                              |
-| Zipline   | Issues            | Release board, release dashboard, new issues, issue inspector with discussion                 |
-| Pigeon    | Mail threads      | Search, folder-scoped reading, stars, archive/restore, accessible compose dialog, sent mail   |
-| Kiln      | Scene objects     | Three.js still life, position steppers, position keys, material color, dope sheet             |
-| Marmalade | Layered documents | Drawing, editable type, transforms, image adjustments, groups, undo/redo, and layer controls  |
+| Example     | Data              | What it does                                                                                  |
+| ----------- | ----------------- | --------------------------------------------------------------------------------------------- |
+| Scribble    | Notes             | A notebook: a list of notes, a page tree, a document editor and links between notes           |
+| Pigeon      | Mail threads      | A mail client: dense inbox, mailboxes, a reading pane and a compose window, both floating     |
+| Zipline     | Issues            | An issue tracker: board, backlog, release insights and an issue panel                         |
+| Kiln        | Scene objects     | A 3D editor: move, rotate and scale tools, object properties and a dope sheet                 |
+| Marmalade   | Layered documents | An image editor: layers, editable type, transforms, adjustments, undo and SVG export          |
+| Boombox     | Tracks            | A music player with synthesized audio, seeking, likes and a queue                             |
+| Observatory | Things in the sky | A planetarium: turn the night, point the telescope from inside the dome and take photos       |
+| Remix       | Zipline's issues  | One release as a dashboard, a board, a plan and a brief, built from Prompt Studio's own parts |
 
-Two more demos show what you can do when a view is written as React components. See [Compose views](#compose-views).
+Each example adds its own pages, mode and views. A mode is a workbench layout with its own navigation, panels, and theme. Every example sets `singleHeader: true`, so the location, the page links and the view's controls share one row at the top.
 
-| Demo        | Data              | What it shows                                                                                      |
-| ----------- | ----------------- | -------------------------------------------------------------------------------------------------- |
-| Observatory | Night-sky targets | One frame of panels, live controls and actions around a board, a table and two custom React views  |
-| Remix       | Zipline's issues  | One data source in four layouts, then three of those layouts side by side as one page              |
+## Native parts and custom views
 
-Each example adds its own page, mode, resource kind, views, sample data, and theme. A mode is a workbench layout with its own navigation, panels, and theme. A resource kind names an item type, such as a document or a track. Scribble shows how to open and link to those items through resource pages.
+Each app draws only what no native view can draw. Lists, trees, boards, property panels and documents are native views, so they get search, keyboard use, menus and saved layouts from Prompt Studio.
+
+| Example     | Native views                                              | Custom React views                       |
+| ----------- | --------------------------------------------------------- | ---------------------------------------- |
+| Scribble    | Note list, page tree, document editor, links              | None                                     |
+| Pigeon      | Inbox list, mailboxes, compose form, message              | None                                     |
+| Zipline     | Board, backlog list, issue panel                          | Insights                                 |
+| Kiln        | Scene tree, properties, playback controls                 | 3D viewport, dope sheet                  |
+| Marmalade   | Document table, layers, properties, tool rail             | Canvas, status bar                       |
+| Boombox     | None                                                      | All of it, as an example of its own look |
+| Observatory | Object tree, camera settings, plan board, log table, notes | Night sky                                |
+| Remix       | Board, brief, issue page                                  | Dashboard, plan, activity, release notes |
 
 ## Install
 
@@ -35,9 +45,9 @@ Open an example from the project's **Examples** group. You do not need a setup c
 
 The samples are ready right away. Your changes are saved in the extension's storage for the project. Views use the public editing-session API to share edits immediately across panels, while its save command persists changed fields. Storage events refresh that shared session after external changes. Kiln derives its playback frame from one saved start frame and time, so newly opened views stay in sync. Marmalade retains serialized document edits and saves history with each change.
 
-Boombox, Pigeon, Kiln and Zipline each have one tabless page. Their selected track, message, object or issue lives in the page's declared `selection` parameter. Views subscribe with `client.page.subscribe` and change selection with `client.page.updateParams`. Selecting an item updates the existing views without opening a resource route, adding history entries or changing panel tabs. Pigeon and Zipline open their reading pane and issue inspector by navigating to a page-slot panel after setting the selection. Scribble demonstrates resource navigation instead. No view reads the host's database or internal registries.
+Boombox, Kiln and Observatory keep the selected item in the page's declared `selection` parameter. Native views read it as `renderer.pageParams.selection`; custom views subscribe with `client.page.subscribe` and change it with `client.page.updateParams`. Selecting an item updates every panel of the page without changing the page. Pigeon and Zipline open a message or an issue in the Side Panel with `ctx.navigation.open`. Scribble, Marmalade and Remix give each note, document or issue its own page. No view reads the host's database or internal registries.
 
-Scribble uses a native searchable navigation tree with Studio and Personal notebooks. Search matches note titles and saved content. Drag notes or use Alt+Up/Down to reorder them, and drop a note on another notebook to move it; the extension persists both. Existing notes open retained tabs. The tab bar's **+** opens an unpinned draft editor without creating a note. **Save page** creates the note; later content edits save automatically. Use **Pin tab** to retain a tab. Draft text stays in the editing preview until Save and is discarded when its view is released or reloaded. Page titles and icons update the tree, tab, and breadcrumb. Markdown links such as `[Field notes](#note/field-notes)` open the referenced note through public resource navigation. Linked notes and backlinks appear below the editor. Project switching uses the shared Workbench header.
+In Scribble, a note's first heading is its title, so you edit it like any other text and the tree and location follow. Search matches titles and text. Drag notes or use Alt+Up/Down to reorder them, and drop a note on another notebook to move it. Markdown links such as `[Field notes](#note/field-notes)` open the other note. **Links** lists the notes a page links to and the notes that link back; choosing one opens it beside the page.
 
 Read an example's data from a terminal:
 
@@ -48,54 +58,40 @@ pst extension-lab state read --name kiln
 
 ## Compose views
 
-A view has two parts: a source that reads and saves data, and a layout that places the parts of the view. `composeView` writes the layout as JSX. `renderView` puts panels, live controls and actions around any view. Both run once, when the extension loads. The host receives only the resulting layout, so your components never run inside the workbench.
+A native view has two parts: a source that reads and saves data, and a layout that places the parts of the view. `composeView` writes the layout as JSX. `renderView` puts panels, live controls and actions around any view. Both run once, when the extension loads. The host receives only the resulting layout, so your components never run inside the workbench.
 
-**Observatory** plans a night of astrophotography. Start with [`content.tsx`](src/observatory/content.tsx):
+**Observatory** plans a night of photographing the sky with one telescope. The sky turns, so each galaxy, nebula or star cluster is high enough for only part of the night, and it takes many photos to get a clear picture. Drag the night along, choose an object and take a photo. Start with [`content.tsx`](src/observatory/content.tsx):
 
-- `renderNight` wraps every page. It adds a target catalogue on the left, a night report on the right, page links, and a button that names the target being imaged. The same function wraps a native board, a native table and an isolated React view.
-- `renderTarget` adds the actions for one target. They also appear in the menu of every card and row for that target. **Capture frame** shows only while a target is imaging, because the target's status travels in its resource metadata and [`resolveTarget`](src/observatory/commands.ts) keeps it current.
-- [`layouts.tsx`](src/observatory/layouts.tsx) moves the board's toolbar below the cards, puts the table's paging beside its filters, and moves the catalogue's search below the list.
-- [`sky-board.tsx`](src/observatory/sky-board.tsx) imports the board from `@pstdio/ui` and draws an altitude chart in each card with `renderCard`. Search, filters, grouping and keyboard control still work.
+- `renderNight` wraps every page. It adds a panel on either side, page links, and a button that names what the telescope is photographing. The same function wraps a native board, a native table and the React sky.
+- `renderTarget` adds the actions for one object. They also appear in the menu of every card and row for that object. **Take photo** shows only while the telescope is on it, because the status travels in its resource metadata and [`resolveTarget`](src/observatory/commands.ts) keeps it current.
+- [`layouts.tsx`](src/observatory/layouts.tsx) puts the table's paging beside its filters and moves the list's search below it.
+- [`planetarium.tsx`](src/observatory/planetarium.tsx) is the one custom view. [`sky.ts`](src/observatory/sky.ts) places each object where it stands at that hour for a latitude of 52°, and [`dome/`](src/observatory/dome) builds the stars, the building and the telescope with Three.js.
 
-**Remix** shows Zipline's issues as a board, a compact board, a grouped list and a table. [`source.ts`](src/remix/source.ts) has one query and one save function for all of them, and [`views.tsx`](src/remix/views.tsx) has the layouts. Its Studio page puts the list and the compact board in panels beside the table. Move a card in any layout and the others follow, including the board in Zipline.
+**Remix** follows one release, Zipline 4.2, through Prompt Studio's own parts. Every page reads Zipline's issues. Change a status on any page, or in Zipline, and the other pages follow. Start with [`pages.tsx`](src/remix/pages.tsx), which puts the same page links around each page:
+
+- **Overview** is the `DashboardRenderer` from `@pstdio/ui`. [`dashboard-sources.tsx`](src/remix/dashboard-sources.tsx) turns the issues into metrics, charts, a table and a Gantt chart. **Edit dashboard** moves, resizes and adds widgets, and the layout is saved. Beside it, `Activity` components show recent comments and changes. Edits that one person makes to an issue within an hour read as one ([`merge-changes.ts`](src/remix/merge-changes.ts)); the issue keeps them all.
+- **Board** is the native board. [`board.tsx`](src/remix/board.tsx) puts the title first on each card.
+- **Plan** is the `DependencyTimeline` from `@pstdio/ui`. Drag a card to move an issue to another milestone or team.
+- **Brief** is the native Markdown editor, with a table, a diagram, code and a checklist. Beside it, `RichMessage` shows release notes that grow as issues are finished ([`release-notes.ts`](src/remix/release-notes.ts)), with links to them.
+- **An issue** opens from any of these pages. Its description is in the native editor and its properties are native controls ([`issue.tsx`](src/remix/issue.tsx)). Its Activity shows comments and history. These come from `activity` on Zipline's resource kind.
+
+[`zipline-history.ts`](src/zipline-history.ts) is the one place that saves an issue. It also records each change in the issue's Activity.
 
 Use `defineReactView` and `createReactView` when you need your own components, hooks or drawing. Every custom view in this extension uses them through [`create-view.tsx`](src/create-view.tsx).
 
-## Matching the UI Core showcases
+## Canvas previews
 
-The six examples reproduce the [UI Core showcases from PR #2799](https://github.com/pufflyai/prompt-studio/pull/2799) at `94d870d133f93407c715e2a65988bdeaa208d04b` (`packages/ui-core/examples/gallery/showcases`): their palettes, typefaces, layouts, sample data and copy. The host layout, saved records, editing sessions and navigation still use the current public SDK and `@pstdio/ui`; no UI Core dependency is added.
-
-| Example   | Showcase source | Extension Lab views                                                                    |
-| --------- | --------------- | -------------------------------------------------------------------------------------- |
-| Boombox   | `boombox.tsx`   | `boombox-rail`, `boombox-nav`, `boombox-playlist`, `boombox-details`, `boombox-player` |
-| Pigeon    | `pigeon.tsx`    | `pigeon-folders`, `pigeon-inbox`, `pigeon-reader`, `pigeon-status`                     |
-| Zipline   | `zipline.tsx`   | `zipline-board`, `zipline-inspector`                                                   |
-| Kiln      | `kiln.tsx`      | `kiln-nav`, `kiln-viewport`, `kiln-inspector`, `kiln-timeline`                         |
-| Marmalade | `marmalade.tsx` | `marmalade-nav`, `marmalade-canvas`, `marmalade-inspector`, `marmalade-status`         |
-| Scribble  | `scribble.tsx`  | Native notebook tree, `scribble-document`                                              |
-
-Some differences remain because the host or the shared components, not the example, draw them:
-
-- The host sizes sidebars and side panels and remembers sizes people choose, so widths can differ from the showcase.
-- With `nav: false`, the host still reserves its header row, and it draws its own tab bars, such as Scribble's note tabs.
-- Pressed buttons, such as Boombox and Pigeon's like and star, use the shared pressed background.
-- Zipline's board uses the shared kanban, so its saved-views tab appears beside Issues and Dashboard, and its cards follow the shared card style. The kanban keeps its search and filters internal, so the dashboard has its own search and board filters do not narrow it.
-- The Zipline inspector is closed with the host panel's own control, because webviews cannot close panels.
-- Scribble and Pigeon set Georgia as their display and document typefaces in their themes, as in the showcases. Scribble's links use its accent through `textLink.foreground`.
-- Scribble's note text keeps the shared editor's sizes: 14px paragraphs and medium-weight headings, where the showcase uses 16px paragraphs and 22px semibold H2s. Themes cannot set document text sizes yet (PS-1501).
-- Marmalade keeps its layer groups, rotation, blend mode and layer toolbar, which the showcase does not have. The showcase's transform handles and text effects are not ported: Marmalade's canvas has no resize handles, and effects would need new document data and export support.
-
-`src/apps/example-apps.canvas.tsx` shows each example's real views in its own theme and sample data, laid out as the host arranges them. `src/apps/example-improvements.canvas.tsx` covers the compose dialog, record player and decimal transform controls. Canvas frames never save records.
+`src/apps/example-apps.canvas.tsx` shows the custom views of Boombox, Kiln and Marmalade in their own themes with sample data. `src/observatory/observatory.canvas.tsx` shows the night sky and `src/apps/record-player.canvas.tsx` the audio player. Canvas frames never save records. Native views need the host, so the previews leave them out.
 
 ## Marmalade
 
-Open **Examples → Marmalade** to edit the Great Wave sample. Its canvas, tools, properties, and layer panel use Prompt Studio's public extension API. See [Marmalade](docs/0001-marmalade.md) for the controls, commands, state ownership, and sample-image attribution.
+Open **Examples → Marmalade** to edit the Great Wave sample, or choose **New document** for a blank one. The canvas is a React view. `renderView` puts native Layers and Properties panels beside it, and a native table lists every document. See [Marmalade](docs/0001-marmalade.md) for the controls, commands, state ownership, and sample-image attribution.
 
 ## Mode defaults
 
 `defineMode({ defaultTheme: theme.ref })` gives a mode its theme. The theme applies while the user has not picked another theme for that mode. A user's pick applies only to that mode. Leaving the mode brings back the global theme.
 
-`chrome` replaces mode navigation, sidenav, activity, or status content, as Pigeon and Marmalade do for their status bars. Set a region to `false` to hide it. Leave a region out to keep the host's default. Declare only the panels a mode uses in `regions`. Scribble, Pigeon and Zipline use Main and Side. Boombox’s Queue uses Side and its player uses Bottom; both panels set `canClose: false`. Put sizing, tab acceptance, floating, and close permissions in `regionSettings`. Set `showHeader: false` on a docked panel when the example draws its own controls, as Boombox does for its player.
+`chrome` replaces mode navigation, sidenav, activity, or status content, as Marmalade does for its tool rail and status bar. Set a region to `false` to hide it. Leave a region out to keep the host's default. Declare only the panels a mode uses in `regions`. Put sizing, tab acceptance, floating, and close permissions in `regionSettings`. Pigeon sets `side: { presentation: "floating" }`, so messages open in a window over the inbox. Boombox’s Queue uses Side and its player uses Bottom; both set `canClose: false` and `showHeader: false`, because the example draws its own controls.
 
 Start with [the example definitions](src/examples), [view mounting](src/create-view.tsx), and [state commands](src/state-commands.ts). See [Modes and layout](../../../documentation/references/extensions/0009-modes-and-layout.md) for the host API.
 
@@ -119,10 +115,10 @@ docker exec -w /workspace/project extension-dev-prompt-studio-1 \
 
 Use the checkout's absolute path on macOS and Linux, or `/workspace/prompt-studio` on Windows. Use `extensions dev` with the same path to watch edits.
 
-The examples' layouts, data, and themes come from the UI Core showcases. Host contract fixtures, including the fake agent and the webview that fails on purpose, live in `packages/workbench-fixture`.
+Boombox's layout and the examples' sample data come from the [UI Core showcases](https://github.com/pufflyai/prompt-studio/pull/2799). Host contract fixtures, including the fake agent and the webview that fails on purpose, live in `packages/workbench-fixture`.
 
 Example saves commit the complete field batch to one shared record. A failed batch leaves earlier saved values intact, and replacing a parent clears its older child patches. Existing example fields migrate once; Scribble keeps its native page records.
 
 [Discover two data sources](docs/0002-shared-contracts.md) shows a standalone webview and two command providers.
 
-*Updated at: 2026-12-25*
+*Updated at: 2026-12-26*

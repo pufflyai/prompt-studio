@@ -42,6 +42,13 @@ export const updateScribblePageFields = async (storage: ExtensionStorageApi, id:
   await storage.records.commit({ operationId: crypto.randomUUID(), edits: [scribblePageEdit(storage, id, fields)] });
 };
 
+export const deleteScribblePageRecord = async (storage: ExtensionStorageApi, id: string) => {
+  await storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: scribblePageEdit(storage, id, {}).recordId, deleted: true }],
+  });
+};
+
 export const readScribbleState = async (storage: ExtensionStorageApi) => {
   const entries = await readScribblePageEntries(storage);
   return {

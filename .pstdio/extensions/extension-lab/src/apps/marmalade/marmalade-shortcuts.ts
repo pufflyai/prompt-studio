@@ -13,15 +13,16 @@ const actions: readonly (readonly [string, MarmaladeAction])[] = [
   ["Delete", { type: "delete" }],
 ];
 
-export const marmaladeShortcuts = (views: ViewRef[], canvas: ViewRef) =>
+export const marmaladeShortcuts = (editor: ViewRef) =>
   actions.map(([key, action]) =>
     defineKeybinding({
       id: action.type === "tool" ? `marmalade-tool-${action.tool}` : `marmalade-${action.type}`,
       key,
       // Single-letter tool keys type text, so they live in shortcut mode; modifier chords stay direct.
-      // Tools act on the canvas only, so the inspector beside it never adds a second target to choose.
       ...(action.type === "tool" ? { layer: "current" as const } : {}),
-      when: { view: action.type === "tool" ? [canvas] : views },
+      // The resource scope sends the open document, from the canvas and from Layers and Properties alike.
+      targetScope: "resource",
+      when: { view: [editor] },
       action: { kind: "command", target: { command: executeMarmalade.ref, params: { action } } },
     }),
   );

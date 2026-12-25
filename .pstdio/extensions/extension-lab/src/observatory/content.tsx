@@ -2,12 +2,13 @@ import type { ViewContribution, ViewRef } from "@pstdio/sdk/extensions";
 import { Action, Live, NavigationAction, Panel, renderView, Section } from "@pstdio/sdk/extensions/components";
 import { examplesChanged } from "../state-events";
 import { captureFrame, readTargets, skipTarget, startNext, startTarget } from "./commands";
-import { observatoryPages, openTarget, targetKind } from "./refs";
+import { photoCount } from "./data";
+import { observatoryPages, showTarget, targetKind } from "./refs";
 
 const pages = [
+  { id: "tonight", label: "Sky", icon: "moon-star" },
   { id: "plan", label: "Plan", icon: "columns-3" },
   { id: "log", label: "Log", icon: "table" },
-  { id: "sky", label: "Sky", icon: "telescope" },
 ] as const;
 
 /**
@@ -16,11 +17,13 @@ const pages = [
  */
 export const renderNight = <View extends ViewContribution>(
   view: View,
-  { current, catalogue, notes }: { current?: (typeof pages)[number]["id"]; catalogue: ViewRef; notes: ViewRef },
+  { current, left, right }: { current: (typeof pages)[number]["id"]; left?: ViewRef; right?: ViewRef },
 ) =>
   renderView(view, (body) => (
     <>
-      <Panel id="catalogue" view={catalogue} side="left" />
+      {left && (
+        <Panel id="left" view={left} side="left" defaultOpen size={{ defaultPx: 232, minPx: 180, maxPx: 360 }} />
+      )}
       <Live refreshEvents={[examplesChanged]}>
         {async (ctx) => {
           const imaging = (await readTargets(ctx)).find((target) => target.status === "imaging");
@@ -39,13 +42,13 @@ export const renderNight = <View extends ViewContribution>(
                 ))}
               </Section>
               {imaging && (
-                <Section id="now" label="Imaging now">
+                <Section id="now" label="Photographing now">
                   <NavigationAction
                     id="imaging"
                     icon="aperture"
                     iconColor="blue"
-                    label={`${imaging.name}, ${imaging.frames} of ${imaging.goal}`}
-                    action={openTarget(imaging, ctx)}
+                    label={`Now: ${imaging.name}, ${photoCount(imaging)}`}
+                    action={showTarget(imaging.id)}
                   />
                 </Section>
               )}
@@ -61,13 +64,15 @@ export const renderNight = <View extends ViewContribution>(
           </>
         )}
       </Action>
+      {right && (
+        <Panel id="right" view={right} side="right" defaultOpen size={{ defaultPx: 272, minPx: 220, maxPx: 480 }} />
+      )}
       {body}
-      <Panel id="notes" view={notes} side="right" />
     </>
   ));
 
-/** Actions belong to the target. This view shows them, and so does every row that represents a target. */
-export const renderTarget = <View extends ViewContribution>(view: View, exposure: ViewRef) =>
+/** Actions belong to the target, so every row and card that represents one has them in its menu. */
+export const renderTarget = <View extends ViewContribution>(view: View) =>
   renderView(view, (body) => (
     <>
       <Action
@@ -75,7 +80,7 @@ export const renderTarget = <View extends ViewContribution>(view: View, exposure
         command={startTarget.ref}
         icon="play"
         disabledWhen={{ metadata: { status: "imaging" } }}
-        disabledReason="The telescope is already on this target."
+        disabledReason="The telescope is already on this one."
       />
       <Action
         subject={targetKind}
@@ -85,6 +90,5 @@ export const renderTarget = <View extends ViewContribution>(view: View, exposure
       />
       <Action subject={targetKind} command={skipTarget.ref} icon="cloud" when={{ metadata: { status: "queued" } }} />
       {body}
-      <Panel id="exposure" view={exposure} side="right" defaultOpen />
     </>
   ));

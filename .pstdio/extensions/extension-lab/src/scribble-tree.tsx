@@ -1,30 +1,28 @@
-import { l10n, params } from "@pstdio/sdk/extensions";
-import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
-import { updateScribblePageCommand } from "./scribble-commands";
+import { l10n } from "@pstdio/sdk/extensions";
+import { defineComponentView, renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
+import { type ScribbleBook, type ScribbleDocument, scribbleBooks } from "./apps/scribble-data";
+import { readExampleState } from "./example-state";
+import { treePresentation } from "./presentations";
+import { renameScribblePage, scribbleTitleInput } from "./scribble-commands";
+import { filterScribbleDocuments, moveScribbleDocument } from "./scribble-pages-state";
+import { readScribblePageEntries, updateScribblePageFields } from "./scribble-pages-storage";
+import { scribbleDocumentPage, scribbleHomePage, scribbleResource } from "./scribble-refs";
+import { shownTitle } from "./scribble-title";
+import { examplesChanged } from "./state-events";
 
-const renderScribbleRow = (id: string, title: string) =>
+/** Rename happens in the row. The other entries of its menu come from the page's own Actions. */
+const renderScribbleRow = (id: string) =>
   renderTreeRow(
     <TreeAction
       id="rename"
-      label={l10n("scribble.renamePage", "Rename note")}
+      label={l10n("commands.scribbleRenamePage", "Rename note")}
       icon="pencil"
-      command={updateScribblePageCommand.ref}
-      params={{ id }}
-      input={{
-        title: params.text({ required: true, label: l10n("scribble.pageName", "Note name"), defaultValue: title }),
-      }}
-      submitLabel="Rename"
+      command={renameScribblePage.ref}
+      params={{ scribbleDocumentId: id }}
+      input={{ title: scribbleTitleInput }}
+      inputPresentation={{ kind: "inline", field: "title", placement: "replace" }}
     />,
   );
-
-import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { type ScribbleBook, scribbleBooks } from "./apps/scribble-data";
-import { readExampleState } from "./example-state";
-import { treePresentation } from "./presentations";
-import { filterScribbleDocuments, moveScribbleDocument } from "./scribble-pages-state";
-import { readScribblePageEntries, updateScribblePageFields } from "./scribble-pages-storage";
-import { scribbleDocumentPage, scribbleResource } from "./scribble-refs";
-import { examplesChanged } from "./state-events";
 
 const bookNodeId = (book: ScribbleBook) => `book:${book}`;
 
@@ -40,9 +38,45 @@ export const scribbleTree = defineComponentView({
     body: async (ctx, { filter }) => {
       const state = await readExampleState(ctx.storage, "scribble");
       const documents = filterScribbleDocuments(state, filter);
+      const noteNode = (document: ScribbleDocument) => {
+        const favorite = state.favoriteIds.includes(document.id);
+        const resource = scribbleResource(document.id, document.title, favorite, ctx);
+        return {
+          label: shownTitle(document.title),
+          icon: document.icon,
+          ...renderScribbleRow(document.id),
+          // The tree shows a resource's own icon, so the icon picker's choice appears here too.
+          resource: { ...resource, icon: document.icon },
+          target: { kind: "page" as const, page: scribbleDocumentPage, resource },
+        };
+      };
+      const favorites = documents.filter(({ id }) => state.favoriteIds.includes(id));
       return [
         {
+          id: "home",
+          collapsible: false,
+          nodes: [
+            {
+              id: "all-notes",
+              label: l10n("views.scribbleNotes", "All notes"),
+              icon: "library",
+              target: { kind: "page" as const, page: scribbleHomePage },
+            },
+          ],
+        },
+        ...(favorites.length
+          ? [
+              {
+                id: "favorites",
+                label: l10n("scribble.favorites", "Favorites"),
+                collapsible: false,
+                nodes: favorites.map((document) => ({ id: `favorite:${document.id}`, ...noteNode(document) })),
+              },
+            ]
+          : []),
+        {
           id: "notebooks",
+          label: l10n("views.scribblePages", "Notebooks"),
           collapsible: false,
           emptyState: { title: l10n("scribble.emptySearch", "No matching notes") },
           nodes: scribbleBooks
@@ -57,20 +91,10 @@ export const scribbleTree = defineComponentView({
                 .filter((document) => document.book === book)
                 .map((document) => ({
                   id: document.id,
-                  label: document.title,
-                  icon: document.icon,
                   canDrag: true,
                   canDrop: true,
                   metadata: { book },
-                  ...renderScribbleRow(document.id, document.title),
-                  // The tree shows a resource's own icon, so the icon picker's choice appears here too.
-                  resource: { ...scribbleResource(document.id, document.title, ctx), icon: document.icon },
-                  target: {
-                    kind: "page" as const,
-                    page: scribbleDocumentPage,
-                    resource: scribbleResource(document.id, document.title, ctx),
-                    open: "pin" as const,
-                  },
+                  ...noteNode(document),
                 })),
             }))
             .filter((folder) => !filter?.trim() || folder.children.length),

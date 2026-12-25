@@ -66,8 +66,10 @@ const ExportButton = () => {
           status="error"
           title="Could not export SVG"
           position="absolute"
-          top="12"
-          insetInline="sm"
+          bottom="full"
+          insetInlineStart="0"
+          mb="sm"
+          w="xs"
           zIndex="docked"
           onClose={() => setFeedback({ kind: "idle" })}
           endElement={
@@ -82,8 +84,10 @@ const ExportButton = () => {
       {feedback.kind !== "failed" && feedback.kind !== "idle" ? (
         <HStack
           position="absolute"
-          top="12"
-          insetInlineStart="sm"
+          bottom="full"
+          insetInlineStart="0"
+          mb="sm"
+          whiteSpace="nowrap"
           zIndex="docked"
           bg="bg.panel"
           borderRadius="xs"

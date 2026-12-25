@@ -1,9 +1,12 @@
 import { boomboxTracks } from "./apps/boombox-data";
-import { type KilnObject, kilnObjects } from "./apps/kiln-data";
+import { type KilnObjectValues, kilnObjects } from "./apps/kiln-data";
 import { pigeonThreads } from "./apps/pigeon-data";
 import { scribbleDocuments } from "./apps/scribble-data";
-import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./apps/zipline-data";
+import { ziplineIssues } from "./apps/zipline-data";
+import type { ZiplineState } from "./apps/zipline-issues";
 import { defaultPlans, skyTargets } from "./observatory/data";
+import { defaultBrief } from "./remix/default-brief";
+import { defaultDashboard } from "./remix/default-dashboard";
 
 export const documentMarkdown = (document: (typeof scribbleDocuments)[number]) =>
   [
@@ -33,15 +36,20 @@ export const exampleDefaults = {
     query: "",
   },
   zipline: {
-    issues: {} as Record<string, ZiplineIssue>,
-    statuses: Object.fromEntries(ziplineIssues.map((issue) => [issue.id, issue.status])) as Record<string, IssueStatus>,
-    comments: {} as Record<string, string[]>,
-  },
+    issues: {},
+    statuses: Object.fromEntries(ziplineIssues.map((issue) => [issue.id, issue.status])),
+    completed: {},
+    comments: {},
+  } as ZiplineState,
   pigeon: {
     query: "",
     archivedIds: [] as string[],
     starredIds: pigeonThreads.filter((thread) => thread.starred).map((thread) => thread.id),
     readIds: [pigeonThreads[0].id],
+    // Messages marked unread again after they were read.
+    unreadIds: [] as string[],
+    // The message last shown in the reader; archiving it moves the reader to the next one.
+    openedId: pigeonThreads[0].id,
     folder: "Inbox",
     notice: "",
     composing: false,
@@ -49,14 +57,15 @@ export const exampleDefaults = {
     draft: { to: "", subject: "", body: "" },
   },
   observatory: { plans: defaultPlans },
+  remix: { dashboard: defaultDashboard, brief: defaultBrief, sampledAt: "" },
   kiln: {
     frame: 1,
     playing: false,
     playbackStartedAt: 0,
     // Saved before the still-life scene, `objectStates` held a different set of objects; this key starts fresh.
     objects: Object.fromEntries(
-      kilnObjects.map(({ id, color, position, positionKeys }) => [id, { color, position, positionKeys }]),
-    ) as Record<string, Pick<KilnObject, "color" | "position" | "positionKeys">>,
+      kilnObjects.map(({ id, name: _name, icon: _icon, ...object }) => [id, object]),
+    ) as Record<string, KilnObjectValues>,
   },
 };
 
@@ -69,5 +78,6 @@ export const exampleResources = {
   zipline: ziplineIssues.map((issue) => ({ type: "zipline.issue", id: issue.id, label: issue.title })),
   pigeon: pigeonThreads.map((thread) => ({ type: "pigeon.thread", id: thread.id, label: thread.subject })),
   observatory: skyTargets.map((target) => ({ type: "observatory.target", id: target.id, label: target.name })),
+  remix: [{ type: "remix.brief", id: "brief", label: "Release brief" }],
   kiln: kilnObjects.map((object) => ({ type: "kiln.object", id: object.id, label: object.name })),
 };

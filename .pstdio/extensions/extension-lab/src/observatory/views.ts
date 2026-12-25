@@ -5,39 +5,59 @@ import { filePresentation } from "../presentations";
 import { examplesChanged } from "../state-events";
 import { findTarget, readTargets, savePlan, setStatus } from "./commands";
 import { renderNight, renderTarget } from "./content";
-import { attributesOf, clockTime, filters, type TargetPlan, targetAttributes, targetStatuses } from "./data";
+import {
+  attributesOf,
+  clockTime,
+  filterLabels,
+  filters,
+  type PlannedTarget,
+  statusAttribute,
+  statusLabel,
+  type TargetPlan,
+  targetAttributes,
+  targetStatuses,
+  visibleHours,
+} from "./data";
 import { catalogueLayout, exposureLayout, logLayout, planLayout } from "./layouts";
-import { openTarget, targetResource } from "./refs";
+import { showTarget, targetResource } from "./refs";
+import { highestHour } from "./sky";
 
 const refreshEvents = [examplesChanged];
 const kinds = ["Nebula", "Galaxy", "Cluster"] as const;
+const kindLabels = { Nebula: "Nebulas", Galaxy: "Galaxies", Cluster: "Star clusters" };
+/** The sky view, the list and the camera settings share one page parameter. Without it, they follow the telescope. */
+const selectedTarget = (targets: PlannedTarget[], selection: unknown) =>
+  targets.find(({ id }) => id === selection) ?? targets.find(({ status }) => status === "imaging") ?? targets[0]!;
 
 const catalogue = defineComponentView({
   id: "observatory-catalogue",
-  title: l10n("views.observatoryCatalogue", "Catalogue"),
+  title: l10n("views.observatoryCatalogue", "All objects"),
   presentation: catalogueLayout,
   source: {
     refreshEvents,
     searchable: true,
-    searchPlaceholder: l10n("observatory.search", "Find a target"),
+    searchPlaceholder: l10n("observatory.search", "Find an object"),
     body: async (ctx, { filter, renderer }) => {
       const search = filter?.trim().toLowerCase() ?? "";
-      const targets = (await readTargets(ctx)).filter((target) =>
+      const all = await readTargets(ctx);
+      const selected = selectedTarget(all, renderer.pageParams?.selection);
+      const targets = all.filter((target) =>
         `${target.id} ${target.name} ${target.constellation}`.toLowerCase().includes(search),
       );
       return kinds.map((kind) => ({
         id: kind,
-        label: kind,
+        label: kindLabels[kind],
         collapsible: false,
         nodes: targets
           .filter((target) => target.kind === kind)
           .map((target) => ({
             id: target.id,
             label: target.name,
-            icon: "sparkle",
-            selected: renderer.resource?.id === target.id,
+            icon: statusAttribute.type.options.find(({ value }) => value === target.status)!.icon,
+            selected: target === selected,
+            tags: target.frames ? [{ id: "photos", label: `${target.frames}/${target.goal}` }] : [],
             resource: targetResource(target, ctx),
-            target: openTarget(target, ctx),
+            target: showTarget(target.id),
           })),
       }));
     },
@@ -55,53 +75,104 @@ const notes = defineComponentView({
       const minutes = targets.reduce((total, target) => total + (target.frames * target.exposure) / 60, 0);
       const lines = targets
         .filter((target) => target.frames)
-        .map((target) => `- **${target.name}**: ${target.frames} × ${target.exposure}s in ${target.filter}`);
+        .map(
+          (target) =>
+            `- **${target.name}**: ${target.frames} photos of ${target.exposure} seconds each, ${filterLabels[target.filter].toLowerCase()}`,
+        );
       return {
         fileName: "night-report.md",
         editable: false,
-        content: [`# Night report`, "", `${Math.round(minutes)} minutes of light so far.`, "", ...lines].join("\n"),
+        content: [
+          `# Night report`,
+          "",
+          `The camera has collected light for ${Math.round(minutes)} minutes so far.`,
+          "",
+          ...lines,
+        ].join("\n"),
       };
     },
   },
 });
 
-const exposure = defineComponentView({
-  id: "observatory-exposure",
-  title: l10n("views.observatoryExposure", "Exposure"),
+// The ID names the target, so an edit that arrives after the selection moved still reaches the right one.
+const separator = "|";
+const camera = defineComponentView({
+  id: "observatory-camera",
+  title: l10n("views.observatoryCamera", "Camera"),
+  icon: "camera",
   presentation: exposureLayout,
   source: {
+    density: "compact",
     refreshEvents,
     async query(ctx, { renderer }) {
-      const target = await findTarget(ctx, renderer.resource?.id);
-      if (!target) return { params: [] };
+      const target = selectedTarget(await readTargets(ctx), renderer.pageParams?.selection);
+      const { from, to } = visibleHours(target);
+      const controlId = (property: string) => `${target.id}${separator}${property}`;
       return {
-        params: [
-          { id: "goal", type: "number", name: "Frames", defaultValue: 20, min: 1, max: 200, step: 1 },
-          { id: "exposure", type: "number", name: "Seconds per frame", defaultValue: 120, min: 10, max: 600, step: 10 },
+        groups: [
           {
-            id: "filter",
-            type: "selection",
-            name: "Filter",
-            defaultValue: filters[0],
-            options: filters.map((name) => ({ id: name, name })),
+            id: "camera",
+            title: "Camera",
+            params: [
+              { id: controlId("goal"), type: "number", name: "Photos", defaultValue: 20, min: 1, max: 200, step: 1 },
+              {
+                id: controlId("exposure"),
+                type: "number",
+                name: "Seconds each",
+                defaultValue: 120,
+                min: 10,
+                max: 600,
+                step: 10,
+              },
+              {
+                id: controlId("filter"),
+                type: "selection",
+                name: "Filter",
+                defaultValue: filters[0],
+                options: filters.map((id) => ({ id, name: filterLabels[id] })),
+              },
+            ],
           },
-          { id: "highest", type: "readOnly", name: "Highest at", value: clockTime(target.transit) },
+          {
+            id: "tonight",
+            title: "Tonight",
+            params: [
+              { id: controlId("status"), type: "readOnly", name: "Status", value: statusLabel(target.status) },
+              {
+                id: controlId("high"),
+                type: "readOnly",
+                name: "High enough",
+                value: `${clockTime(from)}–${clockTime(to)}`,
+              },
+              { id: controlId("best"), type: "readOnly", name: "Highest", value: clockTime(highestHour(target)) },
+              {
+                id: controlId("light"),
+                type: "readOnly",
+                name: "Light collected",
+                value: `${Math.round((target.frames * target.exposure) / 60)} min`,
+              },
+            ],
+          },
         ],
-        values: { goal: target.goal, exposure: target.exposure, filter: target.filter },
+        values: {
+          [controlId("goal")]: target.goal,
+          [controlId("exposure")]: target.exposure,
+          [controlId("filter")]: target.filter,
+        },
       };
     },
-    async onValueChange(ctx, { renderer, controlId, value }) {
-      const id = renderer.resource?.id;
-      if (!id) throw new Error("Open a target to change its exposure");
-      await savePlan(ctx, { [id]: { [controlId]: value } as Partial<TargetPlan> });
+    async onValueChange(ctx, { controlId, value }) {
+      const [id, property] = controlId.split(separator);
+      if (!id || !property || !(await findTarget(ctx, id))) throw new Error("This object is no longer available");
+      await savePlan(ctx, { [id]: { [property]: value } as Partial<TargetPlan> });
     },
   },
 });
 
-/** Board cards and table rows open the same page. */
+/** Board cards and table rows turn the telescope to their object. */
 const activate: RendererCallback<{ row: { id: string } }, void> = async (ctx, { row }) => {
   const target = await findTarget(ctx, row.id);
-  if (target) ctx.navigation.open(openTarget(target, ctx));
+  if (target) ctx.navigation.open(showTarget(target.id));
 };
 const plan = defineComponentView({
   id: "observatory-plan",
@@ -141,14 +212,14 @@ const log = defineComponentView({
     refreshEvents,
     initialPageSize: 25,
     columns: [
-      { id: "name", label: "Target" },
-      { id: "kind", label: "Kind", groupable: true },
+      { id: "name", label: "Object" },
+      { id: "kind", label: "Type", groupable: true },
       { id: "constellation", label: "Constellation", groupable: true },
       { id: "status", label: "Status", groupable: true },
       { id: "filter", label: "Filter", groupable: true },
-      { id: "frames", label: "Frames", type: "number" },
-      { id: "minutes", label: "Minutes", type: "number" },
-      { id: "highest", label: "Highest at" },
+      { id: "frames", label: "Photos", type: "number" },
+      { id: "minutes", label: "Minutes of light", type: "number" },
+      { id: "highest", label: "Best time" },
     ],
     query: async (ctx) => ({
       rows: (await readTargets(ctx)).map((target) => ({
@@ -157,11 +228,11 @@ const log = defineComponentView({
           name: target.name,
           kind: target.kind,
           constellation: target.constellation,
-          status: target.status,
-          filter: target.filter,
+          status: statusLabel(target.status),
+          filter: filterLabels[target.filter],
           frames: target.frames,
           minutes: Math.round((target.frames * target.exposure) / 60),
-          highest: clockTime(target.transit),
+          highest: clockTime(highestHour(target)),
         },
         resource: targetResource(target, ctx),
       })),
@@ -170,13 +241,11 @@ const log = defineComponentView({
   },
 });
 
-const frame = { catalogue: catalogue.ref, notes: notes.ref };
-export const planView = renderNight(plan, { ...frame, current: "plan" });
-export const logView = renderNight(log, { ...frame, current: "log" });
-export const skyView = renderNight(webview("observatory-sky", "Sky", ["commands.query"]), { ...frame, current: "sky" });
-// Wrappers nest: the target view adds its own actions and exposure panel inside the shared frame.
-export const targetView = renderNight(
-  renderTarget(webview("observatory-target", "Target", ["commands.query"]), exposure.ref),
-  frame,
-);
-export const observatoryViews = [planView, logView, skyView, targetView, catalogue, notes, exposure];
+export const tonightView = renderNight(webview("observatory-tonight", "Sky", ["commands.query"]), {
+  current: "tonight",
+  left: catalogue.ref,
+  right: camera.ref,
+});
+export const planView = renderNight(renderTarget(plan), { current: "plan" });
+export const logView = renderNight(log, { current: "log", right: notes.ref });
+export const observatoryViews = [tonightView, planView, logView, catalogue, notes, camera];

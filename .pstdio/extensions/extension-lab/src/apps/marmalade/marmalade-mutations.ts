@@ -23,50 +23,63 @@ import {
 export const marmaladePresentationResult = (
   values: Awaited<ReturnType<typeof readMarmaladePresentationRecord>>["values"],
 ) => ({ changes: Object.entries(values).map(([key, value]) => ({ path: [key], value })), sourceIds: ["presentation"] });
-const emitMarmaladeChange = (ctx: CommandContext, keys: (keyof typeof marmaladeKeys)[]) =>
+type MarmaladeRecordName = keyof ReturnType<typeof marmaladeKeys>;
+export const emitMarmaladeChange = (
+  ctx: Pick<CommandContext, "events" | "extensionId" | "storage">,
+  documentId: string,
+  names: MarmaladeRecordName[] = ["document", "history", "presentation"],
+) =>
   ctx.events.emit(
     marmaladeChanged,
     {},
     {
       refresh: {
         extensionId: ctx.extensionId,
-        recordIds: keys.map((key) => ctx.storage.records.id(marmaladeKeys[key])),
+        recordIds: names.map((name) => ctx.storage.records.id(marmaladeKeys(documentId)[name])),
       },
     },
   );
-const currentResult = async (ctx: CommandContext, presentation: boolean) => {
-  if (presentation) return marmaladePresentationResult((await readMarmaladePresentationRecord(ctx.storage)).values);
-  const current = await readMarmaladeDocument(ctx.storage);
+const currentResult = async (ctx: Pick<CommandContext, "storage">, documentId: string, presentation: boolean) => {
+  if (presentation)
+    return marmaladePresentationResult((await readMarmaladePresentationRecord(ctx.storage, documentId)).values);
+  const current = await readMarmaladeDocument(ctx.storage, documentId);
   return {
     value: marmaladeJson(marmaladeEditingState(marmaladeViewState(current.state, current.history))),
     sourceIds: ["presentation"],
   };
 };
 
-/** The same domain authority serves CLI commands and command-backed shared sessions. */
+interface MarmaladeMutation {
+  documentId: string;
+  action: MarmaladeAction;
+  operationId: string;
+  historyBoundary?: string;
+  /** Names the native control being edited, so its reports join one history step. */
+  controlId?: string;
+}
+/** The same domain authority serves CLI commands, command-backed shared sessions and native views. */
 export const mutateMarmalade = async (
-  ctx: CommandContext,
-  action: MarmaladeAction,
-  operationId: string,
-  historyBoundary?: string,
+  ctx: Pick<CommandContext, "events" | "extensionId" | "storage">,
+  { documentId, action, operationId, historyBoundary, controlId }: MarmaladeMutation,
 ) => {
+  const keys = marmaladeKeys(documentId);
   const presentationOnly = isMarmaladePresentationAction(action);
   const previous = await ctx.storage.records.outcome(operationId);
   if (previous) {
     assertMarmaladeSaved(previous);
-    const result = await currentResult(ctx, presentationOnly);
-    await emitMarmaladeChange(ctx, presentationOnly ? ["presentation"] : ["document", "history", "presentation"]);
+    const result = await currentResult(ctx, documentId, presentationOnly);
+    await emitMarmaladeChange(ctx, documentId, presentationOnly ? ["presentation"] : undefined);
     return result;
   }
   if (presentationOnly) {
-    const record = await readMarmaladePresentationRecord(ctx.storage);
+    const record = await readMarmaladePresentationRecord(ctx.storage, documentId);
     const values = applyMarmaladePresentation(record.values, record.layers, action);
     assertMarmaladeSaved(
       await ctx.storage.records.commit({
         operationId,
         edits: [
           {
-            recordId: ctx.storage.records.id(marmaladeKeys.presentation),
+            recordId: ctx.storage.records.id(keys.presentation),
             set: {
               "/version": 1,
               ...marmaladePresentationEdits(record.values, values),
@@ -75,10 +88,10 @@ export const mutateMarmalade = async (
         ],
       }),
     );
-    await emitMarmaladeChange(ctx, ["presentation"]);
-    return marmaladePresentationResult((await readMarmaladePresentationRecord(ctx.storage)).values);
+    await emitMarmaladeChange(ctx, documentId, ["presentation"]);
+    return marmaladePresentationResult((await readMarmaladePresentationRecord(ctx.storage, documentId)).values);
   }
-  const current = await readMarmaladeDocument(ctx.storage);
+  const current = await readMarmaladeDocument(ctx.storage, documentId);
   // A pointer-up already in flight must not resurrect a gesture cancelled by undo/redo.
   // Accepted operation retries above remain idempotent across later history boundaries.
   if (historyBoundary !== undefined && historyBoundary !== current.history.boundary)
@@ -86,7 +99,12 @@ export const mutateMarmalade = async (
       value: marmaladeJson(marmaladeEditingState(marmaladeViewState(current.state, current.history))),
       sourceIds: ["presentation"],
     };
-  const next = applyMarmaladeHistory(current.state, current.history, action);
+  const next = applyMarmaladeHistory(
+    current.state,
+    current.history,
+    action,
+    controlId === undefined ? undefined : { id: controlId, at: Date.now() },
+  );
   if (action.type === "undo" || action.type === "redo") next.history = { ...next.history, boundary: operationId };
   const presentation = marmaladePresentationRecord(next.state);
   assertMarmaladeSaved(
@@ -94,12 +112,16 @@ export const mutateMarmalade = async (
       operationId,
       edits: [
         {
-          recordId: ctx.storage.records.id(marmaladeKeys.document),
-          set: { "/version": 2, ...marmaladeDocumentEdits(current.state.document, next.state.document) },
+          recordId: ctx.storage.records.id(keys.document),
+          set: {
+            "/version": 2,
+            "/editedAt": new Date().toISOString(),
+            ...marmaladeDocumentEdits(current.state.document, next.state.document),
+          },
         },
-        { recordId: ctx.storage.records.id(marmaladeKeys.history), replace: marmaladeJson(next.history) },
+        { recordId: ctx.storage.records.id(keys.history), replace: marmaladeJson(next.history) },
         {
-          recordId: ctx.storage.records.id(marmaladeKeys.presentation),
+          recordId: ctx.storage.records.id(keys.presentation),
           set: {
             "/version": 1,
             "/documentId": presentation.documentId,
@@ -110,8 +132,8 @@ export const mutateMarmalade = async (
       ],
     }),
   );
-  await emitMarmaladeChange(ctx, ["document", "history", "presentation"]);
-  const acceptedPresentation = await readMarmaladePresentationRecord(ctx.storage);
+  await emitMarmaladeChange(ctx, documentId);
+  const acceptedPresentation = await readMarmaladePresentationRecord(ctx.storage, documentId);
   return {
     changes: [
       ...marmaladeEditingChanges(

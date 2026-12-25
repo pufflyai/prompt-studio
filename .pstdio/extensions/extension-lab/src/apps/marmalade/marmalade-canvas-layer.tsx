@@ -4,13 +4,34 @@ import { MarmaladeArtwork } from "./marmalade-artwork";
 import { useMarmaladeGesture } from "./marmalade-gesture";
 import { marmaladeLocked } from "./marmalade-layers";
 import { marmaladeStore } from "./marmalade-store";
+import { marmaladeBounds } from "./marmalade-text";
+import { MarmaladeTextEditor } from "./marmalade-text-editor";
 
-export const MarmaladeCanvasLayer = (props: { layer: MarmaladeLayer; state: MarmaladeState }) => {
-  const { layer, state } = props;
+interface MarmaladeCanvasLayerProps {
+  layer: MarmaladeLayer;
+  state: MarmaladeState;
+  editing: boolean;
+  /** Opens this layer's text on the canvas, or closes it. */
+  onEditing(editing: boolean): void;
+}
+
+export const MarmaladeCanvasLayer = (props: MarmaladeCanvasLayerProps) => {
+  const { layer, state, editing, onEditing } = props;
   const selected = state.selectedIds.includes(layer.id);
   const locked = marmaladeLocked(state, layer);
+  const bounds = marmaladeBounds(layer);
+  const editText = () => {
+    if (layer.kind === "text" && !locked) onEditing(true);
+  };
   const gesture = useMarmaladeGesture();
-  const pointer = useRef<{ x: number; y: number; baseX: number; baseY: number; ids: string[] } | null>(null);
+  const pointer = useRef<{
+    x: number;
+    y: number;
+    baseX: number;
+    baseY: number;
+    ids: string[];
+    narrows: boolean;
+  } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const point = (event: PointerEvent<SVGGElement>) => {
     const matrix = (event.currentTarget.parentElement as unknown as SVGGElement)?.getScreenCTM();
@@ -22,6 +43,8 @@ export const MarmaladeCanvasLayer = (props: { layer: MarmaladeLayer; state: Marm
     event.stopPropagation();
     event.currentTarget.focus();
     const ids = new Set(state.selectedIds);
+    // A plain press keeps several layers together, because it may be the start of a drag.
+    const narrows = ids.size > 1 && ids.has(layer.id) && !event.ctrlKey && !event.metaKey;
     if (event.ctrlKey || event.metaKey) {
       if (ids.has(layer.id)) ids.delete(layer.id);
       else ids.add(layer.id);
@@ -33,20 +56,21 @@ export const MarmaladeCanvasLayer = (props: { layer: MarmaladeLayer; state: Marm
     if (state.tool === "move") {
       gesture.begin("document");
       const origin = point(event);
-      pointer.current = { x: origin.x, y: origin.y, baseX: layer.x, baseY: layer.y, ids: [...ids] };
+      pointer.current = { x: origin.x, y: origin.y, baseX: layer.x, baseY: layer.y, ids: [...ids], narrows };
       event.currentTarget.setPointerCapture(event.pointerId);
     }
   };
   const end = (event: PointerEvent<SVGGElement>) => {
     if (!pointer.current) return;
     const current = point(event);
-    const ids = pointer.current.ids;
+    const { ids, narrows } = pointer.current;
     const dx = Math.round(current.x - pointer.current.x);
     const dy = Math.round(current.y - pointer.current.y);
     pointer.current = null;
     setOffset({ x: 0, y: 0 });
     if (!dx && !dy) {
       void gesture.cancel();
+      if (narrows) void marmaladeStore.dispatch({ type: "select", ids: [layer.id] });
       return;
     }
     void gesture.complete({
@@ -82,6 +106,12 @@ export const MarmaladeCanvasLayer = (props: { layer: MarmaladeLayer; state: Marm
         }
       }}
       onPointerUp={end}
+      onClick={() => {
+        if (state.tool === "text") editText();
+      }}
+      onDoubleClick={() => {
+        if (state.tool === "move") editText();
+      }}
       onPointerCancel={() => {
         void gesture.cancel();
         pointer.current = null;
@@ -123,15 +153,20 @@ export const MarmaladeCanvasLayer = (props: { layer: MarmaladeLayer; state: Marm
         {layer.name}
         {locked ? " (locked)" : ""}
       </title>
-      <MarmaladeArtwork layer={layer} />
-      <rect
-        width={layer.width}
-        height={layer.height}
-        fill="transparent"
-        stroke={selected ? "var(--chakra-colors-border-accent)" : "none"}
-        strokeWidth={2}
-        vectorEffect="non-scaling-stroke"
-      />
+      {editing ? (
+        <MarmaladeTextEditor layer={layer} onClose={() => onEditing(false)} />
+      ) : (
+        <>
+          <MarmaladeArtwork layer={layer} />
+          <rect
+            {...bounds}
+            fill="transparent"
+            stroke={selected ? "var(--chakra-colors-border-accent)" : "none"}
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+        </>
+      )}
     </g>
   );
 };

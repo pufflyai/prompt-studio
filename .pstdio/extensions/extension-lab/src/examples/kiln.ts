@@ -1,53 +1,37 @@
 import { defineExtension, definePlacement } from "@pstdio/sdk/extensions";
+import { kilnCommands } from "../apps/kiln-commands";
+import { kilnEditor } from "../apps/kiln-editor-view";
+import { kilnInspectorView } from "../apps/kiln-inspector-view";
+import { kilnSceneView } from "../apps/kiln-scene-view";
 import { definePageExample, webview } from "../definition";
 
-const views = [
-  webview("kiln-viewport", "3D viewport"),
-  webview("kiln-inspector", "Scene inspector"),
-  webview("kiln-timeline", "Dope sheet"),
-  webview("kiln-nav", "Kiln project"),
-];
+const timeline = webview("kiln-timeline", "Dope sheet");
 const example = definePageExample({
   name: "kiln",
   label: "Kiln",
   icon: "Aperture",
-  primary: views[0].ref,
+  primary: kilnEditor.ref,
   params: { selection: { type: "string" } },
-  chrome: { nav: views[3].ref, sidenav: false, activity: false },
+  regions: ["main", "secondary"],
+  chrome: { sidenav: false, activity: false, status: false },
   regionSettings: {
-    side: {
-      size: { defaultPx: 336, minPx: 240, maxPx: 440 },
-      canClose: false,
-      alwaysShowTabs: false,
-      floatable: false,
-    },
-    secondary: { size: { defaultPx: 160, minPx: 150, maxPx: 230 }, canClose: false, showHeader: false },
+    secondary: { size: { defaultPx: 190, minPx: 150, maxPx: 320 }, canClose: false, showHeader: false },
   },
-  slots: [
-    {
-      id: "inspector",
-      region: "side",
-      item: {
-        kind: "view",
-        view: views[1].ref,
-        presence: "open",
-      },
-    },
-  ],
 });
 export default defineExtension({
+  commands: Object.values(kilnCommands),
   placements: [
     definePlacement({
       id: "kiln-timeline",
       mode: example.mode.ref,
       region: "secondary",
-      item: { kind: "view", view: views[2].ref, presence: "fixed" },
+      item: { kind: "view", view: timeline.ref, presence: "fixed" },
     }),
   ],
   modes: [example.mode],
   themes: [example.theme],
   resourceKinds: [example.resourceKind],
   pages: [example.page],
-  views: [...views],
+  views: [kilnEditor, kilnSceneView, kilnInspectorView, timeline],
   navigationItems: [example.navigation],
 });

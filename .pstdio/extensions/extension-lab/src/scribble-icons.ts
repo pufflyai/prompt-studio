@@ -1,0 +1,28 @@
+const icons = {
+  "file-text": "Page",
+  "notebook-pen": "Notebook",
+  "book-open": "Book",
+  bookmark: "Bookmark",
+  lightbulb: "Idea",
+  "list-checks": "Checklist",
+  calendar: "Calendar",
+  map: "Map",
+  compass: "Compass",
+  target: "Target",
+  rocket: "Rocket",
+  flag: "Flag",
+  users: "People",
+  "message-circle": "Conversation",
+  camera: "Camera",
+  image: "Picture",
+  music: "Music",
+  plane: "Travel",
+  coffee: "Coffee",
+  leaf: "Leaf",
+  sun: "Sun",
+  moon: "Moon",
+  heart: "Heart",
+  star: "Star",
+};
+
+export const scribbleIconOptions = Object.entries(icons).map(([value, label]) => ({ value, label, icon: value }));

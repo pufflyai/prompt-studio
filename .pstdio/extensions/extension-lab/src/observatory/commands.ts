@@ -1,7 +1,7 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { readExampleState, writeExampleState } from "../example-state";
 import { examplesChanged } from "../state-events";
-import { type PlannedTarget, plannedTargets, type TargetPlan } from "./data";
+import { type PlannedTarget, plannedTargets, type TargetPlan, visibleHours } from "./data";
 import { targetResource } from "./refs";
 
 type Storage = Pick<CommandContext, "storage">;
@@ -9,7 +9,7 @@ export const readTargets = async (ctx: Storage) => plannedTargets(await readExam
 export const findTarget = async (ctx: Storage, id: string | undefined) =>
   (await readTargets(ctx)).find((target) => target.id === id);
 
-/** Every write goes through here, so board, table, controls and sky chart refresh from one event. */
+/** Every write goes through here, so timeline, board, table and controls refresh from one event. */
 export const savePlan = async (
   ctx: Pick<CommandContext, "storage" | "events">,
   changes: Record<string, Partial<TargetPlan>>,
@@ -64,7 +64,7 @@ export const resolveTarget = defineCommand({
 });
 export const startTarget = defineCommand({
   id: "observatory.target.start",
-  title: l10n("commands.observatory.start", "Start imaging"),
+  title: l10n("commands.observatory.start", "Photograph this now"),
   cli: { path: ["observatory", "start"] },
   params: targetParam(),
   async run(ctx, { observatoryTargetId: id }) {
@@ -75,7 +75,7 @@ export const startTarget = defineCommand({
 });
 export const captureFrame = defineCommand({
   id: "observatory.target.capture",
-  title: l10n("commands.observatory.capture", "Capture frame"),
+  title: l10n("commands.observatory.capture", "Take photo"),
   cli: { path: ["observatory", "capture"] },
   params: targetParam(),
   async run(ctx, { observatoryTargetId: id }) {
@@ -99,12 +99,12 @@ export const skipTarget = defineCommand({
 /** The queue follows the sky: the target that sets first is imaged first. */
 export const startNext = defineCommand({
   id: "observatory.next",
-  title: l10n("commands.observatory.next", "Image next target"),
+  title: l10n("commands.observatory.next", "Photograph the next one"),
   cli: { path: ["observatory", "next"] },
   async run(ctx) {
     const next = (await readTargets(ctx))
       .filter((target) => target.status === "queued")
-      .sort((a, b) => a.transit - b.transit)[0];
+      .sort((a, b) => visibleHours(a).to - visibleHours(b).to)[0];
     if (!next) return { id: null };
     await setStatus(ctx, next.id, "imaging");
     return { id: next.id };

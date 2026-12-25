@@ -204,7 +204,7 @@ test("legacy switch and rename collect the actual provider's missing parameters"
   }
 });
 
-test("legacy saved panel and page use the installed provider's title and New/Switch actions", async () => {
+test("legacy saved panel and page use the installed provider's title, and its conversation offers New and Switch", async () => {
   const { metadata, runtime } = await productionProvider();
   const { registerWorkbenchExtensionContributions } = await import("@/workbench/public/extensions");
   const { createMemoryStorage, makeCommandContext } = await import("@pstdio/sdk/testing");
@@ -256,8 +256,13 @@ test("legacy saved panel and page use the installed provider's title and New/Swi
       for (const presentation of [tab, main?.kind === "view" ? main.tab : undefined]) {
         const snapshot = presentation!.getSnapshot(instance);
         expect(snapshot).toMatchObject({ label: "Saved" });
-        expect(snapshot.menu?.[0]?.rows.map((row) => row.id)).toEqual(["new-session", "switch-session"]);
+        expect(snapshot.menu).toBeUndefined();
       }
+      const conversation = wb.views.getView(contributionRefId(sessionBrowser.views.conversation));
+      const viewActions = conversation?.content?.children.flatMap((child) =>
+        child.kind === "action" && child.subject === "view" ? [child.command.id] : [],
+      );
+      expect(viewActions).toEqual(["new-in-viewer", "switch"]);
     } finally {
       for (const subscription of subscriptions) {
         if (typeof subscription === "function") subscription();

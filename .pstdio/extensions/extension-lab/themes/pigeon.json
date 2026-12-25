@@ -4,6 +4,7 @@
   "colors": {
     "editor.background": "#fdfcf9",
     "editor.foreground": "#262c2b",
+    "descriptionForeground": "#545c59",
     "sideBar.background": "#f4f3ec",
     "panel.background": "#f4f3ec",
     "editorWidget.background": "#f4f3ec",
@@ -12,6 +13,7 @@
     "button.foreground": "#ffffff"
   },
   "pstdio": {
+    "colors": { "bg.active": "#d3dcd3" },
     "uiCore": {
       "displayFontFamily": ["Georgia", "serif"],
       "documentFontFamily": ["Georgia", "serif"]
