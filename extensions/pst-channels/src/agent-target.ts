@@ -51,15 +51,33 @@ const commands = {
   read: commandRef<TargetLookup, TargetResult>({ extensionId: "pstdio.agents", id: "external-receipt" }),
 };
 
+export class SupervisorUnavailable extends Error {
+  readonly code = "extension_runtime_load_failed";
+}
+
+async function checkReload(ctx: Pick<CommandContext, "commands" | "extensions">, code?: string) {
+  if (code !== "command_not_found") return;
+  const inventory = await ctx.extensions?.list();
+  // Inventory and command registration change independently. Absence during
+  // promotion cannot prove removal. Never admit work without a valid receipt.
+  const entries = inventory?.extensions.filter((e) => e.extensionId === "pstdio.agents");
+  if (
+    entries &&
+    (!entries.length || entries.some((e) => e.enabled && (e.status === "pending" || e.status === "loaded")))
+  )
+    throw new SupervisorUnavailable("Supervisor is loading.");
+}
+
 const notAvailable = () =>
   channelError("target_unavailable", "Check that Supervisor is installed and available on this device.");
 
-export const lookupSupervisor = async (ctx: Pick<CommandContext, "commands">, input: Installation) => {
+export const lookupSupervisor = async (ctx: Pick<CommandContext, "commands" | "extensions">, input: Installation) => {
   const resolved = await ctx.commands.execute(policy, {
     params: { ...input, ...address(input.teamId, input.channelId) },
   });
   if (!resolved.ok) {
     throwIfHostBusy(resolved);
+    await checkReload(ctx, resolved.code);
     throw notAvailable();
   }
   if (
@@ -236,7 +254,10 @@ export const resolveAgentRequest = async (
       ...(prompt && attachments.length ? { attachments } : {}),
     },
   });
-  if (!outcome.ok) return unresolvedAdmission(outcome);
+  if (!outcome.ok) {
+    await checkReload(ctx, outcome.code);
+    return unresolvedAdmission(outcome);
+  }
   if (outcome.value?.contractVersion !== version(event.teamId)) throw notAvailable();
   if (outcome.value.status === "queued" && !outcome.value.target) return null;
   if (outcome.value.status === "skipped" && !outcome.value.target && operation !== "read")

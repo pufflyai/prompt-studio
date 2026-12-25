@@ -29,7 +29,10 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     starting: t(l10n("settings.connecting", "Connecting…")),
     verified: `✓ ${t(l10n("settings.connected", "Connected"))}`,
     credential_unavailable: t(
-      l10n("settings.credentialUnavailable", "Disconnect Slack and save. Check the tokens before reconnecting."),
+      l10n(
+        "settings.credentialUnavailable",
+        "Slack can’t verify access. Unlock the credential store, check the bot’s users:read permission and reinstall the Slack app if permissions changed. Use Edit connection to save the tokens again.",
+      ),
     ),
     wrong_workspace: t(
       l10n("settings.wrongWorkspace", "This bot belongs to another workspace. Disconnect and check the bot token."),

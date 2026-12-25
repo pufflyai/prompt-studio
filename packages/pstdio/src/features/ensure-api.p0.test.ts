@@ -176,6 +176,51 @@ describe("ensureApi descriptor discovery", () => {
     expect(spawned).toBe(1);
   });
 
+  it("starts a background runtime with the login PATH and checks its folder access", async () => {
+    const previousApiUrl = process.env.PSTDIO_API_URL;
+    const previousApiToken = process.env.PSTDIO_API_TOKEN;
+    const started = {
+      schemaVersion: 1,
+      protocolVersion: 1,
+      pid: 1234,
+      instanceId: "runtime-one",
+      ownerType: "persistent",
+      origin: "http://127.0.0.1:43127",
+      token: "runtime-secret",
+      appVersion: "0.25.2",
+      startedAt: "2026-08-06T08:00:00.000Z",
+    } satisfies RuntimeDescriptor;
+    const discoveries: RuntimeDiscovery[] = [{ state: "missing" }];
+    const checked: string[] = [];
+    let childPath: string | undefined;
+
+    try {
+      await ensureApi(undefined, {
+        isHealthy: async () => false,
+        waitForHealthy: async () => {},
+        resolveEnvironment: async () => ({ PATH: "/login/bin" }),
+        runApi: (_cwd, options) => {
+          childPath = options?.env?.PATH;
+          return { apiRoot: "/fake", child: {} };
+        },
+        discoverRuntime: async () => discoveries.shift() ?? { state: "healthy", descriptor: started },
+        resolveDescriptorPath: () => "/tmp/runtime.json",
+        sleep: async () => {},
+        warnBlockedFolders: async ({ instanceId }) => {
+          checked.push(instanceId);
+        },
+      });
+
+      expect(childPath).toBe("/login/bin");
+      expect(checked).toEqual(["runtime-one"]);
+    } finally {
+      if (previousApiUrl === undefined) delete process.env.PSTDIO_API_URL;
+      else process.env.PSTDIO_API_URL = previousApiUrl;
+      if (previousApiToken === undefined) delete process.env.PSTDIO_API_TOKEN;
+      else process.env.PSTDIO_API_TOKEN = previousApiToken;
+    }
+  });
+
   it("refuses to replace a descriptor whose ownership is uncertain", async () => {
     let spawned = false;
     const deps: EnsureApiDeps = {

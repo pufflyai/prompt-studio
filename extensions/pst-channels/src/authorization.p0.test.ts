@@ -1,8 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
 import { channelCommands } from "./commands";
 import { dispatchDelivery } from "./delivery";
+import { monitorGateway } from "./gateway-monitor";
 import {
   acceptInbound,
   inboundId,
@@ -1124,5 +1125,167 @@ test("a rate-limited post retries the original bytes and mirrors only its origin
   } finally {
     controller.abort();
     await worker;
+  }
+});
+
+test("a routine queues during provider replacement and rechecks authorization when Slack returns", async () => {
+  const { storage, commands, ctx, automated, input, changeRevision } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const saved = { ...connection.value!, inboundAppId: "A123", installation: "original" };
+  await writeConnection(storage, connection.record, { ...saved, health: "provider_unavailable" });
+  await writeBinding(storage, source);
+  const result = await commands.enqueuePost(automated, input);
+  expect(result.status).toBe("queued");
+  const queued = (await deliveryJournal(storage).read(result.id))!;
+  await writeConnection(storage, (await readConnection(storage)).record, { ...saved, health: "verified" });
+  expect(await commands.postAllowed(ctx, queued)).toBe(true);
+  changeRevision("new");
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
+});
+
+test("more than one batch of deferred routine updates cannot starve a later eligible post", async () => {
+  const { storage, ctx, commands, automated, input } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const running = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, running);
+  await writeBinding(storage, source);
+  const execute = ctx.commands.execute;
+  let deferred = true;
+  ctx.commands.execute = (async (ref, params) => {
+    if (ref.id === "routines.show")
+      return { ok: false, status: "rejected", code: "extension_overloaded", reason: "busy" };
+    if (!deferred && ref.id === "posting-run")
+      return { ok: true, status: "success", value: { agentId: "project-agent", runId: "manual" } };
+    return execute(ref, params);
+  }) as typeof ctx.commands.execute;
+  const abort = new AbortController();
+  const posts: string[] = [];
+  jest.useFakeTimers();
+  try {
+    for (let i = 0; i < 24; i++) await commands.enqueuePost(automated, { ...input, key: String(i) });
+    jest.advanceTimersByTime(1000);
+    deferred = false;
+    const last = await commands.enqueuePost(automated, { message: "eligible" });
+    const worker = outboundWorker(
+      ctx,
+      running,
+      {
+        post: async ({ text }) => {
+          posts.push(text);
+          return { kind: "delivered", messageId: "1710000000.000002" };
+        },
+      },
+      abort.signal,
+    );
+    try {
+      for (let i = 0; i < 6; i++) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        jest.advanceTimersByTime(1000);
+      }
+      expect(posts).toEqual(["eligible"]);
+      expect(await deliveryJournal(storage).read(last.id)).toMatchObject({ status: "delivered" });
+    } finally {
+      abort.abort();
+      await worker;
+    }
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test.each([
+  false,
+  true,
+])("a persistent routine lookup failure isolates only its delivery (rate limited %s)", async (limited) => {
+  const { storage, ctx, commands, automated, input } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const running = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, running);
+  await writeBinding(storage, source);
+  const { id } = await commands.enqueuePost(automated, input);
+  const journal = deliveryJournal(storage);
+  const original = (await journal.read(id))!;
+  if (limited)
+    await journal.save(original, {
+      ...original,
+      revision: original.revision + 1,
+      status: "failed",
+      error: "rate_limited",
+      retryAt: Date.now(),
+      attempts: 1,
+    });
+  const execute = ctx.commands.execute;
+  let unavailable = true;
+  let checks = 0;
+  ctx.commands.execute = (async (ref, params) => {
+    if (ref.extensionId === "pstdio.channel-slack")
+      return {
+        ok: true,
+        status: "success",
+        value: { account: "T123", appId: "A123", workerId: "gateway", features: [], health: "verified" },
+      };
+    if (ref.id === "routines.show" && unavailable) {
+      checks++;
+      return { ok: false, status: "rejected", code: "extension_overloaded", reason: "busy" };
+    }
+    if (ref.id === "posting-run")
+      return { ok: true, status: "success", value: { agentId: "project-agent", runId: "manual" } };
+    return execute(ref, params);
+  }) as typeof ctx.commands.execute;
+  jest.useFakeTimers();
+  const monitor = monitorGateway(ctx, running, "gateway", JSON.stringify([null, "now"]));
+  const posts: string[] = [];
+  const worker = monitor.supervise(
+    outboundWorker(
+      ctx,
+      running,
+      {
+        post: async ({ text }) => {
+          posts.push(text);
+          return { kind: "delivered", messageId: "1710000000.000002" };
+        },
+      },
+      monitor.signal,
+      monitor.active,
+      monitor,
+    ),
+  );
+  const tick = async (count: number) => {
+    for (let i = 0; i < count; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      jest.advanceTimersByTime(15_000);
+    }
+  };
+  try {
+    await tick(68);
+    expect(monitor.signal.aborted).toBe(false);
+    const paused = await channelCommands.showDelivery.run(ctx, { id });
+    expect(paused).toMatchObject({
+      error: "authorization_pending",
+      attempts: limited ? 1 : 0,
+      receipt: null,
+      retryAt: expect.any(Number),
+    });
+    const before = checks;
+    await commands.enqueuePost(automated, { message: "independent" });
+    await tick(4);
+    expect(checks - before).toBeLessThanOrEqual(1);
+    expect(posts).toEqual(["independent"]);
+    unavailable = false;
+    await tick(8);
+    expect(posts).toEqual(["independent", input.message]);
+    expect(await journal.read(id)).toMatchObject({
+      status: "delivered",
+      attempts: limited ? 2 : 1,
+      receipt: "1710000000.000002",
+      error: null,
+    });
+  } finally {
+    monitor.close();
+    await worker;
+    jest.useRealTimers();
   }
 });

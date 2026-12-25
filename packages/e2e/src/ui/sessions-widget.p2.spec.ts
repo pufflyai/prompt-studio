@@ -58,3 +58,41 @@ test("the Sessions widget pins, unpins and opens sessions in Side and Main", asy
     expect((await setWidget(request, false)).ok()).toBe(true);
   }
 });
+
+test("the Sessions widget virtualizes history and scrolls into the next page", async ({ page, request }) => {
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Scrollable Sessions widget" }),
+  });
+  expect(response.ok()).toBe(true);
+  const project = await response.json();
+  for (let index = 0; index < 55; index++) {
+    const session = await request.post(`${uiOrigin}/v1/sessions`, {
+      data: {
+        project_id: project.id,
+        title: `History ${index}`,
+        prompt: "",
+        agent: "pstdio.workbench-fixture.harness.fake",
+      },
+    });
+    expect(session.ok()).toBe(true);
+  }
+  expect((await setWidget(request, true)).ok()).toBe(true);
+  try {
+    await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+    await page.goto(`/projects/${project.id}`);
+    await page.locator("[data-status-bar-item='pstdio.session-browser.status-bar-item.sessions']").click();
+    const widget = page.getByRole("dialog", { name: "Sessions", exact: true });
+    const row = (index: number) => widget.getByRole("option", { name: `History ${index}`, exact: true });
+    await expect(row(54)).toBeInViewport();
+    await expect(row(5)).not.toBeAttached();
+    await row(54).hover();
+    await page.mouse.wheel(0, 2000);
+    await expect(row(4)).toBeAttached();
+    await page.mouse.wheel(0, 2000);
+    await expect(row(0)).toBeInViewport();
+    await expect(row(54)).not.toBeAttached();
+    await expect(widget.getByRole("button", { name: "New session", exact: true })).toBeInViewport();
+  } finally {
+    expect((await setWidget(request, false)).ok()).toBe(true);
+  }
+});

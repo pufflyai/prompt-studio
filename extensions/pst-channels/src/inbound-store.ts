@@ -285,6 +285,8 @@ const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage,
 const initialStatus = (message: SlackMessage) =>
   message.tooLong ? ({ status: "failed", diagnostic: "message_too_long" } as const) : ({ status: "queued" } as const);
 
+// Reserve the last slot for session bindings even when Supervisor cannot drain.
+const admissionLimit = (supervisor: boolean) => (supervisor ? maxPending - 1 : maxPending);
 const supervisorEyes = (binding: Binding) => !!binding.agentTarget && !binding.teamId.startsWith("@");
 
 export const acceptInbound = async (
@@ -308,13 +310,15 @@ export const acceptInbound = async (
   const rootId = message.messageTs === message.threadTs ? id : newMention?.rootId;
   const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
+  const supervisor = supervisorEyes(binding);
+  const limit = admissionLimit(supervisor);
   const pending = await storage.records.query({
     index: "slack-inbox",
     where: { all: [unfinished, { field: "teamId", op: "eq", value: message.teamId }] },
     fields: ["id"],
-    limit: maxPending,
+    limit,
   });
-  if (pending.records.length >= maxPending) {
+  if (pending.records.length >= limit) {
     if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
@@ -326,7 +330,7 @@ export const acceptInbound = async (
     schema: 1,
     id,
     generation: binding.generation,
-    supervisor: supervisorEyes(binding),
+    supervisor,
     ...(connectionGeneration !== undefined ? { connectionGeneration } : {}),
     conversationId: conversationId(message, binding.generation),
     ...initialStatus(message),

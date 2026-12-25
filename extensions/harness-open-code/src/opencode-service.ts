@@ -18,6 +18,7 @@ import {
 import { waitForOpencodeIdle } from "./opencode-session-wait";
 import { toSessionSnapshot } from "./opencode-snapshot";
 import { createSteeringApi } from "./opencode-steering";
+import { createRequestEnvironment } from "./request-environment";
 
 type OpencodeServiceDeps = {
   reuseExisting?: boolean;
@@ -29,6 +30,7 @@ type OpencodeServiceDeps = {
 };
 
 type OpencodeSessionStartInput = {
+  prepare?: (id: string) => Promise<void>;
   signal?: AbortSignal;
   prompt: string;
   harnessRequestId?: string;
@@ -40,6 +42,7 @@ type OpencodeSessionStartInput = {
 
 type OpencodeSessionStartResult = {
   sessionId: string;
+  messageAccepted: Promise<void>;
   messageComplete: Promise<void>;
 };
 
@@ -64,17 +67,20 @@ const resolveMockSessionId = () => {
   return null;
 };
 
-export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = {}) => {
-  const deps: OpencodeServiceDeps = {
-    reuseExisting: overrides.reuseExisting,
-    startServer: overrides.startServer ?? defaultStartServer,
-    serverStore: overrides.serverStore ?? { read: async () => null, write: async () => {}, clear: async () => {} },
-    pingServer: overrides.pingServer ?? defaultPingServer,
-    isPortOpen: overrides.isPortOpen ?? canConnectToHost,
-    fetcher: overrides.fetcher ?? fetch,
-  };
+const serviceDependencies = (overrides: Partial<OpencodeServiceDeps>) => ({
+  reuseExisting: overrides.reuseExisting,
+  startServer: overrides.startServer ?? defaultStartServer,
+  serverStore: overrides.serverStore ?? { read: async () => null, write: async () => {}, clear: async () => {} },
+  pingServer: overrides.pingServer ?? defaultPingServer,
+  isPortOpen: overrides.isPortOpen ?? canConnectToHost,
+  fetcher: overrides.fetcher ?? fetch,
+});
 
+export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = {}) => {
+  const deps = serviceDependencies(overrides);
   const { withServerUrl, dispose, cancelPendingStartup } = createServerConnection(deps);
+
+  const { withRequest, checkServer } = createRequestEnvironment(deps.fetcher, withServerUrl);
 
   const getModelCatalog = (signal?: AbortSignal) =>
     withServerUrl(
@@ -109,6 +115,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     harnessRequestId?: string,
   ) => {
     const headers = buildHeaders(directory);
+    checkServer(sessionId, baseUrl);
     const selectedModel = toOpencodeModel(model, params);
     if (selectedModel) {
       const selection = await requestJson(
@@ -141,7 +148,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     const mockSessionId = resolveMockSessionId();
 
     if (mockSessionId) {
-      return { sessionId: mockSessionId, messageComplete: Promise.resolve() };
+      return { sessionId: mockSessionId, messageAccepted: Promise.resolve(), messageComplete: Promise.resolve() };
     }
 
     const prompt = input.prompt.trim() || "New session";
@@ -166,7 +173,8 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
         input.signal.throwIfAborted();
       }
 
-      const messageComplete = postSessionMessage(
+      await input.prepare?.(sessionId);
+      const messageAccepted = postSessionMessage(
         baseUrl,
         sessionId,
         directory,
@@ -176,9 +184,10 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
         input.params,
         input.signal,
         input.harnessRequestId,
-      ).then(() => waitForIdle(sessionId, directory, input.signal));
+      );
+      const messageComplete = messageAccepted.then(() => waitForIdle(sessionId, directory, input.signal));
 
-      return { sessionId, messageComplete };
+      return { sessionId, messageAccepted, messageComplete };
     };
 
     return withServerUrl(createAndPrompt);
@@ -282,13 +291,18 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     });
   };
 
-  const { listPendingQuestions, replyQuestion } = createQuestionApi({ fetcher: deps.fetcher, withServerUrl });
+  const { listPendingQuestions, replyQuestion } = createQuestionApi({
+    fetcher: deps.fetcher,
+    withServerUrl,
+    checkServer,
+  });
 
   return {
     getAuthentication: createOpencodeAuthentication({ fetcher: deps.fetcher, withServerUrl }).getAuthentication,
     getModelCatalog,
     dispose,
     cancelPendingStartup,
+    withRequest,
     startSession,
     sendSessionMessage,
     getSessionMessages,
