@@ -19,12 +19,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.54.0-nightly.20261219191144"
+    "@pstdio/sdk": "0.54.0-nightly.20261219191144",
+    "react": "19.2.4"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
     "typescript": "6.0.2",
-    "chat": "4.47.0"
+    "chat": "4.47.0",
+    "@types/react": "^19.2.0"
   },
   "icon": "MessageSquare"
 }

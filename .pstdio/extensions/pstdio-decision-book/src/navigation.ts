@@ -9,17 +9,19 @@ import {
   workbenchCommands,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { actionBarPresentation } from "./presentations";
 import { readIndex } from "./read-index";
 import { changed } from "./records";
 import { resolveWorkspace } from "./repository";
 import { ruleTarget } from "./targets";
 
-export const header = defineView({
+export const header = defineComponentView({
   id: "book-actions",
   title: l10n("book.actions", "Decision Book actions"),
-  body: {
-    kind: "actionBar",
-    orientation: "horizontal",
+  presentation: actionBarPresentation,
+  source: {
+    orientation: "horizontal" as const,
     refreshEvents: [changed],
     async query(ctx) {
       const { workspace } = await resolveWorkspace(ctx);

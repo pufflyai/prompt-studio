@@ -9,7 +9,7 @@
   "main": "./extension.ts",
   "icon": "square-terminal",
   "engines": {
-    "pstdio": "^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0"
+    "pstdio": "^0.6.8 || ^0.7.0"
   },
   "scripts": {
     "typecheck": "bun check",
@@ -17,10 +17,12 @@
     "test": "bun ../../scripts/ci/run-bun-tests.ts"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.47.0-nightly.20261111030243"
+    "@pstdio/sdk": "0.47.0-nightly.20261111030243",
+    "react": "19.2.4"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
-    "typescript": "6.0.2"
+    "typescript": "6.0.2",
+    "@types/react": "^19.2.0"
   }
 }

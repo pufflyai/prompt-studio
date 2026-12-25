@@ -1,6 +1,8 @@
-import { defineView, l10n, type RendererContext } from "@pstdio/sdk/extensions";
+import { l10n, type RendererContext } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { z } from "zod";
 import { ownedAgent, reconciliationChoices, runsReconcile, runsRetry } from "./commands";
+import { controlsPresentation } from "./presentations";
 import { type AgentRun, loadRun, loadTask, openRunSession } from "./runs";
 
 const resourceId = (renderer: RendererContext) => z.string().parse(renderer.resource?.id);
@@ -36,11 +38,11 @@ function runReviewOptions(run: AgentRun, taskUnavailable: boolean) {
   return [{ id: choice.value, name: choice.label }];
 }
 
-export const runView = defineView({
+export const runView = defineComponentView({
   id: "run-reconciliation",
   title: l10n("agents.runDetails", "Task details"),
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     async query(ctx, { renderer }) {
       const saved = await loadRun(ctx.storage, resourceId(renderer));
       if (!saved) throw new Error("Run not found.");

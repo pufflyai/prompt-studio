@@ -1,15 +1,16 @@
-import { defineView } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { piecesChanged, studioChanged } from "./events";
 import { listPieces } from "./pieces/pieces";
+import { controlsPresentation } from "./presentations";
 import { readStudio, updateStudio } from "./studio-state";
 import { matchingFormat, matchingPreset, recipeGroups } from "./view/recipe-controls";
 
-export const settingsView = defineView({
+export const settingsView = defineComponentView({
   id: "settings",
   title: "Art settings",
   icon: "settings",
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents: [studioChanged, piecesChanged],
     async query(ctx) {
       const draft = await readStudio(ctx);

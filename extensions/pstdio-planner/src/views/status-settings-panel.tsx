@@ -1,8 +1,8 @@
-import { defineExtensionView } from "@pstdio/sdk/extensions";
+import { createReactView } from "@pstdio/sdk/extensions/react";
 import { PlannerCollectionEditor } from "./planner-collection-editor";
-import { renderTicketRoot } from "./view-root";
-export default defineExtensionView({
-  render({ mount, host }) {
-    return renderTicketRoot(mount, <PlannerCollectionEditor host={host} kind="status" />);
-  },
-});
+import { TicketSettings } from "./view-root";
+export default createReactView(({ host }) => (
+  <TicketSettings>
+    <PlannerCollectionEditor host={host} kind="status" />
+  </TicketSettings>
+));

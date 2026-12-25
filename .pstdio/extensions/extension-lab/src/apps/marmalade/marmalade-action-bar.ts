@@ -1,4 +1,6 @@
-import { type ActionBarAction, defineView, l10n } from "@pstdio/sdk/extensions";
+import { type ActionBarAction, l10n } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { actionBarPresentation } from "../../presentations";
 import type { MarmaladeAction } from "./marmalade.types";
 import { executeMarmalade } from "./marmalade-commands";
 import { marmaladeChanged } from "./marmalade-events";
@@ -9,11 +11,11 @@ const action = (input: MarmaladeAction) => ({
   kind: "command" as const,
   target: { command: executeMarmalade.ref, params: { action: input } },
 });
-export const marmaladeActionBar = defineView({
+export const marmaladeActionBar = defineComponentView({
   id: "marmalade-rail",
   title: l10n("marmalade.tools.title", "Marmalade tools"),
-  body: {
-    kind: "actionBar",
+  presentation: actionBarPresentation,
+  source: {
     refreshEvents: [marmaladeChanged],
     query: (ctx) =>
       inMarmaladeOrder(ctx.projectId, async () => {

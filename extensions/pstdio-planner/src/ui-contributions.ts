@@ -1,8 +1,8 @@
 import {
   defineNavigationTree,
+  defineReactView,
   defineSettingsPanel,
   defineSettingsSection,
-  defineView,
   defineViewMenu,
   l10n,
   type PageRef,
@@ -11,62 +11,47 @@ import {
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
-import { archiveTicketColumnAction } from "./commands/archive-ticket";
-import { attachTicketFileCommand } from "./commands/attach-ticket-file";
-import { createTicketCommand } from "./commands/create-ticket";
-import { moveTicketOnBoard } from "./commands/move-ticket-on-board";
-import { queryTicketRenderer } from "./commands/query-tickets";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { saveTicketContent } from "./commands/save-ticket-content";
-import { setTicketAttribute } from "./commands/set-ticket-attribute";
 import { listTicketFilesTree } from "./commands/ticket-files";
 import { listTicketFilesPage } from "./commands/ticket-files-page";
 import { queryTicketProperties } from "./commands/ticket-properties/query";
 import { updateTicketProperty } from "./commands/ticket-properties/update";
-import { buildTicketAttributes, TICKET_ARCHIVE_STATE_ACTIVE, TICKET_ARCHIVE_STATE_ATTRIBUTE_ID } from "./data/mappers";
-import { resourceLinkTarget } from "./data/resource-link-target";
 import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
-import { ticketBoard } from "./data/ticket-board";
-import { ticketPageTarget } from "./data/ticket-page-target";
-import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
-import { ticketPlanningAttributes } from "./milestones/attributes";
+import { plannerTicketsChanged } from "./events";
 import { milestonesChanged } from "./milestones/contracts";
+import { controlsPresentation, filePresentation, treePresentation } from "./presentations";
 import { loadTicketText } from "./text-source";
-import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
+import { createTicketsBoard } from "./views/tickets-board";
 import { queryWorkflowSettings, saveWorkflowSettings, workflowSettingKeys } from "./views/workflow-settings";
 
 export { ticketResourceKind } from "./resource-kinds";
 
 const createTagSettingsView = (baseUrl: string) =>
-  defineView({
+  defineReactView({
     id: "ticket-tags-settings",
     title: l10n("settingsPanels.ticketTags.title", "Ticket tags"),
     icon: "tag",
-    body: {
-      kind: "webview",
-      entry: packageAsset("./src/views/tags-settings-panel.tsx", baseUrl),
-      capabilities: ["commands.execute", "editing.session"],
-    },
+    entry: packageAsset("./src/views/tags-settings-panel.tsx", baseUrl),
+    capabilities: ["commands.execute", "editing.session"],
   });
 const createMilestonesSettingsView = (baseUrl: string) =>
-  defineView({
+  defineReactView({
     id: "timeline-settings",
     title: l10n("settingsPanels.timeline.title", "Milestones"),
     icon: "calendar",
-    body: {
-      kind: "webview",
-      entry: packageAsset("./src/views/milestones-settings-panel.tsx", baseUrl),
-      capabilities: ["commands.execute", "commands.query"],
-    },
+    entry: packageAsset("./src/views/milestones-settings-panel.tsx", baseUrl),
+    capabilities: ["commands.execute", "commands.query"],
   });
 const createTicketFilesView = () =>
-  defineView({
+  defineComponentView({
     id: "ticket-files",
     title: l10n("panels.ticketFiles.title", "Files"),
     icon: "Files",
-    body: {
-      kind: "tree",
+    presentation: treePresentation,
+    source: {
       structure: ticketNavigationStructure,
       body: listTicketFilesTree,
       page: listTicketFilesPage,
@@ -93,13 +78,13 @@ const createTicketFilesView = () =>
 const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
 
 const createPlanningNavigation = (ticketsPage: PageRef) =>
-  defineView({
+  defineComponentView({
     id: "planning-navigation",
     title: projectPlanningTitle,
-    body: {
-      kind: "tree",
+    presentation: treePresentation,
+    source: {
       defaultExpandedSectionIds: ["project-planning"],
-      body: () => [
+      body: (): import("@pstdio/sdk/extensions").TreeViewSection[] => [
         {
           id: "project-planning",
           label: projectPlanningTitle,
@@ -120,104 +105,38 @@ const createPlanningNavigation = (ticketsPage: PageRef) =>
 export const createPlannerUi = (baseUrl: string) => {
   const tagSettings = createTagSettingsView(baseUrl);
   const settingsSection = defineSettingsSection({ id: "planner", title: "Project Planner", order: 25 });
-  const statusSettings = defineView({
+  const statusSettings = defineReactView({
     id: "ticket-status-settings",
     title: "Ticket status",
     icon: "status-progress",
-    body: {
-      kind: "webview",
-      entry: packageAsset("./src/views/status-settings-panel.tsx", baseUrl),
-      capabilities: ["commands.execute", "editing.session"],
-    },
+    entry: packageAsset("./src/views/status-settings-panel.tsx", baseUrl),
+    capabilities: ["commands.execute", "editing.session"],
   });
-  const workflowSettings = defineView({
+  const workflowSettings = defineComponentView({
     id: "workflow-settings",
     title: "Workflow & automation",
     icon: "Workflow",
-    body: {
-      kind: "controls",
+    presentation: controlsPresentation,
+    source: {
       query: queryWorkflowSettings,
       onApply: (ctx, input) => saveWorkflowSettings(ctx, input.values),
       refreshEvents: [plannerTicketsChanged],
     },
   });
   const milestonesSettings = createMilestonesSettingsView(baseUrl);
-  const requests = defineView({
+  const requests = defineReactView({
     id: "ticket-requests",
     title: l10n("requests.view.title", "Needs attention"),
     icon: REVIEW_REQUEST_ICON,
-    body: {
-      kind: "webview",
-      entry: packageAsset("./src/views/ticket-review-requests.tsx", baseUrl),
-      capabilities: ["commands.execute", "commands.query"],
-    },
+    entry: packageAsset("./src/views/ticket-review-requests.tsx", baseUrl),
+    capabilities: ["commands.execute", "commands.query"],
   });
-  const tickets = defineView({
-    id: ticketBoard.id,
-    title: l10n("kanbanRenderers.tickets.title", "Tickets"),
-    icon: "square-kanban",
-    body: {
-      kind: "kanban",
-      queryMode: "paged",
-      initialPageSize: 50,
-      attributes: [...buildTicketAttributes([]), ...ticketPlanningAttributes([])],
-      query: queryTicketRenderer,
-      schemaRefreshEvents: [plannerSchemaChanged],
-      refreshEvents: [
-        plannerTicketsChanged,
-        milestonesChanged,
-        viewDataEvents.sessionsChanged,
-        viewDataEvents.workspacesChanged,
-        viewDataEvents.resourceAnchorsChanged,
-        viewDataEvents.resourcesChanged,
-      ],
-      onRowActivate: (ctx, { row }) => {
-        if (!row.resource) return;
-        ctx.navigation.open(resourceLinkTarget(ticketPageTarget(row.resource)));
-      },
-      onAttributeChange: setTicketAttribute,
-      onMove: moveTicketOnBoard,
-      onColumnAction: archiveTicketColumnAction,
-      defaultFilter: {
-        conjunction: "and",
-        rules: [
-          {
-            attributeId: TICKET_ARCHIVE_STATE_ATTRIBUTE_ID,
-            condition: "is-any-of",
-            value: [TICKET_ARCHIVE_STATE_ACTIVE],
-          },
-        ],
-      },
-      defaultSorts: [{ attributeId: "created", direction: "desc" }],
-      createRow: {
-        command: createTicketCommand.ref,
-        columnParam: "statusId",
-        ...ticketCreateForm,
-        attributesParam: "attributes",
-        attachments: {
-          command: attachTicketFileCommand.ref,
-          resourceParam: "ticketId",
-          fileParam: "ref",
-        },
-      },
-      defaultSettings: {
-        viewMode: "board",
-        columnGrouping: "status",
-        rowGrouping: "none",
-        displayProperties: ["id", "workspace", "type", "priority", "needsAttention"],
-      },
-      emptyTitle: l10n("kanbanRenderers.tickets.emptyTitle", "No tickets yet"),
-      emptyDescription: l10n(
-        "kanbanRenderers.tickets.emptyDescription",
-        "Create a ticket to start tracking work for this project.",
-      ),
-    },
-  });
-  const editor = defineView({
+  const tickets = createTicketsBoard();
+  const editor = defineComponentView({
     id: "ticket-editor",
     title: l10n("panels.ticketEditor.title", "Ticket"),
-    body: {
-      kind: "file",
+    presentation: filePresentation,
+    source: {
       load: (ctx, input) => loadTicketText(ctx, { resource: input.renderer.resource }),
       refreshEvents: [plannerTicketsChanged],
       // Code files keep ordinary saves; public Markdown sessions own their own projection.
@@ -225,12 +144,12 @@ export const createPlannerUi = (baseUrl: string) => {
     },
   });
   const files = createTicketFilesView();
-  const properties = defineView({
+  const properties = defineComponentView({
     id: "ticket-properties",
     icon: "sliders-horizontal",
     title: l10n("controls.ticketProperties.title", "Properties"),
-    body: {
-      kind: "controls",
+    presentation: controlsPresentation,
+    source: {
       query: (ctx, input) => queryTicketProperties(ctx, input.renderer.resource),
       onValueChange: (ctx, input) => updateTicketProperty(ctx, input.renderer.resource, input),
       refreshEvents: [plannerTicketsChanged, milestonesChanged],
@@ -246,7 +165,7 @@ export const createPlannerUi = (baseUrl: string) => {
   return {
     views: [
       statusSettings,
-      { ...tickets, body: { ...tickets.body, supportsFieldsOnly: true } },
+      tickets,
       editor,
       files,
       properties,

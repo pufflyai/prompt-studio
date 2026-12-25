@@ -1,4 +1,6 @@
-import { definePage, defineView, l10n, sessionBrowser, viewDataEvents, workbenchModes } from "@pstdio/sdk/extensions";
+import { definePage, l10n, sessionBrowser, viewDataEvents, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { dataTablePresentation } from "../presentations";
 import { scanSessions, startReview, writeReport } from "./commands";
 import { analysesChanged, listAnalysisRows } from "./store";
 import { failureModeLabel } from "./taxonomy";
@@ -23,12 +25,12 @@ const outcomeIs = (...values: string[]) => ({
   ],
 });
 
-export const sessionsTable = defineView({
+export const sessionsTable = defineComponentView({
   id: "session-insights",
   title: l10n("insights.view.title", "Session insights"),
   icon: "chart-no-axes-column",
-  body: {
-    kind: "dataTable",
+  presentation: dataTablePresentation,
+  source: {
     refreshEvents: [analysesChanged, viewDataEvents.sessionsChanged],
     columns: [
       { id: "title", label: "Session" },

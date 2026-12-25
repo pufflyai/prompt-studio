@@ -6,12 +6,14 @@ import {
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { refresh } from "./commands";
 import { deployedName, deployedStatus, listDeployed, workspaceAccess, workspaceSignIn } from "./deployed-controller";
 import type { LabTemplate } from "./lab-model";
 import { deployedInstanceTarget } from "./lab-navigation";
 import { machineStateLabel } from "./machine-status";
 import type { ControllerMachine } from "./machines";
+import { dataTablePresentation } from "./presentations";
 import { projectTemplateName } from "./project-template-history";
 import { changed } from "./resources";
 import { jobFile, parseJob, projectFile } from "./testing/job-templates";
@@ -98,12 +100,12 @@ async function projectTemplates(ctx: ExtensionContextBase) {
   });
 }
 
-export const deployedTemplatesView = defineView({
+export const deployedTemplatesView = defineComponentView({
   id: "deployed-templates",
   title: l10n("cloud-workspaces.templates", "Templates"),
   icon: "package",
-  body: {
-    kind: "dataTable",
+  presentation: dataTablePresentation,
+  source: {
     refreshEvents: [changed, accountEvents.changed],
     emptyTitle: l10n("cloud-workspaces.no-visible-templates", "No visible templates"),
     toolbarActions: refreshActions,

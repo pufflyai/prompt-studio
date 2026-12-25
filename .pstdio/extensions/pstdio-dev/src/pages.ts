@@ -9,8 +9,10 @@ import {
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { hasFeatureFlags } from "./feature-flags/definitions";
 import { insightsPage, sessionsTable } from "./insights/view";
+import { treePresentation } from "./presentations";
 
 // Keep the original contribution IDs so saved status bar positions and tour targets still work.
 const devTools = defineView({
@@ -139,12 +141,12 @@ const runsPage = definePage({
   main: { kind: "view", view: runs.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
-const performanceTree = defineView({
+const performanceTree = defineComponentView({
   id: "performance-navigation",
   title: l10n("navigation.performance", "Performance"),
-  body: {
-    kind: "tree",
-    body: async () => [
+  presentation: treePresentation,
+  source: {
+    body: async (): Promise<import("@pstdio/sdk/extensions").TreeViewSection[]> => [
       {
         id: "performance",
         collapsible: false,

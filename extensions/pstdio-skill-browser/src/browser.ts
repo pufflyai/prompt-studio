@@ -12,17 +12,19 @@ import {
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { filePresentation, treePresentation } from "./presentations";
 import { readSkill, selectedSkillFile } from "./skill-content";
 import { skillNavigation } from "./skill-navigation";
 
 const title = l10n("skills.title", "Skills");
 const skill = defineResourceKind({ id: "skill", label: l10n("skill.title", "Skill"), icon: "sparkles" });
-const viewer = defineView({
+const viewer = defineComponentView({
   id: "skill",
   title,
   icon: "sparkles",
-  body: {
-    kind: "file",
+  presentation: filePresentation,
+  source: {
     refreshEvents: [viewDataEvents.extensionCatalogChanged, viewDataEvents.resourcesChanged],
     load: async (ctx, { renderer }) => {
       const item = await readSkill(ctx, renderer.resource?.id);
@@ -75,11 +77,11 @@ const details = defineView({
     capabilities: ["commands.query", "navigation.open"],
   },
 });
-const list = defineView({
+const list = defineComponentView({
   id: "skill-list",
   title,
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     refreshEvents: [viewDataEvents.extensionCatalogChanged, viewDataEvents.resourcesChanged],
     body: async (ctx) => {
       const [items, catalog] = await Promise.all([ctx.skills?.list(), ctx.extensions?.list()]);
