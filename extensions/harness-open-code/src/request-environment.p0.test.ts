@@ -359,3 +359,42 @@ test("a new CLI peer cannot inherit a shell list captured before its shell start
   await session.done;
   expect(results).toEqual([true, true]);
 });
+
+test("a slow resume reserves its session but only binds the CLI after history loads", async () => {
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  let registered = false;
+  const harness = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    isPortOpen: async () => false,
+    startServer: async () => ({ pid: 42, running: true, url: "http://localhost:4096", dispose: async () => {} }),
+    fetcher: async (url) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/message")) {
+        entered.resolve();
+        await resume.promise;
+        return emptyMessages();
+      }
+      if (path.endsWith("/prompt")) return acceptedPrompt();
+      return new Response(null, { status: 204 });
+    },
+  });
+  const input = {
+    ...request("host", "unused"),
+    agentSessionId: "native",
+    bindCli: async () => {
+      registered = true;
+    },
+  };
+  const running = harness.resume(ctx, input);
+  try {
+    await entered.promise;
+    expect(registered).toBe(false);
+    await expect(harness.resume(ctx, input)).rejects.toThrow("already has an active request");
+  } finally {
+    resume.resolve();
+    await (await running).done;
+    await harness.dispose!(ctx);
+  }
+  expect(registered).toBe(true);
+});

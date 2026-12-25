@@ -7,6 +7,7 @@ export const resumeOpencodeQuestion = async (options: {
   opencode: ReturnType<typeof createOpencodeService>;
   input: HarnessResumeInput;
   questionResponse: QuestionResponse;
+  bind: () => Promise<void>;
   signal: AbortSignal;
   pollIntervalMs?: number;
   onHistoryRecovery: () => void;
@@ -24,6 +25,7 @@ export const resumeOpencodeQuestion = async (options: {
     });
   if (!pendingQuestion)
     throw Object.assign(new Error("OpenCode pending question request not found."), { questionRejected: true });
+  await options.bind();
   const abortController = new AbortController();
   const messageComplete = opencode.replyQuestion(
     input.agentSessionId,

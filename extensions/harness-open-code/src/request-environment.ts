@@ -62,14 +62,18 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
 
   const withRequest = async (
     input: RequestInput,
-    run: (prepare: (id: string) => Promise<void>) => Promise<HarnessSession>,
+    run: (
+      prepare: (id: string, deferBinding?: boolean) => Promise<void>,
+      bind: () => Promise<void>,
+    ) => Promise<HarnessSession>,
   ) => {
     const directory = input.cwd?.trim() || process.cwd();
     let ownsCliShell: ((pids: number[]) => Promise<boolean>) | undefined;
     let sessionId: string | undefined;
     let clear = () => Promise.resolve();
     let clearing: Promise<void> | undefined;
-    const prepare = async (id: string) => {
+    let bind = () => Promise.resolve();
+    const prepare = async (id: string, deferBinding = false) => {
       if (active.has(id)) throw new Error("OpenCode already has an active request for this session.");
       active.set(id, undefined);
       sessionId = id;
@@ -103,7 +107,10 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
               )
             );
           };
-          await input.bindCli(owned.pid);
+          const register = input.bindCli;
+          const pid = owned.pid;
+          bind = () => register(pid);
+          if (!deferBinding) await bind();
           return;
         }
         dirty.add(id);
@@ -126,7 +133,7 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
       if (sessionId) active.delete(sessionId);
     };
     try {
-      const session = await run(prepare);
+      const session = await run(prepare, () => bind());
       const steer = session.steer;
       const done = session.done.finally(release);
       return {
