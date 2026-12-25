@@ -88,3 +88,10 @@ const nativeUser = (
       })),
   };
 };
+
+// Simulate a fetch with no response until the caller cancels its request.
+export const pendingResponse = (signal: AbortSignal) =>
+  new Promise<Response>((_, reject) => {
+    signal.throwIfAborted();
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
