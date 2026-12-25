@@ -282,4 +282,28 @@ describe("createDashboardWorkbench restoration", () => {
     );
     expect(sidePanelSessionUris(second)).toEqual([resourceKey(sessionResource)]);
   });
+  test("a link that starts the desktop app opens its extension in that project's tab only", async () => {
+    seedSyncedRows();
+    const pageLocationBrowser = browserAt("/projects/project-1/extensions/acme.notes");
+    const openTab = (projectId: string, active: boolean) =>
+      createDashboardWorkbench({
+        active,
+        projectId,
+        projectTabs: { select: () => undefined, clear: () => undefined },
+        pageLocationBrowser,
+        storage: createStorage(),
+      });
+    const openedExtension = (workbench: ReturnType<typeof createDashboardWorkbench>) =>
+      workbench.layout.getLayout().regions.overlay.widgets[0]?.resource?.id;
+    const background = openTab("project-1", false);
+    const other = openTab("project-2", true);
+    expect(pageLocationBrowser.current().url).toBe("/projects/project-1/extensions/acme.notes");
+    const linked = openTab("project-1", true);
+    await selectProject(linked);
+    await flushMicrotasks();
+    expect(openedExtension(linked)).toBe("extension:acme.notes");
+    expect(openedExtension(background)).toBeUndefined();
+    expect(openedExtension(other)).toBeUndefined();
+    expect(pageLocationBrowser.current().url).not.toContain("acme.notes");
+  });
 });

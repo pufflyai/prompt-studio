@@ -8,7 +8,7 @@ import {
   type DashboardProjectSelectionPersistence,
 } from "@/shared/app/project-selection-persistence";
 import { migrateLegacyTerminalLayout } from "@/shared/terminal/legacy-terminal-layout";
-import { openInitialExtensionLink, readExtensionLink } from "@/shared/workbench/extension-link";
+import { openInitialExtensionLink, takeInitialExtensionLink } from "@/shared/workbench/extension-link";
 import { createWorkbench, type SettingsRegistry, type WorkbenchPageLocationBrowser } from "@/workbench/public/index";
 import { WORKBENCH_TERMINAL_PANEL_SIZE } from "@/workbench/public/react";
 import { createLocalStorageWorkbenchPersistence, type WorkbenchStorageLike } from "@/workbench/public/storage";
@@ -129,11 +129,9 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
   const openInitialSideChat =
     !urlProjectId && !projectSelectionPersistence.getSelectedProjectId() && savedLayouts.length === 0;
   if (urlProjectId) projectSelectionPersistence.setSelectedProjectId(urlProjectId);
+  const startingProjectId = input.projectTabs ? input.projectId : urlProjectId;
   const extensionLink =
-    urlProjectId && pageLocationBrowser ? readExtensionLink(pageLocationBrowser.current().url) : undefined;
-  // The dialog has no page of its own, so the project restores its usual page underneath.
-  if (extensionLink)
-    pageLocationBrowser?.replace({ url: `/projects/${encodeURIComponent(extensionLink.projectId)}`, state: undefined });
+    input.active === false ? undefined : takeInitialExtensionLink(pageLocationBrowser, startingProjectId);
   const workbench: ReturnType<typeof createWorkbench> = createWorkbench({
     active: input.active,
     queries: getDashboardScopedQueries(),
@@ -166,7 +164,7 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
     const modules = createDashboardModules({
       storage,
       settings: workbench.settings,
-      initialProjectId: input.projectTabs ? input.projectId : urlProjectId,
+      initialProjectId: startingProjectId,
       openInitialSideChat,
       performance: input.performance,
       projectTabs: input.projectTabs,
