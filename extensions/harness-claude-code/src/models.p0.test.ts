@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseClaudeModels } from "./models";
+import { buildResumeArgs, buildStartSessionArgs } from "./spawn";
 
 describe("parseClaudeModels", () => {
   test("lists named models in CLI order and deduplicates exact IDs", () => {
@@ -111,4 +112,28 @@ describe("parseClaudeModels", () => {
       },
     ]);
   });
+});
+
+test("shows the CLI's Opus version and keeps the selected alias and effort on start and resume", () => {
+  const [opus] = parseClaudeModels({
+    models: [
+      {
+        value: "opus",
+        displayName: "Opus",
+        resolvedModel: "claude-opus-5-6",
+        description: "Opus 5.6 · For complex work and everyday tasks",
+        supportsEffort: true,
+        supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
+      },
+    ],
+  });
+  expect(opus).toMatchObject({ id: "opus", label: "Opus 5.6" });
+  const thinking = opus!.paramOverrides?.thinking;
+  if (thinking?.type !== "select") throw new Error("Missing effort choices");
+  expect(thinking.options.map((option) => option.value)).toContain("max");
+  const input = { model: opus!.id, params: { thinking: "max" as const } };
+  for (const args of [buildStartSessionArgs(input), buildResumeArgs({ ...input, agentSessionId: "session" })]) {
+    expect(args[args.indexOf("--model") + 1]).toBe("opus");
+    expect(args[args.indexOf("--effort") + 1]).toBe("max");
+  }
 });

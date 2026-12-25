@@ -9,6 +9,7 @@ import { TreeListRow } from "./tree-list-row";
 import { TreeListSectionHeader } from "./tree-list-section-header";
 import { TreeListSelectionProvider } from "./tree-list-selection-context";
 import { TreeListSortable } from "./tree-list-sortable";
+import { SortableHost } from "./tree-list-sortable-host";
 import { VirtualTreeList } from "./tree-list-virtual";
 
 test("session navigation updates the old and new selection and keeps other row actions current", async () => {
@@ -198,6 +199,112 @@ test("collapsing a pinned group leaves sibling groups intact and their handlers 
     await act(async () => renderer!.update(render(4, ["second"], [])));
     expect(rows()[2].isExpanded).toBe(false);
     expect(rows().at(-1).tabIndex).toBe(-1);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("a reorderable row dropped outside every tree reaches the host's outside-drop handler", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const node = { id: "session", label: "Session", isNavigable: true, canDrag: true, canDrop: true };
+  const sections = [{ id: "sessions", nodes: [node] }];
+  const drops: string[] = [];
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(
+        <ChakraProvider value={psTheme}>
+          <TreeListDragProvider
+            sections={sections}
+            onDropOutside={(dropped, point) => {
+              drops.push(`${dropped.id}@${point.x},${point.y}`);
+              return true;
+            }}
+          >
+            <TreeListRow
+              row={{ kind: "node", level: 0, key: node.id, node, sectionId: "sessions" }}
+              expandedNodeIds={[]}
+              rowVariant="tree"
+              nodeGap="0"
+              onRowFocus={() => {}}
+              onMoveNode={() => drops.push("moved")}
+            />
+          </TreeListDragProvider>
+        </ChakraProvider>,
+      );
+    });
+    const source = renderer!.root.find(
+      (element) => typeof element.props.onDragEnd === "function" && element.props.draggable === true,
+    );
+    let hit = "DIV";
+    const page = Object.assign(new EventTarget(), { elementFromPoint: () => ({ tagName: hit }) });
+    const target = { ownerDocument: page, offsetHeight: 28 };
+    const dataTransfer = { setData() {}, getData: () => "", dropEffect: "none", effectAllowed: "" };
+    const drag = () => source.props.onDragStart({ currentTarget: target, dataTransfer });
+    const end = (x: number, y: number) =>
+      source.props.onDragEnd({ currentTarget: target, dataTransfer, clientX: x, clientY: y });
+    const release = (x: number, y: number, claimed = false) => {
+      const over = new Event("dragover", { cancelable: true });
+      if (claimed) over.preventDefault();
+      page.dispatchEvent(over);
+      if (over.defaultPrevented && !claimed)
+        page.dispatchEvent(Object.assign(new Event("drop", { cancelable: true }), { clientX: x, clientY: y }));
+    };
+    // A release on the page outside every tree is a drop the host receives.
+    drag();
+    release(300, 40);
+    end(300, 40);
+    // A drop zone that claims the drag keeps it, and Escape outside a frame cancels without a drop.
+    drag();
+    release(5, 5, true);
+    end(5, 5);
+    drag();
+    end(6, 6);
+    // Frames swallow drag events, so a release over one is only seen when the drag ends.
+    hit = "IFRAME";
+    drag();
+    end(7, 8);
+    // Once the drag ends, the page no longer accepts it.
+    release(9, 9);
+    expect(drops).toEqual(["session@300,40", "session@7,8"]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("a row the host moves by native drag is not also a pointer reorder handle", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const sections = [
+    {
+      id: "pinned",
+      nodes: [
+        { id: "pinned-session", label: "Pinned", isNavigable: true, canDrag: true, canDrop: true },
+        { id: "shortcut", label: "Shortcut", isNavigable: true },
+      ],
+    },
+  ];
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(
+        <ChakraProvider value={psTheme}>
+          <TreeListDragProvider sections={sections} onReorderNodes={() => {}}>
+            <TreeListSortable sections={sections} onMoveNode={() => {}} onReorderNodes={() => {}} />
+          </TreeListDragProvider>
+        </ChakraProvider>,
+      );
+    });
+    const reorderable = Object.fromEntries(
+      renderer!.root.findAllByType(SortableHost).map((host) => [host.props.id, host.props.disabled !== true]),
+    );
+    // A pointer reorder would capture the pinned row's drag and drop it back on itself.
+    expect(reorderable).toMatchObject({ "pinned-session": false, shortcut: true });
   } finally {
     await act(async () => renderer?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;

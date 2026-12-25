@@ -202,6 +202,7 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
       canHide: node.canHide,
       canDrag: node.canDrag,
       canDrop: node.canDrop,
+      canReorder: node.canReorder,
     };
     Object.assign(mapped, { [originalNode]: node });
     previousMappings.nodes.set(node.id, { node, mapped });

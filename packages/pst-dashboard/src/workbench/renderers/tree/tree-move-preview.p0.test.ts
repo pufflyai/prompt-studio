@@ -66,14 +66,28 @@ test("preserves loaded descendants when moving a folder and rejects cycles", () 
   );
 });
 
-test("a drop on provider-ordered rows waits for the destination order and placeholder replacement", () => {
-  const pinned = { id: "drop", label: "Drop here", canDrop: true, canReorder: false };
+test("a drop into another provider-ordered group shows at once, and one within its own group waits", () => {
+  const pinned = {
+    id: "drop",
+    label: "Drop here",
+    canDrop: true,
+    canReorder: false,
+    rowVariant: "empty-state" as const,
+  };
   const history = { ...first, canReorder: false };
+  const today = { id: "today", label: "Today", canDrop: true, canReorder: false, disabled: true };
   const groups = [
     { id: "pins", nodes: [pinned] },
-    { id: "history", nodes: [history, second] },
+    { id: "history", nodes: [today, history, second] },
   ];
-  expect(previewTreeMove(groups, {}, { sourceId: history.id, targetId: pinned.id, position: "after" })).toBe(groups);
+  const pinnedNow = previewTreeMove(groups, {}, { sourceId: history.id, targetId: pinned.id, position: "after" });
+  expect(pinnedNow.map((group) => group.nodes.map((node) => node.id))).toEqual([[history.id], [today.id, second.id]]);
+  const unpinnedNow = previewTreeMove(pinnedNow, {}, { sourceId: history.id, targetId: today.id, position: "after" });
+  expect(unpinnedNow.map((group) => group.nodes.map((node) => node.id))).toEqual([
+    [],
+    [today.id, history.id, second.id],
+  ]);
+  expect(previewTreeMove(groups, {}, { sourceId: second.id, targetId: today.id, position: "after" })).toBe(groups);
   const nested = [{ id: "history", nodes: [{ id: "workspace", label: "Workspace", children: [history, second] }] }];
   expect(previewTreeMove(nested, {}, { sourceId: second.id, targetId: history.id, position: "before" })).toBe(nested);
 });

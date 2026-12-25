@@ -68,6 +68,7 @@ export interface ExtensionTreeNode {
   canHide?: boolean;
   canDrag?: boolean;
   canDrop?: boolean;
+  canReorder?: boolean;
 }
 
 export interface ExtensionTreeSection {

@@ -57,6 +57,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   createMenuWhenExpression?: WorkbenchExtensionMenuWhenBuilder;
   createNavigationWhenExpression?: (
     when: WorkbenchExtensionMetadata["navigationItems"][number]["when"],
+    item: WorkbenchExtensionMetadata["navigationItems"][number],
   ) => string | undefined;
   createWebviewHostAdapters?: CreateBridgeWebviewHostAdapters;
   createWebviewProps?: CreateBridgeWebviewProps;

@@ -38,7 +38,7 @@ export const countTests = (log: string) => {
 
 export const isTestJob = (name: string) => {
   const leaf = name.split(" / ").at(-1) ?? name;
-  return /^(?:package_checks|database_tests_\w+|bun_contracts_\w+|integration_contracts_\w+|components_\w+|e2e_\w+|packaged_and_vite_e2e_\w+|quarantined_\w+|harness-(?:codex|claude-code|open-code|pi)|verify|functional|performance|P3 \w+)\b/.test(
+  return /^(?:windows_native_contracts|package_checks|database_tests_\w+|bun_contracts_\w+|integration_contracts_\w+|components_\w+|e2e_\w+|packaged_and_vite_e2e_\w+|quarantined_\w+|harness-(?:codex|claude-code|open-code|pi)|verify|functional|performance|P3 \w+)\b/.test(
     leaf,
   );
 };
@@ -65,7 +65,8 @@ export const testJobCategory = (name: string): TestCategory => {
   if (/^harness-/.test(leaf)) return "harness";
   if (/^(?:performance|P3 )/.test(leaf)) return "performance";
   if (/^(?:package_checks|verify)(?:\s|$)/.test(leaf)) return "packages";
-  if (/^(?:database_tests|bun_contracts|integration_contracts)_/.test(leaf)) return "backend";
+  if (/^(?:windows_native_contracts\b|(?:database_tests|bun_contracts|integration_contracts)_)/.test(leaf))
+    return "backend";
   if (/^components_/.test(leaf)) return "components";
   return "end-to-end";
 };

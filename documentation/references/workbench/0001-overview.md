@@ -82,24 +82,19 @@ focus keep their own feedback. Tree and navigation rows keep their selected back
 Use `SearchableMenu` or resource actions with `isSelected` for shared selection rows.
 Native Chakra menu choices use `Menu.ItemText` and `Menu.ItemIndicator` with the shared recipe.
 
-The floating Side Panel hides its launcher while open and restores it when closed.
-Drag the bubble or unused floating header space to the left, center, or right.
-Both share their saved alignment and move visibly while dragging. During a snap drag,
+Open the Side Panel from the navigation bar. Drag unused floating header space to the
+left, center, or right; the panel moves visibly while dragging. During a snap drag,
 three destination indicators appear above the status area, with the pointer's
-destination highlighted. Bubble indicators use the same small dots as widget drops,
-centered on the bubble's resting positions. The dots match the thickness of panel
-drop indicators. Floating-panel indicators are short markers at the
-bottom-left, center and bottom-right anchors, using the same gap as the panel's
-bottom edge. Releasing saves that alignment. Right-click either surface for
-**Align left**, **Align center**, or **Align right**. While the bubble has focus,
-Alt+Shift+Left/Right changes alignment. The floating header uses that shortcut in
-snap mode. These user preferences
-persist across projects and reloads.
+destination highlighted. They are short markers at the bottom-left, center and
+bottom-right anchors, using the same gap as the panel's bottom edge. Releasing saves
+that alignment. Right-click the header for **Align left**, **Align center**, or
+**Align right**. In snap mode, Alt+Shift+Left/Right on the focused header changes
+alignment. These user preferences persist across projects and reloads.
 
 Choose **Snap to alignment** or **Move freely** under **Floating panel movement**
 in Appearance or the floating header context menu. Snap is the default. Free
 movement follows the pointer horizontally and vertically without snap indicators;
-Alt+Shift+arrow keys move a focused floating header. The bubble keeps its alignment.
+Alt+Shift+arrow keys move a focused floating header.
 Resize from the top-left corner when aligned right, the top-right corner when aligned left,
 or either top corner when centered. Muted corner strokes appear on close hover,
 keyboard focus or while resizing. Docking targets use short borderless marks with
@@ -114,19 +109,11 @@ without replacing its saved frame. Panel policy can disable resizing.
 The public `floatingSidePanelPreferences` keys store movement (`snap` or `free`)
 and the user frame (`x`, `y`, `width`, `height`); an empty frame uses the default size.
 
-**Settings → Workbench → Appearance** contains **Show Side Panel bubble** and
-**Default Side Panel**. The picker offers the Side Panel's available tabs and a generic
-**Side Panel** option. Changing the default does not require clearing existing tabs.
-Clicking the bubble activates the chosen tab when present.
 Existing Side tabs keep their own resource when Main navigates elsewhere.
 If a panel allows only one tab, choosing it restores its default view while keeping its resource.
-An unavailable saved choice opens the generic shell and stays saved for when its
-extension is enabled again. The dashboard defaults to **New session** only while
-Sessions is enabled. Hiding the bubble leaves the regular panel controls
-available. Fullscreen uses its temporary Side overlay without changing the saved layout.
+Fullscreen uses its temporary Side overlay without changing the saved layout.
 
-The hidden launcher is inert and outside the accessibility tree. Panel content stays
-mounted while closed, so minimizing and reopening preserves drafts. See the
+Panel content stays mounted while closed, so minimizing and reopening preserves drafts. See the
 [menu selection gallery](../../../packages/ui/examples/gallery/gallery/overlays.canvas.tsx)
 and [Side Panel stories](../../../packages/pst-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
 

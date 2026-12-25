@@ -38,6 +38,7 @@ import {
   toWorkbenchWhenExpression,
 } from "@/workbench/public/extensions";
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
+import { sessionsNavigationWhen } from "../sessions/sessions-widget-flag";
 import { DeclaredExtensionSettings } from "./components/declared-extension-settings";
 import { ExtensionConnectionSettings } from "./components/extension-connection-settings";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
@@ -148,8 +149,10 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
           getApiClient().extensions.streamCommand(input.projectId, commandId, body, { signal }),
         createKeybindingWhenExpression: buildDashboardWorkbenchWhenExpression,
         createMenuWhenExpression: (contribution) => buildDashboardWorkbenchWhenExpression(contribution.when),
-        createNavigationWhenExpression: (when) =>
-          buildDashboardWorkbenchWhenExpression(toWorkbenchWhenExpression(when)),
+        createNavigationWhenExpression: (when, item) =>
+          [buildDashboardWorkbenchWhenExpression(toWorkbenchWhenExpression(when)), sessionsNavigationWhen(item)]
+            .filter(Boolean)
+            .join(" && ") || undefined,
         executeCommand: async (commandId, body, signal) => {
           const reportActionError = input.ctx.notifications.captureActionError("Extension command");
           const rawResponse = await input.executeCommand(input.projectId, commandId, body, signal);

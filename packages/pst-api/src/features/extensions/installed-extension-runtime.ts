@@ -57,8 +57,11 @@ export const createInstalledExtensionRuntime = (input: {
   const createRootWatcher = input.createRootWatcher ?? createExtensionRootWatcher;
   const createSourceWatcher = input.createSourceWatcher ?? createExtensionSourceWatcher;
   const createWebviewBuildManager = input.createWebviewBuildManager ?? createExtensionWebviewBuildManager;
-  const reportError = (err: unknown) =>
-    apiLogger.error({ err, event: "extensions.webview_build.error" }, "Extension webview build manager failed");
+  const reportError = (err: unknown, sourcePath?: string) =>
+    apiLogger.error(
+      { err, event: "extensions.webview_build.error", source_path: sourcePath },
+      "Extension webview build manager failed",
+    );
   // Forward reference to refresh(): a repo root sync that marks sources missing must reconcile the
   // source watcher and webview builds, which are only wired together once all processes exist below.
   let triggerRuntimeRefresh: () => Promise<void> = async () => {};

@@ -162,7 +162,7 @@ const registerStatusBarItems = (ext: NormalizedExtension, source: LoadedExtensio
       contribution: {
         ...contribution,
         ref: normalizeRef(ext, contribution.ref),
-        view: normalizeRef(ext, contribution.view),
+        view: contribution.view ? normalizeRef(ext, contribution.view) : undefined,
         popover: contribution.popover ? normalizeRef(ext, contribution.popover) : undefined,
         slot: contribution.slot,
       },

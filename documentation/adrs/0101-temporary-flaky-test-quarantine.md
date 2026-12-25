@@ -197,3 +197,64 @@ None of the 38 active Planner tickets owns this repair. Remove the version case 
 Cloud review `664c6acb-984f-491a-8b22-a873d79c3585` for [#3294](https://github.com/pufflyai/prompt-studio/pull/3294) exceeded 10 seconds in the recovery and workspace setup cases. Recovery recorded both writes at 9.17 seconds and finished cleanup at 10.80 seconds. The setup case had no phase log. Both passed on unchanged code in [the supplied dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50765131135/job/156662835996) and [the preceding dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50749355285/job/156608681773). Both passed locally and timed out with 5.5 seconds of simulated startup delay.
 
 No active Planner ticket owns these repairs. PS-1460 covered access renewal. Remove only these two modes and their dedicated diagnostics. This loses direct checks for recovery after repeated native failures, keeping repeated registration errors local and deferring registration during workspace initialization. Cancellation, missing checkouts, write permissions and renewal remain covered. Restore with an active owner, a timing repair and first-attempt Linux evidence for the original sync, handle, file, peer-read and cleanup assertions within 10 seconds.
+
+### 2026-12-22 — Forwarding conversation links on Windows
+
+The [Windows x64 dry run](https://github.com/pufflyai/prompt-studio/actions/runs/51017500294/job/157523956442) opened the startup conversation. After the second process exited successfully, the page still showed that conversation at the 5,000 ms deadline for opening the other project's link. Replaying the recorded URL against the requested project and session reproduced the assertion timeout. The trace does not show where forwarding stalled. The [preceding dry run](https://github.com/pufflyai/prompt-studio/actions/runs/50898504436/job/157124916741) passed with the same test, desktop forwarding, dashboard link handling and session opener.
+
+None of the 47 active Planner tickets owns this repair. Removing the case loses packaged desktop coverage on all platforms for startup and cross-project forwarding with both URL schemes, including the macOS bundle declaration and continued process lifetime. Restore it with an active owner, a repair for the missed navigation and first-attempt Windows x64 evidence covering the original cold launch, both forwarded links, deadlines, process checks and cleanup.
+
+### 2026-12-22 — API recovery and extension lifecycle
+
+Linux Cloud review `2aa7e687-8df8-4d7a-9a1e-af16ebf4d06e` for [PR #3316](https://github.com/pufflyai/prompt-studio/pull/3316) reported four failures before the workspace deadline. The tests and covered code were unchanged across both dry runs and review. All four passed locally through their package runner. None of the 47 active Planner tickets owns these repairs.
+
+- The first scheduler recovery row (no attachment) observed no dispatch after 20 waits of 25 ms. It passed in [3.68 s](https://github.com/pufflyai/prompt-studio/actions/runs/51017500294/job/157524241032) and [3.61 s](https://github.com/pufflyai/prompt-studio/actions/runs/50898504436/job/157125306683). Remove that row and retain direct recovery with an attachment.
+- The late successful webview build case exceeded the one-second uninstall guard. It passed in [1.01 s](https://github.com/pufflyai/prompt-studio/actions/runs/51017500294/job/157524240874) and [1.21 s](https://github.com/pufflyai/prompt-studio/actions/runs/50898504436/job/157125306737) overall. Remove only the successful completion case. Late failure reporting remains covered.
+- The blocked extension startup case exceeded 15 seconds. It passed in [5.83 s](https://github.com/pufflyai/prompt-studio/actions/runs/51017500294/job/157524240874) and [6.77 s](https://github.com/pufflyai/prompt-studio/actions/runs/50898504436/job/157125306737). Removing it loses the combined check for independent Cloud saves, offline readiness and starting a newly discovered owner once during a blocked lookup.
+- Legacy recovery still reported personal history downloading after eight seconds. It passed in [4.68 s](https://github.com/pufflyai/prompt-studio/actions/runs/51017500294/job/157524241168) and [3.82 s](https://github.com/pufflyai/prompt-studio/actions/runs/50898504436/job/157125306596). Remove recovery with incomplete owner metadata and unavailable tool policy. Complete owner inventory, file bytes, pending edits and removal protection remain covered.
+
+The log does not establish why these operations stalled. Restore each case with an active owner, a repair for its timing or observation failure and first-attempt Linux evidence for the original workload, assertions, deadlines and cleanup.
+
+### 2026-12-23 — Planner custom-tag lane details
+
+The custom-tag journey [passed in 41.3 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51067166449/job/157688807141) and [failed on Linux Chromium](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462484218) with the same test, Planner commands and board renderer. The [trace](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/artifacts/17649210354) shows Bravo expanded and the details command returning zero in 98 ms. The count never appeared within 15 seconds. The original journey passed locally in 49.8 seconds. Replaying the assertion against the recorded page reproduced the timeout. The trace does not explain why the count was missing.
+
+PS-1544 is archived and none of the 32 active tickets owns the repair. Remove only the custom-tag journey. The built-in lane still checks parent selection and clearing after the last child moves. Restore the removed case with an active owner, a fix for the missing count and first-attempt Linux Chromium evidence covering the original pagination, filters, search, disclosure, live ticket and tag changes, deadlines and cleanup.
+
+### 2026-12-23 — Disposable extension smoke state
+
+The packaged CLI cleanup case [passed in 6.17 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462484568) and [timed out on Apple Silicon](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584465) with the same test, command-only fixture, browser setup and cleanup code. Browser setup started at 1.63 seconds. The dashboard phase never started before the 30-second deadline. The case passed locally in 5.11 seconds. Holding browser launch reproduced the timeout and the subsequent process cleanup error. The log does not identify what stalled in CI.
+
+PS-330 is archived and none of the 34 active tickets owns the repair. Remove only this case. This loses packaged coverage on all platforms for removing the disposable directory after a successful run without `--keep-home`. The source test still checks removal when closing the browser fails. Restore the case with an active owner, a repair for the stall and first-attempt Apple Silicon evidence covering the original command, deadline, exit status, directory removal and clean shutdown.
+
+### 2026-12-23 — Forged diagnostics during packaged smoke
+
+The forged-diagnostic case passed on Apple Silicon in [5.51 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462484568) and [6.40 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584465). Local packaged CLI run 39724 on the same case and shutdown code at `2b085b913c` failed after 9.18 seconds. The command returned zero, but `home/runtime.json` remained. The last shutdown phase logged was `extension_runtime`, five seconds before exit. The log does not explain the stall.
+
+PS-1461 and PS-1540 are archived. No active ticket owns this shutdown failure. Remove this case and its two Linux quarantine entries. This loses the packaged check that printing a forged host registration error cannot fail an otherwise successful extension. Other smoke cases still check descriptor removal. Restore the case with an active owner, a shutdown repair and first-attempt Apple Silicon and Linux evidence covering the forged message, successful report, original deadlines and cleanup.
+
+### 2026-12-23 — Download availability after document progress
+
+The document progress case passed in [7.03 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462483666) and [11.91 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536583280). Linux cloud review `b3d43c69-6388-4b9a-a25e-83d88f629d0c` at `4b50eab021` failed the same case after 18.54 seconds. Download remained unavailable for 10 seconds after reconnect and selection. The case, fixture, account and publication logic were unchanged. All five cases passed locally through the API runner in 8.39 seconds.
+
+PS-1585 is archived and no active ticket owns this failure. Remove only the document progress case. Active and completed activation still exercise independent retries. This loses the check that reconnecting and advancing documents leaves failed tool setup awaiting explicit retry. Restore it with an active owner, a repair for the availability miss and first-attempt Linux evidence covering the original reconnect, tool state, attempt counts, installation, deadlines and cleanup.
+
+### 2026-12-23 — Opening Main fullscreen with Side attached
+
+PS-1627 owns the new Side Panel journey. The [release candidate](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526) and [isolated review](https://github.com/pufflyai/prompt-studio/actions/runs/51338811328/job/158604785588) passed. On the same commit as isolated review, [PR CI](https://github.com/pufflyai/prompt-studio/actions/runs/51338823155/job/158604925391) still showed the floating Side Panel five seconds after the first Escape. Replaying the recorded dialog state reproduced the assertion timeout. The trace does not show why Escape missed.
+
+Local Apple Silicon verification at `a70e1e7bf3` on [PR #3350](https://github.com/pufflyai/prompt-studio/pull/3350) reached the project shell without the Home option within five seconds. Project file preparation took 5,190 ms. The test, project creation, Home and fullscreen handling were unchanged from the release candidate.
+
+Run the complete case once in quarantine on each affected platform. Match only the first Escape visibility failure on Linux x64 and the missing Home option on Darwin arm64. Other failures, setup and cleanup remain blocking. Restore each platform after repairing its cause and obtaining first-attempt Chromium evidence for the full journey with the original gestures, assertions, deadlines and cleanup. Remove the diagnostic message when restoring Linux.
+
+### 2026-12-23 — Second Escape after closing Side
+
+The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536584526) passed. Only the first Escape diagnostic changed in this journey. On [Linux x64](https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649443517) and [Apple Silicon](https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649442821), Side closed but Exit Main fullscreen remained pressed five seconds after the second Escape. Replaying the captured state reproduced the missing Enter button. The unchanged journey passed locally on Apple Silicon. The traces do not establish why Escape missed.
+
+PS-1627 owns this signature on both platforms. Keep the later Home focus check blocking. Restore each platform after repairing the missed exit and completing the full journey on the first attempt with the original keys, assertions, deadlines and cleanup. Remove the second Escape diagnostic when both are restored.
+
+### 2026-12-23 — Cancelling an unavailable relay watch
+
+The cancellation case passed in [6.63 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51315318813/job/158536583384) and [7.06 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/51293366147/job/158462482634). On unchanged code [Windows](https://github.com/pufflyai/prompt-studio/actions/runs/51348343618/job/158649443935) reported database migration just before the 10-second deadline and timed out at 10,005 ms. Adding 5.9 seconds of startup delay outside the test reproduced the deadline locally. This does not identify the Windows delay.
+
+No active Planner ticket owns this case. Remove only the cancellation mode. Missing checkout recovery still checks parent abort and handle cleanup. This loses direct coverage of syncing during repeated registration failure and preventing the scheduled retry after abort. Restore with an owner, a timing repair and first-attempt Windows evidence for sync, handle cleanup and no registration across the two-second retry boundary within the original deadline.

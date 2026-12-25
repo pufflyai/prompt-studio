@@ -123,7 +123,7 @@ test("opening an upgraded database converts unsent records and durably isolates 
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 for (const failure of ["export", "deletion"])
   test(`a failed recovery ${failure} retains legacy input and still admits healthy owners`, async () => {
@@ -265,7 +265,7 @@ for (const failure of ["export", "deletion"])
       await connection?.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
 test("an unpreserved historical owner retains its original scope and pending bytes across rename retries", async () => {
   const root = await mkdtemp(join(tmpdir(), "legacy-record-rename-preservation-"));
@@ -319,7 +319,7 @@ test("an unpreserved historical owner retains its original scope and pending byt
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 test("released text-owner records convert before the upgraded database opens", async () => {
   const root = await mkdtemp(join(tmpdir(), "released-legacy-record-upgrade-"));

@@ -2,6 +2,7 @@ import { Box, type StackProps } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useCombinedRefs } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
+import type { TreeListNode } from "./tree-list.types";
 import type { TreeListPreview } from "./tree-list-preview";
 import { toGapDragId } from "./tree-list-reorder";
 
@@ -10,6 +11,11 @@ export const canStartTreeListDrag = (target: EventTarget | null) => {
   const control = target.closest("button, a, input, textarea, select, [role=button]");
   return !control || control.hasAttribute("data-tree-list-focus-id");
 };
+
+// A row the host moves with a native drag (for example to pin it) must not also start a pointer reorder,
+// which would capture the drag and drop it back on itself.
+export const isSortableNode = (node: TreeListNode, movable: boolean) =>
+  node.canReorder !== false && !(movable && node.canDrag);
 
 interface SortableHostProps {
   id: string;

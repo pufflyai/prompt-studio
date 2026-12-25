@@ -45,18 +45,18 @@ test("a compiled host starts the bundled Pi when there is no Pi on PATH", async 
     }
 
     const packageRoot = join(root, "node_modules/@earendil-works/pi-coding-agent");
-    mkdirSync(join(packageRoot, "dist"), { recursive: true });
+    mkdirSync(join(packageRoot, "dist/bundle"), { recursive: true });
     writeFileSync(
       join(packageRoot, "package.json"),
       JSON.stringify({
         name: "@earendil-works/pi-coding-agent",
-        version: "0.79.10",
-        bin: { pi: "dist/cli.js" },
+        version: "1.11.0",
+        bin: { pi: "dist/bundle/cli.js" },
         exports: { ".": { import: "./dist/index.js" } },
       }),
     );
     writeFileSync(join(packageRoot, "dist/index.js"), "export {};");
-    writeFileSync(join(packageRoot, "dist/cli.js"), 'console.log("0.79.10");');
+    writeFileSync(join(packageRoot, "dist/bundle/cli.js"), 'console.log("1.11.0");');
 
     const launcher = join(root, "launcher.ts");
     const probe = join(root, "probe.ts");
@@ -77,7 +77,7 @@ test("a compiled host starts the bundled Pi when there is no Pi on PATH", async 
     expect(build.exitCode, build.stderr.toString()).toBe(0);
     const run = Bun.spawnSync([executable, probe]);
     expect(run.exitCode, run.stderr.toString()).toBe(0);
-    expect(JSON.parse(run.stdout.toString())).toEqual({ version: "0.79.10", output: "0.79.10" });
+    expect(JSON.parse(run.stdout.toString())).toEqual({ version: "1.11.0", output: "1.11.0" });
   } finally {
     // Windows can briefly retain the compiled executable after both children exit (ADR 0039).
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

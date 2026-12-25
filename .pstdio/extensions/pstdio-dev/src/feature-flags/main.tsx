@@ -7,6 +7,7 @@ import type { Flags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
 const key = ["feature-flags"];
+const restartTour = () => window.parent.postMessage({ kind: "psdev.tour.restart" }, "*");
 
 const useFlag = (name: keyof Flags, save: (patch: Partial<Flags>) => Promise<Flags>) => {
   const queries = useQueryClient();
@@ -53,10 +54,12 @@ const Widget = () => {
     machine_tokens_enabled: useFlag("machine_tokens_enabled", save),
     teams_enabled: useFlag("teams_enabled", save),
     managed_extensions_enabled: useFlag("managed_extensions_enabled", save),
+    sessions_widget_enabled: useFlag("sessions_widget_enabled", save),
   };
   return (
     <FeatureFlags
       t={t}
+      onRestartTour={document.documentElement.hasAttribute("data-psdev-tour") ? restartTour : undefined}
       flags={flags.data}
       controls={controls}
       error={flags.error?.message}

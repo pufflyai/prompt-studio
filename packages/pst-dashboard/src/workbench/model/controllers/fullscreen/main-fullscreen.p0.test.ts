@@ -90,3 +90,17 @@ test("temporary Side keeps focus while background layout changes", () => {
   expect(w.focus.getActiveRegion()).toBe("side");
   expect(w.context.get("sideFocus")).toBe(true);
 });
+
+test("the Side panel toggle reopens the floating Side panel in Main fullscreen without changing the layout", async () => {
+  const w = createWorkbench();
+  w.shell.setSidePanelPresentation("closed");
+  const before = structuredClone(w.host.getSnapshot());
+  w.fullscreen.enter();
+  expect(w.fullscreen.store.getState().sideOpen).toBe(false);
+  expect(w.commands.isCommandEnabled("workbench.keyboard.toggle.side")).toBe(true);
+  await w.commands.executeCommand("workbench.keyboard.toggle.side");
+  expect(w.fullscreen.store.getState()).toEqual({ active: true, sideOpen: true });
+  await w.commands.executeCommand("workbench.keyboard.toggle.side");
+  expect(w.fullscreen.store.getState()).toEqual({ active: true, sideOpen: false });
+  expect(w.host.getSnapshot()).toEqual(before);
+});

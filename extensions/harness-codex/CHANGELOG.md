@@ -1,5 +1,13 @@
 # harness-codex
 
+## 0.48.10
+
+_2026-12-22_
+
+### Patch Changes
+
+- 6ee3cea: Update the bundled Codex CLI to 0.179.0.
+
 ## 0.48.9
 
 _2026-12-16_

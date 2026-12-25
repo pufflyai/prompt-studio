@@ -2,6 +2,7 @@ import {
   defineCommandPaletteResource,
   type ExtensionContextBase,
   type ExtensionSession,
+  type JsonObject,
   l10n,
   type TreeNode,
   type TreeRendererMoveParams,
@@ -18,6 +19,8 @@ import { isNicknamePrefix, sessionNickname } from "./session-nickname";
 import { pinSession, readPinnedSessions, readSessionPins, setSessionPinned } from "./session-pins";
 
 const pinnedSessionsGroupId = "pinned-sessions";
+// TODO(SDK): set `canReorder: false` directly once the released SDK types it.
+const fixedRow = { canReorder: false } as Partial<TreeNode>;
 const historyDropId = "session-history-drop";
 
 const sessionDayLabel = (date: Date) => {
@@ -45,8 +48,8 @@ const sessionActivityDate = (session: ExtensionSession) =>
 const sessionNodes = async (
   ctx: ExtensionContextBase,
   sessions: Awaited<ReturnType<typeof ctx.sessions.query>>["items"],
-  workspaceId?: string,
-  pinned = false,
+  pinned: boolean,
+  side: boolean,
 ) => {
   const pins = await readSessionPins(ctx, sessions);
   const nodes: TreeNode[] = [];
@@ -63,6 +66,7 @@ const sessionNodes = async (
         id: `date:${date}`,
         label: sessionDayLabel(activityDate),
         canDrop: true,
+        ...fixedRow,
         disabled: true,
       });
     }
@@ -75,6 +79,8 @@ const sessionNodes = async (
       resource,
       canDrag: true,
       canDrop: true,
+      // History follows activity order: a drop there only unpins and never moves a session to another day.
+      ...(pinned ? {} : fixedRow),
       contextMenuActions: [
         {
           id: "pin",
@@ -84,14 +90,20 @@ const sessionNodes = async (
           params: { sessionId: session.id, pinned: !pinned },
         },
       ],
-      target: workspaceId
+      // The widget and workspace lists open sessions beside the current page.
+      target: side
         ? { kind: "panel", panel: sessionBrowser.panels.conversation, resource, open: "preview" }
         : sessionTarget(resource),
     });
   }
   return nodes;
 };
-const queryPage = async (ctx: ExtensionContextBase, input: TreeRendererQueryParams, cursor?: string) => {
+const queryPage = async (
+  ctx: ExtensionContextBase,
+  input: TreeRendererQueryParams,
+  widget: boolean,
+  cursor?: string,
+) => {
   const workspaceId = input.renderer.resource?.type === "workspace" ? input.renderer.resource.id : undefined;
   const page = await ctx.sessions.query({
     limit: 50,
@@ -100,19 +112,19 @@ const queryPage = async (ctx: ExtensionContextBase, input: TreeRendererQueryPara
     search: input.filter?.trim() || undefined,
     ...(cursor ? { cursor } : {}),
   });
-  const nodes = await sessionNodes(ctx, page.items, workspaceId);
+  const nodes = await sessionNodes(ctx, page.items, false, widget || Boolean(workspaceId));
   return { nodes, workspaceId, nextCursor: page.nextCursor ?? undefined };
 };
-export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererPageParams) => {
+export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererPageParams, widget = false) => {
   if (input.cursor.startsWith("pinned:")) {
     const workspaceId = input.renderer.resource?.type === "workspace" ? input.renderer.resource.id : undefined;
     const page = await readPinnedSessions(ctx, workspaceId, input.filter?.trim(), input.cursor.slice(7));
     return {
-      nodes: await sessionNodes(ctx, page.items, workspaceId, true),
+      nodes: await sessionNodes(ctx, page.items, true, widget || Boolean(workspaceId)),
       nextCursor: page.nextCursor ? `pinned:${page.nextCursor}` : undefined,
     };
   }
-  const { nodes, nextCursor } = await queryPage(ctx, input, input.cursor);
+  const { nodes, nextCursor } = await queryPage(ctx, input, widget, input.cursor);
   return { nodes, nextCursor };
 };
 // Dropping next to a pinned session pins or reorders the dragged one there; dropping anywhere
@@ -141,25 +153,49 @@ export const pinDroppedSession = async (
   }
   if (pins.get(id)) await setSessionPinned(ctx, { sessionId: id, pinned: false });
 };
-export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQueryParams): Promise<TreeViewSection[]> => {
-  const { nodes, workspaceId, nextCursor } = await queryPage(ctx, input);
+export const browseHeader = async (input: { renderer: { resource?: { type: string; id: string } } }) => {
+  const workspaceId = input.renderer.resource?.type === "workspace" ? input.renderer.resource.id : undefined;
+  return {
+    items: [
+      {
+        id: "new",
+        label: l10n("commands.new", "New session"),
+        icon: "plus",
+        action: {
+          kind: "command" as const,
+          target: {
+            command: create.ref,
+            params: { ...(workspaceId ? { workspaceId } : {}), side: true } as JsonObject,
+          },
+        },
+      },
+    ],
+  };
+};
+export const browse = async (
+  ctx: ExtensionContextBase,
+  input: TreeRendererQueryParams,
+  widget = false,
+): Promise<TreeViewSection[]> => {
+  const { nodes, workspaceId, nextCursor } = await queryPage(ctx, input, widget);
   const pinned = await readPinnedSessions(ctx, workspaceId, input.filter?.trim());
-  const pinnedNodes = await sessionNodes(ctx, pinned.items, workspaceId, true);
+  const pinnedNodes = await sessionNodes(ctx, pinned.items, true, widget || Boolean(workspaceId));
   const hasHistory = Boolean(nodes.length || nextCursor || pinnedNodes.length || pinned.nextCursor);
   const history: TreeNode[] =
     pinnedNodes.length && !nodes.length && !nextCursor
       ? [
           {
             id: historyDropId,
-            label: l10n("sessions.pinDropTarget", "Drop a session here"),
+            label: l10n("sessions.unpinnedEmpty", "No other sessions"),
+            rowVariant: "empty-state",
             tone: "muted",
+            disabled: true,
             canDrop: true,
+            ...fixedRow,
           },
         ]
       : nodes;
-  let visibleNodes: TreeNode[] = hasHistory
-    ? history
-    : [{ id: "empty", label: l10n("sessions.empty", "No sessions yet"), disabled: true }];
+  let visibleNodes: TreeNode[] = hasHistory ? history : [];
   if (workspaceId)
     visibleNodes = [
       {
@@ -190,12 +226,16 @@ export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQuery
             nodes: pinnedNodes.length
               ? pinnedNodes
               : [
+                  // Stays a drop target so a session can be pinned into the empty group.
                   {
                     id: pinnedSessionsGroupId,
-                    label: l10n("sessions.pinDropTarget", "Drop a session here"),
+                    label: l10n("sessions.pinnedEmpty", "No pinned sessions"),
                     icon: "pin",
+                    rowVariant: "empty-state" as const,
                     tone: "muted" as const,
+                    disabled: true,
                     canDrop: true,
+                    ...fixedRow,
                   },
                 ],
             nextCursor: pinned.nextCursor ? `pinned:${pinned.nextCursor}` : undefined,
@@ -204,22 +244,32 @@ export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQuery
       : []),
     {
       id: "sessions",
-      label: l10n("sessions.title", "Sessions"),
+      // The widget's popover header already shows "Sessions" and New session.
+      ...(widget
+        ? {}
+        : {
+            label: l10n("sessions.title", "Sessions"),
+            actions: [
+              {
+                id: "new",
+                label: l10n("commands.new", "New session"),
+                icon: "plus",
+                command: create.ref,
+                params: workspaceId ? { workspaceId } : {},
+              },
+            ],
+          }),
       collapsible: false,
-      actions: [
-        {
-          id: "new",
-          label: l10n("commands.new", "New session"),
-          icon: "plus",
-          command: create.ref,
-          params: workspaceId ? { workspaceId } : {},
-        },
-      ],
+      ...(workspaceId ? {} : { emptyState: { title: l10n("sessions.empty", "No sessions yet") } }),
       nodes: visibleNodes,
       nextCursor: workspaceId ? undefined : nextCursor,
     },
   ];
 };
+/** The experimental status-bar widget lists the same sessions but opens them in the Side panel. */
+export const browseWidget = (ctx: ExtensionContextBase, input: TreeRendererQueryParams) => browse(ctx, input, true);
+export const browseWidgetPage = (ctx: ExtensionContextBase, input: TreeRendererPageParams) =>
+  browsePage(ctx, input, true);
 export const search = defineCommandPaletteResource({
   id: "sessions",
   title: l10n("sessions.title", "Sessions"),

@@ -1,6 +1,8 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { BROWSER_LOGIN_FRAGMENT_PARAM, type RuntimeReadyResponse } from "pst-api-contracts";
+import { shutdownLogger } from "../../lib/logger";
 import type { AppBindings } from "../../types";
+import type { RuntimeAdmission } from "./runtime-admission";
 import {
   type BrowserSessions,
   isRuntimeBearerAuthorized,
@@ -45,7 +47,10 @@ export type RuntimeRouteDeps = {
   host: RuntimeHost;
   browserSessions: BrowserSessions;
   activity: () => Promise<RuntimeActivitySummary>;
-  cancelActivity: () => Promise<void>;
+  admission: RuntimeAdmission;
+  cancelActivity: (activity: RuntimeActivitySummary) => Promise<void>;
+  /** Project folders the operating system does not let this process read. */
+  blockedFolders: () => Promise<string[]>;
 };
 
 const isExpectedInstance = (value: unknown, instanceId: string) => {
@@ -117,6 +122,8 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
 
   routes.get("/activity", async (c) => c.json(await deps.activity()));
 
+  routes.get("/folder-access", async (c) => c.json({ blocked: await deps.blockedFolders() }));
+
   routes.post("/promote", async (c) => {
     const body = await readJson(c.req.raw);
     if (!isExpectedInstance(body, deps.host.instanceId)) {
@@ -134,13 +141,26 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
     }
 
     const force = (body as Record<string, unknown>).force === true;
-    const activity = await deps.activity();
-    if (hasActivity(activity) && !force) {
-      return c.json({ activity, error: "runtime_active" }, 409);
+    const result = await deps.admission.shutdown(deps.activity, force, (body as Record<string, unknown>).confirmation);
+    if (result.state === "closing") return c.json({ error: "runtime_closing" }, 409);
+    if (result.state === "active") {
+      return c.json({ activity: result.activity, confirmation: result.confirmation, error: "runtime_active" }, 409);
     }
 
-    if (force) await deps.cancelActivity();
-    deps.host.announceShutdown();
+    // Admission has closed. A failed cleanup must not strand a runtime that can no longer accept work.
+    try {
+      if (force || hasActivity(result.activity)) await deps.cancelActivity(result.activity);
+    } catch (err) {
+      shutdownLogger.warn(
+        { err, event: "runtime.shutdown.activity_cleanup_failed" },
+        "Activity cleanup failed during shutdown",
+      );
+    }
+    try {
+      deps.host.announceShutdown();
+    } catch (err) {
+      shutdownLogger.warn({ err, event: "runtime.shutdown.announcement_failed" }, "Could not announce shutdown");
+    }
     setTimeout(() => void deps.host.shutdown(), 0);
     return c.json({ ok: true as const }, 202);
   });

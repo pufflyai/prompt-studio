@@ -1,6 +1,7 @@
 export { evaluateStorageExpression, formatViewDate } from "pst-sync-contracts";
 export { type CollectionPageSelection, readCollectionPage } from "./collection-page";
 export { createCollectionRecordsIfAbsent, patchCollectionRecords, readCollectionRecords } from "./collection-records";
+export { defineCollectionSource } from "./collection-source";
 export {
   type CollectionQueryField,
   type CollectionViewSelection,

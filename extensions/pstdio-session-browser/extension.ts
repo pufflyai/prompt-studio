@@ -7,6 +7,7 @@ import {
   defineNavigationTree,
   definePage,
   definePlacement,
+  defineStatusBarItem,
   defineView,
   defineViewMenu,
   l10n,
@@ -15,11 +16,20 @@ import {
   workbenchModes,
   workbenchPages,
   workbenchResourceKinds,
+  workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "./refs";
 import { act } from "./src/actions";
 import { askAgent } from "./src/ask-agent";
-import { browse, browsePage, pinDroppedSession, search } from "./src/browse";
+import {
+  browse,
+  browseHeader,
+  browsePage,
+  browseWidget,
+  browseWidgetPage,
+  pinDroppedSession,
+  search,
+} from "./src/browse";
 import { browseChangeHeads, changeHeads, readChange } from "./src/changes";
 import { connectionRefresh } from "./src/controls";
 import { copySessionId } from "./src/copy-session-id";
@@ -127,6 +137,11 @@ const draft = definePage({
   panelView: viewer.ref,
   slots: [],
 });
+const listHeader = defineView({
+  id: "list-header",
+  title: l10n("sessions.actions", "Session actions"),
+  body: { kind: "actionBar", orientation: "horizontal", query: (_ctx, input) => browseHeader(input) },
+});
 const list = defineView({
   id: "list",
   title: l10n("sessions.title", "Sessions"),
@@ -143,6 +158,38 @@ const list = defineView({
     onMove: pinDroppedSession,
   },
 });
+// Experiment behind the `sessions_widget_enabled` flag: global search covers sessions, so the widget has none.
+const widgetList = defineView({
+  id: "widget-list",
+  title: l10n("sessions.title", "Sessions"),
+  icon: "messages-circle",
+  header: { view: listHeader.ref },
+  body: {
+    kind: "tree",
+    defaultExpandedNodeIds: ["workspace-sessions"],
+    structure: [{ id: "sessions", collapsible: false }],
+    refreshEvents: [viewDataEvents.sessionsChanged, sessionPinsChanged],
+    body: browseWidget,
+    page: browseWidgetPage,
+    onMove: pinDroppedSession,
+  },
+});
+// The status bar shows "Sessions" with a new-activity dot. Its popover holds the list.
+const sessionsStatus = defineStatusBarItem({
+  id: "sessions",
+  label: l10n("sessions.title", "Sessions"),
+  icon: "messages-circle",
+  popover: widgetList.ref,
+  activity: {
+    resourceKind: workbenchResourceKinds.session,
+    browseHeads: browseChangeHeads.ref,
+    refreshEvents: [viewDataEvents.sessionsChanged],
+    refreshFields: ["change_positions", "archived"],
+  },
+  slot: workbenchSlots.statusBarLeading,
+  // TODO(SDK): drop the cast once the released SDK types optional `view`, `label` and `activity`.
+} as unknown as Parameters<typeof defineStatusBarItem>[0]);
+
 const links = defineView({
   id: "linked-resources",
   title: l10n("links.related", "Related resources"),
@@ -195,10 +242,10 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [conversation, list, links],
+  views: [conversation, list, widgetList, listHeader, links],
   pages: [sessions, compose, session, draft],
   placements: [viewer],
-  viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
+  statusBarItems: [sessionsStatus],
   navigationItems: [
     defineNavigationItem({
       id: "sessions",
@@ -223,6 +270,7 @@ export default defineExtension({
       resourceScope: "project",
     }),
   ],
+  viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
   commandPaletteResources: [search],
   resourcePresentations: [
     {
@@ -251,7 +299,10 @@ export default defineExtension({
       layer: "go",
       key: "S",
       sticky: true,
-      action: { kind: "page", page: sessions.ref },
+      // TODO(SDK): drop the cast once the released SDK types the `status` navigation target.
+      action: { kind: "status", item: sessionsStatus.ref } as unknown as Parameters<
+        typeof defineKeybinding
+      >[0]["action"],
     }),
   ],
 });

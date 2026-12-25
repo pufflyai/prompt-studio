@@ -4,7 +4,8 @@ import { previewTreeMove, type TreeMoveIntent } from "./tree-move-preview";
 export interface PendingTreeMove {
   token: symbol;
   intent: TreeMoveIntent;
-  saved?: { after: symbol | undefined };
+  /** The read and body current when the write landed. A later read or body includes the move. */
+  saved?: { after: symbol | undefined; body?: TreeViewSection[] };
 }
 export interface TreeMoveSnapshot {
   body: TreeViewSection[];
@@ -17,7 +18,11 @@ export interface TreeMoveBatch {
 }
 type CurrentTreeMoveSnapshot = TreeMoveSnapshot & { scope: string; revision?: symbol };
 const isActive = (pending: TreeMoveBatch, current: CurrentTreeMoveSnapshot) =>
-  pending.scope === current.scope && pending.moves.some((move) => !move.saved || move.saved.after === current.revision);
+  pending.scope === current.scope &&
+  pending.moves.some(
+    (move) =>
+      !move.saved || (move.saved.after === current.revision && (!move.saved.body || move.saved.body === current.body)),
+  );
 
 export const appendTreeMoveBatch = (
   pending: TreeMoveBatch,

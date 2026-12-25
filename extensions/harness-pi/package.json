@@ -1,6 +1,6 @@
 {
   "name": "harness-pi",
-  "version": "0.47.0",
+  "version": "0.47.1",
   "displayName": "Pi",
   "description": "Contributes the optional Pi coding agent harness.",
   "publisher": "pstdio",
@@ -23,7 +23,8 @@
   "dependencies": {
     "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
     "cross-spawn": "7.1.2",
-    "@earendil-works/pi-coding-agent": "0.79.10"
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0"
   },
   "devDependencies": {
     "@types/cross-spawn": "6.0.6",

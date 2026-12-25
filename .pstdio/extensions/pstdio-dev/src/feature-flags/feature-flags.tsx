@@ -8,7 +8,7 @@ import {
   SettingsContentSkeleton,
   Switch,
 } from "@pstdio/ui";
-import { Flag } from "lucide-react";
+import { RotateCcw, Wrench } from "lucide-react";
 import { type Flags, flagDefinitions } from "./definitions";
 
 interface FlagControl {
@@ -22,6 +22,7 @@ interface FeatureFlagsProps {
   flags?: Flags;
   error?: string;
   onRetry: () => void;
+  onRestartTour?: () => void;
   controls: Record<keyof Flags, FlagControl>;
 }
 
@@ -47,9 +48,22 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
   );
   return (
     <Stack gap="0" maxH="100dvh" minH="0" overflow="hidden">
-      <PopoverHeader flexShrink="0" icon={<Flag size="1em" />} title={t("flags.title", "Feature flags")} />
+      <PopoverHeader
+        flexShrink="0"
+        icon={<Wrench size="1em" />}
+        title={t("devTools.title", "Dev tools")}
+        actions={
+          props.onRestartTour && (
+            <Button size="xs" variant="outline" onClick={props.onRestartTour}>
+              <RotateCcw />
+              {t("devTools.restartTour", "Restart tour")}
+            </Button>
+          )
+        }
+      />
       <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
         <Stack gap="xs">
+          <Text textStyle="label/M/medium">{t("flags.title", "Feature flags")}</Text>
           <Text color="fg.muted" textStyle="paragraph/S/regular">
             {t("flags.scope", "Changes apply to all projects on this installation.")}
           </Text>
@@ -57,7 +71,7 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
             flagDefinitions.map(({ key, name: label, description }) => {
               const name = t(...label);
               const { pending, onChange, failure } = controls[key];
-              const checked = pending ?? flags[key];
+              const checked = pending ?? flags[key] === true;
               return (
                 <HStack key={key} gap="md" justify="space-between">
                   <Stack flex="1" minW="0" minH="4rem" justify="center" position="relative">

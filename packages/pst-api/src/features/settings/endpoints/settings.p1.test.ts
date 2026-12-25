@@ -62,6 +62,7 @@ describe("/v1/settings", () => {
       machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
+      sessions_widget_enabled: false,
     });
   });
 
@@ -79,6 +80,7 @@ describe("/v1/settings", () => {
       machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
+      sessions_widget_enabled: false,
     });
   });
 
@@ -102,6 +104,7 @@ describe("/v1/settings", () => {
       machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
+      sessions_widget_enabled: false,
     });
   });
 });
@@ -124,6 +127,7 @@ test("validates and synchronizes notification opt-in without changing capacity",
     machine_tokens_enabled: false,
     teams_enabled: false,
     managed_extensions_enabled: false,
+    sessions_widget_enabled: false,
   });
   const current = await context.app.request("/v1/settings");
   expect(await current.json()).toEqual({
@@ -132,10 +136,11 @@ test("validates and synchronizes notification opt-in without changing capacity",
     machine_tokens_enabled: false,
     teams_enabled: false,
     managed_extensions_enabled: false,
+    sessions_widget_enabled: false,
   });
 });
 
-for (const flag of ["managed_extensions_enabled", "teams_enabled", "machine_tokens_enabled"])
+for (const flag of ["managed_extensions_enabled", "teams_enabled", "machine_tokens_enabled", "sessions_widget_enabled"])
   test(`keeps ${flag} independent of other settings`, async () => {
     const patch = (body: unknown) =>
       context.app.request("/v1/settings", {

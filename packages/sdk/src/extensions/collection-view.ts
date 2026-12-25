@@ -9,6 +9,7 @@ import type {
   RendererCallback,
   StorageRecordIndex,
 } from "pst-api-contracts/extension-kernel";
+import { defineCollectionSource, sourceSelection } from "../data/collection-source";
 import { type CollectionViewSelection, readCollectionViewPage } from "../data/collection-view";
 import type { CollectionQueryField } from "../data/collection-view-filter";
 import { readCollectionTableStatistics } from "./collection-table-statistics";
@@ -29,11 +30,9 @@ export const collectionViewQuery = (input: {
   titleField?: string;
   fields?: Record<string, CollectionQueryField>;
 }) => {
-  const { index, attributes = [], idField = "id", titleField = "title" } = input;
-  const fields: Record<string, CollectionQueryField> = {
-    title: { field: titleField, kind: "string", sortable: true },
-    ...input.fields,
-  };
+  const { attributes = [] } = input;
+  const source = defineCollectionSource(input);
+  const { index, idField, titleField, fields } = source;
   for (const attribute of attributes)
     fields[attribute.id] ??= {
       field: attribute.id,
@@ -51,24 +50,13 @@ export const collectionViewQuery = (input: {
           }
         : {}),
     };
-  const selection = (params: KanbanRendererQueryParams): CollectionViewSelection => ({
-    index: index.name,
-    fields,
-    select: [
-      ...new Set([
-        idField,
-        titleField,
-        ...(params.page?.fields ?? []).flatMap((name) => (fields[name] ? [fields[name].field] : [])),
-      ]),
-    ],
-    where: { field: idField, op: "notEmpty" },
-    filter: params.filter,
-    sorts: params.sorts,
-    orderBy: index.orderBy,
-    groups: [params.settings?.columnGrouping ?? "none", params.settings?.rowGrouping ?? "none"],
-    searchFields: params.page?.searchFields ?? params.page?.fields ?? ["title"],
-    page: params.page,
-  });
+  const selection = (params: KanbanRendererQueryParams) =>
+    sourceSelection(source, {
+      page: params.page,
+      filter: params.filter,
+      sorts: params.sorts,
+      groups: [params.settings?.columnGrouping ?? "none", params.settings?.rowGrouping ?? "none"],
+    });
 
   const query = async (ctx: ExtensionContextBase, params: KanbanRendererQueryParams) => {
     const result = await readCollectionViewPage(ctx.storage, selection(params));
