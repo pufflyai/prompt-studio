@@ -13,6 +13,7 @@ import { resolveDefaultExtensionsConfig } from "../features/extensions/default-e
 import { refreshProjectSkillsInRepos } from "../features/extensions/extension-skill-cleanup";
 import { syncRepoExtensionsForProjectFolder } from "../features/extensions/repo-extensions";
 import { resumeRestoredFolderSetup } from "../features/projects/project-folder";
+import { listBlockedProjectFolders } from "../features/runtime/folder-access";
 import { resolveOrphanedSessions } from "../features/sessions/startup";
 import {
   inProjectWorkspaceQueue,
@@ -213,6 +214,15 @@ const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortS
   }
 };
 
+const reportBlockedFolders = async (deps: RouteDeps, signal?: AbortSignal) => {
+  const folders = await listBlockedProjectFolders(deps, signal);
+  if (!folders.length) return;
+  apiLogger.error(
+    { event: "runtime.folder_access.blocked", folders },
+    "The operating system does not let this runtime read some project folders. On macOS it applies the permissions of the app that started the runtime. Restart Prompt Studio from the desktop app.",
+  );
+};
+
 export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, options?: StartupTaskOptions) => {
   const defaultExtensionPreparation = (async () => {
     signal?.throwIfAborted();
@@ -238,10 +248,22 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
   await syncInstalledExtensionsForProjects({
     extensionApiMode: deps.extensionApiMode,
     extensionService: deps.extensionService,
+    onLoadFailure: ({ error, sourcePath }) =>
+      apiLogger.error(
+        { err: error, event: "startup.installed_extension.error", source_path: sourcePath },
+        "An installed extension could not be read during startup",
+      ),
     onProjectExtensionInstancesPruned: async ({ projectId }) => {
       await refreshProjectSkillsInRepos(deps, projectId);
     },
     projectService: deps.projectService,
+  }).catch((error) => {
+    signal?.throwIfAborted();
+    // A problem with the shared extension folder must not keep projects from starting.
+    apiLogger.error(
+      { err: error, event: "startup.installed_extensions.error" },
+      "Installed extensions could not be synced during startup",
+    );
   });
   for (const project of await deps.projectService.list()) {
     signal?.throwIfAborted();
@@ -253,9 +275,16 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
       workspaceService: deps.workspaceService,
     }).catch((error) => {
       // A project removed while startup ran has nothing left to sync.
-      if (!(error instanceof ProjectNotFoundError) || error.projectId !== project.id) throw error;
+      if (error instanceof ProjectNotFoundError && error.projectId === project.id) return;
+      signal?.throwIfAborted();
+      // One project's folder must not keep the remaining projects from starting.
+      apiLogger.error(
+        { err: error, event: "startup.repo_extensions.error", project_id: project.id },
+        "Project extensions could not be synced during startup",
+      );
     });
   }
+  registerBackgroundTask(reportBlockedFolders(deps, signal), options);
   registerBackgroundTask(
     defaultExtensionPreparation.then(async (installed) => {
       if (signal?.aborted || projectIds.length === 0) return;
@@ -277,7 +306,12 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
         signal?.throwIfAborted();
         if (!(await deps.projectService.get(projectId))) continue;
         await deps.extensionRuntimeCatalog.activate(projectId).catch((error) => {
-          if (!(error instanceof ProjectNotFoundError) || error.projectId !== projectId) throw error;
+          if (error instanceof ProjectNotFoundError && error.projectId === projectId) return;
+          signal?.throwIfAborted();
+          apiLogger.error(
+            { err: error, event: "startup.project_activation.error", project_id: projectId },
+            "Project extensions could not be activated during startup",
+          );
         });
       }
     }),

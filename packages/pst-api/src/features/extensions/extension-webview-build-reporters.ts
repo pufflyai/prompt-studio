@@ -16,7 +16,7 @@ export type CreateExtensionWebviewBuildManagerInput = {
   loadSource?: (sourcePath: string) => Promise<LoadedExtension>;
   /** Production inspection can decline after executable source ownership is revoked. */
   inspectSource?: (sourcePath: string) => Promise<LoadedExtension | null>;
-  onError?: (error: unknown) => void;
+  onError?: (error: unknown, sourcePath?: string) => void;
   /** Notify clients after a complete accepted frontend set is actually published. */
   reportPublication?: (
     installedExtensionId: string,

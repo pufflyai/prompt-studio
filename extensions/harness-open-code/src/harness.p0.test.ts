@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createOpencodeHarness } from "./harness";
 import { ctx, harnessDefaults, serviceOverrides } from "./harness.test-helpers";
-import { acceptedPrompt, emptyMessages, nativeMessagesResponse } from "./native-api.test-helpers";
+import { acceptedPrompt, emptyMessages, nativeMessagesResponse, pendingResponse } from "./native-api.test-helpers";
 import { recordingSink } from "./opencode-session-poller.test-helpers";
 
 // --- Helpers ---
@@ -237,7 +237,7 @@ describe("cancellation", () => {
       }
 
       if (method === "POST" && url.includes("/api/session/oc-1/prompt")) {
-        return new Promise<Response>(() => {});
+        return pendingResponse(init!.signal!);
       }
 
       if (method === "POST" && url.includes("/api/session/oc-1/interrupt")) {
@@ -288,7 +288,7 @@ describe("cancellation", () => {
         }
 
         if (method === "POST" && url.includes("/api/session/oc-1/prompt")) {
-          return new Promise<Response>(() => {});
+          return pendingResponse(init!.signal!);
         }
 
         if (method === "POST" && url.includes("/api/session/oc-1/interrupt")) {

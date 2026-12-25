@@ -10,6 +10,15 @@ const bindingSchema = z.object({
   identityRevision: z.string().optional(),
   memoryRevision: z.string().optional(),
 });
+// Only a new dedicated session has a guarded workspace for this exact admission key.
+// Routine threads can share a private session and must never inherit steering.
+export async function recoveredDedicated(ctx: CommandContext, key: string, sessionId: string) {
+  const record = await ctx.storage.records.read(ctx.storage.records.id(`external-workspace:${key}`));
+  if (!record.exists || record.deleted) return false;
+  const binding = bindingSchema.parse(record.value);
+  return !binding.retired && (await ctx.sessions.get(sessionId))?.workspaceId === binding.workspaceId;
+}
+
 type Snapshot = { agentId: string; identityRevision: string; memoryRevision: string };
 
 const workspaceUnavailable = () =>
