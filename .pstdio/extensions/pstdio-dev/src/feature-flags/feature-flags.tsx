@@ -1,4 +1,4 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionViewRenderContext } from "@pstdio/sdk/extensions";
 import {
   AlertMessage,
@@ -8,7 +8,8 @@ import {
   SettingsContentSkeleton,
   Switch,
 } from "@pstdio/ui";
-import { RotateCcw, Wrench } from "lucide-react";
+import { Check, RotateCcw, Wrench } from "lucide-react";
+import type { TourChoice } from "../tour/model";
 import { type Flags, flagDefinitions } from "./definitions";
 
 interface FlagControl {
@@ -22,12 +23,13 @@ interface FeatureFlagsProps {
   flags?: Flags;
   error?: string;
   onRetry: () => void;
-  onRestartTour?: () => void;
+  tours?: TourChoice[];
+  onStartTour?: (index: number) => void;
   controls: Record<keyof Flags, FlagControl>;
 }
 
 export const FeatureFlags = (props: FeatureFlagsProps) => {
-  const { t, flags, error, onRetry, controls } = props;
+  const { t, flags, error, onRetry, controls, tours = [], onStartTour } = props;
   const alert = (message: string, retry: () => void, onDismiss: () => void) => (
     <AlertMessage
       compact
@@ -53,8 +55,8 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
         icon={<Wrench size="1em" />}
         title={t("devTools.title", "Dev tools")}
         actions={
-          props.onRestartTour && (
-            <Button size="xs" variant="outline" onClick={props.onRestartTour}>
+          tours.length === 1 && (
+            <Button size="xs" variant="outline" onClick={() => onStartTour?.(0)}>
               <RotateCcw />
               {t("devTools.restartTour", "Restart tour")}
             </Button>
@@ -62,6 +64,39 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
         }
       />
       <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
+        {tours.length > 1 && (
+          <Stack gap="xs" mb="md">
+            <Text textStyle="label/M/medium">{t("devTools.reviewTours", "Review tours")}</Text>
+            {tours.map((tour, index) => (
+              <Button
+                key={tour.title}
+                size="sm"
+                variant="outline"
+                h="auto"
+                py="xs"
+                justifyContent="space-between"
+                textAlign="start"
+                whiteSpace="normal"
+                onClick={() => onStartTour?.(index)}
+              >
+                <Stack gap="0" minW="0">
+                  <Text textStyle="label/S/medium">{tour.title}</Text>
+                  {tour.reference && (
+                    <Text textStyle="paragraph/S/regular" color="fg.muted">
+                      {tour.reference}
+                    </Text>
+                  )}
+                </Stack>
+                {tour.seen && (
+                  <Badge colorPalette="green">
+                    <Check size="1em" />
+                    {t("devTools.tourSeen", "Seen")}
+                  </Badge>
+                )}
+              </Button>
+            ))}
+          </Stack>
+        )}
         <Stack gap="xs">
           <Text textStyle="label/M/medium">{t("flags.title", "Feature flags")}</Text>
           <Text color="fg.muted" textStyle="paragraph/S/regular">

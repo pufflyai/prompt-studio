@@ -1,10 +1,10 @@
 import { defineCommand } from "@pstdio/sdk/extensions";
-import { readTour } from "./model";
+import { readTours } from "./model";
 
 export const tourCommand = defineCommand({
   id: "tour.read",
-  title: "Read the preview tour",
+  title: "Read the preview tours",
   cli: true,
   readOnly: true,
-  run: () => readTour(),
+  run: () => readTours(),
 });

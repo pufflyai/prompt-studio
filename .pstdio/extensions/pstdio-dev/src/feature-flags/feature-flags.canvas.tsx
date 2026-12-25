@@ -1,13 +1,14 @@
 import { Box, Stack } from "@chakra-ui/react";
 import { Wrench } from "lucide-react";
 import { useState } from "react";
+import type { TourChoice } from "../tour/model";
 import { StatusWidget } from "../webview/status-widget";
 import { hasFeatureFlags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
 export default { title: "Extensions/Prompt Studio Dev/Dev tools", component: FeatureFlags };
 
-export const Widget = () => {
+const DevTools = ({ tours }: { tours: TourChoice[] }) => {
   const [flags, setFlags] = useState({
     teams_enabled: false,
     managed_extensions_enabled: false,
@@ -29,7 +30,8 @@ export const Widget = () => {
             sessions_widget_enabled: control("sessions_widget_enabled"),
           }}
           onRetry={() => {}}
-          onRestartTour={() => {}}
+          tours={tours}
+          onStartTour={() => {}}
         />
       </Box>
       <Box h="8">
@@ -38,3 +40,15 @@ export const Widget = () => {
     </Stack>
   );
 };
+
+export const Widget = () => <DevTools tours={[{ seen: false }]} />;
+
+export const SeveralTours = () => (
+  <DevTools
+    tours={[
+      { title: "Extensions open in a dialog", reference: "PS-101 · #201", seen: true },
+      { title: "Drag previews and queue editing", reference: "PS-102 · #202", seen: false },
+      { title: "Simpler workspace settings", seen: false },
+    ]}
+  />
+);
