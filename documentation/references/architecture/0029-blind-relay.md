@@ -5,11 +5,41 @@ It cannot read project content. Clients encrypt, merge and decide what data mean
 keeps one latest state per document and the updates after it, and it checks access, sizes and
 quotas from metadata alone.
 
-This replaces the grouped relay in the [synchronization contracts](0026-synchronization-contracts.md).
-Clients sync an extension's records through one relay document, the record stream
-([ADR 0102](../../adrs/0102-record-stream-sync.md)); to the relay it is an ordinary document.
-Clients use the encrypted document protocol. The grouped relay remains for upgrade and
-legacy test coverage until PS-824 removes it.
+Released clients sync each extension's records through its own
+[record stream](../../adrs/0102-record-stream-sync.md). The SQLite pilot uses
+[one stream per space](0026-synchronization-contracts.md#sqlite-pilot).
+Both appear to the relay as encrypted documents.
+
+## Protocol 2 and project upgrades
+
+The SQLite client addresses `records-v2` separately in the shared project space
+and the signed-in user's private space. A latest state names encrypted page
+blobs directly. It includes a summary of device counters and the sequence
+through which it covers accepted updates. Older documents can still refer to
+trees of blobs. Keep the protocol 1 manifest routes and their reachability
+checks while those documents can be read.
+
+An oversized encrypted update can travel as a blob with a small pointer in
+the update stream. The update envelope limit below does not cap the size of
+a text field. A protocol 2 client can upload a blob of up to 8 MiB in one
+request. The relay checks the declared length and hash before accepting it.
+Larger uploads use the multipart routes.
+
+1. An authorized client explicitly sends a project cutover request. Under the
+   project lock the relay changes the format once and records the time.
+   The response includes the last protocol 1 sequence of each shared document
+   and each private document belonging to the caller. Retrying does not
+   restart the retention period.
+2. Protocol 1 uploads return HTTP 426 with `project-upgraded`. A bridge client
+   stops uploading, reads the frozen documents and records the heads it
+   applied. Local edits remain available for the [upgrade](0025-database-upgrades.md).
+3. After 30 days, cleanup can retire protocol 1 payloads. The relay keeps
+   the project format and the frozen heads. A later read of a retired
+   document returns HTTP 410 with `document-retired`. Treating it as a new
+   empty stream could incorrectly certify an incomplete device.
+
+Projects that have never cut over stay on protocol 1. This retention window
+has no effect on the user's local PGlite backup.
 
 ## Protocol
 
@@ -20,7 +50,7 @@ identity and SHA-256 schemas.
 | --- | --- |
 | Update | `updateId`, encrypted `payload`, `blobIds` |
 | Latest state | `stateId`, `baseStateId`, `through` (last included update), encrypted `payload`, encrypted `summary`, `blobIds` |
-| Blob | `sha256` and `byteLength` of the encrypted bytes, uploaded in numbered parts |
+| Blob | `sha256` and `byteLength` of the encrypted bytes, uploaded in one request or numbered parts |
 | Live message | `spaceOwner`, opaque `topic` and encrypted `payload` |
 
 Every other value the relay keeps is routing metadata (R9): project ID, document ID, owner
@@ -29,8 +59,9 @@ strings of 16 to 128 letters, digits, `_` or `-`. Blob, update and state IDs are
 document ID is a keyed hash of the document name, so devices of a space find the same document
 while the relay learns nothing about the name. See [Encryption](#encryption).
 
-Every request sends `pstdio-sync-protocol: 1` and `Authorization: Bearer <access token>`. A
-different version gets HTTP 426 with `error: "protocol-unsupported"`, the supported versions and
+Every request sends `Authorization: Bearer <access token>` and the
+`pstdio-sync-protocol` header. Released clients send `1` and the SQLite
+Records transport sends `2`. An unsupported version gets HTTP 426 with `error: "protocol-unsupported"`, the supported versions and
 a message that tells the person to update (R29). The token's workbench must be the project in
 the path. A path for private project data (a `personal` space in the code) must name the
 token's user. Previously issued personal-account tokens use the account ID as their private-space owner. Blob ID lists hold at most 100,000 IDs.
@@ -41,6 +72,8 @@ Upgrade the account manager and Relay together before enabling team sharing. Rel
 
 | Route under `/sync/projects/~<project>[/spaces/~<owner>]` | Method | Result |
 | --- | --- | --- |
+| `/cutover` (project only, protocol 2) | POST | Frozen document IDs, space owners and last sequences visible to the caller |
+| `/blobs/~<blob>` (protocol 2) | PUT bytes with `pstdio-sha256` and `Content-Length` | `{}` |
 | `/documents/~<document>/updates` | POST update | `{ sequence, duplicate }` |
 | `/documents/~<document>/read` | POST `{ after }` | Latest state metadata and the updates after `after`, or `state-required` |
 | `/documents/~<document>/state` | POST latest state | `{ state }`, or 409 `stale-state` with the current state |

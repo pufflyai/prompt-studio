@@ -1,10 +1,10 @@
-import { and, asc, count, gt } from "drizzle-orm";
+import { and, asc, count, eq, gt } from "drizzle-orm";
 import type { ReadResult, StateInfo } from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import { assertProjectActive, rejection } from "./accounts";
-import type { connectRelay } from "./database";
+import type { connectRelay, RelayTransaction } from "./database";
 import { type DocumentAddress, documentWhere, stateWhere, updateWhere } from "./document-address";
-import { syncDocuments, syncStates, syncUpdates } from "./document-schema";
+import { retiredHeads, syncDocuments, syncStates, syncUpdates } from "./document-schema";
 import type { PayloadObjects } from "./payloads";
 
 // Bounds one read, so a far-behind device pages through updates instead of loading them all.
@@ -41,6 +41,23 @@ const mapLimited = async <T, R>(
   return results;
 };
 
+const readDocument = async (transaction: RelayTransaction, address: DocumentAddress) => {
+  const [document] = await transaction.select().from(syncDocuments).where(documentWhere(address));
+  if (document && document.spaceOwner !== address.spaceOwner) throw rejection(404, "not-found");
+  // After payload cleanup an expired stream must never earn an empty bridge receipt.
+  if (!document) {
+    const [retired] = await transaction
+      .select()
+      .from(retiredHeads)
+      .where(and(eq(retiredHeads.projectKey, address.projectKey), eq(retiredHeads.documentId, address.documentId)));
+    if (retired) {
+      if (retired.spaceOwner !== address.spaceOwner) throw rejection(404, "not-found");
+      throw rejection(410, "document-retired");
+    }
+  }
+  return document;
+};
+
 export const createDocumentReads = (
   connection: ReturnType<typeof connectRelay>,
   payloads: PayloadObjects,
@@ -52,8 +69,7 @@ export const createDocumentReads = (
         db.transaction(
           async (transaction) => {
             await assertProjectActive(transaction, address.projectKey);
-            const [document] = await transaction.select().from(syncDocuments).where(documentWhere(address));
-            if (document && document.spaceOwner !== address.spaceOwner) throw rejection(404, "not-found");
+            const document = await readDocument(transaction, address);
             const lastSequence = document?.lastSequence ?? 0;
             const [state] = document?.stateId
               ? await transaction.select().from(syncStates).where(stateWhere(address, document.stateId))

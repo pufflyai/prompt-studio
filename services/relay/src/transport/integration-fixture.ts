@@ -65,9 +65,9 @@ const initializeTransportFixture = async ({
   phase("complete");
 };
 
-export const createTransportFixture = () => {
-  const input = process.env.SYNC_TEST_DATABASE_URL;
-  const endpoint = process.env.SYNC_TEST_OBJECT_ENDPOINT;
+export const createTransportFixture = (isolated?: { databaseUrl: string; objectEndpoint: string }) => {
+  const input = isolated?.databaseUrl ?? process.env.SYNC_TEST_DATABASE_URL;
+  const endpoint = isolated?.objectEndpoint ?? process.env.SYNC_TEST_OBJECT_ENDPOINT;
   if (!input || !endpoint) throw new Error("Run through the isolated relay transport fixture");
   const admin = new Client({ connectionString: input });
   const suffix = crypto.randomUUID().replaceAll("-", "");

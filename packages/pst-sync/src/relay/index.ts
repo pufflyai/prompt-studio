@@ -22,6 +22,7 @@ export {
   type OrderedReceipt,
   type OrderedStreamEntry,
 } from "./ordered-stream-entry";
+export { createBridgeDownload, cutoverProject, ProjectUpgradedError } from "./project-upgrade";
 export type { AssetReferences } from "./record-assets";
 export { decodeRecordFrame, encodeRecordFrame, type RecordFrame, recordFrameCost } from "./record-frames";
 export { createRecordStreamSync, recordFrameLimit } from "./record-stream";

@@ -3,6 +3,7 @@ import { syncDocuments, syncStates, syncUpdates } from "./document-schema";
 
 /** One document. Its ID is random; a null space owner marks the project's shared space. */
 export interface DocumentAddress {
+  format?: 1 | 2;
   projectKey: string;
   spaceOwner: string | null;
   documentId: string;

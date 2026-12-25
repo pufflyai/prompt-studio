@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { openSummary, type SyncSpace, sealState } from "../encryption";
+import { openState, openSummary, type SyncSpace, sealState } from "../encryption";
 import type { DocumentRelay } from "./document-sync-types";
 
 const empty = new Y.Doc();
@@ -18,8 +18,22 @@ const isEmptySummary = (summary: Uint8Array) =>
 export const retireRelayDocument = async (input: {
   space: SyncSpace;
   documentId: string;
-  relay: Pick<DocumentRelay, "read" | "replace">;
+  relay: Pick<DocumentRelay, "read" | "replace" | "state" | "bridge">;
 }) => {
+  if (input.relay.bridge?.upgraded()) {
+    const { state, lastSequence } = await input.relay.read(Number.MAX_SAFE_INTEGER);
+    if (!state && lastSequence === 0) return "absent";
+    if (
+      !state ||
+      state.through !== lastSequence ||
+      !isEmptySummary(await openSummary(input.space, input.documentId, state))
+    )
+      return "frozen";
+    const bytes = await openState(input.space, input.documentId, state, await input.relay.state(state));
+    if (bytes.length !== emptyState.length || !bytes.every((byte, i) => byte === emptyState[i])) return "frozen";
+    await input.relay.bridge.complete(lastSequence);
+    return "retired";
+  }
   // A device that replaced the state between the read and the replacement makes it stale.
   for (let attempt = 0; attempt < 3; attempt++) {
     const { state, lastSequence } = await input.relay.read(Number.MAX_SAFE_INTEGER);

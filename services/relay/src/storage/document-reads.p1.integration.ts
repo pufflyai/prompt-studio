@@ -4,6 +4,7 @@ import { defaultRelayLimits, type RelayLimits } from "../limits";
 import { connectRelay } from "./database";
 import { createDocumentReads } from "./document-reads";
 import { createPayloadObjects } from "./payloads";
+import { retireLegacyDocuments } from "./retire-legacy-documents";
 import { createSyncFixture, encode, randomId } from "./sync-fixture";
 
 const fixture = createSyncFixture();
@@ -90,3 +91,22 @@ test("a read that runs out of budget still returns its first update", async () =
   expect(sequences(page)).toEqual([3]);
   expect(counted.opened).toBe(1);
 }, 30_000);
+
+test("an expired document cannot be mistaken for an empty stream on bridge restart", async () => {
+  const { sync } = fixture.open();
+  const address = document();
+  await appendUpdates(sync, address, 7);
+  const control = connectRelay(fixture.databaseUrl);
+  connections.push(control);
+  const heads = () => sync.cutover(address.projectKey, device.accountId, device.accountId);
+  const initial = await heads();
+  expect(await sync.documents.read(address, 0)).toMatchObject({ lastSequence: 7 });
+  await retireLegacyDocuments(control, new Date(Date.now() + 31 * 86400000));
+  expect(await heads()).toEqual(initial);
+  const restarted = fixture.open().sync;
+  await expect(restarted.documents.read(address, 0)).rejects.toMatchObject({ status: 410 });
+  await expect(restarted.documents.read({ ...address, spaceOwner: "other" }, 0)).rejects.toMatchObject({ status: 404 });
+  expect(await restarted.documents.read({ ...address, documentId: randomId("new") }, 0)).toMatchObject({
+    lastSequence: 0,
+  });
+});

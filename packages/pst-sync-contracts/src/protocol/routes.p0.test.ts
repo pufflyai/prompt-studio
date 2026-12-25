@@ -27,6 +27,21 @@ test("opaque identities never become path segments", () => {
   expect(path).toBe("/sync/projects/~..%2F../live");
 });
 
+test("a flat blob can be uploaded directly in either project space", () => {
+  expect(syncRoute(`/sync/projects/~p/blobs/~${blobId}`)).toEqual({
+    kind: "blob-put",
+    projectId: "p",
+    spaceOwner: null,
+    blobId,
+  });
+  expect(syncRoute(`/sync/projects/~p/spaces/~u/blobs/~${blobId}`)).toEqual({
+    kind: "blob-put",
+    projectId: "p",
+    spaceOwner: "u",
+    blobId,
+  });
+});
+
 test("capability discovery and explicit manifest uploads have distinct protocol routes", () => {
   expect(syncRoute("/sync/projects/~project%2F1/capabilities")).toEqual({
     kind: "capabilities",
@@ -47,4 +62,10 @@ test("unknown operations and named document identities are rejected", () => {
   expect(syncRoute("/sync/projects/~p/documents/~notes/read")).toBeNull();
   expect(syncRoute(`/sync/projects/~p/blobs/~${blobId}/parts/0`)).toBeNull();
   expect(syncRoute("/v1/workbenches/~w/extensions/~x/snapshot")).toBeNull();
+});
+
+test("cutover only addresses the whole project", () => {
+  expect(syncRoute("/sync/projects/~project%2F1/cutover")).toEqual({ kind: "cutover", projectId: "project/1" });
+  expect(syncPath({ kind: "cutover", projectId: "project/1" })).toBe("/sync/projects/~project%2F1/cutover");
+  expect(syncRoute("/sync/projects/~p/spaces/~u/cutover")).toBeNull();
 });

@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { identitySchema } from "../wire";
-import { payloadSchema, sequenceSchema, syncIdSchema } from "./envelopes";
+import { payloadSchema, sequenceSchema, storedUpdateSchema, syncIdSchema } from "./envelopes";
 
 /** Live routing evolves independently of the durable HTTP protocol. */
 export const liveProtocolVersion = 2;
+export const supportedLiveProtocolVersions = [2, 3] as const;
+export type LiveProtocolVersion = (typeof supportedLiveProtocolVersions)[number];
+export const inlineUpdateMaxBytes = 64 * 1024;
 export const liveProtocolHeader = "pstdio-live-protocol";
 const space = { spaceOwner: identitySchema.nullable() };
 const topic = { ...space, topic: syncIdSchema };
@@ -22,7 +25,7 @@ export const liveClientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("result"), ...call, payload: payloadSchema, done: z.boolean() }),
   z.strictObject({ type: z.literal("call-error"), ...call, error: callError }),
 ]);
-export const liveServerMessageSchema = z.discriminatedUnion("type", [
+const serverMessages = [
   z.strictObject({ type: z.literal("ready"), protocolVersion: z.number().int().positive() }),
   z.strictObject({
     type: z.literal("control-result"),
@@ -31,13 +34,6 @@ export const liveServerMessageSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("event"), ...topic, deviceId: identitySchema, payload: payloadSchema }),
   z.strictObject({ type: z.literal("subscribers"), ...topic, active: z.boolean() }),
-  z.strictObject({
-    type: z.enum(["changed", "discovered"]),
-    ...space,
-    documentId: syncIdSchema,
-    lastSequence: sequenceSchema,
-    stateId: syncIdSchema.nullable(),
-  }),
   z.strictObject({
     type: z.literal("invocation"),
     ...call,
@@ -54,9 +50,19 @@ export const liveServerMessageSchema = z.discriminatedUnion("type", [
     done: z.boolean(),
   }),
   z.strictObject({ type: z.literal("call-error"), ...call, error: callError }),
+] as const;
+const notice = { ...space, documentId: syncIdSchema, lastSequence: sequenceSchema, stateId: syncIdSchema.nullable() };
+export const liveServerMessageSchema = z.discriminatedUnion("type", [
+  ...serverMessages,
+  z.strictObject({ type: z.enum(["changed", "discovered"]), ...notice }),
+]);
+export const live3ServerMessageSchema = z.discriminatedUnion("type", [
+  ...serverMessages,
+  z.strictObject({ type: z.literal("changed"), ...notice, update: storedUpdateSchema.optional() }),
+  z.strictObject({ type: z.literal("discovered"), ...notice }),
 ]);
 export type LiveClientMessage = z.infer<typeof liveClientMessageSchema>;
 export type LiveControlMessage = Extract<LiveClientMessage, { requestId?: string }>;
-export type LiveServerMessage = z.infer<typeof liveServerMessageSchema>;
+export type LiveServerMessage = z.infer<typeof liveServerMessageSchema> | z.infer<typeof live3ServerMessageSchema>;
 
 export const signedDeviceCallSchema = z.strictObject({ payload: payloadSchema, signature: payloadSchema });

@@ -4,6 +4,11 @@ import type { SyncSpace } from "../encryption";
 import type { AssetStore, DocumentStore, StorageOwner } from "../shared";
 
 export interface DocumentRelay {
+  bridge?: {
+    upgraded(): boolean;
+    freeze(): Promise<void>;
+    complete(head: number): Promise<void>;
+  };
   read(after: number): Promise<ReadResult>;
   state(state: StateInfo): Promise<Uint8Array>;
   update(update: UpdateEnvelope): Promise<UpdateResult>;
@@ -27,6 +32,8 @@ export interface SyncFailure {
   envelope: unknown;
 }
 export interface DocumentSyncInput {
+  /** A verified v1 document can prove its position again when this home converts. */
+  checkpoint?: (sequence: number, state: Uint8Array) => Promise<void>;
   owner: StorageOwner;
   store: DocumentStore;
   space: SyncSpace;
