@@ -4,7 +4,7 @@ import {
   getDashboardExtensionsRegisteredProjectId,
   subscribeDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
-import type { WorkbenchCore } from "@/workbench/public/index";
+import type { WorkbenchCore, WorkbenchPageLocationBrowser } from "@/workbench/public/index";
 
 interface ExtensionLink {
   projectId: string;
@@ -29,6 +29,18 @@ export const readExtensionLink = (url: string): ExtensionLink | undefined => {
   } catch {
     return undefined;
   }
+};
+
+/** Take the link that started the dashboard out of the address, for the workbench of the project it names. */
+export const takeInitialExtensionLink = (
+  browser: WorkbenchPageLocationBrowser | undefined,
+  projectId: string | undefined,
+) => {
+  const link = browser && readExtensionLink(browser.current().url);
+  if (!link || link.projectId !== projectId) return undefined;
+  // The dialog has no page of its own, so the project restores its usual page underneath.
+  browser.replace({ url: `/projects/${encodeURIComponent(projectId)}`, state: undefined });
+  return link;
 };
 
 /** Open a link that started the dashboard, once its project has restored the page underneath. */
