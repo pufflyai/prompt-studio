@@ -4,6 +4,7 @@ import {
   type DeliveryAuthorization,
   type DeliveryJournal,
   type DeliveryTransport,
+  deferAuthorization,
   dispatchDelivery,
   recoverDelivery,
   resolveDelivery,
@@ -211,4 +212,48 @@ test.each(["append", "stop"] as const)("a timestamp cannot confirm an uncertain 
     "only confirms the start",
   );
   expect(await resolveDelivery(journal, "delivery-1", 2, { kind: "abandon" })).toMatchObject({ status: "abandoned" });
+});
+
+test.each([
+  true,
+  false,
+])("a confirmed rate limit before or after sleep retries once (sleep first %s)", async (sleepFirst) => {
+  const { journal } = fixture();
+  const current = (await journal.read("delivery-1"))!;
+  await journal.save(current, { ...current, target: { ...target, threadTs: "1710000000.000001" } });
+  let now = sleepFirst ? 20 * 60_000 : 1;
+  let posts = 0;
+  const attempt = () =>
+    dispatchDelivery({
+      id: current.id,
+      journal,
+      transport: {
+        post: async () =>
+          ++posts === 1
+            ? { kind: "rateLimited", retryAfterMs: 3000 }
+            : { kind: "delivered", messageId: "1710000000.000002" },
+      },
+      authorize: async () => true,
+      loadText: async () => "Hi",
+      now: () => now,
+    });
+  expect(await attempt()).toMatchObject({ retryAt: now + 3000 });
+  now += 20 * 60_000;
+  expect(await attempt()).toMatchObject({ status: "delivered" });
+  await attempt();
+  expect(posts).toBe(2);
+});
+
+test("authorization backoff cannot reopen a settled delivery or extend a manual retry", async () => {
+  const { journal } = fixture();
+  const original = (await journal.read("delivery-1"))!;
+  const alert = { ...original, id: "alert-test" };
+  await journal.save(original, alert);
+  const manual = { ...alert, revision: 2, attempts: 1 };
+  await journal.save(alert, manual);
+  expect(await deferAuthorization(journal, manual)).toBeUndefined();
+  const delivered = { ...manual, revision: 3, status: "delivered" as const, receipt: "1710000000.000002" };
+  await journal.save(manual, delivered);
+  expect(await deferAuthorization(journal, alert)).toBeUndefined();
+  expect(await journal.read(alert.id)).toEqual(delivered);
 });
