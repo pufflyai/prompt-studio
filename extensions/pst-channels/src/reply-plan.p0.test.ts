@@ -2205,34 +2205,3 @@ test("a missing Supervisor leaves independent conversations running and explains
   expect(state.prompts).toHaveLength(2);
   expect(state.prompts[1]).toEndWith("Second question");
 });
-
-test("a workspace hook interrupted by a harness reload keeps the accepted mention and posts exactly once", async () => {
-  const { ctx, state, posts, drain, finish, inbound, storage } = await setup();
-  const execute = ctx.commands.execute;
-  let interrupted = false;
-  ctx.commands.execute = (async (command, input) => {
-    if (!interrupted && command.id === "external-start") {
-      interrupted = true;
-      return {
-        ok: false,
-        status: "failed",
-        code: "handler_threw",
-        error: { code: "extension_runtime_generation_stale", message: "reloading" },
-      };
-    }
-    return execute(command, input);
-  }) as CommandContext["commands"]["execute"];
-  await drain(2);
-  expect(interrupted).toBe(true);
-  expect((await inbound())?.status).toBe("submitting");
-  expect(state.prompts).toHaveLength(0);
-  await acceptInbound(storage, root);
-  await drain(3);
-  state.messages = planned;
-  await drain(2);
-  finish("completed");
-  await drain(5);
-  expect(state.prompts).toHaveLength(1);
-  expect(posts).toEqual([opening, "The build is green again."]);
-  expect((await inbound())?.status).toBe("completed");
-});

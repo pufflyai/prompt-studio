@@ -59,3 +59,37 @@ test.skipIf(process.platform === "win32")(
     }
   },
 );
+
+test.skipIf(process.platform === "win32")(
+  "a sibling finishing during shell verification leaves the active request usable",
+  async () => {
+    const authority = createInvocationAuthority("device");
+    const request = (id: string) =>
+      authority.issue(
+        "project",
+        { kind: "session-request", sessionId: id, requestId: `${id}:1`, deviceId: "device" },
+        () => true,
+      );
+    const a = request("a");
+    const b = request("b");
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    try {
+      await a.bindCli!(process.ppid, async () => {
+        started.resolve();
+        await resume.promise;
+        return true;
+      });
+      await b.bindCli!(process.ppid, async () => false);
+      const proof = read();
+      await started.promise;
+      b.revoke();
+      resume.resolve();
+      expect(await authority.verify(await proof, "project")).toMatchObject({ subject: { sessionId: "a" } });
+    } finally {
+      resume.resolve();
+      a.revoke();
+      b.revoke();
+    }
+  },
+);

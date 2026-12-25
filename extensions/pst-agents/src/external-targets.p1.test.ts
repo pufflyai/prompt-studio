@@ -698,32 +698,3 @@ test("a restarted gateway recovers an in-progress dedicated thread and steers ea
   expect(f.inputs).toHaveLength(2);
   expect(f.inputs[1]?.target).toEqual({ kind: "existing", sessionId: "s1", steerIfRequestId: "r1" });
 });
-
-test("a reload during Slack workspace setup leaves the same mention eligible for one admission", async () => {
-  const f = await fixture();
-  const { revision } = await f.resolve();
-  const input = { ...f.start(), revision, prompt: "Exact Slack task" };
-  const create = f.ctx.workspaces.create;
-  const removed: string[] = [];
-  f.ctx.workspaces.create = async () =>
-    ({
-      id: "interrupted",
-      projectId: f.ctx.projectId,
-      providerState: "ready",
-      setupError: `Hook "provider.hook.provision" threw: Extension runtime load for project ${f.ctx.projectId} was invalidated before it could publish`,
-    }) as never;
-  f.ctx.workspaces.delete = async (id) => {
-    removed.push(id);
-    return { deleted: true } as never;
-  };
-  await expect(startExternal.run(f.context(gateway), input)).rejects.toMatchObject({
-    code: "extension_runtime_generation_stale",
-  });
-  expect(removed).toEqual(["interrupted"]);
-  expect(f.inputs).toHaveLength(0);
-  f.ctx.workspaces.create = create;
-  const next = await startExternal.run(f.context(gateway), input);
-  expect(next.status).toBe("submitted");
-  expect((await startExternal.run(f.context(gateway), input)).target).toEqual(next.target);
-  expect(f.inputs).toHaveLength(1);
-});

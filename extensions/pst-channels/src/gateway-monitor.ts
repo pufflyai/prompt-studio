@@ -1,7 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { canDispatch, type Delivery, type DeliveryJournal, deferAuthorization } from "./delivery";
 import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
-import { isHostBusy } from "./host-busy";
 import { ownsGateway } from "./outbound";
 import { describeConnection, installed, providerOf } from "./providers";
 import { type Connection, deliveryJournal, type Health, readConnection } from "./store";
@@ -54,31 +53,17 @@ export const monitorGateway = (ctx: CommandContext, running: Connection, workerI
   ctx.signal.addEventListener("abort", cancel, { once: true });
   if (ctx.signal.aborted) cancel();
 
-  const verify = async (background: boolean) => {
+  const check = async (background: boolean) => {
     if (background) {
       const current = await readConnection(ctx.storage, running.teamId);
       if (signal.aborted || !ownsGateway(current.value, running)) return stop("ownership_changed");
     }
     nextHeartbeat = Date.now() + heartbeatMs;
-    const current = await describeConnection(ctx, running, "status", signal);
+    const current = await describeConnection(ctx, running, "status").catch(() => null);
     if (!(await installed(ctx, providerOf(running.teamId), revision))) return stop("provider_unavailable");
     if (current?.info.health !== "verified") return stop("gateway_unavailable");
     if (current.info.workerId !== workerId) return stop("gateway_replaced");
     return !signal.aborted;
-  };
-  // An unrelated extension can change the catalog during a heartbeat. Hold callers
-  // until the very same worker and installation verify again. Never cache a failed check.
-  const check = async (background: boolean) => {
-    for (const delay of [0, 100, 500, 1500, 3000]) {
-      if (delay) await Bun.sleep(delay);
-      if (signal.aborted) return false;
-      try {
-        return await verify(background || delay > 0);
-      } catch (error) {
-        if (!isHostBusy(error)) return stop("gateway_unavailable");
-      }
-    }
-    return stop("heartbeat_failed");
   };
   const active = async (idle: boolean | "heartbeat" = false) => {
     if (signal.aborted) return false;

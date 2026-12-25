@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { resolveOpencodeCommand } from "./cli";
 
-export type OpencodeServer = { pid?: number; url: string; readonly running: boolean; dispose: () => Promise<void> };
+export type OpencodeServer = { url: string; readonly running: boolean; dispose: () => Promise<void> };
 export type OpencodeServerOptions = { host: string; port: number; signal: AbortSignal };
 export type OpencodeServerStarter = (options: OpencodeServerOptions) => Promise<OpencodeServer>;
 
@@ -17,9 +17,8 @@ export const startOpencodeServer = async (options: OpencodeServerOptions, comman
   const [file, ...args] = command;
   const launcher = opencodeServerCommand(file!);
   const password = crypto.randomUUID();
-  const { PSTDIO_INVOCATION_TOKEN, PST_INVOCATION_TOKEN, ...environment } = process.env;
   const child = spawn(launcher.file, [...args, "serve", "--hostname", host, "--port", String(port)], {
-    env: { ...environment, OPENCODE_PASSWORD: password },
+    env: { ...process.env, PSTDIO_INVOCATION_TOKEN: "", OPENCODE_PASSWORD: password },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
     signal,
@@ -66,7 +65,6 @@ export const startOpencodeServer = async (options: OpencodeServerOptions, comman
     });
     return {
       url,
-      pid: child.pid,
       get running() {
         return child.exitCode === null && child.signalCode === null;
       },

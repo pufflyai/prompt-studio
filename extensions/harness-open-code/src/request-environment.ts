@@ -6,8 +6,7 @@ import type { WithServerUrl } from "./opencode-server";
 const requestToken = (input: object) =>
   "invocationToken" in input && typeof input.invocationToken === "string" ? input.invocationToken : "";
 
-const writeEnvironment = async (fetcher: OpencodeFetcher, url: string, directory: string, value?: string) => {
-  const { OPENCODE_PASSWORD, PSTDIO_INVOCATION_TOKEN, PST_INVOCATION_TOKEN, ...variables } = process.env;
+const writeEnvironment = async (fetcher: OpencodeFetcher, url: string, directory: string, value: string) => {
   // Neither server diagnostics nor transport errors may echo a credential.
   try {
     const { response } = await requestJson((endpoint, init) => fetcher(endpoint, { ...init, redirect: "error" }), url, {
@@ -15,7 +14,7 @@ const writeEnvironment = async (fetcher: OpencodeFetcher, url: string, directory
       headers: buildHeaders(directory),
       signal: AbortSignal.timeout(3000),
       // OpenCode replaces the whole environment. Preserve the same PATH and host access as ordinary shells.
-      body: { variables: { ...variables, PSTDIO_INVOCATION_TOKEN: value } },
+      body: { variables: { ...process.env, PSTDIO_INVOCATION_TOKEN: value } },
     });
     if (response.status === 204) return;
   } catch (error) {
@@ -24,34 +23,7 @@ const writeEnvironment = async (fetcher: OpencodeFetcher, url: string, directory
   throw new Error("OpenCode could not set the session tool environment.");
 };
 
-type RequestInput = {
-  cwd?: string;
-  bindCli?: (providerPid: number) => Promise<void>;
-};
-
-type Shell = { pid: number; status: string; metadata?: { sessionID?: string }; time?: { started: number } };
-
-const runningShells = async (fetcher: OpencodeFetcher, url: string, directory: string) => {
-  const { response, parsed } = await requestJson<{ data: Shell[] }>(
-    (endpoint, init) => fetcher(endpoint, { ...init, redirect: "error" }),
-    url,
-    { method: "GET", headers: buildHeaders(directory), signal: AbortSignal.timeout(1200) },
-  );
-  if (!response.ok || !Array.isArray(parsed?.data)) throw new Error("OpenCode shell lookup failed.");
-  return parsed.data;
-};
-
 export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl: WithServerUrl) => {
-  // Concurrent sessions in the same directory share only an in-flight lookup.
-  const lookups = new Map<string, Promise<Shell[]>>();
-  const shells = (base: string, directory: string) => {
-    const url = buildRequestUrl(base, "/api/shell", directory);
-    const pending = lookups.get(url);
-    if (pending) return pending;
-    const request = runningShells(fetcher, url, directory).finally(() => lookups.delete(url));
-    lookups.set(url, request);
-    return request;
-  };
   const active = new Map<string, string | undefined>();
   const checkServer = (id: string, base: string) => {
     const prepared = active.get(id);
@@ -60,11 +32,10 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
   const dirty = new Set<string>();
 
   const withRequest = async (
-    input: RequestInput,
+    input: { cwd?: string },
     run: (prepare: (id: string) => Promise<void>) => Promise<HarnessSession>,
   ) => {
     const directory = input.cwd?.trim() || process.cwd();
-    let ownsCliShell: ((pids: number[]) => Promise<boolean>) | undefined;
     let sessionId: string | undefined;
     let clear = () => Promise.resolve();
     let clearing: Promise<void> | undefined;
@@ -73,39 +44,12 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
       active.set(id, undefined);
       sessionId = id;
       const token = requestToken(input);
-      if (!token && !input.bindCli && !dirty.has(id)) return;
+      if (!token && !dirty.has(id)) return;
+      dirty.add(id);
       await withServerUrl(async (baseUrl, owned) => {
         if (!owned) throw new Error("OpenCode requires an owned server for task credentials.");
         active.set(id, baseUrl);
         const url = buildRequestUrl(baseUrl, `/api/session/${encodeURIComponent(id)}/environment`, directory);
-        if (input.bindCli && owned.pid) {
-          // Replace the server environment so shells inherit neither its password nor a task credential.
-          await writeEnvironment(fetcher, url, directory);
-          dirty.delete(id);
-          const since = Date.now();
-          let live = true;
-          clear = async () => {
-            live = false;
-          };
-          ownsCliShell = async (pids) => {
-            if (!live || !owned.running) return false;
-            const rows = await shells(baseUrl, directory);
-            return (
-              live &&
-              owned.running &&
-              rows.some(
-                (shell) =>
-                  shell.status === "running" &&
-                  pids.includes(shell.pid) &&
-                  shell.metadata?.sessionID === id &&
-                  (shell.time?.started ?? 0) > since,
-              )
-            );
-          };
-          await input.bindCli(owned.pid);
-          return;
-        }
-        dirty.add(id);
         const write = async (value: string) => {
           if (!owned.running) throw new Error("OpenCode environment fetch failed.");
           await writeEnvironment(fetcher, url, directory, value);
@@ -130,7 +74,6 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
       const done = session.done.finally(release);
       return {
         ...session,
-        ownsCliShell,
         done,
         stop: async () => {
           // The host may resume as soon as stop returns. Leave turn errors on done.

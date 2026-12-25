@@ -35,7 +35,30 @@ function peer(socket: Socket) {
   return data[0];
 }
 
+// Registrations can change while a provider is answering. Only consult new
+// siblings on a retry. A departed request cannot grant or block a proof.
+async function selectOwner(candidates: Set<Binding>, pids: number[], socket: Socket) {
+  const checked = new Map<Binding, boolean>();
+  while (!socket.destroyed && candidates.size) {
+    const pending = [...candidates].filter((entry) => !checked.has(entry));
+    if (!pending.length) {
+      const owners = [...candidates].filter((entry) => checked.get(entry));
+      return owners.length === 1 ? owners[0] : undefined;
+    }
+    await Promise.all(
+      pending.map(async (entry) => {
+        try {
+          checked.set(entry, (await entry.owns([...pids])) === true);
+        } catch (error) {
+          if (candidates.has(entry)) throw error;
+        }
+      }),
+    );
+  }
+}
+
 async function identify(socket: Socket) {
+  if (!bindings.size) return;
   const pid = peer(socket);
   if (!pid || pid < 2) return;
   const deadline = performance.now() + 100;
@@ -52,18 +75,14 @@ async function identify(socket: Socket) {
       continue;
     }
     const pids = path.map((p) => p.pid);
-    const matches = await Promise.all(
-      [...candidates].map(async (b) => ((await b.owns([...pids])) === true ? b : null)),
-    );
-    const owners = matches.filter((b) => b !== null);
-    const owner = owners[0];
-    if (owners.length !== 1 || !owner || socket.destroyed) return;
+    const owner = await selectOwner(candidates, pids, socket);
+    if (!owner || socket.destroyed) return;
     const after = await readProcessIdentities(performance.now() + 100, pids);
     if (
       path.some((p, i) => after[i]?.pid !== p.pid || after[i]?.started !== p.started || after[i]?.parent !== p.parent)
     )
       return;
-    if (!socket.destroyed && candidates.has(owner) && candidates.size === matches.length) return owner.issue();
+    if (!socket.destroyed && candidates.has(owner)) return owner.issue();
     return;
   }
 }
@@ -98,7 +117,15 @@ function listen() {
       }
     });
   });
-  return { server, ready };
+  // Sequential requests reuse the host listener. It never keeps the host alive.
+  const close = () => server.close();
+  process.once("exit", close);
+  return ready.catch((error) => {
+    process.off("exit", close);
+    close();
+    listener = undefined;
+    throw error;
+  });
 }
 
 let listener: ReturnType<typeof listen> | undefined;
@@ -119,15 +146,11 @@ export const cliBinding = (issue: Binding["issue"], signal: AbortSignal) => {
     const release = () => {
       if (!entries.delete(entry)) return;
       if (!entries.size) bindings.delete(pid);
-      if (!bindings.size) {
-        listener?.server.close();
-        listener = undefined;
-      }
     };
     signal.addEventListener("abort", release, { once: true });
     try {
       listener ??= listen();
-      await listener.ready;
+      await listener;
       signal.throwIfAborted();
     } catch (error) {
       release();

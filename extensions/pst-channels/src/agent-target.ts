@@ -4,10 +4,6 @@ import {
   commandRef,
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
-import { hostBusyCodes, isHostBusy } from "./host-busy";
-
-export { isHostBusy } from "./host-busy";
-
 import { channelError } from "./authorization";
 import type { Binding, Inbound } from "./inbound-store";
 import { accountOf, conversationOf, providerOf } from "./providers";
@@ -167,6 +163,16 @@ export function admissionErrorCode(error: unknown) {
     sessionErrorCode(error instanceof Error ? error.message : undefined)
   );
 }
+
+// The host is saturated or reloading extensions. The target may already have admitted the
+// request, so callers keep it pending and back off instead of retrying right away.
+const hostBusyCodes = new Set([
+  "extension_overloaded",
+  "extension_runtime_generation_stale",
+  "extension_runtime_load_failed",
+]);
+export const isHostBusy = (error: unknown) =>
+  !!error && typeof error === "object" && "code" in error && hostBusyCodes.has(error.code as string);
 
 function throwIfHostBusy(outcome: Extract<CommandOutcome, { ok: false }>) {
   const serialized = outcome.error;
