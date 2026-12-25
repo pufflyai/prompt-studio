@@ -15,7 +15,9 @@ export interface EnabledRecord {
   icons?: Record<string, string>;
 }
 
-type Cache = { quotas: ProviderQuotas; settings: EnabledRecord | { provider: string }; migrations: boolean };
+// Only the cached check carries retry timing. The views receive the last successful observation.
+export type QuotaCheck = ProviderQuotas & { lastReading?: ProviderQuotas };
+type Cache = { quotas: QuotaCheck; settings: EnabledRecord | { provider: string }; migrations: boolean };
 type Context = Pick<CommandContext, "projectId" | "storage">;
 
 // The importer preserves collection addresses and the value envelope of their entries.

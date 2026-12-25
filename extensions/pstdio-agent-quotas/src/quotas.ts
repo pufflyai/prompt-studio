@@ -1,5 +1,6 @@
 import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
-import { type EnabledRecord, readCache, writeCache } from "./quota-storage";
+import { restoreMeterReading } from "./quota-history";
+import { type EnabledRecord, type QuotaCheck, readCache, writeCache } from "./quota-storage";
 import { type ProviderQuotas, QUOTA_REFRESH_MS, type QuotaLimit, type QuotaStatus, quotasChanged } from "./shared";
 
 type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short">;
@@ -69,7 +70,7 @@ export const isFresh = (cached: ProviderQuotas | undefined, now: number) => {
 
 /** Whether two readings show the same thing. `checkedAt` is ignored: a repeat of the same answer is not a change. */
 export const sameReading = (a: ProviderQuotas | undefined, b: ProviderQuotas) =>
-  !!a && JSON.stringify({ ...a, checkedAt: "" }) === JSON.stringify({ ...b, checkedAt: "" });
+  !!a && Bun.deepEquals({ ...a, checkedAt: "" }, { ...b, checkedAt: "" });
 
 /** The saved choice while it is still on, otherwise the first provider that is on. */
 export const chooseProvider = <T extends { id: string }>(enabled: readonly T[], saved: string | undefined) =>
@@ -139,7 +140,7 @@ const unavailable = (provider: Provider, message: string): ProviderQuotas => ({
   message,
 });
 
-const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuotas | undefined) => {
+const fetchProvider = async (ctx: Ctx, provider: Provider, previous: QuotaCheck | undefined) => {
   let report: ProviderQuotas;
   try {
     const outcome = await ctx.commands.execute(provider.command, { params: {} });
@@ -154,26 +155,29 @@ const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuo
     ctx.signal?.throwIfAborted();
     report = unavailable(provider, "Could not read quotas.");
   }
+  const lastReading = previous?.status === "available" ? previous : previous?.lastReading;
+  const check: QuotaCheck = report.status !== "available" && lastReading ? { ...report, lastReading } : report;
   // Save first, then tell views to refetch. Views reload on the event and may read again, so an
   // unchanged answer emits nothing: otherwise a harness without data would be asked in a loop.
-  await writeCache(ctx, SNAPSHOTS, provider.id, report);
-  if (!sameReading(previous, report)) await ctx.events.emit(quotasChanged, { provider: provider.id });
-  return report;
+  await writeCache(ctx, SNAPSHOTS, provider.id, check);
+  if (!sameReading(previous, check)) await ctx.events.emit(quotasChanged, { provider: provider.id });
+  return check;
 };
 
 // Collapses simultaneous reads (meter and popover) into one harness call per provider.
-const inFlight = new Map<string, Promise<ProviderQuotas>>();
+const inFlight = new Map<string, Promise<QuotaCheck>>();
 
 const readProvider = async (ctx: Ctx, provider: Provider, refresh: boolean) => {
   const cached = await readCache(ctx, SNAPSHOTS, provider.id);
-  if (!refresh && cached && isFresh(cached, Date.now())) return cached;
+  if (!refresh && cached && isFresh(cached, Date.now())) return cached.lastReading ?? cached;
   const key = JSON.stringify([ctx.projectId, provider.id]);
   let pending = inFlight.get(key);
   if (!pending) {
     pending = fetchProvider(ctx, provider, cached).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
-  return pending;
+  const check = await pending;
+  return check.lastReading ?? check;
 };
 
 const savedSelection = async (ctx: Ctx) => {
@@ -196,10 +200,10 @@ export const readQuotaStatus = async (ctx: Ctx, refresh = false, sessionId?: str
     sessionProvider(ctx, sessionId),
   ]);
   const provider = chooseProvider(enabled, enabled.some(({ id }) => id === active) ? active : saved);
-  return {
-    options: enabled.map(({ id, label }) => ({ id, label })),
-    selected: provider ? attachIcon(await readProvider(ctx, provider, refresh), provider) : undefined,
-  };
+  const options = enabled.map(({ id, label }) => ({ id, label }));
+  if (!provider) return { options };
+  const report = await readProvider(ctx, provider, refresh);
+  return { options, selected: attachIcon(await restoreMeterReading(ctx.storage, report), provider) };
 };
 
 export const readQuotaOverview = async (ctx: Ctx, refresh: boolean) => {
