@@ -52,7 +52,8 @@ const deliveriesFields = {
 
 const text = { type: "string" } as const;
 const numeric = { type: "number" } as const;
-const by = (field: string, op: "eq" | "lt" | "lte" = "eq") => ({ field, op, value: { parameter: field } }) as const;
+const by = (field: string, op: "eq" | "lt" | "lte" | "gt" = "eq") =>
+  ({ field, op, value: { parameter: field } }) as const;
 const eq = (field: string, value: string | boolean) => ({ field, op: "eq", value }) as const;
 const populated = (field: string) => ({ field, op: "notEmpty" }) as const;
 const status = (...value: string[]) => ({ field: "status", op: "in", value }) as const;
@@ -74,7 +75,15 @@ const binding = {
   orderBy: [{ field: "channelId", direction: "asc" }],
 } as const;
 const delivery = { model: "deliveries", fields: ["id"], orderBy: [{ field: "createdAt", direction: "desc" }] } as const;
-const queue = { ...delivery, orderBy: [{ field: "createdAt", direction: "asc" }] } as const;
+const queue = {
+  ...delivery,
+  fields: ["id", "createdAt"],
+  orderBy: [
+    { field: "createdAt", direction: "asc" },
+    { field: "id", direction: "asc" },
+  ],
+} as const;
+const later = { any: [by("createdAt", "gt"), { all: [by("createdAt"), by("id", "gt")] }] } as const;
 const work = { ...inbox, fields: ["id", "conversationId"] } as const;
 export const activeStatuses = ["queued", "submitting", "submitted", "replying"] as const;
 const active = status(...activeStatuses);
@@ -87,7 +96,7 @@ const retry = [eq("status", "failed"), populated("retryAt")] as const;
 
 const channelModel = {
   id: "channels",
-  version: 2,
+  version: 3,
   models: {
     inbox: {
       kinds: ["inbox"],
@@ -179,6 +188,16 @@ const channelModel = {
       where: { all: [by("inboundId"), { any: [status("queued", "sending"), { all: retry }] }] },
     },
     queued: { ...queue, parameters: team, where: { all: [...granted, eq("status", "queued")] } },
+    queuedAfter: {
+      ...queue,
+      parameters: { ...team, ...at, id: text },
+      where: { all: [...granted, eq("status", "queued"), later] },
+    },
+    retryableAfter: {
+      ...queue,
+      parameters: { ...team, retryAt: numeric, ...at, id: text },
+      where: { all: [...granted, ...retry, by("retryAt", "lte"), later] },
+    },
     retryable: {
       ...queue,
       parameters: { ...team, retryAt: numeric },

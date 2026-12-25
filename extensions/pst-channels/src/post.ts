@@ -1,5 +1,5 @@
 import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { lookupSupervisor } from "./agent-target";
+import { isHostBusy, lookupSupervisor } from "./agent-target";
 import { alertSource } from "./alert-thread";
 import { channelError, destinationSource, requireTaskAuthority } from "./authorization";
 import { channelPage } from "./channel-model";
@@ -208,7 +208,10 @@ async function checkRoute(ctx: CommandContext, connection: Connection, delivery:
       (!post.alias && event.threadTs !== target.threadTs)
     )
       return false;
-    const binding = await inboundRoute(ctx, connection, event).catch(() => null);
+    const binding = await inboundRoute(ctx, connection, event).catch((error) =>
+      isHostBusy(error) ? ("pending" as const) : null,
+    );
+    if (binding === "pending") return binding;
     if (binding && (await planPending(ctx, event, subject.requestId))) return "pending" as const;
     return binding;
   }

@@ -238,3 +238,22 @@ test("only authorized oversized mentions get a diagnostic, without storing or ru
   expect(await acceptInbound(storage, reply)).toBe("ignored");
   expect((await pendingInbound(storage, 10)).rows).toHaveLength(0);
 });
+
+test("a full Supervisor backlog reserves admission for an independent Slack source", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  await writeBinding(storage, {
+    ...binding,
+    channelId: "C456",
+    agentTarget: { agentId: "agent", revision: "approved" },
+  });
+  const supervisor = (index: number) => {
+    const messageTs = `${1710000000 + index}.000001`;
+    return { ...root, channelId: "C456", eventId: `Ev${500 + index}`, messageTs, threadTs: messageTs };
+  };
+  for (let index = 0; index < 99; index++) expect(await acceptInbound(storage, supervisor(index))).toBe("persisted");
+  const extra = await acceptInbound(storage, supervisor(99));
+  expect(await acceptInbound(storage, root)).toBe("persisted");
+  expect(extra).toBe("retry");
+  expect((await pendingInbound(storage, 100)).records).toHaveLength(100);
+});

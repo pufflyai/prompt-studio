@@ -8,6 +8,7 @@ import { createAppSessionQueue, createAppSessions } from "./app-sessions";
 import { createAutomationService } from "./features/automation/automation-service";
 import type { RouteDeps } from "./features/deps";
 import { fireExtensionEventAsync } from "./features/extensions/extension-event-runtime";
+import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import type { EventBus } from "./features/sync/event-bus";
 import { apiLogger } from "./lib/logger";
 import { openSqliteAppDomain } from "./open-sqlite-app-domain";
@@ -82,7 +83,9 @@ export const openSqliteAppHost = async (input: HostInput) => {
     identity = owners.ownIdentity(
       createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
     );
+    const admission = new RuntimeAdmission();
     const sessions = createAppSessions({
+      admission,
       sessionsDBService: state.app.sessionsDBService,
       eventBus,
       deps: getCommandDeps,
@@ -154,6 +157,7 @@ export const openSqliteAppHost = async (input: HostInput) => {
       history,
       account,
       closeAccount: accountLifetime.close,
+      admission,
       sessions: { ...sessions, closeHooks: hooks.close },
       close,
       domain: {

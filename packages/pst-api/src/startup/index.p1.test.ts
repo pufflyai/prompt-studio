@@ -7,6 +7,7 @@ import { writeExtension } from "../features/extensions/default-extensions-test-f
 import type { WorkspacesRouteDeps } from "../features/workspaces/deps";
 import { inProjectWorkspaceQueue } from "../features/workspaces/provision-coordinator";
 import { makeDeps, readyRemoteResult } from "../features/workspaces/workspace-provider-reconciliation.fixture";
+import { createTestApp } from "../test-utils/create-test-app";
 import { testProjectHome } from "../test-utils/test-project-home";
 import { runStartupTasks } from ".";
 import { prepareSourceRefreshFixture } from "./source-refresh-source.fixture";
@@ -413,3 +414,33 @@ testProjectHome(
     }
   },
 );
+
+test("activates the other projects when one project fails to activate", async () => {
+  const { close, deps, startupSettled } = await createTestApp();
+  try {
+    await startupSettled;
+    await deps.projectService.create({ name: "First" });
+    await deps.projectService.create({ name: "Second" });
+    const [failing, healthy] = (await deps.projectService.list()).map(({ id }) => id);
+    const { activate } = deps.extensionRuntimeCatalog;
+    const activated: string[] = [];
+    const spy = spyOn(deps.extensionRuntimeCatalog, "activate").mockImplementation(async (id) => {
+      if (id === failing) throw new Error("An extension could not load.");
+      activated.push(id);
+      return activate(id);
+    });
+    const background: Promise<void>[] = [];
+    try {
+      await runStartupTasks(deps, undefined, {
+        prepareDefaultExtensions: async () => {},
+        onBackgroundTask: (task) => background.push(task),
+      });
+      await Promise.all(background);
+      expect(activated).toEqual([healthy!]);
+    } finally {
+      spy.mockRestore();
+    }
+  } finally {
+    await close();
+  }
+});

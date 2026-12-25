@@ -1,7 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { forgetAnswerDecision } from "./answer-decision";
 import type { DeliveryJournal } from "./delivery";
-import { type Inbound, maxPending, pendingInbound, readInbound } from "./inbound-store";
+import { type Inbound, maxPending, pendingInbound, readInbound, writeInbound } from "./inbound-store";
 import { planStepIds } from "./plan-opening";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
 import { channelsChanged, deliveryJournal } from "./store";
@@ -120,3 +120,17 @@ const retainDraft = ({ customReplyDigest, replyFiles }: Inbound, status: Inbound
   if (customReplyDigest && (status === "replying" || (status === "uncertain" && replyFiles)))
     return { customReplyDigest, ...(replyFiles ? { replyFiles } : {}) };
 };
+
+// A failed policy lookup is recoverable. Change only the diagnostic, preserving
+// in-flight drafts, attachment state and any concurrent status transition.
+export async function supervisorWaiting(ctx: InboundContext, event: Inbound, waiting: boolean) {
+  const code = "target_unavailable";
+  if (!!event.diagnostic?.split(" ").includes(code) === waiting) return;
+  const { record, value } = await readInbound(ctx.storage, event.id);
+  if (!value || value.status !== event.status) return;
+  const { diagnostic, ...rest } = value;
+  const codes = diagnostic?.split(" ").filter((item) => item !== code) ?? [];
+  if (waiting) codes.unshift(code);
+  if (await writeInbound(ctx.storage, record, { ...rest, ...(codes.length ? { diagnostic: codes.join(" ") } : {}) }))
+    await ctx.events.emit(channelsChanged, { section: "conversations" });
+}

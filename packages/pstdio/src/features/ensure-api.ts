@@ -7,11 +7,13 @@ import {
   waitForHealthy as defaultWaitForHealthy,
 } from "@/adapters/cli/dashboard/health-check";
 import { readStartupDiagnostics, resolveStartupLogOffset } from "./api-startup-diagnostics";
+import { warnAboutBlockedFolders } from "./runtime/blocked-folder-warning";
 import {
   discoverRuntime as defaultDiscoverRuntime,
   type RuntimeDescriptor,
   type RuntimeDiscovery,
 } from "./runtime/runtime-descriptor";
+import { resolveAutostartEnvironment } from "./runtime/runtime-environment";
 
 /**
  * Ensures the pst API server is running before CLI commands that need it.
@@ -30,6 +32,8 @@ export type EnsureApiDeps = {
   discoverRuntime?: (path: string) => Promise<RuntimeDiscovery>;
   resolveDescriptorPath?: () => string;
   sleep?: (milliseconds: number) => Promise<void>;
+  warnBlockedFolders?: (started: RuntimeDescriptor) => Promise<void>;
+  resolveEnvironment?: () => Promise<NodeJS.ProcessEnv>;
 };
 
 const defaultDeps: EnsureApiDeps = {
@@ -196,12 +200,13 @@ const ensureDescriptorRuntime = async (deps: EnsureApiDeps) => {
   }
 
   const autostartId = randomUUID();
+  const env = await (deps.resolveEnvironment ?? resolveAutostartEnvironment)();
   let result: ReturnType<EnsureApiDeps["runApi"]>;
   try {
     result = deps.runApi(process.cwd(), {
       stdio: "ignore",
       detached: true,
-      env: { ...process.env, PSTDIO_AUTOSTART_ID: autostartId },
+      env: { ...env, PSTDIO_AUTOSTART_ID: autostartId },
     });
   } catch (error) {
     throw apiStartupError(`Runtime process failed to spawn: ${errorMessage(error)}. Run \`pst serve\`.`);
@@ -211,7 +216,10 @@ const ensureDescriptorRuntime = async (deps: EnsureApiDeps) => {
   const deadline = Date.now() + API_HEALTH_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const discovery = await discover(descriptorPath);
-    if (discovery.state === "healthy") return publishRuntime(discovery.descriptor);
+    if (discovery.state === "healthy") {
+      await (deps.warnBlockedFolders ?? warnAboutBlockedFolders)(discovery.descriptor);
+      return publishRuntime(discovery.descriptor);
+    }
     if (discovery.state === "unsafe") throw unsafeRuntimeError(discovery.reason);
     await sleep(RUNTIME_DISCOVERY_INTERVAL_MS);
   }

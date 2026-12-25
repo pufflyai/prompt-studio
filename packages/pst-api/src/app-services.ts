@@ -25,6 +25,7 @@ import { createArtifactMountWriteLedger } from "./features/extensions/artifact-m
 import { provisionWorkspacesUsingSource } from "./features/extensions/extension-skill-cleanup";
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
 import { createInvocationAuthority } from "./features/invocation-authority/authority";
+import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
 import { apiLogger } from "./lib/logger";
@@ -164,7 +165,13 @@ export const buildApp = async (
       projectWork: work,
     });
 
-    const sessions = createAppSessions({ sessionsDBService: dbs.sessionsDBService, eventBus, deps: () => deps });
+    const admission = new RuntimeAdmission();
+    const sessions = createAppSessions({
+      admission,
+      sessionsDBService: dbs.sessionsDBService,
+      eventBus,
+      deps: () => deps,
+    });
     const { sessionQueueLifecycle, sessionService } = sessions;
     const settingsService = await createAppSettingsService({
       eventBus,
@@ -178,7 +185,7 @@ export const buildApp = async (
       activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
       onCapacityAvailable: () => sessions.drainSessionQueue(),
     });
-    const terminalSupervisor = createAppTerminalSupervisor();
+    const terminalSupervisor = createAppTerminalSupervisor(admission);
 
     const { nativeDocuments, textEditing } = createAppNativeDocuments(
       environmentId,
@@ -240,7 +247,7 @@ export const buildApp = async (
     await deps.nativeDocuments.recover();
     await automationService.recoverInterruptedRuns();
 
-    const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot);
+    const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot, admission);
     const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
     const notificationWakeTimer = startNotificationWakeTimer(notificationService);
     let stopDeadRowCleanup = async () => {};
@@ -248,6 +255,7 @@ export const buildApp = async (
     try {
       registerBenchmarkCounters(app, db, runtimeHost);
       registerAppRuntime(app, deps, input, {
+        admission,
         extensionScheduler,
         host: runtimeHost,
         sessionService,

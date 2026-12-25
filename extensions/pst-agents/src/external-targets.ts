@@ -22,7 +22,7 @@ import {
   type TargetRequest,
   unavailable,
 } from "./external-policy";
-import { externalWorkspace, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
+import { externalWorkspace, recoveredDedicated, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
 import { agentRef, agentSchema, loadAgent, profileSlot, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
 import { address, StaleRevision, sameRecord, saveRecords } from "./storage";
@@ -303,11 +303,12 @@ const resolveExternal = async (
     await saveRecords(ctx.storage, [
       {
         target: captured ?? { id: threadId, kind: "external-thread", at: null },
-        // Only a session created for this conversation can safely accept steering.
-        // Recovered and legacy associations may share a private routine session.
         replace: {
           audiencePartition,
-          dedicated: operation === "start" && !input.alertOccurrenceId,
+          dedicated:
+            operation === "read"
+              ? await recoveredDedicated(ctx, key, receipt.sessionId)
+              : operation === "start" && !input.alertOccurrenceId,
           deviceId: receipt.deviceId,
           sessionId: receipt.sessionId,
         },

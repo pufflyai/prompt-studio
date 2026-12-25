@@ -55,9 +55,9 @@ const createInstalledPreparationOwner = () => {
   const releasePreparation = retainExtensionPreparation();
   const watchProcess = process.platform === "darwin" ? createExtensionWatchProcess() : undefined;
   let stopping = false;
-  const reportFailure = (event: string, message: string) => (err: unknown) => {
+  const reportFailure = (event: string, message: string) => (err: unknown, sourcePath?: string) => {
     if (stopping && (err instanceof PreparationStoppedError || err instanceof ExtensionWatchStopped)) return;
-    apiLogger.error({ err, event }, message);
+    apiLogger.error({ err, event, source_path: sourcePath }, message);
   };
   const reportError = reportFailure("extensions.webview_build.error", "Extension webview build manager failed");
   const stopPreparation = async () => {

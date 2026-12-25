@@ -2,9 +2,10 @@ import { hostname } from "node:os";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { CreateAppInput } from "./app-contracts";
 import { registerApi } from "./app-routing";
-import { createRuntimeRouteDeps } from "./app-runtime";
+import { createRuntimeRouteDeps } from "./app-runtime-control";
 import type { RouteDeps } from "./features/deps";
 import { runtimeOperationOrigin } from "./features/performance/operation-origin";
+import { listBlockedProjectFolders } from "./features/runtime/folder-access";
 import type { RuntimeRouteDeps } from "./features/runtime/routes";
 import { EventBus } from "./features/sync/event-bus";
 import { createRequestQuietPeriod } from "./request-quiet-period";
@@ -23,7 +24,8 @@ export const registerAppRuntime = (
   input: CreateAppInput,
   runtime: Parameters<typeof createRuntimeRouteDeps>[0],
 ) => {
-  const runtimeDeps = createRuntimeRouteDeps(runtime);
+  const hostDeps = createRuntimeRouteDeps(runtime);
+  const runtimeDeps = hostDeps && { ...hostDeps, blockedFolders: () => listBlockedProjectFolders(deps) };
   if (runtimeDeps) deps.runtime = runtimeDeps;
   registerApi(app, deps, {
     security: apiSecurity(input.host, runtimeDeps),

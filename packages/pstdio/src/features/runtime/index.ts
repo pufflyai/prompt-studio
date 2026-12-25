@@ -4,6 +4,7 @@ export {
   observeRuntimeShutdown,
   promoteRuntime,
   type RuntimeShutdownResult,
+  readBlockedFolders,
   readRuntimeActivity,
   requestRuntimeShutdown,
   waitForRuntimeExit,
@@ -19,4 +20,5 @@ export {
   readRuntimeDescriptor,
   writeRuntimeDescriptor,
 } from "./runtime-descriptor";
+export { resolveRuntimeEnvironment } from "./runtime-environment";
 export { readRuntimeShutdown } from "./runtime-shutdown";

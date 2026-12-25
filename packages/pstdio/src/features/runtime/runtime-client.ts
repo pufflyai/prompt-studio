@@ -4,6 +4,9 @@ import { createLogger } from "pst-logging";
 import { isRuntimePidAlive } from "./process-liveness";
 import { type RuntimeDescriptor, readRuntimeDescriptor } from "./runtime-descriptor";
 
+// A pending macOS permission prompt holds the read open. Startup must not wait for it.
+const FOLDER_ACCESS_TIMEOUT_MS = 3_000;
+
 type RuntimeFetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 const runtimeRequest = (
@@ -34,6 +37,25 @@ export const readRuntimeActivity = async (descriptor: RuntimeDescriptor, fetcher
   });
   if (!response.ok) throw new Error(`Runtime activity request failed with status ${response.status}`);
   return (await response.json()) as RuntimeActivitySummary;
+};
+
+/** Lists project folders the runtime may not read. A runtime that cannot answer counts as unblocked. */
+export const readBlockedFolders = async (
+  descriptor: RuntimeDescriptor,
+  fetcher: RuntimeFetcher = fetch,
+  signal?: AbortSignal,
+) => {
+  const timeout = AbortSignal.timeout(FOLDER_ACCESS_TIMEOUT_MS);
+  try {
+    const response = await fetcher(`${descriptor.origin}/runtime/folder-access`, {
+      headers: { authorization: `Bearer ${descriptor.token}` },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    const body = response.ok ? ((await response.json()) as { blocked?: unknown }) : null;
+    return Array.isArray(body?.blocked) ? body.blocked.filter((path) => typeof path === "string") : [];
+  } catch {
+    return [];
+  }
 };
 
 const parseRuntimeEvent = (block: string) => {
@@ -114,7 +136,7 @@ export const observeRuntimeShutdown = async (
 
 export type RuntimeShutdownResult =
   | { state: "accepted" }
-  | { state: "active"; activity: RuntimeActivitySummary }
+  | { state: "active"; activity: RuntimeActivitySummary; confirmation?: string }
   | { state: "failed" };
 
 export const requestRuntimeShutdown = async (
@@ -122,13 +144,23 @@ export const requestRuntimeShutdown = async (
   force: boolean,
   fetcher: RuntimeFetcher = fetch,
   signal?: AbortSignal,
+  confirmation?: string,
 ): Promise<RuntimeShutdownResult> => {
   try {
-    const response = await runtimeRequest(descriptor, "/runtime/shutdown", { force }, fetcher, signal);
+    const response = await runtimeRequest(descriptor, "/runtime/shutdown", { force, confirmation }, fetcher, signal);
     if (response.status === 202) return { state: "accepted" };
     if (response.status === 409) {
-      const body = (await response.json()) as { activity?: RuntimeActivitySummary; error?: string };
-      if (body.error === "runtime_active" && body.activity) return { state: "active", activity: body.activity };
+      const body = (await response.json()) as {
+        activity?: RuntimeActivitySummary;
+        confirmation?: unknown;
+        error?: string;
+      };
+      if (body.error === "runtime_active" && body.activity)
+        return {
+          state: "active",
+          activity: body.activity,
+          ...(typeof body.confirmation === "string" ? { confirmation: body.confirmation } : {}),
+        };
     }
     return { state: "failed" };
   } catch {

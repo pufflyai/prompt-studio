@@ -126,7 +126,7 @@ export function pendingInbound(
 }
 
 // An uncertain request only occupies a slot while its original binding is active.
-async function atCapacity(storage: ExtensionStorageApi, teamId: string) {
+async function atCapacity(storage: ExtensionStorageApi, teamId: string, limit: number) {
   const bindings = new Map<string, Binding | undefined>();
   const bindingFor = async (channel: string) => {
     if (!bindings.has(channel)) bindings.set(channel, (await readBinding(storage, channel)).value);
@@ -135,15 +135,15 @@ async function atCapacity(storage: ExtensionStorageApi, teamId: string) {
   let count = 0;
   let cursor: string | undefined;
   do {
-    const page = await channelPage(storage, "capacity", { teamId }, maxPending, cursor);
+    const page = await channelPage(storage, "capacity", { teamId }, limit, cursor);
     // Below the limit, even counting every uncertain delivery leaves room.
-    if (!page.after && count + page.rows.length < maxPending) return false;
+    if (!page.after && count + page.rows.length < limit) return false;
     for (const { fields } of page.rows) {
       if (fields.status === "uncertain") {
         const value = await bindingFor(String(fields.channelId));
         if (!value?.enabled || value.generation !== fields.generation) continue;
       }
-      if (++count >= maxPending) return true;
+      if (++count >= limit) return true;
     }
     cursor = page.after;
   } while (cursor);
@@ -260,6 +260,8 @@ const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage,
 const initialStatus = (message: SlackMessage) =>
   message.tooLong ? ({ status: "failed", diagnostic: "message_too_long" } as const) : ({ status: "queued" } as const);
 
+// Reserve the last slot for session bindings even when Supervisor cannot drain.
+const admissionLimit = (supervisor: boolean) => (supervisor ? maxPending - 1 : maxPending);
 const supervisorEyes = (binding: Binding) => !!binding.agentTarget && !binding.teamId.startsWith("@");
 
 export const acceptInbound = async (
@@ -283,7 +285,8 @@ export const acceptInbound = async (
   const rootId = message.messageTs === message.threadTs ? id : newMention?.rootId;
   const clock = await channelSlot(storage, "slack-inbox-clock");
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
-  if (await atCapacity(storage, message.teamId)) {
+  const supervisor = supervisorEyes(binding);
+  if (await atCapacity(storage, message.teamId, admissionLimit(supervisor))) {
     if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
@@ -295,7 +298,7 @@ export const acceptInbound = async (
     schema: 1,
     id,
     generation: binding.generation,
-    supervisor: supervisorEyes(binding),
+    supervisor,
     ...(connectionGeneration !== undefined ? { connectionGeneration } : {}),
     conversationId: conversationId(message, binding.generation),
     ...initialStatus(message),

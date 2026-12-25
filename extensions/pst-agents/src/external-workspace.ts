@@ -2,7 +2,7 @@ import type { CommandContext, ExtensionWorkspace, RecordView } from "@pstdio/sdk
 import { z } from "zod";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { hash } from "./runs";
-import { newItem, StaleRevision, sameRecord, saveRecords } from "./storage";
+import { address, newItem, StaleRevision, sameRecord, saveRecords } from "./storage";
 
 const bindingSchema = z.object({
   workspaceId: z.string(),
@@ -10,6 +10,15 @@ const bindingSchema = z.object({
   identityRevision: z.string().optional(),
   memoryRevision: z.string().optional(),
 });
+// Only a new dedicated session has a guarded workspace for this exact admission key.
+// Routine threads can share a private session and must never inherit steering.
+export async function recoveredDedicated(ctx: CommandContext, key: string, sessionId: string) {
+  const record = await ctx.storage.records.get(address(ctx.storage.records, `external-workspace:${key}`));
+  if (!record) return false;
+  const binding = bindingSchema.parse(record.value);
+  return !binding.retired && (await ctx.sessions.get(sessionId))?.workspaceId === binding.workspaceId;
+}
+
 type Snapshot = { agentId: string; identityRevision: string; memoryRevision: string };
 
 const workspaceUnavailable = () =>

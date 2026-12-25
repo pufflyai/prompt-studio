@@ -20,13 +20,25 @@ import {
 } from "./store";
 import { legacyAlertAllowed } from "./supervisor-alerts";
 
-const lookupPending = async (ctx: CommandContext, status: "queued" | "failed", teamId: string) =>
-  channelPage(
-    ctx.storage,
-    status === "queued" ? "queued" : "retryable",
-    status === "queued" ? { teamId } : { teamId, retryAt: Date.now() },
-    20,
-  );
+// Writes invalidate storage cursors. Resume each lane after the last ordered
+// key and wrap at the end so a deferred page cannot hide later deliveries.
+const pendingPages = (ctx: CommandContext, status: "queued" | "failed", teamId: string) => {
+  let after: { id: string; createdAt: number } | undefined;
+  return async () => {
+    const plan = status === "queued" ? (after ? "queuedAfter" : "queued") : after ? "retryableAfter" : "retryable";
+    const args = status === "queued" ? { teamId, ...after } : { teamId, retryAt: Date.now(), ...after };
+    const page = await channelPage(ctx.storage, plan, args, 20);
+    const last = page.rows.at(-1)?.fields;
+    after =
+      page.after && typeof last?.createdAt === "number" && typeof last.id === "string"
+        ? { createdAt: last.createdAt, id: last.id }
+        : undefined;
+    const entries = page.rows.flatMap(({ fields }) =>
+      typeof fields.id === "string" ? [[fields.id, status] as const] : [],
+    );
+    return { entries, complete: !after, status };
+  };
+};
 
 const busyPause = 500;
 const idlePause = 5000;
@@ -74,6 +86,8 @@ export const outboundWorker = async (
 
   // Poll every half second while there is work. With nothing pending, back off to five seconds so
   // an idle connection does not keep the backend busy; work queued in this process wakes it early.
+  const queuedPage = pendingPages(ctx, "queued", running.teamId);
+  const retryPage = pendingPages(ctx, "failed", running.teamId);
   let pause = busyPause;
   let mirrorCursor: string | undefined;
   let nextMirror = 0;
@@ -94,17 +108,11 @@ export const outboundWorker = async (
     monitor?.progress("inbound");
     const inboundPending = await drainInbound(ctx, running, transport, localGateway);
     monitor?.progress("deliveries");
-    const [queued, retryable] = await Promise.all([
-      lookupPending(ctx, "queued", running.teamId),
-      lookupPending(ctx, "failed", running.teamId),
-    ]);
-    const busy = reconciled || inboundPending || queued.rows.length > 0 || retryable.rows.length > 0;
+    const pages = await Promise.all([queuedPage(), retryPage()]);
+    const pending = new Map(pages.flatMap((page) => page.entries));
+    const busy = reconciled || inboundPending || pending.size > 0;
     pause = busy ? busyPause : Math.min(pause * 2, idlePause);
-    const pending = new Set(
-      [...queued.rows, ...retryable.rows].flatMap(({ fields }) => (typeof fields.id === "string" ? [fields.id] : [])),
-    );
-    monitor?.batch(pending);
-    for (const id of pending) {
+    for (const [id, lane] of pending) {
       if (signal.aborted) return;
       // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
       monitor?.progress("dispatch");
@@ -119,12 +127,13 @@ export const outboundWorker = async (
         authorize,
         loadText: (pending) => readOutgoingPost(ctx.storage, pending),
       }).catch(() => undefined);
-      await monitor?.dispatched(id, result);
+      await monitor?.dispatched(id, lane, result);
       if (result) {
         await mirrorDelivery(ctx, result).catch(() => undefined);
         await ctx.events.emit(channelsChanged, { section: "deliveries" });
       }
     }
+    for (const page of pages.filter((page) => page.complete)) monitor?.scanned(page.status);
     monitor?.progress("wait");
     await waitForQueue(version, pause, signal);
     monitor?.progress("gateway");

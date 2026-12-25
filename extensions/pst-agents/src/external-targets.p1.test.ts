@@ -706,3 +706,18 @@ test("a recreated Supervisor can retire a new binding for the same channel witho
     startExternal.run(f.context(gateway), { ...f.start(), revision: current.revision, prompt: "new" }),
   ).rejects.toMatchObject({ code: "target_unavailable" });
 });
+
+test("a restarted gateway recovers an in-progress dedicated thread and steers each follow-up once", async () => {
+  const f = await fixture();
+  const { revision } = await f.resolve();
+  const input = { ...f.start(), revision, prompt: "Start" };
+  f.loseResponse();
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("lost response");
+  const next = f.context({ ...gateway, runId: "replacement" });
+  const recovered = await readExternal.run(next, input);
+  const follow = { ...input, eventId: "event2", prompt: "Change", steerIfRequestId: recovered.target!.requestId };
+  await continueExternal.run(next, follow);
+  await continueExternal.run(next, follow);
+  expect(f.inputs).toHaveLength(2);
+  expect(f.inputs[1]?.target).toEqual({ kind: "existing", sessionId: "s1", steerIfRequestId: "r1" });
+});

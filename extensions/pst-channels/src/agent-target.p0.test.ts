@@ -180,3 +180,25 @@ test("a legacy Supervisor cannot steer either alert thread into the routine's ac
   }
   expect(calls).toEqual(["external-policy", "external-policy"]);
 });
+
+test.each([
+  "pending",
+  "absent",
+  "loaded",
+  "disabled",
+])("a missing receipt command during Supervisor %s", async (status) => {
+  const ctx = context(
+    async () => ({ ok: false, status: "error", code: "command_not_found", reason: "Reloading" }) as never,
+  );
+  ctx.extensions = {
+    list: async () =>
+      ({
+        extensions:
+          status === "absent" ? [] : [{ extensionId: "pstdio.agents", enabled: status !== "disabled", status }],
+      }) as never,
+    install: async () => {},
+  };
+  await expect(resolveAgentRequest(ctx, event, binding, "read")).rejects.toMatchObject({
+    code: status === "disabled" ? "target_unavailable" : "extension_runtime_load_failed",
+  });
+});

@@ -17,7 +17,7 @@ import {
   initialDesktopState,
   transitionDesktopState,
 } from "./lifecycle/lifecycle-machine";
-import { askToCancelActiveWork, showNativeRecovery } from "./lifecycle/native-recovery";
+import { askToCancelActiveWork, askToRestartBlockedRuntime, showNativeRecovery } from "./lifecycle/native-recovery";
 import { createQuitFlow } from "./lifecycle/quit-flow";
 import { recoveryError } from "./lifecycle/recovery-error";
 import { createRecoveryPresentation } from "./lifecycle/recovery-presentation";
@@ -92,6 +92,7 @@ const runtimeManager = new DesktopRuntimeManager({
   externalRuntime,
   resolveSidecarPath: verification.resolve,
   onPhase: (phase) => setState({ kind: "starting", phase }),
+  confirmBlockedRestart: askToRestartBlockedRuntime,
   onIntentionalShutdown: () => {
     // Once desktop has requested shutdown, its quit flow owns when the window closes.
     if (quitFlow.isQuitting()) return;
@@ -112,9 +113,7 @@ const quitFlow = createQuitFlow({
   runtimeManager,
   getState: () => state,
   setState,
-  showLifecycle: async () => {
-    await windowController?.showLifecycle();
-  },
+  showLifecycle: async () => windowController?.showLifecycle(),
   showQuitConfirmation: async (descriptor) => {
     focusPrimaryWindow(windowController?.window ?? null);
     await windowController?.showQuitConfirmation(descriptor);
