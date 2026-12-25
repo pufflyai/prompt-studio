@@ -100,7 +100,7 @@ beforeAll(async () => {
   api = await startApi({
     env: {
       PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions("harness-open-code"),
-      OPENCODE_FIXTURE: join(import.meta.dir, "opencode-server-fixture.ts"),
+      OPENCODE_FIXTURE: join(import.meta.dir, "opencode-server.fixture.ts"),
       PATH: `${binDir}:${process.env.PATH ?? ""}`,
     },
   });
