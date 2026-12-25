@@ -2,7 +2,7 @@ import { dlopen, ptr } from "bun:ffi";
 import { chmodSync, lstatSync, mkdirSync, unlinkSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { dirname } from "node:path";
-import { readProcesses as readProcessIdentities } from "pst-extensions/process-identities";
+import { readProcessIdentities } from "pst-extensions";
 import { invocationSocket } from "pst-paths";
 
 type Binding = {

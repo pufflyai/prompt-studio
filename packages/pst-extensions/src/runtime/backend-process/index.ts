@@ -21,3 +21,4 @@ export { type BackendInvocation, BackendUnavailableError, type BackendWorker, st
 export type { BackendSurface, SurfaceStep } from "./surface";
 export { SurfaceCallRejectedError } from "./surface";
 export { runBackendWorker } from "./worker";
+export { readProcesses as readProcessIdentities } from "./worker-tree-rows";
