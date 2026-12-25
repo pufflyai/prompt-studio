@@ -44,6 +44,9 @@ export const verifyExternalRuntime = async (
   return descriptor;
 };
 
+/** Another program's runtime became available before the one desktop started. */
+export class ReplacementRuntimeError extends Error {}
+
 export const waitForDesktopRuntime = async (
   descriptorPath: string,
   expectedInstanceId: string | null,
@@ -55,7 +58,7 @@ export const waitForDesktopRuntime = async (
     deps.signal.throwIfAborted();
     if (discovery.state === "healthy" || discovery.state === "starting") {
       if (expectedInstanceId && discovery.descriptor.instanceId !== expectedInstanceId)
-        throw new Error("A replacement runtime appeared while desktop was starting");
+        throw new ReplacementRuntimeError("A replacement runtime appeared while desktop was starting");
       if (discovery.state === "healthy") return discovery.descriptor;
     }
     if (discovery.state === "unsafe") throw new Error(`Runtime ownership is unsafe: ${discovery.reason}`);

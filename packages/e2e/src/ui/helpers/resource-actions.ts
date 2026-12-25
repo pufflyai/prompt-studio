@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../../helpers/folder-project";
-import { switchSession } from "../../helpers/session-side-panel";
+import { showSideSession, switchSession } from "../../helpers/session-side-panel";
 import { uiOrigin as apiBase } from "../../ui-server";
 
 export const createResourceActionsProject = async (
@@ -54,12 +54,7 @@ export const expectResourceMenuItems = async (page: Page, labels: string[]) => {
 };
 
 export const openSessionSidePanel = async (page: Page, title: string) => {
-  await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-  await page.getByRole("dialog", { name: "Side Panel" }).getByRole("button", { name: "Reattach Side Panel" }).click();
-  const header = page.locator('[data-workbench-panel-header="side"]');
-  const chooser = page.locator('[data-workbench-panel="side"]').getByRole("group", { name: "Available tabs" });
-  await expect(header.getByRole("tab", { selected: true }).or(chooser)).toBeVisible();
-  if (await chooser.isVisible()) await chooser.getByRole("button", { name: "New session", exact: true }).click();
+  const header = await showSideSession(page);
   await header.getByRole("tab", { selected: true }).click({ button: "right" });
   await switchSession(page, title);
   const tab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: title, exact: true });
@@ -78,15 +73,13 @@ export const openSessionSidePanel = async (page: Page, title: string) => {
 };
 
 /**
- * Opens the attached Side Panel once the Sessions provider has loaded, so it starts with exactly its New session tab.
- * The Side shell can open before then; an empty Side Panel keeps offering the provider instead of placing its tab.
+ * Opens the attached Side Panel once the Sessions provider has loaded, so the empty panel offers New session and
+ * the panel starts with exactly that tab.
  */
 export const openSideNewSession = async (page: Page) => {
   // The Sessions extension contributes its Sidenav entry together with its Side placement.
   await expect(page.getByRole("complementary").getByRole("option", { name: "Sessions", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
-  await page.getByRole("dialog", { name: "Side Panel" }).getByRole("button", { name: "Reattach Side Panel" }).click();
-  const header = page.locator('[data-workbench-panel-header="side"]');
+  const header = await showSideSession(page);
   const tabs = header.getByRole("tab");
   await expect(tabs).toHaveCount(1);
   await expect(tabs.first()).toHaveText("New session");

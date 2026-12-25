@@ -8,6 +8,11 @@ export interface WorkbenchStatusBarItem {
   id: string;
   viewId: string;
   popoverViewId?: string;
+  /** Native button content for an item without its own view. Requires `popoverViewId`. */
+  label?: string;
+  icon?: string;
+  /** Show the item's unseen activity dot. */
+  activity?: boolean;
   slot: WorkbenchStatusBarSlot;
   order?: number;
   /** Host actions that remain available when a mode supplies its own status chrome. */
@@ -19,6 +24,12 @@ export interface WorkbenchStatusBarRegistryState {
   items: Record<string, WorkbenchStatusBarItem>;
   order: string[];
   slots: Record<string, WorkbenchStatusBarSlot>;
+  /** The item whose popover is open. Only one popover is open at a time. */
+  openItemId?: string;
+  /** Items a host setting hides, kept by id so they stay hidden when their owner registers later. */
+  hiddenItemIds?: Record<string, true>;
+  /** How many mounted status bars draw each item. A mode's own status chrome or Main fullscreen can leave it undrawn. */
+  renderedItemIds?: Record<string, number>;
 }
 
 export interface WorkbenchStatusBarPersistenceAdapter {
@@ -38,6 +49,13 @@ export interface WorkbenchStatusBarRegistry {
   listVisibleItems(slot?: WorkbenchStatusBarSlot): WorkbenchStatusBarItem[];
   reorderItem(id: string, position: WorkbenchStatusBarPosition): void;
   moveItem(id: string, slot: WorkbenchStatusBarSlot, position?: WorkbenchStatusBarPosition): void;
+  /** Open a visible item's popover, for example from a keyboard shortcut. */
+  openItem(id: string): void;
+  canOpenItem(id: string): boolean;
+  /** Record that a status bar draws the item, until disposed. Only a drawn item's popover can open. */
+  markItemRendered(id: string): Disposable;
+  setItemOpen(id: string, open: boolean): void;
+  setItemHidden(id: string, hidden: boolean): void;
 }
 
 export interface CreateWorkbenchStatusBarRegistryInput {
@@ -78,6 +96,17 @@ export const createStatusBarRegistry = (input: CreateWorkbenchStatusBarRegistryI
       });
   };
 
+  const canOpenItem = (id: string) => {
+    const { items, hiddenItemIds, renderedItemIds } = store.getState();
+    const item = items[id];
+    return (
+      Boolean(item?.popoverViewId) &&
+      !hiddenItemIds?.[id] &&
+      item?.isVisible?.() !== false &&
+      (renderedItemIds?.[id] ?? 0) > 0
+    );
+  };
+
   const moveItem = (id: string, slot: WorkbenchStatusBarSlot, position?: WorkbenchStatusBarPosition) => {
     const snapshot = store.getState();
     if (!snapshot.items[id]) return;
@@ -113,7 +142,8 @@ export const createStatusBarRegistry = (input: CreateWorkbenchStatusBarRegistryI
         const snapshot = store.getState();
         if (snapshot.items[item.id] !== item) return;
         const { [item.id]: _removed, ...items } = snapshot.items;
-        store.setState({ items }, false, "unregisterItem");
+        const openItemId = snapshot.openItemId === item.id ? undefined : snapshot.openItemId;
+        store.setState({ items, openItemId }, false, "unregisterItem");
       });
     },
 
@@ -135,8 +165,56 @@ export const createStatusBarRegistry = (input: CreateWorkbenchStatusBarRegistryI
       moveItem(id, placed(item).slot, position);
     },
 
+    openItem(id) {
+      if (!canOpenItem(id)) throw new Error(`Status bar item has no popover to open here: ${id}`);
+      store.setState({ openItemId: id }, false, "openItem");
+    },
+
+    canOpenItem,
+
+    markItemRendered(id) {
+      const count = (change: number) => {
+        const { renderedItemIds = {}, openItemId } = store.getState();
+        const next = (renderedItemIds[id] ?? 0) + change;
+        const { [id]: _count, ...rest } = renderedItemIds;
+        store.setState(
+          {
+            renderedItemIds: next > 0 ? { ...rest, [id]: next } : rest,
+            openItemId: next <= 0 && openItemId === id ? undefined : openItemId,
+          },
+          false,
+          change > 0 ? "renderItem" : "unrenderItem",
+        );
+      };
+      count(1);
+      return createDisposable(() => count(-1));
+    },
+
+    setItemHidden(id, hidden) {
+      const { hiddenItemIds = {}, openItemId } = store.getState();
+      if (Boolean(hiddenItemIds[id]) === hidden) return;
+      const { [id]: _shown, ...rest } = hiddenItemIds;
+      store.setState(
+        {
+          hiddenItemIds: hidden ? { ...rest, [id]: true } : rest,
+          openItemId: hidden && openItemId === id ? undefined : openItemId,
+        },
+        false,
+        hidden ? "hideItem" : "showItem",
+      );
+    },
+
+    setItemOpen(id, open) {
+      const { openItemId } = store.getState();
+      if (open ? openItemId === id : openItemId !== id) return;
+      store.setState({ openItemId: open ? id : undefined }, false, open ? "openItem" : "closeItem");
+    },
+
     listVisibleItems(slot) {
-      return listItems().filter((item) => (!slot || item.slot === slot) && (item.isVisible?.() ?? true));
+      const hidden = store.getState().hiddenItemIds ?? {};
+      return listItems().filter(
+        (item) => (!slot || item.slot === slot) && !hidden[item.id] && (item.isVisible?.() ?? true),
+      );
     },
   };
 };

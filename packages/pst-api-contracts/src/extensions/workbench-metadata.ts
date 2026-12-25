@@ -270,8 +270,12 @@ const workbenchExtensionSettingsPanelRecordSchema = z.object({
 const workbenchExtensionStatusBarItemRecordSchema = z.object({
   id: z.string(),
   extensionId: z.string(),
-  view: viewRefSchema,
+  view: viewRefSchema.optional(),
+  label: localizableStringSchema.optional(),
+  icon: z.string().optional(),
   popover: viewRefSchema.optional(),
+  activityRefreshEvents: z.array(z.string()).optional(),
+  activityRefreshFields: z.array(z.string()).optional(),
   slot: z.object({ id: z.string() }),
   order: z.number().optional(),
   when: normalizedWhenSchema.optional(),

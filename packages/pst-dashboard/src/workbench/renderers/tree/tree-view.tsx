@@ -38,6 +38,8 @@ import { useTreeViewCustomization } from "./use-tree-view-customization";
 interface WorkbenchTreeViewProps {
   readOwnerKey?: string;
   visible?: boolean;
+  /** Hosted in a status-bar popover, which floats above every panel. */
+  statusBar?: boolean;
   loadingContent?: ReactNode;
   placement?: WorkbenchPanelInstance;
   workbench: WorkbenchCore;
@@ -60,11 +62,15 @@ const treeCustomizationOptions = (
   isSidenav: boolean,
   groupScope: TreeGroupScope | undefined,
   openVisibility: () => void,
+  hostMoves: boolean,
 ) => ({
   pinnedOnlyNodeIds: pinnedOnlyNodeIds(sections),
   allowGroups: isSidenav,
   groupScope,
   openVisibility,
+  hostMovedNodeIds: hostMoves
+    ? new Set(sections.flatMap((section) => section.nodes.filter((node) => node.canDrag).map((node) => node.id)))
+    : undefined,
 });
 
 const useSidenavContextActions = (
@@ -191,7 +197,13 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     `${treeViewId}:${projectId ?? "global"}`,
     regions,
     treeVisibilityIcons,
-    treeCustomizationOptions([...header, ...body, ...footer], isSidenav, groupScope, () => setVisibilityOpen(true)),
+    treeCustomizationOptions(
+      [...header, ...body, ...footer],
+      isSidenav,
+      groupScope,
+      () => setVisibilityOpen(true),
+      Boolean(moveNode),
+    ),
   );
   useSidenavContextActions(
     props.placement?.instanceId ?? treeViewId,
@@ -237,8 +249,21 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     owner,
     onOpenResourceError,
   });
+  // Resource rows that open as pages or panels can be dragged out to tabs from Navigation,
+  // docked widgets and status-bar popovers.
+  const tabDrag =
+    isSidenav ||
+    ((hostRegion !== "main" || Boolean(props.statusBar)) &&
+      body.some((section) =>
+        section.nodes.some(
+          (node) =>
+            node.canDrag &&
+            (node.target?.kind === "page" || node.target?.kind === "panel") &&
+            Boolean(node.target.resource),
+        ),
+      ));
   const treeControls = {
-    draggable: isSidenav,
+    draggable: tabDrag,
     onToggleSection: toggleSection,
     onToggleNode: toggleNode,
     onReorderNodes,
@@ -249,7 +274,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
 
   return (
     <TreeListDragProvider
-      onDropOutside={isSidenav ? createTreeTabDropHandler(workbench) : undefined}
+      onDropOutside={tabDrag ? createTreeTabDropHandler(workbench) : undefined}
       sections={[...visibleHeaderSections, ...visibleSections, ...visibleFooterSections]}
       canMove={treeRenderer.canMove}
       onReorderSections={onMoveSection}

@@ -1,7 +1,8 @@
 name: Release Extensions
 
-# Manual while the independent delivery rollout is being qualified.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       extensions:
@@ -13,14 +14,13 @@ on:
 
 concurrency:
   group: release-extensions
-  cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
 
 env:
   PSTDIO_EXTENSION_REGISTRY: https://base.prompt.studio/psx
-  PSTDIO_RELEASE_EXTENSION_IDS: ${{ inputs.extensions }}
 
 jobs:
   plan:
@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       source: ${{ steps.source.outputs.sha }}
+      extensions: ${{ steps.bumped.outputs.ids || inputs.extensions }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,6 +37,7 @@ jobs:
       - id: source
         name: Freeze the merged release source
         env:
+          PSTDIO_RELEASE_EXTENSION_IDS: ${{ inputs.extensions }}
           REQUESTED_SOURCE: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
@@ -58,8 +60,27 @@ jobs:
           fi
           echo "sha=$source" >> "$GITHUB_OUTPUT"
 
+      - uses: oven-sh/setup-bun@v2
+        if: github.event_name == 'push'
+        with:
+          bun-version-file: package.json
+      - name: Select merged extension version increases
+        if: github.event_name == 'push'
+        id: bumped
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BEFORE" HEAD -- ':(glob)extensions/**/package.json'; then exit 0; fi
+          bun install --frozen-lockfile --ignore-scripts
+          ids=$(bun scripts/release/extension-rollout.ts bumped "$BEFORE")
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+
   prepare:
+    env:
+      PSTDIO_RELEASE_EXTENSION_IDS: ${{ needs.plan.outputs.extensions }}
     needs: plan
+    if: github.event_name == 'workflow_dispatch' || needs.plan.outputs.extensions != ''
     strategy:
       fail-fast: false
       matrix:
@@ -114,7 +135,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: inputs.extensions != ''
+        if: needs.plan.outputs.extensions != ''
         with:
           name: extension-selection-${{ matrix.target }}
           path: ${{ runner.temp }}/psx-releases/selection.json
@@ -123,7 +144,7 @@ jobs:
 
   check_selection:
     needs: [plan, prepare]
-    if: inputs.extensions != ''
+    if: needs.plan.outputs.extensions != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -150,10 +171,12 @@ jobs:
           done
 
   publish:
+    env:
+      PSTDIO_RELEASE_EXTENSION_IDS: ${{ needs.plan.outputs.extensions }}
     needs: [plan, prepare, check_selection]
     if: >-
       ${{ !cancelled() && needs.prepare.result == 'success' &&
-      (needs.check_selection.result == 'success' || (inputs.extensions == '' && needs.check_selection.result == 'skipped')) }}
+      (needs.check_selection.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.extensions == '' && needs.check_selection.result == 'skipped')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -180,8 +203,10 @@ jobs:
         run: bun scripts/release/publish-extensions.ts publish "$RUNNER_TEMP/psx-releases"
 
   verify_selection:
+    env:
+      PSTDIO_RELEASE_EXTENSION_IDS: ${{ needs.plan.outputs.extensions }}
     needs: [plan, publish]
-    if: inputs.extensions != ''
+    if: needs.plan.outputs.extensions != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

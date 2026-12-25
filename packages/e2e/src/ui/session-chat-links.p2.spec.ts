@@ -149,6 +149,11 @@ test("retains Side chat and the editor draft during repeated file-position navig
       })
     ).json();
     await prepareDashboard(page, project.id);
+    // The Side toggle appears only once a provider offers a tab, so open the Side shell first and
+    // reload to restore it before the catalog arrives.
+    await page.goto(`/projects/${project.id}`);
+    await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
+    await expect(page.getByTestId("workbench-side-panel-attached")).toBeVisible();
     // Establish the subject after the real provider catalog reaches an already-open generic Side shell.
     const catalog = Promise.withResolvers<void>();
     await page.route(`**/v1/projects/${project.id}/extensions/ui`, async (route) => {
@@ -157,10 +162,10 @@ test("retains Side chat and the editor draft during repeated file-position navig
     });
     const opening: Promise<unknown>[] = [];
     try {
-      await page.goto(`/projects/${project.id}`);
+      await page.reload();
       opening.push(
         openSessionSidePanel(page, session.title),
-        expect(page.getByTestId("workbench-side-panel-attached"))
+        expect(page.getByRole("separator", { name: "Resize Side Panel", exact: true }))
           .toBeVisible()
           .finally(() => catalog.resolve()),
       );
@@ -213,7 +218,8 @@ test("retains Side chat and the editor draft during repeated file-position navig
     await expect(editor).toContainText("retainedDraft");
     await conversation.click();
     await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
-    await page.getByRole("button", { name: "Open Side Panel", exact: true }).click();
+    await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
+    await page.getByRole("button", { name: "Float Side Panel", exact: true }).click();
     const floating = page.getByTestId("workbench-side-panel-floating");
     await expect(floating.locator('[data-testid="content-editable"][contenteditable="true"]').last()).toHaveText(
       "Keep this reply draft",

@@ -306,7 +306,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     if (!row || disposed) return;
     const served = await usage.serveAccepted(row, webviewId, () => {
       if (!disposed && !checked.has(row.id) && !pending.has(row.id))
-        void withBackgroundPreparation(() => check(row.id)).catch((error) => input.onError?.(error));
+        void withBackgroundPreparation(() => check(row.id)).catch((error) => input.onError?.(error, row.source_path));
     });
     if (served || disposed) return;
     const running = pending.join(installedExtensionId);
@@ -337,7 +337,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     try {
       await withBackgroundPreparation(() => refreshSources(sourcePath));
     } catch (error) {
-      input.onError?.(error);
+      input.onError?.(error, sourcePath);
     }
   };
 

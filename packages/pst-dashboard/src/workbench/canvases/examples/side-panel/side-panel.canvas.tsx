@@ -1,17 +1,15 @@
 import { Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { SlidersHorizontal } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { WorkbenchStory } from "../workbench-story";
 
 interface SidePanelStoryProps {
   detachable?: boolean;
   empty?: boolean;
-  bubbleIcon?: ReactNode;
 }
 const SidePanelStory = (props: SidePanelStoryProps) => {
-  const { detachable, bubbleIcon, empty } = props;
+  const { detachable, empty } = props;
   const [workbench] = useState(() => {
     const instance = createWorkbench({
       floatingPanels: detachable === false ? "hidden" : "visible",
@@ -65,7 +63,7 @@ const SidePanelStory = (props: SidePanelStoryProps) => {
       });
     return instance;
   });
-  return <WorkbenchStory workbench={workbench} sidePanelBubbleIcon={bubbleIcon} />;
+  return <WorkbenchStory workbench={workbench} />;
 };
 const meta = {
   title: "Product/Reference/Core API/Side panel",
@@ -75,19 +73,14 @@ export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const AttachedOnly: Story = {
   id: "pstdio-workbench-reference-core-api-side-panel--attached-only",
-  description: "An attached-only panel opens from the navigation bar and has no bubble.",
+  description: "An attached-only panel opens from the navigation bar and cannot float.",
   render: () => <SidePanelStory detachable={false} />,
 };
-export const DefaultBubble: Story = {
-  id: "pstdio-workbench-reference-core-api-side-panel--default-bubble",
+export const Floating: Story = {
+  id: "pstdio-workbench-reference-core-api-side-panel--floating",
   description:
-    "Drag the bubble between left, center, and right using small 6px dots centered on its resting positions. The bubble keeps its full alignment areas. Dragging a docked panel moves it with the pointer and rearranges the layout at the destination edge. Floating-panel snap markers sit at the bottom left, center and right, using the same 12px inset as the panel’s bottom spacing. The floating header context menu and Appearance settings choose Snap to alignment or Move freely. Snap mode shares the bubble alignment; free mode moves in both directions. Muted corner strokes appear only on close hover, keyboard focus or active resizing: top-left when aligned right, top-right when aligned left, both when centered. Snap resizing keeps the chosen horizontal anchor stable; free resizing keeps the opposite corner fixed. Size and free position survive close and reload. Choose the default panel and bubble visibility in Appearance. Alt+Shift+Left/Right changes alignment.",
+    "Open the Side Panel from the navigation bar, then float it. Dragging a docked panel moves it with the pointer and rearranges the layout at the destination edge. Floating-panel snap markers sit at the bottom left, center and right, using the same 12px inset as the panel’s bottom spacing. The floating header context menu and Appearance settings choose Snap to alignment or Move freely. Muted corner strokes appear only on close hover, keyboard focus or active resizing. Size and free position survive close and reload. Alt+Shift+Left/Right changes alignment.",
   render: () => <SidePanelStory />,
-};
-export const CustomBubbleIcon: Story = {
-  id: "pstdio-workbench-reference-core-api-side-panel--custom-bubble-icon",
-  description: "Pass sidePanelBubbleIcon to Workbench to replace the default chat icon.",
-  render: () => <SidePanelStory bubbleIcon={<SlidersHorizontal size={20} />} />,
 };
 
 export const EmptyShell: Story = {

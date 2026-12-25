@@ -1,5 +1,14 @@
 # pstdio-planner
 
+## 0.52.1
+
+_2026-12-23_
+
+### Patch Changes
+
+- 936e458: Show the ticket ID and title in new implementation session names.
+- dc68b66: Adversarial reviews and the implement-ticket skill now keep review findings from requiring new UI or new or changed SDK, API or extension contracts that the ticket does not ask for. Such findings go to the user as follow-up decisions.
+
 ## 0.52.0
 
 _2026-12-18_

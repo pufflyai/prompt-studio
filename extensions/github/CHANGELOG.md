@@ -1,5 +1,13 @@
 # github
 
+## 0.2.1
+
+_2026-12-23_
+
+### Patch Changes
+
+- 4d6e15f: Update the GitHub README link to the default project configuration in `packages/pst-api`.
+
 ## 0.2.0
 
 _2026-12-18_

@@ -105,12 +105,13 @@ interface TerminalSession {
  * `Bun.spawn(cmd, { terminal })`). Owns a per-supervisor session registry; `dispose`
  * force-kills every live session. Logs lifecycle only — never PTY content.
  */
-export const createTerminalSupervisor = (input: { logger: ExtensionLoggerApi }) => {
+export const createTerminalSupervisor = (input: { logger: ExtensionLoggerApi; admit?: () => boolean }) => {
   const { logger } = input;
   const sessions = new Map<string, TerminalSession>();
 
   const api: ExtensionTerminalApi = {
     openSession(request) {
+      if (input.admit?.() === false) throw new Error("Runtime is shutting down");
       const command = resolveCommand(request.command);
       const cwd = resolveWorkingDirectory(request.cwd);
       const env = createTerminalEnv(request.env);
@@ -205,7 +206,7 @@ export const createTerminalSupervisor = (input: { logger: ExtensionLoggerApi }) 
       const handle: TerminalSessionHandle = {
         id,
         write: (data) => {
-          if (closed) return;
+          if (closed || input.admit?.() === false) return;
           shellState.onInput(data);
           terminal.write(data);
         },
