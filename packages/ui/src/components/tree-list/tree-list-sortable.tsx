@@ -212,7 +212,10 @@ type SortableSectionsProps = Omit<
 const SortableSections = (props: SortableSectionsProps) => {
   const selection = useContext(TreeListSelectionContext);
   const { sections, expandedSectionIds, expandedNodeIds, sectionGap, ...rest } = props;
-  const { drag, preview } = useTreeDragPreview(sections);
+  // Trees that share a drag, such as a pinned header above the main list, make room as one list.
+  // On its own, each would push its rows over the next.
+  const shared = useContext(SharedTreeListDragContext);
+  const { drag, preview } = useTreeDragPreview(shared ?? sections);
   const rows = buildVirtualRows(sections, expandedSectionIds, expandedNodeIds);
   const keyboard = useTreeListKeyboardNavigation({
     rows,
@@ -301,7 +304,7 @@ export const TreeListSortable = (props: TreeListProps) => {
   } = props;
 
   const sensors = useTreeListDragSensors();
-  const usesSharedDragContext = useContext(SharedTreeListDragContext);
+  const usesSharedDragContext = Boolean(useContext(SharedTreeListDragContext));
   const collisionDetection = treeListCollisionDetection(sections, canMove);
   const handleDragEnd = createTreeListDropHandler({
     sections,

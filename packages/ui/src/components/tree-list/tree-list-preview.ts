@@ -14,8 +14,9 @@ export interface TreeDrag {
   target: TreeListDropTarget | null;
 }
 
-// A shared drag can move between independently scrolling trees. Each closes
-// or opens its own gap, keeping the registered droppable boxes stationary.
+// A shared drag can move between independently scrolling trees. Their sections form
+// one list, so the rows between the old and new place shift together and none overlap.
+// The registered droppable boxes stay stationary.
 export const treeListPreview = (sections: TreeListSection[], drag: TreeDrag | null) => {
   if (!drag?.target) return null;
   const { target, id, height } = drag;

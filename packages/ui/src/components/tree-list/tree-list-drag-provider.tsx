@@ -14,7 +14,8 @@ export const useTreeListDragSensors = () => useSensors(useSensor(PointerSensor, 
 // Rows stay in their column, and come along once dragged out toward a tab strip.
 const leavableTreeDrag = [lockToAxis("y", true)];
 
-export const SharedTreeListDragContext = createContext(false);
+/** Every section of the trees that share one drag, from top to bottom. */
+export const SharedTreeListDragContext = createContext<TreeListSection[] | null>(null);
 
 interface TreeListDragProviderProps {
   sections: TreeListSection[];
@@ -55,7 +56,7 @@ export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
       }}
       {...(props.onDropOutside ? { modifiers: leavableTreeDrag } : verticalTreeDrag)}
     >
-      <SharedTreeListDragContext.Provider value>
+      <SharedTreeListDragContext.Provider value={sections}>
         <TreeListDropOutsideContext.Provider value={dropOutside}>{children}</TreeListDropOutsideContext.Provider>
       </SharedTreeListDragContext.Provider>
       <ReorderOverlay />

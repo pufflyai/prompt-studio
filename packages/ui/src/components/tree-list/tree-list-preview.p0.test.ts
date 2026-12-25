@@ -167,3 +167,14 @@ test("the last row leaving a labeled group still previews at the same numeric sl
   expect(treeListPreview(sections, { id: "scribble", height: 32, target })).not.toBeNull();
   expect(treeListPreview(sections, { id: "scribble", height: 32, target: { ...target, edge: "inside" } })).toBeNull();
 });
+
+test("a row dragged up into a pinned header pushes the main rows down with it", () => {
+  const node = (id: string) => ({ id, label: id });
+  const all = [
+    { id: "pinned", nodes: [node("home")] },
+    { id: "main", nodes: [node("reports"), node("chats"), node("files")] },
+  ];
+  const target = { kind: "node", id: "home", edge: "before" } as const;
+  const preview = treeListPreview(all, { id: "chats", height: 28, target })!;
+  expect(["home", "reports", "files"].map(preview.offset)).toEqual([28, 28, 0]);
+});
