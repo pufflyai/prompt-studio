@@ -168,3 +168,46 @@ test("a replacement server cannot admit a resume prepared on the old connection"
   expect(prompts).toEqual(["4097"]);
   await harness.dispose!(ctx);
 });
+
+test("stopping drains a pending history read before an immediate resume takes the session", async () => {
+  const reading = Promise.withResolvers<void>();
+  const finishRead = Promise.withResolvers<void>();
+  const interrupted = Promise.withResolvers<void>();
+  const writes: string[] = [];
+  const harness = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    isPortOpen: async () => false,
+    fetcher: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/api/session") return Response.json({ data: { id: "native" } });
+      if (path.endsWith("/environment")) writes.push(JSON.parse(String(init?.body)).variables.PSTDIO_INVOCATION_TOKEN);
+      if (path.endsWith("/prompt")) return acceptedPrompt();
+      if (path.endsWith("/interrupt")) interrupted.resolve();
+      if (path.endsWith("/message")) {
+        reading.resolve();
+        await finishRead.promise;
+        return emptyMessages();
+      }
+      return new Response(null, { status: 204 });
+    },
+  });
+  const first = await harness.start(ctx, request("host", "first"));
+  try {
+    await reading.promise;
+    const replace = async () => {
+      await first.stop();
+      return harness.resume(ctx, { ...request("host", "second"), agentSessionId: "native" });
+    };
+    const resumed = replace().catch((error: Error) => error);
+    await interrupted.promise;
+    await Bun.sleep(0);
+    finishRead.resolve();
+    const second = await resumed;
+    if (second instanceof Error) throw second;
+    await second.done;
+    expect(writes).toEqual(["first", "", "second", ""]);
+  } finally {
+    finishRead.resolve();
+    await harness.dispose!(ctx);
+  }
+});

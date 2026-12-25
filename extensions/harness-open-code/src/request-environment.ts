@@ -71,11 +71,13 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
     try {
       const session = await run(prepare);
       const steer = session.steer;
+      const done = session.done.finally(release);
       return {
         ...session,
-        done: session.done.finally(release),
+        done,
         stop: async () => {
-          await Promise.all([session.stop(), clear()]);
+          // The host may resume as soon as stop returns. Leave turn errors on done.
+          await Promise.all([session.stop(), clear(), done.catch(() => {})]);
         },
         steer:
           steer &&
