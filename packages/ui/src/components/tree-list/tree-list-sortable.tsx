@@ -11,8 +11,8 @@ import { buildVirtualRows, isActiveNode, type VirtualSectionHeaderRow } from "./
 import { MoveContent } from "./tree-list-node-row";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
-import { type TreeListPreview, useTreeDragPreview } from "./tree-list-preview";
-import { toSectionDragId, verticalTreeDrag } from "./tree-list-reorder";
+import { keepBelowHeader, type TreeListPreview, useTreeDragPreview } from "./tree-list-preview";
+import { toSectionDragId, toSectionTailId, verticalTreeDrag } from "./tree-list-reorder";
 import { TreeListReveal } from "./tree-list-reveal";
 import { TreeListSectionHeader } from "./tree-list-section-header";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
@@ -232,18 +232,40 @@ const SortableSections = (props: SortableSectionsProps) => {
         rows={rows}
         scrollRef={props.scrollRef}
         sortable
-        preview={preview}
+        preview={keepBelowHeader(sections, preview)}
         draggedId={drag?.id}
       />
     );
+  // A pinned list that takes in a row grows over the scrolling list beside it, and hides what it covers.
+  const first = sections[0];
+  const last = sections.at(-1);
+  const above = first ? Math.max(0, -(preview?.offset(toSectionDragId(first.id)) ?? 0)) : 0;
+  const below = last ? Math.max(0, preview?.offset(toSectionTailId(last.id)) ?? 0) : 0;
   return (
     <Stack
       ref={keyboard.rootRef}
       role="listbox"
+      bg={above || below ? "inherit" : undefined}
+      zIndex={above || below ? "1" : undefined}
+      _before={
+        above || below
+          ? {
+              content: '""',
+              position: "absolute",
+              insetInline: "0",
+              bottom: above ? "100%" : undefined,
+              top: above ? undefined : "100%",
+              height: `calc(${above || below}px + {spacing.xs})`,
+              bg: "inherit",
+            }
+          : undefined
+      }
       aria-multiselectable={Boolean(selection) || undefined}
       onKeyDown={keyboard.handleKeyDown}
       onKeyDownCapture={keyboard.handleKeyDownCapture}
-      gap="0"
+      data-reorder-list=""
+      rowGap="0"
+      columnGap={sectionGap}
       w="full"
       minW="0"
       maxW="full"

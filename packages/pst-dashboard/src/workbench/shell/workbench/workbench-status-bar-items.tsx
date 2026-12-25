@@ -2,7 +2,6 @@ import { Box } from "@chakra-ui/react";
 import {
   type CollisionDetection,
   DndContext,
-  type DragOverEvent,
   PointerSensor,
   pointerWithin,
   TouchSensor,
@@ -10,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { holdInLane, Portal, ReorderSettle, ScrollArea, slideWithin, UiScopeActivity } from "@pstdio/ui";
+import { holdInLane, Portal, ReorderSettle, ReorderTarget, ScrollArea, slideWithin, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
@@ -50,8 +49,6 @@ const statusBarCollisions = (bar: Element | null, args: Parameters<CollisionDete
   } satisfies StatusBarDrop;
   return [{ ...collision, data: { ...collision.data, drop } }];
 };
-
-const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
 
 const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot; left: number; width: number }) => {
   const { t: translate } = useWorkbenchTranslation();
@@ -129,11 +126,9 @@ export const WorkbenchStatusBarItems = (props: {
         origin.current = context;
         setActiveId(String(event.active.id));
       }}
-      onDragOver={(event) => setDrop(origin.current === context ? resolveDrop(event) : undefined)}
-      onDragMove={(event) => setDrop(origin.current === context ? resolveDrop(event) : undefined)}
       onDragCancel={finish}
       onDragEnd={(event) => {
-        const target = resolveDrop(event);
+        const target = event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
         finish();
         if (target && target.id !== event.active.id) {
           let position: WorkbenchStatusBarPosition | undefined;
@@ -143,6 +138,7 @@ export const WorkbenchStatusBarItems = (props: {
       }}
     >
       <ReorderSettle />
+      <ReorderTarget<StatusBarDrop> onChange={(next) => setDrop(origin.current === context ? next : undefined)} />
       <ScrollArea
         flex="1"
         minW="0"

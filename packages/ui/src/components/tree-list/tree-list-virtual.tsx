@@ -32,6 +32,10 @@ interface VirtualTreeListProps extends TreeListProps {
   draggedId?: string;
 }
 
+/** Top-level rows and headers are dragged and move inside their own box. Other rows move as a whole. */
+const ownsDrag = (row: VirtualRow): row is Extract<VirtualRow, { kind: "section-header" | "node" }> =>
+  row.kind === "section-header" || (row.kind === "node" && row.level === 0);
+
 const VirtualRowContent = (props: {
   sortable: boolean;
   movable: boolean;
@@ -40,10 +44,7 @@ const VirtualRowContent = (props: {
   children: ReactNode;
 }) => {
   const { sortable, movable, row, preview, children } = props;
-  if (!sortable) return children;
-  if (row.kind !== "section-header" && (row.kind !== "node" || row.level > 0)) {
-    return children;
-  }
+  if (!sortable || !ownsDrag(row)) return children;
   const id = row.kind === "node" ? row.node.id : toSectionDragId(row.sectionId);
   const disabled = row.kind === "node" ? !isSortableNode(row.node, movable) : row.section.canReorder === false;
   return (
@@ -196,6 +197,19 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
     } = this.props;
     const { row, onNavigate, onSectionContextMenu, onMoveNode } = content;
     const highlighted = Boolean(dropGroupId && dropGroupId === row.sectionId);
+    const body = (
+      <VirtualRowBody
+        sortable={sortable}
+        preview={preview}
+        {...content}
+        onRowFocus={this.focus}
+        onNavigate={onNavigate && this.navigate}
+        onToggleSection={this.toggleSection}
+        onToggleNode={this.toggleNode}
+        onSectionContextMenu={onSectionContextMenu && this.menu}
+        onMoveNode={onMoveNode && this.move}
+      />
+    );
     return (
       <Box
         ref={this.measure}
@@ -208,23 +222,25 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
         left="0"
         w="full"
         pb={padding}
-        pointerEvents={offset ? "none" : undefined}
-        // Rows without their own drag host move here. Scrolling must stay immediate.
+        // Scrolling must stay immediate.
         transition={preview ? "transform {durations.moderate} {easings.enter}" : undefined}
         _motionReduce={{ transition: "none" }}
-        style={{ transform: `translateY(${start + offset}px)` }}
+        style={{ transform: `translateY(${start}px)` }}
       >
-        <VirtualRowBody
-          sortable={sortable}
-          preview={preview}
-          {...content}
-          onRowFocus={this.focus}
-          onNavigate={onNavigate && this.navigate}
-          onToggleSection={this.toggleSection}
-          onToggleNode={this.toggleNode}
-          onSectionContextMenu={onSectionContextMenu && this.menu}
-          onMoveNode={onMoveNode && this.move}
-        />
+        {sortable && !ownsDrag(row) ? (
+          // Makes room inside its box as a drag host does, so a branch stays level with its parent.
+          <Box
+            data-reorder-row={row.key}
+            pointerEvents={offset ? "none" : undefined}
+            transition={preview ? "transform {durations.moderate} {easings.enter}" : undefined}
+            _motionReduce={{ transition: "none" }}
+            style={{ transform: offset ? `translateY(${offset}px)` : undefined }}
+          >
+            {body}
+          </Box>
+        ) : (
+          body
+        )}
         {sortable && row.sectionId !== nextSectionId ? (
           <SectionGap sectionId={row.sectionId} nextSectionId={nextSectionId} gap={sectionGap} />
         ) : null}
@@ -301,6 +317,8 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
     <Box
       ref={keyboard.rootRef}
       data-tree-list-virtual=""
+      data-reorder-list={sortable ? "" : undefined}
+      columnGap={sectionGap}
       role="listbox"
       aria-multiselectable={Boolean(selection) || undefined}
       w="full"

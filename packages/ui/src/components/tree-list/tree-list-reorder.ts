@@ -8,6 +8,9 @@ export const toSectionDragId = (sectionId: string) => `${SECTION_PREFIX}${sectio
 export const isSectionDragId = (id: string) => id.startsWith(SECTION_PREFIX);
 export const fromSectionDragId = (id: string) => id.slice(SECTION_PREFIX.length);
 
+// Content below a section's rows, such as its empty state, moves as one more row.
+export const toSectionTailId = (sectionId: string) => `tail:${sectionId}`;
+
 // The space after a section is its own drop zone: dropping there places an item behind the section.
 const GAP_PREFIX = "after-section:";
 

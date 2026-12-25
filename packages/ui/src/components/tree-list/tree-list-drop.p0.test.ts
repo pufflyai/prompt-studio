@@ -124,3 +124,21 @@ test("hovering a fixed row does not redirect a drag to a nearby sortable row", (
   } as Parameters<typeof drag>[0]);
   expect(collisions).toEqual([]);
 });
+
+test("a dragged group targets the whole of another group, including its rows", () => {
+  const tops = { root: 0, sessions: 0, notes: 28, examples: 80, scribble: 108, kiln: 136, lab: 190, "lab-page": 218 };
+  const boxes = Object.entries(tops).map(([key, top]) => {
+    const id = sections.some((section) => section.id === key) ? toSectionDragId(key) : key;
+    return [id, { left: 0, right: 200, top, bottom: top + 28, width: 200, height: 28 }] as const;
+  });
+  const at = (y: number) =>
+    treeListCollisionDetection(sections)({
+      active: { id: toSectionDragId("lab") },
+      collisionRect: { left: 0, right: 200, top: y, bottom: y + 28, width: 200, height: 28 },
+      droppableRects: new Map(boxes),
+      droppableContainers: boxes.map(([id]) => ({ id, node: { current: null } })),
+      pointerCoordinates: { x: 10, y },
+    } as unknown as Parameters<ReturnType<typeof treeListCollisionDetection>>[0]);
+  for (const y of [85, 115, 160])
+    expect(at(y)).toEqual([{ id: toSectionDragId("examples"), data: { rect: { top: 80, height: 84 } } }]);
+});

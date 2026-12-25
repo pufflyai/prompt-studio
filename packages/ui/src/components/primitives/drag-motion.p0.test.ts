@@ -26,6 +26,9 @@ test("an item in a strip stops at both ends", () => {
   const strip = { current: { getBoundingClientRect: () => ({ left: 0, right: 400 }) } as Element };
   expect(drag(slideWithin(strip), -500, 9)).toEqual({ x: -100, y: 0 });
   expect(drag(slideWithin(strip), 500, 9)).toEqual({ x: 100, y: 0 });
+  const column = { current: { getBoundingClientRect: () => ({ top: 0, bottom: 200 }) } as Element };
+  expect(drag(slideWithin(column, "y"), 9, -500)).toEqual({ x: 0, y: -40 });
+  expect(drag(slideWithin(column, "y"), 9, 500)).toEqual({ x: 0, y: 132 });
 });
 
 test("sideways drift keeps an item's place in the list", () => {

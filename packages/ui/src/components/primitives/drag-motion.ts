@@ -3,6 +3,7 @@ import { getEventCoordinates } from "@dnd-kit/utilities";
 import type { RefObject } from "react";
 
 const GLIDE_MS = 200;
+const REVEAL_MS = 300;
 const GLIDE_EASING = "cubic-bezier(0.2, 0, 0, 1)";
 // How far past its lane a pointer travels before the item is entirely free.
 const LANE_EXIT = 48;
@@ -39,14 +40,18 @@ export const lockToAxis =
     return axis === "y" ? { ...transform, x: transform.x * freedom } : { ...transform, y: transform.y * freedom };
   };
 
-/** Slides an item along a horizontal strip without leaving either end. */
+/** Slides an item along a strip without leaving either end. */
 export const slideWithin =
-  (strip: RefObject<Element | null>): Modifier =>
-  ({ transform, activeNodeRect }) => {
+  (strip: RefObject<Element | null>, axis: Axis = "x"): Modifier =>
+  ({ transform, activeNodeRect: item }) => {
     const bounds = strip.current?.getBoundingClientRect();
-    if (!bounds || !activeNodeRect) return { ...transform, y: 0 };
-    const x = Math.max(bounds.left - activeNodeRect.left, Math.min(transform.x, bounds.right - activeNodeRect.right));
-    return { ...transform, x, y: 0 };
+    const held = { ...transform, [axis === "x" ? "y" : "x"]: 0 };
+    if (!bounds || !item) return held;
+    const [start, end] =
+      axis === "x"
+        ? [bounds.left - item.left, bounds.right - item.right]
+        : [bounds.top - item.top, bounds.bottom - item.bottom];
+    return { ...held, [axis]: Math.max(start, Math.min(transform[axis], end)) };
   };
 
 /** Brings a pointer that drifted off a strip back to the nearest point on it. */
@@ -97,7 +102,8 @@ export const glideFrom = (element: Element, from: { left: number; top: number },
   const scale = scaleOf(element, to);
   const x = (from.left - to.left) / scale;
   const y = (from.top - to.top) / scale;
-  if (!element.animate || !to.width || Math.hypot(x, y) < 1) return;
+  // An item dropped where it already belongs stays put, above the neighbors still sliding past it.
+  if (!element.animate || !to.width || (!lifted && Math.hypot(x, y) < 1)) return;
   if (element.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const zIndex = lifted ? { zIndex: 1 } : {};
   const glide = element.animate(
@@ -116,20 +122,66 @@ export const glideFrom = (element: Element, from: { left: number; top: number },
 
 type ItemId = string | number;
 
+/** Runs an extra animation beside a glide, so that a new drag finishes both. */
+const animate = (element: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+  const animation = element.animate(keyframes, options);
+  glides.add(animation);
+  animation.onfinish = animation.oncancel = () => glides.delete(animation);
+  return animation;
+};
+
+/** Brings the picture of a dragged item home. It stays above the list, so no row or scroll edge cuts it off. */
+const landImage = (image: HTMLElement, item: Element | undefined) => {
+  const from = image.getBoundingClientRect();
+  const to = item?.getBoundingClientRect();
+  const still = image.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!item?.animate || !to?.width || still) return image.remove();
+  animate(item, [{ opacity: 0 }, { opacity: 0 }], { duration: GLIDE_MS });
+  // The surface behind the item fades as it arrives, so the swap for the real item does not show.
+  animate(image, [{}, { backgroundColor: "transparent" }], { duration: GLIDE_MS, easing: "ease-in", fill: "forwards" });
+  const landing = animate(image, [{}, { translate: `${to.left - from.left}px ${to.top - from.top}px` }], {
+    duration: GLIDE_MS,
+    easing: GLIDE_EASING,
+    fill: "forwards",
+  });
+  landing.onfinish = landing.oncancel = () => {
+    glides.delete(landing);
+    image.remove();
+  };
+};
+
+interface SettleInput {
+  activeId: ItemId;
+  /** The dragged item as it is drawn at release. */
+  lifted: Element;
+  /** `lifted` is a picture of the item, which goes away once it has landed. */
+  image?: boolean;
+  /** The items are a whole list that may fold or unfold, rather than only the neighbors that make room. */
+  list?: boolean;
+  items: () => Iterable<readonly [ItemId, Element]>;
+}
+
 /**
- * Notes where a list is drawn at release. The returned function runs once the new
- * order has rendered, and glides every item from there to its place.
+ * Notes where a list is drawn when a drag starts or ends. The returned function runs once
+ * the new order has rendered, and glides every item from there to its place.
  */
-export const settleList = (activeId: ItemId, from: DOMRect, items: () => Iterable<readonly [ItemId, Element]>) => {
-  const reach = 2 * Math.max(from.width, from.height);
+export const settleList = ({ activeId, lifted, image, list, items }: SettleInput) => {
+  const from = lifted.getBoundingClientRect();
+  const reach = list ? Infinity : 2 * Math.max(from.width, from.height);
   const before = new Map([...items()].map(([id, element]) => [id, element.getBoundingClientRect()]));
   return () => {
     const after = new Map(items());
     const moved = after.get(activeId);
-    if (moved) glideFrom(moved, from, true);
+    if (image) landImage(lifted as HTMLElement, moved);
+    else if (moved) glideFrom(moved, from, true);
     for (const [id, element] of after) {
+      if (id === activeId || moved?.contains(element)) continue;
       const rect = before.get(id);
-      if (!rect || id === activeId || moved?.contains(element)) continue;
+      if (!rect) {
+        // A row that was folded away appears once the others have made room for it.
+        if (list) animate(element, [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, {}], { duration: REVEAL_MS });
+        continue;
+      }
       // Making room moves a neighbor by about one item. Anything further is a new layout.
       const to = element.getBoundingClientRect();
       if (Math.hypot(rect.left - to.left, rect.top - to.top) <= reach) glideFrom(element, rect);
@@ -251,16 +303,18 @@ export const carryNativeDrag = (input: NativeDragInput) => {
   };
   const finish = () => {
     detach();
-    const settle = settleList(id, carrier.getBoundingClientRect(), () =>
-      [...(list?.querySelectorAll<HTMLElement>("[data-reorder-item]") ?? [])].map(
-        (element) => [element.dataset.reorderItem!, element] as const,
-      ),
-    );
     // The drop renders before the next frame, so the item never shows in two places.
-    window.requestAnimationFrame(() => {
-      carrier.remove();
-      settle();
-    });
+    window.requestAnimationFrame(
+      settleList({
+        activeId: id,
+        lifted: carrier,
+        image: true,
+        items: () =>
+          [...(list?.querySelectorAll<HTMLElement>("[data-reorder-item]") ?? [])].map(
+            (element) => [element.dataset.reorderItem!, element] as const,
+          ),
+      }),
+    );
   };
   // Frames swallow dragover; the source still receives drag.
   document.addEventListener("drag", move, true);

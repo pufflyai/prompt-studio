@@ -1,7 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import {
   type CollisionDetection,
-  type DragOverEvent,
+  type DragEndEvent,
   type DragStartEvent,
   PointerSensor,
   TouchSensor,
@@ -10,7 +10,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { nearestInLane, Portal, reorderMotion } from "@pstdio/ui";
+import { nearestInLane, Portal, reorderMotion, slideWithin } from "@pstdio/ui";
 import { type ReactNode, useRef, useState } from "react";
 import type { ActionBarDropEdge } from "./action-bar-order";
 
@@ -24,29 +24,25 @@ export const useActionBarDrag = (
   move: (id: string, targetId: string, edge: ActionBarDropEdge) => void,
 ) => {
   const viewport = useRef<HTMLDivElement>(null);
-  const pointer = useRef<{ x: number; y: number } | null>(null);
   const [activeId, setActiveId] = useState<string>();
   const [drop, setDrop] = useState<ActionBarDrop>();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } }),
   );
+  const axis = horizontal ? "x" : "y";
   const collisionDetection: CollisionDetection = (args) => {
-    pointer.current = args.pointerCoordinates;
-    return nearestInLane(horizontal ? "x" : "y", viewport)(args);
+    const [nearest] = nearestInLane(axis, viewport)(args);
+    const rect = nearest && args.droppableRects.get(nearest.id);
+    if (!rect || nearest.id === args.active.id || !args.pointerCoordinates) return nearest ? [nearest] : [];
+    const middle = horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2;
+    const drop: ActionBarDrop = {
+      id: String(nearest.id),
+      edge: args.pointerCoordinates[axis] < middle ? "before" : "after",
+    };
+    return [{ ...nearest, data: { drop } }];
   };
-  const resolveDrop = (event: DragOverEvent) => {
-    const { over, active } = event;
-    const at = pointer.current;
-    if (!over || over.id === active.id || !at) return;
-    const before = horizontal
-      ? at.x < over.rect.left + over.rect.width / 2
-      : at.y < over.rect.top + over.rect.height / 2;
-    return { id: String(over.id), edge: before ? "before" : "after" } satisfies ActionBarDrop;
-  };
-  const updateDrop = (event: DragOverEvent) => setDrop(resolveDrop(event));
   const finish = () => {
-    pointer.current = null;
     setActiveId(undefined);
     setDrop(undefined);
   };
@@ -54,15 +50,15 @@ export const useActionBarDrag = (
     viewport,
     activeId,
     drop,
+    setDrop,
     context: {
       sensors,
       collisionDetection,
+      modifiers: [slideWithin(viewport, axis)],
       onDragStart: (event: DragStartEvent) => setActiveId(String(event.active.id)),
-      onDragOver: updateDrop,
-      onDragMove: updateDrop,
       onDragCancel: finish,
-      onDragEnd: (event: DragOverEvent) => {
-        const target = resolveDrop(event);
+      onDragEnd: (event: DragEndEvent) => {
+        const target = event.collisions?.[0]?.data?.drop as ActionBarDrop | undefined;
         finish();
         if (target) move(String(event.active.id), target.id, target.edge);
       },

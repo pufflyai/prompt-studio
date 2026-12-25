@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { buildVirtualRows } from "./tree-list-model";
 import { treeMoveLayout } from "./tree-list-move-preview";
-import { treeListPreview, virtualTreePreview } from "./tree-list-preview";
+import { keepBelowHeader, treeListPreview, virtualTreePreview } from "./tree-list-preview";
 
 const sections = [
   { id: "root", nodes: [{ id: "sessions", label: "Sessions" }] },
@@ -177,4 +177,20 @@ test("a row dragged up into a pinned header pushes the main rows down with it", 
   const target = { kind: "node", id: "home", edge: "before" } as const;
   const preview = treeListPreview(all, { id: "chats", height: 28, target })!;
   expect(["home", "reports", "files"].map(preview.offset)).toEqual([28, 28, 0]);
+});
+
+test("an empty group's message moves with its group", () => {
+  const groups = sections.map((section) => ({ ...section, emptyState: "Nothing here" }));
+  const drag = { id: "section:examples", height: 72, target: { kind: "section", id: "empty", edge: "after" } } as const;
+  const preview = treeListPreview(groups, drag)!;
+  const { offsets } = virtualTreePreview(buildVirtualRows(groups, ["examples", "empty"], []), drag.id, preview);
+  expect(preview.offset("section:empty")).toBe(-72);
+  expect([...offsets]).toContainEqual([expect.stringContaining("empty"), -72]);
+});
+
+test("a row leaving the pinned header does not pull the rows below under its edge", () => {
+  const drag = { id: "sessions", height: 28, target: { kind: "node", id: "scribble", edge: "after" } } as const;
+  const preview = keepBelowHeader(sections.slice(1), treeListPreview(sections, drag))!;
+  expect(preview.offset("scribble")).toBe(0);
+  expect(preview.offset("section:empty")).toBe(28);
 });

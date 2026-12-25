@@ -1,7 +1,7 @@
 import { IconButton, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { type RendererContext, resourceKey } from "@pstdio/sdk/extensions";
-import { ReorderSettle, reorderPreview, ScrollArea, Tooltip } from "@pstdio/ui";
+import { ReorderSettle, ReorderTarget, reorderPreview, ScrollArea, Tooltip } from "@pstdio/ui";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
@@ -164,6 +164,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
   return (
     <DndContext {...drag.context}>
       <ReorderSettle />
+      <ReorderTarget onChange={drag.setDrop} />
       <ScrollArea
         viewportRef={drag.viewport}
         h="full"
@@ -180,6 +181,8 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
           justify={horizontal && (inHeader || inPopoverHeader) ? "safe flex-end" : undefined}
           align="center"
           gap="xs"
+          // A dragged tool must not extend the scroll range, or auto-scroll never reaches an end.
+          overflow={drag.activeId ? "clip" : undefined}
           h={horizontal ? "full" : undefined}
           px={horizontal && !inPopoverHeader ? "sm" : "0"}
           py={horizontal ? "0" : "sm"}
