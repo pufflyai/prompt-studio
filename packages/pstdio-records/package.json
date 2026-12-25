@@ -1,0 +1,25 @@
+{
+  "name": "pstdio-records",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./positions": "./src/core/positions.ts",
+    "./query-shape": "./src/core/query-shape.ts",
+    "./local-observations": "./src/core/local-observations.ts"
+  },
+  "scripts": {
+    "build": "bun build ./src/index.ts --outdir ./dist --target bun",
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "pst-sync-contracts": "workspace:*",
+    "yjs": "^13.6.29"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  }
+}

@@ -1,0 +1,144 @@
+import { isDeepStrictEqual } from "node:util";
+import { applyVisible } from "../core/merge";
+import { type RecordState, type Save, seqOf } from "../core/types";
+import type { StoreReadView } from "../store/store";
+import { BUCKETS, type PendingEntry } from "../store/types";
+import { type Adoption, canonicalChange, planAdoption } from "./adoption";
+import { type DivergentBase, reconcilePending, verifiedBase } from "./converted-pending";
+import type { OrderedPolicy } from "./ordered-policy";
+import { canonicalOf, type PageRecord, pendingIndex } from "./state";
+
+const validFirstEpoch = (input: Adoption, device: string) => {
+  if (!input.refound || input.epoch !== 1 || Object.hasOwn(input.devices, device)) return false;
+  if (input.upToSeq === 0) return input.upToPos === 0 && Object.keys(input.devices).length === 0;
+  if (seqOf(input.upToPos) !== input.upToSeq || !Object.keys(input.devices).length) return false;
+  return input.records.every(
+    (record) =>
+      record.rev <= input.upToPos &&
+      Object.values(record.stamps).every(
+        ([position, author]) => position <= input.upToPos && (position === 0 || author !== device),
+      ),
+  );
+};
+
+const sameSharedBase = (local: RecordState | undefined, peer: PageRecord | undefined) => {
+  if (!local || !peer) return !local && !peer;
+  return (
+    local.kind === peer.kind &&
+    local.deleted === peer.deleted &&
+    isDeepStrictEqual(local.val, peer.val) &&
+    isDeepStrictEqual(local.texts ?? {}, peer.texts ?? {})
+  );
+};
+
+const localContribution = (local: RecordState, peer: PageRecord | undefined, touched: boolean) => {
+  if (local.deleted || touched || (peer && local.kind !== peer.kind)) return false;
+  if (peer && !peer.deleted && isDeepStrictEqual(local.val, peer.val)) return;
+  const change = canonicalChange(local);
+  // A stale graph must not change the local value when read back from recovery.
+  if (!isDeepStrictEqual(applyVisible({}, change, {}), local.val)) return false;
+  return change;
+};
+
+const adoptionTarget = (store: StoreReadView, input: Adoption, device: string) => {
+  const meta = store.meta();
+  if (meta.legacy?.state !== "converted" || meta.joined || meta.epoch || meta.quarantined.length) return false;
+  if (!validFirstEpoch(input, device)) return false;
+  const buckets = new Set(input.buckets);
+  for (let bucket = 0; bucket < BUCKETS; bucket++) if (!buckets.has(bucket)) return false;
+  const remote = new Map(input.records.map((record) => [record.id, record]));
+  if (remote.size !== input.records.length) return false;
+  const declared = meta.legacy.localOnlyKinds ?? [];
+  if (!Array.isArray(declared) || declared.some((kind) => typeof kind !== "string")) return false;
+  const localKinds = new Set(declared);
+  return { meta, remote, localKinds };
+};
+
+const compatibleCreation = (
+  local: RecordState | undefined,
+  row: RecordState,
+  peer: PageRecord | undefined,
+  touched: ReturnType<typeof pendingIndex>,
+  policy?: OrderedPolicy,
+) =>
+  !local &&
+  peer &&
+  !peer.deleted &&
+  peer.kind === row.kind &&
+  !row.vdeleted &&
+  policy?.canAdoptPendingCreation?.({ row, peer, saves: touched.get(row.id) ?? [] });
+
+// A peer may also have records absent here. These are safe to import if no local row (including
+// a pending create) occupies their address. Compare canonical values, never optimistic
+// values or device-local positions. A matching rendered string alone cannot prove Yjs ancestry.
+const planConvertedBase = (
+  store: StoreReadView,
+  input: Adoption,
+  device: string,
+  pending: PendingEntry[],
+  policy?: OrderedPolicy,
+) => {
+  const target = adoptionTarget(store, input, device);
+  if (!target) return false;
+  const { meta, remote, localKinds } = target;
+  const touched = pendingIndex(pending.map((entry) => entry.save));
+  const additions: PendingEntry[] = [];
+  const recoverLocal: Save[] = [];
+  const bases = new Map<string, DivergentBase>();
+  let saveN = meta.saveN;
+  for (const row of store.scanAll()) {
+    const local = canonicalOf(row);
+    const peer = remote.get(row.id);
+    if (local && localKinds.has(local.kind)) {
+      const change = localContribution(local, peer, touched.has(local.id));
+      if (change === false) return false;
+      if (!change) continue;
+      const save: Save = {
+        id: `${device}:${++saveN}`,
+        device,
+        base: 0,
+        changes: [change],
+        conditional: true,
+        legacyCreate: true,
+        at: Date.now(),
+      };
+      if (peer) recoverLocal.push(save);
+      else additions.push({ save, batch: null });
+      continue;
+    }
+    if (sameSharedBase(local, peer)) continue;
+    if (compatibleCreation(local, row, peer, touched, policy)) continue;
+    if (!local || !peer || local.kind !== peer.kind || !verifiedBase(local)) return false;
+    if (touched.has(local.id)) bases.set(local.id, { local, peer });
+  }
+  return { additions, recoverLocal, saveN, bases };
+};
+
+export const planConvertedPeer = (
+  store: StoreReadView,
+  input: Adoption,
+  device: string,
+  before: PendingEntry[],
+  policy?: OrderedPolicy,
+) => {
+  const converted = planConvertedBase(store, input, device, before, policy);
+  if (!converted) return false;
+  for (const { save, batch } of before) {
+    if (batch !== null || save.device !== device) return false;
+    // A new text field has no shared graph. Do not mix it with an unrelated creation in the tail.
+    for (const change of save.changes)
+      for (const path of Object.keys(change.text ?? {})) if (!store.get(change.id)?.texts?.[path]) return false;
+  }
+  const pending = reconcilePending(before, converted.bases);
+  if (!pending) return false;
+  const plan = planAdoption(store, device, input, [...converted.additions, ...pending.queue]);
+  return {
+    ...plan,
+    batch: {
+      ...plan.batch,
+      outcomes: [...pending.outcomes, ...plan.batch.outcomes],
+      recoverLocal: converted.recoverLocal,
+      meta: { ...plan.batch.meta, saveN: converted.saveN, legacy: null, joined: true },
+    },
+  };
+};

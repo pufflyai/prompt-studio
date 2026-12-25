@@ -33,6 +33,10 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 ## Layers
 
 1. **Contracts and utilities**
+   `pstdio-records` implements a local SQLite replica. It depends only on
+   `pst-sync-contracts` inside the workspace. Its callers own transport,
+   authorization and the choice of where to store each replica.
+
    `pst-sync-contracts` defines private blind synchronization wire schemas,
    canonical JSON fingerprints and current storage authoring inputs. Its only
    package export depends on Zod and Web Crypto. Its scripts retain a shared

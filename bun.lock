@@ -1070,6 +1070,17 @@
         "@pstdio/cli-win-x64": "0.53.0",
       },
     },
+    "packages/pstdio-records": {
+      "name": "pstdio-records",
+      "dependencies": {
+        "pst-sync-contracts": "workspace:*",
+        "yjs": "^13.6.29",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
     "packages/sdk": {
       "name": "@pstdio/sdk",
       "version": "0.53.0",
@@ -4592,6 +4603,8 @@
     "pst-wt": ["pst-wt@workspace:packages/pst-wt"],
 
     "pstdio": ["pstdio@workspace:packages/pstdio"],
+
+    "pstdio-records": ["pstdio-records@workspace:packages/pstdio-records"],
 
     "pstdio-skill-browser": ["pstdio-skill-browser@workspace:extensions/pstdio-skill-browser"],
 

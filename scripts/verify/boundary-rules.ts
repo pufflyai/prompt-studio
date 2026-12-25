@@ -16,6 +16,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pst-api-contracts": ["pst-sync-contracts"],
   "pst-diagnostics": ["pst-api-contracts"],
   "pst-sync-contracts": [],
+  "pstdio-records": ["pst-sync-contracts"],
   "storage-scale-fixture": [],
   "pst-sync": ["pst-sync-contracts", "storage-scale-fixture"],
   "pst-file-types": [],
@@ -173,6 +174,8 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   // ADR0147 adds the pure compiled input inspector alongside app and runtime routes.
   "pst-api": 4,
   "pst-api-contracts": 7,
+  // Engine plus browser-safe position, query-shape and local-observation modules.
+  "pstdio-records": 4,
   // ADR0147 owns six preparation transport, worker, cache and pure revision-input modules.
   "pst-extensions": 18,
 };
