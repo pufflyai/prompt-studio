@@ -126,6 +126,8 @@ export const applyModePanelPolicy = (
   for (const region of ["side", "sidenav", "secondary", "activity"] as const) {
     if (getSettings(region)?.movable === false || (region === "secondary" && getSettings("main")?.movable === false))
       Object.assign(arrangement, { [region]: defaultArrangement[region] });
+    if ((region === "side" || region === "sidenav") && getSettings(region)?.movable === false)
+      arrangement.outer = defaultArrangement.outer;
   }
   const unchanged = (Object.keys(arrangement) as (keyof typeof arrangement)[]).every(
     (region) => arrangement[region] === next.arrangement?.[region],

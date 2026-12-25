@@ -23,25 +23,26 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await page.mouse.move(source.x + 3, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(source.x + 15, source.y + source.height / 2, { steps: 3 });
-    await expect(page.locator(`[data-workbench-edge-hit="panel-${edge}"]`)).toBeVisible();
-    await expect(page.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(1);
-    // Edges reserve no space until targeted.
-    await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
     const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
     const home = (await panel.boundingBox())!;
-    // Nothing moves during the drag. An outline marks the current place, then the destination.
-    await expect(page.locator(`[data-workbench-current-place="${region}"]`)).toBeVisible();
     await page.mouse.move(original.x + original.width / 3, original.y + original.height / 3, { steps: 6 });
     await expect(header).toHaveAttribute("data-panel-dragging", "true");
-    const marked = page.locator(`[data-workbench-edge-drop="panel-${edge}"]`);
-    await expect(marked).toBeVisible();
-    await expect(page.locator("[data-panel-preview]")).toHaveCount(1);
-    expect(await main.boundingBox()).toEqual(original);
-    expect(await panel.boundingBox()).toEqual(home);
-    const landing = (await marked.boundingBox())!;
+    // The live panel follows the pointer and Main slides aside. Neither changes size.
+    await expect(page.locator("[data-workbench-edge-hit], [data-workbench-edge-drop]")).toHaveCount(0);
+    const axis = region === "side" ? "x" : "y";
+    const extent = region === "side" ? "width" : "height";
+    await expect.poll(async () => (await main.boundingBox())![axis] - original[axis]).toBeGreaterThan(home[extent] - 2);
+    const carried = (await panel.boundingBox())!;
+    expect(carried[axis]).toBeLessThan(home[axis]);
+    for (const [now, before] of [
+      [carried, home],
+      [(await main.boundingBox())!, original],
+    ] as const) {
+      expect(now.width).toBeCloseTo(before.width, 0);
+      expect(now.height).toBeCloseTo(before.height, 0);
+    }
     await page.mouse.up();
-    await expect(page.locator("[data-panel-preview]")).toHaveCount(0);
-    await expect.poll(async () => isSamePlace((await panel.boundingBox())!, landing)).toBe(true);
+    await expect.poll(async () => Math.abs((await panel.boundingBox())![axis] - original[axis])).toBeLessThan(2);
   }
   const mainDragHeader = main.locator('[data-workbench-panel-drag="main"]');
   await expect(mainDragHeader).toBeVisible();
@@ -72,7 +73,8 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await header.focus();
     await expect(header).toBeFocused();
     await header.press("Shift+F10");
-    await expect(page.getByRole("menuitem", { name: /^Move panel to / })).toHaveCount(1);
+    // Side now has a neighbor on each side of it.
+    await expect(page.getByRole("menuitem", { name: /^Move panel to / })).toHaveCount(region === "side" ? 2 : 1);
     await expect(
       page.getByRole("menuitem", { name: `Move panel to the ${region === "side" ? "right" : "bottom"}`, exact: true }),
     ).toBeVisible();
@@ -83,9 +85,14 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
 
 const verifyNearbyTabTargets = async (page: Page) => {
   const nav = page.locator('[data-workbench-panel-drag="sidenav"]');
-  await nav.focus();
-  await nav.press("Shift+F10");
-  await page.getByRole("menuitem", { name: "Move panel to the right", exact: true }).click();
+  // Past Side, then past Main.
+  for (const neighbor of ["side", "main"]) {
+    const beside = page.locator(`[data-workbench-panel="${neighbor}"]:visible`);
+    await nav.focus();
+    await nav.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Move panel to the right", exact: true }).click();
+    await expect.poll(async () => (await nav.boundingBox())!.x > (await beside.boundingBox())!.x).toBe(true);
+  }
   const navToggle = page.getByRole("button", { name: /^(Show|Hide) Sidenav$/ });
   await expect(navToggle.locator(".chakra-icon")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await navToggle.click();

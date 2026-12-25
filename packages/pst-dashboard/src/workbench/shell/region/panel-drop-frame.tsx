@@ -12,7 +12,7 @@ import {
 } from "../../model/registries/layout/panel-positions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ATTACHED_PANEL_DEFAULT_SIZE_PX, SECONDARY_PANEL_SIZE } from "../workbench/panel-default-sizes";
-import { DockedPanelPreview } from "./docked-panel-preview";
+import { DockingPanel } from "./docking-panel";
 import { useTabDrag } from "./tab-drag-context";
 
 interface PanelInsertionTargetProps {
@@ -53,24 +53,30 @@ const landingSize = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion
   return saved ?? workbench.layout.getRegionSize(owner)?.defaultPx ?? closedPanelSizes[owner];
 };
 
-const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string }) => {
-  const { workbench, edge, region, targetId } = props;
+const slideOut = { left: "-100% 0", right: "100% 0", top: "0 -100%", bottom: "0 100%" } as const;
+
+const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string; open: boolean }) => {
+  const { workbench, edge, region, targetId, open } = props;
   const { activeTitle } = useTabDrag();
   const size = landingSize(workbench, region, edge);
   const extent = size ? `min(${size}px, 75%)` : "25%";
   return (
-    <Box
-      data-workbench-edge-drop={targetId}
-      data-workbench-edge-position={edge}
-      data-drop-active
-      aria-hidden
-      position="absolute"
-      zIndex="overlay"
-      pointerEvents="none"
-      {...tabEdgeAnchors[edge]}
-      style={isVertical(edge) ? { width: extent } : { height: extent }}
-    >
-      <DockedPanelPreview title={activeTitle} />
+    <Box aria-hidden position="absolute" inset="0" overflow="clip" zIndex="overlay" pointerEvents="none">
+      <Box
+        data-workbench-edge-drop={open ? targetId : undefined}
+        data-workbench-edge-position={edge}
+        data-drop-active={open || undefined}
+        position="absolute"
+        {...tabEdgeAnchors[edge]}
+        translate={open ? "0 0" : slideOut[edge]}
+        transitionProperty="translate"
+        transitionDuration={open ? "panel-open" : "panel-close"}
+        transitionTimingFunction={open ? "enter" : "exit"}
+        _motionReduce={{ transition: "none" }}
+        style={isVertical(edge) ? { width: extent } : { height: extent }}
+      >
+        <DockingPanel title={activeTitle} />
+      </Box>
     </Box>
   );
 };
@@ -96,7 +102,7 @@ const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
         {...(isVertical(edge) ? { w: "3", h: "full" } : { w: "full", h: "3" })}
         zIndex="overlay"
       />
-      {highlighted ? <PanelDropPreview {...props} targetId={targetId} /> : null}
+      <PanelDropPreview {...props} targetId={targetId} open={highlighted} />
     </>
   );
 };
@@ -107,7 +113,7 @@ interface WorkbenchPanelDropFrameProps {
   children: ReactNode;
 }
 
-/** Invisible edge hit strips overlay the layout; the targeted edge marks where the panel lands. */
+/** Invisible edge hit strips overlay the layout; a panel slides in at the targeted edge. */
 export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => {
   const { workbench, region, children } = props;
   const { activeId, destinations, activePanel } = useTabDrag();
@@ -119,7 +125,9 @@ export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => 
     useShallow((state) => {
       const arrangement = resolveArrangement(state.layout.arrangement);
       const current = resolvePanelPosition(arrangement, moving);
-      if (activePanel === moving) return workbench.shell.getPanelPositions(moving).filter((edge) => edge !== current);
+      // The live panels show moves along their own lane. An edge only turns a panel the other way.
+      if (activePanel === moving)
+        return workbench.shell.getPanelPositions(moving).filter((edge) => isVertical(edge) !== isVertical(current));
       if (!activePanel && activeId && (region === "side" || region === "secondary") && destinations?.includes(region)) {
         const open = workbench.shell.getPanelPolicy(region).open;
         const widgets = state.layout.regions[region].widgets;

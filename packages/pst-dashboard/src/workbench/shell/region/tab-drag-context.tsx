@@ -27,8 +27,10 @@ import { reportUserActionError } from "../../model/shared/run-user-action";
 import { batchWorkbenchChanges } from "../../model/shared/store/workbench-batch";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { DockedPanelPreview } from "./docked-panel-preview";
+import type { PanelCarry } from "./panel-carry";
 import { PanelDragMotion } from "./panel-drag-motion";
 import { panelDropCollision } from "./panel-drop-collision";
+import { findPanel } from "./panel-lanes";
 import { tabDragDestinations } from "./tab-drag-destinations";
 import { tabEdgeDropCollisions, tabHeaderDropCollisions } from "./tab-edge-drop-collision";
 
@@ -50,6 +52,12 @@ const draggedPlacement = (workbench: WorkbenchCore, id: string) => {
   const content = workbench.pages.getContent();
   return content?.widgetId === id ? content : findPlacementByWidgetId(workbench.layout.getLayout(), id)?.placement;
 };
+/** The panel already slid in during the drag, so the layout skips its own opening motion. */
+const openInPlace = () =>
+  requestAnimationFrame(() => {
+    for (const region of ["side", "secondary"] as const)
+      for (const opening of findPanel(region)?.parentElement?.getAnimations() ?? []) opening.finish();
+  });
 const TabDragContext = createContext<{
   activeId?: string;
   activeTitle?: string;
@@ -70,13 +78,16 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
   const [panelDrop, setPanelDrop] = useState<WorkbenchPanelPosition>();
   const [drop, setDrop] = useState<TabDrop>();
   const origin = useRef<{ x: number; y: number } | undefined>(undefined);
+  const carry = useRef<PanelCarry | undefined>(undefined);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
   );
   const destinationsFor = (id: string) => tabDragDestinations(workbench, id);
-  const finish = () => {
+  const finish = (commit = false) => {
     origin.current = undefined;
+    carry.current?.release(commit);
+    carry.current = undefined;
     setActiveId(undefined);
     setActivePanel(undefined);
     setPanelDrop(undefined);
@@ -172,13 +183,14 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
           setDrop(resolveDrop(event));
           setPanelDrop(event.over?.data.current?.position);
         }}
-        onDragCancel={finish}
+        onDragCancel={() => finish()}
         onDragEnd={(event) => {
           if (event.active.data.current?.panelRegion) {
-            const data = event.over?.data.current;
-            finish();
-            if (data?.position && data.panelRegion === event.active.data.current.panelRegion)
-              workbench.shell.repositionPanel(data.panelRegion, data.position);
+            const edge = event.over?.data.current;
+            finish(!edge);
+            if (!edge) return;
+            workbench.shell.repositionPanel(edge.panelRegion, edge.position);
+            openInPlace();
             return;
           }
           const target = resolveDrop(event);
@@ -204,9 +216,10 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
               if (target.panelPosition && target.region === "side")
                 workbench.shell.setSidePanelPresentation("attached");
             });
+          if (target?.panelPosition) openInPlace();
         }}
       >
-        <PanelDragMotion title={title} />
+        <PanelDragMotion workbench={workbench} carry={carry} />
         <ReorderSettle skip={isPanelDrag} />
         {children}
         {activeId ? <TabOverlay title={placement?.title ?? placement?.resource?.label} /> : null}

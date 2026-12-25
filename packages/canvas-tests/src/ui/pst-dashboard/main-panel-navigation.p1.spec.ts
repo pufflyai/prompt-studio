@@ -28,18 +28,17 @@ test("the navigation header moves Main and preserves its live content", async ({
   const scale = start.height / (await nav.evaluate((node) => node.getBoundingClientRect().height));
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 10 * scale, { steps: 3 });
-  const hit = preview.locator('[data-workbench-edge-hit="panel-bottom"]');
-  await expect(hit).toBeVisible();
-  // Until another place is closer, the outline marks the current one.
-  await expect(preview.locator('[data-workbench-current-place="main"]')).toBeVisible();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 28 * scale, { steps: 3 });
-  expect((await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
-  const target = (await hit.boundingBox())!;
-  const moveToBottom = () => page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+  // Main stays under the pointer.
+  expect((await nav.boundingBox())!.y).toBeCloseTo(start.y + 28 * scale, 0);
+  const travel = (await secondary.boundingBox())!.height;
+  const moveToBottom = () =>
+    page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + travel, { steps: 12 });
   await moveToBottom();
-  await expect(preview.locator('[data-workbench-edge-drop="panel-bottom"]')).toContainText("Main");
-  expect((await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
+  // Bottom makes room above it before the release.
+  await expect
+    .poll(async () => (await secondary.boundingBox())!.y)
+    .toBeCloseTo((await main.boundingBox())!.y - travel, 0);
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
@@ -66,6 +65,12 @@ test("the navigation header moves Main and preserves its live content", async ({
 
   await nav.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
   await expect(secondary).toBeHidden();
-  await expect(nav).not.toHaveAttribute("data-panel-draggable", "true");
+  // Without Bottom, Main still trades places with Side.
+  await expect(nav).toHaveAttribute("data-panel-draggable", "true");
+  await nav.focus();
+  await nav.press("Shift+F10");
+  await expect(preview.getByRole("menuitem", { name: "Move panel to the bottom", exact: true })).toHaveCount(0);
+  await expect(preview.getByRole("menuitem", { name: "Move panel to the right", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(preview.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(0);
 });

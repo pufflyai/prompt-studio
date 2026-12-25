@@ -222,8 +222,8 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   await expect.poll(async () => (await header.boundingBox())!.x).toBeCloseTo(box.x, 0);
   const target = (await edge.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
-  // The tray stays put. The marked area already has the width the tray takes in Side.
-  const docked = preview.locator("[data-panel-preview]");
+  // The tray stays put. A panel slides in with the width the tray takes in Side.
+  const docked = preview.locator('[data-workbench-edge-drop="panel-right"]');
   await expect.poll(async () => (await docked.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
   expect(await header.boundingBox()).toEqual(box);
   await page.mouse.up();
@@ -262,7 +262,7 @@ test("single Bottom tabs use tab destinations while Side is closed", async ({ pa
     preview.locator('[data-workbench-edge-hit="secondary"][data-workbench-edge-position="right"]'),
   ).toHaveCount(0);
   await preview.locator('[data-workbench-edge-hit="side"][data-workbench-edge-position="right"]').hover();
-  await expect(preview.locator("[data-panel-preview]")).toContainText((await tab.textContent())!);
+  await expect(preview.locator('[data-workbench-edge-drop="side"]')).toContainText((await tab.textContent())!);
   await page.mouse.up();
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   await expect(side.getByRole("tab")).toHaveCount(2);

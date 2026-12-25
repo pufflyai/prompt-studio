@@ -1,51 +1,23 @@
-import { Box } from "@chakra-ui/react";
-import { useDndContext, useDndMonitor } from "@dnd-kit/core";
-import { glideFrom, Portal } from "@pstdio/ui";
-import { useState } from "react";
-import { DockedPanelPreview } from "./docked-panel-preview";
+import { useDndMonitor } from "@dnd-kit/core";
+import type { RefObject } from "react";
+import type { WorkbenchCore } from "../../model";
+import { type PanelCarry, startPanelCarry } from "./panel-carry";
+import { panelLane } from "./panel-lanes";
 
-const panelBounds = (region: string) => {
-  const handle = document.querySelector(`[data-workbench-panel-drag="${region}"]`);
-  return (handle?.closest("[data-workbench-panel]") ?? handle)?.getBoundingClientRect();
-};
-
-/** Until the pointer reaches another place, a release leaves the panel where it is. */
-const CurrentPlace = ({ region, title }: { region: string; title?: string }) => {
-  const [bounds] = useState(() => panelBounds(region));
-  if (!bounds) return null;
-  const { left, top, width, height } = bounds;
-  return (
-    <Portal>
-      <Box
-        position="fixed"
-        zIndex="overlay"
-        pointerEvents="none"
-        aria-hidden
-        data-workbench-current-place={region}
-        style={{ left, top, width, height }}
-      >
-        <DockedPanelPreview title={title} />
-      </Box>
-    </Portal>
-  );
-};
-
-/** Live panels never move during a drag. They glide to the marked place on release. */
-export const PanelDragMotion = ({ title }: { title?: string }) => {
-  const { active, over } = useDndContext();
-  const region: string | undefined = active?.data.current?.panelRegion;
+/** Keeps the live panels under the pointer in step with the drag. */
+export const PanelDragMotion = (props: { workbench: WorkbenchCore; carry: RefObject<PanelCarry | undefined> }) => {
+  const { workbench, carry } = props;
   useDndMonitor({
-    onDragEnd: (event) => {
-      const moved: string | undefined = event.active.data.current?.panelRegion;
-      const from = moved && event.over ? panelBounds(moved) : undefined;
-      if (!moved || !from) return;
-      requestAnimationFrame(() => {
-        const handle = document.querySelector(`[data-workbench-panel-drag="${moved}"]`);
-        const panel = handle?.closest("[data-workbench-panel]") ?? handle;
-        if (panel) glideFrom(panel, from);
-      });
+    onDragMove: ({ active, delta, over }) => {
+      const region = active.data.current?.panelRegion;
+      if (!region || (!delta.x && !delta.y)) return;
+      if (!carry.current) {
+        const lane = panelLane(workbench, region, delta);
+        carry.current = lane && startPanelCarry(region, lane);
+      }
+      // A panel headed for an edge of another orientation leaves its lane.
+      carry.current?.move(over?.data.current?.position ? { x: 0, y: 0 } : delta);
     },
   });
-  if (!region || over?.data.current?.position) return null;
-  return <CurrentPlace key={region} region={region} title={title} />;
+  return null;
 };
