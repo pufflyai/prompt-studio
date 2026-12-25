@@ -1,5 +1,5 @@
 import { describe, expect } from "bun:test";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createExtensionService } from "../../services/extension-service";
 import { type ExtensionFixtureDeps, testExtensionServices } from "../../services/extension-services.test-fixture";
@@ -361,3 +361,62 @@ testRepo(
     expect((await extensionInstancesService.get(instance!.id))?.enabled).toBe(false);
   },
 );
+
+// Windows and root ignore these permission bits.
+if (process.platform !== "win32" && process.getuid?.() !== 0) {
+  testRepo(
+    "keeps an extension enabled while its folder cannot be read and still syncs the others",
+    async ({ projectService, tempRoot, writeExtension, extensionService, discovery }) => {
+      const project = await projectService.create({ name: "Denied Repo Extension" });
+      const repoPath = join(tempRoot, "repo");
+      const denied = join(repoPath, ".pstdio", "extensions", "a-denied");
+      writeExtension(denied, "a-denied");
+      const sync = () =>
+        syncRepoExtensionsForProject({
+          ...discovery,
+          projectId: project.id,
+          repoPath,
+        });
+      await sync();
+      writeExtension(join(repoPath, ".pstdio", "extensions", "b-readable"), "b-readable");
+      chmodSync(denied, 0o000);
+      try {
+        expect(await sync()).toMatchObject({ enabled: ["b-readable"], missing: [], skipped: ["a-denied"] });
+        const records = await extensionService.listProjectExtensionInstances(project.id);
+        expect(records.map(({ instance }) => instance.enabled)).toEqual([true, true]);
+      } finally {
+        chmodSync(denied, 0o755);
+      }
+    },
+  );
+
+  for (const deniedFolder of ["", ".pstdio"])
+    testRepo(
+      `keeps extensions enabled while the project folder cannot be read (${deniedFolder || "root"})`,
+      async ({ projectService, tempRoot, writeExtension, extensionService, discovery }) => {
+        const project = await projectService.create({ name: "Denied Project" });
+        const repoPath = join(tempRoot, "repo");
+        writeExtension(join(repoPath, ".pstdio", "extensions", "tool"), "tool");
+        const sync = () =>
+          syncRepoExtensionsForProject({
+            ...discovery,
+            projectId: project.id,
+            repoPath,
+          });
+        await sync();
+        chmodSync(join(repoPath, deniedFolder), 0o000);
+        try {
+          // An `.rejects` matcher would block the worker messages this read waits for.
+          const error = await sync().then(
+            () => null,
+            (cause) => cause,
+          );
+          expect(String(error)).toContain("EACCES");
+        } finally {
+          chmodSync(join(repoPath, deniedFolder), 0o755);
+        }
+        const [record] = await extensionService.listProjectExtensionInstances(project.id);
+        expect(record).toMatchObject({ instance: { enabled: true }, installedSource: { status: "loaded" } });
+      },
+    );
+}

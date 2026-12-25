@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { drainLogWrites } from "pst-logging";
 import { createApp } from "./app";
-import { createAppCloser, createRuntimeRouteDeps } from "./app-runtime";
+import { createAppCloser } from "./app-runtime";
+import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { installExtensionSource } from "./features/extensions/install-extension-source";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "./features/harnesses/test-harness-registry";
 import type { RuntimeHost } from "./features/runtime/routes";
+import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import * as appDatabase from "./open-app-database";
 import * as appAccount from "./services/account/app-account";
 import { createTestApp } from "./test-utils/create-test-app";
@@ -280,9 +282,12 @@ test("a forced shutdown still stops terminals and jobs when a session's harness 
   const cancelled: string[] = [];
   let disposed = 0;
   const deps = createRuntimeRouteDeps({
+    admission: new RuntimeAdmission(),
     host: {} as RuntimeHost,
     sessionService: {
-      listByStatus: async (status: string) => (status === "in_progress" ? [{ id: "a" }, { id: "b" }] : []),
+      listByStatus: async () => {
+        throw new Error("Cancellation must use the validated snapshot");
+      },
       cancel: async (id: string) => {
         cancelled.push(id);
         if (id === "a") throw new Error("Reply stopped the run");
@@ -295,9 +300,39 @@ test("a forced shutdown still stops terminals and jobs when a session's harness 
       typeof createRuntimeRouteDeps
     >[0]["extensionScheduler"],
   });
-  await deps!.cancelActivity();
+  await deps!.cancelActivity({
+    sessions: [
+      { id: "a", label: "A" },
+      { id: "b", label: "B" },
+    ],
+    terminals: [],
+    jobs: [],
+  });
   expect(cancelled).toEqual(["a", "b"]);
   expect(disposed).toBe(2);
+});
+
+test("the runtime stops admitting sessions and terminals before cancellation starts", async () => {
+  const app = await createTestApp({
+    host: { kind: "runtime", runtime: { token: "secret", origin: () => null } as RuntimeHost },
+  });
+  try {
+    const runtime = app.deps.runtime!;
+    const project = await app.deps.projectService.create({ name: "Shutdown" });
+    const create = () => app.deps.sessionService.create({ project_id: project.id, title: "Work", agent: "fake" });
+    await create();
+    const first = await runtime.admission.shutdown(runtime.activity, false, undefined);
+    if (first.state !== "active") throw new Error("Expected active work");
+    await create();
+    const changed = await runtime.admission.shutdown(runtime.activity, false, first.confirmation);
+    if (changed.state !== "active") throw new Error("New session was not shown");
+    expect(changed.activity.sessions).toHaveLength(2);
+    expect((await runtime.admission.shutdown(runtime.activity, false, changed.confirmation)).state).toBe("accepted");
+    await expect(create()).rejects.toThrow("Runtime is shutting down");
+    expect(() => app.deps.terminal!.openSession({ cols: 80, rows: 24 })).toThrow("Runtime is shutting down");
+  } finally {
+    await app.close();
+  }
 });
 
 test("earlier app startup failure retires its identity before account and database and preserves cleanup failures", async () => {

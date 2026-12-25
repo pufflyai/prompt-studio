@@ -10,7 +10,7 @@ export const createRuntimeCandidateInspection = (input: {
   extensionApiMode?: ExtensionApiMode;
   acceptedId: (path: string) => Promise<string | null | undefined>;
   isEligible: (path: string) => Promise<boolean>;
-  onError: (error: unknown) => void;
+  onError: (error: unknown, sourcePath?: string) => void;
 }) => {
   const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
   const completed = new Map<string, string>();
@@ -62,7 +62,7 @@ export const createRuntimeCandidateInspection = (input: {
         if (checkedId) completed.set(path, checkedId);
       })
         .catch((error) => {
-          if (!controller.signal.aborted) input.onError(error);
+          if (!controller.signal.aborted) input.onError(error, path);
         })
         .finally(() => {
           if (active.get(path)?.controller === controller) active.delete(path);

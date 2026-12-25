@@ -157,11 +157,11 @@ describe("DesktopRuntimeManager", () => {
     await manager.detach();
   });
 
-  test("refuses a different runtime that publishes the descriptor while the sidecar starts", async () => {
+  test("stops its own sidecar and attaches when a different runtime publishes first", async () => {
     const child = new RuntimeChild();
     child.exitOnKill = true;
     const replacement = { ...descriptor, instanceId: "replacement-runtime" };
-    const discoveries = [{ state: "missing" as const }, { state: "healthy" as const, descriptor: replacement }];
+    const discoveries = [{ state: "missing" as const }];
     let spawnedArgs: string[] = [];
     const manager = new DesktopRuntimeManager(
       {
@@ -174,7 +174,8 @@ describe("DesktopRuntimeManager", () => {
       {
         resolveEnvironment: async () => ({ ...process.env }),
         createInstanceId: () => descriptor.instanceId,
-        discoverRuntime: async () => discoveries.shift()!,
+        discoverRuntime: async () => discoveries.shift() ?? { state: "healthy", descriptor: replacement },
+        readBlockedFolders: async () => [],
         existsSync: () => true,
         observeRuntimeShutdown: async () => {},
         sleep: () => new Promise(() => {}),
@@ -185,7 +186,7 @@ describe("DesktopRuntimeManager", () => {
       },
     );
 
-    await expect(manager.start()).rejects.toThrow("unexpected_exit");
+    expect((await manager.start()).descriptor).toEqual(replacement);
     expect(spawnedArgs).toContain("--instance-id");
     expect(child.killedWith).toBe("SIGTERM");
   });

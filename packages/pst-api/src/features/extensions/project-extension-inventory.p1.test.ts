@@ -1,5 +1,5 @@
 import { expect, spyOn } from "bun:test";
-import { writeFile } from "node:fs/promises";
+import { chmod, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openSqliteDatabase } from "pst-db/sqlite";
 import { withBackgroundPreparation } from "pst-extensions";
@@ -150,3 +150,39 @@ testProjectHome(
     }
   },
 );
+
+// Windows and root ignore these permission bits.
+if (process.platform !== "win32" && process.getuid?.() !== 0) {
+  testProjectHome(
+    "one unreadable extension folder is reported on its own row and the others stay listed",
+    async ({ home, open, mode }) => {
+      if (mode.storage === "records") openSqliteDatabase({ home, experimental: true }).close();
+      process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify(["base-themes", "denied-tool"]);
+      const denied = join(home, "extensions/denied-tool");
+      writeExtension(join(home, "extensions/base-themes"), "base-themes", undefined, `^${mode.apiVersion}`);
+      writeExtension(denied, "denied-tool", undefined, `^${mode.apiVersion}`);
+      const handle = await open();
+      try {
+        const response = await handle.app.request("/v1/projects", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(folderProjectInput({ name: "Inventory" })),
+        });
+        const { id } = (await response.json()) as { id: string };
+        await chmod(denied, 0o000);
+        const listed = await handle.app.request(`/v1/projects/${id}/extensions`);
+        expect(listed.status).toBe(200);
+        const { extensions } = (await listed.json()) as { extensions: { installName: string }[] };
+        const row = (name: string) => extensions.find(({ installName }) => installName === name);
+        expect(row("base-themes")).toMatchObject({ status: "loaded" });
+        expect(row("denied-tool")).toMatchObject({
+          status: "error",
+          lastError: { code: "extension_folder_denied", message: expect.stringContaining(denied) },
+        });
+      } finally {
+        await chmod(denied, 0o755);
+        await handle.close();
+      }
+    },
+  );
+}

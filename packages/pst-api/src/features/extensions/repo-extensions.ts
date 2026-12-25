@@ -3,6 +3,7 @@ import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/ext
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import { readAcceptedRevision } from "pst-extensions";
 import type { createExtensionService, SyncInstalledSourceInput } from "../../services/extension-service";
+import { isFolderDenied } from "../runtime/folder-access";
 import { AlwaysEnabledExtensionError } from "./always-on-extensions";
 import { listExtensionSources } from "./discover-extension-sources";
 import {
@@ -92,12 +93,28 @@ const enableUnlessRequiredElsewhere = async (extensionService: ExtensionService,
   }
 };
 
+/**
+ * Discovery never takes an extension id away from a source the project already runs. A new folder
+ * that claims one is registered disabled, and the extension panel is where a user decides which
+ * copy provides it.
+ */
+const placeNewFolder = async (
+  extensionService: ExtensionService,
+  folder: { extensionId: string; instanceId: string; keepOff: boolean; providedExtensionIds: Set<string> },
+) => {
+  if (folder.providedExtensionIds.has(folder.extensionId)) return "conflicting";
+  if (folder.keepOff) return "disabled";
+  if (!(await enableUnlessRequiredElsewhere(extensionService, folder.instanceId))) return "conflicting";
+  folder.providedExtensionIds.add(folder.extensionId);
+  return "enabled";
+};
+
 /** Only a new folder can be kept off; an existing registration keeps its state. */
 const keepsOff = (input: Pick<SyncRepoExtensionsForProjectInput, "enable">, name: string, existing: unknown) =>
   !existing && !!input.enable && !input.enable(name);
 
 /** A folder that stays off is read from its manifest only, so its code is never imported. */
-const readRepoExtension = async (
+const loadRepoExtension = async (
   sourcePath: string,
   manifestOnly: boolean,
   load: typeof loadExtensionSource,
@@ -107,8 +124,25 @@ const readRepoExtension = async (
     if (!manifestOnly) return await load(sourcePath, { accepted: true, extensionApiMode });
     const accepted = await readAcceptedRevision(sourcePath, extensionApiMode);
     return readExtensionSourceMetadata(accepted?.packagePath ?? sourcePath);
-  } catch {
+  } catch (error) {
+    // A broken folder is skipped. A denied one is reported so the caller knows it still exists.
+    if (await isFolderDenied(sourcePath, error)) return "denied" as const;
     return null;
+  }
+};
+
+const readRepoExtension = async (
+  sourcePath: string,
+  manifestOnly: boolean,
+  { hash, load, extensionApiMode }: ReturnType<typeof sourceReaders>,
+) => {
+  try {
+    const loaded = await loadRepoExtension(sourcePath, manifestOnly, load, extensionApiMode);
+    if (!loaded || loaded === "denied") return loaded;
+    return { loaded, sourceHash: await hash(sourcePath) };
+  } catch (error) {
+    if (await isFolderDenied(sourcePath, error)) return "denied" as const;
+    throw error;
   }
 };
 
@@ -141,10 +175,8 @@ const sourceReaders = (input: SyncRepoExtensionsForProjectInput) => ({
 
 export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForProjectInput) => {
   const root = repoExtensionsRoot(input.repoPath);
-  const { load, extensionApiMode, hash } = sourceReaders(input);
-  const conflicting: string[] = [];
-  const disabled: string[] = [];
-  const enabled: string[] = [];
+  const readers = sourceReaders(input);
+  const placed = { conflicting: [] as string[], disabled: [] as string[], enabled: [] as string[] };
   const skipped: string[] = [];
   const presentSourcePaths = new Set<string>();
   const instances = await input.extensionService.listProjectExtensionInstances(input.projectId);
@@ -160,48 +192,33 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     const existing = instancesBySourcePath.get(sourcePath);
     const register = keepsOff(input, name, existing);
 
-    const loaded = await readRepoExtension(
-      sourcePath,
-      register || existing?.instance.enabled === false,
-      load,
-      extensionApiMode,
-    );
-    if (!loaded) {
+    const read = await readRepoExtension(sourcePath, register || existing?.instance.enabled === false, readers);
+    // A denied folder still exists. Treating it as removed would turn the extension off.
+    if (read) presentSourcePaths.add(sourcePath);
+    if (!read || read === "denied") {
       skipped.push(name);
       continue;
     }
-
-    presentSourcePaths.add(sourcePath);
-    const sourceHash = await hash(sourcePath);
+    const { loaded, sourceHash } = read;
     const source = sourceInputFor(loaded, { name, projectId: input.projectId, sourceHash, sourcePath }, existing);
     const synced = await input.extensionService.syncInstalledSourceForProject(source);
     if (!synced) continue;
     if (existing) {
-      enabled.push(...(existing.instance.enabled ? [name] : []));
+      if (existing.instance.enabled) placed.enabled.push(name);
       continue;
     }
 
-    // Discovery never takes an extension id away from a source the project already runs. A new
-    // folder that claims one is registered disabled, and the extension panel is where a user
-    // decides which copy provides it.
-    if (providedExtensionIds.has(loaded.metadata.id)) {
-      conflicting.push(name);
-      continue;
-    }
-    if (register) {
-      disabled.push(name);
-      continue;
-    }
-    if (!(await enableUnlessRequiredElsewhere(input.extensionService, synced.instance.id))) {
-      conflicting.push(name);
-      continue;
-    }
-    providedExtensionIds.add(loaded.metadata.id);
-    enabled.push(name);
+    const outcome = await placeNewFolder(input.extensionService, {
+      extensionId: loaded.metadata.id,
+      instanceId: synced.instance.id,
+      keepOff: register,
+      providedExtensionIds,
+    });
+    placed[outcome].push(name);
   }
 
   const { missing, newlyMissing } = await markMissingSources(input, root, presentSourcePaths, instances);
-  return { conflicting, disabled, enabled, missing, newlyMissing, skipped };
+  return { ...placed, missing, newlyMissing, skipped };
 };
 
 export const syncRepoExtensionsForProjectFolder = async (input: SyncRepoExtensionsForProjectFolderInput) => {

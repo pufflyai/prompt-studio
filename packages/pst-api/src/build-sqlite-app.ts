@@ -92,7 +92,7 @@ export const buildSqliteApp = async (
       () => extensions.extensionInstallations.dispose(),
       unsubscribeExtensionEvents,
     );
-    const terminalSupervisor = createAppTerminalSupervisor();
+    const terminalSupervisor = createAppTerminalSupervisor(host.admission);
     stops.push(() => terminalSupervisor.dispose());
     const skillService = createAppSkillService({
       extensionApiMode: recordsExtensionApi,
@@ -144,13 +144,19 @@ export const buildSqliteApp = async (
     };
     await nativeDocuments.recover();
     await automationService.recoverInterruptedRuns();
-    const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot);
+    const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot, host.admission);
     stops.push(() => extensionScheduler.dispose());
     const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
     stops.push(() => artifactMountWatch.dispose());
     const notificationWakeTimer = startNotificationWakeTimer(domain.notificationService);
     stops.push(() => clearInterval(notificationWakeTimer));
-    registerAppRuntime(app, deps, input, { extensionScheduler, host: runtimeHost, sessionService, terminalSupervisor });
+    registerAppRuntime(app, deps, input, {
+      admission: host.admission,
+      extensionScheduler,
+      host: runtimeHost,
+      sessionService,
+      terminalSupervisor,
+    });
     sessions.connectQueueDrain();
     sessions.connectIdleTurn((id) => deliverIdleFollowUp(deps, id));
     const { close, startupSettled } = await startAppLifecycle({

@@ -8,6 +8,11 @@ import { hasInstalledSource, toProjectExtensionInstance } from "./project-extens
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
 import { listPendingUpgradeActivations } from "./upgrade-activation";
 
+const extensionFolderDenied = (path: string) => ({
+  code: "extension_folder_denied",
+  message: `Prompt Studio is not allowed to read ${path}. Allow access to this folder in your system settings, then restart Prompt Studio.`,
+});
+
 export const listProjectExtensionInventory = async (
   deps: ExtensionsRouteDeps,
   projectId: string,
@@ -27,7 +32,7 @@ export const listProjectExtensionInventory = async (
     }
   }
   const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
-  const hashes = new Map<string, string>();
+  const hashes = new Map<string, string | null>();
   let records = await deps.extensionService.listProjectExtensionInstances(projectId);
   let installedRecords = records.filter(hasInstalledSource);
   while (true) {
@@ -39,7 +44,7 @@ export const listProjectExtensionInventory = async (
       missing.map((source) => source.source_path),
       signal,
     );
-    for (const source of missing) hashes.set(key(source), current.get(source.source_path)!);
+    for (const source of missing) hashes.set(key(source), current.hashes.get(source.source_path) ?? null);
     // A build or source replacement can finish while inspection waits. Read its
     // current feedback, and inspect any new source before describing its edits.
     records = await deps.extensionService.listProjectExtensionInstances(projectId);
@@ -56,8 +61,9 @@ export const listProjectExtensionInventory = async (
     installedRecords.map(async ({ instance, installedSource }) => {
       const restriction = restrictions.get(installedSource.id);
       const linked = parseLinkedFolderRef(installedSource.source_ref);
+      const hash = hashes.get(key(installedSource));
       return {
-        ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
+        ...toProjectExtensionInstance(instance, installedSource, hash, {
           extensionApiMode: deps.extensionApiMode,
           canUpgrade:
             !restriction?.sourceRestriction &&
@@ -70,6 +76,11 @@ export const listProjectExtensionInventory = async (
             instance.enabled &&
             !!catalog &&
             (await deps.extensionUpgradeService?.hasPublishedAlternative?.(installedSource, catalog)),
+        }),
+        // A null hash means the operating system refused the folder. Report it on its own row.
+        ...(hash === null && {
+          status: "error" as const,
+          lastError: extensionFolderDenied(installedSource.source_path),
         }),
         ...restriction,
       };
