@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect as browserExpect, chromium } from "@playwright/test";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
@@ -23,7 +23,7 @@ const writeExtension = (root: string) => {
       version: "0.1.0",
       main: "extension.ts",
       type: "module",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   cpSync(join(import.meta.dirname, "../fixtures/resource-removal/extension.ts"), join(source, "extension.ts"));

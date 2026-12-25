@@ -1,4 +1,4 @@
-import { NativeDocumentRoomError } from "pst-db";
+import { NativeDocumentRoomError } from "pst-api-contracts";
 import { hasAnyTextSourceImport, hasTextSourceImport } from "pst-sync/text";
 import * as Y from "yjs";
 import { NativeDocumentSourceError } from "./source-error";

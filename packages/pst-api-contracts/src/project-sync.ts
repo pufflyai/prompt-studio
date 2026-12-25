@@ -70,6 +70,8 @@ export interface ProjectSyncSource {
   id: string;
   name?: string;
   canRetry?: boolean;
+  /** One explicit choice for a waiting project or private Records space. */
+  continuationId?: string;
   phase: string;
   lastProgressAt?: string;
   phaseStartedAt?: string;

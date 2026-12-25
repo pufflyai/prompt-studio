@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import type { GrantExtensionProcessEnvironmentInput } from "pst-api-contracts";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { parseProcessEnvironmentDeclaration, readAcceptedRevision } from "pst-extensions";
 import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import type { ProcessEnvironmentGrant } from "./grant-file";
@@ -14,12 +15,16 @@ export const requestedNames = (source: ProcessEnvironmentSource) => {
 
 // Reloading edited files may keep the database's registry ref. Only an accepted
 // revision with matching installer provenance can inherit a saved credential.
-export const verifiedOrigin = async (source: ProcessEnvironmentSource, releaseRegistry?: string) => {
+export const verifiedOrigin = async (
+  source: ProcessEnvironmentSource,
+  releaseRegistry?: string,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
   if (!releaseRegistry || source.source_kind !== "registry" || !source.source_hash) return;
   const release = parseRegistrySourceRef(source.source_ref);
   const registry = releaseRegistry.replace(/\/$/, "");
   if (!release || release.id !== source.extension_id || release.registry.replace(/\/$/, "") !== registry) return;
-  const revision = await readAcceptedRevision(source.source_path);
+  const revision = await readAcceptedRevision(source.source_path, extensionApiMode);
   if (!revision || revision.sourceHash !== source.source_hash || revision.manifest.id !== source.extension_id) return;
   const install = revision.verifiedInstall;
   if (!install || install.sourcePath !== resolve(source.source_path) || install.ref !== source.source_ref) return;

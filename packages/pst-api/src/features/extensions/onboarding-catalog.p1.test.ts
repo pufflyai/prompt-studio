@@ -33,7 +33,7 @@ test("Onboarding reuses enabled tools, excludes retired members and leaves priva
     await deps.workspaceService.ensureDefault({ project_id: project.id, root_path: folder, name: "Project folder" });
     await setupProjectExtensions(deps, project.id, false);
     for (const { installedSource, instance } of await deps.extensionService.listProjectExtensionInstances(project.id)) {
-      if (["pstdio.pstdio-skill-browser", "pstdio.planner", "pstdio.code"].includes(installedSource.extension_id))
+      if (["pstdio.skill-browser", "pstdio.planner", "pstdio.code"].includes(installedSource.extension_id))
         await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
     }
     await deps.extensionService.enableInstalledSourceForProject({
@@ -72,7 +72,7 @@ test("Onboarding reuses enabled tools, excludes retired members and leaves priva
       .map(({ installedSource }) => installedSource.extension_id);
     expect(enabled).not.toContain("pstdio.harness-codex");
     expect(enabled).toContain("pstdio.planner");
-    expect(enabled).toContain("pstdio.pstdio-skill-browser");
+    expect(enabled).toContain("pstdio.skill-browser");
     expect(enabled).not.toContain("pstdio.artifacts");
     expect(await execute("preferences")).toMatchObject({ completed: true, workAreas: ["coding"] });
   } finally {

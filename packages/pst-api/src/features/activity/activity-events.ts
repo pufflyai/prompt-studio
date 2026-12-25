@@ -26,6 +26,7 @@ export const emitActivityEvent = async (
   deps: Pick<RouteDeps, "activityEventsService">,
   input: EmitActivityEventInput,
 ) => {
+  if ("appendSessionEvent" in deps.activityEventsService) return deps.activityEventsService.appendSessionEvent(input);
   await deps.activityEventsService.create({
     projectId: input.projectId,
     resourceType: input.resourceType,
@@ -60,8 +61,9 @@ const activityPage = (listed: { events: ActivityEvent[]; nextCursor: string | nu
 });
 
 export const listActivityEvents = async (deps: Pick<RouteDeps, "activityEventsService">, input: ListActivityInput) => {
+  const legacy = legacyActivityEvents(deps);
   if (input.resourceType && input.resourceId) {
-    const listed = await deps.activityEventsService.listByResource({
+    const listed = await legacy.listByResource({
       projectId: input.projectId,
       resourceType: input.resourceType,
       resourceId: input.resourceId,
@@ -74,7 +76,7 @@ export const listActivityEvents = async (deps: Pick<RouteDeps, "activityEventsSe
     return activityPage(listed);
   }
 
-  const listed = await deps.activityEventsService.listByProject({
+  const listed = await legacy.listByProject({
     projectId: input.projectId,
     resourceType: input.resourceType,
     eventType: input.eventType,
@@ -87,3 +89,9 @@ export const listActivityEvents = async (deps: Pick<RouteDeps, "activityEventsSe
 };
 
 export const buildDiff = <T>(from: T, to: T) => ({ from, to });
+
+export const legacyActivityEvents = (deps: Pick<RouteDeps, "activityEventsService">) => {
+  if ("appendSessionEvent" in deps.activityEventsService)
+    throw new Error("Legacy activity recording is unavailable in Records mode");
+  return deps.activityEventsService;
+};

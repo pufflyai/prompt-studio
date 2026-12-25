@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ExtensionUpgradeReviewResolution } from "pst-api-contracts";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readPackageManifest } from "pst-extensions";
 import { copyExtensionSource } from "./copy-extension-source";
 import {
@@ -89,7 +89,9 @@ export const startExtensionSourceReview = async (
     const incomingPath = join(stage, "incoming");
     await copyExtensionSource(candidatePath, incomingPath);
     await rm(download, { recursive: true, force: true });
-    const { manifest } = readPackageManifest(incomingPath);
+    const { manifest } = readPackageManifest(incomingPath, {
+      extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+    });
     if (!manifest || canonicalExtensionId(manifest.id) !== canonicalExtensionId(expectedIdentity))
       throw new Error("The selected release has a different extension identity.");
     const record = {
@@ -203,7 +205,7 @@ export const useExtensionSourceReview = async <T>(
   instanceId: string,
   source: ExtensionReviewSource,
   choices: ExtensionUpgradeReviewResolution[],
-  options: { usePublished?: boolean; revision: string; validationOnly?: boolean },
+  options: { usePublished?: boolean; revision: string; validationOnly?: boolean; extensionApiMode?: ExtensionApiMode },
   apply: (review: {
     source: { path: string; ref: string | null };
     upgrade: NonNullable<InstallExtensionSourceInput["reviewedUpgrade"]>;
@@ -217,7 +219,17 @@ export const useExtensionSourceReview = async <T>(
   const stage = join(directory, `.applying-${crypto.randomUUID()}`);
   try {
     const result = await withReviewSnapshot(directory, options.revision, (state) =>
-      applyReviewPlan(record, state, directory, stage, source, choices, options.usePublished === true, apply),
+      applyReviewPlan(
+        record,
+        state,
+        directory,
+        stage,
+        source,
+        choices,
+        options.usePublished === true,
+        apply,
+        options.extensionApiMode ?? legacyExtensionApi,
+      ),
     );
     // A cleanup error must not turn a committed installation into a failed response.
     if (!options.validationOnly) await rm(directory, { recursive: true, force: true }).catch(() => {});
@@ -240,6 +252,7 @@ const applyReviewPlan = async <T>(
     source: { path: string; ref: string | null };
     upgrade: NonNullable<InstallExtensionSourceInput["reviewedUpgrade"]>;
   }) => Promise<T>,
+  extensionApiMode: ExtensionApiMode,
 ) => {
   assertSameReviewSource(record, source);
   const workingFingerprint = state.snapshot?.fingerprint ?? record.workingFingerprint;
@@ -258,7 +271,7 @@ const applyReviewPlan = async <T>(
   await mkdir(stage, { mode: 0o700 });
   const candidatePath = join(stage, "candidate");
   await writeExtensionReviewTree(candidatePath, usePublished ? trees[2] : plan.result);
-  const { manifest } = readPackageManifest(candidatePath);
+  const { manifest } = readPackageManifest(candidatePath, { extensionApiMode });
   if (!manifest || canonicalExtensionId(manifest.id) !== canonicalExtensionId(record.expectedIdentity))
     throw new Error("The proposed merge changes the extension identity.");
   if (manifest.version !== record.incomingVersion)

@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { ApprovalResponse } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 
-test("a session's first turn can ask for tool approval", async () => {
+testWithApp("a session's first turn can ask for tool approval", async (open) => {
   const asked = Promise.withResolvers<void>();
   const answered = Promise.withResolvers<ApprovalResponse | "no channel">();
-  const app = await createTestApp({
+  const app = await open({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("first-turn-approval", {
         provider: {

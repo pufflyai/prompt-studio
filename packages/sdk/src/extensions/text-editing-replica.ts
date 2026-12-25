@@ -1,4 +1,5 @@
 import { createTextReplica, type TextReplicaSnapshot } from "pst-sync/text";
+import { recordTextRoot } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { textEditingFailure } from "./text-editing-codec";
 import type { TextEditingReceiveContext } from "./text-editing-types";
@@ -39,7 +40,7 @@ const changesText = (document: Y.Doc, snapshot: TextReplicaSnapshot) => {
   try {
     Y.applyUpdate(probe, Y.encodeStateAsUpdate(document));
     let changed = false;
-    probe.getText("content").observe(() => {
+    probe.getText(snapshot.recordEditor ? recordTextRoot(probe.share) : "content").observe(() => {
       changed = true;
     });
     Y.applyUpdate(probe, snapshot.state);

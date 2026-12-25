@@ -2,7 +2,34 @@
 
 Custom extension screens can reuse the saved views of a native board or table. These views are project data. The dashboard, CLI, and extension commands use the same storage and validation.
 
-The next SDK release adds `ctx.views` on API `0.1.2`. That API version already covers additive changes since the last tagged release, so this change keeps it. Pass a `ViewRef` for the native board or table. Local refs resolve inside the calling extension. Public refs can name another extension's collection.
+## Records API
+
+The staged SQLite API uses the SDK's `views(records, options)` helper. Declare a kind with `savedViewsKind` in the extension's `storage.kinds`, and reference that kind in the native collection's `body.views.kind`. The native API and extension commands then use the same extension-owned records. The SQLite runtime does not store a separate board-view table.
+
+```ts
+import { savedViewsKind, views } from "@pstdio/sdk/extensions";
+
+// In defineExtension: storage: { kinds: { "saved-view": savedViewsKind } }
+// In the native view body: views: { kind: "saved-view" }
+const saved = views(ctx.storage.records, {
+  kind: "saved-view",
+  resolve: () => ({
+    id: "example.tasks.view.tasks", // The native view's canonical ID.
+    initialViews: [{ id: "all", title: "All", settings, filter, sorts: [] }],
+  }),
+});
+const page = await saved.query({ kind: "view", id: "tasks" }, { limit: 50 });
+```
+
+Use the native view's canonical ID in `resolve`, including the extension identity. The helper keeps ordering and the default selection in that kind, initializes defaults with stable identities, and refuses deletion of the last active view. `query` returns bounded pages with `next`; pass it as `after` on the next call. Cursors belong to their original board and owner. `get` reads a view by identity within the resolved board. A removed board's views remain discoverable for cleanup while its extension is enabled; removing its final orphan allows fresh defaults if the board returns, without reviving deleted records.
+
+Helper identities are owner-local Records IDs. The native HTTP API returns opaque complete addresses containing the project, owner and kind, so equal local IDs cannot alias another collection's row. Pass the IDs returned by that API back to its mutations; do not construct them or substitute a helper's local ID.
+
+The host validates native settings and rules against current fields and conditionally cleans obsolete references. Unavailable field metadata leaves saved data intact. SQLite API integration and first-party callers are staged together; this does not change the default legacy runtime or publish a partial API release.
+
+## Legacy API
+
+The legacy API provides `ctx.views`. Pass a `ViewRef` for the native board or table. Local refs resolve inside the calling extension. Public refs can name another extension's collection.
 
 ```ts
 const board = { kind: "view", id: "tickets" } as const;
@@ -43,4 +70,4 @@ Dragging a table header updates the same column order as the Display menu. To re
 
 See [the collection header stories](../../../packages/ui/examples/gallery/recipes/collection-view.canvas.tsx) for props and interactions, and [ADR 0060](../../adrs/0060-shared-project-board-views.md) for storage ownership.
 
-*Updated at: 2026-10-30*
+*Updated at: 2026-12-11*

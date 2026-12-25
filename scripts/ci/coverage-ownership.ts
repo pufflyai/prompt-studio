@@ -50,6 +50,7 @@ const coreOwners = [
   "@pstdio/sdk",
   "pst-api-contracts",
   "pst-db",
+  "pstdio-legacy-import",
   "pst-extensions",
   "pst-paths",
   "pst-wt",

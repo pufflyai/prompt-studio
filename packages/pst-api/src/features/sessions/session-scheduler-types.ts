@@ -3,6 +3,7 @@ import type { ResourceRef } from "pst-db";
 import type { SessionsRouteDeps } from "./deps";
 import type { ExistingSession } from "./session-scheduler-internals";
 export type CreateSessionInput = {
+  id?: string;
   submission?: Parameters<SessionsRouteDeps["sessionService"]["createQueuedWithEntry"]>[0]["submission"];
   sender?: SessionMessageSender;
   projectId: string;

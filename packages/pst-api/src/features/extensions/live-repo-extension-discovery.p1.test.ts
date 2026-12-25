@@ -1,19 +1,12 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect } from "bun:test";
 import { execSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { realpath } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testProjectHome } from "../../test-utils/test-project-home";
+import type { EndpointApp as AppHandle } from "../../test-utils/test-with-app";
 
-// Real end-to-end coverage for live repo-local extension discovery: it boots the actual app
-// (real installed-extension runtime + real `fs.watch`, no fakes), links an empty repo, then adds
-// and edits an extension while the API keeps running — proving discovery without a restart/relink.
-
-type AppHandle = Awaited<ReturnType<typeof createTestApp>>;
-
-const tempRoots: string[] = [];
+// Use the running host's filesystem watcher to discover a new repository tool.
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const createGitRepo = (root: string, name: string) => {
@@ -28,7 +21,7 @@ const createGitRepo = (root: string, name: string) => {
   return repoPath;
 };
 
-const writeExtension = (dir: string, name: string, version: string) => {
+const writeExtension = (dir: string, name: string, version: string, apiVersion: string) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "package.json"),
@@ -38,7 +31,7 @@ const writeExtension = (dir: string, name: string, version: string) => {
       displayName: name,
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${apiVersion}` },
       type: "module",
     }),
   );
@@ -84,72 +77,94 @@ const pollUntil = async <T>(
   return read();
 };
 
-afterEach(() => {
-  for (const root of tempRoots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
-
 describe("live repo-local extension discovery", () => {
-  test("discovers a repo-local extension added after the API starts", async () => {
-    const root = await realpath(mkdtempSync(join(tmpdir(), "pstdio-live-discovery-")));
-    tempRoots.push(root);
-    const restoreEnv = setEnv({
-      HOME: join(root, "home"),
-      PSTDIO_HOME: join(root, "home", ".pstdio"),
-      PSTDIO_WORKSPACES_PATH: join(root, "workspaces"),
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({ defaultExtensions: [] }),
-    });
-
-    let handle: AppHandle | undefined;
-
-    try {
-      handle = await createTestApp({
-        databasePath: ":memory:",
-        storageRoot: join(root, "storage"),
-        buildWebviews: false,
+  testProjectHome(
+    "discovers a repo-local extension added after the API starts",
+    async ({ open, root: tempRoot, mode }) => {
+      const root = await realpath(tempRoot);
+      const restoreEnv = setEnv({
+        HOME: join(root, "home"),
+        PSTDIO_WORKSPACES_PATH: join(root, "workspaces"),
       });
 
-      const repoPath = createGitRepo(root, "live-repo");
-      const project = await createProject(handle.app, repoPath);
+      let handle: AppHandle | undefined;
 
-      const repoExtensionsRoot = join(repoPath, ".pstdio", "extensions");
-      const sourcePath = join(repoExtensionsRoot, "live-tool");
+      try {
+        handle = await open({ buildWebviews: false });
+        await handle.startupSettled;
+        const repoPath = createGitRepo(root, "live-repo");
+        const project = await createProject(handle.app, repoPath);
 
-      expect(await handle.deps.installedExtensionSourcesService.getBySourcePath(sourcePath)).toBeNull();
+        const repoExtensionsRoot = join(repoPath, ".pstdio", "extensions");
+        const sourcePath = join(repoExtensionsRoot, "live-tool");
 
-      // Add the extension AFTER startup; the running root watcher should pick it up live.
-      writeExtension(sourcePath, "live-tool", "1.0.0");
+        expect(await handle.deps.installedExtensionSourcesService.getBySourcePath(sourcePath)).toBeNull();
 
-      let touch = 0;
-      const discovered = await pollUntil(
-        async () => {
-          const row = await handle?.deps.installedExtensionSourcesService.getBySourcePath(sourcePath);
-          if (row?.status !== "loaded") return null;
-          // Registration precedes asynchronous activation; wait for the usable project instance.
-          const instances = await handle!.deps.extensionService.listProjectExtensionInstances(project.id);
-          return instances.some((record) => record.installedSource.id === row.id && record.instance.enabled)
-            ? row
-            : null;
-        },
-        // Nudge the non-recursive root watcher with a fresh root entry in case the folder-create
-        // event landed in the brief window before the watcher attached to the project folder root.
-        () => writeFileSync(join(repoExtensionsRoot, `.live-touch-${touch++}`), ""),
-        250,
-        40,
-      );
+        // Add the extension AFTER startup; the running root watcher should pick it up live.
+        writeExtension(sourcePath, "live-tool", "1.0.0", mode.apiVersion);
 
-      expect(discovered).toMatchObject({
-        install_name: "live-tool",
-        source_kind: "local_path",
-        status: "loaded",
-        version: "1.0.0",
-      });
+        let touch = 0;
+        const discovered = await pollUntil(
+          async () => {
+            const row = await handle?.deps.installedExtensionSourcesService.getBySourcePath(sourcePath);
+            if (row?.status !== "loaded") return null;
+            // Registration precedes asynchronous activation; wait for the usable project instance.
+            const instances = await handle!.deps.extensionService.listProjectExtensionInstances(project.id);
+            return instances.some((record) => record.installedSource.id === row.id && record.instance.enabled)
+              ? row
+              : null;
+          },
+          // Nudge the non-recursive root watcher with a fresh root entry in case the folder-create
+          // event landed in the brief window before the watcher attached to the project folder root.
+          () => writeFileSync(join(repoExtensionsRoot, `.live-touch-${touch++}`), ""),
+          250,
+          40,
+        );
 
-      const instances = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
-      expect(instances).toHaveLength(1);
-      expect(instances[0]?.instance.enabled).toBe(true);
-    } finally {
-      await handle?.close();
-      restoreEnv();
-    }
-  }, 60_000);
+        expect(discovered).toMatchObject({
+          install_name: "live-tool",
+          source_kind: "local_path",
+          status: "loaded",
+          version: "1.0.0",
+        });
+
+        const instances = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
+        expect(instances).toHaveLength(1);
+        expect(instances[0]?.instance.enabled).toBe(true);
+
+        // A new release on disk must not override an explicit opt-out on restart.
+        const instance = instances[0]!.instance;
+        await handle.deps.extensionService.setProjectExtensionEnabled(instance.id, false);
+        await handle.close();
+        handle = undefined;
+        writeExtension(sourcePath, "live-tool", "1.1.0", mode.apiVersion);
+        const marker = join(root, "disabled-tool-ran");
+        writeFileSync(
+          join(sourcePath, "extension.ts"),
+          `import { writeFileSync } from "node:fs";
+          writeFileSync(${JSON.stringify(marker)},"ran");
+          export default {};`,
+        );
+        handle = await open({ buildWebviews: false });
+        await handle.startupSettled;
+        // Disabled tools retain the accepted metadata without evaluating local edits.
+        await handle.deps.extensionRuntimeCatalog.get(project.id);
+        expect(existsSync(marker)).toBe(false);
+        const reopened = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
+        expect(reopened).toMatchObject([
+          {
+            installedSource: { source_path: sourcePath, version: "1.0.0" },
+            instance: { id: instance.id, enabled: false },
+          },
+        ]);
+      } finally {
+        try {
+          await handle?.close();
+        } finally {
+          restoreEnv();
+        }
+      }
+    },
+    60_000,
+  );
 });

@@ -18,6 +18,7 @@ export const createScopedSession = async (
   const remote = await createRemoteSession(deps, input, sessionInput);
   if (remote) return remote;
   createSessionBodySchema.parse({
+    id: sessionInput.id,
     project_id: input.projectId,
     title: sessionInput.title,
     prompt: sessionInput.prompt,
@@ -37,6 +38,7 @@ export const createScopedSession = async (
     { project, workspace },
     {
       ...resolveHarnessInput(sessionInput.harness),
+      id: sessionInput.id,
       title: sessionInput.title,
       prompt: sessionInput.prompt,
       operation: sessionInput.operation,

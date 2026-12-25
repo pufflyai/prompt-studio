@@ -264,7 +264,7 @@ export const loadBackendDefinition = async (packagePath: string, revision: Revis
   if (!source.candidate || source.candidate.order < generation.order) source.candidate = generation;
   const acquire = async () => {
     await adoptGeneration(source, generation, loadedIn, async () => {
-      return (await readAcceptedRevision(packagePath))?.id === revision.id;
+      return (await readAcceptedRevision(packagePath, revision.extensionApiMode))?.id === revision.id;
     });
     return acquireMatching(source, generation, revision, loadedIn);
   };
@@ -275,7 +275,7 @@ export const loadBackendDefinition = async (packagePath: string, revision: Revis
 export const primeAcceptedExtensionBackend = async (packagePath: string, revision: Revision) => {
   if (!isMainThread || closing) return;
   const loadedIn = epoch;
-  if ((await readAcceptedRevision(packagePath))?.id !== revision.id) return;
+  if ((await readAcceptedRevision(packagePath, revision.extensionApiMode))?.id !== revision.id) return;
   assertOpen(loadedIn);
   await pool.acquire(keyOf(revision));
 };

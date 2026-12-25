@@ -3,6 +3,7 @@ import type { GuestHost } from "./guest-host";
 import { assertTextGeneration, encodeTextBytes, textEditingError, textEditingFailure } from "./text-editing-codec";
 import { createTextEditingDraft } from "./text-editing-draft";
 import type { createTextEditingFences } from "./text-editing-queue";
+import type { createTextEditingReplica } from "./text-editing-replica";
 
 interface LifecycleInput {
   host: GuestHost;
@@ -10,6 +11,8 @@ interface LifecycleInput {
   sourceIdentity: string;
   generation?: string;
   fences: ReturnType<typeof createTextEditingFences>;
+  handle: () => string;
+  draftBasis: ReturnType<typeof createTextEditingReplica>["draftBasis"];
   sourceState: () => Uint8Array;
   flush: (prefix: number) => Promise<number>;
   receive: (snapshot: TextWireSnapshot) => void;
@@ -79,7 +82,9 @@ export const createTextEditingLifecycle = (input: LifecycleInput) => {
       if (closed || closing) throw textEditingFailure("session_closed", "This session is closing");
       let ticket: number | undefined;
       let draftMember: string | undefined;
+      const basis = input.draftBasis();
       const draft = createTextEditingDraft({
+        family: basis?.family,
         state: input.sourceState(),
         commit: async (source, update, memberId, admitted) => {
           draftMember = memberId;
@@ -95,12 +100,18 @@ export const createTextEditingLifecycle = (input: LifecycleInput) => {
               input: input.source,
               sourceIdentity: input.sourceIdentity,
               generation: input.generation,
+              ...(basis && { recordResume: basis.resume, recordDraft: basis.recordDraft }),
               sourceState: encodeTextBytes(source),
               pendingUpdate: encodeTextBytes(update),
             });
             assertTextGeneration(joined.snapshot.generation, input.generation);
-            input.receive(joined.snapshot);
-            input.fences.complete(ticket, joined.snapshot.revision);
+            // The child has a separate writer. Only the parent can advance the live replica.
+            const visible = basis
+              ? await input.host.call("editing.text", { operation: "snapshot", handle: input.handle() })
+              : joined.snapshot;
+            assertTextGeneration(visible.generation, input.generation);
+            input.receive(visible);
+            input.fences.complete(ticket, visible.revision);
             admitted();
             input.publish();
             await input.host.call("editing.text", { operation: "close", handle: joined.handle });

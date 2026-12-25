@@ -26,7 +26,7 @@ export const querySkillsRoute = createRoute({
     },
   },
 });
-export const querySkillsHandler = (deps: SkillsRouteDeps) => {
+export const querySkillsHandler = (deps: Pick<SkillsRouteDeps, "skillService">) => {
   const handler: AppRouteHandler<typeof querySkillsRoute> = async (c) => {
     try {
       const page = await deps.skillService.query(c.req.valid("param").projectId, c.req.valid("query"));

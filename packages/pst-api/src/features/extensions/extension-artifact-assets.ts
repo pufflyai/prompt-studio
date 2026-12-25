@@ -37,9 +37,13 @@ type ArtifactMountDeps = Pick<
   | "extensionRuntimeCatalog"
   | "workspaceService"
   | "extensionStorageService"
+  | "recordProjections"
+  | "recordsService"
   | "assetTransferService"
   | "extensionService"
   | "accountService"
+  | "extensionApiMode"
+  | "publishedExtensionCatalog"
 >;
 
 type ResolveArtifactMountInput = { projectId: string; mountId: string } & (

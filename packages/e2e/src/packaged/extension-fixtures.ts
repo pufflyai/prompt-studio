@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 
-export const writeExtensionWithDependency = (root: string, apiVersions = `^${EXTENSION_API_VERSION}`) => {
+export const writeExtensionWithDependency = (root: string, apiVersions = `^${legacyExtensionApi.apiVersion}`) => {
   const extDir = join(root, "extensions", "dep-ext");
   const depDist = join(extDir, "node_modules", "test-dep", "dist");
   const sdkDir = join(extDir, "node_modules", "@pstdio", "sdk");
@@ -88,7 +88,7 @@ export const writeExtensionInstallEnvironmentProbe = (root: string) => {
       publisher: "test",
       main: "./extension.ts",
       type: "module",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       dependencies: { "install-env-recorder": "file:./install-env-recorder" },
       trustedDependencies: ["install-env-recorder"],
     }),

@@ -1,6 +1,5 @@
-import { nativePresenceLimits } from "pst-api-contracts";
+import { NativeDocumentRoomError, nativePresenceLimits } from "pst-api-contracts";
 import type { TextEditingRequest, TextWireSnapshot } from "pst-api-contracts/extension-kernel";
-import { NativeDocumentRoomError } from "pst-db";
 import { validateTextEditorFrame } from "pst-sync/text";
 import { validateTextGrant } from "./admission";
 import { textFailure } from "./errors";
@@ -29,6 +28,7 @@ export const wireTextSnapshot = (
   snapshot: Awaited<ReturnType<TextEditingDeps["documents"]["snapshot"]>>,
   editable = true,
 ): TextWireSnapshot => ({
+  ...(snapshot.recordEditor && { recordEditor: snapshot.recordEditor }),
   state: Buffer.from(snapshot.state).toString("base64"),
   seedId: snapshot.seedId,
   sourceSeedId: snapshot.sourceSeedId,
@@ -52,8 +52,11 @@ export const submitTextMember = (
       throw textFailure("source_read_only", "The text source is read only");
     if (request.sequence !== member.sequence + 1)
       throw textFailure("invalid_frame", "Text submissions must keep their member sequence");
-    const history = await deps.documents.snapshot(roomAddress(connection, member));
-    await validateTextEditorFrame(history.sourceState ?? history.state, Buffer.from(request.update, "base64"));
+    // Records verifies the writer and causal dependencies against its own durable graph.
+    if (!deps.documents.recordFields) {
+      const history = await deps.documents.snapshot(roomAddress(connection, member));
+      await validateTextEditorFrame(history.sourceState ?? history.state, Buffer.from(request.update, "base64"));
+    }
     const snapshot = await deps.documents.submit({
       ...roomAddress(connection, member),
       update: Buffer.from(request.update, "base64"),

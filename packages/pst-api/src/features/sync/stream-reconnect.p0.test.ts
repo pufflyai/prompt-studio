@@ -51,7 +51,7 @@ test("reconnect replays a notice interrupted immediately after a replacement sna
     eventBus.emit("resource_events", "set", { id: "resource-removed" });
     eventBus.emit("sessions", "set", { id: "second" });
     eventBus.emit("sessions", "set", { id: "third" });
-    expect(await reconnected).toBe("?since=1");
+    expect(await reconnected).toBe(`?since=1&streamId=${eventBus.streamId}`);
     expect(await notice.promise).toBe("resource-removed");
   } finally {
     connection.close();
@@ -102,10 +102,71 @@ test("a heartbeat during a failed replacement snapshot does not skip rows on rec
     eventBus.emit("sessions", "set", { id: "first" });
     eventBus.emit("sessions", "set", { id: "second" });
     eventBus.emit("sessions", "set", { id: "recovered" });
-    expect(["?since=1", "?since=2"]).toContain(await reconnected);
+    expect([1, 2].map((seq) => `?since=${seq}&streamId=${eventBus.streamId}`)).toContain(await reconnected);
     await recovered.promise;
   } finally {
     connection.close();
     pending.resolve({ sessions: [] });
+  }
+});
+
+test("a replacement host with overlapping sequence numbers replaces stale client rows", async () => {
+  const host = (ids: string[]) => {
+    const eventBus = new EventBus();
+    for (const id of ids) eventBus.emit("projects", "set", { id });
+    const syncService = { getFullState: async () => ({ projects: ids.map((id) => ({ id })) }) };
+    return new Hono().get("/v1/sync/stream", streamHandler({ eventBus, syncService }));
+  };
+  const first = host(["before"]);
+  const second = host(["after", "another"]);
+  const received = Promise.withResolvers<void>();
+  const rows = new Set<string>();
+  let requests = 0;
+  const client = createClient({
+    baseUrl: "http://sync.test",
+    fetch: (async (input, init) => {
+      const url = new URL(String(input));
+      if (requests++ > 0) return second.request(url, init);
+      const response = await first.request(url, init);
+      return new Response(
+        response.body!.pipeThrough(
+          new TransformStream({
+            transform(chunk, controller) {
+              controller.enqueue(chunk);
+              controller.terminate();
+            },
+          }),
+        ),
+      );
+    }) as typeof fetch,
+  });
+  const snapshots: string[][] = [];
+  const connection = client.sync.start({
+    getWriter: (table) =>
+      table !== "projects"
+        ? undefined
+        : {
+            truncateAndWrite(items) {
+              rows.clear();
+              for (const row of items) rows.add(row.id);
+              snapshots.push([...rows]);
+              if (requests > 1) received.resolve();
+            },
+            upsert(row) {
+              rows.add(row.id);
+              received.resolve();
+            },
+            remove(id) {
+              rows.delete(id);
+            },
+          },
+    reconnectDelayMs: 1,
+  });
+  try {
+    await received.promise;
+    expect([...rows]).toEqual(["after", "another"]);
+    expect(snapshots).toEqual([["before"], ["after", "another"]]);
+  } finally {
+    connection.close();
   }
 });

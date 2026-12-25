@@ -2,6 +2,7 @@ import type { ExtensionRuntime, LoadedExtensionSource } from "pst-extensions";
 import type { createExtensionService } from "../../services/extension-service";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import { canonicalSourcePath } from "./project-extension-runtime-sources";
+import type { RuntimeRecordStorage } from "./project-runtime-record-storage";
 
 export type EnabledExtensionSource = Awaited<
   ReturnType<ReturnType<typeof createExtensionService>["listEnabledSourcesForProject"]>
@@ -35,6 +36,8 @@ export type ProjectExtensionRuntimeSnapshot = {
   project: { id: string; name: string; shorthand: string };
   enabledSources: EnabledExtensionSource[];
   runtime: ExtensionRuntime;
+  /** Owned normalized metadata from this same candidate/admitted runtime; never a loader definition alias. */
+  recordStorage?: readonly RuntimeRecordStorage[];
   stale: SnapshotStaleMarker | null;
 };
 
@@ -103,6 +106,9 @@ export const resolveEnabledSourceForRecord = (
   let matchLength = -1;
 
   for (const source of enabledSources) {
+    // A cached revision may have been loaded through another project's path. Only
+    // bindAdoptedSourceRevisions verifies the package identity and resolves aliases.
+    if (original && source.adoptedSource?.sourcePath === original) return source;
     const root = source.installedSource.source_path.replaceAll("\\", "/");
     const prefix = root.endsWith("/") ? root : `${root}/`;
     if (normalizedRecordSourcePath !== root && !normalizedRecordSourcePath.startsWith(prefix)) continue;

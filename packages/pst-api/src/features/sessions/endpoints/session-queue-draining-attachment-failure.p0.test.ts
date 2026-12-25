@@ -1,21 +1,12 @@
-import { afterAll, describe, expect, test } from "bun:test";
-import {
-  cleanupSessionAttachmentTestRoots,
-  createIsolatedApp,
-  createProject,
-  FAKE_ID,
-  waitForSessionStatus,
-} from "./session-attachments.test-utils";
-
-afterAll(() => {
-  cleanupSessionAttachmentTestRoots();
-});
+import { describe, expect } from "bun:test";
+import { testWithApp } from "../../../test-utils/test-with-app";
+import { createIsolatedApp, createProject, FAKE_ID, waitForSessionStatus } from "./session-attachments.test-utils";
 
 describe("session queue draining with a corrupted attachment entry", () => {
-  test("fails the unresolvable entry and still drains the next queued session", async () => {
+  testWithApp("fails the unresolvable entry and still drains the next queued session", async (open) => {
     // deferExit keeps the dispatched healthy session pending in "in_progress" so its exit
     // tracking does not race the app teardown below.
-    const isolated = await createIsolatedApp({ deferExit: true });
+    const isolated = await createIsolatedApp(open, { deferExit: true });
     try {
       const project = await createProject(isolated.app, "Corrupted Attachment Drain Project");
 

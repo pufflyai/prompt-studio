@@ -1,5 +1,7 @@
 import { basename, join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { getExtensionApiVersionError } from "pst-extensions";
+import { PreparationUnavailableError } from "pst-extensions/preparation-client";
 import {
   ProjectNotFoundError,
   type PruneProjectExtensionInstancesInput,
@@ -16,6 +18,7 @@ import {
 import { resolvePstHome } from "./install-extension-source";
 
 type InstalledExtensionDiscoveryDeps = {
+  extensionApiMode?: ExtensionApiMode;
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
   extensionsRoot?: string;
   homedir?: () => string;
@@ -66,7 +69,8 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
   const listing = await listExtensionSources(root);
   if (!listing.rootExists) return { discovered: [], presentSourcePaths: [], root, rootExists: false };
 
-  const load = deps.loadExtension ?? ((path: string) => loadExtensionSource(path, { accepted: true }));
+  const load = deps.loadExtension ?? loadExtensionSource;
+  const extensionApiMode = deps.extensionApiMode ?? legacyExtensionApi;
   const hash = deps.hashExtension ?? hashExtensionSourceAsync;
   const discovered = new Array<DiscoveredInstalledExtension | undefined>(listing.paths.length);
   const denied = new Set<string>();
@@ -78,11 +82,19 @@ const discoverInstalledExtensions = async (deps: InstalledExtensionDiscoveryDeps
     const installName = basename(sourcePath);
     let loaded: Awaited<ReturnType<typeof loadExtensionSource>>;
     try {
-      loaded = await load(sourcePath);
+      loaded = await load(sourcePath, { accepted: true, extensionApiMode });
     } catch (error) {
+      // Shutdown and worker saturation invalidate the whole snapshot. Treating
+      // either as a broken package would delete installed choices during pruning.
+      if (error instanceof PreparationUnavailableError) throw error;
       try {
         const metadataOnly = readExtensionSourceMetadata(sourcePath);
-        if (!getExtensionApiVersionError(metadataOnly.metadata.name, metadataOnly.metadata.enginesPstdio)) throw error;
+        if (
+          !getExtensionApiVersionError(metadataOnly.metadata.name, metadataOnly.metadata.enginesPstdio, {
+            extensionApiMode,
+          })
+        )
+          throw error;
         loaded = metadataOnly;
       } catch {
         if (await isFolderDenied(sourcePath, error)) denied.add(sourcePath);

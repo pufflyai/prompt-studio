@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createDb, createInstalledExtensionSourcesDBService } from "pst-db";
 import { reportWebviewBuildFailure, reportWebviewBuildSuccess } from "../../../services/extension-reload";
 import { loadExtensionSource } from "../extension-runtime";
@@ -21,7 +21,7 @@ export const setup = async () => {
       publisher: "pstdio",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   const definition = (entry: string | null) => ({

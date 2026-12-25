@@ -1,15 +1,14 @@
-import { describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, mock } from "bun:test";
 import type { HarnessExit } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testProjectHome } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { sessionEvents } from "./session-events.fixture";
 
 const FAKE_ID = testHarnessId("fake");
 
@@ -36,7 +35,7 @@ const waitForCall = async (fn: ReturnType<typeof mock>) => {
   throw new Error("Timed out waiting for call");
 };
 
-const waitForAgentSessionId = async (app: Awaited<ReturnType<typeof createTestApp>>["app"], sessionId: string) => {
+const waitForAgentSessionId = async (app: EndpointApp["app"], sessionId: string) => {
   for (let index = 0; index < 20; index += 1) {
     const res = await app.request(`/v1/sessions/${sessionId}`);
     expect(res.status).toBe(200);
@@ -48,10 +47,7 @@ const waitForAgentSessionId = async (app: Awaited<ReturnType<typeof createTestAp
   throw new Error("Timed out waiting for agent session id");
 };
 
-const waitForSessionStoreRemoval = (
-  sessionService: Awaited<ReturnType<typeof createTestApp>>["deps"]["sessionService"],
-  sessionId: string,
-) => {
+const waitForSessionStoreRemoval = (sessionService: EndpointApp["deps"]["sessionService"], sessionId: string) => {
   const { store } = sessionService;
   if (!store.get(sessionId)) return Promise.resolve();
   // Observe actual removal without replacing the store's owner-checked remove operation.
@@ -66,78 +62,72 @@ const waitForSessionStoreRemoval = (
 };
 
 describe("PATCH /v1/sessions/:id/status", () => {
-  test("cancelled kills the active process and does not get overwritten on process exit", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-update-session-status-test-"));
-    const { promise: done, resolve: resolveExit } = Promise.withResolvers<HarnessExit>();
-    const stop = mock(() => {});
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
-      harnessRegistry: createCancellableRegistry(stop, done),
-    });
-
-    try {
-      const projectRes = await handle.app.request("/v1/projects", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(folderProjectInput({ name: "Cancel Session Project" })),
+  testProjectHome(
+    "cancelled kills the active process and does not get overwritten on process exit",
+    async ({ open, storageRoot }) => {
+      const { promise: done, resolve: resolveExit } = Promise.withResolvers<HarnessExit>();
+      const stop = mock(() => {});
+      const handle = await open({
+        harnessRegistry: createCancellableRegistry(stop, done),
       });
-      expect(projectRes.status).toBe(201);
-      const project = await projectRes.json();
 
-      const createRes = await handle.app.request("/v1/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: project.id,
-          title: "Cancel me",
-          prompt: "keep running",
-          agent: FAKE_ID,
-        }),
-      });
-      expect(createRes.status).toBe(201);
-      const session = await createRes.json();
-      await waitForAgentSessionId(handle.app, session.id);
+      try {
+        await handle.startupSettled;
+        const projectRes = await handle.app.request("/v1/projects", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(folderProjectInput({ name: "Cancel Session Project" })),
+        });
+        expect(projectRes.status).toBe(201);
+        const project = await projectRes.json();
 
-      const cancelRes = await handle.app.request(`/v1/sessions/${session.id}/status`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: "cancelled" }),
-      });
-      expect(cancelRes.status).toBe(200);
-      expect(await cancelRes.json()).toMatchObject({ id: session.id, status: "cancelled" });
+        const createRes = await handle.app.request("/v1/sessions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            project_id: project.id,
+            title: "Cancel me",
+            prompt: "keep running",
+            agent: FAKE_ID,
+          }),
+        });
+        expect(createRes.status).toBe(201);
+        const session = await createRes.json();
+        await waitForAgentSessionId(handle.app, session.id);
 
-      const activityRes = await handle.app.request(`/v1/sessions/${session.id}/activity`);
-      expect(activityRes.status).toBe(200);
-      const activity = (await activityRes.json()) as {
-        events: Array<{ event_type: string; payload_json: { to_status?: string } }>;
-      };
-      expect(activity.events[0].event_type).toBe("session_status_updated");
-      expect(activity.events[0].payload_json.to_status).toBe("cancelled");
+        const cancelRes = await handle.app.request(`/v1/sessions/${session.id}/status`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ status: "cancelled" }),
+        });
+        expect(cancelRes.status).toBe(200);
+        expect(await cancelRes.json()).toMatchObject({ id: session.id, status: "cancelled" });
 
-      await waitForCall(stop);
-      const storeRemoved = waitForSessionStoreRemoval(handle.deps.sessionService, session.id);
-      resolveExit({ status: "completed" });
-      await storeRemoved;
+        const events = await sessionEvents(handle, storageRoot, project.id, session.id);
+        expect(events[0]?.event_type).toBe("session_status_updated");
+        expect(events[0]?.payload_json.to_status).toBe("cancelled");
 
-      const finalRes = await handle.app.request(`/v1/sessions/${session.id}`);
-      expect(finalRes.status).toBe(200);
-      expect(await finalRes.json()).toMatchObject({ id: session.id, status: "cancelled" });
-    } finally {
-      await handle.close();
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  });
+        await waitForCall(stop);
+        const storeRemoved = waitForSessionStoreRemoval(handle.deps.sessionService, session.id);
+        resolveExit({ status: "completed" });
+        await storeRemoved;
 
-  test("does not emit duplicate activity when status is unchanged", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-update-session-status-noop-test-"));
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
+        const finalRes = await handle.app.request(`/v1/sessions/${session.id}`);
+        expect(finalRes.status).toBe(200);
+        expect(await finalRes.json()).toMatchObject({ id: session.id, status: "cancelled" });
+      } finally {
+        await handle.close();
+      }
+    },
+  );
+
+  testProjectHome("does not emit duplicate activity when status is unchanged", async ({ open, storageRoot }) => {
+    const handle = await open({
       harnessRegistry: createTestHarnessRegistry([]),
     });
 
     try {
+      await handle.startupSettled;
       const projectRes = await handle.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -166,32 +156,23 @@ describe("PATCH /v1/sessions/:id/status", () => {
       });
       expect(secondStatusRes.status).toBe(200);
 
-      const activityRes = await handle.app.request(
-        `/v1/sessions/${session.id}/activity?event_type=session_status_updated`,
-      );
-      expect(activityRes.status).toBe(200);
-      const activity = (await activityRes.json()) as {
-        events: Array<{ event_type: string; payload_json?: { to_status?: string } }>;
-      };
-      const awaitingInputEvents = activity.events.filter(
+      const events = await sessionEvents(handle, storageRoot, project.id, session.id, "session_status_updated");
+      const awaitingInputEvents = events.filter(
         (event) => event.event_type === "session_status_updated" && event.payload_json?.to_status === "awaiting_input",
       );
       expect(awaitingInputEvents).toHaveLength(1);
     } finally {
       await handle.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 
-  test("rejects queued status because queue ownership belongs to the scheduler", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-update-session-status-queued-test-"));
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
+  testProjectHome("rejects queued status because queue ownership belongs to the scheduler", async ({ open }) => {
+    const handle = await open({
       harnessRegistry: createTestHarnessRegistry([]),
     });
 
     try {
+      await handle.startupSettled;
       const projectRes = await handle.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -215,19 +196,16 @@ describe("PATCH /v1/sessions/:id/status", () => {
       expect(statusRes.status).toBe(400);
     } finally {
       await handle.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 
-  test("removes queue entries when queued sessions transition to terminal statuses", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-update-queued-terminal-test-"));
-    const handle = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
+  testProjectHome("removes queue entries when queued sessions transition to terminal statuses", async ({ open }) => {
+    const handle = await open({
       harnessRegistry: createTestHarnessRegistry([]),
     });
 
     try {
+      await handle.startupSettled;
       const projectRes = await handle.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -269,7 +247,6 @@ describe("PATCH /v1/sessions/:id/status", () => {
       }
     } finally {
       await handle.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 });

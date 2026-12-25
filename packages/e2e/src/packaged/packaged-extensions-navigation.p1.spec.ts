@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { type Browser, chromium, expect, test } from "../scripts/playwright-test";
@@ -35,7 +35,7 @@ const createRepository = (root: string) => {
       displayName: "Example tool 0",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -96,7 +96,7 @@ const startPreviewRegistry = async (repo: string, root: string) => {
             {
               id: "acme.tool",
               version: "1.0.0",
-              enginesPstdio: `^${EXTENSION_API_VERSION}`,
+              enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
               sha256: sourceSha256,
               withdrawn: false,
               preview: { schemaVersion: 1, sha256: digest },
@@ -175,7 +175,8 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       .getByTestId("page-body-scroll")
       .locator("[data-part=viewport]");
     await expect(listScroll).toBeVisible();
-    expect(await listScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    // The viewport can mount before the asynchronous registry rows arrive.
+    await expect.poll(() => listScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await listScroll.evaluate((node) => {
       node.scrollTop = node.scrollHeight;
     });

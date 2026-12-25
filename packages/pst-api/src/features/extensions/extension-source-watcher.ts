@@ -1,3 +1,4 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision, subscribePreparationEvents, withBackgroundPreparation } from "pst-extensions";
 import {
   createExtensionSourceWatcher as createLocalWatcher,
@@ -17,6 +18,7 @@ type InstalledSourceRegistration = Awaited<ReturnType<LocalWatcherInput["listIns
 
 export type CreateExtensionSourceWatcherInput = Omit<LocalWatcherInput, "listInstalledSources"> & {
   listInstalledSources: () => Promise<InstalledSourceRegistration[]>;
+  extensionApiMode?: ExtensionApiMode;
   onSourceAttached?: (sourcePath: string) => Promise<unknown>;
   afterSourceChanged?: (sourcePath: string) => Promise<unknown>;
 };
@@ -53,7 +55,8 @@ export const createExtensionSourceWatcher = async (
     const refresh = origin === "attachment" ? (input.onSourceAttached ?? input.onSourceChanged) : input.onSourceChanged;
     const update = () => withBackgroundPreparation(async () => refresh(path));
     try {
-      const accepted = origin === "edit" || (await readAcceptedRevision(path));
+      const accepted =
+        origin === "edit" || (await readAcceptedRevision(path, input.extensionApiMode ?? legacyExtensionApi));
       if (accepted)
         await withPreparationContinuation(update, { priority: origin === "edit" ? "requested" : "background" });
       else await update();
@@ -165,7 +168,13 @@ export const createExtensionSourceWatcher = async (
       observedHashes.set(row.source_path, undefined);
       acceptedHashes.set(row.source_path, row.source_hash ?? undefined);
     }
-    const update: WatchUpdate = { id, kind: "sources", rows, ...refresh };
+    const update: WatchUpdate = {
+      id,
+      kind: "sources",
+      rows,
+      extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+      ...refresh,
+    };
     if (watchProcess) await watchProcess.run({ task: "watch.update", input: update }, signal);
     else await runExtensionPreparation("watch.update", update, { priority: "background", signal });
   });
@@ -192,7 +201,7 @@ export const createExtensionSourceWatcher = async (
       // Two upgrades can finish reading the accepted revision out of order.
       const adoption = Symbol();
       if (observedHashes.has(path)) adoptions.set(path, adoption);
-      const hash = (await readAcceptedRevision(path))?.sourceHash;
+      const hash = (await readAcceptedRevision(path, input.extensionApiMode ?? legacyExtensionApi))?.sourceHash;
       if (hash && adoptions.get(path) === adoption) {
         if (acceptedHashes.get(path) !== hash || observedHashes.get(path) === undefined) observedHashes.set(path, hash);
         acceptedHashes.set(path, hash);

@@ -10,6 +10,8 @@ import { sendSessionFollowUp } from "../sessions/send-session-followup";
 import { type resourceActivityAccess, runActivityOwnerCommand } from "./resource-activity-access";
 import type { ActivityStore } from "./resource-activity-store";
 
+type HandoffStore = Pick<ActivityStore, "get" | "query" | "update">;
+
 type Access = NonNullable<Awaited<ReturnType<typeof resourceActivityAccess>>>;
 const findSession = async (deps: ExtensionsRouteDeps, resource: Access["resource"], id: string) => {
   let cursor: string | undefined;
@@ -32,7 +34,7 @@ const findSession = async (deps: ExtensionsRouteDeps, resource: Access["resource
 };
 const handoffPrompt = async (
   deps: ExtensionsRouteDeps,
-  store: ActivityStore,
+  store: HandoffStore,
   access: Access,
   entry: ResourceActivityEntry,
 ) => {
@@ -55,7 +57,7 @@ const handoffPrompt = async (
   return prompt;
 };
 
-const handoffReferences = async (store: ActivityStore, entry: ResourceActivityEntry) => {
+const handoffReferences = async (store: HandoffStore, entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
   const collect = (comment: ResourceActivityEntry) => {
     if (!/pst(?:dio)?:\/\/extension-resource\//i.test(comment.body)) return;
@@ -91,7 +93,7 @@ const handoffReferences = async (store: ActivityStore, entry: ResourceActivityEn
 };
 const launch = async (
   deps: ExtensionsRouteDeps,
-  store: ActivityStore,
+  store: HandoffStore,
   access: Access,
   entry: ResourceActivityEntry,
   options?: { workspaceId?: string },
@@ -133,7 +135,7 @@ const launch = async (
 
 const linkDiscussion = async (
   deps: ExtensionsRouteDeps,
-  store: ActivityStore,
+  store: HandoffStore,
   entry: ResourceActivityEntry,
   sessionId: string,
 ) => {
@@ -154,7 +156,7 @@ const linkDiscussion = async (
 };
 export const handoffResourceActivity = (
   deps: ExtensionsRouteDeps,
-  store: ActivityStore,
+  store: HandoffStore,
   access: Access,
   id: string,
   options?: { workspaceId?: string },

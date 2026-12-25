@@ -1,9 +1,10 @@
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { createNativeProjectionQueue } from "./projection-queue";
 
 /** A committed canonical revision owns projection work even when there is no editor room. */
 export const watchNativeProjections = (
-  storage: ExtensionsRouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   request: ReturnType<typeof createNativeProjectionQueue>["request"],
   admit: (action: () => Promise<void>) => Promise<void>,
   catalog?: ExtensionsRouteDeps["extensionRuntimeCatalog"],

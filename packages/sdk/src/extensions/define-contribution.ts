@@ -36,7 +36,6 @@ import type {
   WorkspaceTypeProvider,
 } from "pst-api-contracts/extension-kernel";
 import { defineSlot, validatePageParamDefinitions } from "pst-api-contracts/extension-kernel";
-import { collectionQueryIndex } from "./collection-view";
 
 const defineContribution =
   <Kind extends ContributionKind>(_kind: Kind) =>
@@ -78,8 +77,7 @@ const createView = (definition: ViewDefinition) => {
     return defineContribution("view")(definition);
   if (body.queryMode === "static" && (!Number.isInteger(body.maxRows) || body.maxRows! < 1 || body.maxRows! > 500))
     throw new Error("Static collection views require maxRows between 1 and 500");
-  const queryMode = body.queryMode ?? (collectionQueryIndex(body.query) ? "paged" : undefined);
-  return defineContribution("view")({ ...definition, body: { ...body, ...(queryMode ? { queryMode } : {}) } });
+  return defineContribution("view")(definition);
 };
 export const defineView = createView as <const Definition extends ViewDefinition>(
   definition: NoExtraFields<Definition, ViewDefinition>,
@@ -222,7 +220,9 @@ export const defineTemplate = defineContribution("template") as <Definition exte
   definition: Definition,
 ) => Definition & ContributionDefinition<"template">;
 
-export const defineSkill = defineContribution("skill") as <Definition extends Omit<SkillContribution, "ref">>(
+type SkillDefinition<T = SkillContribution> = T extends unknown ? Omit<T, "ref"> : never;
+
+export const defineSkill = defineContribution("skill") as <Definition extends SkillDefinition>(
   definition: Definition,
 ) => Definition & ContributionDefinition<"skill">;
 

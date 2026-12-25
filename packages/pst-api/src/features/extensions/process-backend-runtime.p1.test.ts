@@ -4,7 +4,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStorageMigration } from "pst-api-contracts";
-import { EXTENSION_API_VERSION, type ExtensionContextBase } from "pst-api-contracts/extension-kernel";
+import {
+  type LegacyExtensionContextBase as ExtensionContextBase,
+  legacyExtensionApi,
+} from "pst-api-contracts/extension-host";
+
+const EXTENSION_API_VERSION = legacyExtensionApi.apiVersion;
+
 import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { validatePreparedInstall } from "./extension-install-candidate";
@@ -505,7 +511,7 @@ test("a rejected revision keeps a cold accepted command callable through the cat
       id: "invalid", ref: { kind: "resource-kind", id: "invalid" }, label: "Invalid", prefix: "WS"
     }] };`,
   );
-  const inspected = await prepareExtensionRevision(source);
+  const inspected = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   const rejection = await catalog
     .validateResourcePrefixes(projectId, {
       extension_id: extensionId,

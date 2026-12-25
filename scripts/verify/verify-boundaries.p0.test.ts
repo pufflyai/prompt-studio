@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ALLOWED_WORKSPACE_DEPS } from "./boundary-rules";
+import { ALLOWED_WORKSPACE_DEPS, DEVELOPMENT_ONLY_WORKSPACE_DEPS } from "./boundary-rules";
 import { verifyBoundaries } from "./verify-boundaries";
 
 const dashboard = "packages/pst-dashboard";
@@ -17,6 +17,7 @@ const checkDashboard = (
     writeFileSync(file, content);
   };
   try {
+    const dev = DEVELOPMENT_ONLY_WORKSPACE_DEPS["pst-dashboard"];
     write("package.json", JSON.stringify({ workspaces: [dashboard] }));
     write("bun.lock", JSON.stringify({ packages: {} }));
     write(
@@ -25,7 +26,12 @@ const checkDashboard = (
         name: "pst-dashboard",
         private: true,
         exports,
-        dependencies: Object.fromEntries(ALLOWED_WORKSPACE_DEPS["pst-dashboard"].map((name) => [name, "workspace:*"])),
+        devDependencies: Object.fromEntries(dev.map((name) => [name, "workspace:*"])),
+        dependencies: Object.fromEntries(
+          ALLOWED_WORKSPACE_DEPS["pst-dashboard"]
+            .filter((name) => !dev.includes(name))
+            .map((name) => [name, "workspace:*"]),
+        ),
       }),
     );
     for (const [file, source] of Object.entries(sources)) {

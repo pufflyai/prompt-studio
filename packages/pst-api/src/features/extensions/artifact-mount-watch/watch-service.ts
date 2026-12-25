@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { viewDataEvents } from "pst-api-contracts/extension-kernel";
 import { type RuntimeArtifactMount, resolveArtifactMountRoot } from "pst-extensions";
 import { apiLogger } from "../../../lib/logger";
+import { startRecordArtifactRefresh } from "./../../../services/shared-files/record-artifact-refresh";
+import { refreshProjectArtifacts } from "./../../projects/project-artifacts";
 import { resolveWorkspaceFilesPath } from "../command-environment/workspace-files";
 import type { ExtensionsRouteDeps } from "../deps";
 import { fireExtensionEvent } from "../extension-event-runtime";
@@ -143,6 +145,11 @@ export const createArtifactMountWatchService = (input: {
     return running;
   };
 
+  const stopRecords =
+    deps.recordsService &&
+    startRecordArtifactRefresh(deps.recordsService, deps.projectService.work, (projectId, owners, signal) =>
+      refreshProjectArtifacts(deps, projectId, { owners, signal }),
+    );
   const unsubscribe = deps.eventBus.subscribe((event) => {
     if (changesWatchSet(event)) void refresh();
   });
@@ -156,7 +163,7 @@ export const createArtifactMountWatchService = (input: {
       for (const watch of watches.values()) watch.close();
       watches.clear();
       // Reconciles and hooks still reading data must finish before the host closes the database.
-      await Promise.all([running, ...deliveries]);
+      await Promise.all([running, stopRecords?.(), ...deliveries]);
     },
   };
 };

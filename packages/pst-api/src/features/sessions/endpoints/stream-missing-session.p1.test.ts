@@ -1,9 +1,9 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 
-test("a missing session stream closes with the unknown end event", async () => {
-  const handle = await createTestApp();
+testWithApp("a missing session stream closes with the unknown end event", async (openApp) => {
+  const handle = await openApp();
   try {
     const response = await openSessionStream(handle.app, "missing-session");
     expect(response.status).toBe(200);

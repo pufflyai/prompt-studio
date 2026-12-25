@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, expect as expectPage } from "@playwright/test";
 import type { ListProjectExtensionsResponse } from "pst-api-contracts";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { packExtension } from "pst-extensions/distribution";
 import { extensionSourceGit as runGit } from "pst-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
@@ -101,7 +101,7 @@ test("upgrades UI Canvas with its standalone webview dependencies", async () => 
     const previousVersion = "0.0.0";
     writeExtension(target, {
       displayName: "UI Canvas",
-      enginesPstdio: `^${EXTENSION_API_VERSION}`,
+      enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
       name: "canvas",
       version: previousVersion,
     });
@@ -169,7 +169,7 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
 
   try {
     const planner = join(tempRoot, "sources", "extensions", "pstdio-planner");
-    writePlanner(join(tempRoot, "sources"), "0.10.0", `^${EXTENSION_API_VERSION}`);
+    writePlanner(join(tempRoot, "sources"), "0.10.0", `^${legacyExtensionApi.apiVersion}`);
     await publish(registry, tempRoot, planner);
     const [runtime, launched] = await Promise.allSettled([
       startPackagedServe(tempRoot, {
@@ -203,7 +203,7 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
     };
     expect(project.extension_warnings).toBeUndefined();
 
-    writePlanner(join(tempRoot, "sources"), "0.11.0", `^${EXTENSION_API_VERSION}`);
+    writePlanner(join(tempRoot, "sources"), "0.11.0", `^${legacyExtensionApi.apiVersion}`);
     await publish(registry, tempRoot, planner);
     const extensionsResponse = await fetch(`${started.baseUrl}/v1/projects/${project.id}/extensions`, {
       headers: runtimeAuthorization(started.descriptor),

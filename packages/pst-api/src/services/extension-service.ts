@@ -67,6 +67,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
   };
 
   const reloadDeps = {
+    extensionApiMode: deps.extensionApiMode,
     mutateSource,
     authorizeChange: assertInstalledSourceChoice,
     installedExtensionSourcesService: deps.installedExtensionSourcesService,
@@ -77,6 +78,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
   };
 
   const registerSource = createInstalledSourceRegistrar({
+    extensionApiMode: deps.extensionApiMode,
     sources: deps.installedExtensionSourcesService,
     emitInstalledSource,
     authorizeChange: assertInstalledSourceChoice,

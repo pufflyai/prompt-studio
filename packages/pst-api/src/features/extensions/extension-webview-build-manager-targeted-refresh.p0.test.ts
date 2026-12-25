@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { extensionLoadKey } from "pst-extensions";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
@@ -17,7 +17,7 @@ const writeExtension = (root: string) => {
       displayName: "Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(root, "src/first.tsx"), "console.log('first');");
@@ -43,7 +43,7 @@ const writeSingleWebviewExtension = (root: string) => {
       displayName: "Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(root, "src/main.tsx"), "console.log('webview');");
@@ -65,7 +65,7 @@ describe("createExtensionWebviewBuildManager targeted refresh scheduling", () =>
     const sourcePath = join(root, "extension");
     writeSingleWebviewExtension(sourcePath);
     const loaded = await loadExtensionSource(sourcePath);
-    const snapshot = { loaded, loadKey: extensionLoadKey(sourcePath) };
+    const snapshot = { loaded, loadKey: extensionLoadKey(sourcePath, legacyExtensionApi) };
     let buildCount = 0;
     let loadCount = 0;
 

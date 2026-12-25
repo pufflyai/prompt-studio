@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 
@@ -79,7 +80,7 @@ export const liveSourceHealth = async (path: string) => {
   }
 };
 
-export const installedSourceIssue = async (path: string) => {
-  const accepted = await readAcceptedRevision(path);
+export const installedSourceIssue = async (path: string, extensionApiMode: ExtensionApiMode = legacyExtensionApi) => {
+  const accepted = await readAcceptedRevision(path, extensionApiMode);
   if (accepted && !accepted.prebuiltRelease) return liveSourceHealth(path);
 };

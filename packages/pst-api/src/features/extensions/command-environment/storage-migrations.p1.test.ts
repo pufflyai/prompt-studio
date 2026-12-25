@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createStorageApi } from "./storage";
@@ -22,7 +22,7 @@ const withStorage = async (
         publisher: "test",
         version: "1.0.0",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(join(source, "extension.ts"), "export default {};");

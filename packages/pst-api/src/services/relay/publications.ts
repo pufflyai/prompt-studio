@@ -19,6 +19,8 @@ export const startPublishedExtensions = (input: {
   inventoryChanged?: () => void;
 }) => {
   const { config, deps } = input;
+  if (deps.extensionApiMode?.storage === "records")
+    throw new Error("Legacy publication document sync cannot open a Records provider");
   const owner = publishedOwner(config.workbenchId);
   const controller = new AbortController();
   const signal = AbortSignal.any([input.signal, controller.signal]);
@@ -68,6 +70,7 @@ export const startPublishedExtensions = (input: {
     synchronize: async (attemptSignal) => {
       await documents.synchronize(attemptSignal);
       const catalog = await openPublishedCatalog(deps, config.workbenchId, attemptSignal);
+      if (catalog.storage !== "legacy") throw new Error("Legacy publication transport requires its isolated catalog");
       const { ownerIds, revisions } = await catalog.transportInventory();
       if (canonicalJson(publishedIds) !== canonicalJson(ownerIds)) {
         publishedIds = ownerIds;

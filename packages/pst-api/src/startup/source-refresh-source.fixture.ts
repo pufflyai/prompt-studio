@@ -1,10 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { createTestExtensionSource } from "../features/extensions/test-utils/create-test-extension-source";
 
-export const prepareSourceRefreshFixture = (root: string) => {
+export const prepareSourceRefreshFixture = (root: string, extensionApiMode: ExtensionApiMode) => {
   const source = createTestExtensionSource({
     root,
+    extensionApiMode,
     name: "startup-fixture",
     installName: "startup-fixture",
     displayName: "Startup fixture",

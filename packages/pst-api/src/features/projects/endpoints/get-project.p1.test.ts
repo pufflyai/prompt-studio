@@ -1,30 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { OpenAPIHono } from "@hono/zod-openapi";
-import { createTestApp } from "../../../test-utils/create-test-app";
-import type { AppBindings } from "../../../types";
-
-let app: OpenAPIHono<AppBindings>;
-let closeApp: () => Promise<void>;
-let tempRoot: string;
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-get-project-test-"));
-  ({ app, close: closeApp } = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-  }));
-});
-
-afterAll(async () => {
-  await closeApp();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
+import { describe, expect } from "bun:test";
+import { testEndpoint } from "../../../test-utils/test-with-app";
 
 describe("GET /v1/projects/:id", () => {
-  test("returns 404 for missing project", async () => {
+  testEndpoint("returns 404 for missing project", async ({ app }) => {
     const res = await app.request("/v1/projects/nonexistent");
 
     expect(res.status).toBe(404);

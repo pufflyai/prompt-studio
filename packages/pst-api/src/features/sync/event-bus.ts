@@ -12,6 +12,8 @@ type Subscriber = (event: SyncEvent) => void;
 const DEFAULT_BUFFER_SIZE = 1000;
 
 export class EventBus {
+  // A sequence is only meaningful within the lifetime of this replay buffer.
+  readonly streamId = crypto.randomUUID();
   private _seq = 0;
   private buffer: SyncEvent[] = [];
   private bufferSize: number;

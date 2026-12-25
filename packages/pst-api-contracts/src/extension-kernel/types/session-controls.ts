@@ -1,10 +1,8 @@
-import type { ActivityPage } from "../../activity";
 import type { ApprovalRequest, JsonPatch } from "../../harness";
 import type { HarnessCommandState, HarnessOperation, HarnessOperationResponse } from "../../harness-commands";
 import type { MoveQueuedFollowUpInput } from "../../queued-follow-ups";
 import type {
   ApprovalInput,
-  ListSessionActivityInput,
   SessionAttachmentDetails,
   SessionConversationSources,
   SessionDetails,
@@ -64,7 +62,6 @@ export interface ExtensionSessionControlsApi {
   delete(sessionId: string): Promise<void>;
   /** Uses the host's status transition rules. Use stop() to cancel execution. */
   updateStatus(sessionId: string, status: Exclude<SessionStatus, "queued">): Promise<ExtensionSession>;
-  listActivity(sessionId: string, input?: ListSessionActivityInput): Promise<ActivityPage>;
   removeQueuedFollowUp(sessionId: string, queuePosition: number, expectedRevision?: string): Promise<void>;
   moveQueuedFollowUp(
     sessionId: string,

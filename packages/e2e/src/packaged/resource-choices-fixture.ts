@@ -1,6 +1,6 @@
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 
 export const writeResourceChoicesExtension = (root: string) => {
@@ -14,7 +14,7 @@ export const writeResourceChoicesExtension = (root: string) => {
       version: "0.1.0",
       main: "extension.ts",
       type: "module",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   cpSync(join(import.meta.dirname, "../fixtures/resource-choices/extension.ts"), join(source, "extension.ts"));

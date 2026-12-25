@@ -1,8 +1,12 @@
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { releaseBundleHost } from "pst-extensions/distribution";
 
+// Source packaging, registry publication and verification must agree with the shipping app provider.
+export const releaseExtensionApi = legacyExtensionApi;
+
 export const extensionRuntimeHost = (target: string) => {
-  const runtimePrefix = releaseBundleHost().split(":").slice(0, 4).join(":");
+  const runtimePrefix = releaseBundleHost(releaseExtensionApi).split(":").slice(0, 4).join(":");
   return `${runtimePrefix}:${target
     .replace(/^bun-/, "")
     .replace(/^windows-/, "win32-")

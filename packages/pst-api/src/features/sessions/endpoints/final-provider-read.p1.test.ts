@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../../features/harnesses/test-harness-registry";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 
-test("draft discovery tolerates replacement after the final provider lookup", async () => {
+testWithApp("draft discovery tolerates replacement after the final provider lookup", async (openApp) => {
   let gets = 0;
   let refresh = false;
   const record = (name: string) =>
@@ -38,7 +38,7 @@ test("draft discovery tolerates replacement after the final provider lookup", as
       await replacement.dispose();
     },
   };
-  const app = await createTestApp({ harnessRegistry: registry });
+  const app = await openApp({ harnessRegistry: registry });
   try {
     const project = await (
       await app.app.request("/v1/projects", {

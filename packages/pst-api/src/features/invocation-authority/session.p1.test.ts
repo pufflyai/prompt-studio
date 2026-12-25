@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessExit, HarnessStartInput } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { dispatchQueuedEntry } from "../sessions/session-queue-dispatch";
 
-test("durable dispatch gives only its exact active request a credential", async () => {
+testWithApp("durable dispatch gives only its exact active request a credential", async (open) => {
   const started = Promise.withResolvers<HarnessStartInput>();
   const finish = Promise.withResolvers<HarnessExit>();
-  const app = await createTestApp({
+  const app = await open({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("delegated", {
         provider: {

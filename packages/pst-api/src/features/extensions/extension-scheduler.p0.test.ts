@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { storageRecordId } from "pst-sync/records";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
@@ -68,7 +68,7 @@ const writeScheduledExtension = (
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       type: "module",
     }),
   );
@@ -130,6 +130,7 @@ const createDeps = (sourcePath: string, automationPreferences: AutomationPrefere
   const extensionProcessOwners = createTestExtensionProcessOwners(extensionService.listEnabledSourcesForProject);
   processOwners.push(extensionProcessOwners);
   return {
+    extensionApiMode: legacyExtensionApi,
     extensionProcessOwners,
     accountService: { watch: () => () => {}, projectSyncStatus: async () => ({ state: "local" }) },
     environmentService: { get: async () => ({ environmentId: "local" }) },
@@ -378,6 +379,7 @@ test("device-bound maintenance recovers after setup and checks the owner on ever
     writeScheduledExtension({ deviceRecordKey: "connection" }),
   );
   const projectId = "project-1";
+  if (!deps.extensionStorageService) throw new Error("Missing legacy test storage");
   const { records } = await deps.extensionStorageService.open({
     owner: { workbenchId: projectId, extensionId: "pstdio.lab" },
   });

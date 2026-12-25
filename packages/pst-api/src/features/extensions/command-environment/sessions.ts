@@ -6,8 +6,8 @@ import {
   sessionFollowUpResponseSchema,
   updateQueuedFollowUpInputSchema,
 } from "pst-api-contracts";
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
 import type { ExtensionProjectContext } from "pst-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pst-db";
 import { type CommandRunnerEnvironment, createReadBoundary } from "pst-extensions";
 import { readSessionExit } from "../../../services/session-exit";
 import { getDraftHarnessCommands } from "../../sessions/draft-harness-commands";
@@ -21,8 +21,7 @@ import { createSessionSubmissionsApi } from "../../sessions/session-submissions"
 import { forwardingWorkbenchOrigin } from "../../sessions/workbench-context";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveExtensionPrompt } from "./prompt";
-import { validateLegacyAnchors } from "./resource-link-policy";
-import { createResourceLinksApi } from "./resource-links";
+import { addHostAnchors, createResourceLinksApi } from "./resource-links";
 import { createSessionAccess, type SessionApiScope } from "./session-access";
 import { createSessionAttachments } from "./session-attachments";
 import { createSessionControls } from "./session-controls";
@@ -191,12 +190,7 @@ export const createSessionsApi = (
     },
     addAnchors: async (id, anchors) => {
       await requireProjectSession(id);
-      await validateLegacyAnchors(
-        deps,
-        { type: "session", id, projectId: input.projectId, extensionId: "pstdio" },
-        anchors,
-      );
-      await deps.sessionService.addAnchors(id, anchors);
+      await addHostAnchors(deps, input.projectId, "session", id, anchors);
     },
     removeAnchors: async (id, refs) => {
       await requireProjectSession(id);

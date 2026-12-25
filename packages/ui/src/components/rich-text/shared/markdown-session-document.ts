@@ -1,7 +1,7 @@
-import type { TextEditingDraft, TextEditingSession } from "@pstdio/sdk/extensions";
+import type { TextEditingSession } from "@pstdio/sdk/extensions";
 import { diffChars } from "diff";
 import * as Y from "yjs";
-import { createMarkdownTextDocument } from "./markdown-text-document";
+import { createMarkdownTextDocument, isRecordsDocument } from "./markdown-text-document";
 
 type Origin = "remote" | "history" | "composition" | "edit" | "reset";
 const clone = (document: Y.Doc) => {
@@ -16,7 +16,14 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
   const recoveryListeners = new Set<() => void>();
   let historyId = session.getSnapshot().historyId;
   let draftHistory = historyId;
-  let draft: TextEditingDraft | undefined;
+  const startDraft = () => {
+    const draft = session.createDraft();
+    const captured = isRecordsDocument(draft.text.doc!)
+      ? new Y.UndoManager(draft.text, { captureTimeout: Number.POSITIVE_INFINITY })
+      : undefined;
+    return { ...draft, captured };
+  };
+  let draft: ReturnType<typeof startDraft> | undefined;
   let preview: Y.Doc | undefined;
   let finishing: Promise<void> | undefined;
   let failure: unknown;
@@ -53,7 +60,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
         state.error.retryable ||
         state.error.code === "draft_active" ||
         state.error.code === "projection_failed");
-    if (!preview && draftHistory === historyId && canDrain) {
+    if (!original.captured && !preview && draftHistory === historyId && canDrain) {
       // No await separates the history check from promotion. Undo owns the original causal delta once.
       const update = Y.encodeStateAsUpdate(original.text.doc!, Y.encodeStateVector(binding.text.doc!));
       binding.applyLocalUpdate(update);
@@ -69,6 +76,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
         await original.commit();
         // The durable receipt can precede canonical history installation in the public session.
         await session.retry();
+        if (original.captured && draftHistory === historyId) binding.acceptDraft(original.captured);
         draft = undefined;
         preview!.destroy();
         preview = undefined;
@@ -113,7 +121,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
   };
   return {
     get text() {
-      return preview?.getText("content") ?? draft?.text ?? binding.text;
+      return preview?.getText(draft?.text.doc?.share.has("t") ? "t" : "content") ?? draft?.text ?? binding.text;
     },
     write(source: string, group?: object) {
       if (preview) throw new Error("This composition is still waiting to be saved");
@@ -134,7 +142,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
     setComposing(value: boolean) {
       if (!value) return finish();
       if (draft || preview) return;
-      draft = session.createDraft();
+      draft = startDraft();
       draftHistory = historyId;
     },
     applyLocalUpdate(update: Uint8Array) {
@@ -144,7 +152,7 @@ export const createMarkdownSessionDocument = (session: TextEditingSession, befor
     createDraft() {
       beforeReceive?.();
       if (draft || preview) throw new Error("Finish your current text first");
-      const original = session.createDraft();
+      const original = startDraft();
       const originalHistory = historyId;
       const retain = () => {
         if (draft && draft !== original) throw new Error("Finish your current text first");

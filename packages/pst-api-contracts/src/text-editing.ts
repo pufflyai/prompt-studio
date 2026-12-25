@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { nativeDocumentSelectionSchema, nativePresenceLimits } from "./native-document-presence";
 import { nativeDocumentTargetSchema, nativeTextTargetSchema, textDocumentRefSchema } from "./native-document-schemas";
+import { editorSignatureSchema } from "./native-document-transport";
 
 export const textEditingErrorSchema = z.strictObject({
   code: z.enum([
@@ -37,6 +38,8 @@ export const textEditingRequestSchema = z.union([
     operation: z.literal("open"),
     memberId: z.uuid(),
     input: textOpenInputSchema,
+    recordResume: z.string().min(1).optional(),
+    recordDraft: z.strictObject({ exposure: editorSignatureSchema, pendingBatches: z.int().nonnegative() }).optional(),
     sourceState: z.base64().optional(),
     generation: z.string().min(1).optional(),
     pendingUpdate: z.base64().optional(),

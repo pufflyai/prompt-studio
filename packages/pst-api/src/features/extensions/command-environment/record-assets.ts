@@ -4,7 +4,7 @@ import { UnreadableSyncData } from "pst-sync/encryption";
 import { AssetTransferError, type createAssetTransferService } from "../../../services/asset-transfer-service";
 
 export const createRecordAssets = (
-  assets: ReturnType<typeof createAssetTransferService>,
+  assets: Pick<ReturnType<typeof createAssetTransferService>, "verifyComplete" | "read" | "receive" | "get">,
   owner: AssetOwner,
   signal?: AbortSignal,
 ) => ({

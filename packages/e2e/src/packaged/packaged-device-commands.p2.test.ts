@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   verifyEncryptedApproval,
   verifyEncryptedQuestion,
@@ -55,7 +55,7 @@ test(
         publisher: "test",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     await Bun.write(

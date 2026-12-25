@@ -4,8 +4,10 @@ import { createDocumentRelay, createDocumentSync, createRecordStreamSync, type f
 import type { Doc } from "yjs";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 import { createRelayDocumentJobs, RelayDocumentRetiredError } from "./document-jobs";
 import { documentProgress } from "./document-progress";
+import { legacyBridge } from "./legacy-bridge";
 import { createRelayLogs } from "./logs";
 import { createSyncQuarantine } from "./quarantine";
 import { traceDocumentProgress, traceDocumentSync, traceRecordStreamStore } from "./record-stream-progress";
@@ -43,10 +45,12 @@ export const initializeDocumentPass = async (
 ) => {
   activity.resetPending();
   const { config, owner, deps } = input;
+  const backend = legacyStorage(deps);
   const controller = new AbortController();
   const workSignal = AbortSignal.any([signal, controller.signal]);
   const relay = (documentId: string) =>
     createDocumentRelay({
+      bridge: legacyBridge(config).document(space.spaceOwner, documentId),
       subscribe: input.subscribe,
       origin: config.relayOrigin,
       space,
@@ -67,7 +71,7 @@ export const initializeDocumentPass = async (
   const logs = createRelayLogs({
     owner,
     space,
-    service: deps.extensionStorageService.logs,
+    service: backend.logs,
     readOnly: input.readOnly,
     relay,
     signal: workSignal,
@@ -83,7 +87,7 @@ export const initializeDocumentPass = async (
         owner,
         space,
         documentId,
-        store: deps.extensionStorageService.documents.open(name),
+        store: backend.documents.open(name),
         assets: createRecordAssets(deps.assetTransferService, owner, workSignal),
         relay: relay(documentId),
         canWrite: input.canWrite,
@@ -100,12 +104,7 @@ export const initializeDocumentPass = async (
     relay: relay(recordStreamId),
     canWrite: input.canWrite,
     trackReadOnlyChanges: input.readOnly,
-    store: traceRecordStreamStore(
-      owner,
-      deps.extensionStorageService.documents.recordStream(owner),
-      activity,
-      workSignal,
-    ),
+    store: traceRecordStreamStore(owner, backend.documents.recordStream(owner), activity, workSignal),
     assets: createRecordAssets(deps.assetTransferService, owner, workSignal),
     quarantine: quarantine(recordStreamId),
     fileProgress: activity.file,
@@ -131,18 +130,14 @@ export const initializeDocumentPass = async (
         directory = undefined;
         statusChanged();
         workSignal.throwIfAborted();
-        await activity.run("discovering", () => deps.extensionStorageService.documents.list(owner), workSignal);
+        await activity.run("discovering", () => backend.documents.list(owner), workSignal);
         workSignal.throwIfAborted();
         await activity.run("owner-directory", () => synchronizeDocument("records"), workSignal);
         workSignal.throwIfAborted();
         await activity.run("receiving-records", () => records.synchronize(), workSignal);
-        await activity.run("publishing-logs", () => logs.publish(), workSignal);
+        await activity.run("publishing-logs", () => logs.publish(legacyBridge(config).upgraded()), workSignal);
         workSignal.throwIfAborted();
-        directory = await activity.run(
-          "discovering",
-          () => deps.extensionStorageService.documents.list(owner),
-          workSignal,
-        );
+        directory = await activity.run("discovering", () => backend.documents.list(owner), workSignal);
         statusChanged();
         for (const name of directory) {
           workSignal.throwIfAborted();

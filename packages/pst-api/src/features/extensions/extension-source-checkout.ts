@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { isPreparationHost } from "pst-extensions";
 import { createRegistryClient, ExtensionRegistryError } from "pst-extensions/distribution";
 import { bundledStarter, initialRegistryRelease } from "./extension-bootstrap";
@@ -18,26 +18,32 @@ export const prepareNamedSource = async (
   signal?: AbortSignal,
   hostReleaseRef?: string,
   initial = false,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
   if (explicitRef || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name))
     throw new ExtensionRegistryError("Use a full PSX ID (publisher.name) or install a branch from a GitHub URL.");
-  const seed = initial && bundledStarter(name);
+  const seed = initial && bundledStarter(name, extensionApiMode);
   if (seed)
-    return resolveRegistrySource({ source: name, signal, skipRuntimeBundle: seed.skipRuntimeBundle }, seed, tempDir);
+    return resolveRegistrySource(
+      { source: name, extensionApiMode, signal, skipRuntimeBundle: seed.skipRuntimeBundle },
+      seed,
+      tempDir,
+    );
   const url = requireExtensionRegistry({ source: "registry", ref: hostReleaseRef ?? "" });
-  const release = initial && (await initialRegistryRelease(url, name, signal));
+  const release = initial && (await initialRegistryRelease(url, name, signal, extensionApiMode));
   return resolveRegistrySource(
-    { source: name, signal },
+    { source: name, extensionApiMode, signal },
     {
       url,
       id: name,
-      release: release || (await createRegistryClient(url).latest(name, EXTENSION_API_VERSION, signal)),
+      release: release || (await createRegistryClient(url).latest(name, extensionApiMode.apiVersion, signal)),
     },
     tempDir,
   );
 };
 
 type SharedCheckoutOptions = {
+  extensionApiMode?: ExtensionApiMode;
   leaseId?: string;
   hostReleaseRef?: string;
   initial?: boolean;
@@ -88,7 +94,15 @@ export const createSharedNamedSourceCheckout = async (
     prepareNamedSource: (name: string, _tempDir: string, ref?: string, signal?: AbortSignal) => {
       let source = prepared.get(name);
       if (!source) {
-        source = prepareNamedSource(name, join(tempDir, name), ref, signal, options.hostReleaseRef, options.initial);
+        source = prepareNamedSource(
+          name,
+          join(tempDir, name),
+          ref,
+          signal,
+          options.hostReleaseRef,
+          options.initial,
+          options.extensionApiMode,
+        );
         prepared.set(name, source);
       }
       return source;

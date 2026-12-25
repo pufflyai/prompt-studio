@@ -59,7 +59,7 @@ test("extension preparation and shutdown complete while watcher registration is 
     await writeFile(join(source, "package.json"), '{"name":"tool"}');
     expect(await hashExtensionSourceAsync(source)).not.toBe("");
     await watch.stop();
-    expect(await failure).toMatchObject({ message: "Extension watch process stopped." });
+    expect(await failure).toMatchObject({ name: "AbortError", message: "Extension watch process stopped." });
   } finally {
     await watch.stop();
     await stopExtensionPreparation();

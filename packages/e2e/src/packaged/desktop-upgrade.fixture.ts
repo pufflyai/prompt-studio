@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { rename } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { join } from "node:path";
 import { createTextLogOwnerFixture } from "pst-db/test-fixtures";
+import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
 
 const [action, home] = process.argv.slice(2);
 assert(home, "Supply an isolated test home");
@@ -27,8 +26,7 @@ if (action === "seed") {
   }
   await rename(legacy.path, database);
 } else if (action === "verify") {
-  const require = createRequire(import.meta.url);
-  const icu = join(dirname(require.resolve("@electric-sql/pglite-icu-full")), "icu.76.tgz");
+  const icu = legacyIcuArchivePath();
   const db = new PGlite(database, { database: "template1", username: "postgres", icuDataDir: Bun.file(icu) });
   try {
     const saved = await db.query("SELECT name FROM projects WHERE id='upgrade-repro'");

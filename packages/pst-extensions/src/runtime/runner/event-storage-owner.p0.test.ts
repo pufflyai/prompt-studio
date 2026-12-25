@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { eventRef } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryStorage } from "pstdio-legacy-import/testing";
 import { createCommandRunner } from "./runner";
 import { buildRuntime, stubEnvironment } from "./runner.test-fixture";
 

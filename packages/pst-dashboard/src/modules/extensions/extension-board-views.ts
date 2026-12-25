@@ -24,11 +24,13 @@ const createSharedViews = <TSettings extends NonNullable<import("@pstdio/sdk/api
   input: SharedViewsInput,
 ) => {
   const { projectId, record, metadata } = input;
-  const localId = metadata.views.find((view) => view.id === record.id)!.localId;
+  const declared = metadata.views.find((view) => view.id === record.id)!;
+  const localId = declared.localId;
   return createSharedCollectionViews<TSettings>({
     projectId,
     extensionId: record.extensionId,
     localId,
+    storageKind: "views" in declared.body ? declared.body.views?.kind : undefined,
     record,
   });
 };

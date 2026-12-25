@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { enableInstalledExtensionRequestSchema, enableInstalledExtensionResponseSchema } from "pst-api-contracts";
+import { sqliteMarkerName } from "pst-db/provider";
 import { ExtensionNameConflictError, ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
@@ -60,7 +61,9 @@ const resolveOwnedSourcePath = (
   const extensionsRoot = dirname(requested);
   const homeCandidate = dirname(extensionsRoot);
   const isForeignManagedSource =
-    basename(extensionsRoot) === "extensions" && homeCandidate !== home && existsSync(join(homeCandidate, "pstdio.db"));
+    basename(extensionsRoot) === "extensions" &&
+    homeCandidate !== home &&
+    (existsSync(join(homeCandidate, "pstdio.db")) || existsSync(join(homeCandidate, sqliteMarkerName)));
 
   if (isForeignManagedSource) {
     return {

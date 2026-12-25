@@ -20,6 +20,7 @@ export const extensionIdentityRenames: readonly ExtensionIdentityRename[] = [
   "reports",
   "session-browser",
   "skills",
+  "skill-browser",
   "workspaces",
   "dev",
 ].map((name) => ({ from: { publisher: "pstdio", name: `pstdio-${name}` }, to: { publisher: "pstdio", name } }));

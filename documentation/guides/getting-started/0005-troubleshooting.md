@@ -2,6 +2,8 @@
 
 Read the runtime log, stop a stuck runtime, and fix common problems with the `pst` command, agents, and extensions.
 
+If the SQLite pilot refuses to open a home, follow the [upgrade recovery guide](0006-sqlite-upgrade.md#if-an-upgrade-was-interrupted).
+
 ## Read the log
 
 Prompt Studio runs in one background process called the runtime. It writes errors to a log file:

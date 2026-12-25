@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import type { ExtensionDefinition, ExtensionSourceKind } from "@pstdio/sdk/extensions";
+import type { ExtensionSourceKind } from "@pstdio/sdk/extensions";
+import {
+  type ExtensionApiMode,
+  type HostExtensionDefinition,
+  recordsExtensionApi,
+} from "pst-api-contracts/extension-host";
 import { remapPackageAssets } from "../artifacts/remap-package-assets";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { loadBackendDefinition } from "./backend-process/backend-workers";
@@ -31,7 +36,8 @@ export type LoadedExtensionSource = {
    * why. Identity (`manifest.*`) is still surfaced so the dashboard can render the
    * broken extension instead of dropping it.
    */
-  definition: ExtensionDefinition;
+  definition: HostExtensionDefinition;
+  extensionApiMode?: ExtensionApiMode;
   retainBackend?: () => () => void;
   preparedRevision?: PreparedExtensionRevision;
 };
@@ -49,6 +55,8 @@ export type LoadExtensionSourcesOptions = {
   extensionPackages?: ExtensionPackageRef[];
   /** Who compares `engines.pstdio` with this extension API version. Defaults to the host. */
   apiProvider?: ExtensionApiProvider;
+  extensionApiMode?: ExtensionApiMode;
+  retainBackend?: () => () => void;
   preparedRevision?: PreparedExtensionRevision;
   immutableAssets?: boolean;
   definitionOnly?: boolean;
@@ -95,14 +103,21 @@ const loadDefinition = async (
 };
 
 // Synchronous authoring API. The running host uses inspectExtensionLoadKey in its worker.
-export const extensionLoadKey = (packagePath: string) => {
-  const unavailable = unavailableManifestLoadKey(packagePath);
+export const extensionLoadKey = (packagePath: string, extensionApiMode: ExtensionApiMode = recordsExtensionApi) => {
+  const unavailable = unavailableManifestLoadKey(packagePath, { extensionApiMode });
   if (unavailable) return unavailable;
   try {
-    return inspectRevisionInputs(packagePath).loadKey;
+    return inspectRevisionInputs(packagePath, undefined, extensionApiMode).loadKey;
   } catch (error) {
     return `manifest-${JSON.stringify(error instanceof Error ? error.message : error)}`;
   }
+};
+
+const preparedApiError = (revision: PreparedExtensionRevision | undefined, mode: ExtensionApiMode) => {
+  const prepared = revision?.extensionApiMode;
+  return prepared && prepared.apiVersion !== mode.apiVersion
+    ? `Prepared extension targets API ${prepared.apiVersion}; this provider exposes ${mode.apiVersion}`
+    : null;
 };
 
 export const loadExtensionPackage = async (
@@ -110,6 +125,8 @@ export const loadExtensionPackage = async (
   diagnostics: ExtensionDiagnostic[],
   options: {
     apiProvider?: ExtensionApiProvider;
+    extensionApiMode?: ExtensionApiMode;
+    retainBackend?: () => () => void;
     preparedRevision?: PreparedExtensionRevision;
     immutableAssets?: boolean;
     definitionOnly?: boolean;
@@ -132,10 +149,13 @@ export const loadExtensionPackage = async (
   if (!manifest || !entryPath) return null;
 
   const sourceKind = pkg.sourceKind ?? "local_path";
-  let definition: ExtensionDefinition = {};
+  const extensionApiMode = options.extensionApiMode ?? recordsExtensionApi;
+  let definition: HostExtensionDefinition = {};
 
   // Incompatible tools keep their identity for recovery without importing their code.
-  const versionError = getExtensionApiVersionError(manifest.name, manifest.enginesPstdio, options);
+  const versionError =
+    getExtensionApiVersionError(manifest.name, manifest.enginesPstdio, options) ??
+    preparedApiError(options.preparedRevision, extensionApiMode);
   if (versionError) {
     diagnostics.push(
       createDiagnostic({
@@ -145,7 +165,7 @@ export const loadExtensionPackage = async (
         extensionId: manifest.id,
       }),
     );
-    return { packagePath: pkg.path, sourcePath: entryPath, sourceKind, manifest, definition };
+    return { packagePath: pkg.path, sourcePath: entryPath, sourceKind, manifest, definition, extensionApiMode };
   }
 
   let retainBackend: LoadedExtensionSource["retainBackend"];
@@ -155,6 +175,7 @@ export const loadExtensionPackage = async (
     // initiated the load. Readers must not repeatedly retire the import they await.
     preparedRevision ??= await prepareExtensionRevision(pkg.path, {
       apiProvider: options.apiProvider,
+      extensionApiMode,
       priority: "requested",
     });
     await retainPreparedRevision(preparedRevision);
@@ -163,7 +184,7 @@ export const loadExtensionPackage = async (
       options.immutableAssets
         ? loaded.definition
         : remapPackageAssets(loaded.definition, preparedRevision.packagePath, pkg.path)
-    ) as ExtensionDefinition;
+    ) as HostExtensionDefinition;
     retainBackend = loaded.retain;
   } catch (error) {
     if (error instanceof PreparationUnavailableError) throw error;
@@ -188,6 +209,7 @@ export const loadExtensionPackage = async (
     sourceKind,
     manifest,
     definition,
+    extensionApiMode,
     retainBackend,
     preparedRevision,
   };
@@ -208,6 +230,7 @@ export const loadExtensionSources = async (options: LoadExtensionSourcesOptions 
   for (const pkg of [...rootPackages, ...explicitPackages]) {
     const loaded = await loadExtensionPackage(pkg, diagnostics, {
       apiProvider: options.apiProvider,
+      extensionApiMode: options.extensionApiMode,
       preparedRevision: options.preparedRevision,
       immutableAssets: options.immutableAssets,
       definitionOnly: options.definitionOnly,

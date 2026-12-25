@@ -1,45 +1,43 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { describeProjectApp } from "../../../test-utils/test-project-home";
+import type { EndpointApp } from "../../../test-utils/test-with-app";
 import { writeProvisionHarnessExtension } from "../../../test-utils/write-provision-harness-extension";
-import { hashExtensionSource, loadExtensionSource } from "../../extensions/extension-runtime";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
+import { enableSkillSource } from "./skill-source.fixture";
 
-type AppHandle = Awaited<ReturnType<typeof createTestApp>>;
+describeProjectApp("skill catalog", (setup) => {
+  let handle: EndpointApp;
+  let tempRoot: string;
+  let projectId: string;
 
-let handle: AppHandle;
-let tempRoot: string;
-let projectId: string;
-
-const writeSkillExtension = (root: string) => {
-  const sourcePath = join(root, "skill-extension");
-  const skillRoot = join(sourcePath, "skills", "catalog-skill");
-  mkdirSync(join(skillRoot, "references"), { recursive: true });
-  writeFileSync(
-    join(sourcePath, "package.json"),
-    JSON.stringify({
-      name: "test-skill-catalog",
-      version: "1.0.0",
-      displayName: "Test Skill Catalog",
-      publisher: "pstdio",
-      main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-    }),
-  );
-  writeFileSync(join(skillRoot, "SKILL.md"), "# Catalog Skill\n", "utf8");
-  writeFileSync(join(skillRoot, "references", "notes.md"), "# Notes\n", "utf8");
-  writeFileSync(
-    join(sourcePath, "extension.ts"),
-    `const asset = (path: string) => ({ kind: "package-asset" as const, path, baseUrl: import.meta.url });
+  const writeSkillExtension = (root: string) => {
+    const sourcePath = join(root, "skill-extension");
+    const skillRoot = join(sourcePath, "skills", "catalog-skill");
+    mkdirSync(join(skillRoot, "references"), { recursive: true });
+    writeFileSync(
+      join(sourcePath, "package.json"),
+      JSON.stringify({
+        name: "test-skill-catalog",
+        version: "1.0.0",
+        displayName: "Test Skill Catalog",
+        publisher: "pstdio",
+        main: "./extension.ts",
+        engines: { pstdio: `^${handle.deps.extensionApiMode.apiVersion}` },
+      }),
+    );
+    writeFileSync(join(skillRoot, "SKILL.md"), "# Catalog Skill\n", "utf8");
+    writeFileSync(join(skillRoot, "references", "notes.md"), "# Notes\n", "utf8");
+    writeFileSync(
+      join(sourcePath, "extension.ts"),
+      `const asset = (path: string) => ({ kind: "package-asset" as const, path, baseUrl: import.meta.url });
 
 export default {
   skills: [
@@ -53,109 +51,97 @@ export default {
   ],
 };
 `,
-    "utf8",
-  );
-  return sourcePath;
-};
-
-const enableSource = async (sourcePath: string, installName: string) => {
-  const loaded = await loadExtensionSource(sourcePath);
-  await handle.deps.extensionService.enableInstalledSourceForProject({
-    projectId,
-    installName,
-    displayName: loaded.metadata.displayName,
-    extensionId: loaded.metadata.id,
-    manifest: loaded.manifest,
-    name: loaded.metadata.name,
-    sourceHash: hashExtensionSource(sourcePath),
-    sourcePath,
-    version: loaded.metadata.version ?? null,
-  });
-};
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-skills-test-"));
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-    harnessRegistry: createTestHarnessRegistry([
-      createTestHarnessRecord("claude-code"),
-      createTestHarnessRecord("codex"),
-    ]),
-  });
-
-  const res = await handle.app.request("/v1/projects", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(folderProjectInput({ name: "Test Project" })),
-  });
-  const project = await res.json();
-  projectId = project.id;
-  const sourcePath = writeSkillExtension(tempRoot);
-  await enableSource(sourcePath, "skill-extension");
-
-  // Enable harness extensions whose workspace.provision hooks sync skills into each agent dir,
-  // so install-status assertions observe the provisioned files.
-  const claudeHarnessPath = writeProvisionHarnessExtension(tempRoot, {
-    installName: "provision-harness-claude",
-    localId: "claude-code",
-    skillsDir: ".claude/skills",
-  });
-  await enableSource(claudeHarnessPath, "provision-harness-claude");
-
-  const codexHarnessPath = writeProvisionHarnessExtension(tempRoot, {
-    installName: "provision-harness-codex",
-    localId: "codex",
-    skillsDir: ".agents/skills",
-  });
-  await enableSource(codexHarnessPath, "provision-harness-codex");
-});
-
-afterAll(async () => {
-  await handle.close();
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
-describe("GET /v1/projects/:id/skills", () => {
-  test("lists extension-backed skills for a project", async () => {
-    const res = await handle.app.request(`/v1/projects/${projectId}/skills`);
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(body).toContainEqual(
-      expect.objectContaining({
-        name: "catalog-skill",
-        source_kind: "extension",
-        title: "Catalog Skill",
-      }),
+      "utf8",
     );
+    return sourcePath;
+  };
+
+  setup(
+    async (host, root) => {
+      handle = host;
+      tempRoot = root;
+      const res = await handle.app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: "Test Project" })),
+      });
+      const project = await res.json();
+      projectId = project.id;
+      const sourcePath = writeSkillExtension(tempRoot);
+      await enableSkillSource(handle, projectId, sourcePath, "skill-extension");
+
+      // Enable harness extensions whose workspace.provision hooks sync skills into each agent dir,
+      // so install-status assertions observe the provisioned files.
+      const claudeHarnessPath = writeProvisionHarnessExtension(
+        tempRoot,
+        {
+          installName: "provision-harness-claude",
+          localId: "claude-code",
+          skillsDir: ".claude/skills",
+        },
+        handle.deps.extensionApiMode,
+      );
+      await enableSkillSource(handle, projectId, claudeHarnessPath, "provision-harness-claude");
+
+      const codexHarnessPath = writeProvisionHarnessExtension(
+        tempRoot,
+        {
+          installName: "provision-harness-codex",
+          localId: "codex",
+          skillsDir: ".agents/skills",
+        },
+        handle.deps.extensionApiMode,
+      );
+      await enableSkillSource(handle, projectId, codexHarnessPath, "provision-harness-codex");
+    },
+    () => ({
+      harnessRegistry: createTestHarnessRegistry([
+        createTestHarnessRecord("claude-code"),
+        createTestHarnessRecord("codex"),
+      ]),
+    }),
+  );
+  describe("GET /v1/projects/:id/skills", () => {
+    test("lists extension-backed skills for a project", async () => {
+      const res = await handle.app.request(`/v1/projects/${projectId}/skills`);
+      expect(res.status).toBe(200);
+
+      const body = await res.json();
+      expect(body).toContainEqual(
+        expect.objectContaining({
+          name: "catalog-skill",
+          source_kind: "extension",
+          title: "Catalog Skill",
+        }),
+      );
+    });
   });
-});
 
-describe("GET /v1/projects/:id/skills/:name", () => {
-  test("returns skill metadata and content fields", async () => {
-    const res = await handle.app.request(`/v1/projects/${projectId}/skills/catalog-skill`);
-    expect(res.status).toBe(200);
+  describe("GET /v1/projects/:id/skills/:name", () => {
+    test("returns skill metadata and content fields", async () => {
+      const res = await handle.app.request(`/v1/projects/${projectId}/skills/catalog-skill`);
+      expect(res.status).toBe(200);
 
-    const body = await res.json();
-    expect(body.name).toBe("catalog-skill");
-    expect(body.files.map((file: { path: string }) => file.path).sort()).toEqual(["SKILL.md", "references/notes.md"]);
-    expect(body.installed_agents).toEqual([]);
-    expect(body.agent_installations).toEqual([]);
-  });
+      const body = await res.json();
+      expect(body.name).toBe("catalog-skill");
+      expect(body.files.map((file: { path: string }) => file.path).sort()).toEqual(["SKILL.md", "references/notes.md"]);
+      expect(body.installed_agents).toEqual([]);
+      expect(body.agent_installations).toEqual([]);
+    });
 
-  test("returns 404 for missing skill", async () => {
-    const res = await handle.app.request(`/v1/projects/${projectId}/skills/nonexistent`);
-    expect(res.status).toBe(404);
-  });
+    test("returns 404 for missing skill", async () => {
+      const res = await handle.app.request(`/v1/projects/${projectId}/skills/nonexistent`);
+      expect(res.status).toBe(404);
+    });
 
-  test("returns agent IDs where the skill is installed locally", async () => {
-    await provisionProjectWorkspaces(handle.deps, projectId);
+    test("returns agent IDs where the skill is installed locally", async () => {
+      await provisionProjectWorkspaces(handle.deps, projectId);
 
-    const res = await handle.app.request(`/v1/projects/${projectId}/skills/catalog-skill`);
-    expect(res.status).toBe(200);
+      const res = await handle.app.request(`/v1/projects/${projectId}/skills/catalog-skill`);
+      expect(res.status).toBe(200);
 
-    const body = await res.json();
-    expect(body.installed_agents).toContain(testHarnessId("claude-code"));
+      const body = await res.json();
+      expect(body.installed_agents).toContain(testHarnessId("claude-code"));
+    });
   });
 });

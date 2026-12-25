@@ -8,7 +8,10 @@ export {
   createInvocationScope,
   DEFAULT_MAX_COMMAND_DEPTH,
   type HostCommandExecuteInput,
+  type HostCommandRunnerEnvironment,
   type InvocationScope,
+  type RecordsCommandRunnerEnvironment,
+  type RecordsScopedHostApis,
   type ScopeDisposer,
   type ScopedHostApis,
 } from "./runner";

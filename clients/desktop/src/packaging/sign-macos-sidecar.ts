@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 export const signMacOSSidecar = (binaryPath: string, identity: string) => {
   const result = spawnSync(
-    "codesign",
+    "/usr/bin/codesign",
     [
       "--force",
       "--sign",
@@ -21,4 +21,13 @@ export const signMacOSSidecar = (binaryPath: string, identity: string) => {
   );
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`Desktop runtime signing failed: ${result.stderr.trim()}`);
+  // Test packages use an ad-hoc identity. Release packaging only accepts the desktop runtime identity.
+  if (identity === "-") return;
+  const verification = spawnSync(
+    "/usr/bin/codesign",
+    ["--verify", "--strict", '-R=anchor apple generic and identifier "studio.prompt.desktop.runtime"', binaryPath],
+    { encoding: "utf8" },
+  );
+  if (verification.error) throw verification.error;
+  if (verification.status !== 0) throw new Error(`Desktop runtime signature rejected: ${verification.stderr.trim()}`);
 };

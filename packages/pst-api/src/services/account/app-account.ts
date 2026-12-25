@@ -6,6 +6,7 @@ import type { RouteDeps } from "../../features/deps";
 import { fireExtensionEventAsync } from "../../features/extensions/extension-event-runtime";
 import { exportManagedPackage } from "../../features/extensions/publication/managed-package-source";
 import { startManagedProjectUpdates } from "../../features/extensions/publication/managed-reconciliation";
+import { legacyStorage } from "../../features/legacy-storage";
 import { prepareChosenProjectFolder } from "../../features/projects/chosen-project-folder";
 import { evictProjectCopy, summarizeProjectCopyCleanup } from "../../features/projects/cleanup-project";
 import { recoverCloudProject } from "../../features/projects/cloud-project-recovery";
@@ -118,8 +119,13 @@ export const createAppAccount = (
             if (event.table === "projects") void accountService.refresh();
           });
           let cloudProjects: string[] = [];
+          const points =
+            app.deps.extensionApiMode.storage === "records"
+              ? app.deps.recordsRecovery
+              : legacyStorage(app.deps).recovery;
+          if (!points) throw new Error("Missing Records recovery service");
           const recovery = startRecoveryCapture({
-            recovery: app.deps.extensionStorageService.recovery,
+            recovery: points,
             // A first point waits for the first full download, so it never holds a partial project.
             projects: async () => {
               const ready: string[] = [];
@@ -181,7 +187,8 @@ export const createAppAccount = (
             (connection, signal, created) => recoverCloudProject(app.deps, connection, signal, created),
             relay.retry,
             relay.call,
-            app.deps.extensionStorageService.cloudReturn,
+            "continueProjectSync" in relay ? undefined : legacyStorage(app.deps).cloudReturn,
+            "continueProjectSync" in relay ? relay.continueProjectSync : undefined,
           );
           const { environmentId } = await environment.get();
           void accountService.resumeLocalRemovals(environmentId, (projectId, error) =>

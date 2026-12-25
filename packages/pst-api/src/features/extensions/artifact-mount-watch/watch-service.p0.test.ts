@@ -3,7 +3,8 @@ import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION, viewDataEvents } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { viewDataEvents } from "pst-api-contracts/extension-kernel";
 import { createProjectsDBService } from "pst-db";
 import { closeBackendWorkers } from "pst-extensions";
 import { artifactFilesFixture } from "../../../services/shared-files/artifact-files.fixture";
@@ -52,7 +53,7 @@ const writeDashboardsExtension = (stateDir: string) => {
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       type: "module",
     }),
   );
@@ -143,6 +144,7 @@ const createHarness = async (listProjectIds = async () => ["project-1"]) => {
       ...shared.deps,
       artifactMountWrites: createArtifactMountWriteLedger(),
       eventBus,
+      extensionApiMode: legacyExtensionApi,
       extensionProcessOwners,
       extensionRuntimeCatalog: catalog,
       extensionService,

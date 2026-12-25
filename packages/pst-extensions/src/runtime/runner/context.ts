@@ -1,12 +1,9 @@
 import type {
-  CommandContext,
   CommandHelpersApi,
   CommandInvocation,
   CommandOutcome,
   CommandSource,
-  ExtensionAccountApi,
   ExtensionConnectionsApi,
-  ExtensionContextBase,
   ExtensionEventsApi,
   ExtensionLoggerApi,
   ExtensionViewsApi,
@@ -16,7 +13,13 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { contractRefId } from "@pstdio/sdk/extensions";
 import { qualifyNavigationTarget, queryChangeEnvelopeSchema } from "pst-api-contracts";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import {
+  canonicalExtensionId,
+  extensionContextApi,
+  type HostCommandContext,
+  type HostExtensionContext,
+  legacyExtensionApi,
+} from "pst-api-contracts/extension-host";
 import type { ExtensionRuntime } from "../../types/runtime";
 import { canonicalNavigationOwners } from "../canonical-navigation-owners";
 import { boundedQueryAutomation, boundedQueryStorage, rejectUnboundedCollectionRead } from "./collection-query";
@@ -28,23 +31,24 @@ import type { NavigationScope } from "./navigation-scope";
 import type { InvocationScope } from "./scope";
 import type {
   BuildEnvironmentInput,
-  CommandRunnerEnvironment,
   CommandRunnerHostDeps,
+  HostCommandRunnerEnvironment,
   InternalExecuteInput,
-  ScopedHostApis,
+  RecordsCommandRunnerEnvironment,
 } from "./types";
+import { unavailableAccount } from "./unavailable-account";
 
 export interface ContextFactory {
   buildExtensionContext(
-    env: CommandRunnerEnvironment,
+    env: HostCommandRunnerEnvironment,
     ids: BuildEnvironmentInput,
     depth: number,
     scope?: InvocationScope,
     navigationScope?: NavigationScope,
-    authority?: CommandRunnerEnvironment["invocationAuthority"],
-  ): ExtensionContextBase;
+    authority?: HostCommandRunnerEnvironment["invocationAuthority"],
+  ): HostExtensionContext;
   buildCommandContext(
-    env: CommandRunnerEnvironment,
+    env: HostCommandRunnerEnvironment,
     owner: { extensionId: string; name: string },
     commandId: string,
     invocation: CommandInvocation,
@@ -55,7 +59,7 @@ export interface ContextFactory {
     scope: InvocationScope,
     workspace?: { workspaceDir?: string; workspaceId?: string },
     navigationScope?: NavigationScope,
-  ): CommandContext;
+  ): HostCommandContext;
 }
 
 export interface RunnerState {
@@ -94,33 +98,6 @@ const unavailableConnections: ExtensionConnectionsApi = {
   stream: async function* () {
     yield await Promise.reject(new Error("Extension connections are not available in this host."));
   },
-};
-
-const unavailableAccountCall = (): never => {
-  throw new Error("The Cloud account is not available in this host.");
-};
-const unavailableAccount: ExtensionAccountApi = {
-  status: unavailableAccountCall,
-  deployment: unavailableAccountCall,
-  selectDeployment: unavailableAccountCall,
-  workspaceSession: unavailableAccountCall,
-  workspaceRequest: unavailableAccountCall,
-
-  createTeam: unavailableAccountCall,
-  readTeamMembership: unavailableAccountCall,
-  writeTeamMembership: unavailableAccountCall,
-  login: unavailableAccountCall,
-  loginStatus: unavailableAccountCall,
-  cancelLogin: unavailableAccountCall,
-  logout: unavailableAccountCall,
-  devices: unavailableAccountCall,
-  renameDevice: unavailableAccountCall,
-  removeDevice: unavailableAccountCall,
-  projectSyncStatus: unavailableAccountCall,
-  retryProjectSyncSource: unavailableAccountCall,
-  syncProject: unavailableAccountCall,
-  stopProjectSync: unavailableAccountCall,
-  resolveReturnedChanges: unavailableAccountCall,
 };
 
 const unavailableViews = (): never => {
@@ -189,6 +166,32 @@ const buildCommandsApi = (
   reject: createCommandRejection,
 });
 
+const isRecordsEnvironment = (env: HostCommandRunnerEnvironment): env is RecordsCommandRunnerEnvironment =>
+  env.extensionApiMode?.storage === "records";
+
+const bindStorageContext = (
+  env: HostCommandRunnerEnvironment,
+  scope?: InvocationScope,
+  authority?: HostCommandRunnerEnvironment["invocationAuthority"],
+) => {
+  if (isRecordsEnvironment(env)) {
+    const apis = scope ? env.withScope(scope, authority) : env;
+    return { storage: apis.storage, resources: apis.resources, activity: env.activity, sessions: apis.sessions };
+  }
+  const apis = scope ? env.withScope(scope, authority) : env;
+  return {
+    storage: scope?.collectionQuery ? boundedQueryStorage(apis.storage) : apis.storage,
+    resources: apis.resources,
+    activity: env.activity,
+    sessions: apis.sessions,
+  };
+};
+
+const withInvocationActivity = (env: HostCommandRunnerEnvironment, source?: CommandSource) => {
+  if (isRecordsEnvironment(env)) return { ...env, activity: env.activityForInvocation?.(source) ?? env.activity };
+  return { ...env, activity: env.activityForInvocation?.(source) ?? env.activity };
+};
+
 export const createExecuteBuilder = (runRef: {
   run: (input: InternalExecuteInput) => Promise<CommandOutcome>;
 }): ((origin: NestedExecuteOrigin) => CommandHelpersApi["execute"]) => {
@@ -229,7 +232,13 @@ export const createContextFactory = (
     navigationScope,
     authority = anonymousInvocation(env.invocationAuthority),
   ) {
-    const hostApis: ScopedHostApis = scope ? env.withScope(scope, authority) : env;
+    const mode = env.extensionApiMode ?? legacyExtensionApi;
+    const source = runtime.extensions.find((source) => source.id === canonicalExtensionId(ids.extensionId));
+    if (source?.extensionApiMode && source.extensionApiMode.apiVersion !== mode.apiVersion)
+      throw new Error(
+        `Extension ${ids.extensionId} requires API ${source.extensionApiMode.apiVersion}; this provider exposes ${mode.apiVersion}`,
+      );
+    const hostApis = scope ? env.withScope(scope, authority) : env;
     const origin = {
       collectionQuery: scope?.collectionQuery,
       navigationScope,
@@ -248,8 +257,8 @@ export const createContextFactory = (
       project: env.project,
       extensionId: ids.extensionId,
       name: ids.name,
-      storage: scope?.collectionQuery ? boundedQueryStorage(hostApis.storage) : hostApis.storage,
-      resources: hostApis.resources,
+      [extensionContextApi]: mode,
+      ...bindStorageContext(env, scope, authority),
       views: env.views ?? unavailableViewsApi,
       navigation: navigationScope
         ? markNavigationScoped({
@@ -267,7 +276,6 @@ export const createContextFactory = (
       files: hostApis.files,
       skills: hostApis.skills,
       extensions: hostApis.extensions,
-      sessions: hostApis.sessions,
       workspaces: scope?.collectionQuery
         ? { ...hostApis.workspaces, list: rejectUnboundedCollectionRead }
         : hostApis.workspaces,
@@ -278,7 +286,7 @@ export const createContextFactory = (
           throw new Error("Desktop notifications unavailable");
         },
       },
-      activity: env.activity,
+
       notify: env.notify,
       automation: scope?.collectionQuery ? boundedQueryAutomation(env.automation) : env.automation,
       process: hostApis.process,
@@ -308,7 +316,7 @@ export const createContextFactory = (
     const admitted = env.invocationAuthority;
     const authority = depth > 0 && admitted?.subject?.kind === "human" ? { ...admitted, subject: null } : admitted;
     const base = this.buildExtensionContext(
-      env,
+      withInvocationActivity(env, source),
       {
         projectId,
         extensionId: owner.extensionId,
@@ -323,10 +331,11 @@ export const createContextFactory = (
     );
     return {
       ...base,
-      activity: env.activityForInvocation?.(source) ?? base.activity,
       stream: { write: async () => {} },
       commandId,
       invocationId,
+      run: env.run ?? { id: invocationId },
+      schedule: env.schedule,
       signal: scope.signal,
       invocation: {
         authority,

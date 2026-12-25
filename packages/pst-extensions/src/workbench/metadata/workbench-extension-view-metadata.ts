@@ -134,6 +134,7 @@ const toNativeViewBody = (
   if (body.kind === "dataTable") {
     return {
       kind: "dataTable",
+      views: body.views,
       queryMode: workbenchQueryMode(body.queryMode),
       ...common,
       columns: body.columns,
@@ -157,6 +158,7 @@ const toNativeViewBody = (
   }
   return {
     kind: body.kind,
+    views: body.views,
     queryMode: workbenchQueryMode(body.queryMode),
     initialPageSize: body.initialPageSize,
     ...common,

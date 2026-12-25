@@ -1,11 +1,8 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { afterEach, describe, expect, mock } from "bun:test";
 import type { HarnessExit, HarnessSession, HarnessStartInput } from "pst-api-contracts";
 import type { HarnessContext } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testProjectHome } from "../../test-utils/test-project-home";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 
 const FAKE_ID = testHarnessId("fake");
@@ -61,19 +58,15 @@ afterEach(() => {
 });
 
 describe("session scheduler startup recovery", () => {
-  test("recovers a dispatched start with an attachment before transcript persistence", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-direct-attachment-recovery-test-"));
-    const databasePath = join(tempRoot, "db");
-    const storageRoot = join(tempRoot, "storage");
-    const firstApp = await createTestApp({
-      databasePath,
-      storageRoot,
+  testProjectHome("recovers a dispatched start with an attachment before transcript persistence", async ({ open }) => {
+    const firstApp = await open({
       harnessRegistry: createBlockedRegistry(3),
     });
     let projectId = "";
     let attachmentId = "";
 
     try {
+      await firstApp.startupSettled;
       const projectRes = await firstApp.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -113,10 +106,11 @@ describe("session scheduler startup recovery", () => {
       await firstApp.close();
     }
 
-    startSession.mockClear();
-    const recoveredApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createRegistry() });
+    expect(startSession).not.toHaveBeenCalled();
+    const recoveredApp = await open({ harnessRegistry: createRegistry() });
 
     try {
+      await recoveredApp.startupSettled;
       for (let attempt = 0; attempt < 20; attempt += 1) {
         if (startSession.mock.calls.length > 0) break;
         await Bun.sleep(25);
@@ -130,18 +124,15 @@ describe("session scheduler startup recovery", () => {
       expect((input as HarnessStartInput | undefined)?.attachments?.[0]?.fileId).toBe(attachmentId);
     } finally {
       await recoveredApp.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 
-  test("dispatches persisted queued runtime work with the original prompt", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-session-queue-recovery-test-"));
-    const databasePath = join(tempRoot, "db");
-    const storageRoot = join(tempRoot, "storage");
-    const firstApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createRegistry() });
+  testProjectHome("dispatches persisted queued runtime work with the original prompt", async ({ open }) => {
+    const firstApp = await open({ harnessRegistry: createRegistry() });
     let projectId = "";
 
     try {
+      await firstApp.startupSettled;
       const projectRes = await firstApp.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -169,9 +160,10 @@ describe("session scheduler startup recovery", () => {
     }
 
     startSession.mockClear();
-    const recoveredApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createRegistry() });
+    const recoveredApp = await open({ harnessRegistry: createRegistry() });
 
     try {
+      await recoveredApp.startupSettled;
       for (let attempt = 0; attempt < 20; attempt += 1) {
         if (startSession.mock.calls.length > 0) break;
         await Bun.sleep(25);
@@ -184,18 +176,15 @@ describe("session scheduler startup recovery", () => {
       expect(await recoveredApp.deps.sessionQueueEntriesService.listPending()).toEqual([]);
     } finally {
       await recoveredApp.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 
-  test("requeues and dispatches pending follow-ups for orphaned active sessions", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-active-followup-recovery-test-"));
-    const databasePath = join(tempRoot, "db");
-    const storageRoot = join(tempRoot, "storage");
-    const firstApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createRegistry() });
+  testProjectHome("requeues and dispatches pending follow-ups for orphaned active sessions", async ({ open, root }) => {
+    const firstApp = await open({ harnessRegistry: createRegistry() });
     let sessionId = "";
 
     try {
+      await firstApp.startupSettled;
       const projectRes = await firstApp.app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -208,7 +197,7 @@ describe("session scheduler startup recovery", () => {
         project_id: project.id,
         title: "Recovered active follow-up session",
         agent: FAKE_ID,
-        cwd: tempRoot,
+        cwd: root,
       });
       sessionId = active.id;
       await firstApp.deps.sessionService.update(active.id, { agent_session_id: "agent-session-recovered-active" });
@@ -224,9 +213,10 @@ describe("session scheduler startup recovery", () => {
       await firstApp.close();
     }
 
-    const recoveredApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createRegistry() });
+    const recoveredApp = await open({ harnessRegistry: createRegistry() });
 
     try {
+      await recoveredApp.startupSettled;
       for (let attempt = 0; attempt < 40; attempt += 1) {
         if (resumeSession.mock.calls.length > 0) break;
         await Bun.sleep(25);
@@ -239,7 +229,6 @@ describe("session scheduler startup recovery", () => {
       expect(await recoveredApp.deps.sessionQueueEntriesService.listPendingBySession(sessionId)).toEqual([]);
     } finally {
       await recoveredApp.close();
-      rmSync(tempRoot, { recursive: true, force: true });
     }
   });
 });

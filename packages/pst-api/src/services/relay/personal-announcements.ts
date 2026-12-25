@@ -1,6 +1,11 @@
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
-export const createPersonalAnnouncements = (deps: ExtensionsRouteDeps, projectId: string, signal: AbortSignal) => {
+export const createPersonalAnnouncements = (
+  deps: Pick<ExtensionsRouteDeps, "eventBus" | "personalHistoryService">,
+  projectId: string,
+  signal: AbortSignal,
+  current = () => true,
+) => {
   const state = { announcing: false };
   const announced = new Map<string, string>();
   const remove = (keys: Iterable<string>) => {
@@ -14,7 +19,7 @@ export const createPersonalAnnouncements = (deps: ExtensionsRouteDeps, projectId
     const nextRevision = await deps.personalHistoryService.visibleRevision(projectId);
     if (revision?.identity === nextRevision.identity && revision?.rows === nextRevision.rows) return;
     const rowsByTable = await deps.personalHistoryService.fullState(projectId);
-    if (signal.aborted) return;
+    if (signal.aborted || !current()) return;
     // These events describe other devices' rows. They must not count as a local index change.
     state.announcing = true;
     const next = new Map<string, string>();

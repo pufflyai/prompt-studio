@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { openPublishedCatalog, publicationSchema, publishExtension } from "./catalog";
+import { listPublishedChoices, readPublishedChoice } from "./catalog-access";
 import { adoptPublishedExtension, changePublishedCatalog } from "./change-catalog";
 import { PublicationAccessDenied } from "./types";
 
@@ -55,22 +56,18 @@ export const publicationRoutes = (deps: ExtensionsRouteDeps) => {
     const { projectId } = c.req.valid("param");
     if (!(await deps.projectService.get(projectId))) return c.json({ error: "Project not found" }, 404);
     const catalog = await openPublishedCatalog(deps, projectId);
-    const ids = new Set(
-      (await catalog.list())
-        .filter((record) => !record.recordId.startsWith("package:"))
-        .map((record) => record.recordId),
-    );
+    const ids = new Set((await listPublishedChoices(catalog)).map((record) => record.extensionId));
     for (const { installedSource } of await deps.extensionService.listProjectExtensionInstances(projectId))
       ids.add(installedSource.extension_id);
     const records = await Promise.all(
       [...ids].sort().map(async (id) => {
-        const record = await catalog.read(id);
+        const record = await readPublishedChoice(catalog, id);
         return {
           recordId: id,
           revision: record.revision,
           exists: record.exists,
-          deleted: record.deleted,
-          value: record.deleted || record.value === null ? null : publicationSchema.parse(record.value),
+          deleted: record.removed,
+          value: record.removed || record.publication === null ? null : publicationSchema.parse(record.publication),
           asset: record.asset,
         };
       }),

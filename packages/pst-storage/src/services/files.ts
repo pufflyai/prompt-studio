@@ -1,10 +1,23 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { open, rm } from "node:fs/promises";
 import path from "node:path";
 import { ensureProjectStorageRoot, projectStorageRoot, resolveFileStoragePath } from "../storage/paths";
 import { readableFileDirectory } from "../storage/readable-file";
+import { removeOwnedDirectory } from "./asset-directories";
 import { createFileRemovals } from "./file-removals";
+
+const readableLinks = (storagePath: string, file: fs.Stats) => {
+  const directory = readableFileDirectory(storagePath);
+  if (file.nlink <= 1 || !fs.lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return fs
+    .readdirSync(directory)
+    .map((name) => path.join(directory, name))
+    .filter((entry) => {
+      const link = fs.lstatSync(entry, { throwIfNoEntry: false });
+      return link?.dev === file.dev && link.ino === file.ino;
+    });
+};
 
 export const createFilesStorageService = (storageRoot: string) => {
   const removals = new Map<string, ReturnType<typeof createFileRemovals>>();
@@ -16,9 +29,28 @@ export const createFilesStorageService = (storageRoot: string) => {
     }
     return value;
   };
-  const writeFileAtPath = (storagePath: string, data: Buffer) => {
+  const writeFileAtPath = (storagePath: string, data: Buffer, replace = false) => {
     fs.mkdirSync(path.dirname(storagePath), { recursive: true });
-    fs.writeFileSync(storagePath, data);
+    // A migrated transcript may still expose this inode as immutable asset ranges.
+    // Replace the directory entry so later edits cannot change published bytes.
+    const file = fs.lstatSync(storagePath, { throwIfNoEntry: false });
+    if (file && !file.isFile()) throw new Error("Invalid file path");
+    const readable = file ? readableLinks(storagePath, file) : [];
+    if (!replace && (!file || file.nlink === 1 + readable.length)) {
+      fs.writeFileSync(storagePath, data);
+      return;
+    }
+    const temporary = path.join(path.dirname(storagePath), randomUUID());
+    try {
+      fs.writeFileSync(temporary, data, { flag: "wx", mode: 0o600, flush: true });
+      fs.renameSync(temporary, storagePath);
+      for (const alias of readable) {
+        fs.linkSync(storagePath, temporary);
+        fs.renameSync(temporary, alias);
+      }
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
   };
   const writeFile = (projectId: string, fileId: string, data: Buffer) => {
     ensureProjectStorageRoot(storageRoot, projectId);
@@ -85,6 +117,6 @@ export const createFilesStorageService = (storageRoot: string) => {
     deleteFile,
     computeHash,
     discardUpload,
-    removeProject: (id: string) => rm(projectStorageRoot(storageRoot, id), { recursive: true, force: true }),
+    removeProject: (id: string) => removeOwnedDirectory(storageRoot, projectStorageRoot(storageRoot, id)),
   };
 };

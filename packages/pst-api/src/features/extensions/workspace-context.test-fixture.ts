@@ -1,13 +1,13 @@
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { canonicalExtensionId, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createMemoryDocumentStore, type StorageOwner } from "pst-sync";
 import { createDocumentStorage } from "pst-sync/records";
 import { createProjectWork } from "../../services/project-work";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createTestLocalAccount } from "../../test-utils/create-test-local-account";
+import { createInvocationAuthority } from "../invocation-authority/authority";
 import { makeWorkspace } from "../workspaces/workspace-provider.test-fixture";
 import type { ExtensionsRouteDeps } from "./deps";
 import type { ExtensionStorageIndexService } from "./extension-storage-indexes";
@@ -21,7 +21,7 @@ export const createWorkspaceContextFixture = async (identity = { name: "context"
       ...identity,
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   await writeFile(
@@ -103,6 +103,8 @@ export const createWorkspaceContextFixture = async (identity = { name: "context"
     validate?.();
   };
   const deps = {
+    invocationAuthority: createInvocationAuthority("test-device"),
+    extensionApiMode: legacyExtensionApi,
     accountService: createTestLocalAccount(),
     workspaceService: { get: async () => workspace, getDefault: async () => workspace, list: async () => [workspace] },
     projectService: {

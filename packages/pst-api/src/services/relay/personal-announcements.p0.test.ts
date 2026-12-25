@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createMemoryDocumentStore } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { EventBus } from "../../features/sync/event-bus";
+import { createPersonalIdentity } from "../personal-history/identity";
 import { memoryPersonalIndexFixture } from "../personal-history/index.fixture";
 import { createSessionLogFiles } from "../personal-history/log-files";
 import { createPersonalHistoryService } from "../personal-history/service";
@@ -13,6 +14,8 @@ import { createPersonalAnnouncements } from "./personal-announcements";
 
 test("head-only synchronization skips visible history scans; edits, removal, identity and clear reconcile", async () => {
   const root = await mkdtemp(join(tmpdir(), "history-announcements-"));
+  let sharedIdentity: ReturnType<typeof createPersonalIdentity> | undefined;
+  let personalHistory: ReturnType<typeof createPersonalHistoryService> | undefined;
   try {
     const files = createSessionLogFiles(root);
     const documents = { open: () => createMemoryDocumentStore() };
@@ -29,22 +32,24 @@ test("head-only synchronization skips visible history scans; edits, removal, ide
     await store.writeRecords("workspace_sessions", device, links);
     let accountId = "alice";
     const eventBus = new EventBus();
+    const nativeAccount = {
+      status: async () => ({
+        login: { ...identity, accountId, deviceId: "reader", relayOrigin: "https://relay.example" },
+        cloudProjects: [],
+        cloudProjectsLoaded: true,
+        features: { relay: true },
+      }),
+    };
+    sharedIdentity = createPersonalIdentity({ account: nativeAccount, eventBus, changed: () => {} });
     const service = createPersonalHistoryService({
+      identity: sharedIdentity,
       documents,
       logs: files,
       index: index.index,
       logStreams: index.logs,
-      eventBus,
-      account: {
-        status: async () => ({
-          login: { ...identity, accountId, deviceId: "reader", relayOrigin: "https://relay.example" },
-          cloudProjects: [],
-          cloudProjectsLoaded: true,
-          features: { relay: true },
-        }),
-      },
       projects: { list: async () => [] },
     });
+    personalHistory = service;
     let scans = 0;
     const fullState = service.fullState;
     service.fullState = (...args) => {
@@ -99,6 +104,14 @@ test("head-only synchronization skips visible history scans; edits, removal, ide
       unwatch();
     }
   } finally {
-    await rm(root, { recursive: true, force: true });
+    try {
+      await personalHistory?.close();
+    } finally {
+      try {
+        await sharedIdentity?.close();
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    }
   }
 });

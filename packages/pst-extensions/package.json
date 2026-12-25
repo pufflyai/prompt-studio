@@ -51,6 +51,8 @@
     "pst-api-contracts": "workspace:*",
     "pst-diagnostics": "workspace:*",
     "pst-paths": "workspace:*",
+    "pstdio-records": "workspace:*",
+    "pst-sync-contracts": "workspace:*",
     "pst-theme": "workspace:*",
     "rimless": "0.8.3",
     "tar-stream": "3.2.2",
@@ -68,6 +70,7 @@
     "@types/bun": "1.4.4",
     "@types/react": "19.2.3",
     "react": "19.2.4",
-    "typescript": "6.0.2"
+    "typescript": "6.0.2",
+    "pstdio-legacy-import": "workspace:*"
   }
 }

@@ -27,6 +27,38 @@ const responses = {
 const params = z.object({ id: z.string().min(1) });
 const tags = ["Account"];
 
+const registerSyncActions = (routes: OpenAPIHono<AppBindings>, service: ReturnType<typeof createNativeAccount>) => {
+  routes.openapi(
+    createRoute({
+      method: "post",
+      path: "/account/projects/{id}/sync/sources/{sourceId}/continue",
+      tags,
+      request: {
+        params: params.extend({ sourceId: z.enum(["records", "private"]) }),
+        body: json(z.strictObject({ continuationId: z.uuid() })),
+      },
+      responses,
+    }),
+    async (c) => {
+      const { id, sourceId } = c.req.valid("param");
+      return c.json(await service.continueProjectSync(id, sourceId, c.req.valid("json").continuationId), 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: "post",
+      path: "/account/projects/{id}/sync/sources/{sourceId}/retry",
+      tags,
+      request: { params: params.extend({ sourceId: z.string().min(1) }) },
+      responses,
+    }),
+    async (c) => {
+      const { id, sourceId } = c.req.valid("param");
+      return c.json(await service.retryProjectSync(id, sourceId), 200);
+    },
+  );
+};
+
 export const createAccountRoutes = (service: ReturnType<typeof createNativeAccount>) => {
   const routes = new OpenAPIHono<AppBindings>();
   routes.use("/account/projects/:id/devices/:deviceId/commands", enforceDeviceCommandBodyLimit);
@@ -76,19 +108,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
       return c.json(await service.login(managerOrigin, provider), 200);
     },
   );
-  routes.openapi(
-    createRoute({
-      method: "post",
-      path: "/account/projects/{id}/sync/sources/{sourceId}/retry",
-      tags,
-      request: { params: params.extend({ sourceId: z.string().min(1) }) },
-      responses,
-    }),
-    async (c) => {
-      const { id, sourceId } = c.req.valid("param");
-      return c.json(await service.retryProjectSync(id, sourceId), 200);
-    },
-  );
+  registerSyncActions(routes, service);
   routes.openapi(
     createRoute({ method: "get", path: "/account/login/{id}", tags, request: { params }, responses }),
     (c) => c.json(service.loginStatus(c.req.valid("param").id), 200),

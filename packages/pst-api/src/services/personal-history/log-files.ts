@@ -16,7 +16,7 @@ type Published = {
   fingerprints: string[];
   head?: number;
   format?: "append-log-v1";
-  pending?: { fingerprint: string; id: string };
+  pending?: { fingerprint: string; id: string; staged?: string[] };
 };
 type GenericPage = { cursor: string; head: number; lines: string[] };
 type GenericPosition = { cursor: string; head: number; ordinal: number };

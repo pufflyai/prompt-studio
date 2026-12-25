@@ -12,6 +12,7 @@ import type { LoadedExtensionSource } from "../loader";
 import { type Accumulator, isRecord } from "./accumulator";
 import { contributionArray, contributionRecordBase, uniqueContributions } from "./contribution-collection";
 import { isLocalizableString } from "./localizable";
+import { validateRecordsSkill } from "./record-skills";
 import { normalizeContributionRef } from "./references";
 
 const registerTemplateTypes = (ext: NormalizedExtension, source: LoadedExtensionSource, runtime: Accumulator) => {
@@ -131,7 +132,24 @@ const registerSkills = (ext: NormalizedExtension, source: LoadedExtensionSource,
   });
   for (const skill of contributions) {
     const localId = skill.id;
-    if (!isRecord(skill) || !isLocalizableString(skill.title)) continue;
+    if (!isRecord(skill)) continue;
+    if ("from" in skill) {
+      try {
+        validateRecordsSkill(ext, skill);
+        runtime.skills.push({ ...contributionRecordBase(ext, source, "skill", localId), contribution: skill });
+      } catch (error) {
+        runtime.diagnostics.push(
+          createDiagnostic({
+            code: "invalid_skill_records",
+            message: `Skill "${ext.name}.${localId}": ${error instanceof Error ? error.message : String(error)}`,
+            extensionId: ext.id,
+            sourcePath: source.sourcePath,
+          }),
+        );
+      }
+      continue;
+    }
+    if (!isLocalizableString(skill.title)) continue;
     if (!isPackageAssetDescriptor(skill.source)) {
       runtime.diagnostics.push(
         createDiagnostic({

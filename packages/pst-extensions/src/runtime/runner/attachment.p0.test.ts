@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ExtensionDefinition } from "@pstdio/sdk/extensions";
-import { createMemoryResources } from "@pstdio/sdk/testing";
+import { createMemoryResources } from "pstdio-legacy-import/testing";
 import { normalizeExtensionSources } from "../normalize";
 import { failedProcessHandle } from "../process-owner";
 import { type CommandRunnerEnvironment, createCommandRunner } from "./runner";

@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { sessionBrowser, sessionBrowserId } from "@pstdio/sdk/extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { loadExtensionSources } from "./loader";
 import { normalizeExtensionSources } from "./normalize";
 
 test("the production Sessions provider normalizes native chat, shared Side and public navigation refs", async () => {
   const loaded = await loadExtensionSources({
+    extensionApiMode: legacyExtensionApi,
     extensionPackages: [
       { path: resolve(import.meta.dir, "../../../../extensions/pstdio-session-browser"), sourceKind: "local_path" },
     ],

@@ -15,7 +15,7 @@ export const legacyCloudOwners = [
   "pstdio.notes",
   "pstdio.planner",
   "pstdio.skills",
-  "pstdio.pstdio-skill-browser",
+  "pstdio.skill-browser",
   "pstdio.performance",
   "pstdio.agent-quotas",
   "pstdio.canvas",

@@ -1,4 +1,5 @@
 import { dirname } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { withBackgroundPreparation } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { checkExtensionSource } from "./extension-runtime";
@@ -6,10 +7,12 @@ import type { checkExtensionSource } from "./extension-runtime";
 // Candidate inspection is speculation, independent of the per-source frontend
 // generation. A later edit can cancel a suspended evaluation before refreshing.
 export const createRuntimeCandidateInspection = (input: {
+  extensionApiMode?: ExtensionApiMode;
   acceptedId: (path: string) => Promise<string | null | undefined>;
   isEligible: (path: string) => Promise<boolean>;
   onError: (error: unknown, sourcePath?: string) => void;
 }) => {
+  const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
   const completed = new Map<string, string>();
   const active = new Map<string, { controller: AbortController; work: Promise<void> }>();
   const running = new Set<Promise<void>>();
@@ -40,7 +43,7 @@ export const createRuntimeCandidateInspection = (input: {
         // host inputs. Own-source hashes cannot coalesce dependency-only edits.
         const key = await runExtensionPreparation<string>(
           "runtime.key",
-          { sourcePath: path },
+          { sourcePath: path, extensionApiMode },
           { signal: controller.signal },
         );
         if (key === (await input.acceptedId(path)) || completed.get(path) === key) return;
@@ -50,7 +53,7 @@ export const createRuntimeCandidateInspection = (input: {
         controller.signal.throwIfAborted();
         const checked = await runExtensionPreparation<Awaited<ReturnType<typeof checkExtensionSource>>>(
           "source.check",
-          { sourcePath: path, extensionsRoot: dirname(path) },
+          { sourcePath: path, extensionsRoot: dirname(path), options: { extensionApiMode } },
           { signal: controller.signal },
         );
         controller.signal.throwIfAborted();

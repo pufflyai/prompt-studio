@@ -67,6 +67,15 @@ source is retained for recovery instead of being silently merged. Each physical
 file copy keeps its own confirmed text history. Outside edits are compared with
 that history even when a later step of its save handler fails.
 
+On the experimental SQLite host, a workspace text provider must read the full
+file and write the supplied text back to the same workspace and path. The
+host keeps the collaborative text and history in file storage. A local
+checkpoint records which content reached that copy. If the file changes
+outside the editor, the next open imports the change when the shared text
+still matches the checkpoint. If both copies changed independently, the
+host preserves both and reports a conflict. After an interrupted save, it
+checks the file against the previous and pending versions before retrying.
+
 Local persistence precedes acknowledgement. Other devices receive encrypted text
 updates; cursors and selections are transient. A disconnected browser retains its
 unsent edits in its current session and retries on reconnect. Read-only, non-Markdown

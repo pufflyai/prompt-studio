@@ -91,6 +91,13 @@ export const createDownloadSourcesFixture = async ({
 } = {}) => {
   const root = await mkdtemp(join(tmpdir(), "native-copy-sources-"));
   const resources: (() => unknown | Promise<unknown>)[] = [() => rm(root, { recursive: true, force: true })];
+  // Project activation also discovers the device's installed sources, outside the in-memory DB.
+  const home = process.env.PSTDIO_HOME;
+  process.env.PSTDIO_HOME = join(root, "home");
+  resources.push(() => {
+    if (home === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = home;
+  });
   const dispose = async () => {
     const errors: unknown[] = [];
     while (resources.length) {

@@ -18,20 +18,17 @@ import type { JsonObject, JsonValue, MaybePromise, Struct } from "./json";
 import type { NavigationTarget } from "./navigation-target";
 import type { ProcessHandle, ProcessSpawnInput } from "./process-spawn";
 import type { ResourceActivityApi } from "./resource-activity";
-import type { ExtensionResourcesApi, RendererContext, ResourceRef } from "./resources";
+import type { RendererContext, ResourceRef } from "./resources";
 import type { ExtensionViewsApi } from "./saved-views";
 import type { ExtensionSessionsApi } from "./sessions";
 import type { SlotInvocationContext } from "./slots";
-import type { ExtensionStorageApi } from "./storage";
+import type { RecordsResourcesApi, RecordsStorageApi } from "./storage-items";
 import type { ExtensionWorkspacesApi } from "./workspaces";
 
 export type {
   ExtensionBlobInput,
   ExtensionBlobRef,
   ExtensionBlobsApi,
-  ExtensionStorageApi,
-  ExtensionStorageCollectionApi,
-  StorageScope,
 } from "./storage";
 
 export interface ArtifactFile {
@@ -137,12 +134,6 @@ export interface ExtensionActivityApi extends ResourceActivityApi {
     resource: ResourceRef,
     input: import("../../resource-activity").ResourceActivityImport,
   ): Promise<import("../../resource-activity").ResourceActivityEntry>;
-  record(input: {
-    message: string;
-    target?: ResourceRef;
-    related?: ResourceRef[];
-    metadata?: JsonObject;
-  }): Promise<{ id: string }>;
 }
 
 export interface ExtensionNotifyApi {
@@ -234,8 +225,8 @@ export interface ExtensionContextBase<TSettings extends Record<string, unknown> 
   /** Extension package name. Used for grouping/prefixing user-facing references. */
   name: string;
   source?: CommandSource;
-  storage: ExtensionStorageApi;
-  resources: ExtensionResourcesApi;
+  storage: RecordsStorageApi;
+  resources: RecordsResourcesApi;
   views: ExtensionViewsApi;
   /** Records navigation for the invoking UI; headless execution opens nothing. */
   navigation: { open(target: NavigationTarget): void };
@@ -311,6 +302,10 @@ export interface CommandContext<
   stream: CommandStreamWriter<TChunk>;
   commandId: string;
   invocationId: string;
+  /** Stable effect identity for automation retries; otherwise identifies this command invocation. */
+  run: { readonly id: string };
+  /** Present for scheduled commands. Use this occurrence identity to record extension-owned history. */
+  schedule?: { readonly occurrence: string };
   /** Aborts when the host cancels this command run. Handlers must stop external side effects when it fires. */
   signal: AbortSignal;
   invocation: {

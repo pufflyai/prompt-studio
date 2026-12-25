@@ -1,6 +1,7 @@
 import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import { createReadBoundary } from "pst-extensions";
 import { queryReadableSessions } from "../../services/personal-history/queries";
+import type { HistoryWorkspaceReads } from "../../services/personal-history/workspace-reads";
 import type { SessionsRouteDeps } from "./deps";
 import { toExtensionSession } from "./extension-session";
 
@@ -11,22 +12,26 @@ export class SessionQueryWorkspaceNotFound extends Error {
 }
 
 export const resolveSessionQueryWorkspaceId = async (
-  deps: Pick<SessionsRouteDeps, "workspaceService" | "personalHistoryService">,
+  deps: {
+    workspaceService: {
+      get(id: string): Promise<{ id: string; project_id: string } | null>;
+      getByShorthand(projectId: string, shorthand: string): Promise<{ id: string; project_id: string } | null>;
+    };
+    personalHistoryService: HistoryWorkspaceReads;
+  },
   projectId: string,
   value?: string,
   signal?: AbortSignal,
 ) => {
   const read = createReadBoundary(signal);
   if (value) {
-    let workspace:
-      | Awaited<ReturnType<typeof deps.workspaceService.get>>
-      | Awaited<ReturnType<typeof deps.personalHistoryService.getWorkspace>> = await read(() =>
-      deps.workspaceService.get(value!),
-    );
+    let workspace = await read(() => deps.workspaceService.get(value!));
     if (workspace?.project_id !== projectId)
       workspace = await read(() => deps.workspaceService.getByShorthand(projectId, value!));
-    if (!workspace) workspace = await deps.personalHistoryService.getWorkspace(value, projectId);
-    if (!workspace) workspace = await deps.personalHistoryService.getWorkspaceByShorthand(projectId, value);
+    if (!workspace)
+      workspace = await read(() => deps.personalHistoryService.getWorkspace(value, projectId, { signal }));
+    if (!workspace)
+      workspace = await read(() => deps.personalHistoryService.getWorkspaceByShorthand(projectId, value, { signal }));
     if (!workspace || workspace.project_id !== projectId) throw new SessionQueryWorkspaceNotFound(value);
     return workspace.id;
   }

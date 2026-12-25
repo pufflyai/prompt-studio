@@ -12,7 +12,8 @@ const createWorker = () =>
       import.meta.url,
     ),
   );
-if (isPreparationHost)
+export const configureAppPreparation = () => {
+  if (!isPreparationHost) return;
   configureExtensionPreparationWorker(createWorker, async (homes) => {
     const cleanup = createPreparationClient(createWorker);
     try {
@@ -21,6 +22,8 @@ if (isPreparationHost)
       await cleanup.stop();
     }
   });
+};
+configureAppPreparation();
 export const hashExtensionSourceAsync = async (sourcePath: string) => {
   if (!isPreparationHost) {
     const { hashExtensionSource } = await import("pst-extensions/authoring");

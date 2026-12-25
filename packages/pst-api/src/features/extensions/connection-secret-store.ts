@@ -6,14 +6,20 @@ export interface ConnectionSecretStore {
   set(value: string, ref?: string): Promise<string>;
   delete(ref: string): Promise<void>;
   listRefs(): Promise<string[]>;
+  status?(): Promise<{
+    mode: "keychain" | "file";
+    reason?: "unsigned_runtime" | "keychain_unavailable" | "configured_file";
+  }>;
+  refresh?(): Promise<void>;
 }
 
-const validRef = (ref: string) => /^[0-9a-f-]{36}$/i.test(ref);
+export const validSecretRef = (ref: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
 
 export const createFileConnectionSecretStore = (storageRoot: string): ConnectionSecretStore => {
   const root = join(storageRoot, "extension-connection-secrets");
   const pathFor = (ref: string) => {
-    if (!validRef(ref)) throw new Error("Invalid connection secret reference.");
+    if (!validSecretRef(ref)) throw new Error("Invalid connection secret reference.");
     return join(root, `${ref}.secret`);
   };
 
@@ -48,7 +54,7 @@ export const createFileConnectionSecretStore = (storageRoot: string): Connection
         return entries
           .filter((entry) => entry.isFile() && entry.name.endsWith(".secret"))
           .map((entry) => entry.name.slice(0, -".secret".length))
-          .filter(validRef);
+          .filter(validSecretRef);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
         throw error;

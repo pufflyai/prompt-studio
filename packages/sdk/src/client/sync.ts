@@ -46,6 +46,7 @@ type RawSyncDeleteEvent = {
 };
 
 type InitEvent = {
+  streamId?: string;
   tables: Record<string, SyncRow[]>;
   seq: number;
 };
@@ -69,14 +70,14 @@ export const parseSyncDeleteEvent = (data: string) => {
   };
 };
 
+const applySnapshot = (data: string, writers: SyncWriterProvider) => {
+  const parsed = JSON.parse(data) as InitEvent;
+  for (const [table, rows] of Object.entries(parsed.tables)) writers.getWriter(table)?.truncateAndWrite(rows);
+  return parsed;
+};
+
 export const applySyncEvent = (event: string, data: string, writers: SyncWriterProvider) => {
-  if (event === "init") {
-    const parsed = JSON.parse(data) as InitEvent;
-    for (const [table, rows] of Object.entries(parsed.tables)) {
-      writers.getWriter(table)?.truncateAndWrite(rows);
-    }
-    return parsed.seq;
-  }
+  if (event === "init") return applySnapshot(data, writers).seq;
 
   if (event === "sync:set") {
     const parsed = JSON.parse(data) as SyncSetEvent;
@@ -120,11 +121,18 @@ const createHeartbeatMonitor = (input: { intervalMs: number; threshold: number; 
   };
 };
 
-const buildSyncStreamPath = (lastSeq: number) => (lastSeq > 0 ? `/v1/sync/stream?since=${lastSeq}` : "/v1/sync/stream");
+const buildSyncStreamPath = (lastSeq: number, streamId?: string) => {
+  const path = "/v1/sync/stream";
+  if (!streamId && lastSeq === 0) return path;
+  const query = new URLSearchParams({ since: String(lastSeq) });
+  if (streamId) query.set("streamId", streamId);
+  return `${path}?${query}`;
+};
 
 export const createSyncClient = (clientOptions: ClientOptions): SyncClient => ({
   start: (input) => {
     let lastSeq = 0;
+    let streamId: string | undefined;
     let abortController: AbortController | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let closed = false;
@@ -156,14 +164,21 @@ export const createSyncClient = (clientOptions: ClientOptions): SyncClient => ({
 
     const handleEvent = (event: string, data: string) => {
       heartbeatMonitor.recordHeartbeat();
+      if (event === "init") {
+        // A new host may start at a lower sequence than the previous host.
+        const snapshot = applySnapshot(data, input);
+        streamId = snapshot.streamId;
+        lastSeq = snapshot.seq;
+        setConnected();
+        return;
+      }
       const nextSeq = applySyncEvent(event, data, input);
       if (nextSeq !== null) lastSeq = Math.max(lastSeq, nextSeq);
-      if (event === "init") setConnected();
     };
 
     const readConnection = async (signal: AbortSignal) => {
       const response = await resolveFetch(clientOptions)(
-        resolveClientUrl(resolveBaseUrl(clientOptions), buildSyncStreamPath(lastSeq)),
+        resolveClientUrl(resolveBaseUrl(clientOptions), buildSyncStreamPath(lastSeq, streamId)),
         {
           headers: Object.fromEntries(createRequestHeaders(clientOptions).entries()),
           signal,
@@ -174,7 +189,7 @@ export const createSyncClient = (clientOptions: ClientOptions): SyncClient => ({
       if (closed) return;
       // Resumed streams may contain no init event or replay rows. The existing
       // snapshot is already initialized, so transport readiness is enough.
-      if (lastSeq > 0) setConnected();
+      if (streamId || lastSeq > 0) setConnected();
       await readSseStream(response.body, ({ event, data }) => handleEvent(event, data), { signal });
     };
 

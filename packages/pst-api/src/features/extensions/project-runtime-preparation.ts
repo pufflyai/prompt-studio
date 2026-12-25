@@ -12,11 +12,12 @@ import {
   ExtensionRuntimeProjectMissingError,
 } from "./project-extension-runtime-snapshot";
 import type { createExtensionSourceCache } from "./project-extension-runtime-sources";
+import { ownRuntimeRecordStorage } from "./project-runtime-record-storage";
 
 type PreparationDeps = {
-  extensionService: ReturnType<typeof createExtensionService>;
-  projectService: ReturnType<typeof createProjectService>;
-  workspaceService: ReturnType<typeof createWorkspaceService>;
+  extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
+  projectService: Pick<ReturnType<typeof createProjectService>, "get">;
+  workspaceService: Pick<ReturnType<typeof createWorkspaceService>, "getDefault" | "list">;
 };
 
 export const prepareProjectRuntime = async (
@@ -84,8 +85,10 @@ export const prepareProjectRuntime = async (
       for (const release of releases) release();
     };
   };
+  const adoptedSources = bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources);
   return {
-    enabledSources: bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources),
+    enabledSources: adoptedSources,
+    recordStorage: ownRuntimeRecordStorage(projectId, runtime, adoptedSources),
     project,
     runtime,
     retainBackends,

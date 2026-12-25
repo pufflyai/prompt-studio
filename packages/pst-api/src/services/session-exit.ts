@@ -1,9 +1,10 @@
 import type { SessionExitCause } from "pst-api-contracts/extension-kernel";
 import type { createActivityEventsDBService } from "pst-db";
+import type { createSqliteSessionEvents } from "pst-db/sqlite";
 
 type Activity = ReturnType<typeof createActivityEventsDBService>;
 export const readSessionExit = async (
-  activity: Activity,
+  activity: Pick<Activity, "listByResource"> | Pick<ReturnType<typeof createSqliteSessionEvents>, "lastSessionExit">,
   session: {
     id: string;
     project_id: string;
@@ -12,14 +13,18 @@ export const readSessionExit = async (
   },
 ) => {
   if (!session.last_request_ended) return null;
-  const page = await activity.listByResource({
-    projectId: session.project_id,
-    resourceType: "session",
-    resourceId: session.id,
-    eventType: "session_execution_ended",
-    limit: 1,
-  });
-  const payload = page.events[0]?.payload_json;
+  const payload =
+    "lastSessionExit" in activity
+      ? activity.lastSessionExit(session.project_id, session.id)
+      : (
+          await activity.listByResource({
+            projectId: session.project_id,
+            resourceType: "session",
+            resourceId: session.id,
+            eventType: "session_execution_ended",
+            limit: 1,
+          })
+        ).events[0]?.payload_json;
   if (!payload || payload.endedAt !== session.last_request_ended || payload.startedAt !== session.last_request_started)
     return null;
   return {

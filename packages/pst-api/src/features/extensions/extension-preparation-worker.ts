@@ -42,7 +42,10 @@ const prepareCheckout = async (
   input: {
     names: string[];
     id: string;
-    options: { ref?: string; hostReleaseRef?: string; initial?: boolean };
+    options: Pick<
+      NonNullable<Parameters<typeof createSharedNamedSourceCheckout>[1]>,
+      "ref" | "hostReleaseRef" | "extensionApiMode" | "initial"
+    >;
   },
   signal: AbortSignal,
 ) => {

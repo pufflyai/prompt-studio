@@ -1,5 +1,5 @@
+import { folderWorkspaceCapabilities } from "pst-api-contracts";
 import type { JsonObject, WorkspaceProviderRef, WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
-import { folderWorkspaceCapabilities } from "pst-db";
 import type { WorkspacesRouteDeps } from "./deps";
 import { failWorkspaceCreation } from "./workspace-provider-create-failure";
 import { isBuiltInProviderId, remoteReadOnlyCapabilities, rootProviderId } from "./workspace-provider-identity";

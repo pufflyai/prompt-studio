@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { sessionCreateResponseSchema, type WorkbenchOrigin } from "pst-api-contracts";
+import { CreationIdConflict } from "../../../services/creation-id";
 import type { AppRouteHandler } from "../../../types";
 import {
   createLocalSession,
@@ -46,6 +47,19 @@ export const createSessionRoute = createRoute({
   },
 });
 
+const creationFailure = (error: unknown) => {
+  if (error instanceof CreationIdConflict || error instanceof SessionProjectFolderRequiredError)
+    return { body: { error: error.message, code: error.code }, status: 409 as const };
+  if (error instanceof HarnessOperationError) return { body: { error: error.message }, status: error.status };
+  if (
+    error instanceof SessionAgentSelectionError ||
+    error instanceof HarnessParamError ||
+    error instanceof SessionAttachmentError
+  )
+    return { body: { error: error.message }, status: 400 as const };
+  return undefined;
+};
+
 export const createSessionHandler = (
   deps: SessionsRouteDeps,
   originFor?: (request: Request) => WorkbenchOrigin | undefined,
@@ -79,16 +93,8 @@ export const createSessionHandler = (
         201,
       );
     } catch (error) {
-      if (error instanceof SessionProjectFolderRequiredError)
-        return c.json({ error: error.message, code: error.code }, 409);
-      if (error instanceof HarnessOperationError) return c.json({ error: error.message }, error.status);
-      if (
-        error instanceof SessionAgentSelectionError ||
-        error instanceof HarnessParamError ||
-        error instanceof SessionAttachmentError
-      ) {
-        return c.json({ error: error.message }, 400);
-      }
+      const failure = creationFailure(error);
+      if (failure) return c.json(failure.body, failure.status);
       throw error;
     }
   };

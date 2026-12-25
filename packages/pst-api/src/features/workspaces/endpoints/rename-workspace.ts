@@ -1,5 +1,9 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { WorkspaceNameConflictError, WorkspaceNameValidationError, WorkspaceNotRenameableError } from "pst-db";
+import {
+  WorkspaceNameConflictError,
+  WorkspaceNameValidationError,
+  WorkspaceNotRenameableError,
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { notFoundResponseSchema, renameWorkspaceBodySchema, workspaceResponseSchema } from "../dto";

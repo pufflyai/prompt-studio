@@ -1,7 +1,7 @@
 import { NativeSourceRecoveryError, type StorageOwner } from "pst-sync";
 import { editProjectedText } from "pst-sync/text";
 import * as Y from "yjs";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { checkpointInitialState, checkpointText } from "./text-checkpoint";
 
 const firstBaseline = async (current: Uint8Array, source: string | undefined, known?: Uint8Array) => {
@@ -16,7 +16,7 @@ const firstBaseline = async (current: Uint8Array, source: string | undefined, kn
 
 /** Each physical copy retains its own last observed history, separately from handler completion. */
 export const createNativeFileCopy = (
-  storage: ExtensionsRouteDeps["extensionStorageService"],
+  storage: LegacyStorage,
   input: {
     owner: StorageOwner;
     documentKey: string;

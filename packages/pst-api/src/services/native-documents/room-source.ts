@@ -1,7 +1,8 @@
 import type { NativeTextTarget } from "pst-api-contracts";
-import { NativeDocumentRoomError } from "pst-db";
+import { NativeDocumentRoomError } from "pst-api-contracts";
 import { NativeSourceRecoveryError, type StorageOwner } from "pst-sync";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { RecordDraft } from "pst-sync-contracts";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { type loadNativeMarkdownFile, NativeDocumentSourceError } from "./file-source";
 import { validateReplaySource } from "./replay-source";
 import type { NativeSourceAccess, resolveNativeTextAccess } from "./source-access";
@@ -14,6 +15,8 @@ export type NativeRoomOpenInput = NativeTextTarget & {
   projectId: string;
   signal?: AbortSignal;
   sourceState?: Uint8Array;
+  recordResume?: string;
+  recordDraft?: RecordDraft & { draftUUID: string };
   generation?: string;
   pendingUpdate?: Uint8Array;
   expectedSource?: { owner: StorageOwner; documentKey: string; generation?: string };
@@ -24,7 +27,7 @@ interface SourceDeps {
   load: (input: Parameters<typeof loadNativeMarkdownFile>[1]) => ReturnType<typeof loadNativeMarkdownFile>;
   initialize: (loaded: Loaded) => Promise<void>;
   access: (input: Parameters<typeof resolveNativeTextAccess>[1]) => Promise<RoomSource>;
-  storage: ExtensionsRouteDeps["extensionStorageService"];
+  storage: LegacyStorage;
 }
 export const loadNativeRoomSource = async (deps: Pick<SourceDeps, "load">, input: NativeRoomOpenInput) => {
   const loaded = await deps.load(input);

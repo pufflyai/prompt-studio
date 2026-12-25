@@ -208,7 +208,11 @@ describe("stream bootstrap race condition", () => {
       let resync: SSEEvent | undefined;
       for (let read = 0; !resync && read < 3; read++)
         resync = (await sse.readEvents(1)).find((event) => event.event === "init");
-      expect(resync?.data).toEqual({ tables: { sessions: [{ id: "s1", status: "step-9" }] }, seq: 10 });
+      expect(resync?.data).toEqual({
+        streamId: eventBus.streamId,
+        tables: { sessions: [{ id: "s1", status: "step-9" }] },
+        seq: 10,
+      });
       eventBus.emit("sessions", "set", { id: "s1", status: "after" });
       const [after] = await sse.readEvents(1);
       expect(after?.data).toEqual({ table: "sessions", data: { id: "s1", status: "after" }, seq: 11 });
@@ -298,7 +302,9 @@ describe("stream queue limits", () => {
     try {
       await sse.readEvents(1);
       eventBus.emit("sessions", "set", row);
-      expect(await sse.readEvents(1)).toEqual([{ event: "init", data: { tables: { sessions: [row] }, seq: 1 } }]);
+      expect(await sse.readEvents(1)).toEqual([
+        { event: "init", data: { streamId: eventBus.streamId, tables: { sessions: [row] }, seq: 1 } },
+      ]);
     } finally {
       await sse.close();
     }
@@ -331,4 +337,24 @@ describe("stream queue limits", () => {
       if (!response.bodyUsed) await response.body?.cancel();
     }
   });
+});
+
+test.each([
+  "100",
+  "Infinity",
+  "NaN",
+  "1.5",
+])("a cursor outside this process's sequence range (%s) gets current state and a usable heartbeat", async (since) => {
+  const eventBus = new EventBus();
+  eventBus.emit("projects", "set", { id: "current" });
+  const syncService = { getFullState: async () => ({ projects: [{ id: "current" }] }) };
+  const app = new Hono().get("/stream", streamHandler({ eventBus, syncService }, undefined, 10));
+  const reader = createSSEReader(await app.request(`/stream?since=${since}`));
+  try {
+    const [snapshot, heartbeat] = await reader.readEvents(2);
+    expect(snapshot).toMatchObject({ event: "init", data: { seq: 1, tables: { projects: [{ id: "current" }] } } });
+    expect(heartbeat).toEqual({ event: "heartbeat", data: { seq: 1 } });
+  } finally {
+    await reader.close();
+  }
 });

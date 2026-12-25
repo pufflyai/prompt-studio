@@ -1,10 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessAttachment } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import type { openTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../../harnesses/test-harness-registry";
 
-const waitForCompletion = async (app: Awaited<ReturnType<typeof createTestApp>>["app"], sessionId: string) => {
+const waitForCompletion = async (app: Awaited<ReturnType<typeof openTestApp>>["app"], sessionId: string) => {
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const state = await (await app.request(`/v1/sessions/${sessionId}`)).json();
     if (state.status === "completed") return;
@@ -13,7 +14,7 @@ const waitForCompletion = async (app: Awaited<ReturnType<typeof createTestApp>>[
   throw new Error("Session did not complete");
 };
 
-test("canonical attachment references and follow-up requests reach the session harness", async () => {
+testWithApp("canonical attachment references and follow-up requests reach the session harness", async (openApp) => {
   const received = Promise.withResolvers<readonly HarnessAttachment[]>();
   const registry = createTestHarnessRegistry([
     createTestHarnessRecord("local", {
@@ -26,7 +27,7 @@ test("canonical attachment references and follow-up requests reach the session h
       },
     }),
   ]);
-  const { app, close } = await createTestApp({ harnessRegistry: registry });
+  const { app, close } = await openApp({ harnessRegistry: registry });
   const headers = { "content-type": "application/json" };
   try {
     const project = await (
@@ -79,7 +80,7 @@ test("canonical attachment references and follow-up requests reach the session h
   }
 });
 
-test("queued follow-ups expose canonical queue positions alongside legacy decisions", async () => {
+testWithApp("queued follow-ups expose canonical queue positions alongside legacy decisions", async (openApp) => {
   let sessionId: string | undefined;
   const completion = Promise.withResolvers<{ status: "completed" }>();
   const started = Promise.withResolvers<void>();
@@ -93,7 +94,7 @@ test("queued follow-ups expose canonical queue positions alongside legacy decisi
       },
     }),
   ]);
-  const { app, close } = await createTestApp({ harnessRegistry: registry });
+  const { app, close } = await openApp({ harnessRegistry: registry });
   const headers = { "content-type": "application/json" };
   try {
     const project = await (

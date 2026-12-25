@@ -1,9 +1,8 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect } from "bun:test";
 import { join, resolve } from "node:path";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { openSqliteDatabase } from "pst-db/sqlite";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { type TestHome, testProjectHome } from "../../test-utils/test-project-home";
 import { writeProvisionHarnessExtension } from "../../test-utils/write-provision-harness-extension";
 import { installExtensionSource } from "../extensions/install-extension-source";
 
@@ -31,129 +30,113 @@ const fixtureAgents = [
   })),
 ];
 
+const preinstall = async ({ mode, home }: TestHome) => {
+  // Establish a fresh SQLite home before installing any user-selected tools.
+  if (mode.storage === "records") openSqliteDatabase({ home, experimental: true }).close();
+  await installExtensionSource({ source: resolve(REPO_ROOT, "packages/workbench-fixture"), extensionApiMode: mode });
+};
+
 describe("harness registry", () => {
-  const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-harness-registry-"));
-  const previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  const previousPstdioHome = process.env.PSTDIO_HOME;
+  testProjectHome(
+    "installs default harness extensions before serving agent info",
+    async ({ open }) => {
+      process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
+        { source: resolve(REPO_ROOT, "packages/workbench-fixture"), installName: "workbench-fixture" },
+      ]);
 
-  const restoreEnv = () => {
-    if (previousDefaultExtensions === undefined) {
-      delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-    } else {
-      process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-    }
-    if (previousPstdioHome === undefined) {
-      delete process.env.PSTDIO_HOME;
-    } else {
-      process.env.PSTDIO_HOME = previousPstdioHome;
-    }
-  };
+      const { app, close } = await open();
 
-  afterEach(() => {
-    restoreEnv();
-  });
+      try {
+        const res = await app.request("/v1/agents/info");
+        const agents = (await res.json()) as Array<{ id: string; name: string; availability: { type: string } }>;
 
-  afterAll(() => {
-    restoreEnv();
-    rmSync(tempRoot, { recursive: true, force: true });
-  });
+        expect(agents).toEqual(fixtureAgents);
+      } finally {
+        await close();
+      }
+    },
+    40_000,
+  );
 
-  test("installs default harness extensions before serving agent info", async () => {
-    process.env.PSTDIO_HOME = join(tempRoot, "home-defaults");
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
-      { source: resolve(REPO_ROOT, "packages/workbench-fixture"), installName: "workbench-fixture" },
-    ]);
+  testProjectHome(
+    "resolves harnesses from extensions the user installed into PSTDIO_HOME, before any project exists",
+    async (fixture) => {
+      const { open } = fixture;
+      // The user decides what lives in PSTDIO_HOME/extensions (`pst extensions add`);
+      // the host only loads what is there.
+      await preinstall(fixture);
 
-    const { app, close } = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage-defaults"),
-    });
+      const { app, close } = await open();
 
-    try {
-      const res = await app.request("/v1/agents/info");
-      const agents = (await res.json()) as Array<{ id: string; name: string; availability: { type: string } }>;
+      try {
+        const res = await app.request("/v1/agents/info");
+        const agents = (await res.json()) as Array<{ id: string; name: string; availability: { type: string } }>;
 
-      expect(agents).toEqual(fixtureAgents);
-    } finally {
-      await close();
-    }
-  }, 40_000);
+        expect(agents).toEqual(fixtureAgents);
+      } finally {
+        await close();
+      }
+    },
+    40_000,
+  );
 
-  test("resolves harnesses from extensions the user installed into PSTDIO_HOME, before any project exists", async () => {
-    // The user decides what lives in PSTDIO_HOME/extensions (`pst extensions add`);
-    // the host only loads what is there.
-    process.env.PSTDIO_HOME = join(tempRoot, "home");
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-    await installExtensionSource({ source: resolve(REPO_ROOT, "packages/workbench-fixture") });
+  testProjectHome(
+    "project-create selection disables unselected harness extensions and scopes listings",
+    async (fixture) => {
+      const { open, root: tempRoot, mode } = fixture;
+      await preinstall(fixture);
+      const secondHarness = writeProvisionHarnessExtension(
+        join(tempRoot, "sources-selection"),
+        {
+          installName: "second-harness",
+          localId: "second",
+          skillsDir: ".second/skills",
+        },
+        mode,
+      );
+      await installExtensionSource({ source: secondHarness, extensionApiMode: mode });
 
-    const { app, close } = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage"),
-    });
+      const { app, close } = await open();
 
-    try {
-      const res = await app.request("/v1/agents/info");
-      const agents = (await res.json()) as Array<{ id: string; name: string; availability: { type: string } }>;
+      try {
+        // Leaving the second harness unselected at create disables its extension for this project.
+        const project = await (
+          await app.request("/v1/projects", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(
+              folderProjectInput({ name: "fake-only", agents: ["pstdio.workbench-fixture.harness.fake"] }),
+            ),
+          })
+        ).json();
 
-      expect(agents).toEqual(fixtureAgents);
-    } finally {
-      await close();
-    }
-  }, 40_000);
+        const scoped = (await (await app.request(`/v1/agents/info?project=${project.id}`)).json()) as Array<{
+          id: string;
+        }>;
+        expect(scoped.map((agent) => agent.id)).toEqual(fixtureAgents.map((agent) => agent.id));
 
-  test("project-create selection disables unselected harness extensions and scopes listings", async () => {
-    process.env.PSTDIO_HOME = join(tempRoot, "home-selection");
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-    await installExtensionSource({ source: resolve(REPO_ROOT, "packages/workbench-fixture") });
-    const secondHarness = writeProvisionHarnessExtension(join(tempRoot, "sources-selection"), {
-      installName: "second-harness",
-      localId: "second",
-      skillsDir: ".second/skills",
-    });
-    await installExtensionSource({ source: secondHarness });
+        // Globally both harnesses stay installed and listed.
+        const globalInfo = (await (await app.request("/v1/agents/info")).json()) as Array<{ id: string }>;
+        expect(globalInfo.map((agent) => agent.id).sort()).toEqual(
+          ["pstdio.second-harness.harness.second", ...fixtureAgents.map((agent) => agent.id)].sort(),
+        );
 
-    const { app, close } = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(tempRoot, "storage-selection"),
-    });
-
-    try {
-      // Leaving the second harness unselected at create disables its extension for this project.
-      const project = await (
-        await app.request("/v1/projects", {
+        // Sessions in that project cannot use the disabled harness.
+        const sessionRes = await app.request("/v1/sessions", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(
-            folderProjectInput({ name: "fake-only", agents: ["pstdio.workbench-fixture.harness.fake"] }),
-          ),
-        })
-      ).json();
-
-      const scoped = (await (await app.request(`/v1/agents/info?project=${project.id}`)).json()) as Array<{
-        id: string;
-      }>;
-      expect(scoped.map((agent) => agent.id)).toEqual(fixtureAgents.map((agent) => agent.id));
-
-      // Globally both harnesses stay installed and listed.
-      const globalInfo = (await (await app.request("/v1/agents/info")).json()) as Array<{ id: string }>;
-      expect(globalInfo.map((agent) => agent.id).sort()).toEqual(
-        ["pstdio.second-harness.harness.second", ...fixtureAgents.map((agent) => agent.id)].sort(),
-      );
-
-      // Sessions in that project cannot use the disabled harness.
-      const sessionRes = await app.request("/v1/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          project_id: project.id,
-          title: "blocked",
-          prompt: "blocked",
-          agent: "pstdio.second-harness.harness.second",
-        }),
-      });
-      expect(sessionRes.status).toBe(400);
-    } finally {
-      await close();
-    }
-  }, 60_000);
+          body: JSON.stringify({
+            project_id: project.id,
+            title: "blocked",
+            prompt: "blocked",
+            agent: "pstdio.second-harness.harness.second",
+          }),
+        });
+        expect(sessionRes.status).toBe(400);
+      } finally {
+        await close();
+      }
+    },
+    60_000,
+  );
 });

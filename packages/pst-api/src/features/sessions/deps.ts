@@ -1,3 +1,4 @@
+import type { HistorySessionReads } from "../../services/personal-history/session-reads";
 import type { RouteDeps } from "../deps";
 
 export type SessionsRouteDeps = Pick<
@@ -5,7 +6,6 @@ export type SessionsRouteDeps = Pick<
   | "invocationAuthority"
   | "accountService"
   | "activityEventsService"
-  | "personalHistoryService"
   | "harnessRegistry"
   | "eventBus"
   | "preferencesDBService"
@@ -19,4 +19,7 @@ export type SessionsRouteDeps = Pick<
   | "localDevice"
   | "workspaceCapacityService"
   | "workspaceSessionService"
->;
+> & {
+  personalHistoryService: Omit<RouteDeps["personalHistoryService"], "getSession" | "queuedMessages"> &
+    HistorySessionReads;
+};

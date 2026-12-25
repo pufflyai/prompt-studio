@@ -6,9 +6,12 @@ import {
   createDocumentSync,
   createLiveConnection,
 } from "pst-sync/relay";
+import { legacySequences } from "../../features/legacy-storage";
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";
+import { legacyBridge } from "./legacy-bridge";
+import { legacyProjectInfo } from "./legacy-project-info";
 import { createNativeDocumentChannel } from "./native-document-channel";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import { reconcileProjectInfo } from "./project-info-owner";
@@ -31,6 +34,7 @@ export const startCoreDocumentSync = (input: {
   statusChanged?: () => void;
 }) => {
   const { config, deps } = input;
+  const projectInfo = legacyProjectInfo(deps);
   const activity = createSourceActivity(input.statusChanged);
   const owner = { workbenchId: config.workbenchId, extensionId: coreOwnerId };
   // Project info first: a new device needs the project's name and git remote before its data.
@@ -93,6 +97,7 @@ export const startCoreDocumentSync = (input: {
       const relay = (documentId: string) => {
         documentIds.add(documentId);
         return createDocumentRelay({
+          bridge: legacyBridge(config).document(space.spaceOwner, documentId),
           subscribe,
           origin: config.relayOrigin,
           space,
@@ -112,7 +117,8 @@ export const startCoreDocumentSync = (input: {
             owner,
             space,
             documentId,
-            store: deps.projectInfoService.documentStore,
+            store: projectInfo.documentStore,
+            checkpoint: legacyBridge(config).checkpoint(space.spaceOwner, documentId),
             relay: relay(documentId),
             quarantine: quarantine(documentId),
           }),
@@ -127,7 +133,7 @@ export const startCoreDocumentSync = (input: {
       numbers ??= await createResourceNumberSync({
         owner,
         space,
-        service: deps.extensionResourceSequencesService,
+        service: legacySequences(deps),
         relay,
         quarantine,
       });
@@ -155,8 +161,8 @@ export const startCoreDocumentSync = (input: {
     input.statusChanged?.();
   };
   const stops = [
-    deps.extensionResourceSequencesService.watchChanges(changed),
-    deps.projectInfoService.watchChanges((event, origin) => {
+    legacySequences(deps).watchChanges(changed),
+    projectInfo.watchChanges((event, origin) => {
       changed(event);
       if (
         origin === "relay" &&

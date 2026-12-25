@@ -76,11 +76,12 @@ export const listExtensionConnectionsHandler =
   (deps: ExtensionsRouteDeps): AppRouteHandler<typeof listExtensionConnectionsRoute> =>
   async (c) => {
     const { projectId } = c.req.valid("param");
+    const secretStorage = await deps.extensionConnectionService.secretStorageStatus();
     const [connections, savedSignIns] = await Promise.all([
       deps.extensionConnectionService.list(projectId),
       deps.extensionConnectionService.listSavedSignIns(),
     ]);
-    return c.json({ connections, savedSignIns }, 200);
+    return c.json({ connections, savedSignIns, ...(secretStorage ? { secretStorage } : {}) }, 200);
   };
 
 export const configureExtensionConnectionHandler =

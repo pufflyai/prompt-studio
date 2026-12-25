@@ -1,5 +1,5 @@
 import { basename, dirname, resolve } from "node:path";
-import { isReviewedInstallName } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, isReviewedInstallName, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision, readPackageManifestMetadata } from "pst-extensions";
 import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import { hashExtensionSourceAsync } from "../features/extensions/extension-preparation";
@@ -9,7 +9,7 @@ import {
   readBaseline,
 } from "../features/extensions/extension-upgrade-baseline";
 import type { useExtensionSourceReview } from "../features/extensions/review-extension-source";
-import type { ExtensionService } from "./extension-upgrade-service";
+import type { ExtensionService, ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 
 type Review = Parameters<Parameters<typeof useExtensionSourceReview>[7]>[0];
 
@@ -69,14 +69,17 @@ const publishedCopies = async (
     );
 };
 
-const matchingRuntime = async (path: string, hash: string | null) => {
-  const revision = await readAcceptedRevision(path);
+const matchingRuntime = async (path: string, hash: string | null, extensionApiMode: ExtensionApiMode) => {
+  const revision = await readAcceptedRevision(path, extensionApiMode);
   if (!revision || revision.sourceHash !== hash || (await hashExtensionSourceAsync(path)) !== hash) return;
   return revision;
 };
 
 export const reviewedInstallDestination = async (
-  service: ExtensionService,
+  {
+    extensionService: service,
+    extensionApiMode = legacyExtensionApi,
+  }: Pick<ExtensionUpgradeServiceDeps, "extensionService" | "extensionApiMode">,
   projectId: string,
   home: string,
   review: Review,
@@ -92,7 +95,7 @@ export const reviewedInstallDestination = async (
     if (!same && !(await exclusive())) continue;
     const baseline = same ? review.upgrade.stagedFingerprint : readBaseline(home, ref);
     if (!baseline || !unchanged(source.source_path, baseline)) continue;
-    const runtime = same ? await matchingRuntime(source.source_path, source.source_hash) : undefined;
+    const runtime = same ? await matchingRuntime(source.source_path, source.source_hash, extensionApiMode) : undefined;
     if (same && !runtime) continue;
     // Recheck under the source mutation lock after preparation and pack installation.
     const verifyBeforeActivation = async () => {
@@ -102,7 +105,7 @@ export const reviewedInstallDestination = async (
         row.installedSource.status !== "loaded" ||
         row.installedSource.source_hash !== source.source_hash ||
         row.installedSource.source_path !== source.source_path ||
-        (runtime && (await readAcceptedRevision(source.source_path))?.id !== runtime.id) ||
+        (runtime && (await readAcceptedRevision(source.source_path, extensionApiMode))?.id !== runtime.id) ||
         (!same && !(await exclusive()))
       )
         throw new ExtensionUpgradeNeedsReviewError("The published installation changed. Review the upgrade again.");

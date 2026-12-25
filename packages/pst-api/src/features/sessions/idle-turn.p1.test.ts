@@ -1,14 +1,14 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { HarnessEventSink, HarnessSteeringInput, HarnessTurnChannel } from "pst-api-contracts";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { type OpenTestApp, testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../harnesses/test-harness-registry";
 
 const backgroundTasks = [{ id: "watch", description: "Watch the extension for changes" }];
 const headers = { "content-type": "application/json" };
 
 // A run that stays open between turns, like Claude Code with a background command still running.
-const setup = async (options: { duringSteer?: (turns: HarnessTurnChannel) => void } = {}) => {
+const setup = async (open: OpenTestApp, options: { duringSteer?: (turns: HarnessTurnChannel) => void } = {}) => {
   const received: HarnessSteeringInput[] = [];
   const started = Promise.withResolvers<{ turns: HarnessTurnChannel; events: HarnessEventSink }>();
   const registry = createTestHarnessRegistry([
@@ -35,7 +35,7 @@ const setup = async (options: { duringSteer?: (turns: HarnessTurnChannel) => voi
       },
     }),
   ]);
-  const handle = await createTestApp({ harnessRegistry: registry });
+  const handle = await open({ harnessRegistry: registry });
   const project = await (
     await handle.app.request("/v1/projects", {
       method: "POST",
@@ -84,8 +84,8 @@ const setup = async (options: { duringSteer?: (turns: HarnessTurnChannel) => voi
   return { handle, owner, turns, received, followUp, queue, queued, remove, idle };
 };
 
-test("only the final idle turn alerts when a provider remains open", async () => {
-  const { handle, owner, followUp, idle } = await setup();
+testWithApp("only the final idle turn alerts when a provider remains open", async (open) => {
+  const { handle, owner, followUp, idle } = await setup(open);
   const signals: unknown[] = [];
   const off = handle.eventBus.subscribe((e) => {
     if (e.table === "desktop_signals") signals.push(e.data);
@@ -111,8 +111,8 @@ test("only the final idle turn alerts when a provider remains open", async () =>
   }
 });
 
-test("a queued follow-up cannot hide a failed idle result", async () => {
-  const { handle, owner, followUp, idle, received } = await setup();
+testWithApp("a queued follow-up cannot hide a failed idle result", async (open) => {
+  const { handle, owner, followUp, idle, received } = await setup(open);
   const signals: unknown[] = [];
   const off = handle.eventBus.subscribe((e) => {
     if (e.table === "desktop_signals") signals.push(e.data);
@@ -140,8 +140,8 @@ test("a queued follow-up cannot hide a failed idle result", async () => {
   }
 });
 
-test("a reply waits in the queue while the turn runs and goes in when the turn ends", async () => {
-  const { handle, owner, received, followUp, queued, idle } = await setup();
+testWithApp("a reply waits in the queue while the turn runs and goes in when the turn ends", async (open) => {
+  const { handle, owner, received, followUp, queued, idle } = await setup(open);
   try {
     await followUp("Yes, make the fix");
     expect(received).toHaveLength(0);
@@ -157,8 +157,8 @@ test("a reply waits in the queue while the turn runs and goes in when the turn e
   }
 });
 
-test("a reply sent during an idle turn goes in right away, one request per turn", async () => {
-  const { handle, owner, turns, received, followUp, queued, idle } = await setup();
+testWithApp("a reply sent during an idle turn goes in right away, one request per turn", async (open) => {
+  const { handle, owner, turns, received, followUp, queued, idle } = await setup(open);
   try {
     turns.idle({ backgroundTasks });
     expect(owner.idleTurn).toEqual({ backgroundTasks });
@@ -178,8 +178,8 @@ test("a reply sent during an idle turn goes in right away, one request per turn"
   }
 });
 
-test("an idle turn keeps queue order when the oldest request needs a new run", async () => {
-  const { handle, received, followUp, queued, idle } = await setup();
+testWithApp("an idle turn keeps queue order when the oldest request needs a new run", async (open) => {
+  const { handle, received, followUp, queued, idle } = await setup(open);
   try {
     await followUp("Think harder about it", { model: "other-model" });
     await followUp("Then continue");
@@ -193,8 +193,8 @@ test("an idle turn keeps queue order when the oldest request needs a new run", a
   }
 });
 
-test("removing the request that holds the queue lets the next one into the idle turn", async () => {
-  const { handle, received, followUp, queue, queued, remove, idle } = await setup();
+testWithApp("removing the request that holds the queue lets the next one into the idle turn", async (open) => {
+  const { handle, received, followUp, queue, queued, remove, idle } = await setup(open);
   try {
     await followUp("Use another model", { model: "other-model" });
     await followUp("Then continue");
@@ -210,8 +210,8 @@ test("removing the request that holds the queue lets the next one into the idle 
   }
 });
 
-test("an open question holds queued replies until the turn after it ends", async () => {
-  const { handle, owner, received, followUp, queued, idle } = await setup();
+testWithApp("an open question holds queued replies until the turn after it ends", async (open) => {
+  const { handle, owner, received, followUp, queued, idle } = await setup(open);
   try {
     await followUp("Unrelated reply");
     const ask = owner.questionService
@@ -230,9 +230,9 @@ test("an open question holds queued replies until the turn after it ends", async
   }
 });
 
-test("a turn that ends again before delivery finishes stays idle for the next request", async () => {
+testWithApp("a turn that ends again before delivery finishes stays idle for the next request", async (open) => {
   // The provider starts and finishes the delivered turn before the host confirms delivery.
-  const { handle, owner, received, followUp, queued, idle } = await setup({
+  const { handle, owner, received, followUp, queued, idle } = await setup(open, {
     duringSteer: (turns) => {
       turns.busy();
       turns.idle({ backgroundTasks });
@@ -252,8 +252,8 @@ test("a turn that ends again before delivery finishes stays idle for the next re
   }
 });
 
-test("the conversation stream reports when a turn becomes idle and when the next one starts", async () => {
-  const { handle, owner, turns } = await setup();
+testWithApp("the conversation stream reports when a turn becomes idle and when the next one starts", async (open) => {
+  const { handle, owner, turns } = await setup(open);
   try {
     const start = owner.eventStore.getHistory().length;
     turns.idle({ backgroundTasks });
@@ -267,7 +267,7 @@ test("the conversation stream reports when a turn becomes idle and when the next
   }
 });
 
-test("a run that ends during an idle turn clears the idle state for open streams", async () => {
+testWithApp("a run that ends during an idle turn clears the idle state for open streams", async (open) => {
   const exit = Promise.withResolvers<{ status: "completed" }>();
   const registry = createTestHarnessRegistry([
     createTestHarnessRecord("local", {
@@ -279,7 +279,7 @@ test("a run that ends during an idle turn clears the idle state for open streams
       },
     }),
   ]);
-  const handle = await createTestApp({ harnessRegistry: registry });
+  const handle = await open({ harnessRegistry: registry });
   try {
     const project = await (
       await handle.app.request("/v1/projects", {

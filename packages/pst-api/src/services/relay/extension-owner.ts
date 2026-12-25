@@ -11,6 +11,7 @@ import {
 import { WorkspaceTargetUnavailableError } from "../../features/extensions/command-environment/workspace-target";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createPublicationStorageAccess } from "../../features/extensions/publication/storage-access";
+import { legacyStorage } from "../../features/legacy-storage";
 import { apiLogger } from "../../lib/logger";
 import { createNativeProjectionQueue } from "../native-documents/projection-queue";
 import { createSharedArtifactMount } from "../shared-files/artifact-mount";
@@ -281,7 +282,7 @@ export const startRelayExtension = async (input: {
     failed: (_address, error) =>
       apiLogger.warn({ error, workbenchId: owner.workbenchId, extensionId }, "Artifact text projection failed"),
   });
-  const stopProjection = deps.extensionStorageService.watch(({ documentId, ...changed }) => {
+  const stopProjection = legacyStorage(deps).watch(({ documentId, ...changed }) => {
     if (changed.workbenchId !== owner.workbenchId || changed.extensionId !== extensionId) return;
     if (mounts.length && (!changed.recordIds || changed.recordIds.some((id) => id.startsWith('["artifact-file",')))) {
       filesStale = true;

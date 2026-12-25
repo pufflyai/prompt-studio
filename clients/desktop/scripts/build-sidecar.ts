@@ -24,9 +24,16 @@ if (platform !== process.platform || arch !== process.arch) {
 }
 
 const target = resolveSidecarTarget(platform, arch);
+const release = process.env.PSTDIO_DESKTOP_RELEASE === "1";
+const signing = resolveDesktopSigning({ platform, release, env: process.env });
+if (release && signing.osxSign?.identity === "-") throw new Error("Desktop releases require a signing identity.");
 const build = spawnSync("bun", ["run", "--cwd", "scripts", "build:all"], {
   cwd: repoRoot,
-  env: { ...process.env, PSTDIO_BUILD_PLATFORM_PKG: target.packageName },
+  env: {
+    ...process.env,
+    PSTDIO_BUILD_PLATFORM_PKG: target.packageName,
+    PSTDIO_BUILD_DESKTOP_RELEASE: release ? "1" : "0",
+  },
   stdio: "inherit",
 });
 if (build.status !== 0) process.exit(build.status ?? 1);
@@ -48,11 +55,7 @@ const staged = stageSidecar({
   platform,
   arch,
   version: packageJson.version,
-  macosSignIdentity: resolveDesktopSigning({
-    platform,
-    release: process.env.PSTDIO_DESKTOP_RELEASE === "1",
-    env: process.env,
-  }).osxSign?.identity,
+  macosSignIdentity: signing.osxSign?.identity,
 });
 
 await validateSidecarArtifact({

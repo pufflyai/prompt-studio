@@ -1,8 +1,10 @@
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { createSessionsDBService } from "pst-db";
+import type { createSqliteSessionsAppService } from "pst-db/sqlite";
 import { createSessionStore } from "../features/sessions/session-store";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
+import { createWithChosenId } from "./creation-id";
 import { publishCreatedResourceAnchors, publishResourceAnchorChanges } from "./resource-anchor-events";
 import { sessionNotifications } from "./session-notifications";
 import { removeSession } from "./session-removal";
@@ -22,8 +24,10 @@ type HookSessionRecord = { id: string; project_id: string; status: string; origi
 
 export type CapacityAvailableInput = { releasedSessionId?: string };
 
-export type SessionServiceDeps = {
-  sessionsDb: ReturnType<typeof createSessionsDBService>;
+type SessionDatabase = ReturnType<typeof createSessionsDBService> | ReturnType<typeof createSqliteSessionsAppService>;
+
+export type SessionServiceDeps<T extends SessionDatabase = SessionDatabase> = {
+  sessionsDb: T;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
   onSessionStarted?: (session: HookSessionRecord) => void;
@@ -106,7 +110,15 @@ const logNoOpSet = (op: string, id: string) =>
     "Sync emit skipped: no row updated",
   );
 
-export const createSessionService = (deps: SessionServiceDeps) => {
+const validateCreationAnchors =
+  (deps: SessionServiceDeps, input: { anchors?: ResourceAnchor[] }) =>
+  (row: { id: string; project_id: string | null }) =>
+    deps.validateCreatedAnchors?.(
+      { type: "session", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+      input.anchors ?? [],
+    ) ?? Promise.resolve();
+
+export const createSessionService = <T extends SessionDatabase>(deps: SessionServiceDeps<T>) => {
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
 
@@ -155,14 +167,9 @@ export const createSessionService = (deps: SessionServiceDeps) => {
   const emitResumedHook = sessionHook(deps.onSessionResumed);
   const emitStatusChanged = sessionHook(deps.onSessionStatusChanged);
 
-  const create = async (input: Parameters<typeof raw.create>[0], options: CreateSessionOptions = {}) => {
-    const session = await raw.create(
-      input,
-      (row) =>
-        deps.validateCreatedAnchors?.(
-          { type: "session", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-          input.anchors ?? [],
-        ) ?? Promise.resolve(),
+  const create = async (input: Parameters<T["create"]>[0], options: CreateSessionOptions = {}) => {
+    const session = await createWithChosenId(input.id, raw.get, () =>
+      raw.create(input, validateCreationAnchors(deps, input)),
     );
     deps.eventBus.emit("sessions", "set", session);
     publishCreatedResourceAnchors(deps.eventBus, "session", session);
@@ -173,16 +180,11 @@ export const createSessionService = (deps: SessionServiceDeps) => {
   };
 
   const createQueuedWithEntry = async (
-    input: Parameters<typeof raw.createQueuedWithEntry>[0],
+    input: Parameters<T["createQueuedWithEntry"]>[0],
     options: CreateSessionOptions = {},
   ) => {
-    const session = await raw.createQueuedWithEntry(
-      input,
-      (row) =>
-        deps.validateCreatedAnchors?.(
-          { type: "session", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-          input.anchors ?? [],
-        ) ?? Promise.resolve(),
+    const session = await createWithChosenId(input.id, raw.get, () =>
+      raw.createQueuedWithEntry(input, validateCreationAnchors(deps, input)),
     );
     deps.eventBus.emit("sessions", "set", session);
     publishCreatedResourceAnchors(deps.eventBus, "session", session);
@@ -192,7 +194,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return session;
   };
 
-  const queueExistingWithEntry = async (input: Parameters<typeof raw.queueExistingWithEntry>[0]) => {
+  const queueExistingWithEntry = async (input: Parameters<T["queueExistingWithEntry"]>[0]) => {
     const { session, entry } = await raw.queueExistingWithEntry(input);
     if (!session) return { session: null, entry: null };
 
@@ -201,7 +203,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return { session, entry };
   };
 
-  const insertEntryForActive = async (input: Parameters<typeof raw.insertEntryForActive>[0]) => {
+  const insertEntryForActive = async (input: Parameters<T["insertEntryForActive"]>[0]) => {
     const entry = await raw.insertEntryForActive(input);
     if (entry) {
       await update(input.id, {});
@@ -244,7 +246,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return updated;
   };
 
-  const update = async (id: string, input: Parameters<typeof raw.update>[1], request?: "approval" | "question") => {
+  const update = async (id: string, input: Parameters<T["update"]>[1], request?: "approval" | "question") => {
     const owner = store.get(id);
     const updated = await raw.update(id, input);
     if (!updated) {
@@ -324,7 +326,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     listByAgentSession,
     countActive,
     create,
-    importHistorical: async (input: Parameters<typeof raw.importHistorical>[0]) => {
+    importHistorical: async (input: Parameters<T["importHistorical"]>[0]) => {
       const result = await raw.importHistorical(input);
       if (result.created) deps.eventBus.emit("sessions", "set", result.session);
       if (result.workspaceLink) deps.eventBus.emit("workspace_sessions", "set", result.workspaceLink);

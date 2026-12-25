@@ -2,7 +2,7 @@ import type { StorageOwner } from "pst-sync";
 import type { SyncSpace } from "pst-sync/encryption";
 import { createLogStreamSync } from "pst-sync/logs";
 import type { DocumentRelay } from "pst-sync/relay";
-import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import type { SessionLogFiles } from "./log-files";
 
 export const genericSessionLogName = (sessionId: string, writerId: string) =>
@@ -10,7 +10,7 @@ export const genericSessionLogName = (sessionId: string, writerId: string) =>
 
 /** Personal history uses the platform transport with its existing lazy local payload files. */
 export const createPersonalLogStreams = (input: {
-  service: RouteDeps["extensionStorageService"]["logs"];
+  service: LegacyStorage["logs"];
   owner: StorageOwner;
   files: SessionLogFiles;
   namespace: string;

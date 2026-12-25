@@ -3,7 +3,7 @@ import type { TextEditingEvent, TextEditingOpened, TextWireSnapshot } from "pst-
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import type { createNativeDocumentService } from "../native-documents/documents";
 export interface TextEditingDeps {
-  documents: ReturnType<typeof createNativeDocumentService>;
+  documents: ReturnType<typeof createNativeDocumentService> & { recordFields?: true };
   access: (
     input: Parameters<typeof import("../native-documents/source-access").resolveNativeTextAccess>[1],
   ) => ReturnType<typeof import("../native-documents/source-access").resolveNativeTextAccess>;

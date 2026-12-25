@@ -1,14 +1,14 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import type { JsonPatch, SessionMessage } from "pst-api-contracts";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStream } from "../../../test-utils/session-stream";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import { inertSessionChannelHooks } from "../session-store.test-utils";
 import type { SessionEventSink } from "../session-stream-connections";
 import { followSessionRuns } from "./follow-session-runs";
 import { streamSession } from "./stream-session";
 
-test("a resumed stream waits for its owner after the run status is published", async () => {
-  const handle = await createTestApp();
+testWithApp("a resumed stream waits for its owner after the run status is published", async (open) => {
+  const handle = await open();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
     const project = await handle.deps.projectService.create({ name: "Owner publication" });
@@ -66,150 +66,152 @@ const finalReply: SessionMessage = {
   parts: [{ type: "text", text: "The run finished" }],
 };
 
-test.each([
-  "finishes",
-  "finishes before the next owner fails",
-])("the first snapshot is available when its owner %s while history is pending", async (outcome) => {
-  const handle = await createTestApp();
-  const controller = new AbortController();
-  const readStarted = Promise.withResolvers<void>();
-  const releaseHistory = Promise.withResolvers<void>();
-  const releaseRow = Promise.withResolvers<void>();
-  const terminal = Promise.withResolvers<void>();
-  const frames: JsonPatch[] = [];
-  let running: Promise<void> | undefined;
-  try {
-    const { deps } = handle;
-    const project = await deps.projectService.create({ name: "Quick owner" });
-    const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
-    const session = (await deps.sessionService.transitionStatus(row.id, "completed"))!;
-    const service = deps.sessionService;
-    const store = service.store;
-    let holdRow = false;
-    running = followSessionRuns(
-      session.id,
-      project.id,
-      {
-        ...deps,
-        sessionService: {
-          ...service,
-          async get(id) {
-            if (holdRow) await releaseRow.promise;
-            return service.get(id);
+for (const outcome of ["finishes", "finishes before the next owner fails"]) {
+  testWithApp(`the first snapshot is available when its owner ${outcome} while history is pending`, async (open) => {
+    const handle = await open();
+    const controller = new AbortController();
+    const readStarted = Promise.withResolvers<void>();
+    const releaseHistory = Promise.withResolvers<void>();
+    const releaseRow = Promise.withResolvers<void>();
+    const terminal = Promise.withResolvers<void>();
+    const frames: JsonPatch[] = [];
+    let running: Promise<void> | undefined;
+    try {
+      const { deps } = handle;
+      const project = await deps.projectService.create({ name: "Quick owner" });
+      const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
+      const session = (await deps.sessionService.transitionStatus(row.id, "completed"))!;
+      const service = deps.sessionService;
+      const store = service.store;
+      let holdRow = false;
+      running = followSessionRuns(
+        session.id,
+        project.id,
+        {
+          ...deps,
+          sessionService: {
+            ...service,
+            async get(id) {
+              if (holdRow) await releaseRow.promise;
+              return service.get(id);
+            },
           },
         },
-      },
-      patchSink(controller.signal, (patch) => {
-        frames.push(patch);
-        if (patch.path === "/session_status") terminal.resolve();
-      }),
-      async () => {
-        readStarted.resolve();
-        await releaseHistory.promise;
-        return [];
-      },
-      async () => {
-        throw new Error("The finished owner has already gone");
-      },
-    );
-    await readStarted.promise;
-    holdRow = true;
-    const owner = store.create(session.id, inertSessionChannelHooks);
-    const conversation = await owner.conversationReady;
-    conversation.push({ op: "add", path: "/messages/0", value: finalReply });
-    store.remove(session.id);
-    if (outcome === "finishes before the next owner fails") {
-      const replacement = store.create(session.id, inertSessionChannelHooks, async () => {
-        throw new Error("The new harness could not start");
-      });
-      await expect(replacement.conversationReady).rejects.toThrow("The new harness could not start");
-    }
-    releaseRow.resolve();
-    expect(await Promise.race([terminal.promise.then(() => "ready"), Bun.sleep(500).then(() => "stalled")])).toBe(
-      "ready",
-    );
-    expect(frames).toMatchObject([
-      { path: "/messages", value: [finalReply] },
-      { path: "/session_status", value: { status: "completed" } },
-    ]);
-  } finally {
-    controller.abort();
-    releaseHistory.resolve();
-    releaseRow.resolve();
-    await running;
-    await handle.close();
-  }
-});
-
-test("a live owner and its cancelled status are delivered while inactive history and the owner stay open", async () => {
-  const handle = await createTestApp();
-  const controller = new AbortController();
-  const readStarted = Promise.withResolvers<void>();
-  const live = Promise.withResolvers<void>();
-  const cancelled = Promise.withResolvers<void>();
-  const releaseHistory = Promise.withResolvers<void>();
-  const releaseOwner = Promise.withResolvers<void>();
-  const frames: JsonPatch[] = [];
-  let running: Promise<void> | undefined;
-  try {
-    const { deps } = handle;
-    const project = await deps.projectService.create({ name: "Active owner" });
-    const session = await deps.sessionService.create({
-      project_id: project.id,
-      title: "Conversation",
-      status: "in_progress",
-      agent: "test",
-    });
-    const sink = patchSink(controller.signal, (patch) => {
-      frames.push(patch);
-      if (patch.path === "/session_status" && (patch.value as { status: string }).status === "cancelled") {
-        cancelled.resolve();
+        patchSink(controller.signal, (patch) => {
+          frames.push(patch);
+          if (patch.path === "/session_status") terminal.resolve();
+        }),
+        async () => {
+          readStarted.resolve();
+          await releaseHistory.promise;
+          return [];
+        },
+        async () => {
+          throw new Error("The finished owner has already gone");
+        },
+      );
+      await readStarted.promise;
+      holdRow = true;
+      const owner = store.create(session.id, inertSessionChannelHooks);
+      const conversation = await owner.conversationReady;
+      conversation.push({ op: "add", path: "/messages/0", value: finalReply });
+      store.remove(session.id);
+      if (outcome === "finishes before the next owner fails") {
+        const replacement = store.create(session.id, inertSessionChannelHooks, async () => {
+          throw new Error("The new harness could not start");
+        });
+        await expect(replacement.conversationReady).rejects.toThrow("The new harness could not start");
       }
-    });
-    running = followSessionRuns(
-      session.id,
-      project.id,
-      deps,
-      sink,
-      async () => {
-        readStarted.resolve();
-        await releaseHistory.promise;
-        return [];
-      },
-      async (entry) => {
-        const conversation = await entry.conversationReady;
-        await sink.write("patch", { op: "replace", path: "/messages", value: conversation.getMessages() });
-        live.resolve();
-        await releaseOwner.promise;
-        return "drained";
-      },
-    );
-    await readStarted.promise;
-    const store = deps.sessionService.store;
-    const entry = store.create(session.id, inertSessionChannelHooks);
-    const conversation = await entry.conversationReady;
-    conversation.push({ op: "add", path: "/messages/0", value: finalReply });
-    await live.promise;
-    await deps.sessionService.transitionStatus(session.id, "cancelled");
-    await cancelled.promise;
-    expect(conversation.closed).toBe(false);
-    expect(frames).toMatchObject([
-      { path: "/session_status", value: { status: "in_progress" } },
-      { path: "/messages", value: [finalReply] },
-      { path: "/session_status", value: { status: "cancelled" } },
-    ]);
-    store.remove(session.id);
-  } finally {
-    controller.abort();
-    releaseHistory.resolve();
-    releaseOwner.resolve();
-    await running;
-    await handle.close();
-  }
-});
+      releaseRow.resolve();
+      expect(await Promise.race([terminal.promise.then(() => "ready"), Bun.sleep(500).then(() => "stalled")])).toBe(
+        "ready",
+      );
+      expect(frames).toMatchObject([
+        { path: "/messages", value: [finalReply] },
+        { path: "/session_status", value: { status: "completed" } },
+      ]);
+    } finally {
+      controller.abort();
+      releaseHistory.resolve();
+      releaseRow.resolve();
+      await running;
+      await handle.close();
+    }
+  });
+}
 
-test("an already observed conversation recovers a later run that finishes between owner reads", async () => {
-  const handle = await createTestApp();
+testWithApp(
+  "a live owner and its cancelled status are delivered while inactive history and the owner stay open",
+  async (open) => {
+    const handle = await open();
+    const controller = new AbortController();
+    const readStarted = Promise.withResolvers<void>();
+    const live = Promise.withResolvers<void>();
+    const cancelled = Promise.withResolvers<void>();
+    const releaseHistory = Promise.withResolvers<void>();
+    const releaseOwner = Promise.withResolvers<void>();
+    const frames: JsonPatch[] = [];
+    let running: Promise<void> | undefined;
+    try {
+      const { deps } = handle;
+      const project = await deps.projectService.create({ name: "Active owner" });
+      const session = await deps.sessionService.create({
+        project_id: project.id,
+        title: "Conversation",
+        status: "in_progress",
+        agent: "test",
+      });
+      const sink = patchSink(controller.signal, (patch) => {
+        frames.push(patch);
+        if (patch.path === "/session_status" && (patch.value as { status: string }).status === "cancelled") {
+          cancelled.resolve();
+        }
+      });
+      running = followSessionRuns(
+        session.id,
+        project.id,
+        deps,
+        sink,
+        async () => {
+          readStarted.resolve();
+          await releaseHistory.promise;
+          return [];
+        },
+        async (entry) => {
+          const conversation = await entry.conversationReady;
+          await sink.write("patch", { op: "replace", path: "/messages", value: conversation.getMessages() });
+          live.resolve();
+          await releaseOwner.promise;
+          return "drained";
+        },
+      );
+      await readStarted.promise;
+      const store = deps.sessionService.store;
+      const entry = store.create(session.id, inertSessionChannelHooks);
+      const conversation = await entry.conversationReady;
+      conversation.push({ op: "add", path: "/messages/0", value: finalReply });
+      await live.promise;
+      await deps.sessionService.transitionStatus(session.id, "cancelled");
+      await cancelled.promise;
+      expect(conversation.closed).toBe(false);
+      expect(frames).toMatchObject([
+        { path: "/session_status", value: { status: "in_progress" } },
+        { path: "/messages", value: [finalReply] },
+        { path: "/session_status", value: { status: "cancelled" } },
+      ]);
+      store.remove(session.id);
+    } finally {
+      controller.abort();
+      releaseHistory.resolve();
+      releaseOwner.resolve();
+      await running;
+      await handle.close();
+    }
+  },
+);
+
+testWithApp("an already observed conversation recovers a later run that finishes between owner reads", async (open) => {
+  const handle = await open();
   const controller = new AbortController();
   const initial = Promise.withResolvers<void>();
   const rowReadStarted = Promise.withResolvers<void>();
@@ -274,8 +276,8 @@ test("an already observed conversation recovers a later run that finishes betwee
   }
 });
 
-test("a followed queue refreshes steering when its harness attaches without a row update", async () => {
-  const handle = await createTestApp();
+testWithApp("a followed queue refreshes steering when its harness attaches without a row update", async (open) => {
+  const handle = await open();
   const controller = new AbortController();
   const firstQueue = Promise.withResolvers<void>();
   const steeringAvailable = Promise.withResolvers<void>();
@@ -321,29 +323,32 @@ test("a followed queue refreshes steering when its harness attaches without a ro
   }
 });
 
-test("a reconnect gets the current turn state before the transcript, including a missed resume", async () => {
-  const handle = await createTestApp();
-  try {
-    const { deps } = handle;
-    const project = await deps.projectService.create({ name: "Turn replay" });
-    const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
-    const owner = deps.sessionService.store.create(row.id, inertSessionChannelHooks);
-    const reconnect = async () => {
-      const controller = new AbortController();
-      const turns: unknown[] = [];
-      const sink = patchSink(controller.signal, (patch) => {
-        if (!controller.signal.aborted && patch.path === "/idle_turn") turns.push(patch.value);
-        if (patch.path === "/messages") controller.abort();
-      });
-      await streamSession(row.id, deps, sink, { projectId: project.id, remote: false, harnessId: "test" });
-      return turns;
-    };
-    const idle = { backgroundTasks: [{ id: "watcher", description: "Watch for changes" }] };
-    owner.turns.idle(idle);
-    expect(await reconnect()).toEqual([idle]);
-    owner.turns.busy();
-    expect(await reconnect()).toEqual([null]);
-  } finally {
-    await handle.close();
-  }
-});
+testWithApp(
+  "a reconnect gets the current turn state before the transcript, including a missed resume",
+  async (open) => {
+    const handle = await open();
+    try {
+      const { deps } = handle;
+      const project = await deps.projectService.create({ name: "Turn replay" });
+      const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
+      const owner = deps.sessionService.store.create(row.id, inertSessionChannelHooks);
+      const reconnect = async () => {
+        const controller = new AbortController();
+        const turns: unknown[] = [];
+        const sink = patchSink(controller.signal, (patch) => {
+          if (!controller.signal.aborted && patch.path === "/idle_turn") turns.push(patch.value);
+          if (patch.path === "/messages") controller.abort();
+        });
+        await streamSession(row.id, deps, sink, { projectId: project.id, remote: false, harnessId: "test" });
+        return turns;
+      };
+      const idle = { backgroundTasks: [{ id: "watcher", description: "Watch for changes" }] };
+      owner.turns.idle(idle);
+      expect(await reconnect()).toEqual([idle]);
+      owner.turns.busy();
+      expect(await reconnect()).toEqual([null]);
+    } finally {
+      await handle.close();
+    }
+  },
+);

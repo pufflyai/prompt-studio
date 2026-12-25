@@ -1,36 +1,41 @@
 import { expect, spyOn, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { createTestApp } from "./test-utils/create-test-app";
+import { join } from "node:path";
+import { readLogEntries } from "./test-utils/read-log-entries";
+import { testProjectHome } from "./test-utils/test-project-home";
 
-test("startup logs each step at the default level with the database worker", async () => {
-  const logPath = process.env.PSTDIO_LOG_PATH as string;
-  const previousLines = existsSync(logPath) ? readFileSync(logPath, "utf8").split("\n").filter(Boolean).length : 0;
-  const app = await createTestApp();
-  // Readiness excludes background discovery; let that phase finish before requesting shutdown.
+testProjectHome("startup logs the selected engine phases at the default level", async ({ open, mode, root }) => {
+  const previous = process.env.PSTDIO_LOG_PATH;
+  const logPath = join(root, "startup.jsonl");
+  process.env.PSTDIO_LOG_PATH = logPath;
   try {
-    await app.extensionsReady;
+    const app = await open();
+    // Readiness excludes background discovery; let that phase finish before requesting shutdown.
+    try {
+      await app.extensionsReady;
+    } finally {
+      await app.close();
+    }
   } finally {
-    await app.close();
+    if (previous === undefined) delete process.env.PSTDIO_LOG_PATH;
+    else process.env.PSTDIO_LOG_PATH = previous;
   }
-
-  const phases = readFileSync(logPath, "utf8")
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .slice(previousLines)
-    .map((line) => JSON.parse(line) as { event?: string; phase?: string; elapsedMs?: number })
-    .filter((entry) => entry.event === "runtime.startup.phase");
-
-  expect(phases.slice(0, 5).map((entry) => entry.phase)).toEqual([
-    "database_locked",
-    "database_engine_loaded",
-    "database_opened",
-    "database_index_nodes",
-    "database_migrated",
-  ]);
+  const rows = await readLogEntries(logPath);
+  const phases = rows.filter((entry) => entry.event === "runtime.startup.phase");
+  const expected =
+    mode.storage === "records"
+      ? ["database_migrated"]
+      : [
+          "database_locked",
+          "database_engine_loaded",
+          "database_image_restored",
+          "database_opened",
+          "database_index_nodes",
+          "database_migrated",
+        ];
+  expect(phases.slice(0, expected.length).map((entry) => entry.phase)).toEqual(expected);
   expect(
     phases
-      .slice(5)
+      .slice(expected.length)
       .map((entry) => entry.phase)
       .sort(),
   ).toEqual(["app_ready", "extensions_ready"]);
@@ -53,7 +58,10 @@ test("the sidecar preserves the desktop progress protocol without duplicating st
       phase: "extensions_ready",
       elapsedMs: expect.any(Number),
     });
-    expect(readFileSync(process.env.PSTDIO_LOG_PATH, "utf8")).toContain("Runtime startup progress");
+    const entries = await readLogEntries(process.env.PSTDIO_LOG_PATH);
+    expect(entries).toContainEqual(
+      expect.objectContaining({ msg: "Runtime startup progress", phase: "extensions_ready" }),
+    );
   } finally {
     output.mockRestore();
     if (previous === undefined) delete process.env.PSTDIO_DESKTOP_SIDECAR;

@@ -1,19 +1,23 @@
 import type {
-  CommandMiddlewareHandler,
   CommandPaletteContribution,
-  CommandRunHandler,
   DeclaredExtensionConnection,
-  ExtensionDefinition,
   ExtensionSourceKind,
   HarnessProvider,
-  HookDefinition,
   JsonObject,
   Localizable,
   MenuContribution,
   ParamObjectSchema,
-  RendererCallback,
-  WorkspaceTypeProvider,
 } from "@pstdio/sdk/extensions";
+import type {
+  ExtensionApiMode,
+  HostCommandContext,
+  HostEventContext,
+  HostExtensionContext,
+  HostExtensionDefinition,
+  HostExtensionHandler,
+  HostWorkspaceTypeProvider,
+} from "pst-api-contracts/extension-host";
+import type { RecordKindDeclarations, RecordReadModelBundle } from "pst-api-contracts/extension-kernel";
 import type {
   RuntimeActivityItemRecord,
   RuntimeCommandPaletteResourceRecord,
@@ -56,7 +60,10 @@ export interface NormalizedExtension {
   /** Path to the imported contributions entry file. */
   sourcePath: string;
   sourceKind: ExtensionSourceKind;
-  definition: ExtensionDefinition;
+  definition: HostExtensionDefinition;
+  extensionApiMode?: ExtensionApiMode;
+  /** Owned normalized metadata, available only after this definition passed validation. */
+  recordStorage?: { kinds: RecordKindDeclarations; readModels?: readonly RecordReadModelBundle[] };
 }
 
 export interface RuntimeCliContribution {
@@ -98,7 +105,7 @@ export interface RuntimeCommandRecord {
   /** Runtime ids of the contracts this command implements and whose params check passed. */
   implements?: readonly string[];
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with extension-specific params
-  run: CommandRunHandler<any, any>;
+  run: HostExtensionHandler<HostCommandContext, any, any>;
 }
 
 export interface RuntimeConnectionRecord {
@@ -134,7 +141,7 @@ export interface RuntimePrivateHandlerRecord {
   operation: string;
   collectionQuery?: { mode: "paged" | "static"; maxRows?: number };
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with renderer-specific input
-  handler: RendererCallback<any, any>;
+  handler: HostExtensionHandler<HostExtensionContext, any, any>;
 }
 
 export interface RuntimeMiddlewareRecord {
@@ -145,7 +152,7 @@ export interface RuntimeMiddlewareRecord {
   sourcePath: string;
   commandId: string;
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with extension-specific params
-  handler: CommandMiddlewareHandler<any>;
+  handler: HostExtensionHandler<HostCommandContext, any, import("@pstdio/sdk/extensions").CommandMiddlewareResult>;
 }
 
 export interface RuntimeHookRecord {
@@ -156,7 +163,7 @@ export interface RuntimeHookRecord {
   sourcePath: string;
   eventId: string;
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with event-specific payload
-  handler: HookDefinition<any>["run"];
+  handler: HostExtensionHandler<HostEventContext, any, void>;
 }
 
 export interface RuntimeArtifactMount {
@@ -210,7 +217,7 @@ export interface RuntimeWorkspaceTypeRecord {
   extensionId: string;
   name: string;
   sourcePath: string;
-  provider: WorkspaceTypeProvider;
+  provider: HostWorkspaceTypeProvider;
 }
 
 export interface RuntimeTranslationRecord {

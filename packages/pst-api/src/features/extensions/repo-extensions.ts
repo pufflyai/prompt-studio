@@ -1,4 +1,5 @@
 import { basename, join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import { readAcceptedRevision } from "pst-extensions";
 import type { createExtensionService, SyncInstalledSourceInput } from "../../services/extension-service";
@@ -24,6 +25,7 @@ type InstalledSourcesService = Pick<
 >;
 
 type SyncRepoExtensionsForProjectInput = {
+  extensionApiMode?: ExtensionApiMode;
   discover?: boolean;
   /**
    * Which newly discovered folders to enable. Omit it to enable every new folder. A folder
@@ -111,16 +113,16 @@ const placeNewFolder = async (
 const keepsOff = (input: Pick<SyncRepoExtensionsForProjectInput, "enable">, name: string, existing: unknown) =>
   !existing && !!input.enable && !input.enable(name);
 
-type RepoExtensionReaders = {
-  hash: (path: string) => string | Promise<string>;
-  load: typeof loadExtensionSource;
-};
-
-const loadRepoExtension = async (sourcePath: string, manifestOnly: boolean, load: typeof loadExtensionSource) => {
+/** A folder that stays off is read from its manifest only, so its code is never imported. */
+const loadRepoExtension = async (
+  sourcePath: string,
+  manifestOnly: boolean,
+  load: typeof loadExtensionSource,
+  extensionApiMode: ExtensionApiMode,
+) => {
   try {
-    if (!manifestOnly) return await load(sourcePath);
-    // A folder that stays off is read from its manifest only, so its code is never imported.
-    const accepted = await readAcceptedRevision(sourcePath);
+    if (!manifestOnly) return await load(sourcePath, { accepted: true, extensionApiMode });
+    const accepted = await readAcceptedRevision(sourcePath, extensionApiMode);
     return readExtensionSourceMetadata(accepted?.packagePath ?? sourcePath);
   } catch (error) {
     // A broken folder is skipped. A denied one is reported so the caller knows it still exists.
@@ -129,9 +131,13 @@ const loadRepoExtension = async (sourcePath: string, manifestOnly: boolean, load
   }
 };
 
-const readRepoExtension = async (sourcePath: string, manifestOnly: boolean, { hash, load }: RepoExtensionReaders) => {
+const readRepoExtension = async (
+  sourcePath: string,
+  manifestOnly: boolean,
+  { hash, load, extensionApiMode }: ReturnType<typeof sourceReaders>,
+) => {
   try {
-    const loaded = await loadRepoExtension(sourcePath, manifestOnly, load);
+    const loaded = await loadRepoExtension(sourcePath, manifestOnly, load, extensionApiMode);
     if (!loaded || loaded === "denied") return loaded;
     return { loaded, sourceHash: await hash(sourcePath) };
   } catch (error) {
@@ -161,10 +167,15 @@ const sourceInputFor = (
     version: loaded.metadata.version,
   }) satisfies SyncInstalledSourceInput;
 
+const sourceReaders = (input: SyncRepoExtensionsForProjectInput) => ({
+  load: input.loadExtension ?? loadExtensionSource,
+  extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+  hash: input.hashExtension ?? hashExtensionSourceAsync,
+});
+
 export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForProjectInput) => {
   const root = repoExtensionsRoot(input.repoPath);
-  const load = input.loadExtension ?? ((path: string) => loadExtensionSource(path, { accepted: true }));
-  const hash = input.hashExtension ?? hashExtensionSourceAsync;
+  const readers = sourceReaders(input);
   const placed = { conflicting: [] as string[], disabled: [] as string[], enabled: [] as string[] };
   const skipped: string[] = [];
   const presentSourcePaths = new Set<string>();
@@ -181,7 +192,7 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     const existing = instancesBySourcePath.get(sourcePath);
     const register = keepsOff(input, name, existing);
 
-    const read = await readRepoExtension(sourcePath, register || existing?.instance.enabled === false, { hash, load });
+    const read = await readRepoExtension(sourcePath, register || existing?.instance.enabled === false, readers);
     // A denied folder still exists. Treating it as removed would turn the extension off.
     if (read) presentSourcePaths.add(sourcePath);
     if (!read || read === "denied") {

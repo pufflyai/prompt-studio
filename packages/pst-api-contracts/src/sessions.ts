@@ -134,6 +134,7 @@ export const sessionAttachmentSchema = z.object({
 });
 
 export const createSessionInputSchema = z.object({
+  id: z.uuid().optional().describe("Chosen session UUID, for retry-safe automation effects."),
   source: sessionMessageSourceSchema.optional(),
   project_id: z.string().min(1),
   device_id: z.string().min(1).optional(),

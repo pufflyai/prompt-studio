@@ -3,6 +3,7 @@ import { apiLogger } from "../../../lib/logger";
 import type { ExtensionsRouteDeps } from "../deps";
 import { activatePublishedSet } from "./activate";
 import { openPublishedCatalog, publishedEntries } from "./catalog";
+import { listPublishedChoices } from "./catalog-access";
 import { PublicationChangedError } from "./types";
 
 interface ReconciliationInput {
@@ -72,9 +73,9 @@ export const startManagedProjectUpdates = (deps: ExtensionsRouteDeps) =>
     policy: (id, signal) => deps.accountService.readManagedProjectPolicy(id, signal),
     apply: async (projectId, signal) => {
       const catalog = await openPublishedCatalog(deps, projectId, signal);
-      const entries = publishedEntries(await catalog.list());
+      const entries = publishedEntries(await listPublishedChoices(catalog));
       return activatePublishedSet(deps, projectId, entries, signal, false, async () => {
-        if (canonicalJson(publishedEntries(await catalog.list())) !== canonicalJson(entries))
+        if (canonicalJson(publishedEntries(await listPublishedChoices(catalog))) !== canonicalJson(entries))
           throw new PublicationChangedError();
       });
     },

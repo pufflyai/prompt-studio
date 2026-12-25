@@ -16,9 +16,12 @@ export const expectGithubResources = async (input: {
         body: JSON.stringify({ params }),
       },
     );
-    expect(response.status).toBe(200);
+    expect(response.status, response.ok ? undefined : await response.text()).toBe(200);
     const result = (await response.json()) as { outcome: { ok: boolean; value: T } };
-    expect(result.outcome.ok).toBe(true);
+    expect(
+      result.outcome.ok,
+      result.outcome.ok ? undefined : `${owner}.${command} ${JSON.stringify(result.outcome)}`,
+    ).toBe(true);
     return result.outcome.value;
   };
   const pr = await execute<ResourceRef>("github", "pull-requests.import", {

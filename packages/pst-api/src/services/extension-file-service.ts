@@ -13,6 +13,7 @@ import type { createAssetTransferService } from "./asset-transfer-service";
 import type { createFileService } from "./file-service";
 import { createBlobOwnerResolver } from "./shared-files/blob-owner";
 import { blobHash } from "./shared-files/file-state";
+import type { LocalExtensionFile } from "./sqlite-extension-files";
 
 export type ExtensionFileServiceDeps = {
   extensionFilesDBService: ReturnType<typeof createExtensionFilesDBService>;
@@ -217,8 +218,12 @@ export const createExtensionFileService = (deps: ExtensionFileServiceDeps) => {
     }
     return fileRow(resolved.owner, await storage.records.read(record.recordId));
   };
-  const read = async (file: NonNullable<Awaited<ReturnType<typeof getOwnedFile>>>, signal?: AbortSignal) => {
+  const read = async (
+    file: NonNullable<Awaited<ReturnType<typeof getOwnedFile>>> | LocalExtensionFile,
+    signal?: AbortSignal,
+  ) => {
     signal?.throwIfAborted();
+    if (!("asset" in file)) throw new Error("Missing shared file asset");
     if (file.nativeContent) return file.nativeContent.stream();
     if (file.nativeDocumentKey) throw new NativeSourcePendingError();
     return deps.assetTransferService.read(

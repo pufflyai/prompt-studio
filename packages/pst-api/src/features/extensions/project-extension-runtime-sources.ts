@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   inspectExtensionLoadKey,
@@ -39,7 +40,11 @@ export const canonicalSourcePath = (sourcePath: string) => {
 // concurrent read. Bun retains each import identity for the process lifetime, so this
 // cache is the runtime's memory invariant. Harness workers also live as long as their
 // provider's import, so importing an unchanged source again would stop running agents.
-export const createExtensionSourceCache = (input: { loadSources?: typeof loadExtensionSources }) => {
+export const createExtensionSourceCache = (input: {
+  loadSources?: typeof loadExtensionSources;
+  extensionApiMode?: ExtensionApiMode;
+}) => {
+  const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
   const candidates = new Map<string, Map<string, Promise<CachedSource | null>>>();
   const inspectCandidate = (source: LoadableExtensionSource, revision: PreparedExtensionRevision) => {
     const path = canonicalSourcePath(source.source_path);
@@ -51,6 +56,7 @@ export const createExtensionSourceCache = (input: { loadSources?: typeof loadExt
         extensionPackages: [{ path: source.source_path, sourceKind: source.source_kind }],
         preparedRevision: revision,
         immutableAssets: true,
+        extensionApiMode,
         ...(revision.prebuiltRelease && { prepareRuntime: preparePrebuiltHarnessRuntime }),
       }).then((loaded) => (loaded.sources[0] ? { diagnostics: loaded.diagnostics, source: loaded.sources[0] } : null));
       byRevision.set(revision.id, work);
@@ -93,6 +99,7 @@ export const createExtensionSourceCache = (input: { loadSources?: typeof loadExt
     return (input.loadSources ?? loadExtensionSources)({
       extensionPackages: [{ path: source.source_path, sourceKind: source.source_kind }],
       immutableAssets: true,
+      extensionApiMode,
     });
   };
 
@@ -112,8 +119,10 @@ export const createExtensionSourceCache = (input: { loadSources?: typeof loadExt
     if (cached && !uncheckedPaths.has(key)) return cached.loading;
     uncheckedPaths.delete(key);
     const loading: Promise<CachedSource | null> = (async () => {
-      const accepted = await readAcceptedRevision(installedSource.source_path);
-      const inspect = input.loadSources ? hashExtensionSourceAsync : inspectExtensionLoadKey;
+      const accepted = await readAcceptedRevision(installedSource.source_path, extensionApiMode);
+      const inspect = input.loadSources
+        ? hashExtensionSourceAsync
+        : (path: string) => inspectExtensionLoadKey(path, extensionApiMode);
       // The default loader returns the input identity it computes during preparation.
       // Only rechecks and loaders without a prepared revision need a separate scan.
       let loadKey = accepted ? `${accepted.loadKey}:${accepted.id}` : null;
@@ -179,7 +188,7 @@ export const createExtensionSourceCache = (input: { loadSources?: typeof loadExt
           if (installedSource.last_error_json?.code === "extension_identity_conflict") return null;
           if (
             !existsSync(join(installedSource.source_path, "package.json")) &&
-            !(await readAcceptedRevision(installedSource.source_path))
+            !(await readAcceptedRevision(installedSource.source_path, extensionApiMode))
           ) {
             // A transient rename can hide the source while an upgrade is being promoted.
             return lastHealthyByPath.get(canonicalSourcePath(installedSource.source_path)) ?? null;

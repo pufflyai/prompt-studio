@@ -116,6 +116,38 @@ describe("sync client", () => {
     }
   });
 
+  it("uses the replacement snapshot cursor even when the new host starts from zero", async () => {
+    const streams = [createSseStream(), createSseStream(), createSseStream()];
+    const paths: string[] = [];
+    const client = createClient({
+      baseUrl: "http://sync.test",
+      fetch: (async (input) => {
+        const url = new URL(String(input));
+        paths.push(url.pathname + url.search);
+        return streams[paths.length - 1]!.response;
+      }) as typeof fetch,
+    });
+    let snapshots = 0;
+    const connection = client.sync.start({
+      reconnectDelayMs: 1,
+      getWriter: () => ({ truncateAndWrite: () => snapshots++, upsert: mock(), remove: mock() }),
+    });
+    activeConnections.push(connection);
+    streams[0]!.send("init", { tables: { projects: [] }, streamId: "old", seq: 10 });
+    await waitFor(() => snapshots === 1);
+    streams[0]!.close();
+    await waitFor(() => paths.length === 2);
+    streams[1]!.send("init", { tables: { projects: [] }, streamId: "new", seq: 0 });
+    await waitFor(() => snapshots === 2);
+    streams[1]!.close();
+    await waitFor(() => paths.length === 3);
+    expect(paths).toEqual([
+      "/v1/sync/stream",
+      "/v1/sync/stream?since=10&streamId=old",
+      "/v1/sync/stream?since=0&streamId=new",
+    ]);
+  });
+
   it("connects to the sync stream and projects init rows", async () => {
     const stream = createSseStream();
     const calls: Array<{ init: RequestInit; url: string }> = [];

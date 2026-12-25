@@ -17,11 +17,13 @@ const prepareFixtures = async (
   profile: "candidate" | "compatibility" = "candidate",
 ) => {
   const names = JSON.parse(env.E2E_FIXTURE_EXTENSIONS ?? JSON.stringify(uiFixtureExtensions)) as string[];
-  // Older production providers keep the public contract they were built against.
-  // Planner explicitly exercises the candidate contract in this implementation.
-  const dependencies = Object.fromEntries(
-    names.map((name) => [name, profile === "compatibility" && name !== "pstdio-planner" ? "declared" : "candidate"]),
-  ) as Record<string, "declared" | "candidate">;
+  // The shipping Planner imports collection helpers removed in API 0.7.
+  // Its SQLite counterpart must exercise the packed SDK just like the other pilot consumers.
+  const dependencies: Record<string, "declared" | "candidate"> = {};
+  for (const name of names) {
+    const shippingPlanner = name === "pstdio-planner" && env.E2E_SQLITE !== "1";
+    dependencies[name] = profile === "compatibility" || shippingPlanner ? "declared" : "candidate";
+  }
   const started = performance.now();
   const reused = env.E2E_PREPARED_FIXTURES
     ? copyPreparedFixtures(env.E2E_PREPARED_FIXTURES, env.E2E_HOME!, names, dependencies)

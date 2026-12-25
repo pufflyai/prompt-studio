@@ -3,7 +3,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { TEST_TIMEOUT } from "../cli/timeouts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { logTestPhase } from "../scripts/log-test-phase";
@@ -28,7 +28,7 @@ export const createRuntimeHome = () => {
 };
 
 export const createRuntimeEnv = (home: string) => {
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: home,
     PSTDIO_DB_PATH: join(home, "pstdio.db"),
@@ -168,7 +168,7 @@ export const runAutomationQuit = async () => {
       version: "1.0.0",
       type: "module",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   // Catch up yesterday's annual tick without waiting for a wall-clock minute boundary.

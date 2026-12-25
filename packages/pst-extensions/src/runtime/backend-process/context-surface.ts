@@ -1,5 +1,11 @@
 import { storagePositionsDevice } from "pst-api-contracts";
-import type { ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
+import {
+  type ExtensionApiMode,
+  extensionContextApi,
+  type LegacyExtensionStorageApi,
+  type RecordsContextData,
+  recordsContextData,
+} from "pst-api-contracts/extension-host";
 import { isNavigationScoped } from "../runner/host-context";
 import { serviceSurfaces } from "./service-surfaces";
 import type { BackendSurface } from "./surface";
@@ -114,6 +120,32 @@ type ContextData = {
   extensionId?: string;
   navigation?: unknown;
   storage?: unknown;
+  [extensionContextApi]?: ExtensionApiMode;
+};
+
+const recordsStorageSurface = (storage: unknown, filePrefix: string) => {
+  const data = (storage as { records?: Record<symbol, RecordsContextData> } | undefined)?.records?.[recordsContextData];
+  if (!data) throw new Error("Records host context is missing its bound identity data");
+  return object({
+    records: object({
+      projectId: value,
+      ...calls("get", "getMany", "deletion", "canMigrate", "query", "count", "refs", "commit", "outcome"),
+      ids: object({
+        create: { kind: "local", name: "storageId" },
+        derive: { kind: "local", name: "recordDerivedId", namespace: data.deriveNamespace },
+      }),
+      positions: object({ between: { kind: "local", name: "recordPosition", deviceId: data.positionDevice } }),
+      watch: { kind: "records-watch" },
+      readModels: object({
+        ...calls("select", "project", "summarize", "validate"),
+        prepare: { kind: "record-model-prepare" },
+        watch: { kind: "record-model-watch" },
+      }),
+      migrate: { kind: "records-migrate", namespace: data.namespace },
+    }),
+    assets: object({ ...calls("getTransfer", "cancel", "read", "verifyComplete"), stage: { kind: "asset-stage" } }),
+    files: blobs(filePrefix),
+  });
 };
 
 // The host still ends a session with the call that opened it; the worker's handle stays readable until dropped.
@@ -127,8 +159,10 @@ const terminalSurface = object({
 
 /** Describes only supported services that are present on this invocation's host context. */
 export const extensionContextSurface = (context: ContextData) => {
-  const { projectId, extensionId } = context;
-  const storage = context.storage as Partial<Pick<ExtensionStorageApi, "private" | "positions">> | undefined;
+  const { projectId, extensionId, storage } = context;
+  const legacyStorage = storage as Partial<Pick<LegacyExtensionStorageApi, "private" | "positions">> | undefined;
+  const records = context[extensionContextApi]?.storage === "records";
+  const filePrefix = `/v1/projects/${encodeURIComponent(projectId)}/extensions/${encodeURIComponent(extensionId ?? "")}/files/`;
   const services: Members = {
     ...serviceSurfaces,
     logger: object({ info: notify, warn: notify, error: notify }),
@@ -150,14 +184,23 @@ export const extensionContextSurface = (context: ContextData) => {
     state: object(calls("get", "set", "delete")),
     ...calls("localDirectory"),
     terminal: terminalSurface,
-    storage: storageSurface(projectId, {
-      deviceId: ((storage as { positions?: object } | undefined)?.positions as Record<symbol, string> | undefined)?.[
-        storagePositionsDevice
-      ],
-      privateVersion: storage?.private?.version,
-      filePrefix: `/v1/projects/${encodeURIComponent(projectId)}/extensions/${encodeURIComponent(extensionId ?? "")}/files/`,
-    }),
+    storage: records
+      ? recordsStorageSurface(storage, filePrefix)
+      : storageSurface(projectId, {
+          deviceId: (legacyStorage?.positions as Record<symbol, string> | undefined)?.[storagePositionsDevice],
+          privateVersion: legacyStorage?.private?.version,
+          filePrefix,
+        }),
   };
+  if (records)
+    services.activity = object(
+      calls("capabilities", "query", "get", "publish", "resolve", "attach", "readAttachment", "handoff", "importEntry"),
+    );
+  if (records && services.sessions?.kind === "object") {
+    const members = { ...services.sessions.members };
+    delete members.listActivity;
+    services.sessions = object({ ...members, actions: object(calls("record", "recent")) });
+  }
   return object({
     ...values(
       "projectId",
@@ -168,6 +211,8 @@ export const extensionContextSurface = (context: ContextData) => {
       "source",
       "commandId",
       "invocationId",
+      "run",
+      "schedule",
       "invocation",
       "resource",
       "attachment",

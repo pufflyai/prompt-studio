@@ -1,17 +1,17 @@
-import { expect, test } from "bun:test";
-import { createTestApp } from "../../../test-utils/create-test-app";
+import { expect } from "bun:test";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
+import { testWithApp } from "../../../test-utils/test-with-app";
 import {
   createTestHarnessRecord,
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 
-test("an active control retains its reply when its original turn finishes", async () => {
+testWithApp("an active control retains its reply when its original turn finishes", async (openApp) => {
   const turnDone = Promise.withResolvers<import("pst-api-contracts").HarnessExit>();
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  const app = await createTestApp({
+  const app = await openApp({
     harnessRegistry: createTestHarnessRegistry([
       createTestHarnessRecord("control-race", {
         provider: {

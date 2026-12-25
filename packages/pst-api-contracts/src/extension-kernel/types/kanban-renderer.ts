@@ -8,6 +8,7 @@ import type { NavigationTarget, NavigationTargetPage } from "./navigation-target
 import type { ParamObjectSchema } from "./params";
 import type { RendererContributionBase, RendererEventReference } from "./renderer-base";
 import type { RendererContext, ResourceRef } from "./resources";
+import type { SavedViewStorageDeclaration } from "./saved-views";
 import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export type KanbanRendererViewMode = "board" | "list";
@@ -217,6 +218,8 @@ export interface KanbanRendererMove {
 }
 
 export interface KanbanRendererContribution extends RendererContributionBase {
+  /** Persist saved views as this extension's records. */
+  views?: SavedViewStorageDeclaration;
   /** Accept fieldsOnly queries for saved view validation. Paged providers still return valid page metadata. */
   supportsFieldsOnly?: boolean;
   /** Opt in to bounded provider-owned filtering, sorting, search and paging. */

@@ -1,3 +1,4 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision } from "pst-extensions";
 import { createExtensionSourceWatcher, hashExtensionSource } from "pst-extensions/authoring";
 import type { PreparationEvent } from "pst-extensions/preparation-client";
@@ -5,12 +6,13 @@ import { publishPreparationEvent } from "pst-extensions/preparation-server";
 import { createLocalExtensionRootWatcher } from "./extension-root-watcher";
 
 interface WatchState {
+  extensionApiMode?: ExtensionApiMode;
   sources: { install_name: string; source_path: string; source_hash?: string | null }[];
   roots: { path: string; ownerRoot: string }[];
   watcher: { refresh(path?: string): Promise<void>; dispose(): void };
 }
 const watchers = new Map<string, WatchState>();
-export type WatchUpdate = { id: string } & (
+export type WatchUpdate = { id: string; extensionApiMode?: ExtensionApiMode } & (
   | { kind: "sources"; rows: WatchState["sources"]; sourcePaths: string[]; reconcileAll: boolean }
   | { kind: "roots"; rows: WatchState["roots"] }
 );
@@ -37,7 +39,13 @@ export const updatePreparationWatcher = async (
       let changed = false;
       let observedHash: string | undefined;
       try {
-        const baseline = (await readAcceptedRevision(row.source_path))?.sourceHash ?? row.source_hash;
+        const baseline =
+          (
+            await readAcceptedRevision(
+              row.source_path,
+              input.extensionApiMode ?? existing?.extensionApiMode ?? legacyExtensionApi,
+            )
+          )?.sourceHash ?? row.source_hash;
         observedHash = sourceHash(row.source_path);
         changed = Boolean(baseline && observedHash && observedHash !== baseline);
       } catch (error) {
@@ -47,7 +55,8 @@ export const updatePreparationWatcher = async (
     }
   };
   if (existing) {
-    const previous = { sources: existing.sources, roots: existing.roots };
+    const previous = { sources: existing.sources, roots: existing.roots, extensionApiMode: existing.extensionApiMode };
+    existing.extensionApiMode = input.extensionApiMode ?? existing.extensionApiMode;
     if (input.kind === "sources") existing.sources = input.rows;
     else existing.roots = input.rows;
     try {
@@ -63,6 +72,7 @@ export const updatePreparationWatcher = async (
     return;
   }
   const state: WatchState = {
+    extensionApiMode: input.extensionApiMode,
     sources: input.kind === "sources" ? input.rows : [],
     roots: input.kind === "roots" ? input.rows : [],
     watcher: null!,

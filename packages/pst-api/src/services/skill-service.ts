@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { PageQuery, Skill, SkillFile } from "pst-api-contracts";
+import { pageBoundary, pageLimit, queryPage } from "pst-api-contracts";
 import type { createExtensionSkillPreferencesDBService, createSkillsDBService } from "pst-db";
-import { pageBoundary, pageLimit, queryPage } from "pst-db";
 import type { ProjectExtensionRuntimeCatalog } from "../features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "../features/sync/event-bus";
 import type { createFileService } from "./file-service";
@@ -11,6 +11,7 @@ import {
   type InternalSkill,
   listExtensionSkills,
 } from "./skill-catalog";
+import type { SkillReadService } from "./skill-read-service";
 
 type DbSkill = Awaited<ReturnType<ReturnType<typeof createSkillsDBService>["getByName"]>>;
 type ProjectSkill = NonNullable<DbSkill>;
@@ -209,11 +210,17 @@ export const createSkillService = (deps: SkillServiceDeps) => {
 
   return {
     list,
+    storage: "legacy" as const,
     query,
     getByName,
     create,
     update,
     setPreference,
     remove,
+    close: async () => {},
+  } satisfies SkillReadService & {
+    create: typeof create;
+    update: typeof update;
+    remove: typeof remove;
   };
 };

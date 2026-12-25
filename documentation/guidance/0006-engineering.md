@@ -60,8 +60,8 @@
 
 ## 6. Extension storage
 
-Follow the [canonical book](../requirement-book/book.json), RB 7.A.11.
+Follow the [canonical book](../requirement-book/book.json), RB 7.A.11 through RB 7.A.14.
 
 ## 7. Public extension API
 
-Follow the [canonical book](../requirement-book/book.json), RB 6.A.32. Public extension compatibility takes precedence over general code cleanup guidance.
+Follow the [canonical book](../requirement-book/book.json), RB 6.A.32 and RB 6.A.33. Public extension compatibility takes precedence over general code cleanup guidance.

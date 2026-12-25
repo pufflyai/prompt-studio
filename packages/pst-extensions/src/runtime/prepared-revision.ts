@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { resolvePstHome } from "pst-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
@@ -19,8 +20,8 @@ export const preparationHostIdentity = () =>
     ":",
   );
 // A release runtime is compiled once for every executable sharing this identity.
-export const releaseBundleHost = () =>
-  [PREPARATION_FORMAT, EXTENSION_API_VERSION, Bun.version, Bun.revision, process.platform, process.arch].join(":");
+export const releaseBundleHost = (mode: ExtensionApiMode = recordsExtensionApi) =>
+  [PREPARATION_FORMAT, mode.apiVersion, Bun.version, Bun.revision, process.platform, process.arch].join(":");
 export const releaseBundleManifest = "release-bundle.json";
 export const revisionDigest = (value: string) => createHash("sha256").update(value).digest("hex");
 // Revision ids name cache folders that agent executables start from. 64 bits stay unique
@@ -37,6 +38,7 @@ export const preparedRevisionState = (revision: PreparedExtensionRevision | null
     : null;
 export interface PreparedExtensionRevision {
   id: string;
+  extensionApiMode?: ExtensionApiMode;
   host: string;
   packagePath: string;
   entryPath: string;
@@ -66,13 +68,17 @@ export const compatibleReleaseHost = (host: string, target = releaseBundleHost()
 
 // A release install has no dependency tree to rebuild from. Additive API updates can
 // keep its verified runtime, but format, Bun build, platform and architecture must match.
-export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
+export const runsOnThisHost = (
+  revision: PreparedExtensionRevision | null,
+  mode: ExtensionApiMode = revision?.extensionApiMode ?? recordsExtensionApi,
+) => {
   if (!revision) return false;
+  if (revision.extensionApiMode && revision.extensionApiMode.apiVersion !== mode.apiVersion) return false;
   if (revision.host === preparationHostIdentity()) return true;
   if (!revision.prebuiltRelease) return false;
   try {
     const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
-    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host);
+    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host, releaseBundleHost(mode));
   } catch {
     return false;
   }
@@ -80,10 +86,10 @@ export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
 
 // This is deliberately the entire foreground cache check. Freshness is checked later in the
 // worker; source hashing here would put the same scan back on the startup critical path.
-export const readAcceptedRevision = async (sourcePath: string) => {
+export const readAcceptedRevision = async (sourcePath: string, mode: ExtensionApiMode = recordsExtensionApi) => {
   try {
     const revision: PreparedExtensionRevision = JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
-    if (!runsOnThisHost(revision)) return null;
+    if (!runsOnThisHost(revision, mode)) return null;
     await Promise.all([
       access(revision.entryPath),
       access(join(revision.packagePath, "package.json")),
@@ -96,13 +102,17 @@ export const readAcceptedRevision = async (sourcePath: string) => {
 };
 export const prepareExtensionRevision = async (
   sourcePath: string,
-  options: PreparationOptions & { apiProvider?: ExtensionApiProvider } = {},
+  options: PreparationOptions & { apiProvider?: ExtensionApiProvider; extensionApiMode?: ExtensionApiMode } = {},
 ): Promise<PreparedExtensionRevision> => {
   if (!isPreparationHost) {
     const { prepareRevision } = await import("./prepare-revision");
-    return prepareRevision(sourcePath, options.apiProvider);
+    return prepareRevision(sourcePath, options.apiProvider, options.extensionApiMode);
   }
-  return runExtensionPreparation("runtime.prepare", { sourcePath, apiProvider: options.apiProvider }, options);
+  return runExtensionPreparation(
+    "runtime.prepare",
+    { sourcePath, apiProvider: options.apiProvider, extensionApiMode: options.extensionApiMode },
+    options,
+  );
 };
 export const acceptPreparedRevision = async (
   sourcePath: string,
@@ -119,10 +129,10 @@ export const acceptPreparedRevision = async (
     { ...options, priority: "requested" },
   );
 };
-export const inspectExtensionLoadKey = async (sourcePath: string) => {
+export const inspectExtensionLoadKey = async (sourcePath: string, extensionApiMode?: ExtensionApiMode) => {
   if (!isPreparationHost) {
     const { inspectRevisionLoadKeyAsync } = await import("./prepare-revision");
-    return inspectRevisionLoadKeyAsync(sourcePath);
+    return inspectRevisionLoadKeyAsync(sourcePath, extensionApiMode);
   }
-  return runExtensionPreparation<string>("runtime.key", { sourcePath });
+  return runExtensionPreparation<string>("runtime.key", { sourcePath, extensionApiMode });
 };

@@ -5,8 +5,13 @@ import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 import type { createProjectWork } from "./project-work";
 
+type FilesDatabase = ReturnType<typeof createFilesDBService>;
+type FileDatabase = Omit<FilesDatabase, "get"> & {
+  get(id: string): Promise<Awaited<ReturnType<FilesDatabase["get"]>> | null>;
+  withRemoval?<T>(id: string, run: () => Promise<T>): Promise<T>;
+};
 export type FileServiceDeps = {
-  filesDBService: ReturnType<typeof createFilesDBService>;
+  filesDBService: FileDatabase;
   filesStorageService: Pick<
     ReturnType<typeof createFilesStorageService>,
     "writeStream" | "writeFileAtPath" | "deleteFile" | "computeHash" | "discardUpload" | "fileRemovals"
@@ -110,7 +115,10 @@ export const createFileService = (deps: FileServiceDeps) => {
   const upload = (input: Parameters<typeof uploadFile>[0], initialize?: Parameters<typeof uploadFile>[1]) =>
     withProject(input.project_id, (signal) => uploadFile({ ...input, signal }, initialize), input.signal);
 
-  const update = async (fileId: string, input: { data: Buffer }) => {
+  const update = async (
+    fileId: string,
+    input: { data: Buffer; extension?: { file_name: string; mime_type: string | null } },
+  ) => {
     await recoverRemovals({ fileId });
     const existing = await db.get(fileId);
     if (!existing) return null;
@@ -119,6 +127,7 @@ export const createFileService = (deps: FileServiceDeps) => {
       const hash = storage.computeHash(input.data);
       const updated = {
         ...existing,
+        ...input.extension,
         size_bytes: input.data.byteLength,
         hash,
         updated_at: new Date().toISOString(),
@@ -127,11 +136,15 @@ export const createFileService = (deps: FileServiceDeps) => {
       const written = await db.updateMetadata(
         fileId,
         {
+          ...input.extension,
           size_bytes: updated.size_bytes,
           hash: updated.hash,
           updated_at: updated.updated_at,
         },
-        (file) => storage.writeFileAtPath(file.storage_path, input.data),
+        (file) =>
+          input.extension
+            ? storage.writeFileAtPath(file.storage_path, input.data, true)
+            : storage.writeFileAtPath(file.storage_path, input.data),
       );
       if (!written) return null;
 
@@ -141,34 +154,41 @@ export const createFileService = (deps: FileServiceDeps) => {
   };
 
   const remove = async (fileId: string) => {
-    await recoverRemovals({ fileId });
-    const existing = await db.get(fileId);
-    if (!existing) return false;
-    return withProject(existing.project_id, async () => {
-      let staged: Awaited<ReturnType<typeof removals.stage>> | undefined;
-      try {
-        const removed = await db.remove(fileId, async (file) => {
-          staged = await removals.stage(file);
-        });
-        if (!removed) return false;
-      } catch (error) {
+    const run = async () => {
+      await recoverRemovals({ fileId });
+      const existing = await db.get(fileId);
+      if (!existing) return false;
+      return withProject(existing.project_id, async () => {
+        let staged: Awaited<ReturnType<typeof removals.stage>> | undefined;
         try {
-          await staged?.rollback();
-        } catch (rollback) {
-          throw new AggregateError([error, rollback], "File deletion failed and byte rollback is pending.");
+          const removed = await db.remove(fileId, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
+            staged = await (options?.retainSourceUntilCommit ? removals.prepare(file) : removals.stage(file));
+          });
+          if (!removed) return false;
+        } catch (error) {
+          try {
+            await staged?.rollback();
+          } catch (rollback) {
+            throw new AggregateError([error, rollback], "File deletion failed and byte rollback is pending.");
+          }
+          throw error;
         }
-        throw error;
-      }
-      await commitRemoval(fileId, staged);
-      return true;
-    });
+        await commitRemoval(fileId, staged);
+        return true;
+      });
+    };
+    return db.withRemoval ? db.withRemoval(fileId, run) : run();
   };
 
   return {
     // Session removal deletes the file row in its own transaction. Restore its bytes if
     // that transaction fails; publish the file deletion only after the commit.
-    prepareRemoval: async (file: NonNullable<Awaited<ReturnType<typeof get>>> & { owner?: string | null }) => {
-      const staged = await removals.stage({ ...file, owner: file.owner ?? "pstdio" });
+    prepareRemoval: async (
+      file: NonNullable<Awaited<ReturnType<typeof get>>> & { owner?: string | null },
+      options: { retainSourceUntilCommit?: boolean } = {},
+    ) => {
+      const input = { ...file, owner: file.owner ?? "pstdio" };
+      const staged = await (options.retainSourceUntilCommit ? removals.prepare(input) : removals.stage(input));
       return {
         rollback: staged.rollback,
         commit: () => commitRemoval(file.id, staged),

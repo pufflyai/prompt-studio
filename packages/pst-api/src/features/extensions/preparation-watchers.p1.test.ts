@@ -3,13 +3,14 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   configureExtensionPreparationWorker,
   stopExtensionPreparation,
   subscribePreparationEvents,
 } from "pst-extensions";
 import { createPreparationClient } from "pst-extensions/preparation-client";
-import { runExtensionPreparation } from "./extension-preparation";
+import { configureAppPreparation, runExtensionPreparation } from "./extension-preparation";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createTestSkillExtensionSource } from "./test-utils/create-test-extension-source";
@@ -191,7 +192,7 @@ test("reattachment identifies offline source changes before slow frontend reconc
     reconcileAll: true,
   };
   const options = { home: join(root, "home") };
-  const revision = await client.run("runtime.prepare", { sourcePath }, options);
+  const revision = await client.run("runtime.prepare", { sourcePath, extensionApiMode: legacyExtensionApi }, options);
   await client.run("runtime.accept", { sourcePath, revision }, options);
   const events: Record<string, unknown>[] = [];
   client.subscribe((event) => {
@@ -218,7 +219,7 @@ test.each([
   configureExtensionPreparationWorker(makeWorker);
   cleanups.push(async () => {
     await stopExtensionPreparation();
-    configureExtensionPreparationWorker(makeWorker);
+    configureAppPreparation();
   });
 
   const failure = Promise.withResolvers<unknown>();

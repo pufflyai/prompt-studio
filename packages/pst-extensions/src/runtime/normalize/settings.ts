@@ -211,7 +211,7 @@ export const toSettingDefinitionRecord = (setting: RuntimeExtensionSettingRecord
       commandId: contributionRefId(options.command, setting.extensionId),
       valueField: options.valueField,
       labelField: options.labelField,
-      params: options.params,
+      ...(options.params === undefined ? {} : { params: options.params }),
     },
     title: setting.contribution.title,
     description: setting.contribution.description,

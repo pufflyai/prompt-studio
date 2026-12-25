@@ -139,6 +139,8 @@
       "entry": [
         "playwright*.config.ts",
         "src/cli/run-pstdio.ts",
+        // The legacy packaged fixture selects this entry through its manifest.
+        "src/fixtures/mode/files.ts",
         // Playwright launches the prepared test runtime through a command string.
         "src/scripts/serve-ui.ts",
         "src/scripts/bun-process-cleanup.ts",
@@ -202,6 +204,8 @@
     },
     "packages/pst-api": {
       "entry": [
+        // project-peer.fixture starts the owner in a separate Bun process.
+        "src/features/projects/endpoints/project-owner.scenario.ts",
         // The API and compiled CLI start preparation in an isolated worker by path.
         "src/features/extensions/extension-preparation-worker.ts",
         // The release build starts bundle preparation in its own application home.
@@ -234,11 +238,23 @@
     "packages/pst-db": {
       "entry": [
         "drizzle.config.ts",
+        "src/index.ts",
+        "src/sqlite.ts",
+        "src/provider.ts",
+        "src/**/*.test.ts",
+        "src/**/*.bench.ts"
+      ],
+      "project": ["drizzle.config.ts", "src/**/*.ts"],
+      "ignore": ["dist/**"]
+    },
+    "packages/pstdio-legacy-import": {
+      "entry": [
+        "drizzle.config.ts",
         "scripts/**/*.ts",
         "src/index.ts",
         // The database asset build bundles this isolated child entrypoint by path.
         "src/db/pglite-export-worker.ts",
-        "src/services/extension-storage/critical-store.p3.bench.ts",
+        "src/services/extension-storage/critical-store.benchmark-source.ts",
         "src/services/extension-storage/document-scale.diagnostic.ts",
         "src/services/extension-storage/record-read-scale.diagnostic.ts",
         "src/services/extension-storage/ordered-log-query-plan.diagnostic.ts",

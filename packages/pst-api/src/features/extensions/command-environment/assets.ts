@@ -13,7 +13,10 @@ export const createExtensionAssetsApi = (
     return { workbenchId: input.projectId, extensionId: record.installedSource.extension_id };
   };
   const api: ExtensionAssetsApi = {
-    collect: async (page = {}) => service.collect(await owner(), page, input.signal),
+    collect: async (page = {}) => {
+      if (!service.collect) throw new Error("Legacy asset collection requires the legacy storage provider");
+      return service.collect(await owner(), page, input.signal);
+    },
     stage: async ({ operationId, source }) =>
       service.stage(await owner(), operationId, source, input.signal, async () => {
         // Hashing can outlive an uninstall. Recheck the invoking instance before writing.

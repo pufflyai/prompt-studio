@@ -1,4 +1,4 @@
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { releaseExtensionApi } from "../release/extension-runtime-hosts";
 import { createRegistryClient, starterExtensionIds, type EmbeddedRegistrySeed } from "pst-extensions/distribution";
 
 
@@ -8,7 +8,7 @@ export const extensionBootstrap = async (registryRef: string, seed?: EmbeddedReg
   const client = createRegistryClient(registry);
   const releases: Record<string, { version: string; sha256: string }> = {};
   for (const id of starterExtensionIds) {
-    const release = seed?.releases[id]?.release ?? await client.latest(id, EXTENSION_API_VERSION, undefined, process.env.PSTDIO_BUILD_RELEASE_CHANNEL === "nightly");
+    const release = seed?.releases[id]?.release ?? await client.latest(id, releaseExtensionApi.apiVersion, undefined, process.env.PSTDIO_BUILD_RELEASE_CHANNEL === "nightly");
     releases[id] = { version: release.version, sha256: release.sha256 };
   }
   return { registry, releases };

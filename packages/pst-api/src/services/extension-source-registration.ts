@@ -2,6 +2,8 @@ import { isAbsolute } from "node:path";
 import {
   canonicalExtensionId,
   canonicalInstallName,
+  type ExtensionApiMode,
+  legacyExtensionApi,
   matchesExtensionInstallName,
 } from "pst-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pst-db";
@@ -138,6 +140,7 @@ export const registrationValues = (
 });
 
 type RegistrarDeps = {
+  extensionApiMode?: ExtensionApiMode;
   sources: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   emitInstalledSource: (source: unknown) => void;
   authorizeChange?: (sourceId: string) => Promise<void>;
@@ -208,7 +211,7 @@ const rollbackRegistration = async (
     await settlePreparedInstall(input.installation, false);
   }
   const current = await deps.sources.getBySourcePath(input.sourcePath);
-  const accepted = await readAcceptedRevision(input.sourcePath);
+  const accepted = await readAcceptedRevision(input.sourcePath, deps.extensionApiMode ?? legacyExtensionApi);
   if (
     !owns ||
     (state.published && accepted?.id !== input.preparedRevision?.id) ||
@@ -281,7 +284,9 @@ export const createInstalledSourceRegistrar =
     if (discovered && existing && shouldKeepRegistration(existing, input))
       return { installedSource: existing, created: false };
     const values = registrationValues(input, existing);
-    const previousRevision = input.preparedRevision ? await readAcceptedRevision(input.sourcePath) : null;
+    const previousRevision = input.preparedRevision
+      ? await readAcceptedRevision(input.sourcePath, deps.extensionApiMode ?? legacyExtensionApi)
+      : null;
     const state = { existing, values, previousRevision, registered: null as typeof existing, published: false };
     try {
       if (existing && (input.installation || !hasUnchangedInstalledSourceRegistration(existing, values)))

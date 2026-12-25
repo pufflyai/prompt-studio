@@ -1,45 +1,11 @@
 import { describe, expect, mock, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { PreparationStoppedError, PreparationUnavailableError } from "pst-extensions/preparation-client";
 import { writeExtension, writeInvalidExtension } from "./default-extensions-test-fixtures";
 import { syncInstalledExtensionsForProject, syncInstalledExtensionsForProjects } from "./installed-extension-sync";
-
-test.skipIf(process.getuid?.() === 0 || process.platform === "win32").each(["unread", "accepted"])(
-  "keeps an unreadable extension and still syncs the others (%s)",
-  async (state) => {
-    const root = mkdtempSync(join(tmpdir(), "pstdio-installed-denied-"));
-    const denied = join(root, "denied");
-    writeExtension(denied, "denied");
-    writeExtension(join(root, "planner"), "planner");
-    const kept: string[][] = [];
-    // An accepted copy loads from elsewhere, so only hashing the live folder is refused.
-    const metadata = { displayName: "x", id: "pstdio.x", name: "x", version: "1.0.0" };
-    const loadExtension = async () => ({ manifest: {}, metadata }) as never;
-    chmodSync(denied, 0o000);
-
-    try {
-      const synced = await syncInstalledExtensionsForProject({
-        extensionService: {
-          syncInstalledSourceForProject: async () => ({}),
-          pruneProjectExtensionInstances: async ({ activeSourcePaths }) => {
-            kept.push([...activeSourcePaths].sort());
-            return [];
-          },
-        },
-        extensionsRoot: root,
-        projectId: "project-1",
-        ...(state === "accepted" ? { loadExtension } : {}),
-      });
-
-      expect(synced.map((entry) => entry.installName)).toEqual(["planner"]);
-      expect(kept).toEqual([[denied, join(root, "planner")]]);
-    } finally {
-      chmodSync(denied, 0o755);
-      rmSync(root, { recursive: true, force: true });
-    }
-  },
-);
 
 describe("syncInstalledExtensionsForProject", () => {
   test("syncs every installed extension found on disk for the project", async () => {
@@ -292,6 +258,96 @@ describe("syncInstalledExtensionsForProject", () => {
     }
   });
 });
+
+test("a missing runtime dependency during conversion keeps the installed choice available for repair", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-starter-conversion-"));
+  const source = join(root, "starter");
+  const pruneProjectExtensionInstances = mock(async () => []);
+  const syncInstalledSourceForProject = mock(async () => ({}));
+  const onLoadFailure = mock(() => {});
+  try {
+    writeExtension(source, "starter", "user", "^0.6.8 || ^0.7.0");
+    writeFileSync(
+      join(source, "extension.ts"),
+      'import {example} from "missing-starter-dependency";export default {example}',
+    );
+    writeInvalidExtension(join(root, "invalid"));
+    await syncInstalledExtensionsForProject({
+      extensionApiMode: recordsExtensionApi,
+      extensionService: { pruneProjectExtensionInstances, syncInstalledSourceForProject },
+      extensionsRoot: root,
+      projectId: "project-1",
+      onLoadFailure,
+    });
+    expect(onLoadFailure).toHaveBeenCalledTimes(1);
+    expect(pruneProjectExtensionInstances).toHaveBeenCalledWith(
+      expect.objectContaining({ activeSourcePaths: [source] }),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+for (const unavailable of [new PreparationStoppedError("Stopping"), new PreparationUnavailableError("Busy")])
+  test(`an incomplete discovery cannot prune a starter when preparation stops: ${unavailable.message}`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "ps-starter-stop-"));
+    writeExtension(join(root, "starter"), "starter", "user", "^0.6.8 || ^0.7.0");
+    const pruneProjectExtensionInstances = mock(async () => []);
+    const syncInstalledSourceForProject = mock(async () => ({}));
+    try {
+      await expect(
+        syncInstalledExtensionsForProject({
+          extensionApiMode: recordsExtensionApi,
+          extensionService: { pruneProjectExtensionInstances, syncInstalledSourceForProject },
+          extensionsRoot: root,
+          projectId: "project-1",
+          loadExtension: async () => {
+            throw unavailable;
+          },
+        }),
+      ).rejects.toBe(unavailable);
+      expect(pruneProjectExtensionInstances).not.toHaveBeenCalled();
+      expect(syncInstalledSourceForProject).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+test.skipIf(process.getuid?.() === 0 || process.platform === "win32").each(["unread", "accepted"])(
+  "keeps an unreadable extension and still syncs the others (%s)",
+  async (state) => {
+    const root = mkdtempSync(join(tmpdir(), "pstdio-installed-denied-"));
+    const denied = join(root, "denied");
+    writeExtension(denied, "denied");
+    writeExtension(join(root, "planner"), "planner");
+    const kept: string[][] = [];
+    // An accepted copy loads from elsewhere, so only hashing the live folder is refused.
+    const metadata = { displayName: "x", id: "pstdio.x", name: "x", version: "1.0.0" };
+    const loadExtension = async () => ({ manifest: {}, metadata }) as never;
+    chmodSync(denied, 0o000);
+
+    try {
+      const synced = await syncInstalledExtensionsForProject({
+        extensionService: {
+          syncInstalledSourceForProject: async () => ({}),
+          pruneProjectExtensionInstances: async ({ activeSourcePaths }) => {
+            kept.push([...activeSourcePaths].sort());
+            return [];
+          },
+        },
+        extensionsRoot: root,
+        projectId: "project-1",
+        ...(state === "accepted" ? { loadExtension } : {}),
+      });
+
+      expect(synced.map((entry) => entry.installName)).toEqual(["planner"]);
+      expect(kept).toEqual([[denied, join(root, "planner")]]);
+    } finally {
+      chmodSync(denied, 0o755);
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
 
 test("keeps the Git provider when hashing the combined workspaces provider is denied", async () => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-combined-denied-"));

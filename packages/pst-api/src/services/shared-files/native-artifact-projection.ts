@@ -1,6 +1,6 @@
 import { NativeSourcePendingError, type StorageOwner } from "pst-sync";
 import { type NativeRecordSources, nativeAssetBaseline, nativeTextAssetKey } from "pst-sync/records";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { createNativeFileCopy } from "../native-documents/file-copy";
 import { checkpointText } from "../native-documents/text-checkpoint";
 import { absentFile, type createFileProjectionIO, type FileIdentity, sameFile } from "./file-io";
@@ -28,7 +28,7 @@ export const createPendingNativeFiles = (ancestors: (path: string) => string[]) 
 
 export const createNativeArtifactProjection = (input: {
   owner: StorageOwner;
-  storageService: ExtensionsRouteDeps["extensionStorageService"];
+  storageService: LegacyStorage;
   io: ReturnType<typeof createFileProjectionIO>;
 }) => {
   const source = (path: string, record: Record) => {

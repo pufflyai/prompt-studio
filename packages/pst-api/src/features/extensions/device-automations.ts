@@ -1,27 +1,38 @@
 import { historicalContributionId } from "pst-api-contracts/extension-host";
 import { canonicalRuntimeId } from "pst-extensions";
-import { z } from "zod";
+import {
+  type DeviceAutomation,
+  deviceAutomationSchema,
+  deviceAutomationsOwnerId,
+  projectAssignments,
+} from "../../services/core-records/automations";
+import { legacyStorage } from "../legacy-storage";
+
 import type { ExtensionsRouteDeps } from "./deps";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "./extension-automations";
 import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
 
-export const deviceAutomationsOwnerId = "pstdio.automations";
-export const deviceAutomationSchema = z.object({
-  scheduleId: z.string().min(1),
-  deviceId: z.string().min(1),
-  enabled: z.boolean(),
-  startsAt: z.iso.datetime(),
-});
-export type DeviceAutomation = z.infer<typeof deviceAutomationSchema>;
+export { type DeviceAutomation, deviceAutomationSchema, deviceAutomationsOwnerId };
+
+export const automationRecords = (deps: ExtensionsRouteDeps) => {
+  if (deps.extensionApiMode?.storage !== "records") return;
+  if (!deps.recordsService) throw new Error("Records storage is unavailable in this host");
+  return deps.recordsService;
+};
 
 export const openDeviceAutomations = (deps: ExtensionsRouteDeps, projectId: string) =>
-  deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId: deviceAutomationsOwnerId } });
+  legacyStorage(deps).open({ owner: { workbenchId: projectId, extensionId: deviceAutomationsOwnerId } });
 
 export const listDeviceAutomations = async (deps: ExtensionsRouteDeps, projectId: string) => {
   const { runtime } = await deps.extensionRuntimeCatalog.get(projectId);
   const seen = new Set<string>();
-  return (await (await openDeviceAutomations(deps, projectId)).records.list()).map((record) => {
-    const definition = deviceAutomationSchema.parse(record.value);
+  const records = automationRecords(deps);
+  const assignments = records
+    ? await projectAssignments(records, projectId).list()
+    : (await (await openDeviceAutomations(deps, projectId)).records.list()).map((record) =>
+        deviceAutomationSchema.parse(record.value),
+      );
+  return assignments.map((definition) => {
     const scheduleId = canonicalRuntimeId(runtime, definition.scheduleId);
     if (seen.has(scheduleId)) throw new Error(`Conflicting automation assignments: ${scheduleId}`);
     seen.add(scheduleId);
@@ -54,6 +65,11 @@ export const readDeviceAutomation = async (
   snapshot?: ProjectExtensionRuntimeSnapshot,
 ) => {
   const identity = await scheduleIdentity(deps, projectId, scheduleId, snapshot);
+  const records = automationRecords(deps);
+  if (records) {
+    const { value } = await projectAssignments(records, projectId).read(identity);
+    return value && { ...value, scheduleId: identity.scheduleId };
+  }
   const record = await readAssignment((await openDeviceAutomations(deps, projectId)).records, identity);
   return record.exists && !record.deleted
     ? { ...deviceAutomationSchema.parse(record.value), scheduleId: identity.scheduleId }
@@ -75,19 +91,42 @@ const readAssignment = async (
   return current.exists ? current : previous;
 };
 
-// Reads and the following commit share one owner lock, so two assignments cannot both succeed.
+// Legacy writes hold the owner lock. Records writes carry the read observation
+// through the conditional commit, including when a remote edit arrives.
 const changeDeviceAutomations = async <T>(
   deps: ExtensionsRouteDeps,
   projectId: string,
-  change: (records: AutomationRecords) => Promise<T>,
-) => (await openDeviceAutomations(deps, projectId)).records.transaction(change);
+  identity: { scheduleId: string; recordId: string },
+  change: (assignment: {
+    exists: boolean;
+    value: DeviceAutomation | null;
+    save(value: DeviceAutomation): Promise<void>;
+  }) => Promise<T>,
+) => {
+  const service = automationRecords(deps);
+  if (service) return change(await projectAssignments(service, projectId).read(identity));
+  return (await openDeviceAutomations(deps, projectId)).records.transaction(async (records) => {
+    const row = await readAssignment(records, identity);
+    return change({
+      exists: row.exists,
+      value: row.exists && !row.deleted ? deviceAutomationSchema.parse(row.value) : null,
+      async save(value) {
+        await records.commit({
+          operationId: crypto.randomUUID(),
+          edits: [{ recordId: row.exists ? row.recordId : identity.recordId, replace: value }],
+        });
+      },
+    });
+  });
+};
 
-const changes = new WeakMap<ExtensionsRouteDeps["extensionStorageService"], Map<string, Promise<unknown>>>();
+const changes = new WeakMap<object, Map<string, Promise<unknown>>>();
 const serializeAutomationChange = <T>(deps: ExtensionsRouteDeps, projectId: string, change: () => Promise<T>) => {
-  let projects = changes.get(deps.extensionStorageService);
+  const storage = automationRecords(deps) ?? legacyStorage(deps);
+  let projects = changes.get(storage);
   if (!projects) {
     projects = new Map();
-    changes.set(deps.extensionStorageService, projects);
+    changes.set(storage, projects);
   }
   const result = (projects.get(projectId) ?? Promise.resolve()).catch(() => {}).then(change);
   projects.set(projectId, result);
@@ -117,14 +156,9 @@ export const assignDeviceAutomation = async (
       enabled: isAutomationEnabled(schedule, instanceId, preferences),
       startsAt: now.toISOString(),
     });
-    // The document lock owns the initial check and save, even for concurrent API requests.
-    await changeDeviceAutomations(deps, projectId, async (records) => {
-      if ((await readAssignment(records, identity)).exists)
-        throw new Error("This automation is already assigned to a device.");
-      await records.commit({
-        operationId: crypto.randomUUID(),
-        edits: [{ recordId: identity.recordId, replace: definition }],
-      });
+    await changeDeviceAutomations(deps, projectId, identity, async (assignment) => {
+      if (assignment.exists) throw new Error("This automation is already assigned to a device.");
+      await assignment.save(definition);
     });
     return definition;
   });
@@ -139,16 +173,11 @@ export const setDeviceAutomationEnabled = async (
   const { instanceId, enabled } = input;
   // Preferences and assignments share a local queue without nesting database transactions.
   return serializeAutomationChange(deps, projectId, async () => {
-    // Read and edit under one lock so a sync import cannot make other fields stale.
-    const assigned = await changeDeviceAutomations(deps, projectId, async (records) => {
-      const record = await readAssignment(records, identity);
-      if (!record.exists || record.deleted) return null;
-      const definition = deviceAutomationSchema.parse(record.value);
-      await records.commit({
-        operationId: crypto.randomUUID(),
-        edits: [{ recordId: record.recordId, replace: { ...definition, scheduleId, enabled } }],
-      });
-      return { ...definition, scheduleId, enabled };
+    const assigned = await changeDeviceAutomations(deps, projectId, identity, async (assignment) => {
+      if (!assignment.value) return null;
+      const next = { ...assignment.value, scheduleId, enabled };
+      await assignment.save(next);
+      return next;
     });
     if (!assigned) {
       const matches = (await deps.extensionAutomationPreferencesService.list(projectId)).filter(

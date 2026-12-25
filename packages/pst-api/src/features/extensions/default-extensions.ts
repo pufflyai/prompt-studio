@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { readAcceptedRevision, readPackageManifestMetadata, withRequestedPreparation } from "pst-extensions";
 import { starterExtensionIds } from "pst-extensions/distribution";
 import { resolvePstHome } from "pst-paths";
@@ -37,6 +38,7 @@ export {
 export { syncInstalledExtensionsForProject, syncInstalledExtensionsForProjects } from "./installed-extension-sync";
 
 type InstallDefaultExtensionsDeps = {
+  extensionApiMode?: ExtensionApiMode;
   config?: DefaultExtensionsConfig;
   registerInstalledSources?: (installed: InstalledExtensionSource[]) => Promise<void>;
   env?: Record<string, string | undefined>;
@@ -55,6 +57,7 @@ const needsDefaultExtensionInstall = async (
   entry: DefaultExtensionEntry,
   extensionsRoot: string,
   mode: DefaultExtensionInstallMode,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
   if (mode === "refresh" && typeof entry !== "string" && entry.force) return true;
   if (!isInstalledUserExtension(entry, extensionsRoot)) return true;
@@ -67,7 +70,7 @@ const needsDefaultExtensionInstall = async (
   if (typeof entry !== "string" && entry.skipInstall) return false;
   if (!shouldInstallDependencies(targetPath)) return false;
   // Prebuilt extensions run from their accepted revision, which owns its runtime dependencies.
-  return !(await readAcceptedRevision(targetPath))?.prebuiltRelease;
+  return !(await readAcceptedRevision(targetPath, extensionApiMode))?.prebuiltRelease;
 };
 
 const runDefaultExtensionInstall = async (
@@ -102,6 +105,7 @@ const runDefaultExtensionInstall = async (
           : undefined,
         prepareSharedCheckout: deps.prepareSharedCheckout,
         forceSourceDefaults: deps.forceSourceDefaults,
+        extensionApiMode: deps.extensionApiMode,
         releaseRef: deps.releaseRef,
         signal: deps.signal,
       },
@@ -122,7 +126,7 @@ const runDefaultExtensionInstall = async (
             try {
               return await traceSetupPhase("default_extensions.install", { extension: resolved.installName }, () =>
                 install({
-                  ...toInstallInput(resolved.entry, deps.releaseRef),
+                  ...toInstallInput(resolved.entry, deps.releaseRef, deps.extensionApiMode),
                   env: context.env,
                   existsOk: !starterExtensionIds.includes(resolved.source),
                   retainBackup: Boolean(deps.registerInstalledSources),
@@ -201,7 +205,7 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
         // Missing-only requests inspect disk after startup's queued source refresh finishes.
         // Project sync discovers installed sources and keeps their recorded Git origin.
         const needsInstall = await Promise.all(
-          entries.map((entry) => needsDefaultExtensionInstall(entry, extensionsRoot, mode)),
+          entries.map((entry) => needsDefaultExtensionInstall(entry, extensionsRoot, mode, deps.extensionApiMode)),
         );
         const defaultExtensions = entries
           .filter((_, index) => needsInstall[index])
@@ -237,6 +241,7 @@ export const installMissingDefaultExtensions = (deps: InstallDefaultExtensionsDe
 export { registerInstalledExtensionSources } from "./register-installed-extension-sources";
 
 type InstallRepoDefaultExtensionsInput = {
+  extensionApiMode?: ExtensionApiMode;
   defaultExtensions: DefaultExtensionEntry[];
   repoPath: string;
   env?: Record<string, string | undefined>;
@@ -298,6 +303,7 @@ export const installRepoDefaultExtensions = async (input: InstallRepoDefaultExte
     await withResolvedDefaultEntries(
       {
         config: { defaultExtensions },
+        extensionApiMode: input.extensionApiMode,
         releaseRef: input.releaseRef,
         prepareSharedCheckout: input.prepareSharedCheckout,
         sourceMode: true,
@@ -312,7 +318,7 @@ export const installRepoDefaultExtensions = async (input: InstallRepoDefaultExte
             continue;
           }
 
-          const installInput = toInstallInput(resolved.entry, input.releaseRef);
+          const installInput = toInstallInput(resolved.entry, input.releaseRef, input.extensionApiMode);
           const installed = await materializeRepoDefault(
             {
               ...installInput,

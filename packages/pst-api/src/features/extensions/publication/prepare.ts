@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { isPreparationHost } from "pst-extensions";
 import { runExtensionPreparation } from "../extension-preparation";
 import { checkExtensionSource } from "../extension-runtime";
@@ -13,6 +13,7 @@ export type PreparePublishedInput = {
   root: string;
   extensionId: string;
   signal?: AbortSignal;
+  extensionApiMode?: ExtensionApiMode;
 };
 export const preparePublishedExtension = async (
   input: PreparePublishedInput,
@@ -35,7 +36,9 @@ export const preparePublishedExtension = async (
         throw new Error("Published extensions with runtime dependencies require bun.lock");
       await installDependencies(path, { production: true, signal: input.signal });
     }
-    const { loaded, check } = await checkExtensionSource(path, dirname(path));
+    const { loaded, check } = await checkExtensionSource(path, dirname(path), {
+      extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+    });
     if (!loaded || check.errorCount > 0)
       throw new Error(
         check.diagnostics.find((diagnostic) => diagnostic.severity === "error")?.message ?? "Invalid extension",

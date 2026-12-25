@@ -32,7 +32,7 @@ Larger uploads use the multipart routes.
    restart the retention period.
 2. Protocol 1 uploads return HTTP 426 with `project-upgraded`. A bridge client
    stops uploading, reads the frozen documents and records the heads it
-   applied. Local edits remain available for the [upgrade](0025-database-upgrades.md).
+   applied. Local edits remain available for the [upgrade](0025-database-upgrades.md#sqlite-pilot).
 3. After 30 days, cleanup can retire protocol 1 payloads. The relay keeps
    the project format and the frozen heads. A later read of a retired
    document returns HTTP 410 with `document-retired`. Treating it as a new

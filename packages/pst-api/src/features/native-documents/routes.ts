@@ -1,12 +1,12 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
+  NativeDocumentRoomError,
   nativeDocumentFrameSchema,
   nativeDocumentJoinedSchema,
   nativeDocumentOpenSchema,
   nativeDocumentSnapshotSchema,
   nativePresenceUpdateSchema,
 } from "pst-api-contracts";
-import { NativeDocumentRoomError } from "pst-db";
 import {
   NativeSourcePendingError,
   NativeSourceRecoveryError,

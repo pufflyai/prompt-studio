@@ -2,6 +2,9 @@ import { z } from "zod";
 import { sessionMessageSenderSchema } from "./session-messages";
 import { harnessParamsInputSchema, sessionAttachmentRefSchema } from "./session-request-values";
 
+/** Maximum preview requests published for another device; selection happens before capture. */
+export const maxSharedQueueRequests = 50;
+
 export const queuedFollowUpSchema = z.object({
   sender: sessionMessageSenderSchema.optional(),
   queuePosition: z.number().int().positive(),

@@ -1,10 +1,10 @@
 import { workspaceQuerySchema } from "pst-api-contracts";
+import { legacyResourceOwner } from "pst-api-contracts/extension-host";
 import type {
   CreateExtensionWorkspaceInput,
   ExtensionWorkspaceCreateInput,
   WorkspaceProviderRef,
 } from "pst-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pst-db";
 import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pst-extensions";
 import { queryReadableWorkspaces, readableWorkspaces } from "../../../services/personal-history/queries";
 import { readDeviceWorkspaceCapacity } from "../../workspaces/device-capacity";
@@ -19,8 +19,7 @@ import {
 } from "../../workspaces/workspace-provider-service";
 import type { ExtensionsRouteDeps } from "../deps";
 import { fireExtensionEventAsync } from "../extension-event-runtime";
-import { validateLegacyAnchors } from "./resource-link-policy";
-import { createResourceLinksApi } from "./resource-links";
+import { addHostAnchors, createResourceLinksApi } from "./resource-links";
 import type { CommandEnvironmentRuntimeDeps } from "./types";
 import { createWorkspacePresentationApi } from "./workspace-presentation";
 
@@ -62,6 +61,7 @@ export const createExtensionWorkspace = async (
     "providerId" in input.workspaceInput
       ? input.workspaceInput
       : {
+          id: input.workspaceInput.id,
           projectId: input.workspaceInput.project_id,
           providerId: input.workspaceInput.provider_id,
           shorthandBase: input.workspaceInput.shorthand_base,
@@ -76,6 +76,7 @@ export const createExtensionWorkspace = async (
   const shorthandBase = workspaceInput.shorthandBase;
 
   const workspace = await createProviderBackedWorkspace(deps, {
+    id: workspaceInput.id,
     projectId,
     shorthandBase,
     anchors,
@@ -169,12 +170,7 @@ export const createWorkspacesApi = (
     },
     addAnchors: async (id, anchors) => {
       await requireScopedWorkspace(id);
-      await validateLegacyAnchors(
-        deps,
-        { type: "workspace", id, projectId: input.projectId, extensionId: "pstdio" },
-        anchors,
-      );
-      await deps.workspaceService.addAnchors(id, anchors);
+      await addHostAnchors(deps, input.projectId, "workspace", id, anchors);
     },
     removeAnchors: async (id, refs) => {
       await requireScopedWorkspace(id);

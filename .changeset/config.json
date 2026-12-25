@@ -48,7 +48,8 @@
     "design-studies",
     "cloud-control",
     "pstdio-records",
-    "pstdio-records-sync"
+    "pstdio-records-sync",
+    "pstdio-legacy-import"
   ],
   "snapshot": {
     "useCalculatedVersion": true,

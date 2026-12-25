@@ -1,14 +1,14 @@
 import { createSyncSpace } from "pst-sync/encryption";
 import { createDocumentStorage } from "pst-sync/records";
-import type { RouteDeps } from "../../features/deps";
+import type { LegacyStorage } from "../../features/legacy-storage";
 import { numberRelayFixture } from "../relay/resource-number-sync.fixture";
 import { createPersonalHistoryStore, type PersonalHistoryInput } from "./store";
 
 const relays = new Map<string, ReturnType<typeof numberRelayFixture>>();
 /** Copies the private index through its real encrypted generic log transport, retaining relay state. */
 export const transferPersonalIndex = async (
-  source: RouteDeps["extensionStorageService"],
-  destination: RouteDeps["extensionStorageService"],
+  source: LegacyStorage,
+  destination: LegacyStorage,
   identity: Pick<PersonalHistoryInput, "projectId" | "accountId" | "managerOrigin">,
 ) => {
   const key = JSON.stringify(identity);

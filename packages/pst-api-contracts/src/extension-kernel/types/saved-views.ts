@@ -3,6 +3,11 @@ import type { ViewRef } from "./contribution-identity";
 
 export type { BoardView, BoardViewCreate, BoardViews, BoardViewUpdate } from "../../board-views";
 
+/** The board owner's declared record kind for saved views and its default selection. */
+export interface SavedViewStorageDeclaration {
+  readonly kind: string;
+}
+
 /** Project saved views of native boards and tables, shared with the dashboard and CLI. */
 export interface ExtensionViewsApi {
   list(board: ViewRef): Promise<BoardViews>;

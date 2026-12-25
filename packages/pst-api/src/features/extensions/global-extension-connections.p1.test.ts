@@ -1,12 +1,12 @@
-import { expect, test } from "bun:test";
-import { createDb, createExtensionConnectionsDBService, createProjectsDBService } from "pst-db";
+import { expect } from "bun:test";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createMemoryConnectionSecretStore } from "./connection-secret-store";
+import { testConnectionStore } from "./connection-store.test-fixture";
 import { createExtensionConnectionService, createExtensionConnectionsApi } from "./extension-connection-service";
 import { contribution } from "./extension-connection-service.test-fixture";
 
-test("one global connection serves new projects and shares updates and revocation", async () => {
-  const store = await createDb({ path: ":memory:" });
+testConnectionStore("one global connection serves new projects and shares updates and revocation", async (open) => {
+  const store = await open();
   const secrets = createMemoryConnectionSecretStore();
   const received: string[] = [];
   const server = Bun.serve({
@@ -17,8 +17,8 @@ test("one global connection serves new projects and shares updates and revocatio
     },
   });
   try {
-    const projects = createProjectsDBService(store.db);
-    const db = createExtensionConnectionsDBService(store.db);
+    const projects = store.projects;
+    const db = store.connectionsDB;
     for (const id of ["first", "second", "project-only"]) await projects.create({ id, name: id });
     const deps = {
       connectionsDBService: db,
@@ -28,14 +28,14 @@ test("one global connection serves new projects and shares updates and revocatio
     };
     const service = createExtensionConnectionService(deps);
     const input = { projectId: "first", extensionId: "pstdio.remote", connectionId: contribution.id };
-    await expect(
+    await expectRejection(
       service.configure({
         ...input,
         baseUrl: server.url.origin,
         secret: "must-stay-project-only",
         credentialScope: "project",
       }),
-    ).rejects.toThrow("A global connection requires a shared credential");
+    ).toThrow("A global connection requires a shared credential");
     expect(await secrets.listRefs()).toEqual([]);
     await service.configure({ ...input, baseUrl: server.url.origin, secret: "shared-credential" });
     const api = (projectId: string) =>
@@ -112,55 +112,58 @@ test("one global connection serves new projects and shares updates and revocatio
   }
 });
 
-test("configuring a global connection retires project copies and survives reconciliation", async () => {
-  const store = await createDb({ path: ":memory:" });
-  const secrets = createMemoryConnectionSecretStore();
-  const db = createExtensionConnectionsDBService(store.db);
-  let global = false;
-  const service = createExtensionConnectionService({
-    connectionsDBService: db,
-    secretStore: secrets,
-    getContribution: async () => ({ ...contribution, ...(global ? { scope: "global" as const } : {}) }),
-    isExtensionInstalled: async (projectId) => projectId === null,
-  });
-  try {
-    for (const id of ["first", "second"]) {
-      await createProjectsDBService(store.db).create({ id, name: id });
+testConnectionStore(
+  "configuring a global connection retires project copies and survives reconciliation",
+  async (open) => {
+    const store = await open();
+    const secrets = createMemoryConnectionSecretStore();
+    const db = store.connectionsDB;
+    let global = false;
+    const service = createExtensionConnectionService({
+      connectionsDBService: db,
+      secretStore: secrets,
+      getContribution: async () => ({ ...contribution, ...(global ? { scope: "global" as const } : {}) }),
+      isExtensionInstalled: async (projectId) => projectId === null,
+    });
+    try {
+      for (const id of ["first", "second"]) {
+        await store.projects.create({ id, name: id });
+        await service.configure({
+          projectId: id,
+          extensionId: "pstdio.remote",
+          connectionId: contribution.id,
+          baseUrl: "https://example.test",
+          secret: `${id}-credential`,
+          credentialScope: "project",
+        });
+      }
+      expect(await secrets.listRefs()).toHaveLength(2);
+      global = true;
       await service.configure({
-        projectId: id,
+        projectId: "first",
         extensionId: "pstdio.remote",
         connectionId: contribution.id,
         baseUrl: "https://example.test",
-        secret: `${id}-credential`,
-        credentialScope: "project",
+        secret: "one-global-credential",
       });
+      expect(await db.listAll()).toHaveLength(1);
+      expect(await db.listByProject("first")).toEqual([]);
+      expect(await db.listByProject("second")).toEqual([]);
+      expect(await secrets.listRefs()).toHaveLength(1);
+      await service.reconcile();
+      expect(await secrets.listRefs()).toHaveLength(1);
+      expect((await service.list("second"))[0]?.configured).toBe(true);
+    } finally {
+      await store.close();
     }
-    expect(await secrets.listRefs()).toHaveLength(2);
-    global = true;
-    await service.configure({
-      projectId: "first",
-      extensionId: "pstdio.remote",
-      connectionId: contribution.id,
-      baseUrl: "https://example.test",
-      secret: "one-global-credential",
-    });
-    expect(await db.listAll()).toHaveLength(1);
-    expect(await db.listByProject("first")).toEqual([]);
-    expect(await db.listByProject("second")).toEqual([]);
-    expect(await secrets.listRefs()).toHaveLength(1);
-    await service.reconcile();
-    expect(await secrets.listRefs()).toHaveLength(1);
-    expect((await service.list("second"))[0]?.configured).toBe(true);
-  } finally {
-    await store.close();
-  }
-});
+  },
+);
 
 for (const change of ["remove", "rotate"] as const) {
-  test(`a late global health check cannot undo credential ${change}`, async () => {
-    const store = await createDb({ path: ":memory:" });
+  testConnectionStore(`a late global health check cannot undo credential ${change}`, async (open) => {
+    const store = await open();
     const secrets = createMemoryConnectionSecretStore();
-    const db = createExtensionConnectionsDBService(store.db);
+    const db = store.connectionsDB;
     const service = createExtensionConnectionService({
       connectionsDBService: db,
       secretStore: secrets,
@@ -181,7 +184,7 @@ for (const change of ["remove", "rotate"] as const) {
     });
     let pending: ReturnType<typeof service.request> | undefined;
     try {
-      await createProjectsDBService(store.db).create({ id: "first", name: "First" });
+      await store.projects.create({ id: "first", name: "First" });
       const params = { ...input, baseUrl: server.url.origin };
       await service.configure({ ...params, secret: "original-credential" });
       pending = service.request({ ...input, input: { method: "GET", path: "/v1/workspaces" } });

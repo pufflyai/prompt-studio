@@ -4,20 +4,20 @@ import {
   boardDefaultSyncRow,
   boardViewSyncRow,
   EMPTY_VIEW_FILTER,
+  LastBoardViewError,
   type PageQuery,
 } from "pst-api-contracts";
-import { LastBoardViewError } from "pst-db";
 import { catalogPage } from "../../services/catalog-page";
 import { createBoardViewReader } from "./board-view-reader";
+import { createRecordsBoardViewsAdapter } from "./records-board-adapter";
 import { type BoardViewsDeps, getBoards, requireBoard, resolveBoardFields } from "./resolve-board";
 import { BoardViewError, validateBoardView } from "./view-rules";
 
-export const createBoardViewsService = (deps: BoardViewsDeps) => {
-  const db = deps.boardViewsService;
+const legacyBoards = (deps: BoardViewsDeps, db: NonNullable<BoardViewsDeps["boardViewsService"]>) => {
   const emitView = (row: NonNullable<Awaited<ReturnType<typeof db.get>>>, op: "set" | "delete" = "set") => {
     deps.eventBus.emit("board_views", op, boardViewSyncRow(row));
   };
-  const { savedView, summary, listResolved, queryResolved } = createBoardViewReader(deps, emitView);
+  const { savedView, summary, listResolved, queryResolved } = createBoardViewReader(deps, db, emitView);
   const getSaved = async (projectId: string, id: string, allowOrphan = false) => {
     const boards = await getBoards(deps, projectId);
     const row = await db.get(projectId, id);
@@ -164,4 +164,13 @@ export const createBoardViewsService = (deps: BoardViewsDeps) => {
       return listResolved(board);
     },
   };
+};
+
+export const createBoardViewsService = (deps: BoardViewsDeps) => {
+  if (deps.extensionApiMode.storage === "records") {
+    if (!deps.recordsService) throw new Error("Records board views require a project manager");
+    return createRecordsBoardViewsAdapter(deps, deps.recordsService);
+  }
+  if (!deps.boardViewsService) throw new Error("Legacy board views require a database");
+  return legacyBoards(deps, deps.boardViewsService);
 };

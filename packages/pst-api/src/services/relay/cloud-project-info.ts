@@ -1,6 +1,8 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { createMemoryDocumentStore } from "pst-sync";
 import { coreOwnerId, projectInfoDocumentId, projectInfoState, readProjectInfo } from "pst-sync/records";
 import { createDocumentRelay, createDocumentSync } from "pst-sync/relay";
+import { readRecordsProjectInfo } from "./cloud-records-project-info";
 import { createNativeRelayAccess, fetchNativeSyncSpaces } from "./native-relay-access";
 import type { RelayWorkbench } from "./runtime";
 
@@ -8,7 +10,12 @@ import type { RelayWorkbench } from "./runtime";
  * Reads a cloud project's info straight from the relay. A new device needs the name before the
  * project exists locally, and local document storage belongs to an existing project.
  */
-export const readCloudProjectInfo = async (config: RelayWorkbench, signal: AbortSignal) => {
+export const readCloudProjectInfo = async (
+  config: RelayWorkbench,
+  signal: AbortSignal,
+  mode: ExtensionApiMode = legacyExtensionApi,
+) => {
+  if (mode.storage === "records") return readRecordsProjectInfo(config, signal);
   const owner = { workbenchId: config.workbenchId, extensionId: coreOwnerId };
   const access = await createNativeRelayAccess({ ...config, signal })();
   const remaining = Math.max(0, Date.parse(access.expiresAt) - Date.now());
@@ -38,7 +45,7 @@ export const readCloudProjectInfo = async (config: RelayWorkbench, signal: Abort
   try {
     const document = await sync.download();
     try {
-      return { info: readProjectInfo(document), state: projectInfoState(document) };
+      return { storage: "legacy" as const, info: readProjectInfo(document), state: projectInfoState(document) };
     } finally {
       document.destroy();
     }

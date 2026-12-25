@@ -1,3 +1,4 @@
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ export const buildRegistryReleaseArtifacts = async (
   root: string,
   source: ReleaseSource,
   artifacts: { runtime: boolean; preview: boolean },
+  mode?: ExtensionApiMode,
 ) => {
   const work = await mkdtemp(join(tmpdir(), "pstdio-release-runtime-"));
   const archive = join(work, "source.tgz");
@@ -20,6 +22,7 @@ export const buildRegistryReleaseArtifacts = async (
         join(root, "packages/pst-api/scripts/prepare-release-bundle.ts"),
         archive,
         work,
+        ...(mode ? [mode.storage] : []),
         ...Object.entries(artifacts).filter(([, enabled]) => enabled).map(([name]) => name),
       ],
       {
@@ -49,5 +52,5 @@ export const buildRegistryReleaseArtifacts = async (
   }
 };
 
-export const buildReleaseRuntimeArtifact = async (root: string, source: ReleaseSource) =>
-  (await buildRegistryReleaseArtifacts(root, source, { runtime: true, preview: false })).runtime!;
+export const buildReleaseRuntimeArtifact = async (root: string, source: ReleaseSource, mode: ExtensionApiMode) =>
+  (await buildRegistryReleaseArtifacts(root, source, { runtime: true, preview: false }, mode)).runtime!;

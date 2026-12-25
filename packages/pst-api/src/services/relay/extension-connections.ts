@@ -1,7 +1,9 @@
+import { legacyStorage } from "../../features/legacy-storage";
 import { legacyCloudOwners } from "../legacy-cloud-owners";
 import { startCoreRecordSync } from "./core-records";
 import type { RelayDeps } from "./deps";
 import { extensionOwnerContextKey, startRelayExtension } from "./extension-owner";
+import { legacyProjectInfo } from "./legacy-project-info";
 import type { RelayWorkbench } from "./runtime";
 import { drainOwnerStarts } from "./workbench-updates";
 
@@ -36,7 +38,7 @@ export const createRelayExtensionConnections = (input: {
 
   const inventory = async (projectId: string) => {
     const [info, enabled] = await Promise.all([
-      deps.projectInfoService.read(projectId),
+      legacyProjectInfo(deps).read(projectId),
       deps.extensionService.listEnabledSourcesForProject(projectId),
     ]);
     const announced = new Set(info.dataOwners);
@@ -115,7 +117,7 @@ export const createRelayExtensionConnections = (input: {
     const { workbenchId } = config;
     const [{ owners, enabled, announced }, stored] = await Promise.all([
       inventory(workbenchId),
-      deps.extensionStorageService.storedProjectExtensions(workbenchId),
+      legacyStorage(deps).storedProjectExtensions(workbenchId),
     ]);
     for (const id of stored) if (!owners.has(id)) owners.set(id, id);
     if (!isCurrent(config)) return;
@@ -124,7 +126,7 @@ export const createRelayExtensionConnections = (input: {
     onReaders(owners);
     const localIds = [...new Set([...stored, ...enabled.map(({ installedSource }) => installedSource.extension_id)])];
     if (localIds.some((id) => !announced.has(id)))
-      await deps.projectInfoService.write(workbenchId, { dataOwners: localIds });
+      await legacyProjectInfo(deps).write(workbenchId, { dataOwners: localIds });
   };
 
   const activate = async (config: RelayWorkbench, latestOwners: () => Map<string, string>) => {

@@ -142,6 +142,7 @@ const queueCreatedSession = async (
 ) => {
   const queued = await deps.sessionService.createQueuedWithEntry(
     {
+      id: input.id,
       submission: input.submission,
       submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
       project_id: input.projectId,
@@ -188,6 +189,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
 
         const started = await deps.sessionService.create(
           {
+            id: input.id,
             project_id: input.projectId,
             title: input.title,
             agent: input.agentId,

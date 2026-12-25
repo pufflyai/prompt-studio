@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { installExtensionSource } from "./install-extension-source";
 
 const writeExtension = (dir: string) => {
@@ -16,7 +16,7 @@ const writeExtension = (dir: string) => {
         displayName: "Source Extension",
         publisher: "test",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         type: "module",
         packageManager: "bun@1.3.13",
         dependencies: { "@pstdio/sdk": "^0.8.0" },

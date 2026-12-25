@@ -1,42 +1,40 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { expect, spyOn } from "bun:test";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTestApp } from "../../test-utils/create-test-app";
+import { testProjectHome } from "../../test-utils/test-project-home";
+import type { EndpointApp } from "../../test-utils/test-with-app";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import { initializeProjectWorkspace } from "./project-folder";
 
-let root: string;
-let handle: Awaited<ReturnType<typeof createTestApp>>;
-let previous: NodeJS.ProcessEnv;
+const loggingTest = (name: string, run: (handle: EndpointApp, root: string) => Promise<void>) =>
+  testProjectHome(name, async ({ open, root }) => {
+    const previous = { ...process.env };
+    try {
+      process.env.PSTDIO_LOG_PATH = join(root, "logs.jsonl");
+      process.env.PSTDIO_LOG_LEVEL = "warn";
+      const handle = await open();
+      try {
+        await handle.startupSettled;
+        await run(handle, root);
+      } finally {
+        await handle.close();
+      }
+    } finally {
+      for (const key of ["PSTDIO_LOG_PATH", "PSTDIO_LOG_LEVEL"]) {
+        if (previous[key] === undefined) delete process.env[key];
+        else process.env[key] = previous[key];
+      }
+    }
+  });
 
-beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), "project-setup-log-"));
-  previous = { ...process.env };
-  process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_LOG_PATH = join(root, "logs.jsonl");
-  process.env.PSTDIO_LOG_LEVEL = "warn";
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  handle = await createTestApp();
-});
-
-afterEach(async () => {
-  await handle.close();
-  for (const key of ["PSTDIO_HOME", "PSTDIO_LOG_PATH", "PSTDIO_LOG_LEVEL", "PSTDIO_DEFAULT_EXTENSIONS"]) {
-    if (previous[key] === undefined) delete process.env[key];
-    else process.env[key] = previous[key];
-  }
-  rmSync(root, { recursive: true, force: true });
-});
-
-const setupEntries = (projectId: string) =>
+const setupEntries = (root: string, projectId: string) =>
   readFileSync(join(root, "logs.jsonl"), "utf8")
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line) as Record<string, unknown>)
     .filter((entry) => entry.event === "runtime.setup.phase" && entry.project_id === projectId);
 
-test("project logs retain the failed setup step when the workspace records its error", async () => {
+loggingTest("project logs retain the failed setup step when the workspace records its error", async (handle, root) => {
   const project = await handle.deps.projectService.create({ name: "Project" });
   const folder = join(root, "project");
   mkdirSync(folder);
@@ -48,7 +46,7 @@ test("project logs retain the failed setup step when the workspace records its e
       throw new Error("fixture setup failed");
     },
   );
-  expect(setupEntries(project.id)).toContainEqual(
+  expect(setupEntries(root, project.id)).toContainEqual(
     expect.objectContaining({ phase: "project.extensions", state: "failed" }),
   );
   expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({
@@ -57,7 +55,7 @@ test("project logs retain the failed setup step when the workspace records its e
   });
 });
 
-test("background provisioning waits for restored folder setup", async () => {
+loggingTest("background provisioning waits for restored folder setup", async (handle, root) => {
   const project = await handle.deps.projectService.create({ name: "Restored project" });
   const folder = join(root, "restored");
   mkdirSync(folder);

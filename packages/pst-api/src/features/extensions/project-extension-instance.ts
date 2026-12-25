@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { ProjectExtensionInstance } from "pst-api-contracts";
 import { gitSourceSchema } from "pst-api-contracts";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { getExtensionApiVersionError, readExtensionIcon } from "pst-extensions";
 import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import { resolvePstHome } from "pst-paths";
@@ -63,7 +63,7 @@ export const instanceIcon = (source: InstalledSourceLike, icon: unknown) => {
 
 export const compatibilityError = (
   installedSource: { install_name: string; manifest_json?: unknown },
-  options: { upgradable?: boolean } = {},
+  options: { upgradable?: boolean; extensionApiMode: ExtensionApiMode },
 ) => {
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
   const name = optionalString(manifest.name) ?? installedSource.install_name;
@@ -115,11 +115,14 @@ const instanceError = (source: InstalledSourceLike) => {
 export const toProjectExtensionInstance = (
   instance: InstanceLike,
   installedSource: InstalledSourceLike,
-  diskSourceHash?: string | null,
-  options: { canUpgrade?: boolean; hasPublishedAlternative?: boolean } = {},
+  diskSourceHash: string | null | undefined,
+  options: { canUpgrade?: boolean; hasPublishedAlternative?: boolean; extensionApiMode: ExtensionApiMode },
 ): ProjectExtensionInstance => {
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
-  const incompatible = compatibilityError(installedSource, { upgradable: options.canUpgrade });
+  const incompatible = compatibilityError(installedSource, {
+    upgradable: options.canUpgrade,
+    extensionApiMode: options.extensionApiMode,
+  });
   const processEnvironment = requestedNames(installedSource);
   const linkedFolder = parseLinkedFolderRef(installedSource.source_ref)?.path;
   return {

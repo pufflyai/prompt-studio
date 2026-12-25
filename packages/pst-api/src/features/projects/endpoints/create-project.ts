@@ -3,6 +3,7 @@ import type { ExtensionSetupWarning } from "pst-api-contracts";
 import { apiLogger } from "../../../lib/logger";
 import { traceSetupPhase } from "../../../lib/setup-phase";
 import { AccountRequestError } from "../../../services/account/native-account";
+import { legacyProjectInfo } from "../../../services/relay/legacy-project-info";
 import type { AppRouteHandler } from "../../../types";
 import { applyProjectHarnessSelection } from "../../harnesses/apply-harness-selection";
 import { ensureWorkspaceConfig } from "../../workspaces/workspace-config";
@@ -129,7 +130,8 @@ const createProjectInFolder = async (
   const project = await deps.projectService
     .create({ id, name: initial.name }, async (project, publishProject) => {
       await recordNewProjectExtensionDefaults(deps, project.id);
-      await deps.projectInfoService.write(project.id, { dataOwnerInventoryComplete: true });
+      if (deps.extensionApiMode.storage === "legacy")
+        await legacyProjectInfo(deps).write(project.id, { dataOwnerInventoryComplete: true });
       // Required tools need the team grant before setup; the local project must exist before publishing it.
       await team?.sync(project.id);
       await initializeProjectWorkspace(

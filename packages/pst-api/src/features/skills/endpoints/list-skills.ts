@@ -30,7 +30,9 @@ export const listSkillsRoute = createRoute({
   },
 });
 
-export const listSkillsHandler = (deps: SkillsRouteDeps): AppRouteHandler<typeof listSkillsRoute> => {
+export const listSkillsHandler = (
+  deps: Pick<SkillsRouteDeps, "skillService">,
+): AppRouteHandler<typeof listSkillsRoute> => {
   return async (c) => {
     const { projectId } = c.req.valid("param");
     let skills: Awaited<ReturnType<typeof deps.skillService.list>>;

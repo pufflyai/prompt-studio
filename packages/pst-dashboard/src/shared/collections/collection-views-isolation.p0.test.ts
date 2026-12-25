@@ -87,3 +87,50 @@ test("stable extension views and defaults survive provider identity replacement"
     await cleanup();
   }
 });
+
+test("a native collection selects the saved-view kind declared by its current source", async () => {
+  setup(() => Response.json({}));
+  const owner = getRuntimeCollections();
+  try {
+    owner.getWriter("board_views")!.truncateAndWrite([
+      { ...row("old", 0), extension_instance_id: "test.boards", storage_kind: "old-view" },
+      { ...row("current", 0), extension_instance_id: "test.boards", storage_kind: "current-view" },
+    ]);
+    owner.getWriter("board_default_views")!.truncateAndWrite([
+      {
+        id: "old-default",
+        project_id: "project",
+        extension_instance_id: "test.boards",
+        board_id: "table",
+        storage_kind: "old-view",
+        default_view_id: "old",
+      },
+      {
+        id: "current-default",
+        project_id: "project",
+        extension_instance_id: "test.boards",
+        board_id: "table",
+        storage_kind: "current-view",
+        default_view_id: "current",
+      },
+    ]);
+    const source = (storageKind: string) =>
+      createSharedCollectionViews({
+        projectId: "project",
+        extensionId: "test.boards",
+        localId: "table",
+        storageKind,
+        record: { id: "test.boards.view.table" },
+      });
+    expect(
+      source("old-view")
+        .getSnapshot()!
+        .views.map((view) => view.id),
+    ).toEqual(["old"]);
+    const current = source("current-view").getSnapshot()!;
+    expect(current.views.map((view) => view.id)).toEqual(["current"]);
+    expect(current.defaultViewId).toBe("current");
+  } finally {
+    await cleanup();
+  }
+});

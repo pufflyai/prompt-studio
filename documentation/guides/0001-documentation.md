@@ -19,6 +19,7 @@ The [design rules](../guidance/0002-design.md) guide interactions. The [nonfunct
 ## Start here
 
 - [Install Prompt Studio](getting-started/0001-install.md)
+- [Protect your projects during the SQLite pilot](getting-started/0006-sqlite-upgrade.md)
 - [Set up repository development](development/0001-setup.md)
 - [Run tests and validate changes](development/0002-testing.md)
 - [Write a benchmark](development/0016-writing-benchmarks.md)

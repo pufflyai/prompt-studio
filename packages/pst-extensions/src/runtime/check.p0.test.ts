@@ -10,6 +10,7 @@ import {
   defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { checkExtensions, formatCheckReport } from "./check";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "./host-capabilities";
@@ -22,7 +23,7 @@ const createTempHome = () => {
   mkdirSync(join(dir, "extensions"), { recursive: true });
   return dir;
 };
-const writeExtension = (homeRoot: string, name: string, source: string) => {
+const writeExtension = (homeRoot: string, name: string, source: string, version: string = EXTENSION_API_VERSION) => {
   const extDir = join(homeRoot, "extensions", name);
   mkdirSync(extDir, { recursive: true });
   writeFileSync(
@@ -34,7 +35,7 @@ const writeExtension = (homeRoot: string, name: string, source: string) => {
         displayName: name === "extension-lab" ? "Extension Lab" : name,
         publisher: "pstdio",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${version}` },
       },
       null,
       2,
@@ -94,8 +95,13 @@ describe("checkExtensions", () => {
           orderBy: [{ field: "title", direction: "asc" }],
         }],
       };`,
+      legacyExtensionApi.apiVersion,
     );
-    const result = await checkExtensions({ homeRoot: home, includeUserRoot: false });
+    const result = await checkExtensions({
+      homeRoot: home,
+      includeUserRoot: false,
+      extensionApiMode: legacyExtensionApi,
+    });
     expect(result.runtime.extensions[0].definition.storageIndexes?.[0].name).toBe("notes");
     expect(result.runtime.diagnostics).toEqual([]);
     expect(result.errorCount).toBe(0);

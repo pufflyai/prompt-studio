@@ -1,17 +1,13 @@
-import { z } from "zod";
+import { type LegacyStorage, legacyStorage } from "../../legacy-storage";
 import { type DeviceAutomation, scheduleIdentity } from "../device-automations";
+import { createLatestScheduleJournal } from "./latest-schedule-journal";
+import { automationRunId } from "./occurrence";
+
+export { automationRunId, automationRunSchema } from "./occurrence";
+
 import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
 
-export const automationRunSchema = z.object({
-  runId: z.string(),
-  scheduleId: z.string(),
-  scheduledFor: z.iso.datetime(),
-  deviceId: z.string(),
-  status: z.enum(["started", "completed", "failed", "skipped"]),
-});
 const automationRunsId = "pstdio.automation-runs";
-export const automationRunId = (projectId: string, scheduleId: string, scheduledFor: string) =>
-  `run:${JSON.stringify([projectId, scheduleId, scheduledFor])}`;
 
 import type { ExtensionsRouteDeps } from "../deps";
 
@@ -20,7 +16,7 @@ const minute = (date: Date) => new Date(Math.floor(date.getTime() / 60_000) * 60
 // These records never join a relay connection. Claims and cursors belong to the
 // executing environment, alongside the sessions/processes a command may create.
 export const openAutomationRuns = (deps: ExtensionsRouteDeps, projectId: string) =>
-  deps.extensionStorageService.open({ owner: { workbenchId: projectId, extensionId: automationRunsId } });
+  legacyStorage(deps).open({ owner: { workbenchId: projectId, extensionId: automationRunsId } });
 
 type RunRecords = Awaited<ReturnType<typeof openAutomationRuns>>["records"];
 const readTimeline = async (records: RunRecords, identity: { recordId: string; scheduleId: string }) => {
@@ -122,15 +118,21 @@ const createRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
   };
 };
 
-const journalsByStorage = new WeakMap<
-  ExtensionsRouteDeps["extensionStorageService"],
-  Map<string, ReturnType<typeof createRunJournal>>
->();
+const journalsByStorage = new WeakMap<LegacyStorage, Map<string, ReturnType<typeof createRunJournal>>>();
 export const createAutomationRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
-  let journals = journalsByStorage.get(deps.extensionStorageService);
+  if (deps.extensionApiMode?.storage === "records") {
+    if (!deps.scheduleCursors)
+      throw new Error("sqlite_schedule_cursors_required: supply the device-local SQLite cursor service.");
+    return createLatestScheduleJournal({
+      projectId,
+      cursors: deps.scheduleCursors,
+      identity: (id) => scheduleIdentity(deps, projectId, id),
+    });
+  }
+  let journals = journalsByStorage.get(legacyStorage(deps));
   if (!journals) {
     journals = new Map();
-    journalsByStorage.set(deps.extensionStorageService, journals);
+    journalsByStorage.set(legacyStorage(deps), journals);
   }
   let journal = journals.get(projectId);
   if (!journal) {

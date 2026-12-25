@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { installExtensionSource, removePathBestEffort } from "./install-extension-source";
 import { makeExtension } from "./install-extension-source-test-fixtures";
 import { promotePreparedSource } from "./promote-extension-source";
@@ -81,7 +81,7 @@ test("replaces multiple extensions concurrently without retaining old dependenci
       name,
       publisher: "test",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     };
     writeFileSync(join(prepared, "package.json"), JSON.stringify({ ...manifest, version: "1.0.0" }));
     writeFileSync(join(prepared, "extension.ts"), "export default {};\n");

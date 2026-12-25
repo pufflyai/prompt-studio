@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { wireAppExtensionServices } from "./app-extension-services";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { EventBus } from "./features/sync/event-bus";
@@ -15,14 +16,20 @@ test("extension startup failure still drains another branch before disposal comp
   let lists = 0;
   let disposed = false;
   let readsAfterDisposal = 0;
+  const unexpected = (): never => {
+    throw new Error("Unexpected storage mutation during failed startup");
+  };
   const services = await wireAppExtensionServices({
+    storage: { extensionApiMode: legacyExtensionApi, extensionStorageService: { installIndexes: unexpected } },
     accountService: {
       isExtensionManaged: async () => false,
       status: async () => ({ login: null, cloudProjects: [], cloudProjectsLoaded: true, features: null }),
     },
-    preferences: { get: async () => null } as never,
+    preferences: { get: async () => null, remove: unexpected },
     config: { buildWebviews: false, release: null },
-    db: {} as never,
+    projectsDBService: { get: async () => null },
+    recovery: { exclusive: unexpected },
+    extensionUserDataService: { hasUserData: unexpected, deleteForInstance: unexpected },
     eventBus: new EventBus(),
     getTargetDeps: () => {
       throw new Error("No workspace targets in this test.");
@@ -37,7 +44,6 @@ test("extension startup failure still drains another branch before disposal comp
       },
     } as never,
     extensionInstancesDBService: {} as never,
-    extensionStorageDBService: {} as never,
     extensionConnectionsDBService: { listAll: async () => [] } as never,
     installedExtensionSourcesDBService: { list: async () => [] } as never,
     fileService: {} as never,

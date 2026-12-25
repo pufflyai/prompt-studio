@@ -2,6 +2,14 @@
 
 The local database (PGlite, `PSTDIO_HOME/pstdio.db`) holds structured data and references. Bytes live in files. PGlite has no autovacuum, every startup opens the whole database, and every storage owner's work reads it, so anything large or unbounded there slows the whole app and is hard to reclaim. Rule [0006.2.16](../../guidance/0006-engineering.md#2-system-design) states the rule; this page explains how to apply it.
 
+## SQLite pilot
+
+The [experimental storage engine](../../adrs/0185-local-data-on-sqlite.md) keeps device tables in `app.db` and stores project and private records in separate SQLite files under `records/<project>/`. The same ownership rules apply to both engines.
+
+A declared collaborative text field stays in one logical record. Its content and editing history live in the space's adjacent `.documents` directory. SQLite keeps a reference to the verified bytes. A pending save, a draft or a retained result may still need an older version. Let the engine reclaim unused files and include the directory in any backup. Copying a database file alone can lose edits.
+
+There is no 1 MiB text limit. The 256 KiB budget applies to structured record data (RB 7.A.12). Extensions must declare collaborative fields using the [Records storage API](../sdk/0004-storage.md). An ordinary JSON string still counts toward the structured budget.
+
 ## Belongs in the database
 
 | Data | Examples |

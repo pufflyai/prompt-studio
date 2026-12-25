@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { APIRequestContext } from "@playwright/test";
 import type { EnableInstalledExtensionResponse } from "pst-api-contracts";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 
 export const installShortcutReferenceExtension = async (
   request: APIRequestContext,
@@ -30,7 +30,7 @@ export const installShortcutReferenceExtension = async (
       version: "0.1.0",
       main: "extension.ts",
       type: "module",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   const response = await request.post(

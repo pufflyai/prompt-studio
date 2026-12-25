@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PublishedExtensionChoice } from "../../services/core-records/published-extension-types";
 import { reconcileProviderWorkspaces } from "../workspaces/workspace-provider-reconciliation";
 import { adoptBuiltInGitWorkspaces } from "./built-in-git-workspaces";
 import type { ExtensionsRouteDeps } from "./deps";
@@ -10,7 +11,8 @@ import { combinedWorkspacesSource } from "./workspace-tool-source";
 export { combinedWorkspacesSource } from "./workspace-tool-source";
 
 import { withProjectExtensionChoices } from "./project-extension-choices";
-import { openPublishedCatalog, publishExtension, publishedOwner } from "./publication/catalog";
+import { openPublishedAssets, openPublishedCatalog, publishExtension } from "./publication/catalog";
+import { readPublishedChoice } from "./publication/catalog-access";
 import { preparePublishedExtension } from "./publication/prepare";
 import { selectPublicationSource } from "./publication/prepare-activation";
 
@@ -28,9 +30,11 @@ const prepareSuccessor = async (deps: ExtensionsRouteDeps, projectId: string, re
   const preferred = selectPublicationSource(
     records.filter(({ installedSource }) => installedSource.extension_id === "pstdio.workspaces"),
   );
-  const preferredReady = preferred && (await combinedWorkspacesSource(preferred.installedSource.source_path));
+  const preferredReady =
+    preferred && (await combinedWorkspacesSource(preferred.installedSource.source_path, deps.extensionApiMode));
   const defaultReady =
-    source?.extension_id === "pstdio.workspaces" && (await combinedWorkspacesSource(source.source_path));
+    source?.extension_id === "pstdio.workspaces" &&
+    (await combinedWorkspacesSource(source.source_path, deps.extensionApiMode));
   if (!preferredReady && !defaultReady) return null;
   const successor = preferredReady
     ? preferred
@@ -60,20 +64,20 @@ const requireActiveSuccessor = async (deps: ExtensionsRouteDeps, projectId: stri
 const sharedProviderReady = async (
   deps: ExtensionsRouteDeps,
   projectId: string,
-  previous: Awaited<ReturnType<Awaited<ReturnType<typeof openPublishedCatalog>>["read"]>>,
+  previous: PublishedExtensionChoice,
 ) => {
-  if (!previous.value || !previous.asset) return false;
+  if (!previous.publication || !previous.asset) return false;
   try {
-    const bytes = await new Response(
-      await deps.assetTransferService.read(publishedOwner(projectId), previous.asset),
-    ).blob();
+    const assets = await openPublishedAssets(deps, projectId);
+    const bytes = await new Response(await assets.read(previous.asset)).blob();
     const prepared = await preparePublishedExtension({
+      extensionApiMode: deps.extensionApiMode,
       bytes,
       root: join(tmpdir(), "pstdio-workspaces-upgrade"),
       extensionId: "pstdio.workspaces",
     });
     try {
-      return await combinedWorkspacesSource(prepared.path);
+      return await combinedWorkspacesSource(prepared.path, deps.extensionApiMode);
     } finally {
       await rm(prepared.path, { recursive: true, force: true });
     }
@@ -97,6 +101,46 @@ const canRetireSharedProvider = async (deps: ExtensionsRouteDeps, projectId: str
   !(await deps.accountService.isExtensionManaged(projectId, "pstdio.git-workspaces")) &&
   (!published || (await deps.accountService.canPublishProjectExtensions(projectId)));
 
+const publishSuccessor = async (
+  deps: ExtensionsRouteDeps,
+  projectId: string,
+  catalog: Awaited<ReturnType<typeof openPublishedCatalog>>,
+  previous: PublishedExtensionChoice,
+  publicationSource: ExtensionRecords[number],
+  replacement: NonNullable<Parameters<typeof publishExtension>[1]["replacement"]>,
+  fresh: FreshWorkspaceSource[],
+) => {
+  const accepted = await findFreshSource(fresh, publicationSource.installedSource.source_path);
+  if (accepted) {
+    const checkChoices = replacement.beforeCommit;
+    replacement.beforeCommit = async () => {
+      await checkChoices();
+      if ((await hashExtensionSourceAsync(accepted.path)) !== accepted.hash)
+        throw new Error("Workspaces source changed during consolidation. Try again.");
+    };
+    await publishExtension(deps, {
+      projectId,
+      instanceId: publicationSource.instance.id,
+      expectedRevision: previous.revision,
+      replacement,
+    });
+  } else if (previous.publication && previous.asset && (await sharedProviderReady(deps, projectId, previous))) {
+    if (catalog.storage === "records")
+      await catalog.select({ ...previous.publication, enabled: replacement.enabled }, previous.asset, {
+        expectedRevision: previous.revision,
+        replacement,
+      });
+    else
+      await catalog.select(
+        { ...previous.publication, enabled: replacement.enabled },
+        previous.asset,
+        previous.revision,
+        replacement,
+      );
+  } else return false;
+  return true;
+};
+
 const adopt = async (deps: ExtensionsRouteDeps, projectId: string, fresh: FreshWorkspaceSource[]) => {
   const records = await deps.extensionService.listProjectExtensionInstances(projectId);
   const legacy = records.filter(({ installedSource }) => installedSource.extension_id === "pstdio.git-workspaces");
@@ -115,9 +159,9 @@ const adopt = async (deps: ExtensionsRouteDeps, projectId: string, fresh: FreshW
     );
   const legacyToken = token(records, "pstdio.git-workspaces");
   const catalog = await openPublishedCatalog(deps, projectId);
-  const oldSelection = await catalog.read("pstdio.git-workspaces");
-  if (!(await canRetireSharedProvider(deps, projectId, Boolean(oldSelection.value)))) return;
-  const previous = await catalog.read("pstdio.workspaces");
+  const oldSelection = await readPublishedChoice(catalog, "pstdio.git-workspaces");
+  if (!(await canRetireSharedProvider(deps, projectId, Boolean(oldSelection.publication)))) return;
+  const previous = await readPublishedChoice(catalog, "pstdio.workspaces");
   const prepared = await prepareSuccessor(deps, projectId, records);
   if (!prepared) return;
   const { successor, source, defaultReady, privateSuccessor } = prepared;
@@ -126,7 +170,7 @@ const adopt = async (deps: ExtensionsRouteDeps, projectId: string, fresh: FreshW
     await deps.extensionService.setProjectExtensionEnabled(successor.instance.id, true);
   await requireActiveSuccessor(deps, projectId, legacy);
   let publicationSource = successor;
-  if (oldSelection.value && privateSuccessor && !previous.value) {
+  if (oldSelection.publication && privateSuccessor && !previous.publication) {
     if (!defaultReady) return;
     publicationSource =
       (await deps.extensionService.attachRegisteredSourceForProject({ projectId, installedSourceId: source!.id })) ??
@@ -144,30 +188,14 @@ const adopt = async (deps: ExtensionsRouteDeps, projectId: string, fresh: FreshW
     )
       throw new Error("Workspace tool choices changed during consolidation. Try again.");
   };
-  if (oldSelection.value) {
+  if (oldSelection.publication) {
     const replacement = {
       extensionId: "pstdio.git-workspaces",
       expectedRevision: oldSelection.revision,
       enabled,
       beforeCommit,
     };
-    const accepted = await findFreshSource(fresh, publicationSource.installedSource.source_path);
-    if (accepted) {
-      const checkChoices = replacement.beforeCommit;
-      replacement.beforeCommit = async () => {
-        await checkChoices();
-        if ((await hashExtensionSourceAsync(accepted.path)) !== accepted.hash)
-          throw new Error("Workspaces source changed during consolidation. Try again.");
-      };
-      await publishExtension(deps, {
-        projectId,
-        instanceId: publicationSource.instance.id,
-        expectedRevision: previous.revision,
-        replacement,
-      });
-    } else if (previous.value && previous.asset && (await sharedProviderReady(deps, projectId, previous))) {
-      await catalog.select({ ...previous.value, enabled }, previous.asset, previous.revision, replacement);
-    } else return;
+    if (!(await publishSuccessor(deps, projectId, catalog, previous, publicationSource, replacement, fresh))) return;
   } else {
     await beforeCommit();
   }

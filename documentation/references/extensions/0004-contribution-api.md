@@ -998,7 +998,9 @@ Paged providers still return their usual page metadata. The host preserves saved
 filters when field discovery fails or the attributes are missing. Older hosts
 continue to request rows.
 
-For a new resource, use `collectionViewQuery({ index, attributes, resourceKind })`
+The following collection helpers apply to API 0.6. For API 0.7, use Records and read models.
+
+For a legacy resource, use `collectionViewQuery({ index, attributes, resourceKind })`
 from `@pstdio/sdk/extensions`, or `collectionTableQuery({ index, columns,
 resourceKind })`. `defineExtension` installs their collection-scoped index before
 queries run. These helpers translate filters, search, the first supported sort,

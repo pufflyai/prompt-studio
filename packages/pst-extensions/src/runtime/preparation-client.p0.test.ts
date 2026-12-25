@@ -396,7 +396,11 @@ test("shutdown settles pending work even when extension evaluation never resolve
   const work = client.run("hang", {}).catch((error) => error);
   await entered.promise;
   await client.stop();
-  expect(((await work) as Error).message).toContain("stopped");
+  expect(await work).toMatchObject({
+    name: "AbortError",
+    message: "Extension preparation stopped.",
+    code: "extension_preparation_unavailable",
+  });
 });
 
 test("preparation failures settle their caller and release the queue", async () => {

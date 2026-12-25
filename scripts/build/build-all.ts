@@ -13,7 +13,7 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const DATABASE_WORKER = join(process.cwd(), "packages/pst-db/src/db/database-worker/worker.ts");
+const DATABASE_WORKER = join(process.cwd(), "packages/pstdio-legacy-import/src/db/database-worker/worker.ts");
 const PREPARATION_ENTRIES = [
   join(process.cwd(), "packages/pst-api/src/features/extensions/extension-preparation-worker.ts"),
   join(process.cwd(), "packages/pst-extensions/src/runtime/preparation-worker.ts"),
@@ -23,7 +23,7 @@ const PREPARATION_ENTRIES = [
 const workerDefines = (target: string) => [
   "--define",
   `PSTDIO_BUILD_DATABASE_WORKER=${JSON.stringify(
-    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pst-db/src/db/database-worker/worker.js`,
+    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pstdio-legacy-import/src/db/database-worker/worker.js`,
   )}`,
 ];
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
@@ -34,8 +34,8 @@ buildPackageArtifacts();
 
 // 1b. Vendor PGlite runtime assets locally so the embedded imports do not reach
 //     into node_modules. Idempotent: skipped when files are already up to date.
-console.log("Vendoring PGlite runtime assets into packages/pst-db/vendor...");
-await $`bun run --cwd packages/pst-db vendor:pglite`;
+console.log("Vendoring PGlite runtime assets into packages/pstdio-legacy-import/vendor...");
+await $`bun run --cwd packages/pstdio-legacy-import vendor:pglite`;
 
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
@@ -72,6 +72,7 @@ for (const { target, pkg, bin } of buildTargets) {
   const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
+    "--define", `PSTDIO_BUILD_DESKTOP_RELEASE=${process.env.PSTDIO_BUILD_DESKTOP_RELEASE === "1"}`,
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,

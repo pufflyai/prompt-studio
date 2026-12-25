@@ -1,10 +1,43 @@
 # Database Upgrades
 
-Prompt Studio keeps local data in an embedded PGlite database. This page explains which databases a release opens and what happens to the others.
+Prompt Studio opens an embedded PGlite database by default. Existing homes keep using that engine.
+
+## SQLite pilot
+
+The [SQLite pilot](../../adrs/0185-local-data-on-sqlite.md) requires Bun 1.4.4, matching extension builds and a separate, initially empty home. The host checks for the SQLite home marker on subsequent opens. It refuses to open a PGlite home in SQLite mode. Switching the flag off does not convert an experimental home back to PGlite. To return to the released runtime, use the original home with the flag unset.
+
+The core schema lives in `packages/pst-db/src/db/schemas.sqlite.ts`.
+Generate SQLite migrations with `bun run --cwd packages/pst-db db:generate`.
+The Bun SQLite connection applies the packaged Drizzle journal to `app.db`.
+Each Records space has its own store schema and indexes.
+
+The bridge saves the last applied position and a digest of the complete
+Yjs state for project information, history references and the private
+history index. These live checkpoints under `state/sync-checkpoints` do
+not disable uploads. The importer reconstructs each document from its
+snapshot and updates before trusting a checkpoint. A changed document
+cannot reuse an older checkpoint. The separate `state/sync-upgrades`
+directory records a frozen project and its verified completion receipts.
+The [relay cutover](0029-blind-relay.md#protocol-2-and-project-upgrades)
+happens separately from the local conversion.
+
+Offline qualification copies a locked PGlite database and stages the converted data under `upgrade/staged`. Import pages and their cursors commit together. On restart the importer verifies already committed pages before continuing. A conflicting value or a damaged snapshot stops verification. Staging leaves the live database in place and does not activate SQLite. Keep the original home intact. The staged directory alone is insufficient for recovery because some file references still point to the original storage.
+
+The separate conversion coordinator is exercised on disposable homes. It
+keeps the original database locked until all spaces are verified. It then
+commits a switch manifest in the legacy lock directory. Before that commit
+the previous runtime can reopen the original database. After it, the
+opted-in API can resume the file moves on startup. If either copy has
+changed, recovery stops. The final SQLite home marker appears only after
+the original database and sidecars are in the backup. Follow the generated
+`backups/sqlite-upgrade-<time>/README.md` for rollback. Keep the full
+storage directory and the temporary record edit log private.
+
+See the [database package guide](../../../packages/pst-db/README.md) for the pilot setup and tested upgrade paths. The following baseline and maintenance rules describe PGlite.
 
 ## The 0.49 baseline
 
-The schema starts at one generated migration in `pst-db/drizzle`, the 0.49 baseline. A new schema change adds a generated migration on top of it with `bun run --cwd packages/pst-db db:generate`. Never edit migration SQL by hand.
+The schema starts at one generated migration in `pstdio-legacy-import/drizzle`, the 0.49 baseline. A new schema change adds a generated migration on top of it with `bun run --cwd packages/pstdio-legacy-import db:generate`. Never edit migration SQL by hand.
 
 Every database folder carries `.pstdio-engine.json`. It names the PGlite engine and the baseline:
 
@@ -14,7 +47,7 @@ Every database folder carries `.pstdio-engine.json`. It names the PGlite engine 
 
 ## Homes from older releases
 
-At startup, `prepareCurrentPgliteHome` (`pst-db/src/db/pglite-current-home.ts`) checks the data folder.
+At startup, `prepareCurrentPgliteHome` (`pstdio-legacy-import/src/db/pglite-current-home.ts`) checks the data folder.
 
 | Data folder | What happens |
 | --- | --- |
@@ -37,7 +70,7 @@ Restoring a retired pre-0.46 database requires manual recovery. An agent can rea
 ## Upgrading existing projects to 0.49
 
 Fresh databases use one generated schema migration. The SQL and checksums in
-`pst-db/drizzle-0.46` are frozen inputs for the one-time upgrade.
+`pstdio-legacy-import/drizzle-0.46` are frozen inputs for the one-time upgrade.
 Published 0.46.0 and 0.47.0 databases can upgrade directly. They run the earlier
 conversions they missed, then adopt the 0.49 baseline. The local-only reset
 applies specifically to the later 0.48 storage format.
@@ -217,7 +250,7 @@ A home written by the latest published nightly must open in the next build. `pac
 
 ## Extension data belongs to extensions
 
-The core database does not own extension data, so database code and migrations must not name extension ids. `pst-db/src/services/legacy-resource-links.ts` translates the released anchor arrays under [ADR 0061](../../adrs/0061-project-resource-anchors.md) until their grouped breaking removal. `pst-db/src/db/extension-owned-ids.p0.test.ts` fails when another file names a first-party extension id.
+The core database does not own extension data, so database code and migrations must not name extension ids. `pstdio-legacy-import/src/services/legacy-resource-links.ts` translates the released anchor arrays under [ADR 0061](../../adrs/0061-project-resource-anchors.md) until their grouped breaking removal. `pstdio-legacy-import/src/db/extension-owned-ids.p0.test.ts` fails when another file names a first-party extension id.
 
 An extension that renames its own commands, schedules, or stored values ships its migration with the extension, using [versioned storage migrations](../extensions/0018-data-migrations.md) and `ctx.storage.migrate` ([ADR 0077](../../adrs/0077-extension-owned-data-migrations.md)). Since 0.46, `ctx.storage.readLegacy` always resolves to `undefined`.
 

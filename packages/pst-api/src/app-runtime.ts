@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { projectEvents } from "pst-api-contracts/extension-kernel";
-import { startDeadRowCleanup } from "pst-db";
-import { withRuntimeOperationOrigin } from "pst-diagnostics";
+
 import { closeBackendWorkers, withBackgroundPreparation } from "pst-extensions";
 import type { openAppDatabase } from "./app-database";
 import type { RouteDeps } from "./features/deps";
@@ -15,7 +14,7 @@ import { prepareQueuedSessionRecovery } from "./features/sessions/session-queue-
 import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import { prepareOrphanedSessionRecovery } from "./features/sessions/startup";
 import { apiLogger, shutdownLogger } from "./lib/logger";
-import type { createNotificationService } from "./services/notification-service";
+
 import type { createProjectService } from "./services/project-service";
 import { runStartupTasks } from "./startup";
 
@@ -38,18 +37,6 @@ export const createAppTerminalSupervisor = (admission: RuntimeAdmission) =>
     },
   });
 
-export const startNotificationWakeTimer = (notificationService: ReturnType<typeof createNotificationService>) => {
-  const timer = setInterval(() => {
-    withRuntimeOperationOrigin({ kind: "background", name: "notifications.wake-due-snoozed" }, () =>
-      notificationService.wakeDueSnoozed(),
-    ).catch((err) =>
-      apiLogger.error({ err, event: "notifications.snooze_wakeup.error" }, "Failed to wake notifications"),
-    );
-  }, 30_000);
-  timer.unref?.();
-  return timer;
-};
-
 export const startAppExtensionScheduler = (
   deps: RouteDeps,
   projectService: ReturnType<typeof createProjectService>,
@@ -69,11 +56,12 @@ export const startAppArtifactMountWatch = (deps: RouteDeps, projectService: Retu
     listProjectIds: async () => (await projectService.list()).map((project) => project.id),
   });
 
-export const startAppDeadRowCleanup = (
+export const startAppDeadRowCleanup = async (
   database: Pick<Awaited<ReturnType<typeof openAppDatabase>>, "path" | "pglite" | "cleanupRetiredRows">,
   isQuiet: () => boolean,
 ) => {
   if (database.path === ":memory:") return async () => {};
+  const { startDeadRowCleanup } = await import("pst-db");
   return startDeadRowCleanup(
     database.pglite,
     database.cleanupRetiredRows,
@@ -155,6 +143,7 @@ export const createAppCloser = (input: {
   extensionInstallations: RouteDeps["extensionInstallations"];
   nativeDocuments: Pick<RouteDeps["nativeDocuments"], "dispose">;
   textEditing: Pick<RouteDeps["textEditing"], "dispose">;
+  skillService?: Pick<RouteDeps["skillService"], "close">;
 }) => {
   let closePromise: Promise<void> | null = null;
   return async () => {
@@ -168,6 +157,7 @@ export const createAppCloser = (input: {
       // Stop admission together. Project activation, hook deliveries and queued launches
       // can all be waiting for a worker that needs to be stopped to release them.
       const consumersStopped = Promise.allSettled([
+        traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose()),
         traceShutdownPhase("session_hooks", () => input.closeSessionHooks()),
         traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose()),
         traceShutdownPhase("session_queue", () => input.sessionQueueLifecycle.close()),
@@ -178,6 +168,8 @@ export const createAppCloser = (input: {
       ]);
       // A session hook can wait for a child owned by its extension. Stop those children while hooks drain.
       const processesStopped = traceShutdownPhase("extension_processes", () => input.extensionProcessOwners.dispose());
+      const skillsStopped = traceShutdownPhase("skill_catalog", () => input.skillService?.close() ?? Promise.resolve());
+      skillsStopped.catch(() => {});
       processesStopped.catch(() => {});
       const installationsStopped = traceShutdownPhase("extension_installations", () =>
         input.extensionInstallations.dispose(),
@@ -193,6 +185,9 @@ export const createAppCloser = (input: {
       };
       let harnessesStopped: Promise<void> | undefined;
       let backendsStopped: Promise<void> | undefined;
+      let runtimeStopped: Promise<void> | undefined;
+      const stopRuntime = () =>
+        (runtimeStopped ??= traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose()));
       const stopBackendWorkers = () =>
         (backendsStopped ??= (async () => {
           // Harness disposal can call back into a live extension backend.
@@ -213,11 +208,11 @@ export const createAppCloser = (input: {
           await stopBackendWorkers().catch(recordFailure);
         await consumersStopped;
         await nativeDocumentsStopped;
+        await skillsStopped;
         clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
-        await traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose());
-        await traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose());
+        await stopRuntime();
         await processesStopped;
         // Workers call back into host storage, so they stop before the database closes.
         await stopBackendWorkers();
@@ -232,8 +227,10 @@ export const createAppCloser = (input: {
         // A part that fails to stop must not leave PGlite open (lessons 0002 and 0014).
         await installationsStopped.catch(recordFailure);
         await nativeDocumentsStopped.catch(recordFailure);
+        await skillsStopped.catch(recordFailure);
         await deadRowCleanupStopped.catch(recordFailure);
         await processesStopped.catch(recordFailure);
+        await stopRuntime().catch(recordFailure);
         await stopBackendWorkers().catch(recordFailure);
         for (const result of await consumersStopped) {
           if (result.status === "rejected") recordFailure(result.reason);
@@ -251,7 +248,7 @@ export const createAppCloser = (input: {
 };
 
 export const closeAppDatabase = async (
-  deps: Pick<RouteDeps, "extensionResourceSequencesService" | "extensionStorageService">,
+  deps: Required<Pick<RouteDeps, "extensionResourceSequencesService" | "extensionStorageService">>,
   closeDb: () => Promise<void>,
 ) => {
   try {
@@ -268,7 +265,7 @@ export const closeAppDatabase = async (
 export const startAppLifecycle = async (input: {
   deps: RouteDeps;
   notificationWakeTimer: ReturnType<typeof setInterval>;
-  stopDeadRowCleanup: () => Promise<void>;
+  stopDeadRowCleanup?: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };
   extensionStartup: Promise<void>;
@@ -278,6 +275,7 @@ export const startAppLifecycle = async (input: {
   terminalSupervisor: { dispose(): Promise<void> };
   closeDb: () => Promise<void>;
   closeSessionHooks: () => Promise<void>;
+  closeAccount?: () => Promise<void>;
 }) => {
   const unsubscribeProjectActivation = input.deps.extensionRuntimeCatalog.subscribeActivation((projectId) =>
     fireExtensionEvent(input.deps, projectId, projectEvents.opened, { projectId }),
@@ -319,9 +317,10 @@ export const startAppLifecycle = async (input: {
   input.deps.extensionInstallations.start();
   const close = createAppCloser({
     ...input,
+    stopDeadRowCleanup: input.stopDeadRowCleanup ?? (() => Promise.resolve()),
     drainProjectSetups: input.deps.projectService.stopSetups,
     closeBackendWorkers,
-    closeAccount: () => input.deps.accountService.close(),
+    closeAccount: input.closeAccount ?? (() => input.deps.accountService.close()),
     // Imports stop while their session and file dependencies are still available.
     closeSessionHooks: async () => {
       const stopped = await Promise.allSettled([input.closeSessionHooks(), input.deps.sessionImports.close()]);
@@ -340,6 +339,7 @@ export const startAppLifecycle = async (input: {
     extensionInstallations: input.deps.extensionInstallations,
     nativeDocuments: input.deps.nativeDocuments,
     textEditing: input.deps.textEditing,
+    skillService: input.deps.skillService,
     startupDone,
     getStartupBackgroundDone,
   });

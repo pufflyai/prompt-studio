@@ -1,24 +1,14 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect } from "bun:test";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
-import type { AppBindings } from "../../../types";
+import { testProjectHome } from "../../../test-utils/test-project-home";
+import { testEndpoint } from "../../../test-utils/test-with-app";
 import { testHarnessId } from "../../harnesses/test-harness-registry";
 
 const OPENCODE_ID = testHarnessId("opencode");
 
-let app: OpenAPIHono<AppBindings>;
-let appHandle: Awaited<ReturnType<typeof createTestApp>>;
-let tempRoot: string;
-let previousPstdioHome: string | undefined;
-let previousDefaultExtensions: string | undefined;
-let previousLogTargets: string | undefined;
-
-const writeExtensionFixture = (dir: string) => {
+const writeExtensionFixture = (dir: string, apiVersion: string) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "package.json"),
@@ -28,63 +18,14 @@ const writeExtensionFixture = (dir: string) => {
       displayName: "Default Fixture",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${apiVersion}` },
     }),
   );
   writeFileSync(join(dir, "extension.ts"), `export default {};`);
 };
 
-const restoreExtensionEnv = (previous: { defaultExtensions: string | undefined; pstHome: string | undefined }) => {
-  if (previous.pstHome === undefined) {
-    delete process.env.PSTDIO_HOME;
-  } else {
-    process.env.PSTDIO_HOME = previous.pstHome;
-  }
-  if (previous.defaultExtensions === undefined) {
-    delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  } else {
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaultExtensions;
-  }
-};
-
-beforeAll(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-create-project-test-"));
-  previousPstdioHome = process.env.PSTDIO_HOME;
-  previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
-  process.env.PSTDIO_HOME = join(tempRoot, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_LOG_TARGETS = "stdout";
-
-  appHandle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-  });
-  app = appHandle.app;
-});
-
-afterAll(async () => {
-  await appHandle.close();
-  if (previousPstdioHome === undefined) {
-    delete process.env.PSTDIO_HOME;
-  } else {
-    process.env.PSTDIO_HOME = previousPstdioHome;
-  }
-  if (previousDefaultExtensions === undefined) {
-    delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  } else {
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-  }
-  if (previousLogTargets === undefined) {
-    delete process.env.PSTDIO_LOG_TARGETS;
-  } else {
-    process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
-  }
-  rmSync(tempRoot, { recursive: true, force: true });
-});
-
 describe("POST /v1/projects", () => {
-  test("creates a project and returns 201", async () => {
+  testEndpoint("creates a project and returns 201", async ({ app, deps }) => {
     const res = await app.request("/v1/projects", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -98,14 +39,14 @@ describe("POST /v1/projects", () => {
     expect(body.id).toBeDefined();
     expect(body.default_agent_id).toBeNull();
     expect(body.default_agent_model).toBeNull();
-    expect(await appHandle.deps.workspaceService.getDefault(body.id)).toMatchObject({
+    expect(await deps.workspaceService.getDefault(body.id)).toMatchObject({
       initializing: false,
       setup_error: null,
       provider_state: "ready",
     });
   });
 
-  test("returns 400 when request body contains unknown keys", async () => {
+  testEndpoint("returns 400 when request body contains unknown keys", async ({ app }) => {
     const res = await app.request("/v1/projects", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -115,89 +56,58 @@ describe("POST /v1/projects", () => {
     expect(res.status).toBe(400);
   });
 
-  test("creates the project with a warning when default extension setup fails", async () => {
-    const isolatedRoot = mkdtempSync(join(tmpdir(), "pstdio-api-create-project-rollback-test-"));
-    const databasePath = join(isolatedRoot, "db.sqlite");
+  testProjectHome("creates the project with a warning when default extension setup fails", async ({ root, open }) => {
     const projectName = "Project With Extension Warning";
-    const missingExtension = join(isolatedRoot, "missing-extension");
-    const previous = {
-      defaultExtensions: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-      pstHome: process.env.PSTDIO_HOME,
-    };
-    process.env.PSTDIO_HOME = join(isolatedRoot, "home");
+    const missingExtension = join(root, "missing-extension");
     process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
       { source: missingExtension, installName: "missing-default" },
     ]);
 
+    const handle = await open();
     try {
-      const handle = await createTestApp({
-        databasePath,
-        storageRoot: join(isolatedRoot, "storage"),
+      const createRes = await handle.app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(folderProjectInput({ name: projectName })),
       });
 
-      try {
-        const createRes = await handle.app.request("/v1/projects", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(folderProjectInput({ name: projectName })),
-        });
-
-        expect(createRes.status).toBe(201);
-        const body = (await createRes.json()) as {
-          extension_warnings?: Array<{ code: string; extension: string; message: string }>;
-        };
-        expect(body.extension_warnings).toEqual([
-          {
-            code: "extension_setup_failed",
-            extension: "missing-default",
-            message: `Extension source folder not found: ${missingExtension}`,
-          },
-        ]);
-      } finally {
-        await handle.close();
-      }
-
-      const verification = await createTestApp({
-        databasePath,
-        storageRoot: join(isolatedRoot, "verification-storage"),
-      });
-
-      try {
-        const listRes = await verification.app.request("/v1/projects");
-        expect(listRes.status).toBe(200);
-
-        const projects = (await listRes.json()) as { name: string }[];
-        expect(projects.some((project) => project.name === projectName)).toBe(true);
-      } finally {
-        await verification.close();
-      }
+      expect(createRes.status).toBe(201);
+      const body = (await createRes.json()) as {
+        extension_warnings?: Array<{ code: string; extension: string; message: string }>;
+      };
+      expect(body.extension_warnings).toEqual([
+        {
+          code: "extension_setup_failed",
+          extension: "missing-default",
+          message: `Extension source folder not found: ${missingExtension}`,
+        },
+      ]);
     } finally {
-      restoreExtensionEnv(previous);
-      rmSync(isolatedRoot, { recursive: true, force: true });
+      await handle.close();
+    }
+
+    const verification = await open();
+    try {
+      const listRes = await verification.app.request("/v1/projects");
+      expect(listRes.status).toBe(200);
+
+      const projects = (await listRes.json()) as { name: string }[];
+      expect(projects.some((project) => project.name === projectName)).toBe(true);
+    } finally {
+      await verification.close();
     }
   });
 
-  test("installs configured default extensions only for the first project", async () => {
-    const isolatedRoot = mkdtempSync(join(tmpdir(), "pstdio-api-default-extension-test-"));
-    const sourcePath = join(isolatedRoot, "default-extension");
-    const homePath = join(isolatedRoot, "home");
-    const previous = {
-      defaultExtensions: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-      pstHome: process.env.PSTDIO_HOME,
-    };
-    writeExtensionFixture(sourcePath);
+  testProjectHome(
+    "installs configured default extensions only for the first project",
+    async ({ root, home, mode, open }) => {
+      const sourcePath = join(root, "default-extension");
+      writeExtensionFixture(sourcePath, mode.apiVersion);
+      process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
+        { source: sourcePath, installName: "default-fixture", skipInstall: true, force: true },
+      ]);
 
-    process.env.PSTDIO_HOME = homePath;
-    process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
-      { source: sourcePath, installName: "default-fixture", skipInstall: true, force: true },
-    ]);
-
-    try {
-      const handle = await createTestApp({
-        databasePath: ":memory:",
-        storageRoot: join(isolatedRoot, "storage"),
-      });
-
+      const handle = await open();
       try {
         const firstRes = await handle.app.request("/v1/projects", {
           method: "POST",
@@ -207,7 +117,7 @@ describe("POST /v1/projects", () => {
         expect(firstRes.status).toBe(201);
         const firstProject = (await firstRes.json()) as { id: string };
 
-        const installedPath = join(homePath, "extensions", "default-fixture");
+        const installedPath = join(home, "extensions", "default-fixture");
         expect(existsSync(join(installedPath, "extension.ts"))).toBe(true);
         const firstProjectExtensions = await handle.deps.extensionService.listProjectExtensionInstances(
           firstProject.id,
@@ -231,9 +141,6 @@ describe("POST /v1/projects", () => {
       } finally {
         await handle.close();
       }
-    } finally {
-      restoreExtensionEnv(previous);
-      rmSync(isolatedRoot, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 });

@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import * as extensions from "pst-extensions";
 import { readAcceptedRevision, stopExtensionPreparation } from "pst-extensions";
 import type { PreparationEvent } from "pst-extensions/preparation-client";
@@ -16,7 +17,7 @@ test("a watch event for the hash the runtime just adopted reconciles without reb
   process.env.PSTDIO_HOME = join(root, "home");
   const source = createTestSkillExtensionSource({ root, name: "source", installName: "source", displayName: "Source" });
   await loadExtensionSource(source, { accepted: true });
-  const revision = (await readAcceptedRevision(source))!;
+  const revision = (await readAcceptedRevision(source, legacyExtensionApi))!;
   const adopted = revision.sourceHash;
   const listeners = new Set<(event: PreparationEvent) => void>();
   let watchId = "";

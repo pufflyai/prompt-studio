@@ -1,5 +1,5 @@
-import { waitForDatabaseWorkersIdle } from "pst-db";
 import { drainLogWrites } from "pst-logging";
+import { waitForAppDatabaseWorkersIdle } from "./database-worker-idle";
 import { apiLogger } from "./lib/logger";
 
 const FATAL_CLOSE_TIMEOUT_MS = 5_000;
@@ -18,5 +18,5 @@ export const closeBeforeFatalExit = async (close: () => Promise<void>, timeoutMs
     .finally(drainLogWrites);
   await Promise.race([closing, deadline]);
   clearTimeout(timer);
-  await waitForDatabaseWorkersIdle(FATAL_STATEMENT_WAIT_MS);
+  await waitForAppDatabaseWorkersIdle(FATAL_STATEMENT_WAIT_MS);
 };

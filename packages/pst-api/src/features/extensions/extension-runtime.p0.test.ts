@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import { dashboardExtensionHostCapabilities } from "pst-extensions";
 import { packExtensionSource } from "pst-extensions/distribution";
 import {
@@ -28,7 +29,7 @@ const writePackage = (root: string, name: string, fields: Record<string, unknown
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       ...fields,
     }),
   );
@@ -94,7 +95,9 @@ describe("first-party extension loading", () => {
     try {
       const loaded = await loadExtensionSource(sourcePath);
       const result = await checkExtensionSource(sourcePath, resolve(sourcePath, ".."));
-      expect(supportsExtensionApiVersion(String(loaded.manifest.enginesPstdio), EXTENSION_API_VERSION)).toBe(true);
+      expect(supportsExtensionApiVersion(String(loaded.manifest.enginesPstdio), legacyExtensionApi.apiVersion)).toBe(
+        true,
+      );
       expect(result.check.errorCount, JSON.stringify(result.check.diagnostics)).toBe(0);
       expect(result.check.middlewares).toContainEqual(
         expect.objectContaining({ commandId: "pstdio.x.command.save", id: "pstdio.x.middleware.validate" }),
@@ -301,7 +304,11 @@ test("installed checks resolve companion lanes and reject unavailable or ambiguo
     );
     const archive = join(root, "tracks.tgz");
     await Bun.write(archive, (await packExtensionSource(join(root, "tracks"))).bytes);
-    await prepareRegistryPublication(archive, root, { runtime: false, preview: true });
+    await prepareRegistryPublication(archive, root, {
+      runtime: false,
+      preview: true,
+      extensionApiMode: legacyExtensionApi,
+    });
     expect(await Bun.file(join(root, "preview.json")).exists()).toBe(true);
   } finally {
     rmSync(root, { recursive: true, force: true });

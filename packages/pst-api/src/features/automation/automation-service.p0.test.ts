@@ -3,10 +3,16 @@ import { normalizeExtensionSources } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createAutomationService } from "./automation-service";
 
+// These tests cover existing deliveries. Recovery and cancellation must never create a second run.
+const unexpectedCreate = async () => {
+  throw new Error("Unexpected new automation run");
+};
+
 describe("automation service recovery", () => {
   test("contains a detached claim failure so queued recovery does not create an unhandled rejection", async () => {
     const service = createAutomationService({
       automationDBService: {
+        createRun: unexpectedCreate,
         listQueuedRuns: async () => [{ id: "run-claim-failure" }],
         claimQueuedRun: async () => {
           throw new Error("db claim failed");
@@ -40,6 +46,7 @@ describe("automation service recovery", () => {
     } as const;
     const service = createAutomationService({
       automationDBService: {
+        createRun: unexpectedCreate,
         listQueuedRuns: async () => [{ id: "run-1" }],
         claimQueuedRun: async () => running,
         getToken: async () => ({
@@ -98,6 +105,7 @@ describe("automation service recovery", () => {
     } as const;
     const service = createAutomationService({
       automationDBService: {
+        createRun: unexpectedCreate,
         createToken: async (input: Record<string, unknown>) => {
           storedToken = {
             principal: {
@@ -165,6 +173,7 @@ describe("automation authentication", () => {
     let storedToken: Record<string, unknown> | null = null;
     const service = createAutomationService({
       automationDBService: {
+        createRun: unexpectedCreate,
         createToken: async (input: Record<string, unknown>) => {
           storedToken = {
             principal: {
@@ -245,6 +254,7 @@ describe("automation service cancellation", () => {
     };
     const service = createAutomationService({
       automationDBService: {
+        createRun: unexpectedCreate,
         createToken: async (input: Record<string, unknown>) => {
           storedToken = {
             principal: { id: "principal-1", name: input.name, disabled_at: null },
@@ -327,6 +337,7 @@ test("delayed durable automation stays queued across shutdown and resumes only a
   const notBefore = new Date(Date.now() + 150).toISOString();
   const options = {
     automationDBService: {
+      createRun: unexpectedCreate,
       listQueuedRuns: async () => [{ id: "later", input_json: { notBefore } }],
       claimQueuedRun,
     } as never,

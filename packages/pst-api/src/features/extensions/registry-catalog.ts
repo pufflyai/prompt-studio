@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createRegistryClient,
   type ExtensionCatalog,
@@ -31,8 +31,8 @@ const catalogEntry = (
 };
 
 const inflight = new Map<string, Promise<ExtensionCatalog>>();
-const readRegistryCatalog = (registry: string) => {
-  const key = JSON.stringify([registry, EXTENSION_API_VERSION]);
+const readRegistryCatalog = (registry: string, mode: ExtensionApiMode = legacyExtensionApi) => {
+  const key = JSON.stringify([registry, mode.apiVersion]);
   const active = inflight.get(key);
   if (active) return active;
   const load = (async () => {
@@ -44,7 +44,7 @@ const readRegistryCatalog = (registry: string) => {
       const cursors = new Set<string>();
       let cursor: string | undefined;
       do {
-        const page = await client.catalog(cursor, undefined, EXTENSION_API_VERSION);
+        const page = await client.catalog(cursor, undefined, mode.apiVersion);
         entries.push(...page.items.map((item) => catalogEntry(registry, item)));
         cursor = page.nextCursor ?? undefined;
         if (cursor && cursors.has(cursor)) throw new Error("Registry repeated a catalog page");
@@ -74,9 +74,9 @@ const readRegistryCatalog = (registry: string) => {
   });
 };
 
-export const loadRegistryCatalog = async (registry: string) => {
+export const loadRegistryCatalog = async (registry: string, mode: ExtensionApiMode = legacyExtensionApi) => {
   // Apply current policy after reading so older offline caches follow it too.
-  const catalog = await readRegistryCatalog(registry);
+  const catalog = await readRegistryCatalog(registry, mode);
   const extensions = catalog.extensions
     .filter((entry) => !isRetiredExtension(entry.extensionId))
     .map((entry) =>

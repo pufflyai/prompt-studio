@@ -140,6 +140,25 @@ export default {
       },
     },
     {
+      id: "busy",
+      title: "Busy",
+      run: async () => {
+        for (;;) {
+          const until = performance.now() + 10;
+          while (performance.now() < until);
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      },
+    },
+    {
+      id: "blocked-hog",
+      title: "Blocked Hog",
+      run: () => {
+        globalThis.hog = new Uint8Array(256 * 1024 * 1024).fill(1);
+        Bun.sleepSync(6000);
+      },
+    },
+    {
       id: "hog",
       title: "Hog",
       run: async () => {
@@ -1216,36 +1235,52 @@ test("a call cancelled while its arguments are prepared never reaches the worker
   }
 });
 
-test("an endless loop or a memory hog is stopped from outside the worker", async () => {
-  const watched = (watchdog: Parameters<typeof startBackendWorker>[0]["watchdog"]) =>
-    startBackendWorker({
-      command: backendWorkerCommand(),
-      env: createExtensionProcessEnvironment(),
-      entryPath,
-      watchdog,
+const watched = (watchdog: Parameters<typeof startBackendWorker>[0]["watchdog"]) =>
+  startBackendWorker({
+    command: backendWorkerCommand(),
+    env: createExtensionProcessEnvironment(),
+    entryPath,
+    watchdog,
+  });
+const verifyWatchdog = async (handler: string, options: Parameters<typeof watched>[0], expected: string) => {
+  const worker = await watched(options);
+  const expiry = Promise.withResolvers<never>();
+  const timer = setTimeout(() => expiry.reject(new Error(`Watchdog fixture did not stop ${handler}`)), 4_000);
+  try {
+    const invoke = worker.invoke({
+      handlerId: handlerOf(worker.definition, handler),
+      context: {},
+      surface,
+      args: [],
     });
-  const verify = async (handler: string, options: Parameters<typeof watched>[0], expected: string) => {
-    const worker = await watched(options);
-    const expiry = Promise.withResolvers<never>();
-    const timer = setTimeout(() => expiry.reject(new Error(`Watchdog fixture did not stop ${handler}`)), 4_000);
-    try {
-      const invoke = worker.invoke({
-        handlerId: handlerOf(worker.definition, handler),
-        context: {},
-        surface,
-        args: [],
-      });
-      await expectRejection(Promise.race([invoke, expiry.promise])).toThrow(expected);
-      await Promise.race([worker.exited, expiry.promise]);
-    } finally {
-      clearTimeout(timer);
-      await worker.stop();
-    }
-  };
-  await verify("endless", { heartbeatMs: 50, unresponsiveMs: 500 }, "did not respond");
+    await expectRejection(Promise.race([invoke, expiry.promise])).toThrow(expected);
+    await Promise.race([worker.exited, expiry.promise]);
+  } finally {
+    clearTimeout(timer);
+    await worker.stop();
+  }
+};
+test("an endless loop or a memory hog is stopped from outside the worker", async () => {
+  await verifyWatchdog("endless", { heartbeatMs: 50, unresponsiveMs: 500 }, "did not respond");
   // Cloud workers can reach 212 MiB before invocation. Keep the threshold below the 256 MiB allocation.
-  await verify("hog", { heartbeatMs: 50, memoryLimitBytes: 240 * 1024 * 1024 }, "memory limit");
+  await verifyWatchdog("hog", { heartbeatMs: 50, memoryLimitBytes: 240 * 1024 * 1024 }, "memory limit");
 }, 10_000);
+
+test("the host detects excess memory while the worker cannot send a heartbeat", async () => {
+  await verifyWatchdog(
+    "blocked-hog",
+    { heartbeatMs: 50, unresponsiveMs: 10000, memoryLimitBytes: 160 * 1024 * 1024 },
+    "memory limit",
+  );
+}, 10000);
+
+test("answering heartbeats does not allow sustained excess CPU consumption", async () => {
+  await verifyWatchdog(
+    "busy",
+    { heartbeatMs: 50, unresponsiveMs: 10000, cpuBurstMs: 250, cpuFraction: 0.1 },
+    "CPU limit",
+  );
+}, 10000);
 
 test("a worker that keeps failing waits out a cooldown instead of restarting in a loop", async () => {
   const pool = createBackendWorkerPool(() => ({ env: createExtensionProcessEnvironment(), entryPath }), {

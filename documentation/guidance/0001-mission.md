@@ -6,7 +6,7 @@ Read the Mission and product boundaries chapter (RB1) before making product deci
 
 Find the relevant records:
 
-- RB 1.A.1 — 1. Purpose
+- RB 1.A.1 — 1. Keep the front end responsive
 - RB 1.A.2 — 2. Who Prompt Studio is for
 - RB 1.A.3 — 3. What belongs in core
 - RB 1.A.4 — 4. Product boundaries

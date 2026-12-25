@@ -5,7 +5,7 @@ import {
   stopExtensionPreparation,
   subscribePreparationEvents,
 } from "pst-extensions";
-import { runExtensionPreparation } from "./extension-preparation";
+import { configureAppPreparation, runExtensionPreparation } from "./extension-preparation";
 import { createRootWatcherClient } from "./extension-root-watcher-client";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 
@@ -86,9 +86,7 @@ test.each([
     await watcher?.dispose();
     unsubscribe();
     await stopExtensionPreparation();
-    configureExtensionPreparationWorker(
-      () => new Worker(new URL("./extension-preparation-worker.ts", import.meta.url)),
-    );
+    configureAppPreparation();
     await server.stop(true);
   }
 });

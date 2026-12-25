@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { resolveCatalogIcon } from "./catalog-icon";
 import { loadRegistryCatalog } from "./registry-catalog";
 
@@ -86,6 +87,43 @@ test("registry discovery omits removed pack members from live and cached results
       expect(catalog.extensions[1]?.description).toBe("");
       await expect(loadRegistryCatalog(`${server.url.origin}/another`)).rejects.toThrow("PSX");
     }
+  } finally {
+    await server.stop();
+    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previousHome;
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("registry discovery and offline caches remain bound to the app-selected extension API", async () => {
+  const home = await mkdtemp(join(tmpdir(), "registry-catalog-mode-"));
+  const previousHome = process.env.PSTDIO_HOME;
+  process.env.PSTDIO_HOME = home;
+  let online = true;
+  const versions: string[] = [];
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      if (!online) return new Response("Offline", { status: 503 });
+      const version = new URL(request.url).searchParams.get("apiVersion")!;
+      versions.push(version);
+      return Response.json({
+        items: [{ id: version === "0.6.8" ? "alice.legacy" : "alice.records", displayName: version, description: "" }],
+        nextCursor: null,
+      });
+    },
+  });
+  try {
+    const [legacy, records] = await Promise.all([
+      loadRegistryCatalog(server.url.origin, legacyExtensionApi),
+      loadRegistryCatalog(server.url.origin, recordsExtensionApi),
+    ]);
+    expect(legacy.extensions.map((entry) => entry.extensionId)).toEqual(["alice.legacy"]);
+    expect(records.extensions.map((entry) => entry.extensionId)).toEqual(["alice.records"]);
+    expect(versions.sort()).toEqual(["0.6.8", "0.7.0"]);
+    online = false;
+    expect((await loadRegistryCatalog(server.url.origin, legacyExtensionApi)).extensions).toEqual(legacy.extensions);
+    expect((await loadRegistryCatalog(server.url.origin, recordsExtensionApi)).extensions).toEqual(records.extensions);
   } finally {
     await server.stop();
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;

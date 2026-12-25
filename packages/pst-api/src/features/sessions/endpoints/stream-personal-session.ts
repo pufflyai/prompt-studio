@@ -35,8 +35,10 @@ const completeRemoteSnapshot = async (
  */
 export const streamPersonalSession = async (
   id: string,
-  deps: SessionsRouteDeps,
-  sink: SessionEventSink,
+  deps: Pick<SessionsRouteDeps, "eventBus" | "personalHistoryService"> & {
+    sessionService: { get(id: string): Promise<unknown> };
+  },
+  output: SessionEventSink,
   follow?: { projectId: string },
 ) => {
   if (await deps.sessionService.get(id)) return false;
@@ -61,6 +63,33 @@ export const streamPersonalSession = async (
   const refreshQueue = () => {
     queueChanged = true;
     wake?.();
+  };
+  let checkpointChanged = false;
+  let retired = false;
+  const stopCheckpoints = deps.personalHistoryService.watchCheckpoints?.(
+    projectId,
+    () => {
+      checkpointChanged = true;
+      refreshQueue();
+    },
+    () => {
+      retired = true;
+      wake?.();
+    },
+    id,
+    session.device?.id,
+  );
+  // A queued write or terminal read may finish after the account that opened this stream has gone.
+  const sink: SessionEventSink = {
+    get aborted() {
+      return retired || output.aborted;
+    },
+    onAbort: (listener) => output.onAbort(listener),
+    offAbort: (listener) => output.offAbort?.(listener),
+    sleep: (ms) => output.sleep(ms),
+    write: async (event, data) => {
+      if (!retired) await output.write(event, data);
+    },
   };
   const stopIndex = follow && deps.personalHistoryService.watchVisibleIndex(projectId, refreshQueue);
   const unsubscribe = deps.eventBus.subscribe((event) => {
@@ -111,12 +140,15 @@ export const streamPersonalSession = async (
     void queuePublication.catch(abort);
   };
   const settle = async (completed: boolean) => {
+    // A replacement checkpoint can share the previous row's timestamp.
+    // Let the loop read it before ending the stream or reporting completion.
+    if (checkpointChanged) return false;
     if (!follow) return completed;
     if (session && (completed || !terminalSessionStatus(session.status))) await writeStatus(session);
     return false;
   };
   const waitForChange = async (idle: boolean) => {
-    if (arrived.size || rowChanged || (queueChanged && !queuePublication) || sink.aborted) return;
+    if (checkpointChanged || arrived.size || rowChanged || (queueChanged && !queuePublication) || sink.aborted) return;
     const change = new Promise<boolean>((resolve) => (wake = () => resolve(false)));
     // Queue records can arrive separately from their session row.
     const timedOut = idle ? await change : await Promise.race([sink.sleep(2000).then(() => true), change]);
@@ -125,6 +157,7 @@ export const streamPersonalSession = async (
   };
   try {
     let messages = (await deps.personalHistoryService.messages(id, projectId)) ?? [];
+    if (sink.aborted) return true;
     await sink.write("patch", { op: "replace", path: "/messages", value: messages });
     await publishQueue();
     await sendApprovals();
@@ -160,10 +193,23 @@ export const streamPersonalSession = async (
         }
       }
     };
+    const refreshCheckpoint = async (status: string) => {
+      if (!checkpointChanged) return;
+      checkpointChanged = false;
+      if (terminalSessionStatus(status)) {
+        completedVersion = undefined;
+        return;
+      }
+      const next = await deps.personalHistoryService.messages(id, projectId);
+      if (!next || sink.aborted || Bun.deepEquals(messages, next)) return;
+      messages = next;
+      await sink.write("patch", { op: "replace", path: "/messages", value: messages });
+    };
     while (!sink.aborted) {
       rowChanged = false;
       session = await deps.personalHistoryService.getSession(id, projectId);
-      if (!session) break;
+      if (!session || sink.aborted) break;
+      await refreshCheckpoint(session.status);
       await flush();
       await publishQueue();
       await sendApprovals();
@@ -188,9 +234,10 @@ export const streamPersonalSession = async (
     queueClosed = true;
     sink.offAbort?.(abort);
     stopIndex?.();
+    stopCheckpoints?.();
     stop();
     unsubscribe();
   }
-  if (!sink.aborted) await sink.write("end", { status: session?.status ?? "unknown" });
+  if (!output.aborted) await output.write("end", { status: retired ? "unknown" : (session?.status ?? "unknown") });
   return true;
 };

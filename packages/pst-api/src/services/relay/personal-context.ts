@@ -3,6 +3,7 @@ import { openLive, type SyncSpace } from "pst-sync/encryption";
 import type { DocumentRelay } from "pst-sync/relay";
 import type { LiveServerMessage } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { legacyStorage } from "../../features/legacy-storage";
 import { capturePersonalHistory, captureSessionChanges } from "../personal-history/capture";
 import { createLiveReceiver, personalLiveTopic } from "../personal-history/live-messages";
 import { historyNamespace, type SessionLogFiles } from "../personal-history/log-files";
@@ -11,6 +12,7 @@ import { createLogReceiver } from "../personal-history/log-receiver";
 import { createPersonalLogStreams } from "../personal-history/log-stream";
 import { createHistoryReferences, historyReferenceName } from "../personal-history/references";
 import { createPersonalHistoryStore, type PersonalHistoryStore } from "../personal-history/store";
+import { legacyBridge } from "./legacy-bridge";
 import type { RelayWorkbench } from "./runtime";
 
 const names = new WeakMap<
@@ -75,19 +77,17 @@ export const personalLiveReceiver =
   };
 
 export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRouteDeps) => {
+  const backend = legacyStorage(deps);
   const history = createPersonalHistoryStore({
     projectId: config.workbenchId,
     accountId: config.userId ?? config.accountId,
     managerOrigin: config.managerOrigin,
-    documents: deps.extensionStorageService.documents,
+    documents: backend.documents,
     files: deps.personalHistoryService.logs,
-    index: deps.extensionStorageService.personalHistoryIndex,
-    logs: deps.extensionStorageService.logs,
+    index: backend.personalHistoryIndex,
+    logs: backend.logs,
   });
-  const references = createHistoryReferences(
-    deps.extensionStorageService.documents.open(historyReferenceName),
-    config.workbenchId,
-  );
+  const references = createHistoryReferences(backend.documents.open(historyReferenceName), config.workbenchId);
   const namespace = historyNamespace({
     managerOrigin: config.managerOrigin,
     accountId: config.userId ?? config.accountId,
@@ -95,7 +95,7 @@ export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRo
   });
   const streams = createPersonalLogStreams({
     owner: history.owner,
-    service: deps.extensionStorageService.logs,
+    service: backend.logs,
     files: deps.personalHistoryService.logs,
     namespace,
   });
@@ -104,7 +104,9 @@ export const createPersonalContext = (config: RelayWorkbench, deps: ExtensionsRo
     references,
     namespace,
     streams,
-    logs: deps.extensionStorageService.logs,
+    logs: backend.logs,
+    files: deps.personalHistoryService.logs,
+    upgraded: legacyBridge(config).upgraded,
   };
 };
 
@@ -145,6 +147,16 @@ export const createPersonalReaders = (
     return behind;
   };
 
+  const verified = new Set<string>();
+  const verification = (remote: string[]) => {
+    const frozen = context.upgraded();
+    return {
+      needed: frozen ? remote.filter((id) => !verified.has(id)) : [],
+      received(id: string) {
+        if (frozen) verified.add(id);
+      },
+    };
+  };
   const requested = new Map<string, { format?: "append-log-v1" }>();
   // Logs a read left for local changes, and the heads it compared them with.
   let unread: { heads: Map<string, number>; ids: string[] } | undefined;
@@ -202,7 +214,8 @@ export const createPersonalReaders = (
               )),
             ]
           : await receiver.behind(remote, heads);
-        const reading = [...new Set([...requested.keys(), ...behind])];
+        const coverage = verification(remote);
+        const reading = [...new Set([...requested.keys(), ...behind, ...coverage.needed])];
         const incomplete: string[] = [];
         progress.receive(own, remote, new Set(reading));
         statusChanged?.();
@@ -213,6 +226,7 @@ export const createPersonalReaders = (
             unread = { heads, ids: [...reading.slice(index), ...incomplete] };
             return;
           }
+          coverage.received(id);
           incomplete.push(...(await received(id, heads)));
         }
         await verifyReceivedHeads(reading, heads);

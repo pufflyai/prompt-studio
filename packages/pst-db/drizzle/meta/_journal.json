@@ -1,40 +1,40 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1795675794188,
-      "tag": "0000_baseline_0_49",
+      "version": "6",
+      "when": 1797014606996,
+      "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "7",
-      "when": 1795730466786,
-      "tag": "0001_striped_red_ghost",
+      "version": "6",
+      "when": 1797018873301,
+      "tag": "0001_preference_pages",
       "breakpoints": true
     },
     {
       "idx": 2,
-      "version": "7",
-      "when": 1796947414957,
-      "tag": "0002_lean_marvel_boy",
+      "version": "6",
+      "when": 1797021329011,
+      "tag": "0002_projection_repair_pages",
       "breakpoints": true
     },
     {
       "idx": 3,
-      "version": "7",
-      "when": 1796976818847,
-      "tag": "0003_clammy_hitman",
+      "version": "6",
+      "when": 1797021970078,
+      "tag": "0003_checkpoint_clone_lookup",
       "breakpoints": true
     },
     {
       "idx": 4,
-      "version": "7",
-      "when": 1797199907799,
-      "tag": "0004_remarkable_major_mapleleaf",
+      "version": "6",
+      "when": 1797134567029,
+      "tag": "0004_active_extension_owner",
       "breakpoints": true
     }
   ]

@@ -1,4 +1,5 @@
-import type { CommandOutcome, EventContext, EventDeliveryResult, Struct } from "@pstdio/sdk/extensions";
+import type { CommandOutcome, EventDeliveryResult, Struct } from "@pstdio/sdk/extensions";
+import type { HostEventContext } from "pst-api-contracts/extension-host";
 import type { ExtensionRuntime } from "../../types/runtime";
 import { createContextFactory, createExecuteBuilder, type RunnerState } from "./context";
 import { createEventDispatcher } from "./dispatch";
@@ -32,7 +33,7 @@ export const createCommandRunner = (runtime: ExtensionRuntime, deps: CommandRunn
   ) => {
     const env = await deps.buildEnvironment(ids);
     const base = factory.buildExtensionContext(env, ids, 0, scope);
-    return { ...base, eventId, deliveryId } satisfies EventContext;
+    return { ...base, eventId, deliveryId } satisfies HostEventContext;
   };
 
   const dispatcher = createEventDispatcher({ runtime, deps, generateId, logger, buildEventContext });
@@ -86,6 +87,9 @@ export type {
   CommandRunnerHostDeps,
   ExtensionEventDispatchInput,
   HostCommandExecuteInput,
+  HostCommandRunnerEnvironment,
+  RecordsCommandRunnerEnvironment,
+  RecordsScopedHostApis,
   ScopedHostApis,
 } from "./types";
 export { DEFAULT_MAX_COMMAND_DEPTH } from "./types";

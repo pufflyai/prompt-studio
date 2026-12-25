@@ -6,6 +6,57 @@ import { readableFilePath } from "../storage/readable-file";
 import { createFileRemovals } from "./file-removals";
 
 for (const committed of [false, true])
+  test(`prepared removal keeps source bytes until its ${committed ? "committed" : "rolled back"} metadata decision`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "file-removal-prepare-"));
+    try {
+      const file = { id: "file", project_id: "project", owner: "pstdio", storage_path: join(root, "bytes") };
+      await writeFile(file.storage_path, "retained until decision");
+      const readable = await readableFilePath(file.storage_path, "Transcript.json");
+      const owner = createFileRemovals(root, "database:one");
+      const preparation = await owner.prepare(file);
+      expect(await readFile(file.storage_path, "utf8")).toBe("retained until decision");
+      if (committed) await preparation.commit();
+      else await preparation.rollback();
+      expect(await Bun.file(file.storage_path).exists()).toBe(!committed);
+      expect(await Bun.file(readable).exists()).toBe(!committed);
+      expect((await readdir(root)).filter((name) => name.includes(".pstdio-remove-"))).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+for (const committed of [false, true])
+  test(`a prepared receipt replays ${committed ? "metadata deletion" : "retained metadata"} after restart`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "file-removal-prepare-restart-"));
+    try {
+      const file = { id: "file", project_id: "project", owner: null, storage_path: join(root, "bytes") };
+      await writeFile(file.storage_path, "durable bytes");
+      await createFileRemovals(root, "database:one").prepare(file);
+      expect(await readFile(file.storage_path, "utf8")).toBe("durable bytes");
+      expect(await createFileRemovals(root, "database:one").recover(async () => (committed ? null : file))).toEqual([]);
+      expect(await Bun.file(file.storage_path).exists()).toBe(!committed);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+test("committing a prepared removal preserves bytes from a newer source inode", async () => {
+  const root = await mkdtemp(join(tmpdir(), "file-removal-prepared-conflict-"));
+  try {
+    const file = { id: "file", project_id: "project", owner: null, storage_path: join(root, "bytes") };
+    await writeFile(file.storage_path, "old bytes");
+    const prepared = await createFileRemovals(root, "database:one").prepare(file);
+    await rm(file.storage_path);
+    await writeFile(file.storage_path, "new bytes");
+    await expect(prepared.commit()).rejects.toThrow("source identity changed");
+    expect(await readFile(file.storage_path, "utf8")).toBe("new bytes");
+    expect((await readdir(root)).filter((name) => name.includes(".pstdio-remove-"))).toHaveLength(1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+for (const committed of [false, true])
   test(`replays ${committed ? "committed" : "rolled back"} file removal only for its database`, async () => {
     const root = await mkdtemp(join(tmpdir(), "file-removal-replay-"));
     try {

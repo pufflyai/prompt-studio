@@ -1,24 +1,30 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, spyOn } from "bun:test";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { loadExtensionPackage, readAcceptedRevision } from "pst-extensions";
-import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
+import { testProjectHome } from "../../test-utils/test-project-home";
+import type { EndpointApp } from "../../test-utils/test-with-app";
 import type { AppBindings } from "../../types";
+import { legacyStorage } from "../legacy-storage";
 import { ExtensionRuntimeGenerationStaleError } from "./project-extension-runtime-snapshot";
 import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 let app: OpenAPIHono<AppBindings>;
-let handle: Awaited<ReturnType<typeof createTestApp>>;
+let handle: EndpointApp;
 let tempRoot: string;
 let sourcePath: string;
 let projectId: string;
-let previousPstdioHome: string | undefined;
-let previousDefaultExtensions: string | undefined;
-let previousLogTargets: string | undefined;
+const usesRecords = () => handle.deps.extensionApiMode.storage === "records";
+const indexDeclaration = (field: string) =>
+  usesRecords()
+    ? `storage: { kinds: { item: { indexes: [{orderBy:[${JSON.stringify(field)}]}] } } }`
+    : `storageIndexes: [{ name: ${JSON.stringify(field)}, fields: { title: { path: ["title"], type: "string" } } }]`;
+const titleQuery = (field: string) =>
+  usesRecords()
+    ? `{ kind:"item", orderBy:${JSON.stringify(field)},limit:10 }`
+    : `{ index:${JSON.stringify(field)},fields:["title"] }`;
 
 const writeExtension = (root: string, commandTitle: string, name = "lab") => {
   const extensionRoot = join(root, "extensions", name);
@@ -31,12 +37,13 @@ const writeExtension = (root: string, commandTitle: string, name = "lab") => {
       displayName: "Extension Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${handle.deps.extensionApiMode.apiVersion}` },
     }),
   );
   writeFileSync(
     join(extensionRoot, "extension.ts"),
     `export default {
+      ${usesRecords() ? "storage:{kinds:{item:{}}}," : ""}
       commands: [
         {
           id: "ping",
@@ -148,94 +155,92 @@ const expectOnlyHostReloadDiagnostics = async () => {
   }
 };
 
-beforeEach(async () => {
-  tempRoot = mkdtempSync(join(tmpdir(), "pstdio-runtime-catalog-integration-"));
-  previousPstdioHome = process.env.PSTDIO_HOME;
-  previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
-  // Keep diagnostics in the test output without blocking worker shutdown on the shared log lock.
-  process.env.PSTDIO_LOG_TARGETS = "stdout";
-  process.env.PSTDIO_HOME = join(tempRoot, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(tempRoot, "storage"),
-  });
-  app = handle.app;
+const testCatalog = (name: string, run: () => Promise<void>, timeout?: number) =>
+  testProjectHome(
+    name,
+    async ({ root, open }) => {
+      tempRoot = root;
+      const previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
+      // Keep diagnostics in the test output without blocking worker shutdown on the shared log lock.
+      process.env.PSTDIO_LOG_TARGETS = "stdout";
+      try {
+        handle = await open();
+        try {
+          app = handle.app;
 
-  const project = await createJson("/v1/projects", folderProjectInput({ name: "Catalog Project" }));
-  projectId = project.id;
-  sourcePath = writeExtension(tempRoot, "Ping");
+          const project = await createJson("/v1/projects", folderProjectInput({ name: "Catalog Project" }));
+          projectId = project.id;
+          sourcePath = writeExtension(tempRoot, "Ping");
 
-  const enableResponse = await app.request(`/v1/projects/${projectId}/extensions/installed/lab/enable`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      displayName: "Extension Lab",
-      extensionId: "pstdio.lab",
-      manifest: { id: "pstdio.lab", name: "lab" },
-      name: "lab",
-      sourceHash: null,
-      sourceKind: "local_path",
-      sourcePath,
-      sourceRef: null,
-      version: null,
-    }),
-  });
-  expect(enableResponse.status).toBe(200);
-});
-
-afterEach(async () => {
-  try {
-    await handle.close();
-  } finally {
-    if (previousPstdioHome === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previousPstdioHome;
-    if (previousDefaultExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-    if (previousLogTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
-    else process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
-    rmSync(tempRoot, { recursive: true, force: true });
-  }
-});
-
-test("a long command is retired after the drain so new indexes publish", async () => {
-  const catalog = handle.deps.extensionRuntimeCatalog;
-  const read = () => catalog.get(projectId);
-  const original = await read();
-  const entered = Promise.withResolvers<void>();
-  let commandSignal: AbortSignal | undefined;
-  const held = runWithRuntimeSnapshot(read, {}, async (_snapshot, signal) => {
-    commandSignal = signal;
-    entered.resolve();
-    await new Promise(() => {});
-  }).catch((error: unknown) => error);
-  await entered.promise;
-  writeFileSync(
-    join(sourcePath, "extension.ts"),
-    `export default {
-      storageIndexes: [{ name: "titles", fields: { title: { path: ["title"], type: "string" } } }],
-    };`,
+          const enableResponse = await app.request(`/v1/projects/${projectId}/extensions/installed/lab/enable`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              displayName: "Extension Lab",
+              extensionId: "pstdio.lab",
+              manifest: { id: "pstdio.lab", name: "lab" },
+              name: "lab",
+              sourceHash: null,
+              sourceKind: "local_path",
+              sourcePath,
+              sourceRef: null,
+              version: null,
+            }),
+          });
+          expect(enableResponse.status).toBe(200);
+          await run();
+        } finally {
+          await handle.close();
+        }
+      } finally {
+        if (previousLogTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
+        else process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
+      }
+    },
+    timeout,
   );
-  await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
 
-  const updated = await read();
-  expect(updated.stale).toBeNull();
-  expect(updated.generation).toBeGreaterThan(original.generation);
-  expect(commandSignal?.reason).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
-  expect(await held).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
-  expect((await (await app.request("/diagnostics/performance")).json()).counters.extensionCatalogWaitMs).toBe(0);
-}, 15000);
+testCatalog(
+  "a long command is retired after the drain so new indexes publish",
+  async () => {
+    const catalog = handle.deps.extensionRuntimeCatalog;
+    const read = () => catalog.get(projectId);
+    const original = await read();
+    const entered = Promise.withResolvers<void>();
+    let commandSignal: AbortSignal | undefined;
+    const held = runWithRuntimeSnapshot(read, {}, async (_snapshot, signal) => {
+      commandSignal = signal;
+      entered.resolve();
+      await new Promise(() => {});
+    }).catch((error: unknown) => error);
+    await entered.promise;
+    writeFileSync(
+      join(sourcePath, "extension.ts"),
+      `export default {
+      ${indexDeclaration("title")},
+    };`,
+    );
+    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
 
-describe("project extension runtime snapshot integration", () => {
-  test("a held command can query its old index while a replacement is prepared", async () => {
+    const updated = await read();
+    expect(updated.stale).toBeNull();
+    expect(updated.generation).toBeGreaterThan(original.generation);
+    expect(commandSignal?.reason).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+    expect(await held).toBeInstanceOf(ExtensionRuntimeGenerationStaleError);
+    expect((await (await app.request("/diagnostics/performance")).json()).counters.extensionCatalogWaitMs).toBe(0);
+  },
+  15000,
+);
+
+describe("runtime index replacement", () => {
+  testCatalog("a held command can query its old index while a replacement is prepared", async () => {
     const entered = join(tempRoot, "command-entered");
     const release = join(tempRoot, "command-release");
     const writeQuery = (index: string, hold = false) =>
       writeFileSync(
         join(sourcePath, "extension.ts"),
         `export default {
-          storageIndexes: [{ name: ${JSON.stringify(index)}, fields: { title: { path: ["title"], type: "string" } } }],
+          ${indexDeclaration(index)},
           commands: [{ id: "query", ref: { kind: "command", id: "query" }, title: "Query titles",
             async run(ctx) {
               ${
@@ -244,7 +249,7 @@ describe("project extension runtime snapshot integration", () => {
                 while (!(await Bun.file(${JSON.stringify(release)}).exists())) await Bun.sleep(5);`
                   : ""
               }
-              return ctx.storage.records.query({ index: ${JSON.stringify(index)}, fields: ["title"] });
+              return ctx.storage.records.query(${titleQuery(index)});
             }
           }],
         };`,
@@ -278,13 +283,14 @@ describe("project extension runtime snapshot integration", () => {
     }
   });
 
-  test("both metadata endpoints report when they serve a healthy but stale generation", async () => {
+  testCatalog("both metadata endpoints report when they serve a healthy but stale generation", async () => {
     await handle.deps.extensionRuntimeCatalog.get(projectId);
-    const service = handle.deps.extensionStorageService;
-    const install = service.installIndexes;
-    service.installIndexes = async () => {
+    const fail = async () => {
       throw new Error("Index preparation unavailable");
     };
+    const install = usesRecords()
+      ? spyOn(handle.deps.recordsService!, "registerKinds").mockImplementation(fail)
+      : spyOn(legacyStorage(handle.deps), "installIndexes").mockImplementation(fail);
     handle.deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
 
     try {
@@ -298,26 +304,36 @@ describe("project extension runtime snapshot integration", () => {
         );
       }
     } finally {
-      service.installIndexes = install;
+      install.mockRestore();
     }
   });
 
-  test("declared indexes are installed locally before a replacement runtime publishes", async () => {
-    const storage = await handle.deps.extensionStorageService.open({
-      owner: { workbenchId: projectId, extensionId: "pstdio.lab" },
-    });
-    await storage.records.commit({
-      operationId: "before-index-install",
-      edits: [{ recordId: "selected", replace: { title: "Saved before local index installation" } }],
-    });
-    // A migration received from another device must not skip local index installation.
-    await storage.setDataVersion(JSON.stringify(["project", projectId]), 2);
+  testCatalog("declared indexes are installed locally before a replacement runtime publishes", async () => {
+    const title = "Saved before local index installation";
+    if (usesRecords()) {
+      await handle.deps.extensionRuntimeCatalog.ensureReady(projectId);
+      const records = handle.deps.recordsService!.forOwner({ projectId, ownerId: "pstdio.lab" });
+      await records.commit({
+        operationId: "before-index-install",
+        edits: [{ id: "selected", kind: "item", replace: { title } }],
+      });
+    } else {
+      const storage = await legacyStorage(handle.deps).open({
+        owner: { workbenchId: projectId, extensionId: "pstdio.lab" },
+      });
+      await storage.records.commit({
+        operationId: "before-index-install",
+        edits: [{ recordId: "selected", replace: { title: "Saved before local index installation" } }],
+      });
+      // A migration received from another device must not skip local index installation.
+      await storage.setDataVersion(JSON.stringify(["project", projectId]), 2);
+    }
     writeFileSync(
       join(sourcePath, "extension.ts"),
       `export default {
-      storageIndexes: [{ name: "titles", fields: { title: { path: ["title"], type: "string" } } }],
+      ${indexDeclaration("title")},
       commands: [{ id: "query", ref: { kind: "command", id: "query" }, title: "Query titles",
-        async run(ctx) { return ctx.storage.records.query({ index: "titles", fields: ["title"] }); }
+        async run(ctx) { return ctx.storage.records.query(${titleQuery("title")}); }
       }],
     };`,
     );
@@ -333,14 +349,18 @@ describe("project extension runtime snapshot integration", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).outcome).toMatchObject({
       ok: true,
-      value: {
-        records: [{ recordId: "selected", fields: { title: "Saved before local index installation" } }],
-        cursor: null,
-      },
+      value: usesRecords()
+        ? { rows: [{ id: "selected", value: { title } }] }
+        : {
+            records: [{ recordId: "selected", fields: { title } }],
+            cursor: null,
+          },
     });
   });
+});
 
-  test("unchanged command and metadata volume reuses one snapshot generation", async () => {
+describe("project extension runtime snapshot integration", () => {
+  testCatalog("unchanged command and metadata volume reuses one snapshot generation", async () => {
     const warm = await handle.deps.extensionRuntimeCatalog.get(projectId);
 
     for (let call = 0; call < 2; call += 1) {
@@ -363,7 +383,7 @@ describe("project extension runtime snapshot integration", () => {
     expect(after).toBe(warm);
   });
 
-  test("a source reload publishes the new handlers and then reuses one snapshot", async () => {
+  testCatalog("a source reload publishes the new handlers and then reuses one snapshot", async () => {
     const before = await handle.deps.extensionRuntimeCatalog.get(projectId);
 
     writeExtension(tempRoot, "Ping v2");
@@ -384,7 +404,7 @@ describe("project extension runtime snapshot integration", () => {
     );
   });
 
-  test("reloading unchanged source runs the next call with fresh module state", async () => {
+  testCatalog("reloading unchanged source runs the next call with fresh module state", async () => {
     writeFileSync(
       join(sourcePath, "extension.ts"),
       `let calls = 0;
@@ -408,7 +428,7 @@ describe("project extension runtime snapshot integration", () => {
     expect(await count()).toBe(1);
   });
 
-  test("reloading one folder leaves the shared worker available to another folder", async () => {
+  testCatalog("reloading one folder leaves the shared worker available to another folder", async () => {
     const body = `let calls = 0;
       export default { commands: [{ id: "ping", ref: { kind: "command", id: "ping" }, title: "Ping",
         run: () => ++calls }] };`;
@@ -420,9 +440,13 @@ describe("project extension runtime snapshot integration", () => {
     const other = writeExtension(join(tempRoot, "other"), "Ping");
     writeFileSync(join(other, "extension.ts"), body);
     const diagnostics: Parameters<typeof loadExtensionPackage>[1] = [];
-    const loaded = await loadExtensionPackage({ path: other }, diagnostics);
+    const loaded = await loadExtensionPackage({ path: other }, diagnostics, {
+      extensionApiMode: handle.deps.extensionApiMode,
+    });
     expect(diagnostics).toEqual([]);
-    expect(loaded!.preparedRevision!.id).toBe((await readAcceptedRevision(sourcePath))!.id);
+    expect(loaded!.preparedRevision!.id).toBe(
+      (await readAcceptedRevision(sourcePath, handle.deps.extensionApiMode))!.id,
+    );
     const [{ run }] = loaded!.definition.commands!;
     expect(await run({} as never, {})).toBe(2);
 
@@ -436,7 +460,7 @@ describe("project extension runtime snapshot integration", () => {
     expect(await run({} as never, {})).toBe(4);
   });
 
-  test("reload replaces the cached runtime wrappers after a definition mismatch", async () => {
+  testCatalog("reload replaces the cached runtime wrappers after a definition mismatch", async () => {
     await installCaller();
     const titlePath = join(tempRoot, "title.txt");
     writeFileSync(titlePath, "Before");
@@ -452,7 +476,7 @@ describe("project extension runtime snapshot integration", () => {
         };`,
     );
     await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-    const before = (await readAcceptedRevision(sourcePath))!.id;
+    const before = (await readAcceptedRevision(sourcePath, handle.deps.extensionApiMode))!.id;
     await handle.deps.extensionRuntimeCatalog.get(projectId);
     writeFileSync(titlePath, "After");
 
@@ -468,13 +492,13 @@ describe("project extension runtime snapshot integration", () => {
 
     const reload = await createJson(`/v1/projects/${projectId}/extensions/${lab.instance.id}/reload`, {});
     expect(reload.status).toBe("loaded");
-    expect((await readAcceptedRevision(sourcePath))!.id).toBe(before);
+    expect((await readAcceptedRevision(sourcePath, handle.deps.extensionApiMode))!.id).toBe(before);
     expect((await createJson(commandPath, { params: {} })).outcome).toMatchObject({ ok: true, value: "After" });
     expect((await createJson(callerCommandPath, { params: {} })).outcome).toMatchObject({ ok: true, value: "After" });
     expect((await createJson(guardedCommandPath, { params: {} })).outcome).toMatchObject({ ok: true, value: "ready" });
   });
 
-  test("toggling extension enablement invalidates only that project's snapshot", async () => {
+  testCatalog("toggling extension enablement invalidates only that project's snapshot", async () => {
     const records = await handle.deps.extensionService.listProjectExtensionInstances(projectId);
     const labInstance = records.find((record) => record.installedSource.extension_id === "pstdio.lab");
     expect(labInstance).toBeDefined();
@@ -493,36 +517,39 @@ describe("project extension runtime snapshot integration", () => {
   });
 });
 
-test("reload identifies the enabled instance when projects reach a cached source through different paths", async () => {
-  const titlePath = join(tempRoot, "alias-title.txt");
-  writeFileSync(titlePath, "Before");
-  writeFileSync(
-    join(sourcePath, "extension.ts"),
-    `import { readFileSync } from "node:fs";
+testCatalog(
+  "reload identifies the enabled instance when projects reach a cached source through different paths",
+  async () => {
+    const titlePath = join(tempRoot, "alias-title.txt");
+    writeFileSync(titlePath, "Before");
+    writeFileSync(
+      join(sourcePath, "extension.ts"),
+      `import { readFileSync } from "node:fs";
       const title = readFileSync(${JSON.stringify(titlePath)}, "utf8");
       export default { commands: [{ id: "ping", ref: { kind: "command", id: "ping" }, title, run: () => title }] };`,
-  );
-  await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-  await handle.deps.extensionRuntimeCatalog.get(projectId);
+    );
+    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+    await handle.deps.extensionRuntimeCatalog.get(projectId);
 
-  const alias = join(tempRoot, "lab-alias");
-  symlinkSync(sourcePath, alias, "junction");
-  const second = await createJson("/v1/projects", folderProjectInput({ name: "Project with Alias" }));
-  const enabled = await createJson(`/v1/projects/${second.id}/extensions/installed/lab-alias/enable`, {
-    displayName: "Extension Lab",
-    extensionId: "pstdio.lab",
-    manifest: { id: "pstdio.lab", name: "lab" },
-    name: "lab",
-    sourceHash: null,
-    sourceKind: "local_path",
-    sourcePath: alias,
-    sourceRef: null,
-    version: null,
-  });
-  expect(enabled.instanceId).toBeString();
-  await handle.deps.extensionRuntimeCatalog.get(second.id);
-  writeFileSync(titlePath, "After");
+    const alias = join(tempRoot, "lab-alias");
+    symlinkSync(sourcePath, alias, "junction");
+    const second = await createJson("/v1/projects", folderProjectInput({ name: "Project with Alias" }));
+    const enabled = await createJson(`/v1/projects/${second.id}/extensions/installed/lab-alias/enable`, {
+      displayName: "Extension Lab",
+      extensionId: "pstdio.lab",
+      manifest: { id: "pstdio.lab", name: "lab" },
+      name: "lab",
+      sourceHash: null,
+      sourceKind: "local_path",
+      sourcePath: alias,
+      sourceRef: null,
+      version: null,
+    });
+    expect(enabled.instanceId).toBeString();
+    await handle.deps.extensionRuntimeCatalog.get(second.id);
+    writeFileSync(titlePath, "After");
 
-  const commandPath = `/v1/projects/${second.id}/extensions/commands/pstdio.lab.command.ping/execute`;
-  await expectLabReloadRequired(commandPath, enabled.instanceId);
-});
+    const commandPath = `/v1/projects/${second.id}/extensions/commands/pstdio.lab.command.ping/execute`;
+    await expectLabReloadRequired(commandPath, enabled.instanceId);
+  },
+);

@@ -1,8 +1,6 @@
 import { posix } from "node:path";
-import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import type { ArtifactStorage as Storage } from "./artifact-storage";
 import { createFileTree, within } from "./file-tree";
-
-type Storage = Awaited<ReturnType<ExtensionsRouteDeps["extensionStorageService"]["open"]>>;
 
 /** Listings come from shared data even while an older source keeps private disk edits. */
 export const artifactTreeReader = (storage: Storage, prefix: string, roots: string[]) => {
@@ -18,7 +16,13 @@ export const artifactTreeReader = (storage: Storage, prefix: string, roots: stri
       return (await entries())
         .flatMap(({ node, record }) =>
           node.kind === "file" && glob.match(relative(node.path))
-            ? [{ path: relative(node.path), size: record.asset?.byteLength, updatedAt: node.updatedAt }]
+            ? [
+                {
+                  path: relative(node.path),
+                  size: record.document?.byteLength ?? record.asset?.byteLength,
+                  updatedAt: node.updatedAt,
+                },
+              ]
             : [],
         )
         .sort((a, b) => a.path.localeCompare(b.path));

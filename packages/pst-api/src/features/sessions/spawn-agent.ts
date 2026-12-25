@@ -33,6 +33,7 @@ type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileS
   invocationAuthority?: SessionsRouteDeps["invocationAuthority"];
   processExitTimeoutMs?: number;
   sessionQueueEntriesService?: SessionsRouteDeps["sessionQueueEntriesService"];
+  sessionQueueLifecycle?: Pick<SessionsRouteDeps["sessionQueueLifecycle"], "hostShutdown">;
   workspaceSessionService?: SessionsRouteDeps["workspaceSessionService"];
 };
 
@@ -82,6 +83,9 @@ const runAgentSession = async (input: SpawnInput, deps: SpawnDeps, resume?: Resu
 
   const sender = submittedMessageSender(input);
   const session = await withSessionInvocation(input, deps, entry, (invocationToken) => {
+    // Shutdown can release a pending harness lookup or claim read. Leave the
+    // durable request for recovery if the provider has not started yet.
+    if (input.submittedQueuePosition !== undefined) deps.sessionQueueLifecycle?.hostShutdown.throwIfAborted();
     const request = {
       invocationToken,
       prompt: input.prompt,

@@ -1,7 +1,8 @@
 import type { ExtensionLoggerApi, Localizable } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
+import { legacyStorage } from "../legacy-storage";
 import type { ScheduleAdmissionDeps } from "./deps";
-import { deviceAutomationsOwnerId } from "./device-automations";
+import { automationRecords, deviceAutomationsOwnerId } from "./device-automations";
 import { createScheduleAdmission } from "./extension-schedule-admission";
 import { executeScheduledCommand, scheduleInputsCurrent } from "./extension-schedule-admission/execution";
 import { automationRunId, createAutomationRunJournal } from "./extension-schedule-admission/runs";
@@ -126,7 +127,7 @@ export const createExtensionScheduler = (input: Input) => {
           snapshot,
           schedule,
           workspaceId: admission.workspaceId,
-          ctx,
+          ctx: runId ? { ...ctx, runId } : ctx,
           dispatch: async (execute, contextCurrent) => {
             // Invalidations request another read. Only a change to this run's inputs can reject it.
             while (true) {
@@ -180,9 +181,14 @@ export const createExtensionScheduler = (input: Input) => {
       (row.scope_type === "project" ? row.scope_id : undefined);
     void refresh(projectId);
   });
-  const stopStorage = input.deps.extensionStorageService.watch?.((owner) => {
-    if (owner.extensionId === deviceAutomationsOwnerId) void refresh(owner.workbenchId);
-  });
+  const records = automationRecords(input.deps);
+  const stopStorage = records
+    ? records.subscribeProjectChanges(({ projectId, kinds }) => {
+        if (kinds.includes("core/automation")) void refresh(projectId);
+      })
+    : legacyStorage(input.deps).watch?.((owner) => {
+        if (owner.extensionId === deviceAutomationsOwnerId) void refresh(owner.workbenchId);
+      });
   const stopCatalog = input.deps.extensionRuntimeCatalog.subscribeInvalidation(({ projectId, reason }) => {
     // Publishing webview bundles cannot change a schedule or its command.
     if (reason !== "webviews_built") void refresh(projectId);

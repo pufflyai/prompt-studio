@@ -1,3 +1,5 @@
+import { recordFileGroup } from "pst-api-contracts/extension-host";
+import type { RecordFileScope, RecordFilesApi } from "pst-api-contracts/extension-kernel";
 import type { CommandRunnerEnvironment } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
@@ -21,7 +23,7 @@ const toBuffer = (data: Uint8Array | ArrayBuffer) =>
   Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data));
 
 export const createExtensionBlobsApi = (
-  deps: ExtensionsRouteDeps,
+  deps: Pick<ExtensionsRouteDeps, "extensionFileService">,
   input: {
     extensionInstanceId: string;
     extensionId: string;
@@ -102,3 +104,24 @@ export const createExtensionBlobsApi = (
     return extensionFileUrl(input.projectId, input.extensionId, id);
   },
 });
+
+export const createRecordFilesApi = (
+  deps: Parameters<typeof createExtensionBlobsApi>[0],
+  input: Omit<Parameters<typeof createExtensionBlobsApi>[1], "scopeType" | "scopeId">,
+) => {
+  const group = (scope?: RecordFileScope) =>
+    createExtensionBlobsApi(deps, {
+      ...input,
+      ...(recordFileGroup(scope) ?? { scopeType: "project", scopeId: input.projectId }),
+    });
+  const api: RecordFilesApi = {
+    ...group(),
+    async put(file, scope) {
+      return group(scope).put(file);
+    },
+    async list(scope) {
+      return group(scope).list();
+    },
+  };
+  return api;
+};

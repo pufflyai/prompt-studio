@@ -11,7 +11,8 @@
     "./performance-diagnostics": "./src/performance-diagnostics.ts",
     "./session-attachment-types": "./src/session-attachment-types.ts",
     "./collections": "./src/collections.ts",
-    "./extension-host": "./src/extension-host.ts"
+    "./extension-host": "./src/extension-host.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "scripts": {
     "typecheck": "bun check",

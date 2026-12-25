@@ -1,11 +1,12 @@
 import { type NativeDocumentSource, type NativeTextTarget, resolveFileRendererPresentation } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { resolveWorkspaceField } from "../records-native/workspace-source";
 import { resolveNativeFilePresentation } from "./file-source";
 import { resolveNativeLoadedSource, resolveNativeSource } from "./source-binding";
 import { NativeDocumentSourceError } from "./source-error";
 import { isRecordFieldSource } from "./source-kind";
-import { type ProviderTarget, resolveTextProvider } from "./source-provider";
+import { type ProviderTarget, projectTextSource, resolveTextProvider } from "./source-provider";
 
 /** Authority checks need source identity and access, independent of a physical load observation. */
 export type NativeSourceAccess = Pick<
@@ -18,11 +19,50 @@ export type NativeSourceAccess = Pick<
 const accessBinding = async (
   deps: ExtensionsRouteDeps,
   input: { owner: StorageOwner; source: NativeDocumentSource; content: string; versions: Record<string, string> },
+  target: NativeTextTarget,
   verifyRecordField?: boolean,
-) =>
-  verifyRecordField && isRecordFieldSource(input.source)
+) => {
+  if (input.source.kind === "workspace" && deps.extensionApiMode?.storage === "records") {
+    const loaded = await resolveNativeLoadedSource(deps, input);
+    const bound = await resolveWorkspaceField(deps, {
+      ...input,
+      source: input.source,
+      documentKey: loaded.documentKey,
+      target,
+    });
+    return { ...bound, verifiedRecordField: true };
+  }
+  if (input.source.kind === "artifact" && deps.extensionApiMode?.storage === "records" && "textDocument" in target) {
+    const loaded = await resolveNativeLoadedSource(deps, input);
+    const file = "fileProjection" in loaded ? loaded.fileProjection : undefined;
+    if (!file)
+      throw new NativeDocumentSourceError(409, "native_document_source_unavailable", "Missing file projection");
+    return {
+      ...loaded,
+      verifiedRecordField: true,
+      fileProjection: {
+        content: file.content,
+        async project(signal: AbortSignal, publish = true) {
+          const content = await file.project(signal);
+          // Project domain effects against the committed text, never the pre-submit observation.
+          if (!publish || typeof content !== "string") return;
+          signal.throwIfAborted();
+          await projectTextSource(deps, {
+            ...target,
+            projectId: input.owner.workbenchId,
+            signal,
+            content,
+            fileStorageVersions: {},
+          });
+        },
+      },
+    };
+  }
+  return (verifyRecordField && isRecordFieldSource(input.source)) ||
+    ((input.source.kind === "blob" || input.source.kind === "artifact") && deps.extensionApiMode?.storage === "records")
     ? { ...(await resolveNativeLoadedSource(deps, input)), verifiedRecordField: true }
     : resolveNativeSource(deps, input.owner, input.source);
+};
 
 const resolveProviderAccess = async (deps: ExtensionsRouteDeps, input: ProviderTarget, verifyRecordField?: boolean) => {
   const { resolved, owner, fileStorageVersions } = await resolveTextProvider(deps, input);
@@ -30,6 +70,7 @@ const resolveProviderAccess = async (deps: ExtensionsRouteDeps, input: ProviderT
     ...(await accessBinding(
       deps,
       { owner, source: resolved.source, content: resolved.content, versions: fileStorageVersions },
+      { extensionId: input.extensionId, textDocument: input.textDocument },
       verifyRecordField,
     )),
     owner,
@@ -79,6 +120,7 @@ export const resolveNativeTextAccess = async (
     ...(await accessBinding(
       deps,
       { owner, source: content.documentSource, content: content.content ?? "", versions: fileStorageVersions },
+      { fileRendererId: input.fileRendererId, resource: input.resource, pageParams: input.pageParams },
       input.verifyRecordField && presentation.isEditable,
     )),
     owner,

@@ -1,5 +1,6 @@
 import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { legacyStorage } from "../legacy-storage";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
 import { resourceActivityAccess } from "./resource-activity-access";
 import { activityStorageOwner } from "./resource-activity-store";
@@ -19,19 +20,41 @@ export const streamResourceActivity = async (
   let ended = false;
   let unscoped = false;
   const ids = new Set<string>();
-  const records = (await deps.extensionStorageService.open({ owner })).records;
   let writing = false;
   let ready = false;
-  const stop = deps.extensionStorageService.watch((changed) => {
-    if (ended || changed.workbenchId !== owner.workbenchId || changed.extensionId !== owner.extensionId) return;
-    if (!changed.recordIds) unscoped = true;
-    for (const id of changed.recordIds ?? []) if (id.startsWith("entry/")) ids.add(id);
+  const legacy =
+    deps.extensionApiMode.storage === "legacy" ? (await legacyStorage(deps).open({ owner })).records : undefined;
+  const store =
+    deps.extensionApiMode.storage === "records" ? deps.resourceActivityStore?.(input.project_id) : undefined;
+  if (deps.extensionApiMode.storage === "records" && !store)
+    throw new Error("Records resource Activity is not available in this host.");
+  const changed = (entries?: readonly string[]) => {
+    if (ended) return;
+    if (!entries) unscoped = true;
+    for (const id of entries ?? []) ids.add(id);
     if (unscoped || ids.size) pump();
-  });
+  };
+  const stop = store
+    ? store.watchEntries(changed)
+    : legacyStorage(deps).watch((event) => {
+        if (event.workbenchId !== owner.workbenchId || event.extensionId !== owner.extensionId) return;
+        changed(event.recordIds?.filter((id) => id.startsWith("entry/")));
+      });
   const end = () => {
     ended = true;
     stop();
     stopped.resolve();
+  };
+  const includesResource = async (changedIds: string[]) => {
+    for (let offset = 0; offset < changedIds.length; offset += 100) {
+      const batch = changedIds.slice(offset, offset + 100);
+      if (store && (await store.includesResource(access.resource, batch))) return true;
+      if (legacy) {
+        const rows = await legacy.readMany(batch);
+        if (rows.some((row) => (row.value as { scope?: string })?.scope === resourceKey(access.resource))) return true;
+      }
+    }
+    return false;
   };
   const pump = () => {
     pending = true;
@@ -44,10 +67,7 @@ export const streamResourceActivity = async (
         unscoped = false;
         const changedIds = [...ids];
         ids.clear();
-        for (let offset = 0; offset < changedIds.length; offset += 100) {
-          const rows = await records.readMany(changedIds.slice(offset, offset + 100));
-          relevant ||= rows.some((row) => (row.value as { scope?: string })?.scope === resourceKey(access.resource));
-        }
+        relevant ||= await includesResource(changedIds);
         if (!relevant || ended) continue;
         if (!(await resourceActivityAccess(deps, { projectId: input.project_id }, input.resource, "read")))
           throw new Error("Activity is no longer available.");

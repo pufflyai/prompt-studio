@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentAvailabilityType } from "pst-api-contracts";
+import type { ExtensionApiMode } from "pst-api-contracts/extension-host";
 import { type ExtensionConnectionsApi, isLocalizedString } from "pst-api-contracts/extension-kernel";
 import type { HarnessContextFactory, HarnessHandle, HarnessRegistry } from "pst-api-runtime-host";
 import {
@@ -91,6 +92,7 @@ const createUnavailableConnections = () =>
 // its own source set: the user extensions root plus registered sources. It imports
 // them through the catalog, so an unchanged source keeps its harness and workers.
 export const createHarnessRegistryService = (input: {
+  extensionApiMode?: ExtensionApiMode;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   extensionRuntimeCatalog: Pick<ProjectExtensionRuntimeCatalog, "get" | "getSourcesRuntime" | "subscribeInvalidation">;
   /** Override the expensive host-scope load+normalize+build. Tests inject a counting fake. */
@@ -177,6 +179,7 @@ export const createHarnessRegistryService = (input: {
     defaultExtensionsInstall ??= (async () => {
       try {
         await installDefaults({
+          extensionApiMode: input.extensionApiMode,
           forceSourceDefaults: false,
           onInstallFailure: ({ error, installName, source }) => {
             apiLogger.warn(

@@ -189,10 +189,13 @@ export const validateExtensionDefinition = (
   source: LoadedExtensionSource,
   runtime: Accumulator,
 ) => {
+  let storage: ReturnType<typeof normalizeStorageDeclaration>;
   try {
     // Source identity also identifies unchanged schedules across catalog refreshes.
     // Validate without replacing the loader-owned definition; storage opens apply defaults.
-    normalizeStorageDeclaration(source.definition.storage);
+    storage = normalizeStorageDeclaration(source.definition.storage, source.extensionApiMode);
+    if (source.extensionApiMode?.storage !== "legacy" && source.definition.storageIndexes)
+      throw new Error("storageIndexes was replaced by storage.kinds in extension API0.7");
   } catch (error) {
     runtime.diagnostics.push(
       invalidCollectionDiagnostic(
@@ -245,5 +248,10 @@ export const validateExtensionDefinition = (
     );
     return false;
   }
-  return validateContributionCollections(ext, source, runtime);
+  if (!validateContributionCollections(ext, source, runtime)) return false;
+  if (source.extensionApiMode?.storage === "records") {
+    if (storage && !("kinds" in storage)) throw new Error("Expected a normalized records declaration");
+    ext.recordStorage = storage ?? { kinds: {} };
+  }
+  return true;
 };
