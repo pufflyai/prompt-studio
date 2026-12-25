@@ -105,7 +105,7 @@ test("reads a release with all native variants retained across several host tool
   }
 });
 
-test("downloads a verified runtime across an additive host API update only", async () => {
+test("downloads a verified runtime only across explicitly supported API versions", async () => {
   const source = release("1.0.0", "^0.6.0");
   const bytes = new TextEncoder().encode("published runtime");
   const host = "4:0.6.6:1.4.4:revision:linux:x64";
@@ -133,6 +133,15 @@ test("downloads a verified runtime across an additive host API update only", asy
       expect(selectReleaseBundle({ ...source, bundles: [bundle] }, other)).toBeUndefined();
     }
     expect(await client.downloadBundle(source, bundle, undefined, target)).toEqual(bytes);
+    const next = host.replace("0.6.6", "0.7.0");
+    const dual = { ...source, enginesPstdio: "^0.6.6 || ^0.7.0", bundles: [bundle] };
+    expect(selectReleaseBundle(dual, next)).toBe(bundle);
+    expect(await client.downloadBundle(dual, bundle, undefined, next)).toEqual(bytes);
+    for (const enginesPstdio of ["^0.6.6", "^0.7.0", "^0.6.7 || ^0.7.0", "^0.6.6 || ^0.7.1"]) {
+      const unsupported = { ...dual, enginesPstdio };
+      expect(selectReleaseBundle(unsupported, next)).toBeUndefined();
+      await expect(client.downloadBundle(unsupported, bundle, undefined, next)).rejects.toThrow("host");
+    }
     for (const other of ["0.6.5", "0.7.0", "0.6.7:extra"]) {
       await expect(client.downloadBundle(source, bundle, undefined, host.replace("0.6.6", other))).rejects.toThrow(
         "host",

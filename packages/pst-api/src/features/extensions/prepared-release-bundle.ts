@@ -147,7 +147,12 @@ export const importPreparedReleaseBundle = async (
     const metadata = await unpackExtensionReleaseBundle(
       await Bun.file(bundle.path).bytes(),
       bundle.descriptor,
-      { id: manifest.id, version: manifest.version, sha256: bundle.sourceSha256 },
+      {
+        id: manifest.id,
+        version: manifest.version,
+        sha256: bundle.sourceSha256,
+        enginesPstdio: manifest.enginesPstdio,
+      },
       stage,
     );
     const modulePath = join(stage, releaseBundleEntry);
