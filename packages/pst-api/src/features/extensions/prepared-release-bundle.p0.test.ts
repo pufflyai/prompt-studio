@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 // Release installs ship the editable source without its dependency tree; only the prebuilt runtime runs it.
-const releaseInstall = async (enginesPstdio = `^${EXTENSION_API_VERSION}`) => {
+const releaseInstall = async () => {
   const root = mkdtempSync(join(tmpdir(), "prepared-release-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -49,7 +49,7 @@ const releaseInstall = async (enginesPstdio = `^${EXTENSION_API_VERSION}`) => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: enginesPstdio },
+      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
       dependencies: { "release-dependency": "1.0.0" },
     }),
   );
@@ -106,7 +106,7 @@ test("repeated prefetch leaves unused warm releases eligible for maintenance", a
       id: release.manifest.id,
       version: release.manifest.version,
       sha256: bundle.sourceSha256,
-      enginesPstdio: EXTENSION_API_VERSION,
+      enginesPstdio: release.manifest.enginesPstdio,
       withdrawn: false,
       bundles: [bundle.descriptor],
     },
@@ -256,7 +256,10 @@ test.each([
   ["0.6.7", "^0.6.7 || ^0.7.0"],
   ["0.7.0", "^0.7.0"],
 ] as const)("an installed %s release supporting this host runs without rebuilding dependencies", async (version, range) => {
-  const { source, inherited } = await releaseInstall(range);
+  const { source, inherited, pointerPath } = await releaseInstall();
+  // Model the declaration accepted by the previous executable alongside its build API.
+  inherited.manifest.enginesPstdio = range;
+  writeFileSync(pointerPath, JSON.stringify(inherited));
   const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const host = manifest.host.split(":");

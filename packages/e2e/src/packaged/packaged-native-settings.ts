@@ -60,9 +60,13 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
     }),
   });
   expect(response.status).toBe(200);
-  await page.reload();
-  await page.getByRole("option", { name: "Extensions", exact: true }).click();
+  const extensions = page.getByRole("option", { name: "Extensions", exact: true });
   const entry = page.getByTestId("extension-entry").filter({ has: page.getByText("Native settings", { exact: true }) });
+  // Let the workbench show the enabled extension before reloading into a fresh dialog.
+  await extensions.click();
+  await expect(entry).toBeVisible();
+  await page.reload();
+  await extensions.click();
   await entry.click();
   const configure = page.getByRole("button", { name: "Configure", exact: true });
   await configure.click();

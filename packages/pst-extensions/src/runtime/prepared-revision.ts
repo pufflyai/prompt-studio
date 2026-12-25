@@ -52,7 +52,12 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-const compatibleBundle = (host: string, target: string, enginesPstdio?: string) => {
+const compatibleBundle = (
+  host: string,
+  target: string,
+  enginesPstdio: string,
+  acceptsTarget: typeof supportsExtensionApiVersion,
+) => {
   const actual = host.split(":");
   const expected = target.split(":");
   const builtFor = actual[1];
@@ -68,16 +73,16 @@ const compatibleBundle = (host: string, target: string, enginesPstdio?: string) 
   )
     return false;
 
-  if (enginesPstdio === undefined) return Bun.semver.satisfies(api, `^${builtFor}`);
   return (
-    Bun.semver.order(builtFor, api) <= 0 &&
     supportsExtensionApiVersion(enginesPstdio, builtFor) &&
-    canLoadExtensionOnHost(enginesPstdio, api)
+    acceptsTarget(enginesPstdio, api) &&
+    Bun.semver.order(builtFor, api) <= 0
   );
 };
 
-// Registry downloads can reuse a matching bundle across additive updates only.
-export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => compatibleBundle(host, target);
+// New downloads require explicit support for both APIs. Only existing installs get the upgrade exception.
+export const compatibleReleaseHost = (host: string, enginesPstdio: string, target = releaseBundleHost()) =>
+  compatibleBundle(host, target, enginesPstdio, supportsExtensionApiVersion);
 
 // A release install has no dependency tree to rebuild from. Keep the verified runtime
 // only when the manifest covers its build API, the host accepts it and all other fields match.
@@ -90,7 +95,7 @@ export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
     return (
       typeof bundle.host === "string" &&
       typeof revision.manifest.enginesPstdio === "string" &&
-      compatibleBundle(bundle.host, releaseBundleHost(), revision.manifest.enginesPstdio)
+      compatibleBundle(bundle.host, releaseBundleHost(), revision.manifest.enginesPstdio, canLoadExtensionOnHost)
     );
   } catch {
     return false;
