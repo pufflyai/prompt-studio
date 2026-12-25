@@ -1,6 +1,6 @@
 # Contributing
 
-Before changing any file, follow [Starting work](#7-starting-work): every change needs a ticket and a workspace.
+Before changing any file, follow [Starting work](#7-starting-work): every change needs a ticket and a workspace. That section lists the exceptions.
 
 ## 1. Git
 
@@ -66,15 +66,15 @@ Before changing any file, follow [Starting work](#7-starting-work): every change
 ## 7. Starting work
 
 1. Track every change in a Planner ticket. Before the first edit, find the ticket or create one with the `create-ticket` skill. This includes quick fixes, documentation and changes requested in chat.
-2. Make every change in a Prompt Studio workspace linked to its ticket. If your session already runs in a workspace, use it. Otherwise create one and work at the path it prints:
+2. Make every change in a Prompt Studio workspace linked to its ticket, not in the project's default workspace. If your session already runs in this ticket's workspace, use it. Otherwise run `pst pstdio.planner ticket-workspaces --id PS-XXX` and reuse the ticket's existing workspace. If there is none, create one and work at the path it prints:
 
    ```bash
-   pst workspaces create --provider pstdio.worktree --params '{"base":"main"}'
+   pst workspaces create --provider pstdio.worktree --params '{"base":"origin/main"}'
    pst pstdio.planner link --id PS-XXX --workspace WS-XXX
    ```
 
-3. Keep the main checkout, the project's default workspace, clean and on `main`. Read there, and fast-forward `main` when it has no changes. Do not edit files, commit or switch branches there.
+3. Keep the main checkout, the project's default workspace, clean and on `main`. Read there, and fast-forward `main` when it has no changes. Do not edit files or commit there. Do not switch branches there, except back to `main` when there are no uncommitted changes and no other session is using the checkout.
 4. If a session starts in the main checkout, move to a workspace before the first edit. If you find uncommitted changes there that are not yours, leave them and tell the user.
-5. Prompt Studio commands may write their own files to the main checkout, such as ticket files, reports and Shape Art output. Move any output you want to commit into your workspace.
-6. Reading, answering questions and reviewing need no ticket or workspace. Automated release and dependency PRs need no ticket.
-7. Only an explicit user instruction for that change can waive these rules. Record the waiver in the PR, or in the ticket when there is no PR.
+5. Prompt Studio commands may write their own files to the main checkout, such as ticket files, reports and Shape Art output. You may edit those files there when the command's workflow requires it, such as filling in a ticket before `save-ticket`. Move any output you want to commit into your workspace.
+6. Reading, answering questions and reviewing need no ticket or workspace. Automated release and dependency PRs need neither.
+7. Only an explicit user instruction for that change can waive these rules. Record the waiver in the PR, or in the ticket when there is no PR. If `pst` is unavailable, ask the user before editing.
