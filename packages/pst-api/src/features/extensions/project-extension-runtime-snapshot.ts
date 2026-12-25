@@ -106,6 +106,9 @@ export const resolveEnabledSourceForRecord = (
   let matchLength = -1;
 
   for (const source of enabledSources) {
+    // A cached revision may have been loaded through another project's path. Only
+    // bindAdoptedSourceRevisions verifies the package identity and resolves aliases.
+    if (original && source.adoptedSource?.sourcePath === original) return source;
     const root = source.installedSource.source_path.replaceAll("\\", "/");
     const prefix = root.endsWith("/") ? root : `${root}/`;
     if (normalizedRecordSourcePath !== root && !normalizedRecordSourcePath.startsWith(prefix)) continue;
