@@ -1,28 +1,17 @@
-import { randomUUID } from "node:crypto";
-import type { EventEmitter } from "node:events";
-import { existsSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { redactSensitiveText } from "pst-logging";
-import {
-  discoverRuntime,
-  isRuntimePidAlive,
-  observeRuntimeShutdown,
-  type RuntimeDescriptor,
-  readRuntimeDescriptor,
-  readRuntimeShutdown,
-  requestRuntimeShutdown,
-  waitForRuntimeExit,
-} from "pstdio/runtime";
+import { type RuntimeDescriptor, readRuntimeShutdown } from "pstdio/runtime";
 import type { DesktopStartupPhase } from "../lifecycle/lifecycle-machine";
+import { type BlockedRuntime, stopBlockedRuntime } from "./blocked-runtime";
 import {
   classifyRuntimeFailure,
   createSidecarLaunchArguments,
+  ReplacementRuntimeError,
   reconcileRuntimeOwnership,
-  verifyExternalRuntime,
   waitForDesktopRuntime,
 } from "./runtime-controller";
-import { resolveRuntimeEnvironment } from "./runtime-environment";
-import { spawnRuntimeProcess, terminateRuntimeProcess } from "./runtime-process";
+import { defaultRuntimeManagerDeps, type RuntimeManagerDeps } from "./runtime-manager-deps";
+import { terminateRuntimeProcess } from "./runtime-process";
 import { observeRuntimeStartup } from "./runtime-startup-progress";
 
 export type ManagedRuntime = {
@@ -37,49 +26,12 @@ type RuntimeManagerOptions = {
   onIntentionalShutdown: () => void;
   onUnexpectedExit: (detail: string) => void;
   onPhase: (phase: DesktopStartupPhase) => void;
+  /** Resolves true when the person agrees to stop active work so the runtime can restart. */
+  confirmBlockedRestart?: (blocked: BlockedRuntime) => Promise<boolean>;
 };
 
-type RuntimeProcess = {
-  pid?: number;
-  kill: (signal?: NodeJS.Signals | number) => boolean;
-  readOutput: () => string;
-  once: EventEmitter["once"];
-};
-
-type RuntimeSpawnOptions = {
-  env: NodeJS.ProcessEnv;
-  outputPath: string;
-};
-
-type RuntimeManagerDeps = {
-  createInstanceId: () => string;
-  discoverRuntime: typeof discoverRuntime;
-  existsSync: typeof existsSync;
-  isRuntimePidAlive: typeof isRuntimePidAlive;
-  observeRuntimeShutdown: typeof observeRuntimeShutdown;
-  readRuntimeDescriptor: typeof readRuntimeDescriptor;
-  resolveEnvironment: typeof resolveRuntimeEnvironment;
-  requestRuntimeShutdown: typeof requestRuntimeShutdown;
-  sleep: (milliseconds: number) => Promise<void>;
-  spawn: (path: string, args: string[], options: RuntimeSpawnOptions) => RuntimeProcess;
-  verifyExternalRuntime: typeof verifyExternalRuntime;
-  waitForRuntimeExit: typeof waitForRuntimeExit;
-};
-
-const defaultDeps: RuntimeManagerDeps = {
-  createInstanceId: randomUUID,
-  discoverRuntime,
-  existsSync,
-  isRuntimePidAlive,
-  observeRuntimeShutdown,
-  readRuntimeDescriptor,
-  resolveEnvironment: resolveRuntimeEnvironment,
-  requestRuntimeShutdown,
-  sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-  spawn: spawnRuntimeProcess,
-  verifyExternalRuntime,
-  waitForRuntimeExit,
-};
+const START_ATTEMPTS = 3;
+const PUBLICATION_WAIT_MS = 2_000;
 
 export class DesktopRuntimeManager {
   #startupAbort: AbortController | null = null;
@@ -96,7 +48,7 @@ export class DesktopRuntimeManager {
 
   constructor(options: RuntimeManagerOptions, overrides: Partial<RuntimeManagerDeps> = {}) {
     this.#options = options;
-    this.#deps = { ...defaultDeps, ...overrides };
+    this.#deps = { ...defaultRuntimeManagerDeps, ...overrides };
   }
 
   get runtime() {
@@ -177,6 +129,40 @@ export class DesktopRuntimeManager {
       return this.#attach(descriptor, true);
     }
 
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.#attachOrSpawn(signal, attempt, onStarting);
+      } catch (error) {
+        // Another program, such as a login item that runs pst, can start a runtime between
+        // discovery and spawn. Attach to the winner instead of reporting its database lock.
+        const locked = error instanceof Error && error.message.startsWith("pglite_ownership_conflict:");
+        const winner =
+          error instanceof ReplacementRuntimeError || (locked && (await this.#waitForPublishedRuntime(signal)));
+        if (winner && attempt < START_ATTEMPTS) {
+          this.#options.onPhase("discovery");
+          continue;
+        }
+        if (error instanceof ReplacementRuntimeError) throw new Error(`pglite_ownership_conflict: ${error.message}`);
+        throw error;
+      }
+    }
+  }
+
+  async #waitForPublishedRuntime(signal: AbortSignal) {
+    for (let waited = 0; waited < PUBLICATION_WAIT_MS; waited += 50) {
+      signal.throwIfAborted();
+      const descriptor = this.#deps.readRuntimeDescriptor(this.#options.descriptorPath);
+      if (descriptor && this.#deps.isRuntimePidAlive(descriptor.pid)) return true;
+      await this.#deps.sleep(50);
+    }
+    return false;
+  }
+
+  async #attachOrSpawn(
+    signal: AbortSignal,
+    attempt: number,
+    onStarting?: (descriptor: RuntimeDescriptor) => void,
+  ): Promise<ManagedRuntime> {
     await this.#waitForPreviousShutdown(signal);
     const initialShutdown = readRuntimeShutdown(this.#options.descriptorPath);
     let announced = false;
@@ -201,7 +187,22 @@ export class DesktopRuntimeManager {
       return discovery;
     };
     const discovery = await discover(this.#options.descriptorPath);
-    if (discovery.state === "healthy") return this.#attach(discovery.descriptor, false, { initialShutdown });
+    if (discovery.state === "healthy") {
+      const stopped =
+        attempt < START_ATTEMPTS &&
+        (await stopBlockedRuntime(
+          {
+            descriptor: discovery.descriptor,
+            descriptorPath: this.#options.descriptorPath,
+            signal,
+            confirm: this.#options.confirmBlockedRestart ?? (async () => false),
+          },
+          this.#deps,
+        ));
+      if (!stopped) return this.#attach(discovery.descriptor, false, { initialShutdown });
+      // The stop left a new shutdown receipt, so discovery starts over with it as the baseline.
+      return this.#attachOrSpawn(signal, attempt + 1, onStarting);
+    }
     if (discovery.state === "unsafe") {
       throw new Error(`Runtime ownership is unsafe: ${discovery.reason}`);
     }
@@ -265,6 +266,7 @@ export class DesktopRuntimeManager {
       return this.#attach(descriptor, false);
     } catch (error) {
       await terminateRuntimeProcess(child, childTerminated, this.#deps.sleep);
+      if (error instanceof ReplacementRuntimeError) throw error;
       const detail = child.readOutput() || (error instanceof Error ? error.message : String(error));
       const failure = classifyRuntimeFailure(detail);
       throw new Error(`${failure.code}: ${failure.message}`);

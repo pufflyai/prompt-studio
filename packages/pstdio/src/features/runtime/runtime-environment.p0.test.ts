@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveRuntimeEnvironment } from "./runtime-environment";
+import { resolveAutostartEnvironment, resolveRuntimeEnvironment } from "./runtime-environment";
 
 for (const shell of ["/bin/bash", "/bin/zsh", "/bin/csh", "/bin/tcsh"]) {
   test.skipIf(process.platform === "win32" || !existsSync(shell))(
@@ -45,3 +45,22 @@ test.skipIf(process.platform === "win32")("reports a shell that cannot start", a
     "Could not load the executable search path from /missing-shell",
   );
 });
+
+test.skipIf(!existsSync("/bin/zsh"))(
+  "a runtime started by a background job finds the login shell's tools",
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), "autostart-path-"));
+    writeFileSync(join(home, ".zshrc"), 'export PATH="$HOME/.bun/bin:$PATH"\n');
+    const job = { HOME: home, ZDOTDIR: home, SHELL: "/bin/zsh", PATH: "/job/bin:/usr/bin:/bin" };
+    try {
+      const path = (await resolveAutostartEnvironment(job, "darwin")).PATH?.split(":");
+      expect(path?.slice(0, 3)).toEqual(["/job/bin", "/usr/bin", "/bin"]);
+      expect(path).toContain(join(home, ".bun/bin"));
+      expect((await resolveAutostartEnvironment({ ...job, SHELL: "/missing-shell" }, "darwin")).PATH).toBe(job.PATH);
+      const terminal = { ...job, TERM: "xterm-256color" };
+      expect(await resolveAutostartEnvironment(terminal, "darwin")).toEqual(terminal);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
