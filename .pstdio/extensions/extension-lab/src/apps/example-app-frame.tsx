@@ -11,12 +11,13 @@ import { type ReactNode, useState } from "react";
 import boombox from "../../themes/boombox.json";
 import kiln from "../../themes/kiln.json";
 import marmalade from "../../themes/marmalade.json";
+import observatory from "../../themes/observatory.json";
 import pigeon from "../../themes/pigeon.json";
 import scribble from "../../themes/scribble.json";
 import zipline from "../../themes/zipline.json";
 import { type ExampleHost, type ExampleViewInput, ViewContext } from "../view-context";
 
-const themes = { boombox, kiln, marmalade, pigeon, scribble, zipline };
+const themes = { boombox, kiln, marmalade, observatory, pigeon, scribble, zipline };
 const storage = { getItem: () => null, setItem: () => {} };
 
 /**

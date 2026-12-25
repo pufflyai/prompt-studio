@@ -9,9 +9,9 @@ import {
   defineMode,
   defineNavigationItem,
   definePage,
+  defineReactView,
   defineResourceKind,
   defineTheme,
-  defineView,
   l10n,
   packageAsset,
   workbenchModes,
@@ -20,14 +20,11 @@ import { exampleResources } from "./state-defaults";
 
 const baseUrl = new URL("../extension.ts", import.meta.url).href;
 export const webview = (id: string, title: string, capabilities: WebviewCapabilityDeclaration[] = []) =>
-  defineView({
+  defineReactView({
     id,
     title: l10n(`views.${id}`, title),
-    body: {
-      kind: "webview",
-      entry: packageAsset(`./src/views/${id}.tsx`, baseUrl),
-      capabilities: ["commands.execute", "navigation.open", "page.params.update", "editing.session", ...capabilities],
-    },
+    entry: packageAsset(`./src/views/${id}.tsx`, baseUrl),
+    capabilities: ["commands.execute", "navigation.open", "page.params.update", "editing.session", ...capabilities],
   });
 interface ExampleEnvironment {
   name: keyof typeof exampleResources;

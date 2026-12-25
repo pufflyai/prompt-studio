@@ -58,6 +58,18 @@ describe("pst planner extension contributions", () => {
     expect(extension).not.toHaveProperty("viewMenus");
   });
 
+  test("offers the ticket actions in Needs attention for its own ticket", () => {
+    const actions = (id: string) =>
+      extension.views
+        .find((view) => view.id === id)
+        ?.content?.flatMap((item) => (item.kind === "action" ? [{ ...item, subject: undefined }] : []));
+    expect(actions("ticket-requests")).toEqual(actions("ticket-editor"));
+    const subjects = extension.views
+      .find((view) => view.id === "ticket-requests")
+      ?.content?.flatMap((item) => (item.kind === "action" ? [item.subject] : []));
+    expect(new Set(subjects)).toEqual(new Set(["view"]));
+  });
+
   test("registers each command once", () => {
     const ids = (extension.commands ?? []).map(({ id }) => id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);

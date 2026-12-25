@@ -22,3 +22,18 @@ test("each deployed machine detail owns Delete and the table offers it once per 
     deployedMachineKind.ref,
   ]);
 });
+
+test.each([
+  { metadata: { canOpenPreview: true }, rows: ["preview", "refresh"] },
+  { metadata: { projectPreview: true, canOpenPreview: false }, rows: ["preview", "refresh"] },
+  { metadata: { canOpenPreview: false, canStop: true }, rows: ["stop", "refresh"] },
+])("a machine page offers the controls its machine supports (%j)", async ({ metadata, rows }) => {
+  const views: readonly ViewContribution[] = extension.views;
+  const live = views.find((view) => view.id === "test-output")?.content?.find((item) => item.kind === "live");
+  if (live?.kind !== "live" || !live.query) throw new Error("Expected live machine controls");
+  const snapshot = await live.query(
+    {} as never,
+    { renderer: { resource: { type: deployedMachineKind.id, id: "machine", metadata } } } as never,
+  );
+  expect(snapshot.content[0]?.rows.map((row) => row.id)).toEqual([...rows]);
+});

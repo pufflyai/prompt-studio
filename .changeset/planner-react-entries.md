@@ -3,7 +3,6 @@
 "canvas": patch
 "channel-slack": patch
 "channels": patch
-"cloud-control": patch
 "notes": patch
 "planner": patch
 "pstdio-skill-browser": patch

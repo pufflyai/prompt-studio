@@ -96,7 +96,7 @@ export const decisionViewer = definePlacement({
       kinds: resourceContributions
         .filter(({ kind }) => kind.id === "decision" || kind.id === "idea")
         .map(({ kind }) => kind.ref),
-      view: { kind: "view", id: "book" },
+      view: { kind: "view", id: "book-panel" },
       cardinality: "many",
     },
   },

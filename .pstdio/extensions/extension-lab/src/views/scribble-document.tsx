@@ -1,13 +1,16 @@
-import { defineExtensionView } from "@pstdio/sdk/extensions";
+import { createReactView } from "@pstdio/sdk/extensions/react";
 import { installPrismGlobal } from "@pstdio/ui";
-import { createExampleView } from "../create-view";
+import { lazy, Suspense } from "react";
 import type { ExampleProps } from "../view-context";
 
-export default defineExtensionView<ExampleProps>({
-  async render({ mount, host, propsStore }) {
-    await installPrismGlobal();
-    const { DocumentCanvas } = await import("../apps/scribble");
-    const { scribbleStore } = await import("../apps/scribble-store");
-    return createExampleView(DocumentCanvas, scribbleStore).mount(mount, host, propsStore);
-  },
+// The editor reads the global Prism while it loads, so Prism has to be installed first.
+const Document = lazy(async () => {
+  await installPrismGlobal();
+  const { ScribbleDocument } = await import("../apps/scribble-document");
+  return { default: ScribbleDocument };
 });
+export default createReactView<ExampleProps>((view) => (
+  <Suspense>
+    <Document {...view} />
+  </Suspense>
+));

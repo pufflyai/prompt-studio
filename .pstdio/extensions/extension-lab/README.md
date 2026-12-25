@@ -1,6 +1,6 @@
 # Extension Lab
 
-Extension Lab has six small, working tools built only with the public extension API. Try them, then copy their code when you build your own.
+Extension Lab has six small, working tools and two layout demos, all built with the public extension API. Try them, then copy their code when you build your own.
 
 | Example   | Resources         | Features                                                                                      |
 | --------- | ----------------- | --------------------------------------------------------------------------------------------- |
@@ -10,6 +10,13 @@ Extension Lab has six small, working tools built only with the public extension 
 | Pigeon    | Mail threads      | Search, folder-scoped reading, stars, archive/restore, accessible compose dialog, sent mail   |
 | Kiln      | Scene objects     | Three.js still life, position steppers, position keys, material color, dope sheet             |
 | Marmalade | Layered documents | Drawing, editable type, transforms, image adjustments, groups, undo/redo, and layer controls  |
+
+Two more demos show what you can do when a view is written as React components. See [Compose views](#compose-views).
+
+| Demo        | Data              | What it shows                                                                                      |
+| ----------- | ----------------- | -------------------------------------------------------------------------------------------------- |
+| Observatory | Night-sky targets | One frame of panels, live controls and actions around a board, a table and two custom React views  |
+| Remix       | Zipline's issues  | One data source in four layouts, then three of those layouts side by side as one page              |
 
 Each example adds its own page, mode, resource kind, views, sample data, and theme. A mode is a workbench layout with its own navigation, panels, and theme. A resource kind names an item type, such as a document or a track. Scribble shows how to open and link to those items through resource pages.
 
@@ -38,6 +45,21 @@ Read an example's data from a terminal:
 pst extension-lab resources list --name scribble
 pst extension-lab state read --name kiln
 ```
+
+## Compose views
+
+A view has two parts: a source that reads and saves data, and a layout that places the parts of the view. `composeView` writes the layout as JSX. `renderView` puts panels, live controls and actions around any view. Both run once, when the extension loads. The host receives only the resulting layout, so your components never run inside the workbench.
+
+**Observatory** plans a night of astrophotography. Start with [`content.tsx`](src/observatory/content.tsx):
+
+- `renderNight` wraps every page. It adds a target catalogue on the left, a night report on the right, page links, and a button that names the target being imaged. The same function wraps a native board, a native table and an isolated React view.
+- `renderTarget` adds the actions for one target. They also appear in the menu of every card and row for that target. **Capture frame** shows only while a target is imaging, because the target's status travels in its resource metadata and [`resolveTarget`](src/observatory/commands.ts) keeps it current.
+- [`layouts.tsx`](src/observatory/layouts.tsx) moves the board's toolbar below the cards, puts the table's paging beside its filters, and moves the catalogue's search below the list.
+- [`sky-board.tsx`](src/observatory/sky-board.tsx) imports the board from `@pstdio/ui` and draws an altitude chart in each card with `renderCard`. Search, filters, grouping and keyboard control still work.
+
+**Remix** shows Zipline's issues as a board, a compact board, a grouped list and a table. [`source.ts`](src/remix/source.ts) has one query and one save function for all of them, and [`views.tsx`](src/remix/views.tsx) has the layouts. Its Studio page puts the list and the compact board in panels beside the table. Move a card in any layout and the others follow, including the board in Zipline.
+
+Use `defineReactView` and `createReactView` when you need your own components, hooks or drawing. Every custom view in this extension uses them through [`create-view.tsx`](src/create-view.tsx).
 
 ## Matching the UI Core showcases
 
@@ -103,4 +125,4 @@ Example saves commit the complete field batch to one shared record. A failed bat
 
 [Discover two data sources](docs/0002-shared-contracts.md) shows a standalone webview and two command providers.
 
-*Updated at: 2026-12-18*
+*Updated at: 2026-12-25*

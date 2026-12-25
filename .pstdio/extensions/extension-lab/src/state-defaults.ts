@@ -3,6 +3,7 @@ import { type KilnObject, kilnObjects } from "./apps/kiln-data";
 import { pigeonThreads } from "./apps/pigeon-data";
 import { scribbleDocuments } from "./apps/scribble-data";
 import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./apps/zipline-data";
+import { defaultPlans, skyTargets } from "./observatory/data";
 
 export const documentMarkdown = (document: (typeof scribbleDocuments)[number]) =>
   [
@@ -47,6 +48,7 @@ export const exampleDefaults = {
     sent: [] as { id: string; to: string; subject: string; body: string }[],
     draft: { to: "", subject: "", body: "" },
   },
+  observatory: { plans: defaultPlans },
   kiln: {
     frame: 1,
     playing: false,
@@ -66,5 +68,6 @@ export const exampleResources = {
   boombox: boomboxTracks.map((track) => ({ type: "boombox.track", id: track.id, label: track.title })),
   zipline: ziplineIssues.map((issue) => ({ type: "zipline.issue", id: issue.id, label: issue.title })),
   pigeon: pigeonThreads.map((thread) => ({ type: "pigeon.thread", id: thread.id, label: thread.subject })),
+  observatory: skyTargets.map((target) => ({ type: "observatory.target", id: target.id, label: target.name })),
   kiln: kilnObjects.map((object) => ({ type: "kiln.object", id: object.id, label: object.name })),
 };

@@ -3,9 +3,9 @@ import {
   defineNavigationItem,
   definePage,
   defineResourceKind,
-  defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { composeView, defineComponentView } from "@pstdio/sdk/extensions/components";
 
 const message = defineResourceKind({ id: "pigeon-message", label: "Message" });
 const pageRef = { kind: "page" as const, id: "pigeon-message" };
@@ -13,11 +13,17 @@ const messages = [
   { id: "hello", subject: "Hello from Pigeon", content: "Your first message." },
   { id: "meeting", subject: "Friday meeting", content: "Meet at ten on Friday." },
 ];
-const inbox = defineView({
+const inbox = defineComponentView({
   id: "pigeon-inbox",
   title: "Inbox",
-  body: {
-    kind: "dataTable",
+  presentation: composeView("dataTable", ({ toolbar, content, pagination }) => (
+    <>
+      {toolbar}
+      {content}
+      {pagination}
+    </>
+  )),
+  source: {
     columns: [{ id: "subject", label: "Subject" }],
     query: async () => ({
       rows: messages.map((item) => ({
@@ -31,11 +37,16 @@ const inbox = defineView({
     },
   },
 });
-const reader = defineView({
+const reader = defineComponentView({
   id: "pigeon-reader",
   title: "Message reader",
-  body: {
-    kind: "file",
+  presentation: composeView("file", ({ header, editor }) => (
+    <>
+      {header}
+      {editor}
+    </>
+  )),
+  source: {
     load: async (_ctx, { renderer }) => ({
       fileName: "message.md",
       content: `# ${renderer.resource!.label}\n\n${messages.find((item) => item.id === renderer.resource!.id)?.content ?? ""}`,

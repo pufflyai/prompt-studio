@@ -1,7 +1,6 @@
 import {
   createWebviewClient,
   type GuestHost,
-  type PropsStore,
   type WebviewCommandEditingSession,
   type WebviewEditingChange,
 } from "@pstdio/sdk/extensions";
@@ -144,13 +143,10 @@ export const createMarmaladeStore = () => {
         if (session === current) failure(error);
       }
     },
-    connect(
-      host: GuestHost,
-      props: PropsStore<ExampleProps>,
-      onError: (error: unknown) => void,
-      onReady?: (ready?: boolean) => void,
-    ) {
+    connect(host: GuestHost, onError: (error: unknown) => void, onReady?: (ready?: boolean) => void) {
       const client = createWebviewClient(host);
+      // The session belongs to one document, so the store follows the host's current resource itself.
+      const props = host.propsStore!;
       let active = true;
       let generation = 0;
       let scope = "";

@@ -5,10 +5,10 @@ import {
   defineNavigationTree,
   definePage,
   defineResourceKind,
-  defineView,
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { composeView, defineComponentView } from "@pstdio/sdk/extensions/components";
 
 const note = defineResourceKind({ id: "scribble-note", label: "Note" });
 // Note bodies are files. Records are for small structured data, and the host refuses records over 256 KiB.
@@ -17,11 +17,16 @@ const documents = [
   { id: "welcome", label: "Welcome note", content: "# Welcome\n\nWrite something here.\n" },
   { id: "ideas", label: "Ideas note", content: "# Ideas\n\nKeep your ideas here.\n" },
 ];
-const editor = defineView({
+const editor = defineComponentView({
   id: "scribble-editor",
   title: "Note",
-  body: {
-    kind: "file",
+  presentation: composeView("file", ({ header, editor }) => (
+    <>
+      {header}
+      {editor}
+    </>
+  )),
+  source: {
     load: async (ctx, { renderer }) => {
       const fileName = `${renderer.resource!.id}.md`;
       const files = ctx.artifacts.mount(noteFiles.id);
@@ -57,11 +62,21 @@ const openNote = (document: (typeof documents)[number]) => ({
   resource: { type: note.id, id: document.id, label: document.label },
   open: "pin" as const,
 });
-const files = defineView({
+const files = defineComponentView({
   id: "scribble-files",
   title: "Notes",
-  body: {
-    kind: "tree",
+  presentation: composeView("tree", ({ header, navigation, search, notice, nodes, footer, dialogs }) => (
+    <>
+      {header}
+      {navigation}
+      {search}
+      {notice}
+      {nodes}
+      {footer}
+      {dialogs}
+    </>
+  )),
+  source: {
     body: async () => [
       {
         id: "notes",

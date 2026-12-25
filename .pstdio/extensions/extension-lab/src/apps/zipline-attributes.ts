@@ -3,7 +3,7 @@ import type { AttributeDescriptor } from "@pstdio/ui/kanban-renderer";
 export const ziplineStatuses = ["Backlog", "In progress", "Done"] as const;
 export const ziplinePriorities = ["High", "Medium", "Low"] as const;
 
-export const ziplineAttributes: AttributeDescriptor[] = [
+export const ziplineAttributes = [
   { id: "id", label: "ID", type: { kind: "string" }, displayable: true },
   {
     id: "status",
@@ -40,4 +40,4 @@ export const ziplineAttributes: AttributeDescriptor[] = [
     displayable: true,
   },
   { id: "assignee", label: "Assignee", type: { kind: "user" }, filterable: true, displayable: true },
-];
+] satisfies AttributeDescriptor[];

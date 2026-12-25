@@ -3,9 +3,9 @@ import {
   defineNavigationItem,
   definePage,
   defineResourceKind,
-  defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { composeView, defineComponentView } from "@pstdio/sdk/extensions/components";
 
 const task = defineResourceKind({ id: "zipline-task", label: "Task" });
 const pageRef = { kind: "page" as const, id: "zipline-task" };
@@ -13,11 +13,27 @@ const tasks = [
   { id: "design", title: "Design the board", status: "todo" },
   { id: "ship", title: "Ship the board", status: "done" },
 ];
-const board = defineView({
+const board = defineComponentView({
   id: "zipline-board",
   title: "Zipline board",
-  body: {
-    kind: "kanban",
+  presentation: composeView(
+    "kanban",
+    ({ toolbar, content, dialog }) => (
+      <>
+        {toolbar}
+        {content}
+        {dialog}
+      </>
+    ),
+    ({ title, heading, properties }) => (
+      <>
+        {title}
+        {heading}
+        {properties}
+      </>
+    ),
+  ),
+  source: {
     attributes: [
       {
         id: "status",
@@ -45,11 +61,16 @@ const board = defineView({
     },
   },
 });
-const inspector = defineView({
+const inspector = defineComponentView({
   id: "zipline-inspector",
   title: "Task inspector",
-  body: {
-    kind: "file",
+  presentation: composeView("file", ({ header, editor }) => (
+    <>
+      {header}
+      {editor}
+    </>
+  )),
+  source: {
     load: async (_ctx, { renderer }) => ({
       fileName: "task.md",
       content: `# ${renderer.resource!.label}\n\nInspect ${renderer.resource!.id}.`,

@@ -73,9 +73,11 @@ export const renderMachine = <V extends ViewContribution>(view: V) =>
         {(_ctx, { renderer }) => {
           const machineId = deployedMachineId(renderer.resource?.id);
           const expectedCloudSignIn = workspaceMutationSignIn(renderer.resource);
+          const metadata = renderer.resource?.metadata;
+          const hasPreview = metadata?.projectPreview === true || metadata?.canOpenPreview === true;
           return (
             <Section id="actions">
-              {renderer.resource?.metadata?.projectPreview === true && renderer.resource.id ? (
+              {hasPreview && renderer.resource?.id ? (
                 <NavigationAction
                   id="preview"
                   label={openDeployedPreview.title}
@@ -86,7 +88,7 @@ export const renderMachine = <V extends ViewContribution>(view: V) =>
                   }}
                 />
               ) : null}
-              {renderer.resource?.metadata?.canStop === true && machineId ? (
+              {metadata?.canStop === true && machineId ? (
                 <NavigationAction
                   id="stop"
                   label={l10n("cloud-workspaces.stop-workspace", "Shut down workspace")}

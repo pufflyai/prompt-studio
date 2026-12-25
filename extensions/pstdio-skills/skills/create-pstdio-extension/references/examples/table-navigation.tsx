@@ -2,10 +2,10 @@ import {
   type DataTableRendererRowActivationHandler,
   definePage,
   defineResourceKind,
-  defineView,
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { composeView, defineComponentView } from "@pstdio/sdk/extensions/components";
 
 // An explicit callback type breaks the inference cycle when a table targets its own page.
 const note = defineResourceKind({ id: "note", label: "Note" });
@@ -15,11 +15,17 @@ const activate: DataTableRendererRowActivationHandler = (ctx, { row }) =>
     page: collection.ref,
     resource: row.resource,
   });
-const table = defineView({
+const table = defineComponentView({
   id: "notes-table",
   title: l10n("notes.title", "Notes"),
-  body: {
-    kind: "dataTable",
+  presentation: composeView("dataTable", ({ toolbar, content, pagination }) => (
+    <>
+      {toolbar}
+      {content}
+      {pagination}
+    </>
+  )),
+  source: {
     columns: [{ id: "title", label: "Title" }],
     query: () => ({ rows: [] }),
     onRowActivate: activate,

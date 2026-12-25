@@ -20,7 +20,7 @@ import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
 import { plannerTicketsChanged } from "./events";
 import { milestonesChanged } from "./milestones/contracts";
 import { controlsPresentation, filePresentation, treePresentation } from "./presentations";
-import { renderBoard, renderTicket } from "./rich-views";
+import { renderBoard, renderTicket, renderTicketRequests } from "./rich-views";
 import { loadTicketText } from "./text-source";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
@@ -170,7 +170,7 @@ export const createPlannerUi = (baseUrl: string) => {
       files,
       properties,
       tagSettings,
-      requests,
+      renderTicketRequests(requests),
       workflowSettings,
       milestonesSettings,
       planningNavigation,

@@ -1,4 +1,5 @@
-import { defineCommand, defineView, eventRef, params } from "@pstdio/sdk/extensions";
+import { defineCommand, eventRef, params } from "@pstdio/sdk/extensions";
+import { composeView, defineComponentView } from "@pstdio/sdk/extensions/components";
 
 const changed = eventRef<{ id: string }>({ extensionId: "acme.notes", id: "notes.changed" });
 const save = defineCommand({
@@ -13,11 +14,18 @@ const save = defineCommand({
 });
 
 // This view can serve a routed Main view or any resource-bound inspector.
-export const titleEditor = defineView({
+export const titleEditor = defineComponentView({
   id: "title-editor",
   title: "Note title",
-  body: {
-    kind: "controls",
+  presentation: composeView("controls", ({ notice, actions, fields, footer }) => (
+    <>
+      {notice}
+      {actions}
+      {fields}
+      {footer}
+    </>
+  )),
+  source: {
     refreshEvents: [changed],
     async query(ctx, { renderer }) {
       const resource = renderer.resource!;
