@@ -51,6 +51,23 @@ test("opens conflict resolution from an alert only in its owning project", async
   }
 });
 
+test("a link opens its extension over the current page, in its own project only", async () => {
+  const workbench = setup();
+  try {
+    const location = workbench.pages.store.getState().location;
+    const open = (projectId: string) =>
+      workbench.commands.executeCommand(dashboardCommandIds.openExtensions, { projectId, extensionId: "acme.notes" });
+    const overlays = () => workbench.layout.getLayout().regions.overlay.widgets;
+    await open("project-1");
+    expect(overlays()[0]?.resource).toMatchObject({ id: "extension:acme.notes" });
+    expect(workbench.pages.store.getState().location).toEqual(location);
+    await open("another-project");
+    expect(overlays()[0]?.resource).toBeUndefined();
+  } finally {
+    workbench.dispose();
+  }
+});
+
 test("keeps Extensions reachable in the pinned navigation footer", async () => {
   const workbench = setup();
   try {

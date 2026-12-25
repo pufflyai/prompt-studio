@@ -24,6 +24,8 @@ Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Optio
 
 Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. For an enabled tool, **Configure** opens its page in **Settings → Extensions** when it has settings. **Contributions** lists what the tool adds, such as commands, views and skills. **Delete extension** removes its files.
 
+To share an extension, open its details and choose **Copy link**. The link opens that extension in the same project.
+
 - To [connect a service](0014-privacy-and-safety.md), open **Settings → Extensions** and choose the tool. Select **Connections** if it has several pages. Enter the requested details and choose **Connect**.
 - For fields in a **Credentials** group, enter the value and save changes. To forget a saved value, click **Remove** next to its field and save.
 - To manage schedules across extensions, open **Settings → Project → Automations**.

@@ -1,4 +1,5 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { CopyButton } from "@pstdio/ui";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { workbenchText } from "@/i18n/workbench-text";
@@ -21,9 +22,11 @@ export const ExtensionsDetailLayout = ({
   children,
   onBack,
   resource,
+  link,
 }: {
   children: ReactNode;
   onBack: () => void;
+  link?: string;
   resource?: ResourceRef;
 }) => {
   const root = useRef<HTMLDivElement>(null);
@@ -57,6 +60,14 @@ export const ExtensionsDetailLayout = ({
           <ArrowLeft />
           {title}
         </Button>
+        {link ? (
+          <CopyButton
+            ms="auto"
+            size="xs"
+            label={workbenchText("copyLink")}
+            text={() => new URL(link, window.location.origin).href}
+          />
+        ) : null}
       </HStack>
       <Box flex="1" minH="0">
         {children}

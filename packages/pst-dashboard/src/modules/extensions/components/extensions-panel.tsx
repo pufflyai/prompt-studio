@@ -1,5 +1,5 @@
 import { Stack, Text } from "@chakra-ui/react";
-import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
+import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { LoadingState } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,12 +11,13 @@ import {
   useProjectExtensionMetadata,
   useProjectExtensions,
 } from "@/shared/extensions/use-project-extensions";
+import { extensionLinkPath } from "@/shared/workbench/extension-link";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchReadNotice } from "@/workbench/public/react";
 import { AvailableExtensionDetail } from "./available-extension-detail";
 import { marketplaceActionKey } from "./extension-actions";
 import { ExtensionDetailContainer } from "./extension-detail-container";
-import { isIndividualExtension } from "./extension-filters";
+import { catalogExtensionId, isIndividualExtension, listedExtensions } from "./extension-filters";
 import { ExtensionReplacementConfirmation } from "./extension-replacement-confirmation";
 import { extensionUpgradeAgentAvailable, openExtensionUpgradeAgentDraft } from "./extension-upgrade-agent-draft";
 import { ExtensionUpgradeReviewDialog, type ReviewTarget } from "./extension-upgrade-review-dialog";
@@ -32,6 +33,32 @@ interface ExtensionsPanelProps {
 
 const selectedExtension = (id: string | undefined, kind: string) =>
   id?.startsWith(`${kind}:`) ? id.slice(kind.length + 1) : null;
+
+const findSelection = (
+  selection: string | undefined,
+  extensions: ProjectExtensionInstance[],
+  marketplace: MarketplaceExtension<true>[],
+  installedIds: Record<string, string>,
+) => {
+  const linkedId = selectedExtension(selection, "extension");
+  const catalogName = selectedExtension(selection, "marketplace");
+  const instanceId =
+    selectedExtension(selection, "installed") ?? (catalogName && installedIds[marketplaceActionKey(catalogName)]);
+  // A link names the extension, so prefer the copy this project uses.
+  const linked = listedExtensions(extensions).filter((extension) => extension.extensionId === linkedId);
+  return {
+    selected:
+      extensions.find((extension) => extension.id === instanceId && isIndividualExtension(extension)) ??
+      linked.find((extension) => extension.enabled) ??
+      linked[0],
+    selectedMarketplace: marketplace.find(
+      (extension) =>
+        (linkedId ? catalogExtensionId(extension) === linkedId : extension.installName === catalogName) &&
+        !extension.installed &&
+        isIndividualExtension(extension),
+    ),
+  };
+};
 
 const useUpgradeReviewTarget = (
   projectId: string | undefined,
@@ -125,9 +152,8 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
   const selection = instance.resource?.id;
   const returnFocus = useRef<string | undefined>(selection);
   const focusTargets = useRef(new Map<string, HTMLElement>());
-  const selectedInstanceId = selectedExtension(selection, "installed");
-  const selectedMarketplaceName = selectedExtension(selection, "marketplace");
   const resolveInstanceId = selectedExtension(selection, "resolve");
+  const linkedExtensionId = selectedExtension(selection, "extension");
   const openedResolution = useRef<string | null>(null);
   useEffect(() => {
     if (!resolveInstanceId) {
@@ -194,17 +220,13 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
   );
   const extensions = extensionsQuery.data?.extensions ?? [];
   const marketplace = extensionsQuery.data?.marketplace ?? [];
-  const catalogKey = selectedMarketplaceName ? marketplaceActionKey(selectedMarketplaceName) : undefined;
-  const detailId = selectedInstanceId ?? (catalogKey && actions.installedIds[catalogKey]);
-  const selected = extensions.find((extension) => extension.id === detailId && isIndividualExtension(extension));
-  const selectedMarketplace = marketplace.find(
-    (extension) =>
-      extension.installName === selectedMarketplaceName && !extension.installed && isIndividualExtension(extension),
-  );
+  const { selected, selectedMarketplace } = findSelection(selection, extensions, marketplace, actions.installedIds);
 
   const marketplaceContributions = useMarketplaceExtensionContributions(projectId, selectedMarketplace?.installName);
 
-  if (extensionsQuery.isLoading) {
+  const findingLinked =
+    linkedExtensionId && !selected && !extensionsQuery.marketplaceReady && !extensionsQuery.marketplaceError;
+  if (extensionsQuery.isLoading || findingLinked) {
     return <LoadingState />;
   }
 
@@ -225,7 +247,11 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     return (
       <>
         {replacementDialog}
-        <ExtensionsDetailLayout resource={instance.resource} onBack={openList}>
+        <ExtensionsDetailLayout
+          resource={instance.resource}
+          onBack={openList}
+          link={projectId && extensionLinkPath(projectId, selected.extensionId)}
+        >
           <ExtensionDetailContainer
             projectId={projectId}
             onBack={openList}
@@ -249,7 +275,11 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     return (
       <>
         {replacementDialog}
-        <ExtensionsDetailLayout resource={instance.resource} onBack={openList}>
+        <ExtensionsDetailLayout
+          resource={instance.resource}
+          onBack={openList}
+          link={projectId && extensionLinkPath(projectId, catalogExtensionId(selectedMarketplace))}
+        >
           <AvailableExtensionDetail
             extension={selectedMarketplace}
             metadata={marketplaceContributions.data}
@@ -273,8 +303,12 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     <>
       {replacementDialog}
       <ExtensionsPanelView
-        filters={filters}
-        onFiltersChange={setFilters}
+        // A link to an extension that isn't available here shows its empty search.
+        filters={linkedExtensionId ? { search: linkedExtensionId } : filters}
+        onFiltersChange={(next) => {
+          if (linkedExtensionId) openList();
+          setFilters(next);
+        }}
         rowRef={registerFocusTarget}
         searchRef={(node) => registerFocusTarget("search", node)}
         extensions={extensions}

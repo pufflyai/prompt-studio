@@ -75,22 +75,17 @@ export const registerExtensionsDialog = (ctx: WorkbenchModuleContext) => {
     },
     {
       execute: (args) => {
-        const input = args as { resolveInstanceId?: string; projectId?: string } | undefined;
-        const resolveInstanceId =
-          input?.projectId === ctx.context.get(dashboardSelectedProjectIdContextKey)
-            ? input?.resolveInstanceId
-            : undefined;
+        const input = args as { resolveInstanceId?: string; extensionId?: string; projectId?: string } | undefined;
+        const current = input?.projectId === ctx.context.get(dashboardSelectedProjectIdContextKey) ? input : undefined;
+        let id: string | undefined;
+        if (typeof current?.extensionId === "string") id = `extension:${current.extensionId}`;
+        if (typeof current?.resolveInstanceId === "string") id = `resolve:${current.resolveInstanceId}`;
         return ctx.overlays.openOverlay(dashboardWidgetIds.extensions, {
           title: workbenchText("extensions"),
           resource:
-            typeof resolveInstanceId === "string"
-              ? {
-                  type: "extension",
-                  extensionId: "pstdio",
-                  projectId: input?.projectId,
-                  id: `resolve:${resolveInstanceId}`,
-                }
-              : undefined,
+            id === undefined
+              ? undefined
+              : { type: "extension", extensionId: "pstdio", projectId: current?.projectId, id },
         });
       },
     },
