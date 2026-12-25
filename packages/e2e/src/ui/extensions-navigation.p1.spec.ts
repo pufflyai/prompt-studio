@@ -100,4 +100,9 @@ test("retains extension search and keyboard focus through details and enabled re
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   await dialog.getByRole("option", { name: "Personal tool", exact: true }).click();
   await expect(field).toHaveValue("Custom");
+  await page.goto(`/projects/${project.id}/extensions/e2e.personal-tool`);
+  await expect(detail.getByText("Personal tool", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(page).toHaveURL(originalUrl);
 });
