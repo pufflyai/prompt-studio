@@ -74,9 +74,9 @@ const compatibleBundle = (
     return false;
 
   return (
-    Bun.semver.order(builtFor, api) <= 0 &&
     supportsExtensionApiVersion(enginesPstdio, builtFor) &&
-    acceptsTarget(enginesPstdio, api)
+    acceptsTarget(enginesPstdio, api) &&
+    Bun.semver.order(builtFor, api) <= 0
   );
 };
 

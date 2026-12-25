@@ -136,6 +136,8 @@ test("downloads a verified runtime only across explicitly supported API versions
     const next = host.replace("0.6.6", "0.7.0");
     const dual = { ...source, enginesPstdio: "^0.6.6 || ^0.7.0", bundles: [bundle] };
     expect(selectReleaseBundle(dual, next)).toBe(bundle);
+    const invalid = { ...bundle, host: host.replace("0.6.6", "0.6.99999999999999999999999") };
+    expect(selectReleaseBundle({ ...dual, bundles: [invalid, bundle] }, next)).toBe(bundle);
     expect(await client.downloadBundle(dual, bundle, undefined, next)).toEqual(bytes);
     for (const enginesPstdio of ["^0.6.6", "^0.7.0", "^0.6.7 || ^0.7.0", "^0.6.6 || ^0.7.1"]) {
       const unsupported = { ...dual, enginesPstdio };
