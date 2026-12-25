@@ -1,4 +1,4 @@
-import { preparationDigest } from "./preparation-digest";
+import { preparationDigest, preparationEntries } from "./preparation-digest";
 import { extensionBootstrap } from "./extension-bootstrap";
 import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { writeFileSync } from "node:fs";
@@ -13,10 +13,7 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const PREPARATION_ENTRIES = [
-  join(process.cwd(), "packages/pst-api/src/features/extensions/extension-preparation-worker.ts"),
-  join(process.cwd(), "packages/pst-extensions/src/runtime/preparation-worker.ts"),
-];
+const { workers: PREPARATION_ENTRIES, compilers } = preparationEntries(process.cwd());
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 
 // 1. Resolve files to embed from the checked-in allowlist
@@ -43,7 +40,7 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
 const registryRef = bakedExtensionReleaseRef();
-const workerDigest = await preparationDigest(PREPARATION_ENTRIES);
+const workerDigest = await preparationDigest(compilers);
 
 
   const seed = await bundledStarters(process.cwd(), registryRef, target);

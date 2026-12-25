@@ -1,4 +1,4 @@
-import { preparationDigest } from "./preparation-digest";
+import { preparationDigest, preparationEntries } from "./preparation-digest";
 import { extensionBootstrap } from "./extension-bootstrap";
 import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -14,10 +14,7 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const PREPARATION_ENTRIES = [
-  join(process.cwd(), "packages/pst-api/src/features/extensions/extension-preparation-worker.ts"),
-  join(process.cwd(), "packages/pst-extensions/src/runtime/preparation-worker.ts"),
-];
+const { workers: PREPARATION_ENTRIES, compilers } = preparationEntries(process.cwd());
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 
 // 1. Build all packages
@@ -46,7 +43,7 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
 // 4. Bundle the selected starters and record their immutable registry identities.
 const registryRef = bakedExtensionReleaseRef();
-const workerDigest = await preparationDigest(PREPARATION_ENTRIES);
+const workerDigest = await preparationDigest(compilers);
 
 const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
 const nativePackage = `cli-${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
