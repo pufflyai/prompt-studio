@@ -26,6 +26,12 @@ test("an invalid drop onto Home preserves the terminal's live view and shell sta
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   const terminal = page.locator(".xterm:visible");
   await expect(terminal).toHaveCount(1);
+  // Projects have no Bottom panel, so Main ends level with Side.
+  const bottom = async (panel: string) => {
+    const box = (await page.locator(`[data-workbench-panel="${panel}"]:visible`).boundingBox())!;
+    return box.y + box.height;
+  };
+  await expect.poll(async () => (await bottom("main")) - (await bottom("side"))).toBe(0);
   await terminal.evaluate((element) => {
     (window as Window & { retainedTerminal?: Element }).retainedTerminal = element;
   });

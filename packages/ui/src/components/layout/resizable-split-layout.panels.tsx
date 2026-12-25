@@ -142,7 +142,8 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       onResizeStart={onResizeStart}
     />
   ) : (
-    <Box ref={separatorRef} css={styles.separator} aria-hidden="true" />
+    // A closed panel leaves nothing to separate, so its fixed divider gives up the gap too.
+    <Box ref={separatorRef} css={styles.separator} data-collapsed={collapsed} aria-hidden="true" />
   );
 
   // Keep React's child order stable; the layout effect owns state-preserving DOM moves.
