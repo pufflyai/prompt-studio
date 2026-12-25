@@ -102,7 +102,7 @@ Updates explain what changed for the milestone, what a wait blocks and what come
 
 Activity shows the opening before the first tool call, any posts, then the final reply. A single reply appears once. During a run, use `pst pstdio.agents activity post --message "Started the review"` to add an update. Use `pst pstdio.channels post --message "Can I proceed?"` for questions and alerts on an [approved Slack source](../pst-channels/README.md#supervisor-alerts). Activity shows the channel once Slack delivery is confirmed. Use the same `--key` to retry a post.
 
-Existing routines keep their saved prompts. Replace any instruction to return Activity and channel JSON with a request for plain text and an explicit Slack post when needed. Older saved replies stay visible.
+Supervisor writes updates directly in Markdown. When the session browser is available, Supervisor renames its own session to describe the task, for example `supervisor: Review release checks`.
 
 In a local project, use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it while the project remains local. Supervisor checks that the project is local before submitting each batch of up to 99 occurrences. A batch already submitted can finish after sync starts. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
 

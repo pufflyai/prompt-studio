@@ -67,7 +67,7 @@ ${progressUpdateGuidance}
 
 ${decisionReplyGuidance}
 
-Reply in plain text. Use pst pstdio.channels post --message for questions or urgent changes that need the user's attention. Omit secrets and private context. Do not repeat unchanged alerts.`,
+Use pst pstdio.channels post --message for questions or urgent changes that need the user's attention. Omit secrets and private context. Do not repeat unchanged alerts.`,
   cadence: "every-four-hours",
   time: "00:00",
   timezone: "UTC",

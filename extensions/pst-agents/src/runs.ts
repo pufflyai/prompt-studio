@@ -255,7 +255,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         ...submission,
         target: {
           kind: "new" as const,
-          title: "Supervisor",
+          title: "supervisor: New task",
           workspaceId: bound.run.contextWorkspaceId!,
           harness: {
             harnessId: run.harness,

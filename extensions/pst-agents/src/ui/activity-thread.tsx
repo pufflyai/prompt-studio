@@ -2,7 +2,6 @@ import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { Fragment } from "react";
 import { Files } from "./activity-files";
-import { activityText } from "./activity-text";
 import type { ActivityTurn, ActivityViewProps } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import type { Translate } from "./shared";
@@ -135,7 +134,7 @@ function Response({
     <>
       <LazyRichMessage
         key={item.answer.text}
-        defaultState={activityText(item.answer, item.isAutomated)}
+        defaultState={item.answer.text}
         linkHandler={view.linkHandler}
         fullWidth
       />
@@ -148,13 +147,7 @@ function Response({
   );
   // An automated run starts its thread with the opening message; the final message follows as a reply.
   if (root && item.opening) {
-    return (
-      <LazyRichMessage
-        defaultState={activityText(item.opening, item.isAutomated)}
-        linkHandler={view.linkHandler}
-        fullWidth
-      />
-    );
+    return <LazyRichMessage defaultState={item.opening.text} linkHandler={view.linkHandler} fullWidth />;
   }
   if (root && message && !item.posts?.length) return message;
   if (root && item.posts?.length) return <Text>{name}</Text>;
