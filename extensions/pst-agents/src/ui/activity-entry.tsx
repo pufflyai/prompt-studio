@@ -223,9 +223,10 @@ export function AgentActivity(props: ScreenProps) {
           setSentId(result.id);
         }, threadId);
       }}
-      onCancelUpcoming={({ id, dueAt }) => {
+      onCancelUpcoming={({ id, dueAt, kind }) => {
         void run(async () => {
-          await client.commands["ui.activity.cancel"]({ agentId, routineId: id, dueAt });
+          if (kind === "wake") await client.commands["wakes.cancel"]({ wakeId: id });
+          else await client.commands["ui.activity.cancel"]({ agentId, routineId: id, dueAt });
           await query.refresh();
         });
       }}
