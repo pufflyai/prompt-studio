@@ -27,7 +27,6 @@ test("keeps the preceding tool call visible when a queued message is sent mid-tu
   await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2, { steps: 8 });
   await expect(sendNow).toHaveAttribute("data-targeted", "true");
   await expect(preview.locator("[data-drag-image]")).toBeHidden();
-  await expect(preview.locator("[data-drop-placeholder]")).toHaveCount(0);
   await page.mouse.up();
 
   await expect(transcript.getByText("Queued message 1", { exact: true })).toBeVisible();
@@ -47,16 +46,15 @@ test("queued messages move with the handle and make room before release", async 
   const x = start.x + start.width / 2;
   await page.mouse.move(x, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(x, second.y + second.height - 2, { steps: 10 });
+  const left = (await rows.first().boundingBox())!.x;
+  await page.mouse.move(x + 60, second.y + second.height - 2, { steps: 10 });
   const lifted = preview.locator("[data-drag-image]");
   await expect(lifted).toContainText("Queued message 1");
   await expect.poll(async () => (await lifted.boundingBox())!.y).toBeGreaterThan(second.y);
   await expect.poll(async () => (await rows.nth(1).boundingBox())!.y).toBeLessThan(second.y - second.height / 2);
-  const placeholder = preview.locator("[data-drop-placeholder]");
-  await expect(placeholder).toContainText("Queued message 1");
-  await expect.poll(async () => (await placeholder.boundingBox())!.y).toBeCloseTo(second.y, 0);
+  expect((await lifted.boundingBox())!.x).toBeCloseTo(left, 0);
   await page.mouse.up();
-  await expect(placeholder).toHaveCount(0);
+  await expect(lifted).toHaveCount(0);
   await expect(rows.first()).toContainText("Queued message 2");
   await expect(rows.nth(1)).toContainText("Queued message 1");
 });

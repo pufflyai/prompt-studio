@@ -12,7 +12,7 @@ import {
 } from "../../model/registries/layout/panel-positions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ATTACHED_PANEL_DEFAULT_SIZE_PX, SECONDARY_PANEL_SIZE } from "../workbench/panel-default-sizes";
-import { PanelGhost } from "./panel-ghost";
+import { DockedPanelPreview } from "./docked-panel-preview";
 import { useTabDrag } from "./tab-drag-context";
 
 interface PanelInsertionTargetProps {
@@ -64,7 +64,7 @@ const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string 
       _motionReduce={{ animation: "none" }}
       {...previewGap[edge]}
     >
-      <PanelGhost title={activeTitle} />
+      <DockedPanelPreview title={activeTitle} />
     </Flex>
   );
 };
@@ -101,7 +101,7 @@ interface WorkbenchPanelDropFrameProps {
   children: ReactNode;
 }
 
-/** Invisible edge hit strips overlay the layout; the targeted edge reserves space for a ghost of the docked panel. */
+/** Invisible edge hit strips overlay the layout; the targeted edge opens the docked panel. */
 export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => {
   const { workbench, region, children } = props;
   const { activeId, destinations, activePanel } = useTabDrag();

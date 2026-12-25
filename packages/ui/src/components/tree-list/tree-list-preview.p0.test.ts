@@ -164,23 +164,6 @@ test("outdenting before the next sibling keeps a target even when the visible or
 
 test("the last row leaving a labeled group still previews at the same numeric slot", () => {
   const target = { kind: "section", id: "examples", edge: "after" } as const;
-  expect(treeListPreview(sections, { id: "scribble", height: 32, target })?.placeholder).toEqual({
-    id: "section:examples",
-    edge: "after",
-  });
+  expect(treeListPreview(sections, { id: "scribble", height: 32, target })).not.toBeNull();
   expect(treeListPreview(sections, { id: "scribble", height: 32, target: { ...target, edge: "inside" } })).toBeNull();
-});
-
-test("virtual drops after a section or expanded root follow the last visible descendant", () => {
-  const groups = [
-    { id: "examples", label: "Examples", nodes: [{ id: "a", label: "A", children: [{ id: "b", label: "B" }] }] },
-  ];
-  const rows = buildVirtualRows(groups, ["examples"], ["a"]);
-  for (const target of [
-    { kind: "section", id: "examples", edge: "after" },
-    { kind: "node", id: "a", edge: "after" },
-  ] as const) {
-    const preview = treeListPreview(groups, { id: "other", height: 32, target });
-    expect(virtualTreePreview(rows, "other", preview).preview?.placeholder?.id).toBe("examples:b");
-  }
 });

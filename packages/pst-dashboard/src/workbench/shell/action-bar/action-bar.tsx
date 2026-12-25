@@ -1,7 +1,7 @@
 import { IconButton, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { type RendererContext, resourceKey } from "@pstdio/sdk/extensions";
-import { reorderPreview, ScrollArea, Tooltip } from "@pstdio/ui";
+import { ReorderSettle, reorderPreview, ScrollArea, Tooltip } from "@pstdio/ui";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
@@ -163,6 +163,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
   const shift = reorderPreview(items, drag.activeId, drag.drop);
   return (
     <DndContext {...drag.context}>
+      <ReorderSettle />
       <ScrollArea
         viewportRef={drag.viewport}
         h="full"
@@ -213,7 +214,6 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
               reorderable={reorderable}
               horizontal={horizontal}
               shift={shift(index)}
-              placeholder={shift.placeholder(index)}
               gap="xs"
             >
               {"items" in item ? (

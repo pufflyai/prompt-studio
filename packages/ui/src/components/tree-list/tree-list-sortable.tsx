@@ -2,7 +2,7 @@ import { Box, Stack, type StackProps } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { Component, Fragment, type MouseEvent as ReactMouseEvent, useContext } from "react";
 import { shallow } from "zustand/shallow";
-import { DropPlaceholder, ReorderOverlay } from "../primitives/drag-image";
+import { ReorderOverlay } from "../primitives/drag-image";
 import type { TreeListProps } from "./tree-list";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode, TreeListSection } from "./tree-list.types";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
@@ -124,7 +124,9 @@ const SectionContent = (props: SortableSectionGroupProps) => {
     onRowFocus,
   } = props;
 
-  const emptyPlaceholder = preview?.placeholder?.id === toSectionDragId(section.id) ? <DropPlaceholder /> : null;
+  const headerOffset = preview?.offset(toSectionDragId(section.id));
+  const headerTransition = preview ? "transform {durations.moderate} {easings.enter}" : undefined;
+
   return (
     <SortableHost
       id={toSectionDragId(section.id)}
@@ -141,11 +143,10 @@ const SectionContent = (props: SortableSectionGroupProps) => {
             // it, while click-to-collapse still works via the activation
             // distance on the pointer sensor.
             <Box
-              transform={
-                preview?.offset(toSectionDragId(section.id))
-                  ? `translateY(${preview.offset(toSectionDragId(section.id))}px)`
-                  : undefined
-              }
+              data-reorder-item={toSectionDragId(section.id)}
+              transition={headerTransition}
+              _motionReduce={{ transition: "none" }}
+              transform={headerOffset ? `translateY(${headerOffset}px)` : undefined}
               onPointerDownCapture={(event) => {
                 if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
               }}
@@ -165,11 +166,7 @@ const SectionContent = (props: SortableSectionGroupProps) => {
             </Box>
           ) : null}
           {/* An empty bare section is invisible until a drag starts; then it offers a row-sized drop zone. */}
-          {showEmptyDropZone ? (
-            <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="">
-              {emptyPlaceholder}
-            </Box>
-          ) : null}
+          {showEmptyDropZone ? <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="" /> : null}
           <TreeListReveal open={!headerRow || headerRow.expanded}>
             <TreeListNodes
               sectionId={section.id}

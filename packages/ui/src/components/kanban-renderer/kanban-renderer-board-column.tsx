@@ -194,7 +194,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
               data-group-key={groupKey}
               {...feedback}
             >
-              <Box {...motion(index)}>
+              <Box data-reorder-item={item?.id ?? entry.key} {...motion(index)}>
                 <BoardEntry
                   entry={entry}
                   index={index}

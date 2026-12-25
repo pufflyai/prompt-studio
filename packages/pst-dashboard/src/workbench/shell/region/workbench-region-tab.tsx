@@ -1,5 +1,5 @@
 import { Box, CloseButton, Tabs, Text, useTabsContext } from "@chakra-ui/react";
-import { DropPlaceholder, PaletteShortcut, reorderMotion, Tooltip } from "@pstdio/ui";
+import { PaletteShortcut, reorderMotion, Tooltip } from "@pstdio/ui";
 import { type ReactElement, type RefObject, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
@@ -123,9 +123,6 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         maxW="fit-content"
         className="group"
       >
-        {props.placeholder ? (
-          <DropPlaceholder edge={props.placeholder} title={props.placeholderTitle} horizontal gap="2xs" />
-        ) : null}
         <RegionTabTooltip label={label} detail={snapshot.tooltip} labelRef={labelRef}>
           <Tabs.Trigger
             id={triggerId}

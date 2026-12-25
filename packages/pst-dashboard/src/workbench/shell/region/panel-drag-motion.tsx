@@ -1,4 +1,5 @@
-import { useDndContext, useDndMonitor } from "@dnd-kit/core";
+import { type Active, useDndContext, useDndMonitor } from "@dnd-kit/core";
+import { glideFrom } from "@pstdio/ui";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { PANEL_LIFT_DISTANCE } from "./panel-drop-collision";
@@ -69,6 +70,20 @@ export const PanelDragMotion = () => {
   const [detached, setDetached] = useState(false);
   const delta = useRef({ x: 0, y: 0 });
   const lifted = useRef<ReturnType<typeof liftPanel> | undefined>(undefined);
+  // Where the panel was last drawn, so it glides between the pointer and an edge.
+  const drawn = useRef<DOMRect | undefined>(undefined);
+  const settle = (dragged: Active) => {
+    setDetached(false);
+    const panel = dragged.data.current?.panelRegion;
+    const from = panel && activeNode && panelSlot(panel, activeNode)?.getBoundingClientRect();
+    drawn.current = undefined;
+    if (!from) return;
+    requestAnimationFrame(() => {
+      const handle = document.querySelector<HTMLElement>(`[data-workbench-panel-drag="${panel}"]`);
+      const slot = handle && panelSlot(panel, handle);
+      if (slot) glideFrom(slot, from);
+    });
+  };
   useDndMonitor({
     onDragMove: (event) => {
       if (!event.active.data.current?.panelRegion) return;
@@ -76,8 +91,8 @@ export const PanelDragMotion = () => {
       if (!detached && Math.hypot(event.delta.x, event.delta.y) >= PANEL_LIFT_DISTANCE) setDetached(true);
       lifted.current?.move(event.delta);
     },
-    onDragCancel: () => setDetached(false),
-    onDragEnd: () => setDetached(false),
+    onDragCancel: ({ active }) => settle(active),
+    onDragEnd: ({ active }) => settle(active),
     onDragStart: () => {
       delta.current = { x: 0, y: 0 };
     },
@@ -90,19 +105,20 @@ export const PanelDragMotion = () => {
     if (!frame || !slot) return;
     if (edge) {
       // The arrangement already puts the live view at the destination.
-      const opacity = slot.style.opacity;
-      slot.dataset.dropPlaceholder = "";
-      slot.style.opacity = "0.5";
+      slot.dataset.panelPreview = "";
+      if (drawn.current) glideFrom(slot, drawn.current);
       return () => {
-        delete slot.dataset.dropPlaceholder;
-        slot.style.opacity = opacity;
+        drawn.current = slot.getBoundingClientRect();
+        delete slot.dataset.panelPreview;
       };
     }
     if (!detached) return;
     const panel = liftPanel(slot, frame, region);
     lifted.current = panel;
     panel.move(delta.current);
+    if (drawn.current) glideFrom(slot, drawn.current);
     return () => {
+      drawn.current = slot.getBoundingClientRect();
       lifted.current = undefined;
       panel.reset();
     };

@@ -11,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { DragImage } from "@pstdio/ui";
+import { DragImage, lockToAxis, ReorderSettle } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabPosition } from "../../model";
@@ -26,9 +26,9 @@ import { planTrayDrop } from "../../model/registries/layout/tray-tabs";
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { batchWorkbenchChanges } from "../../model/shared/store/workbench-batch";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { DockedPanelPreview } from "./docked-panel-preview";
 import { PanelDragMotion } from "./panel-drag-motion";
 import { panelDropCollision } from "./panel-drop-collision";
-import { PanelGhost } from "./panel-ghost";
 import { tabDragDestinations } from "./tab-drag-destinations";
 import { tabEdgeDropCollisions, tabHeaderDropCollisions } from "./tab-edge-drop-collision";
 
@@ -199,6 +199,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
         }}
       >
         <PanelDragMotion />
+        <ReorderSettle skip={isPanelDrag} />
         {children}
         {activeId ? <TabOverlay title={placement?.title ?? placement?.resource?.label} /> : null}
       </DndContext>
@@ -230,17 +231,25 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       pointerEvents={dragging ? "auto" : "none"}
       visibility={dragging ? "visible" : "hidden"}
     >
-      {highlighted && !anchor ? <PanelGhost title={activeTitle} /> : null}
+      {highlighted && !anchor ? <DockedPanelPreview title={activeTitle} /> : null}
     </Box>
   );
 };
+
+// A tab slides along its strip, and comes along once dragged toward another panel.
+const tabLane = [lockToAxis("x", true)];
+const isPanelDrag = (data: Record<string, unknown> | undefined) => Boolean(data?.panelRegion);
 
 const TabOverlay = ({ title }: { title?: string }) => {
   const { activeNode, active } = useDndContext();
   const tab = activeNode?.hasAttribute("data-workbench-tab") && activeNode;
   return (
     <Box asChild pointerEvents="none">
-      <DragOverlay dropAnimation={null} style={{ zIndex: "var(--chakra-z-index-overlay)" }}>
+      <DragOverlay
+        dropAnimation={null}
+        modifiers={tab ? tabLane : undefined}
+        style={{ zIndex: "var(--chakra-z-index-overlay)" }}
+      >
         {tab ? <DragImage source={tab} /> : null}
         {active?.data.current?.pageContent ? (
           <Box layerStyle="floatingBar" textStyle="label/XS/medium">

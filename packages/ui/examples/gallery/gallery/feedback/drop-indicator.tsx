@@ -9,13 +9,13 @@ const SurfaceFeedback = () => {
   return (
     <Stack gap="md">
       <Text>
-        Drag an item to see its neighbors make room. A panel moves into its new position before release. Floating panels
-        and bubbles snap to alignment dots.
+        Dragged items stay solid and follow the pointer along their list while neighbors make room. A panel moves into
+        its new position before release. Floating panels and bubbles snap to alignment dots.
       </Text>
       <Button onClick={() => setActive((value) => !value)}>{active ? "Show idle" : "Show active"}</Button>
       <HStack gap="lg" align="start">
         <Stack>
-          <Text>Panel ghost</Text>
+          <Text>Docked panel</Text>
           <Box boxSize="24" layerStyle={active ? "panelDropPreview" : undefined} />
           <Text>Panel edge</Text>
           <Flex w="48" h="24">

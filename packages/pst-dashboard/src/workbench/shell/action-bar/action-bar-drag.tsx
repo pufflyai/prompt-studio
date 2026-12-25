@@ -4,14 +4,13 @@ import {
   type DragOverEvent,
   type DragStartEvent,
   PointerSensor,
-  pointerWithin,
   TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { DropPlaceholder, Portal, reorderMotion } from "@pstdio/ui";
+import { nearestInLane, Portal, reorderMotion } from "@pstdio/ui";
 import { type ReactNode, useRef, useState } from "react";
 import type { ActionBarDropEdge } from "./action-bar-order";
 
@@ -34,11 +33,7 @@ export const useActionBarDrag = (
   );
   const collisionDetection: CollisionDetection = (args) => {
     pointer.current = args.pointerCoordinates;
-    const at = pointer.current;
-    const bounds = viewport.current?.getBoundingClientRect();
-    if (!at || !bounds || at.x < bounds.left || at.x > bounds.right || at.y < bounds.top || at.y > bounds.bottom)
-      return [];
-    return pointerWithin(args);
+    return nearestInLane(horizontal ? "x" : "y", viewport)(args);
   };
   const resolveDrop = (event: DragOverEvent) => {
     const { over, active } = event;
@@ -81,7 +76,6 @@ interface SortableActionBarItemProps {
   flexible?: boolean;
   horizontal: boolean;
   shift: number;
-  placeholder?: "before" | "after";
   gap: "xs" | "2xs";
   children: ReactNode;
 }
@@ -120,7 +114,6 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
         if (event.currentTarget.contains(event.target as Node)) drag.listeners?.onTouchStart?.(event);
       }}
     >
-      {props.placeholder ? <DropPlaceholder edge={props.placeholder} horizontal={horizontal} gap={gap} /> : null}
       {children}
     </Box>
   );

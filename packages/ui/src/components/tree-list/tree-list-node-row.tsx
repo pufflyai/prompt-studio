@@ -12,6 +12,7 @@ import {
   useRef,
 } from "react";
 import { ListRow } from "../list-row/list-row";
+import { carryNativeDrag } from "../primitives/drag-motion";
 import { nativeReorderMotion } from "../primitives/reorder-motion";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
 import {
@@ -155,7 +156,19 @@ const NodeRow = (props: TreeListNodeRowProps) => {
   };
 
   const handleDragStart = (event: ReactDragEvent<HTMLElement>) => {
-    preview?.start(node.id, event.currentTarget.offsetHeight);
+    const source = event.currentTarget;
+    const list = source.closest("[role=listbox]")?.parentElement;
+    preview?.start(node.id, source.offsetHeight);
+    carryNativeDrag({
+      dataTransfer: event.dataTransfer,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      source,
+      axis: "y",
+      canLeave: Boolean(dropOutside),
+      id: node.id,
+      list,
+    });
     writeDraggedTreeNodeId(event.dataTransfer, node.id);
     event.dataTransfer.effectAllowed = "move";
     stopOutsideDrops.current?.();
@@ -280,16 +293,14 @@ const NodeRow = (props: TreeListNodeRowProps) => {
 export const MoveContent = ({ id, children }: { id: string; children: React.ReactNode }) => {
   const preview = useContext(TreeMovePreview);
   if (!preview) return children;
-  const active = Boolean(preview.target);
-  const placeholder = active && preview.moving?.has(id);
+  const active = Boolean(preview.source);
   return (
     <Box
       position="relative"
+      data-reorder-item={id}
       data-tree-preview={active ? "" : undefined}
       layerStyle={preview.target?.id === id && preview.target.position === "inside" ? "dropTarget" : undefined}
-      {...nativeReorderMotion(preview.offsets.get(id) ?? 0, false, active)}
-      data-drop-placeholder={placeholder ? "" : undefined}
-      opacity={placeholder ? 0.45 : undefined}
+      {...nativeReorderMotion(preview.offsets.get(id) ?? 0, preview.source === id, active)}
     >
       {children}
     </Box>

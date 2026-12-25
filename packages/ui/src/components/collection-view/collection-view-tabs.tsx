@@ -1,17 +1,11 @@
 import { Button, Icon, IconButton, Input, Tabs } from "@chakra-ui/react";
-import {
-  DndContext,
-  type DragOverEvent,
-  MouseSensor,
-  pointerWithin,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { DndContext, type DragOverEvent, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { Copy, LayersPlus, Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
+import { ReorderSettle } from "@/components/primitives/drag-image";
+import { lockToAxis, nearestInLane } from "@/components/primitives/drag-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
@@ -92,6 +86,9 @@ export interface CollectionViewTabsProps<TSettings> {
   run: (action: () => Promise<void>) => void;
   createView: (input: Parameters<CollectionViewsSource<TSettings>["onCreateView"]>[0]) => Promise<void>;
 }
+
+const horizontalDrag = [lockToAxis("x")];
+const nearestTab = nearestInLane("x");
 
 export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TSettings>) => {
   const { views, activeViewId, viewsSource, dirty, busy, state, onActivate, run, createView } = props;
@@ -186,7 +183,8 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
       >
         <DndContext
           sensors={sensors}
-          collisionDetection={pointerWithin}
+          modifiers={horizontalDrag}
+          collisionDetection={nearestTab}
           onDragStart={({ active }) => setDraggedId(String(active.id))}
           onDragOver={(event) => setDrop(resolveDrop(event))}
           onDragMove={(event) => setDrop(resolveDrop(event))}
@@ -197,6 +195,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
             if (target) reorder(String(event.active.id), target.id, target.edge);
           }}
         >
+          <ReorderSettle />
           <ScrollArea height="auto" showHorizontalScrollbar showVerticalScrollbar={false}>
             <Tabs.List width="max-content">
               {views.map((view, index) => (
@@ -208,7 +207,6 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                   dirty={dirty && view.id === activeViewId}
                   reorderable={reorderable}
                   shift={shift(index)}
-                  placeholder={shift.placeholder(index)}
                   onMove={(direction) => {
                     const neighbor = views[index + (direction === "previous" ? -1 : 1)];
                     if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");

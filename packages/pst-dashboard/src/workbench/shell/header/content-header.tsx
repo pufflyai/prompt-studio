@@ -1,6 +1,6 @@
 import { Box, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
-import { Header, ResourceContextMenu, reorderPreview } from "@pstdio/ui";
+import { Header, ReorderSettle, ResourceContextMenu, reorderPreview } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { headerTrailingMenuPath, type WorkbenchCore, type WorkbenchPanelRegion } from "../../model";
@@ -81,6 +81,7 @@ export const WorkbenchContentHeader = (props: {
   const shift = reorderPreview(controls, drag.activeId, drag.drop);
   const toolbar = (
     <DndContext {...drag.context}>
+      <ReorderSettle />
       <ResourceContextMenu actions={actions}>
         <Stack
           ref={drag.viewport}
@@ -125,7 +126,6 @@ export const WorkbenchContentHeader = (props: {
                 reorderable={controls.length > 1}
                 flexible={horizontal && control.id === "contribution"}
                 shift={shift(index)}
-                placeholder={shift.placeholder(index)}
                 gap="2xs"
               >
                 <Box

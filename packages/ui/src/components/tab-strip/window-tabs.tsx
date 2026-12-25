@@ -1,11 +1,9 @@
 import { createSlotRecipeContext, type HTMLChakraProps, useLocaleContext } from "@chakra-ui/react";
 import {
-  closestCenter,
   DndContext,
   type DragOverEvent,
   KeyboardSensor,
   PointerSensor,
-  pointerWithin,
   useDndContext,
   useSensor,
   useSensors,
@@ -14,7 +12,8 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { X } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { DropPlaceholder } from "@/components/primitives/drag-image";
+import { ReorderSettle } from "@/components/primitives/drag-image";
+import { nearestInLane, slideWithin } from "@/components/primitives/drag-motion";
 import { reorderMotion, reorderPreview } from "@/components/primitives/reorder-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -50,7 +49,6 @@ interface WindowTabItemProps {
   selected: boolean;
   reorderable: boolean;
   shift: number;
-  placeholder?: "before" | "after";
   roving: {
     ref: (element: HTMLButtonElement | null) => (() => void) | undefined;
     tabIndex: number;
@@ -79,7 +77,6 @@ const WindowTabItem = (props: WindowTabItemProps) => {
         data-selected={selected ? "" : undefined}
         data-dragging={isDragging ? "" : undefined}
       >
-        {props.placeholder ? <DropPlaceholder edge={props.placeholder} horizontal gap="2xs" /> : null}
         <Tooltip
           content={tab.label}
           open={isSorting ? false : undefined}
@@ -213,31 +210,10 @@ export const WindowTabs = (props: WindowTabsProps) => {
   return (
     <DndContext
       sensors={sensors}
-      modifiers={[
-        ({ transform, activeNodeRect }) => {
-          const viewport = viewportRef.current?.getBoundingClientRect();
-          if (!viewport || !activeNodeRect) return transform;
-          const x = Math.max(
-            viewport.left - activeNodeRect.left,
-            Math.min(transform.x, viewport.right - activeNodeRect.right),
-          );
-          return { ...transform, x, y: 0 };
-        },
-      ]}
+      modifiers={[slideWithin(viewportRef)]}
       collisionDetection={(args) => {
-        const pointer = args.pointerCoordinates;
-        pointerX.current = pointer?.x;
-        if (!pointer) return closestCenter(args);
-        const viewport = viewportRef.current?.getBoundingClientRect();
-        if (
-          !viewport ||
-          pointer.x < viewport.left ||
-          pointer.x > viewport.right ||
-          pointer.y < viewport.top ||
-          pointer.y > viewport.bottom
-        )
-          return [];
-        return pointerWithin(args);
+        pointerX.current = args.pointerCoordinates?.x;
+        return nearestInLane("x", viewportRef)(args);
       }}
       onDragStart={({ active }) => setActiveId(String(active.id))}
       onDragOver={(event) => setDrop(resolveDrop(event))}
@@ -249,6 +225,7 @@ export const WindowTabs = (props: WindowTabsProps) => {
         if (target) onReorder?.(String(event.active.id), target.targetId);
       }}
     >
+      <ReorderSettle />
       <SortableContext items={tabs.map((tab) => tab.id)} strategy={() => null}>
         {/* Match panel tabs' scroll content sizing; see ADR 0049. */}
         <ScrollArea
@@ -270,7 +247,6 @@ export const WindowTabs = (props: WindowTabsProps) => {
                 roving={roving.getItemProps(tab.id)}
                 reorderable={Boolean(onReorder)}
                 shift={shift(index)}
-                placeholder={shift.placeholder(index)}
                 onSelect={() => onSelect(tab.id)}
                 onClose={() => closeTab(index)}
                 onKeyDown={(event) => handleKey(event, index)}

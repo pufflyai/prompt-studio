@@ -32,7 +32,7 @@ export const statusBarSlotRecipe = defineSlotRecipe({
       "&[data-state=open]": { "--status-widget-fill": "{colors.bg.muted}" },
       _hover: { "--status-widget-fill": "{colors.bg.hover}", color: "fg" },
       "&[data-sortable]": { cursor: "grab" },
-      "&[data-dragging]": { zIndex: "docked", pointerEvents: "none", opacity: 0.5 },
+      "&[data-dragging]": { zIndex: "docked", pointerEvents: "none", cursor: "grabbing", shadow: "md" },
     },
   },
 });

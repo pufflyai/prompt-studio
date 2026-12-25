@@ -1,4 +1,5 @@
-import { MeasuringStrategy, type Modifier } from "@dnd-kit/core";
+import { MeasuringStrategy } from "@dnd-kit/core";
+import { lockToAxis } from "../primitives/drag-motion";
 import type { TreeListSection } from "./tree-list.types";
 
 const SECTION_PREFIX = "section:";
@@ -98,12 +99,10 @@ export const canDropOnTreeListTarget = (
   );
 };
 
-const lockToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-
 // Tree lists are vertical: sideways pointer movement neither picks drop targets nor scrolls containers.
 // Drop zones for empty sections appear once a drag starts, so they are measured while dragging.
 export const verticalTreeDrag = {
-  modifiers: [lockToVerticalAxis],
+  modifiers: [lockToAxis("y")],
   autoScroll: { threshold: { x: 0, y: 0.2 } },
   measuring: { droppable: { strategy: MeasuringStrategy.Always } },
 };

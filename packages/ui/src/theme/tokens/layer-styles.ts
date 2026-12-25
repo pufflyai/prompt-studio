@@ -73,7 +73,6 @@ export const layerStyles = defineLayerStyles({
       minWidth: "0",
       height: "full",
       "&[data-sortable]": { cursor: "grab" },
-      "&[data-dragging]": { opacity: 0.5 },
     },
   },
   dropIndicator: {
@@ -85,14 +84,13 @@ export const layerStyles = defineLayerStyles({
       pointerEvents: "none",
     },
   },
-  // A targeted panel edge shows a ghost of the docked panel's card.
+  // A targeted panel edge opens the docked panel.
   panelDropPreview: {
     value: {
       borderRadius: "sm",
       borderWidth: "1px",
       borderColor: "border.default",
       bg: "bg",
-      opacity: 0.8,
       overflow: "hidden",
     },
   },

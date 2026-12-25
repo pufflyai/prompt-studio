@@ -62,7 +62,7 @@ test("board keyboard navigation reaches the last card before and after resizing"
   await expect(preview.getByTestId("renderer-card")).toHaveCount(1);
 });
 
-test("dragging a clipped card supplies its full size and content to the browser", async ({ page }) => {
+test("a dragged clipped card stays solid and whole under the pointer", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#ColumnScrolling",
@@ -75,27 +75,24 @@ test("dragging a clipped card supplies its full size and content to the browser"
     column.scrollTop = element.getBoundingClientRect().height / 2;
     const bounds = element.getBoundingClientRect();
     const dataTransfer = new DataTransfer();
-    let image: { width: number; height: number; text: string | null; inBody: boolean } | undefined;
-    dataTransfer.setDragImage = (node) => {
-      const rectangle = node.getBoundingClientRect();
-      image = {
-        width: rectangle.width,
-        height: rectangle.height,
-        text: node.textContent,
-        inBody: node.parentElement === element.ownerDocument.body,
-      };
-    };
+    const start = { clientX: bounds.left + 10, clientY: column.getBoundingClientRect().top + 5 };
+    element.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer, ...start }));
     element.dispatchEvent(
-      new DragEvent("dragstart", {
-        bubbles: true,
-        dataTransfer,
-        clientX: bounds.left + 10,
-        clientY: column.getBoundingClientRect().top + 5,
-      }),
+      new DragEvent("drag", { bubbles: true, clientX: start.clientX + 40, clientY: start.clientY + 25 }),
     );
+    const image = document.querySelector<HTMLElement>("[data-drag-image]")!;
+    const moved = image.getBoundingClientRect();
+    const lifted = {
+      x: Math.round(moved.left - bounds.left),
+      y: Math.round(moved.top - bounds.top),
+      width: moved.width,
+      height: moved.height,
+      text: image.textContent,
+      opacity: getComputedStyle(image.firstElementChild!).opacity,
+    };
     element.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer }));
     return {
-      image,
+      lifted,
       isClipped: bounds.top < column.getBoundingClientRect().top,
       width: bounds.width,
       height: bounds.height,
@@ -103,12 +100,15 @@ test("dragging a clipped card supplies its full size and content to the browser"
     };
   });
   expect(captured.isClipped).toBe(true);
-  expect(captured.image).toEqual({
+  expect(captured.lifted).toEqual({
+    x: 40,
+    y: 25,
     width: captured.width,
     height: captured.height,
     text: captured.text,
-    inBody: true,
+    opacity: "1",
   });
+  await expect(preview.locator("[data-drag-image]")).toHaveCount(0);
 });
 
 // A virtualized board must keep the original destination even as cards move under the pointer.

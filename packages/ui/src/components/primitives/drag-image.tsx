@@ -1,127 +1,78 @@
 import { Box } from "@chakra-ui/react";
-import { DragOverlay, useDndContext } from "@dnd-kit/core";
+import { DragOverlay, useDndContext, useDndMonitor } from "@dnd-kit/core";
 import { useLayoutEffect, useRef } from "react";
 import { Portal } from "@/utils/ui-scope";
+import { cloneDragged, finishGlides, settleList } from "./drag-motion";
 
 // A row or tab can cross clipped scroll areas. Keep the original mounted for
 // focus and measurement, and paint its appearance in the drag overlay.
-export const DragImage = ({ source, placeholder }: { source: HTMLElement; placeholder?: boolean }) => {
+export const DragImage = ({ source }: { source: HTMLElement }) => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = ref.current;
     if (!host) return;
-    const image = source.cloneNode(true) as HTMLElement;
-    for (const element of image.querySelectorAll("iframe, object, embed, script")) element.remove();
-    const identifiers = [
-      "id",
-      "name",
-      "autofocus",
-      "data-testid",
-      "data-tree-list-sortable-id",
-      "data-tree-list-focus-id",
-      "data-tree-list-node-id",
-      "data-workbench-tab",
-      "data-queued-follow-up-id",
-      "data-action-bar-item",
-      "data-status-bar-item",
-      "data-workbench-panel",
-      "data-workbench-panel-header",
-      "data-workbench-panel-drag",
-      "data-workbench-view",
-      "data-dragging",
-    ];
-    const selector = identifiers.map((attribute) => `[${attribute}]`).join(",");
-    for (const element of [image, ...image.querySelectorAll(selector)]) {
-      for (const attribute of identifiers) element.removeAttribute(attribute);
-    }
-    if (placeholder && source.querySelector("iframe") && !image.textContent?.trim()) {
-      image.textContent = source.getAttribute("aria-label");
-    }
-    // A snapshot must not inherit the live item's pointer translation.
-    Object.assign(image.style, {
-      opacity: "1",
-      transform: "none",
-      translate: "none",
-      animation: "none",
-      inset: "auto",
-      position: "relative",
-      transition: "none",
-    });
-    if (placeholder) {
-      host.style.width = `${source.offsetWidth}px`;
-      host.style.height = `${source.offsetHeight}px`;
-      image.style.height = "100%";
-      image.style.width = "100%";
-    }
-    host.replaceChildren(image);
+    host.replaceChildren(cloneDragged(source));
     return () => host.replaceChildren();
-  }, [source, placeholder]);
-  if (placeholder)
-    return (
-      <Box
-        ref={ref}
-        data-drop-placeholder=""
-        inert
-        aria-hidden
-        pointerEvents="none"
-        opacity={0.45}
-        borderRadius="xs"
-        overflow="hidden"
-      />
-    );
+  }, [source]);
   return (
     <Box ref={ref} data-drag-image="" inert aria-hidden pointerEvents="none" bg="bg" borderRadius="xs" shadow="md" />
   );
 };
 
-interface DropPlaceholderProps {
-  edge?: "before" | "after";
-  horizontal?: boolean;
-  gap?: "xs" | "2xs";
-  title?: string;
-}
-
-// Anchor the copy to the adjacent item after it shifts. It occupies the
-// gap visually without registering another hit target or affecting layout.
-export const DropPlaceholder = ({ edge, horizontal, gap, title }: DropPlaceholderProps) => {
-  const { activeNode, active } = useDndContext();
-  if (!activeNode) return null;
-  const image = active?.data.current?.pageContent ? (
-    <Box
-      data-drop-placeholder=""
-      aria-hidden
-      pointerEvents="none"
-      opacity={0.45}
-      layerStyle="floatingBar"
-      textStyle="label/XS/medium"
-    >
-      {title}
-    </Box>
-  ) : (
-    <DragImage source={activeNode} placeholder />
-  );
-  if (!edge) return image;
-  const before = edge === "before";
-  const anchor = horizontal
-    ? { top: "0", ...(before ? { insetInlineEnd: "100%", me: gap } : { insetInlineStart: "100%", ms: gap }) }
-    : { insetInlineStart: "0", ...(before ? { bottom: "100%", mb: gap } : { top: "100%", mt: gap }) };
-  return (
-    <Box position="absolute" pointerEvents="none" {...anchor}>
-      {image}
-    </Box>
-  );
+/**
+ * Glides the dragged item into its new place on release, and everything back on Escape.
+ * Render once inside each DndContext. An item that moves something other than its measured
+ * node marks that element with `data-reorder-item={id}`.
+ */
+export const ReorderSettle = ({ skip }: { skip?: (data: Record<string, unknown> | undefined) => boolean }) => {
+  const { draggableNodes } = useDndContext();
+  const elementOf = (id: string | number) => {
+    const node = draggableNodes.get(id)?.node.current;
+    return node?.querySelector(`[data-reorder-item="${CSS.escape(String(id))}"]`) ?? node;
+  };
+  const settle = (activeId: string | number) => {
+    const active = draggableNodes.get(activeId)?.node.current;
+    const document = active?.ownerDocument;
+    if (!active || !document || skip?.(draggableNodes.get(activeId)?.data.current)) return;
+    const lifted = document.querySelector("[data-drag-image]") ?? active;
+    const run = settleList(activeId, lifted.getBoundingClientRect(), () =>
+      [...draggableNodes].flatMap(([id, entry]) => {
+        const element = id === activeId ? entry?.node.current : elementOf(id);
+        return element?.isConnected && !skip?.(entry?.data.current) ? [[id, element] as const] : [];
+      }),
+    );
+    // The new order renders before the next frame, so nothing is painted out of place.
+    document.defaultView?.requestAnimationFrame(run);
+  };
+  useDndMonitor({
+    onDragStart: finishGlides,
+    onDragEnd: ({ active }) => settle(active.id),
+    onDragCancel: ({ active }) => settle(active.id),
+  });
+  return null;
 };
 
 export const ReorderOverlay = ({ hidden }: { hidden?: boolean }) => {
   const { activeNode } = useDndContext();
-  if (!activeNode) return null;
   return (
-    <Portal>
-      <Box asChild pointerEvents="none">
-        <DragOverlay dropAnimation={null} style={{ visibility: hidden ? "hidden" : undefined }}>
-          <DragImage source={activeNode} />
-        </DragOverlay>
-      </Box>
-    </Portal>
+    <>
+      <ReorderSettle />
+      {activeNode ? (
+        <Portal>
+          <Box asChild pointerEvents="none">
+            <DragOverlay
+              dropAnimation={null}
+              style={{
+                opacity: hidden ? 0 : 1,
+                visibility: hidden ? "hidden" : undefined,
+                transition: "opacity 150ms, visibility 150ms",
+              }}
+            >
+              <DragImage source={activeNode} />
+            </DragOverlay>
+          </Box>
+        </Portal>
+      ) : null}
+    </>
   );
 };

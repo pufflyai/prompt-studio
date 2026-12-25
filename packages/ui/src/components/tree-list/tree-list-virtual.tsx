@@ -11,7 +11,6 @@ import {
 } from "react";
 import { shallow } from "zustand/shallow";
 import { useVirtualizer } from "@/utils/use-virtualizer";
-import { DropPlaceholder } from "../primitives/drag-image";
 import type { TreeListProps } from "./tree-list";
 import { isActiveNode, type VirtualRow } from "./tree-list-model";
 import { TreeMovePreview } from "./tree-list-move-preview";
@@ -43,14 +42,7 @@ const VirtualRowContent = (props: {
   const { sortable, movable, row, preview, children } = props;
   if (!sortable) return children;
   if (row.kind !== "section-header" && (row.kind !== "node" || row.level > 0)) {
-    return preview?.placeholder?.id === row.key ? (
-      <>
-        {children}
-        <DropPlaceholder edge="after" />
-      </>
-    ) : (
-      children
-    );
+    return children;
   }
   const id = row.kind === "node" ? row.node.id : toSectionDragId(row.sectionId);
   const disabled = row.kind === "node" ? !isSortableNode(row.node, movable) : row.section.canReorder === false;
@@ -217,6 +209,9 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
         w="full"
         pb={padding}
         pointerEvents={offset ? "none" : undefined}
+        // Rows without their own drag host move here. Scrolling must stay immediate.
+        transition={preview ? "transform {durations.moderate} {easings.enter}" : undefined}
+        _motionReduce={{ transition: "none" }}
         style={{ transform: `translateY(${start + offset}px)` }}
       >
         <VirtualRowBody
@@ -254,11 +249,11 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
     onMoveNode,
     scrollRef,
     sortable = false,
-    preview: originalPreview = null,
+    preview = null,
     sectionGap = "0",
   } = props;
 
-  const { rows, offsets, preview } = virtualTreePreview(originalRows, props.draggedId, originalPreview);
+  const { rows, offsets } = virtualTreePreview(originalRows, props.draggedId, preview);
   const nativeDrag = useContext(TreeMovePreview);
   const draggedId = props.draggedId ?? nativeDrag?.source;
   const draggedIndex = draggedId

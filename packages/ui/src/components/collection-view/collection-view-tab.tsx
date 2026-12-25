@@ -2,7 +2,6 @@ import { Box, Tabs, Text, useLocaleContext } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useRef } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { DropPlaceholder } from "@/components/primitives/drag-image";
 import { reorderMotion } from "@/components/primitives/reorder-motion";
 import { Tooltip } from "@/components/primitives/tooltip";
 
@@ -13,7 +12,6 @@ interface CollectionViewTabProps {
   actions: ResourceContextAction[];
   reorderable: boolean;
   shift: number;
-  placeholder?: "before" | "after";
   onMove: (direction: "previous" | "next") => void;
 }
 
@@ -34,7 +32,6 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
           target.setNodeRef(node);
         }}
       >
-        {props.placeholder ? <DropPlaceholder edge={props.placeholder} horizontal gap="2xs" /> : null}
         <Tabs.Context>
           {(tabs) => (
             <Tooltip content={title} overflowRef={labelRef} closeDelay={150} positioning={{ placement: "bottom" }}>

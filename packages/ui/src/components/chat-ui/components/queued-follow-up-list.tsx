@@ -12,6 +12,7 @@ import { useCallback, useRef, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ReorderOverlay } from "@/components/primitives/drag-image";
+import { lockToAxis } from "@/components/primitives/drag-motion";
 import { reorderPreview } from "@/components/primitives/reorder-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
@@ -56,6 +57,8 @@ interface QueuedFollowUpListProps {
   onSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
 }
+const verticalDrag = [lockToAxis("y")];
+
 export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const {
     items,
@@ -153,12 +156,18 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   return (
     <DndContext
       sensors={sensors}
+      modifiers={verticalDrag}
       collisionDetection={(args) => {
         if (!args.pointerCoordinates && keyboardTarget) {
           const id = resolveKeyboardQueueDropId(items, keyboardTarget);
           return id ? [{ id }] : [];
         }
-        const pointer = pointerWithin(args);
+        // The request stays in its column, so sideways drift must not change where it lands.
+        const pointerCoordinates = args.pointerCoordinates && {
+          ...args.pointerCoordinates,
+          x: args.collisionRect.left + args.collisionRect.width / 2,
+        };
+        const pointer = pointerWithin({ ...args, pointerCoordinates });
         return pointer.length ? pointer : rectIntersection(args);
       }}
       autoScroll
@@ -220,8 +229,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
               item={item}
               index={index}
               shift={shift(index)}
-              placeholder={shift.placeholder(index)}
-              lifted={!showAction && currentSource?.id === item.id}
+              lifted={currentSource?.id === item.id}
               source={currentSource?.id === item.id}
               destination={destination?.item?.id === item.id ? destination.kind : undefined}
               unavailableReason={destination?.kind === "combine" ? combineReason(item) : null}

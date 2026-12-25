@@ -39,7 +39,7 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
       .toBe(true);
     const content = (await main.boundingBox())!;
     await page.mouse.move(original.x + original.width / 3, original.y + original.height / 3, { steps: 6 });
-    // The live panel itself becomes the translucent preview at its destination.
+    // The live panel itself moves to its destination.
     const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
     await expect(header).toHaveAttribute("data-panel-dragging", "true");
     await expect
@@ -53,10 +53,10 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
       })
       .toBe(true);
     await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
-    const placeholder = page.locator("[data-drop-placeholder]");
-    await expect(placeholder).toHaveCSS("opacity", "0.5");
+    const docked = page.locator("[data-panel-preview]");
+    await expect(docked).toHaveCSS("opacity", "1");
     await page.mouse.up();
-    await expect(placeholder).toHaveCount(0);
+    await expect(docked).toHaveCount(0);
     await expect
       .poll(async () => {
         const moved = (await page.locator(`[data-workbench-panel="${region}"]:visible`).boundingBox())!;

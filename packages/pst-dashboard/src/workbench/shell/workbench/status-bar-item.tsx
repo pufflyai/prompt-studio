@@ -41,9 +41,21 @@ const StatusItemLabel = (props: { workbench: WorkbenchCore; item: WorkbenchStatu
   );
 };
 
+// The dragged widget follows the pointer along the bar while the others make room.
+// Most widgets are live iframes, which a copy cannot show.
+const dragMotion = (props: StatusBarItemProps, isDragging: boolean, pointerOffset = 0) => {
+  const { left, previewLeft, activeId } = props;
+  const offset = isDragging ? pointerOffset : (previewLeft ?? left) - left;
+  return {
+    transform: offset ? `translateX(${offset}px)` : undefined,
+    transition: activeId && !isDragging ? "transform {durations.moderate} {easings.enter}" : undefined,
+    _motionReduce: { transition: "none" },
+  };
+};
+
 export const StatusBarItem = (props: StatusBarItemProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, placement, items, visible, left, previewLeft, activeId } = props;
+  const { workbench, placement, items, visible, left, activeId } = props;
   const styles = useSlotRecipe({ key: "statusBar" })();
   const id = placement.widgetId;
   const item = items.find((entry) => entry.id === id);
@@ -77,9 +89,6 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
   ) : (
     <WorkbenchWidgetHost workbench={workbench} region="status" placement={placement} visible={shown} />
   );
-  // The dragged widget is its own ghost: it waits, see-through, where a release puts it.
-  // Most widgets are live iframes, which a copy cannot show.
-  const offset = (previewLeft ?? left) - left;
   const surface = (
     <Box
       ref={(node: HTMLDivElement | null) => {
@@ -112,13 +121,12 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
       data-status-bar-slot={item?.slot}
       data-sortable={sortable || undefined}
       data-dragging={isDragging || undefined}
-      data-drop-placeholder={isDragging && previewLeft !== undefined ? "" : undefined}
       css={styles.item}
       display={item ? "flex" : "none"}
       inert={!item}
       left={`${left}px`}
       // dnd-kit measures the original hit areas while the widgets move visually.
-      transform={offset ? `translateX(${offset}px)` : undefined}
+      {...dragMotion(props, isDragging, drag.transform?.x)}
       pointerEvents="auto"
       touchAction={sortable ? "pan-y" : undefined}
       onKeyDown={(event) => {

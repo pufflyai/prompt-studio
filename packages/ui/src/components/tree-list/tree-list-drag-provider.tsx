@@ -1,6 +1,7 @@
 import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { createContext, type ReactNode, useRef } from "react";
 import { ReorderOverlay } from "../primitives/drag-image";
+import { lockToAxis } from "../primitives/drag-motion";
 import type { TreeListNode, TreeListSection } from "./tree-list.types";
 import { TreeListDropOutsideContext } from "./tree-list-drag";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
@@ -9,6 +10,9 @@ import { findNodeLocation, type TreeListMovePolicy, verticalTreeDrag } from "./t
 // A new options object would refresh every drag handle via dnd-kit's activators.
 const pointerOptions = { activationConstraint: { distance: 4 } };
 export const useTreeListDragSensors = () => useSensors(useSensor(PointerSensor, pointerOptions));
+
+// Rows stay in their column, and come along once dragged out toward a tab strip.
+const leavableTreeDrag = [lockToAxis("y", true)];
 
 export const SharedTreeListDragContext = createContext(false);
 
@@ -49,7 +53,7 @@ export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
         if (node && point.current && props.onDropOutside?.(node, point.current)) return;
         handleDragEnd(event);
       }}
-      {...(props.onDropOutside ? {} : verticalTreeDrag)}
+      {...(props.onDropOutside ? { modifiers: leavableTreeDrag } : verticalTreeDrag)}
     >
       <SharedTreeListDragContext.Provider value>
         <TreeListDropOutsideContext.Provider value={dropOutside}>{children}</TreeListDropOutsideContext.Provider>

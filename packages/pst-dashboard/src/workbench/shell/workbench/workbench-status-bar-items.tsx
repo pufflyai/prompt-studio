@@ -10,7 +10,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
+import { holdInLane, Portal, ReorderSettle, ScrollArea, slideWithin, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
@@ -21,10 +21,16 @@ import { StatusBarItem } from "./status-bar-item";
 import { type StatusBarDrop, statusBarSlots, useStatusBarLayout } from "./status-bar-layout";
 import { useStatusBarChrome } from "./use-status-bar-chrome";
 
-const statusBarCollisions: CollisionDetection = (args) => {
-  const { pointerCoordinates, droppableRects } = args;
-  if (!pointerCoordinates) return [];
-  const collisions = pointerWithin(args);
+// The widget stays on the bar, so its place follows the pointer even when that drifts above the bar.
+const statusBarCollisions = (bar: Element | null, args: Parameters<CollisionDetection>[0]) => {
+  const { droppableRects } = args;
+  if (!args.pointerCoordinates || !bar) return [];
+  const { left, right, top, height } = bar.getBoundingClientRect();
+  const middle = top + height / 2;
+  // The zones exclude their far edge, so stay just inside it.
+  const lane = { left, right: right - 1, top: middle, bottom: middle };
+  const pointerCoordinates = holdInLane(args.pointerCoordinates, lane);
+  const collisions = pointerWithin({ ...args, pointerCoordinates });
   const area = collisions.find((entry) => !entry.data?.droppableContainer.data.current?.itemId);
   const slot = area?.data?.droppableContainer.data.current?.slot;
   const collision =
@@ -116,7 +122,8 @@ export const WorkbenchStatusBarItems = (props: {
           draggable: translate("statusReorderHelp"),
         },
       }}
-      collisionDetection={statusBarCollisions}
+      modifiers={[slideWithin(layout.viewport)]}
+      collisionDetection={(args) => statusBarCollisions(layout.viewport.current, args)}
       cancelDrop={() => origin.current !== context}
       onDragStart={(event) => {
         origin.current = context;
@@ -135,6 +142,7 @@ export const WorkbenchStatusBarItems = (props: {
         }
       }}
     >
+      <ReorderSettle />
       <ScrollArea
         flex="1"
         minW="0"
@@ -144,7 +152,7 @@ export const WorkbenchStatusBarItems = (props: {
         showHorizontalScrollbar
         contentProps={{ h: "full" }}
       >
-        {/* Bound auto-scroll to the measured bar. A previewed widget must not extend the scroll range. */}
+        {/* Bound auto-scroll to the measured bar. A dragged widget must not extend the scroll range. */}
         <Box
           ref={layout.root}
           data-status-bar-items

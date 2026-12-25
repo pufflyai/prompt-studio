@@ -240,8 +240,29 @@ test("a reorderable row dropped outside every tree reaches the host's outside-dr
       (element) => typeof element.props.onDragEnd === "function" && element.props.draggable === true,
     );
     let hit = "DIV";
-    const page = Object.assign(new EventTarget(), { elementFromPoint: () => ({ tagName: hit }) });
-    const target = { ownerDocument: page, offsetHeight: 28 };
+    const createElement = () => ({
+      dataset: {},
+      style: {},
+      setAttribute() {},
+      removeAttribute() {},
+      querySelectorAll: () => [],
+      append() {},
+      remove() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 28 }),
+    });
+    const page = Object.assign(new EventTarget(), {
+      elementFromPoint: () => ({ tagName: hit }),
+      createElement,
+      body: createElement(),
+      defaultView: { requestAnimationFrame() {} },
+    });
+    const target = {
+      ownerDocument: page,
+      offsetHeight: 28,
+      closest: () => null,
+      cloneNode: createElement,
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 200, bottom: 28, width: 200, height: 28 }),
+    };
     const dataTransfer = { setData() {}, getData: () => "", dropEffect: "none", effectAllowed: "" };
     const drag = () => source.props.onDragStart({ currentTarget: target, dataTransfer });
     const end = (x: number, y: number) =>

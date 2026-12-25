@@ -1,38 +1,18 @@
 import { Box, Flex } from "@chakra-ui/react";
-import { DragImage, floatingPanelGeometry, Portal } from "@pstdio/ui";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { floatingPanelGeometry, Portal } from "@pstdio/ui";
 import { sidePanelAlignments } from "./use-side-panel-position";
 
 interface SidePanelDropTargetsProps {
   alignment?: (typeof sidePanelAlignments)[number];
-  source: RefObject<HTMLElement | null>;
   bottom: string;
 }
 
 export const SidePanelDropTargets = (props: SidePanelDropTargetsProps) => {
   const { alignment, bottom } = props;
-  const [node, setNode] = useState<HTMLElement | null>(null);
-  const dragging = Boolean(alignment);
-  useLayoutEffect(() => {
-    setNode(dragging ? props.source.current : null);
-  }, [dragging, props.source]);
   if (!alignment) return null;
   const inset = `${floatingPanelGeometry.inset}px`;
   return (
     <Portal>
-      {node ? (
-        <Flex
-          position="fixed"
-          left={inset}
-          right={inset}
-          bottom={bottom}
-          pointerEvents="none"
-          zIndex="docked"
-          justify={{ left: "flex-start", center: "center", right: "flex-end" }[alignment]}
-        >
-          <DragImage source={node} placeholder />
-        </Flex>
-      ) : null}
       <Flex
         aria-hidden
         position="fixed"
