@@ -1,3 +1,4 @@
+import { preparationDigest } from "./preparation-digest";
 import { extensionBootstrap } from "./extension-bootstrap";
 import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -45,6 +46,7 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
 // 4. Bundle the selected starters and record their immutable registry identities.
 const registryRef = bakedExtensionReleaseRef();
+const workerDigest = await preparationDigest(PREPARATION_ENTRIES);
 
 const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
 const nativePackage = `cli-${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
@@ -58,6 +60,7 @@ for (const { target, pkg, bin } of buildTargets) {
   const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
+    "--define", `PSTDIO_BUILD_PREPARATION_DIGEST=${JSON.stringify(workerDigest)}`,
     "--define", `PSTDIO_BUILD_DESKTOP_RELEASE=${process.env.PSTDIO_BUILD_DESKTOP_RELEASE === "1"}`,
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,

@@ -1,3 +1,4 @@
+import { preparationDigest } from "./preparation-digest";
 import { extensionBootstrap } from "./extension-bootstrap";
 import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { writeFileSync } from "node:fs";
@@ -42,6 +43,7 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
 const registryRef = bakedExtensionReleaseRef();
+const workerDigest = await preparationDigest(PREPARATION_ENTRIES);
 
 
   const seed = await bundledStarters(process.cwd(), registryRef, target);
@@ -49,6 +51,7 @@ const registryRef = bakedExtensionReleaseRef();
   const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
+    "--define", `PSTDIO_BUILD_PREPARATION_DIGEST=${JSON.stringify(workerDigest)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,
