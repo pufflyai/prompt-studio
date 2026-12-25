@@ -29,25 +29,27 @@ const statusBarCollisions = (bar: Element | null, args: Parameters<CollisionDete
   // The zones exclude their far edge, so stay just inside it.
   const lane = { left, right: right - 1, top: middle, bottom: middle };
   const pointerCoordinates = holdInLane(args.pointerCoordinates, lane);
-  const collisions = pointerWithin({ ...args, pointerCoordinates });
-  const area = collisions.find((entry) => !entry.data?.droppableContainer.data.current?.itemId);
-  const slot = area?.data?.droppableContainer.data.current?.slot;
-  const collision =
-    collisions.find((entry) => {
-      const data = entry.data?.droppableContainer.data.current;
-      return data?.itemId && data.slot === slot;
-    }) ?? area;
-  const target = collision?.data?.droppableContainer.data.current as
-    | { slot: WorkbenchStatusBarSlot; itemId?: string }
-    | undefined;
-  if (!collision || !target) return [];
-  const rect = droppableRects.get(collision.id)!;
+  const area = pointerWithin({ ...args, pointerCoordinates }).find(
+    (entry) => !entry.data?.droppableContainer.data.current?.itemId,
+  );
+  if (!area) return [];
+  const slot: WorkbenchStatusBarSlot = area.data?.droppableContainer.data.current?.slot;
+  // Empty space beside a group belongs to its nearest widget, so the widget lands where it is held.
+  let nearest: { id: string | number; distance: number } | undefined;
+  for (const { id, data } of args.droppableContainers) {
+    const rect = droppableRects.get(id);
+    if (!rect || !data.current?.itemId || data.current.slot !== slot) continue;
+    const distance = Math.max(rect.left - pointerCoordinates.x, pointerCoordinates.x - rect.right, 0);
+    if (!nearest || distance < nearest.distance) nearest = { id, distance };
+  }
+  if (!nearest) return [{ ...area, data: { ...area.data, drop: { slot } satisfies StatusBarDrop } }];
+  const rect = droppableRects.get(nearest.id)!;
   const drop = {
-    slot: target.slot,
-    id: target.itemId,
+    slot,
+    id: String(nearest.id),
     edge: pointerCoordinates.x < rect.left + rect.width / 2 ? "before" : "after",
   } satisfies StatusBarDrop;
-  return [{ ...collision, data: { ...collision.data, drop } }];
+  return [{ id: nearest.id, data: { drop } }];
 };
 
 const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot; left: number; width: number }) => {

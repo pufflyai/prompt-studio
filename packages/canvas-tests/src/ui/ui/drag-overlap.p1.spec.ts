@@ -98,6 +98,27 @@ test("status widgets make room for one held at the end of the bar", async ({ pag
     .toBeLessThanOrEqual(1);
   expect(await overlapWhileSettling(bar, "[data-status-bar-item]", "x", () => page.mouse.up())).toBeLessThanOrEqual(1);
   await expect(widget).toHaveAttribute("data-status-bar-slot", "trailing");
+
+  // Held in the empty space left of the group, it lands on that side of the group.
+  const holdAt = async (x: number) => {
+    const held = (await widget.boundingBox())!;
+    await page.mouse.move(held.x + 3, held.y + held.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, held.y + held.height / 2, { steps: 12 });
+    await page.mouse.up();
+    // A released widget glides into place. Measure once it rests.
+    await page.waitForTimeout(300);
+  };
+  const box = (await bar.boundingBox())!;
+  await holdAt(box.x + box.width / 2);
+  await expect(widget).toHaveAttribute("data-status-bar-slot", "center");
+  const group = (await bar.locator('[data-status-bar-item="Connection"]').boundingBox())!;
+  await holdAt(group.x - 30);
+  await expect(widget).toHaveAttribute("data-status-bar-slot", "trailing");
+  const right = (await widget.boundingBox())!;
+  expect(right.x + right.width).toBeLessThan(
+    (await bar.locator('[data-status-bar-item="Connection"]').boundingBox())!.x,
+  );
 });
 
 test("a dragged tool stays on its action bar", async ({ page }) => {
