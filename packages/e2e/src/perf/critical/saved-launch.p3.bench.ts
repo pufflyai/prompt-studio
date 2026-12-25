@@ -5,11 +5,14 @@ import { runScenario } from "pst-benchmarks/writer";
 import { isRuntimePidAlive, readRuntimeDescriptor, requestRuntimeShutdown } from "pstdio/runtime";
 import { desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, wait } from "./desktop-project";
+import { sqliteWorkloadHome } from "./sqlite-workload-home";
 
 // One desktop-runtime.log per spawn. Read the runtime's own monotonic measurement
 // independently of renderer restoration and the time it takes to inspect the log.
 const extensionsReadyMs = (home: string, instanceId: string): number | undefined => {
-  const lines = readFileSync(join(home, "desktop-runtime.log"), "utf8").split("\n").slice(0, -1);
+  const lines = readFileSync(join(sqliteWorkloadHome(home), "desktop-runtime.log"), "utf8")
+    .split("\n")
+    .slice(0, -1);
   const events = lines
     .filter(
       (line) => line.startsWith("{") && (line.includes('"runtime_ready"') || line.includes('"runtime.startup.phase"')),
@@ -27,7 +30,7 @@ await runScenario("B2", (capture) =>
   desktopWorkload(capture, async (context) => {
     const seeded = await context.seed();
     // A killed sidecar exercises crash recovery. Give the seed runtime time to checkpoint.
-    const descriptor = readRuntimeDescriptor(join(context.home, "runtime.json"));
+    const descriptor = readRuntimeDescriptor(join(sqliteWorkloadHome(context.home), "runtime.json"));
     assert(descriptor && descriptor.instanceId === seeded.runtime.instanceId, "Missing seed runtime");
     const shutdown = await requestRuntimeShutdown(descriptor, true, fetch, context.signal);
     assert.equal(shutdown.state, "accepted");

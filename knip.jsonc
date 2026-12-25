@@ -139,8 +139,6 @@
       "entry": [
         "playwright*.config.ts",
         "src/cli/run-pstdio.ts",
-        // The legacy packaged fixture selects this entry through its manifest.
-        "src/fixtures/mode/files.ts",
         // Playwright launches the prepared test runtime through a command string.
         "src/scripts/serve-ui.ts",
         "src/scripts/bun-process-cleanup.ts",

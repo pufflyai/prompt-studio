@@ -1,4 +1,5 @@
 import { channelError } from "./authorization";
+import { audienceRevision } from "./channel-records";
 import { readConnection, readDestination } from "./store";
 export const validAlias = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const resolveChannel = async (storage: Parameters<typeof readDestination>[0], channel: string) => {
@@ -6,19 +7,13 @@ export const resolveChannel = async (storage: Parameters<typeof readDestination>
   const { value: connection } = await readConnection(storage);
   if (connection && name) {
     const matches = await storage.records.query({
-      index: "destinations",
-      where: {
-        all: [
-          { field: "teamId", op: "eq", value: connection.teamId },
-          { field: "channelName", op: "eq", value: name },
-        ],
-      },
-      fields: ["alias"],
+      kind: "destinations",
+      where: { teamId: connection.teamId, channelName: name },
       limit: 2,
     });
-    if (matches.records.length > 1)
+    if (matches.rows.length > 1)
       throw channelError("invalid_delivery", "Several saved destinations use this channel name. Choose --destination.");
-    const alias = matches.records[0]?.fields.alias;
+    const alias = matches.rows[0]?.value.alias;
     if (typeof alias === "string") {
       if (
         !channel.startsWith("#") &&
@@ -27,7 +22,7 @@ export const resolveChannel = async (storage: Parameters<typeof readDestination>
         (await readDestination(storage, name)).value
       )
         throw channelError("invalid_delivery", "Use # for the Slack channel name or --destination for the alias.");
-      return { destination: alias, expectedRevision: matches.records[0]!.revision };
+      return { destination: alias, expectedRevision: audienceRevision(matches.rows[0]!) };
     }
   }
   if (channel.startsWith("#") || !validAlias.test(name))

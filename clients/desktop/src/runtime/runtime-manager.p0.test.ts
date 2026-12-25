@@ -228,7 +228,7 @@ describe("DesktopRuntimeManager", () => {
 
     child.output = `${JSON.stringify({ event: "db.open.failed", err: { message: "WebAssembly trap" } })}\n`;
     child.emit("exit", null, "SIGKILL");
-    await expect(startup).rejects.toThrow("pglite_recovery_failure");
+    await expect(startup).rejects.toThrow("database_recovery_failure");
   });
 
   test("reports an unexpected child exit after a spawned runtime became ready", async () => {

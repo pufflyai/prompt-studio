@@ -15,6 +15,7 @@ export const workspacesView = defineView({
   icon: "folder-git-2",
   body: {
     kind: "resourceList",
+    views: { kind: "view" },
     refreshEvents,
     query: (ctx) => queryWorkspaces(ctx),
     defaultSettings: grouped,
@@ -39,6 +40,7 @@ export const historyView = defineView({
   title: "Session history",
   body: {
     kind: "resourceList",
+    views: { kind: "view" },
     refreshEvents,
     hideToolbar: true,
     async query(ctx, { renderer }) {

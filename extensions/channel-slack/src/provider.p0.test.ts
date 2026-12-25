@@ -1,10 +1,22 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { deliverSlack, describeSlack, gateway } from "./provider";
 
 const context = (runId: string, commandRef = "pstdio.channels.command.supervise") => {
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    // The 0.6 test harness uses the query function as the key for its resources, even for stateless commands.
+    storage: new Proxy({} as Parameters<typeof makeCommandContext>[0]["storage"], {
+      get(_, name) {
+        if (name === "records") {
+          return {
+            query: () => {
+              throw new Error("Unexpected Slack provider query");
+            },
+          };
+        }
+        throw new Error(`Unexpected Slack provider storage access: ${String(name)}`);
+      },
+    }),
     params: {},
     overrides: {
       projectId: "project",

@@ -163,10 +163,28 @@ export const notifyAcceptedWebviewPublication = async (
 
 // The first real asset request makes an extension eligible for subsequent
 // watcher checks. Keep serving the last accepted publication during that check.
-export const createWebviewUsage = (cacheRoot: string, extensionApiMode: ExtensionApiMode = legacyExtensionApi) => {
+export const createWebviewUsage = (
+  cacheRoot: string,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+  whenQuiet?: (run: () => void) => () => void,
+) => {
   const opened = new Set<string>();
+  // Status widgets request their assets before the restored editor can open.
+  // Serve a verified publication now. Only its speculative source check can wait.
+  const deferred = new Map<string, () => void>();
+  let starting = Boolean(whenQuiet);
+  const cancel = whenQuiet?.(() => {
+    starting = false;
+    for (const check of deferred.values()) check();
+    deferred.clear();
+  });
   return {
     opened,
+    dispose: () => {
+      cancel?.();
+      deferred.clear();
+      opened.clear();
+    },
     serveAccepted: async (row: InstalledSourceWithManifest, viewId: string | undefined, check: () => void) => {
       const firstUse = !opened.has(row.source_path);
       opened.add(row.source_path);
@@ -176,12 +194,22 @@ export const createWebviewUsage = (cacheRoot: string, extensionApiMode: Extensio
       if (!accepted && !(viewId && isWebviewPublished(cacheRoot, row.id, viewId))) return false;
       // An earlier check may have finished without persisting its result. Retry that
       // result in the background on access, including after this source's first use.
-      if (viewId && (firstUse || !accepted)) check();
+      if (viewId && (firstUse || !accepted)) {
+        if (starting && accepted && !row.last_error_json) deferred.set(row.source_path, check);
+        else {
+          deferred.delete(row.source_path);
+          check();
+        }
+      }
       return true;
     },
     reconcile: async (rows: InstalledSourceWithManifest[], check: (id: string) => Promise<unknown>) => {
       const paths = new Set(rows.map((row) => row.source_path));
-      for (const path of opened) if (!paths.has(path)) opened.delete(path);
+      for (const path of opened) {
+        if (paths.has(path)) continue;
+        opened.delete(path);
+        deferred.delete(path);
+      }
       removeUnownedWebviewBuilds(
         cacheRoot,
         rows.map((row) => row.id),

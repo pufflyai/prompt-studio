@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeCliHelpExtension = (root: string) => {
   const source = join(root, "extensions", "help-fixture");
@@ -13,7 +13,7 @@ export const writeCliHelpExtension = (root: string) => {
       version: "1.0.0",
       type: "module",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(source, "fr.json"), JSON.stringify({ "revision.help": "Comparer la révision actuelle." }));

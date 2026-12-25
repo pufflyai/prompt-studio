@@ -1,19 +1,19 @@
+import { afterEach } from "bun:test";
 import { resolve } from "node:path";
+import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { type NavigationTarget, sessionBrowserId } from "@pstdio/sdk/extensions";
-import {
-  type LegacyExtensionContextBase as ExtensionContextBase,
-  legacyExtensionApi,
-} from "pst-api-contracts/extension-host";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pst-extensions";
 import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
-import { createMemoryStorage, makeLegacyCommandContext as makeCommandContext } from "pstdio-legacy-import/testing";
 import { buildDashboardWorkbenchWhenExpression } from "@/shared/extensions/workbench-extension-contributions";
 import { registerWorkbenchExtensionContributions } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 
 // Load the production declarations, rather than maintaining a second Sessions UI in tests.
 const loaded = await loadExtensionSources({
-  extensionApiMode: legacyExtensionApi,
+  extensionApiMode: recordsExtensionApi,
   extensionPackages: [
     { path: resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser"), sourceKind: "local_path" },
     { path: resolve(import.meta.dir, "../../../../../extensions/pstdio-workspaces"), sourceKind: "local_path" },
@@ -44,6 +44,15 @@ export const sessionProviderMetadata = Object.fromEntries(
   ]),
 ) as typeof allMetadata;
 
+// Some tests keep the provider for the entire workbench lifetime. Close its
+// SQLite databases even when registration or a later assertion fails.
+const fixtures = new Set<ReturnType<typeof createMemoryRecords>>();
+afterEach(async () => {
+  const active = [...fixtures];
+  fixtures.clear();
+  await Promise.all(active.map((fixture) => fixture.close()));
+});
+
 export const registerSessionProvider = (
   workbench: WorkbenchCore,
   input: {
@@ -52,9 +61,11 @@ export const registerSessionProvider = (
     resources?: Partial<ExtensionContextBase["resources"]>;
   } = {},
 ) => {
-  const storage = createMemoryStorage({
-    indexes: runtime.extensions.find((extension) => extension.id === sessionBrowserId)?.definition.storageIndexes,
+  const fixture = createMemoryRecords({
+    projectId: input.projectId ?? "project-1",
+    kinds: runtime.extensions.find((extension) => extension.id === sessionBrowserId)?.recordStorage?.kinds ?? {},
   });
+  fixtures.add(fixture);
   return registerWorkbenchExtensionContributions({
     workbench,
     projectId: input.projectId ?? "project-1",
@@ -66,7 +77,7 @@ export const registerSessionProvider = (
       // Handlers run in extension workers, which give a host-marked ctx its surface.
       const ctx = markHostContext(
         makeCommandContext({
-          storage,
+          storage: fixture.storage,
           params: body.params ?? {},
           overrides: {
             projectId: input.projectId ?? "project-1",

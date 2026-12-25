@@ -19,6 +19,7 @@ import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { useWorkbenchArrangement } from "../workbench/use-workbench-arrangement";
 import { CONTENT_MIN_SIZE_PX, SECONDARY_PANEL_SIZE } from "./panel-default-sizes";
 import { useAttachedPanelSize } from "./use-attached-panel-size";
+import { WorkbenchChrome } from "./use-initial-resource";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
 
@@ -136,7 +137,9 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         resizablePanel={
           <ViewActivityContext value={active && secondaryVisible}>
             <ViewPreviewContext value={secondaryPreview.previewing}>
-              <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+              <WorkbenchChrome>
+                <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+              </WorkbenchChrome>
             </ViewPreviewContext>
           </ViewActivityContext>
         }

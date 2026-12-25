@@ -130,9 +130,27 @@ export class ModelInstallations {
     scopes = scopes.map((scope) => ({ ...scope, bundles: [...scope.bundles], source: structuredClone(scope.source) }));
     const owners = new Set<string>();
     const selected: { scope: ModelInstallationScope; names: string[] }[] = [];
+    // There is no recovery or discovery work for owners without persisted roots.
+    // Check the whole catalog once per synchronous batch. Resume full checks
+    // after any suspension, including paged recovery of existing owners.
+    const persisted = this.store.idx.db.query(
+      "SELECT 1 FROM rm_installations WHERE owner=?1 UNION ALL SELECT 1 FROM rm_heads WHERE owner=?1 LIMIT 1",
+    );
+    let batch = 0;
     for (const scope of scopes) {
       if (owners.has(scope.owner)) throw new ReadModelError("model_input_invalid", "Duplicate installation owner");
       owners.add(scope.owner);
+      if (batch === ROWS) {
+        await yieldTurn();
+        batch = 0;
+      }
+      if (!batch) installationCheck(check);
+      if (!persisted.get(scope.owner)) {
+        selected.push({ scope, names: [...new Set(scope.bundles)].sort() });
+        batch++;
+        continue;
+      }
+      batch = 0;
       await this.recover(scope.owner, check);
       selected.push({ scope, names: await this.names(scope, check) });
     }

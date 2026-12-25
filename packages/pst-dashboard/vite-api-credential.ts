@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { EXTENSION_WEBVIEW_PATH_PREFIX } from "pst-api-contracts/extension-host";
-import type { Plugin, ProxyOptions } from "vite";
+import type { Plugin, PreviewServer, ProxyOptions, ViteDevServer } from "vite";
 import { type RawData, WebSocketServer } from "ws";
 
 // An API that requires a token refuses browser origins, so the browser cannot call it directly.
@@ -86,10 +86,9 @@ export const bridgeApiWebSockets = (httpServer: Server, target: string, token: s
   });
 };
 
-export const createApiCredentialPlugin = (input: { target: string; token: string }): Plugin => ({
-  name: "pstdio-dashboard-api-credential",
-  apply: "serve",
-  configureServer(server) {
+export const createApiCredentialPlugin = (input: { target: string; token: string }): Plugin => {
+  // Optimized dashboard previews proxy the same authenticated API as dev.
+  const configure = (server: ViteDevServer | PreviewServer) => {
     server.middlewares.use((request, response, next) => {
       if (!isApiPath(request.url) || request.url?.startsWith(EXTENSION_WEBVIEW_PATH_PREFIX) || isSameOrigin(request)) {
         next();
@@ -99,5 +98,11 @@ export const createApiCredentialPlugin = (input: { target: string; token: string
       response.end("Forbidden");
     });
     if (server.httpServer) bridgeApiWebSockets(server.httpServer as Server, input.target, input.token);
-  },
-});
+  };
+  return {
+    name: "pstdio-dashboard-api-credential",
+    apply: "serve",
+    configureServer: configure,
+    configurePreviewServer: configure,
+  };
+};

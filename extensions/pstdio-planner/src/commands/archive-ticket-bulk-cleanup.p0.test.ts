@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { prepareArchiveContext } from "./archive-context.fixture";
 import { archiveTicketColumnAction } from "./archive-ticket";
@@ -15,7 +16,7 @@ const deferred = () => {
 };
 
 const seedColumn = async (count: number) => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const tickets = [];
   for (let index = 0; index < count; index++) {
     tickets.push(
@@ -34,6 +35,18 @@ test("bounded archive writes progress while the preceding page discovers workspa
   const entered = deferred();
   const release = deferred();
   let queries = 0;
+  const archived = deferred();
+  const commit = storage.records.commit.bind(storage.records);
+  const completed = new Set<string>();
+  storage.records.commit = async (input) => {
+    const result = await commit(input);
+    if (result.state !== "refused")
+      for (const edit of input.edits) {
+        if ("set" in edit && edit.set?.["/archived"] === true) completed.add(edit.id);
+      }
+    if (completed.size === tickets.length) archived.resolve();
+    return result;
+  };
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -52,7 +65,7 @@ test("bounded archive writes progress while the preceding page discovers workspa
   const command = archiveTicketColumnAction(ctx, { columnId, actionId: "archive_all" });
   try {
     await entered.promise;
-    for (let turn = 0; turn < 10; turn++) await new Promise<void>((resolve) => setImmediate(resolve));
+    await archived.promise;
     expect((await ticketsCollection(storage).get(tickets[100].id))?.archived).toBe(true);
   } finally {
     release.resolve();

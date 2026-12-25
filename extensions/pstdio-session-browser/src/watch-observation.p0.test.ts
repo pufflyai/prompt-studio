@@ -1,6 +1,7 @@
 import { afterEach, expect, jest, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { nativeSubmissionIndex, saveNativeSubmission, updateNativeSubmission } from "./native-submission";
+import { projectRecordId } from "@pstdio/sdk/data";
+import { saveNativeSubmission, updateNativeSubmission } from "./native-submission";
 import { watch, watchConversation } from "./watch";
 import { createWatchObservationFixture, nextTurn } from "./watch-observation.test-fixture";
 import { createTranscriptWatch } from "./watch-transcript";
@@ -117,12 +118,13 @@ test("updating and deleting an existing native input refreshes only its mounted 
     name: "native-input.json",
     data: new TextEncoder().encode(JSON.stringify({ draft, operation: { kind: "command", text: "/first" } })),
   });
-  const recordId = f.ctx.storage.records.id("native-input:existing");
+  const recordId = projectRecordId(f.ctx.projectId, "native-input:existing");
   await f.ctx.storage.records.commit({
     operationId: "existing-input-without-anchor",
     edits: [
       {
-        recordId,
+        id: recordId,
+        kind: "native-input",
         replace: {
           sessionId: "s",
           fileId: file.id,
@@ -146,11 +148,13 @@ test("updating and deleting an existing native input refreshes only its mounted 
   const indexed = async () =>
     (
       await f.ctx.storage.records.query({
-        index: nativeSubmissionIndex.name,
-        where: { field: "sessionId", op: "eq", value: "s" },
+        kind: "native-input",
+        orderBy: "/createdAt",
+        desc: true,
+        where: { "/sessionId": "s" },
         limit: 100,
       })
-    ).records.map((record) => record.recordId);
+    ).rows.map((record) => record.id);
   try {
     await f.connected;
     const baseline = { ...f.counts };

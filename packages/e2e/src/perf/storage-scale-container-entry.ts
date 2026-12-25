@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import type { RuntimeDescriptor } from "../packaged/packaged-serve-helpers";
+import { sqliteWorkloadEnvironment, sqliteWorkloadHome } from "./critical/sqlite-workload-home";
 
 const home = process.env.PSTDIO_HOME!;
 const binary = process.env.PSTDIO_SCALE_LINUX_BINARY!;
@@ -17,8 +18,7 @@ const child = Bun.spawn(
       ...environment,
       PSTDIO_DISABLE_EMBED_MANIFEST: "0",
       PSTDIO_DEFAULT_EXTENSIONS: "[]",
-      PSTDIO_DB_PATH: join(home, "db.sqlite"),
-      PSTDIO_STORAGE_PATH: join(home, "storage"),
+      ...sqliteWorkloadEnvironment(home),
     },
     stdout: "inherit",
     stderr: "inherit",
@@ -28,7 +28,9 @@ process.on("SIGTERM", () => child.kill());
 process.on("SIGINT", () => child.kill());
 while (child.exitCode === null) {
   try {
-    const descriptor = JSON.parse(readFileSync(join(home, "runtime.json"), "utf8")) as RuntimeDescriptor;
+    const descriptor = JSON.parse(
+      readFileSync(join(sqliteWorkloadHome(home), "runtime.json"), "utf8"),
+    ) as RuntimeDescriptor;
     const origin = `http://127.0.0.1:${port}`;
     const headers = { authorization: `Bearer ${descriptor.token}`, "content-type": "application/json" };
     const ready = await fetch(`${origin}/runtime/ready`, { headers });

@@ -13,6 +13,7 @@ import {
   fileValue,
   readArtifactEntry,
 } from "../shared-files/artifact-storage";
+import { storageObservationKey } from "../shared-files/storage-observation";
 import { resolveRecordField } from "./source";
 
 const unavailable = () =>
@@ -63,17 +64,20 @@ export const bindArtifactDocument = async (
   throw new StorageRevisionChangedError();
 };
 
+export class ArtifactObservationChanged extends StorageRevisionChangedError {}
+
 export const resolveArtifactField = async (
   deps: ExtensionsRouteDeps,
   owner: StorageOwner,
   source: { mount: string; path: string },
   file: string,
   documentKey: string,
-  content?: string,
+  observation?: { content: string; versions: Record<string, string> },
 ) => {
   const { workbenchId: projectId, extensionId } = owner;
   const service = deps.recordsService;
-  if (!service || content === undefined) throw unavailable();
+  if (!service || !observation) throw unavailable();
+  const { content, versions } = observation;
   const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
   const enabled = snapshot.enabledSources.find(({ installedSource }) => installedSource.extension_id === extensionId);
   if (!enabled) throw unavailable();
@@ -84,13 +88,20 @@ export const resolveArtifactField = async (
     source: enabled.installedSource,
   });
   const records = service.forOwner({ projectId, ownerId: extensionId });
-  const id = await bindArtifactDocument(records, file, documentKey, content, access.write);
-  const address = await resolveRecordField(
-    service,
-    owner,
-    { recordId: id, documentKey, field: "/text" },
-    { content, versions: {} },
-  );
+  const resolve = async () => {
+    const id = await bindArtifactDocument(records, file, documentKey, content, access.write);
+    return resolveRecordField(service, owner, { recordId: id, documentKey, field: "/text" }, { content, versions: {} });
+  };
+  const address = await resolve().catch(async (error) => {
+    // A peer can commit between the provider's read, binding and field validation.
+    // Only an observed change distinguishes that race from a partial response.
+    if (!(error instanceof NativeDocumentSourceError) || error.code !== "native_document_source_invalid") throw error;
+    const observed = versions[storageObservationKey(owner, file)];
+    if (observed === undefined) throw error;
+    const current = await readArtifactEntry(records, file, await records.get(file));
+    if (current.document?.key === documentKey && current.revision !== observed) throw new ArtifactObservationChanged();
+    throw error;
+  });
   return {
     ...address,
     fileProjection: {

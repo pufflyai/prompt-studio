@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import type { ChatDraft } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { harnessConfirmationId } from "./harness-confirmation";
 import { nativeAction } from "./native-actions";
 import { nativePresentation } from "./native-presentation";
-import { nativeSubmissionIndex } from "./native-submission";
+import { sessionStorage } from "./session-storage.test-fixture";
 
 const confirmation = (id: string, revision: string) => ({
   id,
@@ -20,7 +20,7 @@ test("each native refresh supplies every pending revision while actions dismiss 
   const goal = confirmation("goal", "revision-1");
   const state = { harnessId: "agent", commands: [], modes: [plan, goal], slashCommands: true };
   const ctx = makeCommandContext({
-    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
+    storage: sessionStorage(),
     params: {},
     overrides: { sessions: { getHarnessCommands: async () => state } },
   });
@@ -56,7 +56,7 @@ test("each native refresh supplies every pending revision while actions dismiss 
 
 test("accepted native command failure stays visible across refresh", async () => {
   const { saveNativeSubmission } = await import("./native-submission");
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const draft = { text: "/fail", attachments: [], values: { harness: { harnessId: "agent" } } };
   await saveNativeSubmission(ctx, "s", { draft, operation: { kind: "command", text: "/fail" } }, "old", true);
   const session = { status: "failed", lastRequestStarted: "new" };
@@ -71,7 +71,7 @@ test("accepted native command failure stays visible across refresh", async () =>
 
 test("a later ordinary failure cannot revive an earlier native command error", async () => {
   const { saveNativeSubmission } = await import("./native-submission");
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const draft = { text: "/fail", attachments: [], values: {} };
   await saveNativeSubmission(ctx, "s", { draft, operation: { kind: "command", text: "/fail" } }, "before", true);
   ctx.sessions.get = async () => ({ status: "failed", lastRequestStarted: "native" }) as never;
@@ -105,7 +105,7 @@ test("a hidden native command is deleted once the session moves past it; a faile
   const { saveNativeSubmission, updateNativeSubmission, confirmNativeInputs, readNativeSubmissions } = await import(
     "./native-submission"
   );
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const returned: ChatDraft[] = [];
   const returnInput = async (draft: ChatDraft) => Boolean(returned.push(draft));
   const draft = { text: "/goal Ship", attachments: [], values: {} };
@@ -147,7 +147,7 @@ test("a hidden native command is deleted once the session moves past it; a faile
 
 test("a later failed request cannot return an earlier native command to the composer", async () => {
   const { saveNativeSubmission, confirmNativeInputs, readNativeSubmissions } = await import("./native-submission");
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const draft = { text: "/goal Ship", attachments: [], values: {} };
   await saveNativeSubmission(
     ctx,
@@ -173,7 +173,7 @@ test.each([
   "disconnected",
 ])("an older %s observation cannot retire a newer accepted native input", async (status) => {
   const { saveNativeSubmission, confirmNativeInputs, readNativeSubmissions } = await import("./native-submission");
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const draft = { text: "/goal Ship", attachments: [], values: {} };
   const olderRequest = "2026-11-28T22:00:00.000Z";
   const previousRequest = "2026-11-28T22:00:01.000Z";
@@ -203,7 +203,7 @@ test.each([
 
 test("an older observation cannot bind a newer native input's unknown request identity", async () => {
   const { saveNativeSubmission, confirmNativeInputs, readNativeSubmissions } = await import("./native-submission");
-  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const ctx = makeCommandContext({ storage: sessionStorage(), params: {} });
   const draft = { text: "/goal Ship", attachments: [], values: {} };
   await saveNativeSubmission(
     ctx,

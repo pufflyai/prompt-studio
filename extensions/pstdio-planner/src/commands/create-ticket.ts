@@ -1,12 +1,11 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { putTicket } from "../data/collections";
+import { allocateTicket } from "../data/collections";
 import { appendTicketPositionFromStorage } from "../data/indexed-ticket-order";
 import { TICKET_RESOURCE_ICON } from "../data/mappers";
 import { ensureTicketStorage } from "../data/read-migrated-tickets";
 import { resolveDependencyIds, resolveStatusId, resolveTagOptionIds, resolveTicketId } from "../data/resolve";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketTagsForIds } from "../data/tag-cardinality";
-import { allocateTicketIdentity } from "../data/ticket-identity";
 import { withTicketOrder } from "../data/ticket-order";
 import { ticketPageTarget } from "../data/ticket-page-target";
 import { plannerOwnerFor, readTicketParentLookup, ticketResourceReference } from "../data/ticket-resource-hierarchy";
@@ -65,7 +64,6 @@ export const createTicketCommand = defineCommand({
     const tags = await ticketTagsForIds(ctx.storage, tagIds);
     const defaultStatus = statuses.find((status) => status.isDefault) ?? statuses[0];
     const now = new Date().toISOString();
-    const { id } = await allocateTicketIdentity(ctx);
 
     const attributeStatusId =
       typeof attributes.status === "string" && attributes.status ? attributes.status : undefined;
@@ -82,8 +80,7 @@ export const createTicketCommand = defineCommand({
     const ticket = await withTicketOrder(ctx, async () => {
       await ensureTicketStorage(ctx);
       const position = await appendTicketPositionFromStorage(ctx.storage);
-      const ticket = await putTicket(ctx, {
-        id,
+      const ticket = await allocateTicket(ctx, {
         title: ticketTitle(commandParams),
         content: commandParams.content ?? "",
         statusId,

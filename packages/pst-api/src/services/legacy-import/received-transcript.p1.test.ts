@@ -28,7 +28,7 @@ const message = (id: string, text: string) => ({
 });
 const latest = message("a", "🦊東京".repeat(165000));
 const second = message("b", "next");
-const seed = async (home: string, head: number, legacy = false, local?: "equal" | "changed") => {
+const seed = async (home: string, head: number, legacy = false, local?: "equal" | "changed" | "renamed") => {
   const storageRoot = join(home, "storage");
   const db = await createDb({ path: join(home, "pstdio.db") });
   try {
@@ -47,7 +47,7 @@ const seed = async (home: string, head: number, legacy = false, local?: "equal" 
     const writer = local ? deviceId : "peer";
     if (local) {
       const files = createFilesStorageService(storageRoot);
-      const data = Buffer.from(JSON.stringify([latest, local === "equal" ? second : message("b", "offline")]));
+      const data = Buffer.from(JSON.stringify([latest, local === "changed" ? message("b", "offline") : second]));
       const file = files.writeFile("p", "f", data);
       await db.pglite.query(
         `INSERT INTO files(id,project_id,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at)
@@ -109,6 +109,8 @@ const seed = async (home: string, head: number, legacy = false, local?: "equal" 
     }
     await db.pglite.exec(`INSERT INTO history_sources(owner_id,source_id,kind,device_id,record_id,value,entry_id,sequence,entry_index)
  SELECT owner_id,device_id,kind,device_id,record_id,value,kind,1,0 FROM history_rows`);
+    if (local === "renamed")
+      await history.patchRecords("sessions", session.device, [{ ...session, id: "s", title: "Offline rename" }]);
     await service.flushStatistics();
     const pointer = await db.pglite.query<{ id: string }>(
       "select convert_from(entry,'UTF8') as id from log_entries where entry_id='edit'",
@@ -195,6 +197,8 @@ test.each([
   [false, "equal" as const],
   [true, "changed" as const],
   [false, "changed" as const],
+  [false, "renamed" as const],
+  [true, "renamed" as const],
 ])(
   "verified private cutover includes the received transcript and index heads, legacy=%s local=%s",
   async (legacy, local) => {
@@ -214,6 +218,12 @@ test.each([
       const personal = await createSyncSpace({ projectId: "p", spaceOwner: principal.accountId, keys });
       const project = { ...principal, workbenchId: "p", relayOrigin: "https://relay.example", space, personal };
       const options = { ...input, projects: [project] };
+      if (legacy && local === "renamed") {
+        await expect(prepareSqliteRelayCutover(options)).rejects.toThrow(
+          "Incomplete legacy relay conversion: private history",
+        );
+        return;
+      }
       await prepareSqliteRelayCutover(options);
       expect((await prepareSqliteRelayCutover(options)).privateHistory.items).toBe(1);
       const store = openPreferenceStage(join(home, "upgrade/staged"), "p", privateFile(userId));
@@ -235,7 +245,12 @@ test.each([
             .update(JSON.stringify([latest, last]))
             .digest("hex");
         expect(published.sha256).toBe(digest(second));
-        expect(store.pending()).toHaveLength(local === "changed" ? 1 : 0);
+        expect(store.pending()).toHaveLength(local === "changed" || local === "renamed" ? 1 : 0);
+        if (local === "renamed") {
+          expect(item.canon?.row).toMatchObject({ title: "Remote" });
+          expect(item.val.row).toMatchObject({ title: "Offline rename" });
+          expect(item.val.transcript).toEqual(published);
+        }
         if (local === "changed") {
           const current = transcriptSchema.parse(item.val.transcript);
           expect(current.sha256).toBe(digest(message("b", "offline")));

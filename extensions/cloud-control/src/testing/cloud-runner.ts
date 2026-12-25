@@ -1,4 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import { cloudSlot, writeCloud } from "../cloud-records";
 import { workspaceAccountKey } from "../deployed-controller";
 import { type Api, connectionApi, PocketCoderError } from "./connection";
 import type { JobLimits } from "./job-templates";
@@ -74,8 +75,17 @@ export async function transport(ctx: Context, expected?: string) {
 
 export const runnerKey = (runId: string) => `runner:${runId}`;
 
+async function runnerBinding(storage: Context["storage"], runId: string) {
+  const slot = await cloudSlot(storage, "settings", runnerKey(runId));
+  return slot.row?.value as RunnerBinding | undefined;
+}
+export async function bindRunner(storage: Context["storage"], runId: string, binding: RunnerBinding) {
+  const slot = await cloudSlot(storage, "settings", runnerKey(runId));
+  if (!(await writeCloud(slot, binding))) throw new Error("The Cloud runner changed while preparing the run.");
+}
+
 export async function recoveryApi(ctx: Context, runId: string) {
-  const binding = await ctx.storage.get<RunnerBinding>(runnerKey(runId));
+  const binding = await runnerBinding(ctx.storage, runId);
   return binding ? (await transport(ctx, binding.account)).api : connectionApi(ctx.connections);
 }
 
@@ -95,7 +105,7 @@ async function discover(api: Api, account: string): Promise<RunnerBinding> {
 
 export async function runnerConfig(ctx: ExtensionContextBase, runId?: string) {
   const values = await ctx.settings.all();
-  const saved = runId ? await ctx.storage.get<RunnerBinding>(runnerKey(runId)) : undefined;
+  const saved = runId ? await runnerBinding(ctx.storage, runId) : undefined;
   if (!saved && (runId || !usesSignedInRunner(values)))
     return { ...readSettings(values), api: connectionApi(ctx.connections), binding: undefined };
   const { api, key } = await transport(ctx, saved?.account);

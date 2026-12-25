@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { historicalContributionId, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import * as extensions from "pst-extensions";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pst-extensions";
+import { createWebviewUsage } from "./accepted-webview-output";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import {
@@ -225,3 +226,42 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
       rmSync(f.root, { recursive: true, force: true });
     }
   });
+
+test.each([
+  "idle",
+  "removed",
+  "disposed",
+  "failed",
+] as const)("startup serves accepted status views immediately and handles deferred checks on %s", async (scenario) => {
+  const f = fixture();
+  const id = webviewScope.webviewId;
+  const row = { ...f.rows[0]!, updated_at: "now" };
+  if (scenario === "failed") row.last_error_json = { message: "Failed to rebuild" };
+  let idle = () => {};
+  const usage = createWebviewUsage(join(f.root, "cache"), legacyExtensionApi, (run) => {
+    idle = run;
+    return () => {
+      idle = () => {};
+    };
+  });
+  const checks: string[] = [];
+  try {
+    const revision = await prepareExtensionRevision(f.sourcePath, { extensionApiMode: legacyExtensionApi });
+    const distDir = join(f.root, "prepared");
+    mkdirSync(distDir);
+    await Bun.write(join(distDir, "module.js"), "export default 'accepted';");
+    revision.webviews = { [id]: { id: "fixture", distDir } };
+    await acceptPreparedRevision(f.sourcePath, revision);
+    expect(await usage.serveAccepted(row, id, () => checks.push("first"))).toBe(true);
+    expect(await usage.serveAccepted(row, id, () => checks.push("chunk"))).toBe(true);
+    expect(checks).toEqual(scenario === "failed" ? ["first"] : []);
+    if (scenario === "removed") await usage.reconcile([], async () => {});
+    if (scenario === "disposed") usage.dispose();
+    idle();
+    idle();
+    expect(checks).toEqual(scenario === "idle" || scenario === "failed" ? ["first"] : []);
+  } finally {
+    usage.dispose();
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { changeTicketFiles } from "../data/collections";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { ticketContext } from "../data/ticket-context.fixture";
 import type { StoredTicketAttachment } from "../data/types";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -8,7 +8,7 @@ import { createTicketCommand } from "./create-ticket";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 
 const attachUpload = async (
-  storage: ReturnType<typeof createMemoryStorage>,
+  storage: ReturnType<typeof plannerStorage>,
   ticketId: string,
   input: { name: string; data: Uint8Array; mimeType: string },
 ) => {
@@ -23,7 +23,7 @@ const attachUpload = async (
 
 describe("read ticket attachment command", () => {
   test("returns a data url built from the stored bytes", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const bytes = new Uint8Array([1, 2, 3, 4]);
     const ref = await attachUpload(storage, ticket.id, { name: "diagram.png", data: bytes, mimeType: "image/png" });
@@ -37,7 +37,7 @@ describe("read ticket attachment command", () => {
   });
 
   test("returns null when the attachment is unknown", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
 
     const result = await readTicketAttachmentCommand.run(

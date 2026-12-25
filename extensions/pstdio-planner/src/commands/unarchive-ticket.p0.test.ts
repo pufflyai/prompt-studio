@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { withTicketTagIds } from "../data/ticket-tags";
@@ -13,7 +14,7 @@ import { unarchiveTicketCommand } from "./unarchive-ticket";
 const ticketResource = (id: string) => ({ type: "ticket", id });
 
 const seedArchivedTicket = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedDefaultStatuses(storage);
   await seedDefaultTags(storage);
   const ticket = await createTicketCommand.run(
@@ -79,7 +80,7 @@ describe("unarchive ticket", () => {
   });
 
   test("returns an active ticket unchanged", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     await seedDefaultStatuses(storage);
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Active" } }));
     const stored = await ticketsCollection(storage).get(ticket.id);

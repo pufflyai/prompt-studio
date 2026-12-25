@@ -10,14 +10,6 @@ export const PACKAGED_BINARY_PATH = process.env.E2E_PACKAGED_BINARY_PATH ?? join
 const EXTRACTED_FILES_ROOT = join(tmpdir(), "pstdio-files");
 let preparedBinaryPath: string | null = null;
 
-// Keep the packaged integration test selection out of measured workloads.
-export const sqliteTestHostEnabled = () => {
-  if (process.env.E2E_SQLITE !== "1") return false;
-  if (process.env.BENCHMARK_RESULTS)
-    throw new Error("E2E_SQLITE only selects a packaged test host. It cannot select a benchmark variant.");
-  return true;
-};
-
 export const buildBinary = () => {
   if (preparedBinaryPath === PACKAGED_BINARY_PATH) return;
 
@@ -33,7 +25,6 @@ export const buildBinary = () => {
   rmSync(EXTRACTED_FILES_ROOT, { recursive: true, force: true });
   execSync("bun run --cwd scripts build:host", {
     cwd: REPO_ROOT,
-    ...(sqliteTestHostEnabled() ? { env: { ...process.env, PSTDIO_EXPERIMENTAL_SQLITE: "1" } } : {}),
     stdio: "inherit",
     timeout: 300_000,
   });

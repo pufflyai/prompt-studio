@@ -5,6 +5,7 @@ import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { createNativeDocumentService } from "../native-documents/documents";
 import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "../native-documents/file-source";
+import { createNativeSessionPresence } from "../native-documents/session-presence";
 import { resolveNativeTextAccess } from "../native-documents/source-access";
 import { initializeNativeSource } from "../native-documents/source-binding";
 import { createTextEditingService } from "./service";
@@ -85,35 +86,41 @@ export const textEditingFixture = async (
   const deps = { ...extension.deps, extensionStorageService: createExtensionStorageDBService(database.db) };
   const load = (input: Parameters<typeof loadNativeMarkdownFile>[1]) => loadNativeMarkdownFile(deps, input);
   const access = (input: Parameters<typeof resolveNativeTextAccess>[1]) => resolveNativeTextAccess(deps, input);
-  const documents = createNativeDocumentService({
-    access: async (input) => {
-      await options.beforeDocumentAccess?.();
-      return access(input);
+  const deviceId = "device";
+  const presenceIdentity = async () => ({ label: "Person", deviceName: "Device" });
+  const presence = createNativeSessionPresence({ deviceId, identity: presenceIdentity });
+  const documents = createNativeDocumentService(
+    {
+      access: async (input) => {
+        await options.beforeDocumentAccess?.();
+        return access(input);
+      },
+      storage: deps.extensionStorageService,
+      catalog: deps.extensionRuntimeCatalog,
+      load: async (input) => {
+        await options.beforeDocumentLoad?.();
+        try {
+          return await load(input);
+        } catch (error) {
+          options.onDocumentLoadError?.(error);
+          throw error;
+        }
+      },
+      save: async (input) => {
+        await options.beforeProjection?.();
+        try {
+          return await saveNativeMarkdownFile(deps, input);
+        } finally {
+          options.afterProjection?.();
+        }
+      },
+      initialize: (loaded) => initializeNativeSource(deps, loaded),
+      deviceId,
+      projectWork: options.projectWork,
+      presenceIdentity,
     },
-    storage: deps.extensionStorageService,
-    catalog: deps.extensionRuntimeCatalog,
-    load: async (input) => {
-      await options.beforeDocumentLoad?.();
-      try {
-        return await load(input);
-      } catch (error) {
-        options.onDocumentLoadError?.(error);
-        throw error;
-      }
-    },
-    save: async (input) => {
-      await options.beforeProjection?.();
-      try {
-        return await saveNativeMarkdownFile(deps, input);
-      } finally {
-        options.afterProjection?.();
-      }
-    },
-    initialize: (loaded) => initializeNativeSource(deps, loaded),
-    deviceId: "device",
-    projectWork: options.projectWork,
-    presenceIdentity: async () => ({ label: "Person", deviceName: "Device" }),
-  });
+    presence,
+  );
   const createText = () =>
     createTextEditingService({
       documents,
@@ -133,6 +140,7 @@ export const textEditingFixture = async (
       text = createText();
     },
     documents,
+    presence,
     deps,
     root: extension.root,
     setProviderEnabled(value: boolean) {

@@ -147,11 +147,16 @@ export class ModelBindings {
     context.leases.add(lease);
     this.leases.set(lease, context);
     try {
-      await waitForModel(this.ensure(context), signal);
-      this.check(signal);
-      guard();
-      if (!admit) return { lease, close: () => this.release(lease) };
-      this.storage.admit(bundle);
+      // A relay reset can dirty the bundle between the last build step and admission.
+      // Keep the lease for one repair, rechecking cancellation and any pinned read first.
+      for (let attempt = 0; ; attempt++) {
+        await waitForModel(this.ensure(context), signal);
+        this.check(signal);
+        guard();
+        if (!admit) return { lease, close: () => this.release(lease) };
+        if (this.storage.tryAdmit(bundle)) break;
+        if (attempt) throw new ReadModelError("model_not_ready");
+      }
       for (const old of this.contexts.values()) {
         if (old.leases.size || this.storage.admitted(old.bundle) || this.storage.pinned(old.bundle)) continue;
         await this.retire(old);

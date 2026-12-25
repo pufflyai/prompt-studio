@@ -93,7 +93,7 @@ test("an equal-data automatic root refresh keeps rendered paging usable and clea
   });
   const values: Record<string, ReturnType<typeof useTreeData>> = {};
   const Capture = ({ name }: { name: string }) => {
-    values[name] = useTreeData(workbench, "history", undefined, undefined, undefined, name);
+    values[name] = useTreeData(workbench, "history", { ownerKey: name });
     return null;
   };
   const content = (visible: boolean) => (
@@ -159,7 +159,7 @@ test("expanded lazy folders introduced by later pages share child reads and refr
   });
   const values: Record<string, ReturnType<typeof useTreeData>> = {};
   const Capture = ({ name }: { name: string }) => {
-    values[name] = useTreeData(workbench, "history", undefined, undefined, undefined, name);
+    values[name] = useTreeData(workbench, "history", { ownerKey: name });
     return null;
   };
   let renderer: ReactTestRenderer | undefined;
@@ -226,7 +226,7 @@ test("returning while a cancelled later-page child drains resumes its shared rea
   });
   const values: Record<string, ReturnType<typeof useTreeData>> = {};
   const Capture = ({ name }: { name: string }) => {
-    values[name] = useTreeData(workbench, "history", undefined, undefined, undefined, name);
+    values[name] = useTreeData(workbench, "history", { ownerKey: name });
     return null;
   };
   const content = (visible: boolean) => (
@@ -435,17 +435,7 @@ test("opening a session from a later Sidenav page keeps all loaded rows visible"
   const renders: string[][] = [];
   let value!: ReturnType<typeof useTreeData>;
   const Capture = () => {
-    value = useTreeData(
-      workbench,
-      "navigation",
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      navigation.getStateScope(),
-    );
+    value = useTreeData(workbench, "navigation", { stateScope: navigation.getStateScope() });
     renders.push(value.body.flatMap((section) => section.nodes.map((node) => node.id)));
     return null;
   };

@@ -78,7 +78,7 @@ const consumerSources = (root: string) =>
       recursive: true,
       filter: (path) => !path.split(/[\\/]/).some((part) => ["node_modules", "dist", ".canvas"].includes(part)),
     });
-    if (process.env.E2E_SQLITE === "1") installBuiltSdk(source);
+    installBuiltSdk(source);
     return { source, installName: name };
   });
 

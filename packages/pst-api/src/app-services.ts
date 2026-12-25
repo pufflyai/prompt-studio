@@ -1,6 +1,4 @@
-import { hostname } from "node:os";
 import { join } from "node:path";
-import { OpenAPIHono } from "@hono/zod-openapi";
 import { createStoragePositions } from "pst-api-contracts";
 import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { ensureStorageRoot } from "pst-storage";
@@ -10,18 +8,16 @@ import { createAppPersonalHistory, createAppSettingsService, createCoreDomainSer
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
 import { createAppHistoryLifetime } from "./app-history-lifetime";
 import { createAppNativeDocuments } from "./app-native-documents";
-import { registerApi } from "./app-routing";
 import {
   closeAppDatabase,
   createAppTerminalSupervisor,
   startAppArtifactMountWatch,
-  startAppDeadRowCleanup,
   startAppExtensionScheduler,
   startAppLifecycle,
 } from "./app-runtime";
-import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createAppSessionQueue, createAppSessions } from "./app-sessions";
 import { createAppSkillService } from "./app-skills";
+import { createAppTransport, localDevice, registerAppRuntime } from "./app-transport";
 import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
 import type { RouteDeps } from "./features/deps";
@@ -29,15 +25,11 @@ import { createArtifactMountWriteLedger } from "./features/extensions/artifact-m
 import { provisionWorkspacesUsingSource } from "./features/extensions/extension-skill-cleanup";
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
 import { createInvocationAuthority } from "./features/invocation-authority/authority";
-import { runtimeOperationOrigin } from "./features/performance/operation-origin";
-import { listBlockedProjectFolders } from "./features/runtime/folder-access";
-import type { RuntimeRouteDeps } from "./features/runtime/routes";
 import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
-import { EventBus } from "./features/sync/event-bus";
+import { apiLogger } from "./lib/logger";
 import { startNotificationWakeTimer } from "./notification-wake-timer";
-import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
 import { nativeAccountFile } from "./services/account/native-account";
 import { withPrivateWorkspaceRoot } from "./services/account/private-project-location";
@@ -45,36 +37,22 @@ import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSessionLogFiles } from "./services/personal-history/log-files";
 import { createProjectWork } from "./services/project-work";
 import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
-import type { AppBindings } from "./types";
 
-// A runtime accepts its token and its own browser session secret as bearer credentials.
-const apiSecurity = (host: CreateAppInput["host"], runtime: RuntimeRouteDeps | undefined) => {
-  if (runtime)
-    return { token: runtime.host.token, origin: runtime.host.origin, browserSessions: runtime.browserSessions };
-  return host.kind === "standalone" && host.token ? { token: host.token } : undefined;
-};
-
-export const registerAppRuntime = (
-  app: OpenAPIHono<AppBindings>,
-  deps: RouteDeps,
-  input: CreateAppInput,
-  runtime: Parameters<typeof createRuntimeRouteDeps>[0],
+const startAppDeadRowCleanup = async (
+  database: Pick<Awaited<ReturnType<typeof openAppDatabase>>, "path" | "pglite" | "cleanupRetiredRows">,
+  isQuiet: () => boolean,
 ) => {
-  const hostDeps = createRuntimeRouteDeps(runtime);
-  const runtimeDeps = hostDeps && { ...hostDeps, blockedFolders: () => listBlockedProjectFolders(deps) };
-  if (runtimeDeps) deps.runtime = runtimeDeps;
-  registerApi(app, deps, {
-    security: apiSecurity(input.host, runtimeDeps),
-    terminalOrigins: input.config.transport.terminalOrigins,
-  });
+  if (database.path === ":memory:") return async () => {};
+  const { startDeadRowCleanup } = await import("pst-db");
+  return startDeadRowCleanup(
+    database.pglite,
+    database.cleanupRetiredRows,
+    (err, table) =>
+      apiLogger.warn({ err, table, event: "db.dead_row_cleanup.error" }, "Database cleanup failed; it will retry"),
+    isQuiet,
+  );
 };
 
-export const localDevice = (environmentId: string) => ({
-  deviceId: environmentId,
-  get deviceName() {
-    return hostname();
-  },
-});
 const extensionApiMode = legacyExtensionApi;
 
 const createCoreWithAccount = async (
@@ -95,19 +73,6 @@ const createCoreWithAccount = async (
     core.projectService.work.hide(id);
   });
   return { core, account };
-};
-
-export const createAppTransport = (input: CreateAppInput) => {
-  const runtimeHost = input.host.kind === "runtime" ? input.host.runtime : undefined;
-  const app = new OpenAPIHono<AppBindings>();
-  const requestQuietPeriod = createRequestQuietPeriod();
-  app.use("*", requestQuietPeriod.observe);
-  app.use("*", runtimeOperationOrigin);
-
-  const storageRoot = input.config.storage.root;
-
-  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize, desktopKey: runtimeHost?.token });
-  return { runtimeHost, app, requestQuietPeriod, storageRoot, eventBus };
 };
 
 type LegacyRouteDeps = RouteDeps &
@@ -141,7 +106,6 @@ export const buildApp = async (
     const { core, account } = await createCoreWithAccount(input.config, environmentId, {
       projectWork: work,
       getCommandDeps: () => deps,
-      db,
       dbs,
       eventBus,
       storageRoot,

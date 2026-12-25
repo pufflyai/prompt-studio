@@ -76,7 +76,7 @@ const installPlanner = async (
   plannerSource?: string,
 ) => {
   const source = await preparePlannerSource(join(home, "fixtures"), { sourcePath: plannerSource });
-  const env = { ...process.env, HOME: home, PSTDIO_HOME: home };
+  const env = { ...process.env, HOME: home, PSTDIO_HOME: runtime.home };
   const added = await promisify(execFile)(
     PACKAGED_BINARY_PATH,
     ["extensions", "add", source, "--name", "pstdio-planner", "--force"],

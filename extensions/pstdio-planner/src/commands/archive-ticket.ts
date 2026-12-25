@@ -1,16 +1,11 @@
-import {
-  defineCommand,
-  type ExtensionContextBase,
-  l10n,
-  params,
-  type StorageQueryRecord,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, type ExtensionContextBase, l10n, params, type RecordModelWindow } from "@pstdio/sdk/extensions";
 import { linkedWorkspacePage } from "../data/linked-workspaces";
+import { migratePlannerStorage } from "../data/migrate-storage";
 import { findStoredTicket } from "../data/resolve";
 import { ticketWithCurrentTitle, withTicketIdentity } from "../data/ticket-identity";
-import { isLegacyTicketAddress } from "../data/ticket-record-address";
+import { ticketOrderPage } from "../data/ticket-order-page";
 import { changeTicketRecord } from "../data/ticket-records";
-import { inBatches, ticketSelectionPage } from "../data/ticket-selection";
+import { inBatches } from "../data/ticket-selection";
 import { withTicketTagIds } from "../data/ticket-tags";
 import { queueTicketWrite, queueTicketWrites } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged, plannerTicketsChanged } from "../events";
@@ -62,48 +57,36 @@ export const archiveTicketCommand = defineCommand({
 
 const archiveSelectedTickets = (
   ctx: Pick<ExtensionContextBase, "storage">,
-  selected: StorageQueryRecord[],
-  columnId: string,
-) =>
-  queueTicketWrites(
-    selected.map(({ fields }) => String(fields.id)),
-    async () => {
-      let current = selected;
-      for (;;) {
-        if (!current.length) return [];
-        const updatedAt = new Date().toISOString();
-        const outcome = await ctx.storage.records.commitIfCurrent({
-          operationId: ctx.storage.ids.create(),
-          edits: current.map(({ recordId, revision, fields }) => {
-            const prefix = isLegacyTicketAddress(ctx.storage, String(fields.id), recordId) ? "/value" : "";
-            return {
-              recordId,
-              expectedRevision: revision,
-              set: { [`${prefix}/archived`]: true, [`${prefix}/updatedAt`]: updatedAt },
-            };
-          }),
-        });
-        if (outcome) {
-          if (outcome.state === "refused" || outcome.state === "needs-attention")
-            throw new Error(outcome.reason ?? "Ticket archival was refused");
-          return current.map(({ fields }) => String(fields.id));
-        }
-        current = (
-          await ticketSelectionPage(ctx.storage, {
-            index: "ticket-status",
-            limit: 100,
-            where: {
-              all: [
-                { field: "id", op: "in", value: selected.map(({ fields }) => fields.id) },
-                { field: "archived", op: "eq", value: false },
-                { field: "statusId", op: "eq", value: columnId },
-              ],
-            },
-          })
-        ).records;
-      }
-    },
-  );
+  selected: RecordModelWindow,
+  column: string,
+) => {
+  const ids = selected.rows.map(({ fields }) => String(fields.logical));
+  const { records } = ctx.storage;
+  return queueTicketWrites(ids, async () => {
+    let current = selected;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (!current.rows.length) return [];
+      const updatedAt = new Date().toISOString();
+      const result = await records.commit({
+        operationId: records.ids.create(),
+        conditional: true,
+        observed: current.observed,
+        edits: current.rows.map(({ id, fields }) => {
+          const prefix = fields.importedId ? "/value" : "";
+          // Include the selected status in the condition so a concurrent column move wins.
+          return {
+            id,
+            kind: fields.importedId ? "tickets" : "ticket",
+            set: { [`${prefix}/statusId`]: column, [`${prefix}/archived`]: true, [`${prefix}/updatedAt`]: updatedAt },
+          };
+        }),
+      });
+      if (result.state !== "refused") return current.rows.map(({ fields }) => String(fields.logical));
+      current = await ticketOrderPage(ctx.storage, "columnIds", 0, 100, { ids, column });
+    }
+    throw new Error("Tickets kept changing during archival. Retry the column action.");
+  });
+};
 
 type ArchiveContext = Pick<
   ExtensionContextBase,
@@ -134,7 +117,7 @@ const enqueueArchivedCleanup = async (ctx: ArchiveContext, archived: string[], d
       await ctx.automation.enqueue({
         command: cleanupTicketWorkspacesCommand.ref,
         input: { params: { ticketIds: archived } },
-        key: `archive-cleanup:${ctx.storage.ids.create()}`,
+        key: `archive-cleanup:${ctx.storage.records.ids.create()}`,
       });
   } catch (error) {
     ctx.logger.warn("Could not enqueue workspace cleanup.", { error: String(error) });
@@ -149,30 +132,21 @@ const enqueueArchivedCleanup = async (ctx: ArchiveContext, archived: string[], d
 export const archiveTicketColumnAction = async (ctx: ArchiveContext, input: { columnId: string; actionId: string }) => {
   if (input.actionId !== ARCHIVE_ALL_COLUMN_ACTION) return { archivedCount: 0 };
   let archivedCount = 0;
-  let after: string | undefined;
+  await migratePlannerStorage(ctx);
+  let after = "";
   let cleanup = Promise.resolve();
   try {
     for (;;) {
-      const page = await ticketSelectionPage(ctx.storage, {
-        index: "ticket-status",
-        after,
-        where: {
-          all: [
-            { field: "archived", op: "eq", value: false },
-            { field: "statusId", op: "eq", value: input.columnId },
-          ],
-        },
-      });
-      if (!page.records.length) break;
-      const archived: string[] = [];
-      archived.push(...(await archiveSelectedTickets(ctx, page.records, input.columnId)));
+      const page = await ticketOrderPage(ctx.storage, "column", 0, 100, { after, column: input.columnId });
+      if (!page.rows.length) break;
+      const archived = await archiveSelectedTickets(ctx, page, input.columnId);
       archivedCount += archived.length;
       // Durable jobs retain bounded IDs, not detached closures holding every archived body.
       // At most one preceding page discovers/queues cleanup while this page writes.
       await cleanup;
       cleanup = archived.length ? enqueueArchivedCleanup(ctx, archived, true) : Promise.resolve();
-      after = String(page.records.at(-1)!.fields.id);
-      if (page.records.length < 100) break;
+      after = String(page.rows.at(-1)!.fields.logical);
+      if (page.rows.length < 100) break;
     }
   } finally {
     await cleanup;

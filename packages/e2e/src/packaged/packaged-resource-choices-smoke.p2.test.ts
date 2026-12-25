@@ -7,7 +7,13 @@ import { expect as browserExpect, chromium } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  signInBrowser,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 import { writeResourceChoicesExtension } from "./resource-choices-fixture";
 
@@ -18,7 +24,7 @@ test("packaged resource actions pass hidden values to dependent choices and subm
   let child: ChildProcess | null = null;
   const browser = await chromium.launch(PACKAGED_DASHBOARD_BROWSER);
   try {
-    writeResourceChoicesExtension(root);
+    writeResourceChoicesExtension(await initializePackagedHome(root));
     const started = await startPackagedServe(root);
     child = started.child;
     const created = await fetch(`${started.baseUrl}/v1/projects`, {

@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import type { ExtensionSessionQuery } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { listTicketFilesTreeCommand } from "./ticket-files";
 
 test("ticket navigation reads only its anchored session history", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Scoped history" } }));
   const queries: ExtensionSessionQuery[] = [];
   await listTicketFilesTreeCommand.run(

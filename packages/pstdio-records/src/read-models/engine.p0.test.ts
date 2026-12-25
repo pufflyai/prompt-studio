@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { emptyRecord } from "../core/merge";
 import { compileModelBundle } from "./compiler";
 import { modelFixture, ticketModel } from "./engine.fixture";
 import { modelArguments, modelQuerySpecs } from "./query";
@@ -206,4 +207,57 @@ test("structured key projections and joint groups retain exact UTF-16 scalar val
   expect(window.rows[0].fields.logical).toBe(logical);
   const summary = await f.engine.summarize({ selection: selected.selection, summary: "counts" });
   expect(summary.groups[0].values).toEqual(["todo", bucket]);
+});
+
+test("an incoming epoch between the last build step and first admission cannot publish an obsolete head", async () => {
+  const f = await fixture([{ id: "before", position: "a" }]);
+  const storage = f.engine.storage;
+  const step = storage.step.bind(storage);
+  let resets = 0;
+  spyOn(storage, "step").mockImplementation((model) => {
+    const ready = step(model);
+    if (ready && !resets) {
+      resets++;
+      queueMicrotask(() =>
+        f.store.commit({
+          meta: { epoch: 1 },
+          puts: [{ ...emptyRecord("planner:000000", "planner/ticket"), val: { id: "after", position: "b" } }],
+        }),
+      );
+    }
+    return ready;
+  });
+
+  const binding = await f.prepare();
+  try {
+    expect(resets).toBe(1);
+    const selected = await f.engine.select({ binding: binding.binding, plan: "all" });
+    const window = await f.engine.project({ selection: selected.selection });
+    expect(window.rows.map((row) => row.fields.logical)).toEqual(["after"]);
+  } finally {
+    await binding.close();
+  }
+});
+
+test("continuous resets leave no published head or leaked candidate after the bounded repair", async () => {
+  const f = await fixture();
+  const storage = f.engine.storage;
+  const step = storage.step.bind(storage);
+  let resets = 0;
+  const changing = spyOn(storage, "step").mockImplementation((model) => {
+    const ready = step(model);
+    if (ready) queueMicrotask(() => f.store.commit({ meta: { epoch: ++resets } }));
+    return ready;
+  });
+
+  try {
+    await expect(f.prepare()).rejects.toMatchObject({ code: "model_not_ready" });
+    expect(resets).toBe(2);
+    expect(f.store.idx.db.query("SELECT count(*) AS n FROM rm_heads").get()).toEqual({ n: 0 });
+    expect(f.store.idx.db.query("SELECT count(*) AS n FROM rm_models").get()).toEqual({ n: 0 });
+  } finally {
+    changing.mockRestore();
+  }
+  const recovered = await f.prepare();
+  await recovered.close();
 });

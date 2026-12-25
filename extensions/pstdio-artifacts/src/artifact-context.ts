@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { type ArtifactRevision, createArtifactService } from "./artifacts";
+import { createArtifactService } from "./artifacts";
 import { extensionId } from "./events";
 import { sites } from "./mounts";
 
@@ -12,9 +12,6 @@ export const serviceFor = (ctx: ExtensionContextBase) =>
     extensionId: ["pstdio.artifacts", "pstdio.pstdio-artifacts"].includes(ctx.extensionId)
       ? ctx.extensionId
       : undefined,
-    ids: ctx.storage.ids,
-    artifacts: ctx.storage.collection<{ id: string }>("artifacts"),
-    revisions: ctx.storage.collection<ArtifactRevision>("revisions"),
-    names: ctx.storage.collection<{ title: string }>("names"),
+    records: ctx.storage.records,
     snapshots: ctx.artifacts.mount(sites.id),
   });

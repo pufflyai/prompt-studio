@@ -7,6 +7,7 @@ import {
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { artifactKinds } from "./src/artifact-catalog";
 import { commands } from "./src/commands";
 import { libraryTarget } from "./src/contracts";
 import { artifactShortcuts } from "./src/keyboard";
@@ -15,6 +16,7 @@ import { artifact, detail, library, view } from "./src/pages";
 import { artifactResources } from "./src/resources";
 
 export default defineExtension({
+  storage: { kinds: artifactKinds },
   defaultLocale: "en",
   translations: {
     fr: packageAsset("./l10n/fr.json", import.meta.url),

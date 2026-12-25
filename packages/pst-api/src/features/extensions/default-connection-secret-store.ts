@@ -1,4 +1,3 @@
-import { isExperimentalSqliteEnabled } from "pst-db/provider";
 import { openConnectionSecretMetadata } from "./connection-secret-metadata";
 import { type ConnectionSecretStore, createFileConnectionSecretStore } from "./connection-secret-store";
 import {
@@ -18,7 +17,7 @@ export const createConnectionSecretStore = async (input: {
   onFallback?: (reason: "unsigned_runtime" | "configured_file" | "keychain_unavailable") => void;
 }) => {
   const file = createFileConnectionSecretStore(input.storageRoot);
-  if (!(input.experimental ?? isExperimentalSqliteEnabled())) return file;
+  if (input.experimental === false) return file;
   const fixedReason = secretFileReason(input);
   let keychain: ConnectionSecretStore | undefined;
   const pending = new Set<string>();

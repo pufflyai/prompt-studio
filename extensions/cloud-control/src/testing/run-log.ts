@@ -6,17 +6,18 @@ import {
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
+import { workQueue } from "../cloud-records";
 import { runDeps } from "./context";
 import { changed } from "./events";
 import { RecoveryBudgetExhausted, recoveryOrder } from "./recovery-budget";
 import { collectLog } from "./run-result";
-import { readRun } from "./run-store";
-import type { RunCollectionDeps, RunRecord } from "./runs";
+import { readRun, runSlot, saveRun } from "./run-store";
+import type { RunCollectionDeps } from "./runs";
 
 type LogIntent = { runId: string; jobId?: string; missingUntil?: number };
-const intents = (store: ExtensionStorageApi) => store.collection<LogIntent>("pending-run-logs");
+const intents = (store: ExtensionStorageApi) => workQueue<LogIntent>(store, "pending-run-logs");
 export async function rememberRunLog(store: ExtensionStorageApi, runId: string, waitForUpload = false) {
-  await intents(store).createIfAbsent(runId, {
+  await intents(store).reserve(runId, {
     runId,
     ...(waitForUpload ? { missingUntil: Date.now() + 30_000 } : {}),
   });
@@ -30,26 +31,19 @@ export async function collectSavedRunLog(deps: RunCollectionDeps, runId: string,
   // the old collector's finalized-result evidence used by claim reconciliation.
   if (initial.summary.status !== "timed_out") throw new Error("Log backfill requires a saved timed-out result.");
   let log = initial.summary.logPath ? { logPath: null, tail: "" } : await collectLog(deps, runId, signal, true);
-  const deadline = (await intents(deps.store).get(runId))?.missingUntil ?? 0;
+  const deadline = (await intents(deps.store).lookup(runId))?.missingUntil ?? 0;
   while (!initial.summary.logPath && !log.logPath && Date.now() < deadline) {
     await delay(Math.min(3000, deadline - Date.now()), undefined, { signal });
     log = await collectLog(deps, runId, signal, true);
   }
   // Cleanup can already have released the workspace. Only enrich the saved result.
-  const recordId = deps.store.records.id(`run:${runId}`);
   while (log.logPath) {
-    const current = await deps.store.records.read(recordId);
-    const record = current.value as unknown as RunRecord;
-    if (current.deleted || record?.summary?.status !== "timed_out" || record.summary.logPath) break;
-    const saved = await deps.store.records.commitIfCurrent({
-      operationId: crypto.randomUUID(),
-      edits: [
-        {
-          recordId,
-          expectedRevision: current.revision,
-          set: { "/summary/logPath": log.logPath, "/summary/tail": log.tail },
-        },
-      ],
+    const current = await runSlot(deps.store, runId);
+    const record = current.run;
+    if (!current.row || record?.summary?.status !== "timed_out" || record.summary.logPath) break;
+    const saved = await saveRun(current, {
+      ...record,
+      summary: { ...record.summary, logPath: log.logPath, tail: log.tail },
     });
     if (saved) break;
   }
@@ -58,8 +52,8 @@ export async function collectSavedRunLog(deps: RunCollectionDeps, runId: string,
 
 async function forgetRunLog(store: ExtensionStorageApi, runId: string) {
   const pending = intents(store);
-  const intent = await pending.get(runId);
-  if (intent) await pending.deleteIfValue(runId, intent);
+  const intent = await pending.lookup(runId);
+  if (intent) await pending.releaseMatching(runId, intent);
 }
 
 export const collectRunLog = defineCommand({
@@ -92,12 +86,12 @@ export async function enqueueRunLog(ctx: LogContext, runId: string) {
   await rememberRunLog(ctx.storage, runId);
   const pending = intents(ctx.storage);
   while (true) {
-    const current = await pending.read(runId);
+    const current = await pending.open(runId);
     if (!current) return;
     const latest = (await readRun(ctx.storage, runId)).summary;
     if (!latest) return;
     if (latest.status !== "timed_out") {
-      await pending.deleteIfValue(runId, current.value);
+      await pending.release(current);
       return;
     }
     const priorId = current.value.jobId;
@@ -108,11 +102,7 @@ export async function enqueueRunLog(ctx: LogContext, runId: string) {
       input: { params: { runId } },
       key: `remote-tests:log:${runId}:${priorId ?? "first"}`,
     });
-    if (
-      !(await pending.updateIfUnchanged(runId, current.revision, { ...current.value, jobId: job.id })) ||
-      incomplete(job)
-    )
-      continue;
+    if (!(await pending.revise(current, { ...current.value, jobId: job.id })) || incomplete(job)) continue;
     return;
   }
 }
@@ -121,7 +111,7 @@ export async function resumeRunLogs(ctx: LogContext) {
   for (const intent of await recoveryOrder(
     ctx.storage,
     "log",
-    await intents(ctx.storage).list(),
+    await intents(ctx.storage).entries(),
     (item) => item.runId,
   )) {
     try {

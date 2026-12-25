@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -26,7 +26,7 @@ for (const resolution of ["conditional", "main"]) {
           version: "1.0.0",
           main: "./extension.ts",
           dependencies: { "parent-dep": "1.0.0" },
-          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+          engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
         }),
       );
       const parent = join(source, "node_modules", "parent-dep");

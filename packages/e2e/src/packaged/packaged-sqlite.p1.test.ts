@@ -8,14 +8,14 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { runTestCommand } from "../scripts/run-test-command";
 import { publishConversionFixture } from "./conversion-extension.fixture";
 import { buildBinary } from "./packaged-helpers";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { legacyFixture, runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { startRegistryWireFixture } from "./registry-wire.fixture";
 
 beforeAll(buildBinary, 300_000);
 
 test(
-  "the compiled SQLite pilot migrates a fresh home and reopens its project outside the checkout",
+  "the compiled SQLite host opens a fresh home and reopens its project outside the checkout",
   async () => {
     const root = mkdtempSync(join(tmpdir(), "pst-packaged-sqlite-"));
     const home = join(root, "home");
@@ -23,12 +23,10 @@ test(
     mkdirSync(folder);
     mkdirSync(home);
     const starters = ["pstdio.home", "pstdio.session-browser", "pstdio.onboarding", "pstdio.skills"];
-    const pilotBuild = process.env.E2E_SQLITE === "1";
     const env = {
       PSTDIO_HOME: home,
-      PSTDIO_EXPERIMENTAL_SQLITE: "1",
       PSTDIO_DB_PATH: join(home, "pstdio.db"),
-      ...(pilotBuild ? { PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({ defaultExtensions: starters }) } : {}),
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({ defaultExtensions: starters }),
     };
     let child: ChildProcess | undefined;
     try {
@@ -53,7 +51,7 @@ test(
       expect(project.status).toBe(200);
       expect(await project.json()).toMatchObject({ name, id });
       expect(existsSync(env.PSTDIO_DB_PATH)).toBe(false);
-      if (pilotBuild) {
+      {
         const response = await fetch(`${next.baseUrl}/v1/projects/${id}/extensions/ui`, {
           headers: runtimeAuthorization(next.descriptor),
         });
@@ -86,16 +84,15 @@ test(
     };
     let child: ChildProcess | undefined;
     let startup = "";
-    const start = async (engine: "0" | "1") => {
+    const start = async (engine: "legacy" | "sqlite") => {
       startup = "";
       const runtime = await startPackagedServe(
         root,
         {
           ...env,
-          PSTDIO_EXPERIMENTAL_SQLITE: engine,
           PSTDIO_DESKTOP_SIDECAR: "1",
         },
-        undefined,
+        engine === "legacy" ? legacyFixture : undefined,
         undefined,
         (chunk, stream) => {
           if (stream === "stdout") startup += chunk.toString();
@@ -115,7 +112,7 @@ test(
     };
     try {
       await publishConversionFixture(registry, root, "legacy");
-      const legacy = await start("0");
+      const legacy = await start("legacy");
       const name = "Before conversion";
       const { id } = (await legacy("projects", folderProjectInput({ name }, folder), 201)) as { id: string };
       const { environmentId } = (await legacy("environment")) as { environmentId: string };
@@ -145,7 +142,7 @@ test(
       const originals = readdirSync(backups).filter((name) => /^sqlite-upgrade-[0-9]+$/.test(name));
       expect(originals).toHaveLength(1);
       for (let attempt = 0; attempt < 2; attempt++) {
-        const sqlite = await start("1");
+        const sqlite = await start("sqlite");
         if (attempt === 0) {
           expect(await sqlite(`${extensions}/${encodeURIComponent(installed.extension.id)}/upgrade`, {})).toMatchObject(
             { extension: { version: "2.0.0" } },

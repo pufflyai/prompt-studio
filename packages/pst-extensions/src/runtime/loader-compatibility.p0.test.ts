@@ -8,6 +8,7 @@ import { loadExtensionPackage } from "./loader";
 
 test.each([
   "^0.0.9",
+  "^0.6.8",
   "^999.0.0",
 ])("keeps incompatible extension identity without executing its code: %s", async (range) => {
   const root = mkdtempSync(join(tmpdir(), "extension-compatibility-"));

@@ -3,7 +3,12 @@ import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DesktopSidecarError, resolveSidecarTarget, validateSidecarArtifact } from "./sidecar-artifact";
+import {
+  createSidecarVerification,
+  DesktopSidecarError,
+  resolveSidecarTarget,
+  validateSidecarArtifact,
+} from "./sidecar-artifact";
 
 const roots: string[] = [];
 const platform = process.platform === "win32" ? "win32" : "darwin";
@@ -93,7 +98,7 @@ describe("desktop sidecar artifact", () => {
   });
 
   test("checks every byte across complete reads and a partial final read", async () => {
-    const content = Uint8Array.from({ length: 3 * 65_536 + 17 }, (_, index) => index % 251);
+    const content = Uint8Array.from({ length: 3 * 1024 * 1024 + 17 }, (_, index) => index % 251);
     const artifact = createArtifact({}, content);
     const input = {
       resourcesPath: artifact.resourcesPath,
@@ -168,4 +173,41 @@ describe("desktop sidecar artifact", () => {
       }),
     ).rejects.toThrow(expect.objectContaining({ code: "version_mismatch" }));
   });
+});
+
+test("an early checksum never admits a replaced sidecar or carries over to a retry", async () => {
+  const artifact = createArtifact();
+  const version = () => "0.25.2";
+  const input = {
+    resourcesPath: artifact.resourcesPath,
+    platform,
+    arch: "x64",
+    appVersion: version(),
+    readVersion: version,
+  } as const;
+  const verification = createSidecarVerification(input);
+  const signal = new AbortController().signal;
+  await verification.prepare();
+  writeFileSync(artifact.binaryPath, "modified-runtime");
+  await expect(verification.resolve(signal)).rejects.toThrow(expect.objectContaining({ code: "checksum_mismatch" }));
+  writeFileSync(artifact.binaryPath, "compiled-runtime");
+  await expect(verification.resolve(signal)).resolves.toBe(artifact.binaryPath);
+});
+
+test("cancelled startup cannot launch a verified sidecar", async () => {
+  const artifact = createArtifact();
+  let executed = false;
+  const verification = createSidecarVerification({
+    resourcesPath: artifact.resourcesPath,
+    platform,
+    arch: "x64",
+    appVersion: "0.25.2",
+    readVersion: () => {
+      executed = true;
+      return "0.25.2";
+    },
+  });
+  await verification.prepare();
+  await expect(verification.resolve(AbortSignal.abort())).rejects.toThrow();
+  expect(executed).toBe(false);
 });

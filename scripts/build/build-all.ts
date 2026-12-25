@@ -1,9 +1,10 @@
+import { preparationDigest, preparationEntries } from "./preparation-digest";
 import { extensionBootstrap } from "./extension-bootstrap";
 import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
-import { nativeMacBytecodeFlags, resolveBuildTargets } from "./build-targets";
+import { nativeBytecodeFlags, resolveBuildTargets } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { buildPackageArtifacts } from "./package-artifacts";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
@@ -13,29 +14,12 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const DATABASE_WORKER = join(process.cwd(), "packages/pstdio-legacy-import/src/db/database-worker/worker.ts");
-const PREPARATION_ENTRIES = [
-  join(process.cwd(), "packages/pst-api/src/features/extensions/extension-preparation-worker.ts"),
-  join(process.cwd(), "packages/pst-extensions/src/runtime/preparation-worker.ts"),
-  DATABASE_WORKER,
-];
-// --root . retains repository-relative worker paths in the compiled virtual filesystem.
-const workerDefines = (target: string) => [
-  "--define",
-  `PSTDIO_BUILD_DATABASE_WORKER=${JSON.stringify(
-    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pstdio-legacy-import/src/db/database-worker/worker.js`,
-  )}`,
-];
+const { workers: PREPARATION_ENTRIES, compilers } = preparationEntries(process.cwd());
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 
 // 1. Build all packages
 console.log("Building packages...");
 buildPackageArtifacts();
-
-// 1b. Vendor PGlite runtime assets locally so the embedded imports do not reach
-//     into node_modules. Idempotent: skipped when files are already up to date.
-console.log("Vendoring PGlite runtime assets into packages/pstdio-legacy-import/vendor...");
-await $`bun run --cwd packages/pstdio-legacy-import vendor:pglite`;
 
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
@@ -59,6 +43,7 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
 // 4. Bundle the selected starters and record their immutable registry identities.
 const registryRef = bakedExtensionReleaseRef();
+const workerDigest = await preparationDigest(compilers);
 
 const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
 const nativePackage = `cli-${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
@@ -72,6 +57,7 @@ for (const { target, pkg, bin } of buildTargets) {
   const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
+    "--define", `PSTDIO_BUILD_PREPARATION_DIGEST=${JSON.stringify(workerDigest)}`,
     "--define", `PSTDIO_BUILD_DESKTOP_RELEASE=${process.env.PSTDIO_BUILD_DESKTOP_RELEASE === "1"}`,
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
@@ -87,7 +73,7 @@ for (const { target, pkg, bin } of buildTargets) {
     chmodSync(outfile, 0o755);
   } else {
     console.log(`\nCompiling for ${target}...`);
-    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;
+    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} --outfile ${outfile}`;
   }
   assertCoreBinarySize(outfile);
   console.log(`  → ${relative(".", outfile)}`);

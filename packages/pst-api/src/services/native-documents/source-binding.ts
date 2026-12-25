@@ -102,7 +102,7 @@ export const resolveNativeSource = async (
 ) => {
   const address = await resolveNativeDeclaration(deps, owner, source);
   if (deps.extensionApiMode?.storage === "records" && source.kind === "artifact" && address.recordId)
-    return resolveArtifactField(deps, owner, source, address.recordId, address.documentKey, observation?.content);
+    return resolveArtifactField(deps, owner, source, address.recordId, address.documentKey, observation);
   if (deps.extensionApiMode?.storage === "records" && source.kind === "blob")
     return resolveBlobField(deps, owner, address.documentKey, source.id, observation?.content);
   if (deps.extensionApiMode?.storage === "records" && address.recordId && "field" in address && address.field)

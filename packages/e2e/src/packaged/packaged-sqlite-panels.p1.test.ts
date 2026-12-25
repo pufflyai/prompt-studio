@@ -34,7 +34,6 @@ test(
       const env = {
         PSTDIO_HOME: home,
         PSTDIO_LOG_PATH: join(root, "host.jsonl"),
-        PSTDIO_EXPERIMENTAL_SQLITE: "1",
         PSTDIO_DB_PATH: join(home, "pstdio.db"),
         PSTDIO_DEFAULT_EXTENSIONS: await packagedFixtureExtensions(root, [], ["panels", "mode"]),
       };

@@ -134,10 +134,10 @@ for (const scenario of ["tests", "preview", "interrupted", "denied"] as const)
         );
       deps.saveLog = async () => "/local/check.log";
       if (scenario === "interrupted") {
-        const set = deps.store.set.bind(deps.store);
-        deps.store.set = async (key, value) => {
-          if (key.startsWith("run:")) throw new Error("storage interrupted");
-          return set(key, value);
+        const commit = deps.store.records.commit;
+        deps.store.records.commit = async (group) => {
+          if (group.edits.some((edit) => edit.kind === "runs")) throw new Error("storage interrupted");
+          return commit(group);
         };
         await expect(startRun(deps, { kind, root, ref: "HEAD" })).rejects.toThrow("storage interrupted");
         expect(await recoverWorkspaceCreations(ctx)).toBe(true);

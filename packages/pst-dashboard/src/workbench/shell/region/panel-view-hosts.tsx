@@ -33,6 +33,7 @@ import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
+import { InitialResourcePending } from "../workbench/use-initial-resource";
 import { movePanelHost } from "./move-panel-host";
 import { RegionScrollArea } from "./region-scroll-area";
 import { useRetainedViewPlacements } from "./use-retained-view-placements";
@@ -260,6 +261,7 @@ const PanelViewPortal = (props: {
 const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots }) => {
   "use no memo";
   const { workbench, slots } = props;
+  const pending = useContext(InitialResourcePending);
   useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const layout = useWorkbenchStore(workbench.layout.store, (state) => state.layout);
   const pageState = useWorkbenchStore(workbench.pages.store, (state) => state);
@@ -275,6 +277,7 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
   const current = [
     ...(content ? [content] : []),
     ...viewRegions.flatMap((region) => {
+      if (pending && (isPanel(region) ? region : getWorkbenchPanelForMenuRegion(region)) !== "main") return [];
       const eligible = eligibleIn(region);
       const selected = getActivePlacement({ ...layout.regions[region], widgets: eligible });
       return eligible.filter(

@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import extension from "./extension";
 import { fixture } from "./src/commands/project.fixture";
 import { ticketMarkdownPath } from "./src/data/draft-storage";
+import { plannerStorage } from "./src/data/planner-storage.fixture";
 import { observeStorageReads } from "./src/data/storage-reads.fixture";
 import { putTicket, ticketContext, ticketsCollection } from "./src/data/ticket-context.fixture";
 import type { Ticket } from "./src/data/types";
@@ -21,7 +21,7 @@ const fileMount = (root: string) => ({
     writeFileSync(absolutePath, content);
   },
 });
-const seedBacklogTicket = async (storage: ReturnType<typeof createMemoryStorage>) =>
+const seedBacklogTicket = async (storage: ReturnType<typeof plannerStorage>) =>
   putTicket(storage, {
     id: "ticket-1",
     shorthand: "T-1",
@@ -48,7 +48,7 @@ describe("pst planner extension contributions", () => {
 });
 describe("pst planner workspace contributions", () => {
   test("copies the linked ticket file when a ticket worktree is created", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await seedBacklogTicket(storage);
     const worktreePath = mkdtempSync(join(tmpdir(), "planner-worktree-"));
     try {
@@ -82,7 +82,7 @@ describe("pst planner workspace contributions", () => {
     }
   });
   test("copies an existing local ticket file into a ticket worktree", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await seedBacklogTicket(storage);
     const repoPath = mkdtempSync(join(tmpdir(), "planner-repo-"));
     const worktreePath = mkdtempSync(join(tmpdir(), "planner-worktree-"));

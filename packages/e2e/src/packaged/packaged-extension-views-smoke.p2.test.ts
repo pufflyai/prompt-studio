@@ -3,7 +3,8 @@ import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { savedViewsKind } from "@pstdio/sdk/extensions";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -23,14 +24,15 @@ test("packaged extension commands share project saved views", async () => {
         publisher: "test",
         version: "1.0.0",
         main: "./extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
       join(source, "extension.ts"),
       `
 export default {
- views:[{id:"tasks",ref:{kind:"view",id:"tasks"},title:"Tasks",body:{kind:"kanban",query:()=>({rows:[]})}}],
+ storage:${JSON.stringify({ kinds: { view: savedViewsKind } })},
+ views:[{id:"tasks",ref:{kind:"view",id:"tasks"},title:"Tasks",body:{kind:"kanban",views:{kind:"view"},query:()=>({rows:[]})}}],
  settingsPanels:[{id:"workflow",ref:{kind:"settings-panel",id:"workflow"},view:{kind:"view",id:"tasks"},slot:{extensionId:"pstdio",kind:"settings-panel",id:"extension.settings"}}],
  commands:[{id:"save",ref:{kind:"command",id:"save"},title:"Save",mutating:true,params:{},async run(ctx){
    const board={kind:"view",id:"tasks"};

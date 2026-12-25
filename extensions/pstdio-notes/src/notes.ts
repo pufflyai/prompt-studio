@@ -64,7 +64,9 @@ export const writeNote = (mount: NotesMount, id: string, content: string) =>
 /** Shared editors own the complete source; ordinary body edits must keep its header bytes. */
 export const writeNoteSource = (mount: NotesMount, id: string, content: string) =>
   writeResourceInOrder(id, async () => {
-    const current = await readNoteDocument(mount, id);
+    const stored = await readNoteSource(mount, id);
+    const current = parseNoteDocument(stored);
+    if (current.title === undefined) current.title = await readSidecar(mount, titlePath(id));
     const document = parseNoteDocument(content);
     let next = content;
     if (!document.title) {
@@ -72,8 +74,10 @@ export const writeNoteSource = (mount: NotesMount, id: string, content: string) 
       if (document.title === undefined) next = buildNoteDocument(document.body, title, document.fields);
       else if (title) next = content.replace(/^title:[^\r\n]*/m, () => `title: ${quoteYamlScalar(title)}`);
     }
-    await mount.updateText(notePath(id), next);
-    if (await mount.exists(titlePath(id))) await mount.delete(titlePath(id));
+    if (next !== stored) await mount.updateText(notePath(id), next);
+    const sidecar = await mount.exists(titlePath(id));
+    if (sidecar) await mount.delete(titlePath(id));
+    return next !== stored || sidecar;
   });
 export const deleteNote = (mount: NotesMount, id: string) => writeResourceInOrder(id, () => mount.delete(id));
 

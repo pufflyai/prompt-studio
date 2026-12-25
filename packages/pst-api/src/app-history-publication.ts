@@ -1,5 +1,6 @@
 import { hostname } from "node:os";
 import { setImmediate } from "node:timers/promises";
+import type { ApprovalRequest } from "pst-api-contracts";
 import { createHistoryPublicationCoordinator } from "./services/core-records/history/publication-coordinator";
 import { historyReferenceWriter } from "./services/core-records/history/references";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
@@ -11,6 +12,10 @@ interface HistoryPublicationInput {
   identity: ReturnType<typeof createPersonalIdentity>;
   projectWork: ReturnType<typeof createProjectWork>;
   deviceId: string;
+  approvals?: {
+    current(id: string): ApprovalRequest[];
+    watch(changed: (id: string) => void): () => void;
+  };
   onError: (error: unknown) => void;
 }
 const combined = (failures: unknown[]) =>
@@ -118,6 +123,7 @@ export const createAppHistoryPublication = (input: HistoryPublicationInput) => {
     projectWork: input.projectWork,
     privateOwner: input.state.privateOwner,
     deviceId: input.deviceId,
+    pendingApprovals: input.approvals?.current,
     publishReference: historyReferenceWriter(input.state.manager.records, input.deviceId, hostname() || input.deviceId),
     signal,
     subscribeLocalMutations: input.state.app.observeHistoryChanges,
@@ -238,6 +244,17 @@ export const createAppHistoryPublication = (input: HistoryPublicationInput) => {
         started = true;
         try {
           stops.push(input.state.app.observeHistoryChanges(wake));
+          if (input.approvals)
+            stops.push(
+              input.approvals.watch((id) => {
+                if (closing) return;
+                try {
+                  if (input.state.local.history.requestSessionPublication(id)) wake();
+                } catch (error) {
+                  input.onError(error);
+                }
+              }),
+            );
           stops.push(
             input.identity.watch(() => {
               if (closing || acceptedVersion === input.identity.version) return;

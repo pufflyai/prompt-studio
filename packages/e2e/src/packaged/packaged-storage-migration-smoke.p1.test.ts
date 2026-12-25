@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -38,37 +38,43 @@ test("packaged extensions own retryable data versions across concurrent calls an
         publisher: "test",
         version: "1.0.0",
         main: "./extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
       join(sourcePath, "extension.ts"),
-      `export default { resourceKinds: [{ id: "note", ref: {kind:"resource-kind",id:"note"}, prefix: "NT" }], commands: [{
+      `export default { storage: { kinds: { imported: {}, attempt: {}, state: {}, note: {} } }, resourceKinds: [{ id: "note", ref: {kind:"resource-kind",id:"note"}, prefix: "NT" }], commands: [{
         id: "import", ref: { kind: "command", id: "import" }, title: "Import",
         params: { version: { type: "number", required: true }, fail: { type: "boolean" } },
         async run(ctx, params) {
-          await ctx.storage.migrate(params.version, async (previous, migration) => {
+          const { records } = ctx.storage;
+          await records.migrate(params.version, async (previous, migration) => {
             const id = migration.id("source", "nt");
-            await ctx.storage.records.commit({
-              operationId: migration.id("import", "op"), edits: [{ recordId: id, replace: {
-                source: "imported", position: migration.position(0, "source")
-              } }]
+            await records.commit({
+              operationId: migration.id("import", "op"),
+              edits: [{ id, kind: "imported", replace: { source: "imported", position: migration.position(0, "source") } }]
             });
-            await ctx.storage.set("sourceId", id);
-            await ctx.storage.set("attempts", (await ctx.storage.get("attempts") ?? 0) + 1);
+            const attempts = ((await records.get("progress"))?.value.attempts ?? 0) + 1;
+            await records.commit({
+              operationId: records.ids.create(),
+              edits: [
+                { id: records.ids.create(), kind: "attempt", replace: { previous } },
+                { id: "progress", kind: "state", replace: { sourceId: id, attempts, previous } }
+              ]
+            });
             if (params.fail) throw new Error("Import interrupted");
             await Bun.sleep(20);
-            await ctx.storage.set("previous", previous);
           });
-          const position = ctx.storage.positions.between();
-          return { id: ctx.storage.ids.create("nt"), allocated: await ctx.resources.allocate({kind: "note", idPrefix: "nt"}),
-            positions: [position, ctx.storage.positions.between(position)],
-            sourceId: await ctx.storage.get("sourceId"),
-            importedPosition: (await ctx.storage.records.read(await ctx.storage.get("sourceId"))).value.position,
-            imports: (await ctx.storage.records.list()).filter(record => record.value?.source === "imported").length,
-            attempts: await ctx.storage.get("attempts"), previous: await ctx.storage.get("previous"),
-            recordAttempts: (await ctx.storage.records.read(ctx.storage.records.id("attempts"))).value,
-            legacy: await ctx.storage.readLegacy("missing") ?? null };
+          const position = records.positions.between(null, null);
+          const { sourceId, previous, attempts } = (await records.get("progress")).value;
+          return { id: records.ids.create("nt"), allocated: await ctx.resources.allocate({
+              kind: "note", idPrefix: "nt", operationId: records.ids.create(), record: { kind: "note", value: { position } }
+            }),
+            positions: [position, records.positions.between(position, null)], sourceId,
+            importedPosition: (await records.get(sourceId)).value.position,
+            imports: await records.count({ kind: "imported" }), attempts, previous,
+            recordAttempts: await records.count({ kind: "attempt" }),
+            missing: await records.get("missing") ?? null };
         }
       }] };`,
     );
@@ -98,7 +104,7 @@ test("packaged extensions own retryable data versions across concurrent calls an
     };
     expect(await execute({ version: 1, fail: true })).toMatchObject({ outcome: { ok: false } });
     expect(await execute({ version: 1 })).toMatchObject({
-      outcome: { ok: true, value: { attempts: 2, recordAttempts: 2, previous: 0, legacy: null, imports: 1 } },
+      outcome: { ok: true, value: { attempts: 2, recordAttempts: 2, previous: 0, missing: null, imports: 1 } },
     });
     const concurrent = await Promise.all([execute({ version: 2 }), execute({ version: 2 })]);
     for (const result of concurrent)

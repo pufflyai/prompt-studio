@@ -1,9 +1,10 @@
+import { recordTextRoot } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { Page } from "../scripts/playwright-test";
 
 type Observation =
   | { kind: "composition"; type: string; data: string; trusted: boolean }
-  | { kind: "submit"; update: string; sequence: number; composing: boolean; started: number; ended: number }
+  | { kind: "submit"; update: string; sequence?: number; composing: boolean; started: number; ended: number }
   | { kind: "snapshot"; state: string; revision: number; composing: boolean; via: "open" | "stream" };
 
 /** Observe public HTTP bytes and trusted DOM input without consuming extra stream data. */
@@ -17,7 +18,7 @@ export const observePublicTextInput = async (page: Page) => {
       try {
         Y.applyUpdate(document, Buffer.from(record.state, "base64"));
         snapshots.push({
-          text: document.getText("content").toString(),
+          text: document.getText(recordTextRoot(document.share)).toString(),
           revision: record.revision,
           composing: record.composing,
           via: record.via,
@@ -92,9 +93,12 @@ export const observePublicTextInput = async (page: Page) => {
       if (url.endsWith("/text-editing/open")) return JSON.parse(init.body).initial?.memberId;
       if (!url.endsWith("/text-editing/request")) return;
       const { request } = JSON.parse(init.body);
-      if (request.operation === "submit")
-        record({ kind: "submit", update: request.update, sequence: request.sequence, composing, started, ended });
-      if (request.operation === "open" || request.operation === "openSelected") return request.memberId;
+      // A child submits its pending update when joining, then closes. Keep observing the parent's stream.
+      const opening = ["open", "openSelected"].includes(request.operation);
+      if (!opening && request.operation !== "submit") return;
+      const update = opening ? request.pendingUpdate : request.update;
+      if (update) record({ kind: "submit", update, sequence: request.sequence, composing, started, ended });
+      return opening && !request.recordDraft && request.memberId;
     };
     const originalFetch = window.fetch.bind(window);
     window.fetch = (async (...args: Parameters<typeof window.fetch>) => {

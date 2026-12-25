@@ -7,6 +7,7 @@ import {
   type ResourceRef,
   resourceKey,
 } from "@pstdio/sdk/extensions";
+import { ensureLinkTargets } from "./catalog";
 import { type GithubIdentity, parsePullRequest, parseRun, pullRequestResource, runResource } from "./identity";
 import { type Check, readPullRequests } from "./pull-requests";
 
@@ -87,7 +88,11 @@ export const link = defineCommand({
     }
     const changes = await linkChanges(ctx.resources, from, resource, runs, role);
     ctx.signal.throwIfAborted();
-    if (changes.length) await ctx.resources.addAnchors(from, changes);
+    if (changes.length) {
+      await ensureLinkTargets(ctx.storage, changes);
+      ctx.signal.throwIfAborted();
+      await ctx.resources.addAnchors(from, changes);
+    }
     return { resource, runs };
   },
 });

@@ -20,7 +20,7 @@ const env = {
   ...process.env,
   HOME: home,
   PSTDIO_HOME: `${home}/.pstdio`,
-  PSTDIO_DB_PATH: `${home}/.pstdio/data`,
+  PSTDIO_DB_PATH: `${home}/.pstdio/pstdio.db`,
   PSTDIO_DISABLE_EMBED_MANIFEST: "1",
   PSTDIO_DEFAULT_EXTENSIONS: "[]",
   NODE_EXTRA_CA_CERTS: `${directory}/ca.pem`,

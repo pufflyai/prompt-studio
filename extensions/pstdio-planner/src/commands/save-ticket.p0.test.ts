@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
 import { updateTicket } from "../data/collections";
 import { ticketFilesDir, ticketMarkdownPath } from "../data/draft-storage";
 import { updateTicketFile } from "../data/file-operations";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
-import { readTicketFileContent } from "../data/ticket-file-content";
+import { readTicketFileContent, ticketFileGroup } from "../data/ticket-file-content";
 import { readTicketImageCheckout } from "../data/ticket-image-checkout";
 import { plannerTicketsChanged } from "../events";
 import { attachTicketFileCommand } from "./attach-ticket-file";
@@ -15,7 +16,7 @@ import { updateTicketCommand } from "./update-ticket";
 import { writeTicketCommand } from "./write-ticket";
 
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedDefaultStatuses(storage);
   await seedDefaultTags(storage);
   return { storage, projectFiles: createMemoryRepoFiles() };
@@ -54,7 +55,7 @@ test("save racing a file edit from the editor leaves every file readable", async
 
   const saved = (await ticketsCollection(storage).get(ticket.id))!;
   expect(saved.files).toHaveLength(1);
-  expect(await readTicketFileContent(storage, ticket.id, saved.files![0])).toBe("editor notes");
+  expect(await readTicketFileContent(storage, saved.files![0])).toBe("editor notes");
 });
 
 // A ticket with a saved local image, whose local copy has since changed.
@@ -72,10 +73,10 @@ const ticketWithChangedImage = async () => {
   const [ticket] = await ticketsCollection(storage).list();
   const imageBytes = async () => {
     const stored = (await ticketsCollection(storage).get(ticket.id))!;
-    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticket.id } }).files;
+    const blobs = storage.files;
     const saved = stored.attachments!.filter((attachment) => attachment.name === "diagram.png");
     // The replaced image is deleted, so the ticket keeps only the blob it uses.
-    expect(await blobs.list()).toHaveLength(1);
+    expect(await blobs.list(ticketFileGroup(ticket.id))).toHaveLength(1);
     return Promise.all(saved.map(async (attachment) => [...(await blobs.getBytes(attachment.id))]));
   };
   return { storage, projectFiles, ticket, image, save, imageBytes };
@@ -164,7 +165,7 @@ test("overlapping saves with different images leave a checkout that names only s
 });
 
 test("saving local ticket edits notifies views after storing the body and files", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const projectFiles = createMemoryRepoFiles();
   const { shorthand } = await writeTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Original" }, overrides: { projectFiles } }),
@@ -190,7 +191,7 @@ test("saving local ticket edits notifies views after storing the body and files"
               files: [expect.objectContaining({ name: "notes.md" })],
             });
             const [file] = (await ticketsCollection(storage).get(ticket.id))!.files!;
-            expect(await readTicketFileContent(storage, ticket.id, file!)).toBe("Updated notes");
+            expect(await readTicketFileContent(storage, file!)).toBe("Updated notes");
             events.push({ event, payload });
             return { delivered: 0 };
           },

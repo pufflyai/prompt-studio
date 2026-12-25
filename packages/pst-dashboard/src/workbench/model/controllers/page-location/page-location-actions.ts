@@ -93,11 +93,14 @@ export const createPageLocationControllerActions = <Value>(
     },
     isCurrentProjectUrl: (projectId) => isWorkbenchProjectUrl(input.browser.current().url, projectId),
     hasCurrentPageUrl: (projectId) => hasResolvableCurrentPageUrl(actions, projectId),
-    getBootLocation(projectId) {
+    getBootLocation(projectId, source) {
       try {
-        if (isExplicitPageUrl(input.browser.current().url, projectId)) {
-          return actions.resolveUrl(projectId, input.browser.current())?.location;
+        const current = input.browser.current();
+        if (isExplicitPageUrl(current.url, projectId)) {
+          // Browser history can carry an old account's labels, metadata and parents.
+          return actions.resolveUrl(projectId, source === "url-only" ? { url: current.url } : current)?.location;
         }
+        if (source === "url-only") return undefined;
         const saved = input.persistence.load(projectId);
         if (saved) return saved.location ? actions.normalizeStored(saved.location).location : undefined;
         const page = eligibleDefaultPage(input);

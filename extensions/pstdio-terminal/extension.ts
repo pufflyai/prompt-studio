@@ -3,6 +3,7 @@ import { terminals } from "./src/resources";
 import { openTerminal, openWorkspaceTerminal, terminal, terminalPlacement, terminalResource } from "./src/terminal";
 
 export default defineExtension({
+  storage: { kinds: { terminal: {}, lastTerminal: { upgrade: { prefix: "last-terminal:" } } } },
   commandPaletteResources: [terminals],
   resourceKinds: [terminalResource],
   commands: [openTerminal, openWorkspaceTerminal],

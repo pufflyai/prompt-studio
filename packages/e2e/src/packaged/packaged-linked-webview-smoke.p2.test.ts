@@ -7,7 +7,12 @@ import type { WorkbenchExtensionMetadata } from "pst-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeExtensionWithDependency } from "./extension-fixtures";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
 setupPackagedSmokeTests();
@@ -16,7 +21,7 @@ test("serves compiled webviews through linked package directories", async () => 
   const root = mkdtempSync(join(tmpdir(), "packaged-linked-webview-"));
   let child: ChildProcess | null = null;
   try {
-    const extensionPath = writeExtensionWithDependency(root);
+    const extensionPath = writeExtensionWithDependency(await initializePackagedHome(root));
     const nodeModules = join(extensionPath, "node_modules");
     const store = join(root, "dependency-store");
     mkdirSync(store);
@@ -64,7 +69,7 @@ test("serves compiled webviews through linked package directories", async () => 
     const modulePath = new URL(view.body.webview.moduleUrl!, started.baseUrl).pathname.split("/");
     const installedExtensionId = modulePath[5];
     const bundle = join(
-      root,
+      started.home,
       "cache/extension-webviews",
       installedExtensionId,
       "test.dep-ext.view.linked/dist/module.js",

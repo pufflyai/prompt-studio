@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { channelsStorage } from "./channels-storage.fixture";
 import type { Delivery } from "./delivery";
 import { planReplySegments } from "./reply-segments";
-import { channelIndexes, readDeliveryText, readOutgoingText, stageDelivery } from "./store";
+import { readDeliveryText, readOutgoingText, stageDelivery } from "./store";
 
 const ticket = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner";
 const path = `/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticket)}`;
@@ -22,7 +22,7 @@ const delivery = (id: string, extra: Partial<Delivery> = {}): Delivery => ({
 });
 
 test("a posted message gets its ticket links rewritten once, when it is sent", async () => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = channelsStorage();
   await stageDelivery(storage, delivery("alert"), `Review [PS-7](${path}).`);
   expect(await readOutgoingText(storage, { id: "alert" })).toBe(`Review [PS-7](${ticket}).`);
   // The stored text, which later steps compare with the answer, is unchanged.
@@ -30,7 +30,7 @@ test("a posted message gets its ticket links rewritten once, when it is sent", a
 });
 
 test("segments of a long reply are sent as split, without a second rewrite", async () => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = channelsStorage();
   // The second segment continues a code block that quotes a dashboard path.
   const reply = `~~~\n${"c".repeat(2_990)}\n${path}\n~~~\nFiled [PS-7](${path}).`;
   const segments = planReplySegments("thread", "request", reply);

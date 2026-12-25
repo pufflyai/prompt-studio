@@ -1,6 +1,11 @@
-import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
+import {
+  applySessionMessagePatch,
+  type ChatDraft,
+  type ChatQueuedRequest,
+  type ChatRendererAction,
+} from "@pstdio/sdk/extensions";
 import type { UnresolvedSubmissionError } from "@pstdio/ui";
-import { applySessionMessagePatch, type SessionMessage } from "@pstdio/ui/chat-ui";
+import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import { createPendingChatQueuePresentation, identifyHeldDirectSends } from "./chat-pending-queue";
 import { createChatSubmissionHistory } from "./chat-submission-history";
 import { chatMessageIdentity, claimSubmittedChatMessages } from "./chat-submission-identity";

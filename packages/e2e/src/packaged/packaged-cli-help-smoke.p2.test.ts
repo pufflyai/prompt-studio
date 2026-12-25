@@ -7,7 +7,12 @@ import { writeCliHelpExtension } from "../helpers/cli-help-extension";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
 setupPackagedSmokeTests();
@@ -16,7 +21,7 @@ test("packaged command help translates parameter descriptions", async () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-cli-help-"));
   let child: ChildProcess | undefined;
   try {
-    writeCliHelpExtension(root);
+    writeCliHelpExtension(await initializePackagedHome(root));
     const started = await startPackagedServe(root);
     child = started.child;
     const response = await fetch(`${started.baseUrl}/v1/projects`, {

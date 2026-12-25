@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { openTerminal, openWorkspaceTerminal, terminal, terminalPlacement } from "./terminal";
+import { terminalStorage } from "./terminal-storage.test-fixture";
 
 const fixture = () => {
   const workspaces = [
@@ -17,7 +18,7 @@ const fixture = () => {
   const opened: unknown[] = [];
   let next = 0;
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: terminalStorage(),
     params: {},
     overrides: {
       projectId: "project",
@@ -26,7 +27,14 @@ const fixture = () => {
         getDefault: async () => workspaces[0]!,
         get: async (id) => workspaces.find((workspace) => workspace.id === id) ?? null,
       },
-      resources: { allocate: async () => ({ id: `terminal-${++next}`, shorthand: `TE-${next}` }) },
+      resources: {
+        allocate: async ({ kind, record, operationId }) => {
+          expect(operationId).toBeTruthy();
+          expect(record.kind).toBe("terminal");
+          expect(record.value.workspaceId).toBeString();
+          return { kind, aliases: [], id: `terminal-${++next}`, shorthand: `TE-${next}` };
+        },
+      },
       navigation: {
         open: (target) => {
           opened.push(target);

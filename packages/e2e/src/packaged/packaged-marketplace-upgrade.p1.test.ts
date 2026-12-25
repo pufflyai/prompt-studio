@@ -5,14 +5,20 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, expect as expectPage } from "@playwright/test";
 import type { ListProjectExtensionsResponse } from "pst-api-contracts";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { packExtension } from "pst-extensions/distribution";
 import { extensionSourceGit as runGit } from "pst-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { buildBinary, runPackagedAsync } from "./packaged-helpers";
-import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  signInBrowser,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { startRegistryWireFixture } from "./registry-wire.fixture";
 
 beforeAll(() => {
@@ -101,7 +107,7 @@ test("upgrades UI Canvas with its standalone webview dependencies", async () => 
     const previousVersion = "0.0.0";
     writeExtension(target, {
       displayName: "UI Canvas",
-      enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
+      enginesPstdio: `^${recordsExtensionApi.apiVersion}`,
       name: "canvas",
       version: previousVersion,
     });
@@ -136,7 +142,7 @@ test("upgrades UI Canvas with its standalone webview dependencies", async () => 
     expect(previous).toMatchObject({ version: previousVersion, canUpgrade: true });
 
     const output = await runPackagedAsync(["extensions", "update", "canvas", "--project-id", id], projectPath, {
-      PSTDIO_HOME: root,
+      PSTDIO_HOME: runtime.home,
       PSTDIO_API_URL: runtime.baseUrl,
       PSTDIO_API_TOKEN: runtime.descriptor.token,
     });
@@ -163,13 +169,13 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
   const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-marketplace-upgrade-"));
   const registry = await startRegistryWireFixture();
   const projectRepository = createProjectRepository(tempRoot);
-  seedAdoptedSkills(tempRoot);
+  seedAdoptedSkills(await initializePackagedHome(tempRoot));
   let child: ChildProcess | null = null;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
 
   try {
     const planner = join(tempRoot, "sources", "extensions", "pstdio-planner");
-    writePlanner(join(tempRoot, "sources"), "0.10.0", `^${legacyExtensionApi.apiVersion}`);
+    writePlanner(join(tempRoot, "sources"), "0.10.0", `^${recordsExtensionApi.apiVersion}`);
     await publish(registry, tempRoot, planner);
     const [runtime, launched] = await Promise.allSettled([
       startPackagedServe(tempRoot, {
@@ -203,7 +209,7 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
     };
     expect(project.extension_warnings).toBeUndefined();
 
-    writePlanner(join(tempRoot, "sources"), "0.11.0", `^${legacyExtensionApi.apiVersion}`);
+    writePlanner(join(tempRoot, "sources"), "0.11.0", `^${recordsExtensionApi.apiVersion}`);
     await publish(registry, tempRoot, planner);
     const extensionsResponse = await fetch(`${started.baseUrl}/v1/projects/${project.id}/extensions`, {
       headers: runtimeAuthorization(started.descriptor),

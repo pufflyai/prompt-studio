@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { readTestOutput } from "./deployed-machine-output";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 test("test output consumes each page and preserves stored-wins and live-message order within its tail", async () => {
   let firstPageConsumed = false;
@@ -55,10 +56,10 @@ test("test output consumes each page and preserves stored-wins and live-message 
   expect(output).not.toContain("\x1b");
 });
 
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 
 test("a signed-in project job displays its bounded workspace log without a conversation", async () => {
-  const ctx = makeCommandContext({ params: {}, storage: createMemoryStorage(), projectId: "project" });
+  const ctx = makeCommandContext({ params: {}, storage: createRunStorage(), projectId: "project" });
   const session = {
     accountId: "account",
     deviceId: "device",

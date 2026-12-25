@@ -1,9 +1,7 @@
 import { expect, test } from "bun:test";
 import { activityList } from "./agent-ui";
 import { openSettings } from "./editors";
-import { runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
-import { routineIndex } from "./routine-indexes";
 import { createRoutine, pauseRoutine, readRoutine } from "./routines";
 
 // The first full Supervisor fixture can exceed Bun's default timeout on Windows CI.
@@ -26,9 +24,8 @@ test("context destinations keep independent side tabs for the same agent", async
 }, 15_000);
 test("Activity shows the next three enabled routines in order", async () => {
   const { ctx, agent } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
-  const initial = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
-  const routines = [await readRoutine(ctx, String(initial.records[0]!.fields.id))];
+  const initial = await ctx.storage.records.query({ kind: "routines", limit: 100 });
+  const routines = [await readRoutine(ctx, String(initial.rows[0]!.value.id))];
   for (const time of ["22:00", "03:45", "16:00", "09:20", "10:00"]) {
     routines.push(
       await createRoutine(ctx, { agentId: agent.id, name: `Task ${time}`, time, timezone: "UTC", prompt: "Review" }),

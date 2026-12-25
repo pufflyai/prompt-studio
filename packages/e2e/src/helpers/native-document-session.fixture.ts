@@ -3,9 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
 import { createApp } from "pst-api/app";
-import { createNativeSourceKey } from "pst-api-contracts";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import * as Y from "yjs";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 type DelayedSubscription = { id: string; release: Promise<void> };
 
@@ -73,7 +71,7 @@ export const createNativeDocumentSessionFixture = async () => {
     name: "native-session",
     version: "1.0.0",
     main: "./extension.ts",
-    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+    engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
   };
   await Bun.write(join(extensionPath, "package.json"), JSON.stringify(manifest));
   await Bun.write(
@@ -87,8 +85,8 @@ export const createNativeDocumentSessionFixture = async () => {
   await Bun.write(join(root, "notes.md"), "first\nlast");
   const handle = await createApp({
     config: {
-      database: { path: ":memory:" },
-      storage: { root: join(root, "storage") },
+      database: { path: join(process.env.PSTDIO_HOME, "pstdio.db") },
+      storage: { root: join(process.env.PSTDIO_HOME, "storage") },
       sync: { eventBufferSize: 1000 },
       automation: { runsPerMinute: 60 },
       extensions: { buildWebviews: false, release: null },
@@ -219,21 +217,6 @@ export const createNativeDocumentSessionFixture = async () => {
       };
       pause = gate;
       return gate;
-    },
-    async adopt(state: Uint8Array) {
-      const owner = { workbenchId: project.id, extensionId: "example.native-session" };
-      const fileId = createNativeSourceKey(["workspace", "notes.md"]);
-      const text = handle.deps.extensionStorageService.openNativeTextDocument({ owner, fileId });
-      const remote = new Y.Doc();
-      Y.applyUpdate(remote, state);
-      const candidate = await text.store.initialHistory.prepare(owner, remote);
-      try {
-        const merged = await text.store.initialHistory.merge(owner, candidate ?? remote);
-        merged?.destroy();
-      } finally {
-        candidate?.destroy();
-        remote.destroy();
-      }
     },
     close: async () => {
       await handle.close();

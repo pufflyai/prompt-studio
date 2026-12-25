@@ -34,7 +34,6 @@ export const checkCloudProjectUpgrade = async (
       directory,
       {
         NODE_EXTRA_CA_CERTS: certificate.cert,
-        PSTDIO_DB_PATH: join(directory, "pstdio.db"),
         PSTDIO_DEFAULT_EXTENSIONS: "",
         PSTDIO_LOG_PATH: join(evidence, `${name}-${phase}.jsonl`),
         GITHUB_TOKEN: "",

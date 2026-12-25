@@ -1,7 +1,8 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import { saveIdentity } from "./catalog";
 import { runsChanged } from "./events";
 import { evidenceReader, githubJson, requireKnownHost } from "./github-process";
-import { type GithubIdentity, parseRun, runResource } from "./identity";
+import { parseRun, runResource } from "./identity";
 
 interface RunEvidence {
   databaseId: number;
@@ -20,7 +21,7 @@ interface RunEvidence {
 export const importRun = async (ctx: Pick<ExtensionContextBase, "storage" | "events" | "projectId">, url: string) => {
   const run = parseRun(url);
   if (!run) throw new Error("Use a GitHub Actions run or job URL.");
-  const created = await ctx.storage.collection<GithubIdentity>("ci-runs").createIfAbsent(run.id, run);
+  const created = await saveIdentity(ctx.storage, "ci-runs", run);
   if (created) await ctx.events.emit(runsChanged, { id: run.id });
   return runResource(run, ctx.projectId);
 };

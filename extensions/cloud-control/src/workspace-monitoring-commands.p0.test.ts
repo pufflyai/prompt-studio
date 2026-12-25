@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "@pstdio/sdk/testing";
 import { deployedMachineLogs } from "./deployed-machine";
 import type { ControllerMachine } from "./machines";
+import { createRunStorage } from "./testing/run-storage-fixture";
 import { monitoringCommands } from "./workspace-monitoring-commands";
 
 const end = Date.parse("2026-11-26T12:00:00Z");
@@ -20,7 +21,7 @@ const machine = {
 function fixture(respond: (path: string) => unknown) {
   const paths: string[] = [];
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: createRunStorage(),
     projectId: "project",
     params: {},
     overrides: {

@@ -1,11 +1,13 @@
 import type { ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { agentIndex } from "./indexes";
 import { stageRoutine } from "./stage-routine";
 import {
+  address,
   agentKey,
   identityKey,
+  markdownFile,
   memoryKey,
+  newItem,
   normalizeMarkdown,
   readMarkdown,
   requireRecord,
@@ -62,22 +64,33 @@ export function requireProfileGeneration(expected: string | undefined, agent: Ag
 }
 
 export async function projectAgents(storage: ExtensionStorageApi) {
-  const { records } = await storage.records.query({
-    index: agentIndex.name,
-    limit: 2,
-    fields: ["id", "name", "deviceId", "deleting"],
-  });
-  return records.map(({ fields }) => ({
-    id: String(fields.id),
-    name: String(fields.name),
-    deviceId: String(fields.deviceId),
-    deleting: fields.deleting === true,
-  }));
+  const { rows } = await storage.records.query({ kind: "agents", limit: 2, orderBy: "name" });
+  return rows
+    .filter((row) => !row.value.retired)
+    .map(({ value: fields }) => ({
+      id: String(fields.id),
+      name: String(fields.name),
+      deviceId: String(fields.deviceId),
+      deleting: fields.deleting === true,
+    }));
+}
+
+// Never resurrect a tombstone. The scheduler recognizes both the imported
+// project address and the native key. Once retired, reuse only the empty slot.
+export async function profileSlot(storage: ExtensionStorageApi, id: string) {
+  const key = agentKey(id);
+  const imported = newItem(storage.records, key);
+  const [legacy, native] = await storage.records.getMany([imported.id, key]);
+  if (legacy && native) throw new Error("Ambiguous Supervisor profile.");
+  if (legacy || native) return { record: legacy ?? native, target: legacy ?? native! };
+  if ((await storage.records.deletion(imported.id)) === "deleted")
+    return { record: undefined, target: { ...imported, id: key } };
+  return { record: undefined, target: imported };
 }
 
 export async function projectSupervisor(storage: ExtensionStorageApi) {
-  const canonical = await storage.records.read(storage.records.id(agentKey(supervisorId)));
-  if (canonical.exists && !canonical.deleted) return agentSchema.parse(canonical.value);
+  const { record: canonical } = await profileSlot(storage, supervisorId);
+  if (canonical && !canonical.value.retired) return agentSchema.parse(canonical.value);
   const agents = await projectAgents(storage);
   return agents[0];
 }
@@ -135,7 +148,7 @@ export async function requireExecutionWorkspace(ctx: ExtensionContextBase, agent
 }
 
 export async function readAgentProfile(storage: ExtensionStorageApi, id: string) {
-  const record = requireRecord(await storage.records.read(storage.records.id(agentKey(id))), "Supervisor not found.");
+  const record = requireRecord((await profileSlot(storage, id)).record, "Supervisor not found.");
   return { record, agent: agentSchema.parse(record.value) };
 }
 
@@ -167,8 +180,8 @@ export async function createAgent(
   }
   // Storage is already scoped to this project/extension. Every creation surface shares this CAS.
   const id = supervisorId;
-  const baseline = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
-  if (baseline.exists && !baseline.deleted) throw new Error(existingAgentMessage);
+  const { record: baseline, target } = await profileSlot(ctx.storage, id);
+  if (baseline && !baseline.value.retired) throw new Error(existingAgentMessage);
   const settings = settingsSchema.parse(input);
   const markdown = identityText(input.identity.trim() ? input.identity : supervisorInstructions);
   const [workspace, { deviceId }] = await Promise.all([
@@ -205,14 +218,14 @@ export async function createAgent(
   try {
     await saveRecords(ctx.storage, [
       { ...projectCheck, replace: { ...projectCheck.replace, enabled: options.startProjectCheck } },
-      { recordId: records.id(agentKey(id)), expectedRevision: baseline.revision, replace: agent, deleted: false },
+      { target, replace: agent },
       {
-        recordId: records.id(identityKey(identityRevision)),
+        target: newItem(records, identityKey(identityRevision)),
         replace: { agentId: id, createdAt, provenance: "user-authored" },
         asset: identity,
       },
       {
-        recordId: records.id(memoryKey(memoryRevision)),
+        target: newItem(records, memoryKey(memoryRevision)),
         replace: { agentId: id, revision: memoryRevision, createdAt, used: 0, entries: [] },
         asset: memory,
       },
@@ -242,19 +255,19 @@ export async function configureAgent(
     workspaceId: workspace.id,
     configRevision: crypto.randomUUID(),
   };
-  await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }]);
+  await saveRecords(ctx.storage, [{ target: record, replace: updated }]);
   return updated;
 }
 
 export async function readIdentity(storage: ExtensionStorageApi, agentId: string, revision?: string) {
   const selected = revision ?? (await loadAgent(storage, agentId)).agent.identityRevision;
   const record = requireRecord(
-    await storage.records.read(storage.records.id(identityKey(selected))),
+    await storage.records.get(address(storage.records, identityKey(selected))),
     "Instructions revision not found.",
   );
   if (!z.object({ agentId: z.literal(agentId) }).safeParse(record.value).success)
     throw new Error("Instructions revision not found.");
-  return { revision: selected, markdown: await readMarkdown(storage, record.asset) };
+  return { revision: selected, markdown: await readMarkdown(storage, markdownFile(record)) };
 }
 
 export async function updateIdentity(
@@ -273,9 +286,9 @@ export async function updateIdentity(
   await requireDevice(ctx, agent);
   const revision = crypto.randomUUID();
   await saveRecords(ctx.storage, [
-    { recordId: record.recordId, expectedRevision: record.revision, set: { "/identityRevision": revision } },
+    { target: record, set: { "/identityRevision": revision } },
     {
-      recordId: ctx.storage.records.id(identityKey(revision)),
+      target: newItem(ctx.storage.records, identityKey(revision)),
       replace: {
         agentId,
         createdAt: new Date().toISOString(),

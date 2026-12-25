@@ -1,11 +1,10 @@
 import { delimiter, dirname, join } from "node:path";
 import { redactSensitiveText } from "pst-logging";
-import { type RuntimeDescriptor, readRuntimeShutdown } from "pstdio/runtime";
+import { createSidecarLaunchArguments, type RuntimeDescriptor, readRuntimeShutdown } from "pstdio/runtime";
 import type { DesktopStartupPhase } from "../lifecycle/lifecycle-machine";
 import { type BlockedRuntime, stopBlockedRuntime } from "./blocked-runtime";
 import {
   classifyRuntimeFailure,
-  createSidecarLaunchArguments,
   ReplacementRuntimeError,
   reconcileRuntimeOwnership,
   waitForDesktopRuntime,
@@ -135,14 +134,15 @@ export class DesktopRuntimeManager {
       } catch (error) {
         // Another program, such as a login item that runs pst, can start a runtime between
         // discovery and spawn. Attach to the winner instead of reporting its database lock.
-        const locked = error instanceof Error && error.message.startsWith("pglite_ownership_conflict:");
-        const winner =
-          error instanceof ReplacementRuntimeError || (locked && (await this.#waitForPublishedRuntime(signal)));
-        if (winner && attempt < START_ATTEMPTS) {
+        const locked = error instanceof Error && error.message.startsWith("database_ownership_conflict:");
+        if (
+          attempt < START_ATTEMPTS &&
+          (error instanceof ReplacementRuntimeError || (locked && (await this.#waitForPublishedRuntime(signal))))
+        ) {
           this.#options.onPhase("discovery");
           continue;
         }
-        if (error instanceof ReplacementRuntimeError) throw new Error(`pglite_ownership_conflict: ${error.message}`);
+        if (error instanceof ReplacementRuntimeError) throw new Error(`database_ownership_conflict: ${error.message}`);
         throw error;
       }
     }

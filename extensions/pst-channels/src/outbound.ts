@@ -1,5 +1,6 @@
-import type { CommandContext, StoragePredicate } from "@pstdio/sdk/extensions";
+import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryAllowed } from "./authorization";
+import { channelPage } from "./channel-model";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { monitorGateway } from "./gateway-monitor";
 import type { InboundContext } from "./inbound-status";
@@ -22,49 +23,27 @@ import { legacyAlertAllowed } from "./supervisor-alerts";
 // Writes invalidate storage cursors. Resume each lane after the last ordered
 // key and wrap at the end so a deferred page cannot hide later deliveries.
 const pendingPages = (ctx: CommandContext, status: "queued" | "failed", teamId: string) => {
-  let after: StoragePredicate | undefined;
+  let after: { id: string; createdAt: number } | undefined;
   return async () => {
-    const page = await ctx.storage.records.query({
-      index: "deliveries",
-      where: {
-        all: [
-          ...(after ? [after] : []),
-          { field: "teamId", op: "eq", value: teamId },
-          { field: "status", op: "eq", value: status },
-          { field: "grantRevision", op: "notEmpty" },
-          ...(status === "failed"
-            ? [
-                { field: "retryAt", op: "notEmpty" as const },
-                { field: "retryAt", op: "lte" as const, value: Date.now() },
-              ]
-            : []),
-        ],
-      },
-      orderBy: [
-        { field: "createdAt", direction: "asc" },
-        { field: "id", direction: "asc" },
-      ],
-      fields: ["id", "createdAt"],
-      limit: 20,
-    });
-    const last = page.records.at(-1)?.fields;
-    after = undefined;
-    if (page.cursor && typeof last?.createdAt === "number" && typeof last.id === "string") {
-      after = {
-        any: [
-          { field: "createdAt", op: "gt", value: last.createdAt },
-          {
-            all: [
-              { field: "createdAt", op: "eq", value: last.createdAt },
-              { field: "id", op: "gt", value: last.id },
-            ],
-          },
-        ],
-      };
+    const lane = status === "queued" ? "queued" : "retryable";
+    const args: Record<string, string | number> = status === "queued" ? { teamId } : { teamId, retryAt: Date.now() };
+    // Two index ranges keep equal timestamps in id order without a full sort.
+    const tied = after && (await channelPage(ctx.storage, `${lane}SameTime`, { ...args, ...after }, 21));
+    const rows = tied?.rows ?? [];
+    if (rows.length < 21) {
+      const page = after
+        ? await channelPage(ctx.storage, `${lane}After`, { ...args, createdAt: after.createdAt }, 21 - rows.length)
+        : await channelPage(ctx.storage, lane, args, 21);
+      rows.push(...page.rows);
     }
-    const entries = page.records.flatMap(({ fields }) =>
-      typeof fields.id === "string" ? [[fields.id, status] as const] : [],
-    );
+    const last = rows[19]?.fields;
+    after =
+      rows.length > 20 && typeof last?.createdAt === "number" && typeof last.id === "string"
+        ? { createdAt: last.createdAt, id: last.id }
+        : undefined;
+    const entries = rows
+      .slice(0, 20)
+      .flatMap(({ fields }) => (typeof fields.id === "string" ? [[fields.id, status] as const] : []));
     return { entries, complete: !after, status };
   };
 };

@@ -1,4 +1,6 @@
 import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
+import { restoreMeterReading } from "./quota-history";
+import { type EnabledRecord, type QuotaCheck, readCache, writeCache } from "./quota-storage";
 import { type ProviderQuotas, QUOTA_REFRESH_MS, type QuotaLimit, type QuotaStatus, quotasChanged } from "./shared";
 
 type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short">;
@@ -68,19 +70,13 @@ export const isFresh = (cached: ProviderQuotas | undefined, now: number) => {
 
 /** Whether two readings show the same thing. `checkedAt` is ignored: a repeat of the same answer is not a change. */
 export const sameReading = (a: ProviderQuotas | undefined, b: ProviderQuotas) =>
-  !!a && JSON.stringify({ ...a, checkedAt: "" }) === JSON.stringify({ ...b, checkedAt: "" });
+  !!a && Bun.deepEquals({ ...a, checkedAt: "" }, { ...b, checkedAt: "" });
 
 /** The saved choice while it is still on, otherwise the first provider that is on. */
 export const chooseProvider = <T extends { id: string }>(enabled: readonly T[], saved: string | undefined) =>
   enabled.find((provider) => provider.id === saved) ?? enabled[0];
 
 type Ctx = Pick<CommandContext, "commands" | "storage" | "events" | "signal" | "extensions" | "projectId" | "sessions">;
-
-interface EnabledRecord {
-  ids: string[];
-  checkedAt: string;
-  icons?: Record<string, string>;
-}
 
 /** Listing extensions takes seconds on a busy host, so the views' minute refresh reuses the last list. */
 export const ENABLED_STALE_MS = 5 * 60_000;
@@ -125,11 +121,11 @@ export const pickEnabled = (listed: string[] | undefined, saved: EnabledRecord |
 
 /** Providers whose harness extension is turned on and loaded in this project. */
 const enabledProviders = async (ctx: Ctx, refresh: boolean) => {
-  const settings = ctx.storage.collection<EnabledRecord>(SETTINGS);
-  const saved = await settings.get(ENABLED);
+  const cached = await readCache(ctx, SETTINGS, ENABLED);
+  const saved = cached && "ids" in cached ? cached : undefined;
   const stale = !saved || Date.now() - Date.parse(saved.checkedAt) >= ENABLED_STALE_MS;
   const listed = refresh || stale ? await listEnabled(ctx) : undefined;
-  if (listed) await settings.put(ENABLED, { ...listed, checkedAt: new Date().toISOString() });
+  if (listed) await writeCache(ctx, SETTINGS, ENABLED, { ...listed, checkedAt: new Date().toISOString() });
   const icons = (listed ?? saved)?.icons;
   return pickEnabled(listed?.ids, saved).map((provider) => ({ ...provider, icon: icons?.[provider.extensionId] }));
 };
@@ -144,7 +140,7 @@ const unavailable = (provider: Provider, message: string): ProviderQuotas => ({
   message,
 });
 
-const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuotas | undefined) => {
+const fetchProvider = async (ctx: Ctx, provider: Provider, previous: QuotaCheck | undefined) => {
   let report: ProviderQuotas;
   try {
     const outcome = await ctx.commands.execute(provider.command, { params: {} });
@@ -159,30 +155,35 @@ const fetchProvider = async (ctx: Ctx, provider: Provider, previous: ProviderQuo
     ctx.signal?.throwIfAborted();
     report = unavailable(provider, "Could not read quotas.");
   }
+  const lastReading = previous?.status === "available" ? previous : previous?.lastReading;
+  const check: QuotaCheck = report.status !== "available" && lastReading ? { ...report, lastReading } : report;
   // Save first, then tell views to refetch. Views reload on the event and may read again, so an
   // unchanged answer emits nothing: otherwise a harness without data would be asked in a loop.
-  await ctx.storage.collection<ProviderQuotas>(SNAPSHOTS).put(provider.id, report);
-  if (!sameReading(previous, report)) await ctx.events.emit(quotasChanged, { provider: provider.id });
-  return report;
+  await writeCache(ctx, SNAPSHOTS, provider.id, check);
+  if (!sameReading(previous, check)) await ctx.events.emit(quotasChanged, { provider: provider.id });
+  return check;
 };
 
 // Collapses simultaneous reads (meter and popover) into one harness call per provider.
-const inFlight = new Map<string, Promise<ProviderQuotas>>();
+const inFlight = new Map<string, Promise<QuotaCheck>>();
 
 const readProvider = async (ctx: Ctx, provider: Provider, refresh: boolean) => {
-  const cached = await ctx.storage.collection<ProviderQuotas>(SNAPSHOTS).get(provider.id);
-  if (!refresh && cached && isFresh(cached, Date.now())) return cached;
+  const cached = await readCache(ctx, SNAPSHOTS, provider.id);
+  if (!refresh && cached && isFresh(cached, Date.now())) return cached.lastReading ?? cached;
   const key = JSON.stringify([ctx.projectId, provider.id]);
   let pending = inFlight.get(key);
   if (!pending) {
     pending = fetchProvider(ctx, provider, cached).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
-  return pending;
+  const check = await pending;
+  return check.lastReading ?? check;
 };
 
-const savedSelection = async (ctx: Ctx) =>
-  (await ctx.storage.collection<{ provider: string }>(SETTINGS).get(SELECTION))?.provider;
+const savedSelection = async (ctx: Ctx) => {
+  const saved = await readCache(ctx, SETTINGS, SELECTION);
+  return saved && "provider" in saved ? saved.provider : undefined;
+};
 
 const attachIcon = (report: ProviderQuotas, provider: { icon?: string }) => ({ ...report, icon: provider.icon });
 
@@ -199,10 +200,10 @@ export const readQuotaStatus = async (ctx: Ctx, refresh = false, sessionId?: str
     sessionProvider(ctx, sessionId),
   ]);
   const provider = chooseProvider(enabled, enabled.some(({ id }) => id === active) ? active : saved);
-  return {
-    options: enabled.map(({ id, label }) => ({ id, label })),
-    selected: provider ? attachIcon(await readProvider(ctx, provider, refresh), provider) : undefined,
-  };
+  const options = enabled.map(({ id, label }) => ({ id, label }));
+  if (!provider) return { options };
+  const report = await readProvider(ctx, provider, refresh);
+  return { options, selected: attachIcon(await restoreMeterReading(ctx.storage, report), provider) };
 };
 
 export const readQuotaOverview = async (ctx: Ctx, refresh: boolean) => {
@@ -212,7 +213,7 @@ export const readQuotaOverview = async (ctx: Ctx, refresh: boolean) => {
 
 export const selectProvider = async (ctx: Ctx, id: string): Promise<QuotaStatus> => {
   if (!providers.some((provider) => provider.id === id)) throw new Error(`Unknown provider: ${id}`);
-  await ctx.storage.collection<{ provider: string }>(SETTINGS).put(SELECTION, { provider: id });
+  await writeCache(ctx, SETTINGS, SELECTION, { provider: id });
   await ctx.events.emit(quotasChanged, { provider: id });
   return readQuotaStatus(ctx);
 };

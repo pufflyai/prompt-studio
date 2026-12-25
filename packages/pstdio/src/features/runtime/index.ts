@@ -1,3 +1,4 @@
+export { createSidecarLaunchArguments } from "./desktop-serve";
 export { isRuntimePidAlive } from "./process-liveness";
 export {
   observeRuntimeShutdown,

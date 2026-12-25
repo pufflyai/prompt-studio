@@ -51,7 +51,7 @@ test("activates a prebuilt package through the same packaged upgrade API as a so
       const bundle = await packExtensionReleaseBundle(
         { extensionId: packed.manifest.id, version, sourceSha256: packed.sha256, webviews: [] },
         { "runtime.mjs": new TextEncoder().encode(runtime) },
-        legacyExtensionApi,
+        recordsExtensionApi,
       );
       await registry.publishBundle(version, bundle.bytes);
     };
@@ -88,7 +88,7 @@ test("activates a prebuilt package through the same packaged upgrade API as a so
     };
     const sourceUpgrade = await measure("0.45.2", false);
     const bundleUpgrade = await measure("0.45.3", true);
-    await expectAcceptedPrebuiltRevision(home, bundleUpgrade.sourcePath);
+    await expectAcceptedPrebuiltRevision(host.home, bundleUpgrade.sourcePath);
     console.log(
       JSON.stringify({
         case: "packaged-upgrade-to-first-command",
@@ -157,7 +157,7 @@ test("a packaged Planner install serves its compiled views and runs a real comma
     });
     expect(command.status).toBe(200);
     expect(await command.json()).toMatchObject({ outcome: { ok: true } });
-    const revision = await expectAcceptedPrebuiltRevision(home, installedSource.targetPath);
+    const revision = await expectAcceptedPrebuiltRevision(host.home, installedSource.targetPath);
     const compiledViews = Object.values(revision.webviews ?? {});
     expect(compiledViews.length).toBeGreaterThan(0);
     for (const view of compiledViews) expect(await Bun.file(join(view.distDir, "module.js")).exists()).toBe(true);
@@ -169,12 +169,12 @@ test("a packaged Planner install serves its compiled views and runs a real comma
   // Includes a cold service-image build, database/object-store startup and public CLI preparation.
 }, 180_000);
 
-test("publication targets the shipping host when possible and preserves Records-only bundles", async () => {
+test("publication prefers the Records host and preserves legacy-only bundles", async () => {
   const root = await mkdtemp(join(tmpdir(), "publication-host-"));
   try {
     for (const [name, engines, expected] of [
-      ["shipping", `^${legacyExtensionApi.apiVersion}`, legacyExtensionApi],
-      ["both", `^${legacyExtensionApi.apiVersion} || ^${recordsExtensionApi.apiVersion}`, legacyExtensionApi],
+      ["legacy", `^${legacyExtensionApi.apiVersion}`, legacyExtensionApi],
+      ["both", `^${legacyExtensionApi.apiVersion} || ^${recordsExtensionApi.apiVersion}`, recordsExtensionApi],
       ["records", `^${recordsExtensionApi.apiVersion}`, recordsExtensionApi],
     ] as const) {
       const source = join(root, name);

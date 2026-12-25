@@ -1,19 +1,15 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { channelsStorage } from "./channels-storage.fixture";
 import {
   acceptInbound,
   type Binding,
   inboundId,
-  inboxIndexes,
   pendingInbound,
   readInbound,
   writeBinding,
   writeInbound,
 } from "./inbound-store";
 import type { SlackMessage } from "./slack-ingress";
-import { channelIndexes } from "./store";
-
-const indexes = [...channelIndexes, ...inboxIndexes];
 
 const binding: Binding = {
   schema: 1,
@@ -48,7 +44,7 @@ const reply: SlackMessage = {
 };
 
 test("only an authorized mention starts a public-channel thread and replies link to it", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const event = { ...root, kind: "message" as const };
   expect(await acceptInbound(storage, event)).toBe("ignored");
@@ -65,18 +61,18 @@ test("only an authorized mention starts a public-channel thread and replies link
 });
 
 test("dispatches a thread in durable acceptance order when Slack redelivers an older message", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const laterReply = { ...reply, eventId: "Ev125", messageTs: "1710000002.000001" };
   for (const event of [root, laterReply, reply]) {
     expect(await acceptInbound(storage, event)).toBe("persisted");
   }
   const pending = await pendingInbound(storage, 10);
-  expect(pending.records.map(({ fields }) => fields.id)).toEqual([root, laterReply, reply].map(inboundId));
+  expect(pending.rows.map(({ fields }) => fields.id)).toEqual([root, laterReply, reply].map(inboundId));
 });
 
 test("asks Slack to retry a follow-up that arrives before a recent root", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const second = Math.floor(Date.now() / 1000) + 2;
   const threadTs = `${second}.000001`;
@@ -89,7 +85,7 @@ test("asks Slack to retry a follow-up that arrives before a recent root", async 
 });
 
 test("concurrent first admissions each have a distinct accepted position", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const secondRoot = { ...root, eventId: "Ev125", threadTs: reply.messageTs, messageTs: reply.messageTs };
   const receipts = await Promise.all([acceptInbound(storage, root), acceptInbound(storage, secondRoot)]);
@@ -102,7 +98,7 @@ test("concurrent first admissions each have a distinct accepted position", async
 });
 
 test("replaying a provider identity cannot execute it in a reset generation", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   expect(await acceptInbound(storage, root)).toBe("persisted");
   const original = await readInbound(storage, inboundId(root));
@@ -116,15 +112,15 @@ test("replaying a provider identity cannot execute it in a reset generation", as
 });
 
 test("a disable that wins before persistence leaves admitted work fenced against its old binding", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   await writeBinding(storage, { ...binding, enabled: false, generation: 2 });
   expect(await acceptInbound(storage, root)).toBe("ignored");
-  expect((await readInbound(storage, inboundId(root))).record.exists).toBe(false);
+  expect((await readInbound(storage, inboundId(root))).record.row).toBeUndefined();
 });
 
 test("the bounded inbox defers a new event while still acknowledging a durable replay", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   for (let index = 0; index < 100; index++) {
     const messageTs = `${1710000000 + index}.000001`;
@@ -145,7 +141,7 @@ test("the bounded inbox defers a new event while still acknowledging a durable r
 });
 
 test("retired uncertain deliveries remain available without blocking new ingress", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   for (let index = 0; index < 100; index++) {
     const messageTs = `${1710000000 + index}.000001`;
@@ -154,15 +150,24 @@ test("retired uncertain deliveries remain available without blocking new ingress
     const saved = await readInbound(storage, inboundId(event));
     await writeInbound(storage, saved.record, { ...saved.value!, status: "uncertain" });
   }
+  let bindingReads = 0;
+  const get = storage.records.get.bind(storage.records);
+  storage.records.get = async (id) => {
+    const row = await get(id);
+    if (row?.kind === "bindings") bindingReads++;
+    return row;
+  };
   const fresh = { ...root, messageTs: "1710000101.000001", threadTs: "1710000101.000001" };
   expect(await acceptInbound(storage, fresh)).toBe("retry");
+  // Admission and capacity each need at most one read for this channel.
+  expect(bindingReads).toBeLessThanOrEqual(2);
   await writeBinding(storage, { ...binding, generation: 2 });
   expect(await acceptInbound(storage, fresh)).toBe("persisted");
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
 });
 
 test("a mention in an existing thread follows only later authorized replies in that thread", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const tag = { ...reply, kind: "app_mention" as const, text: "<@U999> can you check?" };
   const later = { ...reply, messageTs: "1710000002.000001", eventId: "Ev125" };
@@ -174,11 +179,11 @@ test("a mention in an existing thread follows only later authorized replies in t
   expect(await acceptInbound(storage, { ...later, messageTs: "1710000000.000002" })).toBe("ignored");
   expect(await acceptInbound(storage, { ...later, threadTs: "1700000000.000001" })).toBe("ignored");
   expect(await acceptInbound(storage, later)).toBe("persisted");
-  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual([tag, later].map(inboundId));
+  expect((await pendingInbound(storage, 10)).rows.map((row) => row.fields.id)).toEqual([tag, later].map(inboundId));
 });
 
 test("a recent reply in an old thread can arrive before its mention", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const seconds = Math.floor(Date.now() / 1000);
   const tag = { ...root, messageTs: `${seconds}.000002` };
@@ -187,13 +192,11 @@ test("a recent reply in an old thread can arrive before its mention", async () =
   expect(await acceptInbound(storage, tag)).toBe("persisted");
   expect(await acceptInbound(storage, { ...reply, messageTs: `${seconds}.000001` })).toBe("retry");
   expect(await acceptInbound(storage, follower)).toBe("persisted");
-  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
-    [tag, follower].map(inboundId),
-  );
+  expect((await pendingInbound(storage, 10)).rows.map((row) => row.fields.id)).toEqual([tag, follower].map(inboundId));
 });
 
 test("a later mention does not discard an earlier reply still waiting on its root", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const seconds = Math.floor(Date.now() / 1000);
   const threadTs = `${seconds}.000001`;
@@ -204,13 +207,13 @@ test("a later mention does not discard an earlier reply still waiting on its roo
   expect(await acceptInbound(storage, question)).toBe("retry");
   expect(await acceptInbound(storage, start)).toBe("persisted");
   expect(await acceptInbound(storage, question)).toBe("persisted");
-  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
+  expect((await pendingInbound(storage, 10)).rows.map((row) => row.fields.id)).toEqual(
     [next, start, question].map(inboundId),
   );
 });
 
 test("an eligible mention retries during a Supervisor edit, while removals stay closed", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   const previous = { ...binding, agentTarget: { agentId: "project-agent", revision: "source:previous" } };
   const next = { ...binding, generation: 2, enabled: false };
   await writeBinding(storage, { ...next, pendingRetirement: { previous, enableAfterRetirement: false } });
@@ -224,7 +227,7 @@ test("an eligible mention retries during a Supervisor edit, while removals stay 
 });
 
 test("only authorized oversized mentions get a diagnostic, without storing or running the payload", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   const large: SlackMessage = { ...root, tooLong: true, text: "[too long]" };
   expect(await acceptInbound(storage, { ...large, senderId: "U456" })).toBe("ignored");
@@ -233,11 +236,11 @@ test("only authorized oversized mentions get a diagnostic, without storing or ru
   expect(saved.value).toMatchObject({ status: "failed", diagnostic: "message_too_long" });
   expect(saved.record.asset).toBeNull();
   expect(await acceptInbound(storage, reply)).toBe("ignored");
-  expect((await pendingInbound(storage, 10)).records).toHaveLength(0);
+  expect((await pendingInbound(storage, 10)).rows).toHaveLength(0);
 });
 
 test("a full Supervisor backlog reserves admission for an independent Slack source", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   await writeBinding(storage, {
     ...binding,
@@ -252,5 +255,5 @@ test("a full Supervisor backlog reserves admission for an independent Slack sour
   const extra = await acceptInbound(storage, supervisor(99));
   expect(await acceptInbound(storage, root)).toBe("persisted");
   expect(extra).toBe("retry");
-  expect((await pendingInbound(storage, 100)).records).toHaveLength(100);
+  expect((await pendingInbound(storage, 100)).rows).toHaveLength(100);
 });

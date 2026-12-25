@@ -5,6 +5,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "@pstdio/canvas": [],
   canvas: ["@pstdio/sdk", "@pstdio/ui", "@pstdio/canvas"],
   "social-radar": ["@pstdio/sdk", "@pstdio/ui", "@pstdio/canvas"],
+  dev: ["@pstdio/sdk", "@pstdio/ui", "@pstdio/canvas"],
   "pst-service-telemetry": [],
   // The benchmark result writer is a dependency-free leaf. Packages declare it only as a development
   // dependency for their benchmark files.
@@ -85,15 +86,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-paths",
   ],
   "@pstdio/ui": ["@pstdio/canvas", "@pstdio/sdk", "pst-api-contracts", "pst-file-types", "pst-theme"],
-  "pst-dashboard": [
-    "@pstdio/canvas",
-    "@pstdio/sdk",
-    "@pstdio/ui",
-    "pst-api-contracts",
-    "pst-extensions",
-    "pst-sync",
-    "pstdio-legacy-import",
-  ],
+  "pst-dashboard": ["@pstdio/canvas", "@pstdio/sdk", "@pstdio/ui", "pst-api-contracts", "pst-extensions", "pst-sync"],
   // e2e also declares the extensions it installs at runtime and the dashboard it serves,
   // so changing one marks e2e as affected.
   e2e: [
@@ -211,7 +204,6 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
 export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
   "pst-api": ["pst-scripts", "pst-relay"],
   "pst-extensions": ["pstdio-legacy-import"],
-  "pst-dashboard": ["pstdio-legacy-import"],
   "pst-scripts": ["channels", "channel-slack", "@pstdio/sdk"],
   "@pstdio/desktop": ["pstdio-terminal"],
 };

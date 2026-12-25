@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -34,25 +34,27 @@ const writeExtension = async (root: string) => {
       publisher: "example",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   await Bun.write(
     join(source, "extension.ts"),
-    `export default { resourceKinds: [{ id: "item", ref: { kind: "resource-kind", id: "item" }, prefix: "NI" }], commands: [
+    `const get=async(ctx,id)=>(await ctx.storage.records.get(id))?.value.data;
+    const set=(ctx,id,data)=>ctx.storage.records.commit({operationId:ctx.storage.records.ids.create(),edits:[{id,kind:"setting",replace:{data}}]});
+    export default {storage:{kinds:{setting:{}}}, resourceKinds: [{ id: "item", ref: { kind: "resource-kind", id: "item" }, prefix: "NI" }], commands: [
       { id: "allocate", ref: { kind: "command", id: "allocate" }, title: "Allocate", mutating: true,
-        run(ctx) { return ctx.resources.allocate({ kind: "item" }); } },
+        run(ctx) { return ctx.resources.allocate({kind:"item",operationId:ctx.storage.records.ids.create(),record:{kind:"setting",value:{}}}); } },
       { id: "identity", ref: { kind: "command", id: "identity" }, title: "Identity", params: { id: { type: "string", required: true } },
         run(ctx, params) { return ctx.resources.identity({ kind: "item", id: params.id }); } },
       { id: "find", ref: { kind: "command", id: "find" }, title: "Find", params: { shorthand: { type: "string", required: true } },
         run(ctx, params) { return ctx.resources.findByShorthand({ kind: "item", shorthand: params.shorthand }); } },
       { id: "write", ref: { kind: "command", id: "write" }, title: "Write", mutating: true,
-        async run(ctx) { await ctx.storage.set("note", "written by the local override"); return true; } },
+        async run(ctx) { await set(ctx,"note", "written by the local override"); return true; } },
       { id: "read", ref: { kind: "command", id: "read" }, title: "Read",
-        async run(ctx) { return { note: (await ctx.storage.get("note")) ?? null, migrations: (await ctx.storage.get("migrations")) ?? 0 }; } },
+        async run(ctx) { return { note: (await get(ctx,"note")) ?? null, migrations: (await get(ctx,"migrations")) ?? 0 }; } },
       { id: "migrate", ref: { kind: "command", id: "migrate" }, title: "Migrate", mutating: true,
-        async run(ctx) { await ctx.storage.migrate(1, async () => {
-          await ctx.storage.set("migrations", ((await ctx.storage.get("migrations")) ?? 0) + 1);
+        async run(ctx) { await ctx.storage.records.migrate(1, async () => {
+          await set(ctx,"migrations", ((await get(ctx,"migrations")) ?? 0) + 1);
         }); return true; } },
     ] };`,
   );
@@ -178,27 +180,39 @@ test(
       const seed = await a.command<Identity>(project.id, "allocate");
       for (const device of [b, c])
         await waitFor(async () => !!(await device.command<Identity | null>(project.id, "identity", { id: seed.id })));
+      const devicesByOrder = [a, b] as const;
+      const environments = await Promise.all(devicesByOrder.map((device) => device.client.runtime.environment()));
       await peer.stop();
-      const allocated = await Promise.all([a, b].map((device) => device.command<Identity>(project.id, "allocate")));
+      const allocated = await Promise.all(
+        devicesByOrder.map((device) => device.command<Identity>(project.id, "allocate")),
+      );
       expect(allocated.map((identity) => identity.shorthand)).toEqual(["NI-2", "NI-2"]);
+      // SQLite honors relay order. Deliver the larger ID first so ID sorting cannot pass by chance.
+      const later = allocated[0]!.id < allocated[1]!.id ? 0 : 1;
+      const winner = allocated[1 - later]!;
+      const loser = allocated[later]!;
+      const delayed = environments[later]!.environmentId;
+      peer.blockDevice(delayed, true);
       peer.restart();
-      const [winner, loser] = allocated.sort((x, y) => (x.id < y.id ? -1 : 1));
+      await waitFor(async () => !!(await c.command<Identity | null>(project.id, "identity", { id: winner.id })));
+      expect(await c.command(project.id, "identity", { id: loser.id })).toBeNull();
+      peer.blockDevice(delayed, false);
       for (const device of [a, b, c]) {
         await waitFor(
           async () =>
-            (await device.command<Identity | null>(project.id, "identity", { id: loser!.id }))?.shorthand === "NI-3",
+            (await device.command<Identity | null>(project.id, "identity", { id: loser.id }))?.shorthand === "NI-3",
         );
-        expect(await device.command(project.id, "identity", { id: winner!.id })).toMatchObject({
+        expect(await device.command(project.id, "identity", { id: winner.id })).toMatchObject({
           shorthand: "NI-2",
           aliases: [],
         });
-        expect(await device.command(project.id, "identity", { id: loser!.id })).toMatchObject({
+        expect(await device.command(project.id, "identity", { id: loser.id })).toMatchObject({
           shorthand: "NI-3",
           aliases: ["NI-2"],
         });
         expect(
           (await device.command<Identity[]>(project.id, "find", { shorthand: "NI-2" })).map((identity) => identity.id),
-        ).toEqual([winner!.id, loser!.id]);
+        ).toEqual([winner.id, loser.id]);
       }
       const afterRepair = await a.command<Identity>(project.id, "allocate");
       expect(afterRepair.shorthand).toBe("NI-4");

@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -34,7 +34,7 @@ for (const scenario of [
           version: "1.0.0",
           type: "module",
           main: "./extension.ts",
-          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+          engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
         }),
       );
       writeFileSync(

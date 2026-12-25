@@ -2,16 +2,14 @@ import { expect, test } from "bun:test";
 import { routineFixture } from "./routine.test-fixture";
 import { configure, create } from "./routine-commands";
 import { executeOccurrence } from "./routine-execution";
-import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, occurrenceKey, routineKey } from "./routine-store";
 import { configureRoutine, createRoutine, dispatchOccurrence } from "./routines";
-import { readMarkdown, saveRecords, stageMarkdown } from "./storage";
+import { markdownFile, newItem, readMarkdown, saveRecords, stageMarkdown } from "./storage";
 import { planOpening } from "./supervisor-defaults";
 
 const task = "  Review this e\u0301xample.\r\n  Keep these bytes.\t\n";
 async function fixture() {
   const f = await routineFixture();
-  await f.ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
   let processes = 0;
   f.ctx.process.spawn = () => {
     processes++;
@@ -28,7 +26,7 @@ test("a routine needs only its prompt and schedule, submits exact bytes and neve
   expect(f.inputs[0]?.prompt).toBe(planOpening + task);
   expect(f.processes()).toBe(0);
   const { record } = await loadRoutine(f.ctx, routine.id);
-  expect(JSON.parse(await readMarkdown(f.ctx.storage, record.asset))).toEqual({ prompt: task });
+  expect(JSON.parse(await readMarkdown(f.ctx.storage, markdownFile(record)))).toEqual({ prompt: task });
 });
 
 for (const status of ["checking", "ready"] as const) {
@@ -44,7 +42,7 @@ for (const status of ["checking", "ready"] as const) {
     const asset = await stageMarkdown(f.ctx.storage, frozen);
     await saveRecords(f.ctx.storage, [
       {
-        recordId: f.ctx.storage.records.id(routineKey(id)),
+        target: newItem(f.ctx.storage.records, routineKey(id)),
         replace: {
           id,
           agentId: f.agent.id,
@@ -65,7 +63,7 @@ for (const status of ["checking", "ready"] as const) {
         asset,
       },
       {
-        recordId: f.ctx.storage.records.id(occurrenceKey(id)),
+        target: newItem(f.ctx.storage.records, occurrenceKey(id)),
         replace: { id, routineId: id, revision, dueAt: "2026-12-11T09:00:00.000Z", status },
         asset,
       },
@@ -101,8 +99,10 @@ test("configuration saves a fresh prompt revision without modifying an older fro
   });
   expect(updated).toMatchObject({ name: "Saved name", overlap: "coalesce" });
   expect(updated.revision).not.toBe(routine.revision);
-  expect(JSON.parse(await readMarkdown(f.ctx.storage, old.record.asset))).toEqual({ prompt: task });
-  expect(JSON.parse(await readMarkdown(f.ctx.storage, (await loadRoutine(f.ctx, routine.id)).record.asset))).toEqual({
+  expect(JSON.parse(await readMarkdown(f.ctx.storage, markdownFile(old.record)))).toEqual({ prompt: task });
+  expect(
+    JSON.parse(await readMarkdown(f.ctx.storage, markdownFile((await loadRoutine(f.ctx, routine.id)).record))),
+  ).toEqual({
     prompt: nextTask,
   });
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T10:00:00.000Z", { manual: true });
@@ -140,7 +140,7 @@ test("new configuration refuses executable-check input without saving a routine"
     } as never),
   ).rejects.toThrow();
   expect(
-    (await f.ctx.storage.records.query({ index: "routines", fields: ["name"] })).records.map((row) => row.fields.name),
+    (await f.ctx.storage.records.query({ kind: "routines", limit: 100 })).rows.map((row) => row.value.name),
   ).toEqual(["Check project status"]);
   expect(f.processes()).toBe(0);
 });

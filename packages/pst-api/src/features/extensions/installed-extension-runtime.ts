@@ -162,6 +162,7 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
     ? createWebviewBuildManager({
         extensionApiMode,
         listInstalledSources: listExistingInstalledSources,
+        whenQuiet: input.whenQuiet,
         inspectSource: webviewSourceInspection.inspect,
         getInstalledSource: async (installedExtensionId) => {
           const row = await input.installedExtensionSourcesService.get(installedExtensionId);
@@ -225,19 +226,21 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
   });
   // Provisioning can write into a watched folder, so unchanged content must not
   // provision again. A rejected callback leaves the previous baseline eligible.
-  const provisionWhenSourceChanged = async (sourcePath: string) => {
+  const provisionWhenSourceChanged = async (sourcePath: string, origin?: "attachment" | "edit") => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
     // Background preparation can wait for enablement, which also needs source ownership.
     const sourceHash = await hashExtensionSourceAsync(sourcePath);
     const restored = await input.extensionService.reconcileRestoredSource(sourcePath, sourceHash);
     if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
-    if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
+    const unchanged = provisionedSourceHashes.get(sourcePath) === sourceHash;
+    if (!unchanged) {
       await input.provisionWorkspacesUsingSource(sourcePath);
       provisionedSourceHashes.set(sourcePath, sourceHash);
     }
     // Keep disabled sources watched for metadata, without executing their code.
-    if (await input.extensionService.hasEnabledProjectSource(sourcePath)) void candidateInspection.inspect(sourcePath);
+    if (await input.extensionService.hasEnabledProjectSource(sourcePath))
+      void candidateInspection.inspect(sourcePath, unchanged && origin === "attachment");
   };
   // Editing a watched folder rebuilds the assets of the extension the project already adopted. It
   // never re-reads contributions from disk: adopting new source is an explicit act. Skill files
@@ -295,6 +298,7 @@ export const createInstalledExtensionRuntime = (input: InstalledExtensionRuntime
   triggerRuntimeRefresh = refresh;
 
   const maintain = () => {
+    void candidateInspection.resume().catch(reportError);
     reconcileWebviewsInBackground();
     void runExtensionPreparation("runtime.maintain", {}, { priority: "background" }).catch(reportError);
   };
@@ -364,7 +368,7 @@ const checkHealth = async (input: Parameters<typeof createInstalledExtensionRunt
 const watchSourceHealth = (
   input: Parameters<typeof createInstalledExtensionRuntime>[0],
   list: CreateExtensionSourceWatcherInput["listInstalledSources"],
-  provision: (path: string) => Promise<void>,
+  provision: (path: string, origin?: "attachment" | "edit") => Promise<void>,
   reportError: (error: unknown) => void,
 ) => {
   const hoisted = createHoistedDependencyWatcher((path) => checkHealth(input, path), reportError);
@@ -374,10 +378,10 @@ const watchSourceHealth = (
       hoisted.refresh(rows.map((row) => row.source_path));
       return rows;
     },
-    afterSourceChanged: async (path: string) => {
+    afterSourceChanged: async (path: string, origin?: "attachment" | "edit") => {
       if (!existsSync(path)) return;
       await checkHealth(input, path);
-      await provision(path);
+      await provision(path, origin);
     },
     dispose: hoisted.dispose,
   };

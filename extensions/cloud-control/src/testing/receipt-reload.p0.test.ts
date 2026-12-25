@@ -1,10 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
+import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionAutomationApi, ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { collectRun, startCollection } from "./collection";
 import { recoverEnvironmentCleanup } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
-import { createRunStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import type { RunRecord } from "./runs";
 
 test.each([
@@ -25,42 +27,26 @@ test.each([
     timeoutSeconds: 600,
     stopAfterRun: false,
   };
-  await store.set("run:run", record);
+  await seedRun(store, "run:run", record);
   await claimEnvironment(store, environmentId, runId);
-  const get = store.get;
+  const get = store.records.get;
   let allowFailure = false;
   let failures = 0;
   let receipts = 0;
-  store.get = async <T>(key: string) => {
-    if (stage === "after receipt" && key === "run:run" && allowFailure && failures === 0) {
+  let workerStarted = false;
+  const runAddress = projectRecordId(store.records.projectId, "run:run");
+  const claimAddress = projectCollectionItemId(store.records.projectId, "environment-claims", environmentId);
+  store.records.get = async (id) => {
+    if (stage === "after receipt" && id === runAddress && allowFailure && !failures) {
       failures++;
       throw new Error("One transient result state read failure");
     }
-    return get<T>(key);
+    if (stage === "worker setup claim" && id === claimAddress && workerStarted && !receipts && !failures) {
+      failures++;
+      throw new Error("One transient worker setup state read failure");
+    }
+    return get(id);
   };
-
-  let workerStarted = false;
-  const collection = store.collection.bind(store);
-  store.collection = <T>(name: string) => {
-    const current = collection<T>(name);
-    return {
-      ...current,
-      get: async (id: string) => {
-        if (
-          stage === "worker setup claim" &&
-          name === "environment-claims" &&
-          workerStarted &&
-          receipts === 0 &&
-          failures === 0
-        ) {
-          failures++;
-          throw new Error("One transient worker setup state read failure");
-        }
-        return current.get(id);
-      },
-    };
-  };
-
   type Job = NonNullable<Awaited<ReturnType<ExtensionAutomationApi["get"]>>>;
   const jobs = new Map<string, Job>();
   const request: ExtensionConnectionsApi["request"] = async <T>() => {
@@ -122,7 +108,7 @@ test.each([
     }
     allowFailure = false;
     await recoverEnvironmentCleanup.run(ctx, {});
-    const saved = await store.get<RunRecord>("run:run");
+    const saved = (await runSlot(store, "run")).run;
     expect(receipts).toBe(1);
     expect(failures).toBe(1);
     expect(saved?.summary).toMatchObject({ status: "passed", durationMs: 17 });

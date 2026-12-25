@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { e2eExtensions } from "../default-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -24,7 +24,7 @@ export const createPackagedQueueFixture = async () => {
         version: "1.0.0",
         type: "module",
         main: "./extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
@@ -75,13 +75,13 @@ export const createPackagedQueueFixture = async () => {
           const operation=await ctx.sessions.invokeHarnessOperation(idle.id,{kind:"command",text:"/plan"},harness.harnessId);
           await ctx.sessions.stream(idle.id,()=>{});
           await ctx.sessions.updateStatus(idle.id,"completed");
-          await ctx.sessions.archive(idle.id);
-          const activity=await ctx.sessions.listActivity(idle.id);
+          const archived=await ctx.sessions.archive(idle.id);
+          const persisted=await ctx.sessions.get(idle.id);
           await ctx.sessions.delete(idle.id);
           return {messages:conversation.messages.length,sources,queued:queued.messages.length,events,attachment,
             draft:draft.commands[0].name,native:native.commands[0].name,operation,
             resolved:await ctx.sessions.resolveSessionId({harnessId:harness.harnessId,agentSessionId:"native"}),
-            archived:activity.items.some(item=>item.eventType==="session_archived"),deleted:await ctx.sessions.get(idle.id)};
+            archived:archived.archived,readBack:persisted?.archived,deleted:await ctx.sessions.get(idle.id)};
         }
       },{
         id:"stop",ref:{kind:"command",id:"stop"},title:"Stop session",params:{sessionId:{type:"string",required:true}},

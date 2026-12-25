@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeWorkspacePresentationExtension = (root: string) => {
   const source = join(root, "extension-sources", "workspace-presentation");
@@ -14,7 +14,7 @@ export const writeWorkspacePresentationExtension = (root: string) => {
       version: "1.0.0",
       main: "./extension.ts",
       type: "module",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(

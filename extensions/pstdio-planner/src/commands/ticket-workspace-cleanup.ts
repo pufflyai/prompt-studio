@@ -1,7 +1,8 @@
 import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
 import { linkedWorkspacePages, workspaceTicketLinks } from "../data/linked-workspaces";
+import { ticketOrderPage } from "../data/ticket-order-page";
 import { plannerOwnerFor } from "../data/ticket-resource-hierarchy";
-import { inBatches, ticketSelectionPage } from "../data/ticket-selection";
+import { inBatches } from "../data/ticket-selection";
 
 export type TicketCleanupContext = Pick<
   ExtensionContextBase,
@@ -15,18 +16,7 @@ const workspaceHasActiveTickets = async (
   selected: Set<string>,
 ) => {
   const ids: string[] = [];
-  const active = async () =>
-    (
-      await ticketSelectionPage(ctx.storage, {
-        limit: 1,
-        where: {
-          all: [
-            { field: "id", op: "in", value: ids },
-            { field: "archived", op: "ne", value: true },
-          ],
-        },
-      })
-    ).records.length > 0;
+  const active = async () => (await ticketOrderPage(ctx.storage, "activeIds", 0, 1, { ids })).rows.length > 0;
   for await (const ref of workspaceTicketLinks(ctx, workspaceId)) {
     if (
       (ref.extensionId && ref.extensionId !== plannerOwnerFor(ctx)) ||
@@ -122,16 +112,8 @@ export const cleanupTicketWorkspacesCommand = defineCommand({
   async run(ctx, { ticketIds }) {
     if (!Array.isArray(ticketIds) || ticketIds.length > 100 || ticketIds.some((id) => typeof id !== "string"))
       throw new Error("Clean up at most 100 tickets per job");
-    const page = await ticketSelectionPage(ctx.storage, {
-      limit: 100,
-      where: {
-        all: [
-          { field: "id", op: "in", value: ticketIds },
-          { field: "archived", op: "eq", value: true },
-        ],
-      },
-    });
-    const tickets = page.records.map(({ fields }) => ({ id: String(fields.id) }));
+    const page = await ticketOrderPage(ctx.storage, "archivedIds", 0, 300, { ids: ticketIds });
+    const tickets = Array.from(new Set(page.rows.map(({ fields }) => String(fields.logical))), (id) => ({ id }));
     await deleteUnusedLinkedWorkspaces(ctx, tickets);
   },
 });

@@ -118,6 +118,7 @@ const registerFileRenderer = (input: RegisterWorkbenchExtensionFileRenderersInpu
         queryScope: { projectId: input.projectId, extensionId: record.extensionId },
         resourceKind: record.resourceKind,
         saveMode: record.saveMode,
+        documentMetadataKey: record.document?.metadataKey,
         documentKey: record.document
           ? (resource) =>
               JSON.stringify([resourceKey(resource), resource?.metadata?.[record.document!.metadataKey] ?? null])

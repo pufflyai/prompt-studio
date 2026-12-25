@@ -241,14 +241,10 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
 
 async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
   try {
-    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
-    return page.items.flatMap((event) => {
-      const metadata = event.payloadJson.metadata;
-      if (typeof metadata !== "object" || metadata === null || !("requestId" in metadata)) return [];
-      if (typeof metadata.requestId !== "string" || !("kind" in metadata) || metadata.kind !== "planner.ticket-change")
-        return [];
-      return [{ id: event.id, requestId: metadata.requestId, summary: event.summary, createdAt: event.createdAt }];
-    });
+    const actions = (await ctx.sessions.actions?.recent(sessionId)) ?? [];
+    return actions.flatMap(({ extensionId, kind, id, requestId, summary, createdAt }) =>
+      extensionId === "pstdio.planner" && kind === "ticket-change" ? [{ id, requestId, summary, createdAt }] : [],
+    );
   } catch {
     return [];
   }

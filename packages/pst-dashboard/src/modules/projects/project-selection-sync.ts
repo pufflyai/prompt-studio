@@ -140,15 +140,11 @@ export const registerInitialProjectSelection = (
       return;
     }
 
-    if (selectInitialProject(ctx, selectedProjectContext, persistence, initialProjectId)) {
-      unsubscribeDashboardData();
-      return;
-    }
-
-    if (isInitialCollectionsSyncComplete()) {
-      notifyMissing();
-      unsubscribeDashboardData();
-    }
+    // A snapshot writes projects before extension sources. Selecting half way through
+    // starts catalog reads that the same snapshot immediately invalidates.
+    if (!isInitialCollectionsSyncComplete()) return;
+    unsubscribeDashboardData();
+    if (!selectInitialProject(ctx, selectedProjectContext, persistence, initialProjectId)) notifyMissing();
   });
 
   return { dispose: unsubscribeDashboardData };

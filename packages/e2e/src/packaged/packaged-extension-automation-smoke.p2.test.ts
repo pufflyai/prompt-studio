@@ -3,14 +3,14 @@ import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
 setupPackagedSmokeTests();
 
-test("extension commands enqueue durable runs through the packaged host context", async () => {
+test("packaged automation effects survive restart and the in-memory run list resets", async () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-extension-automation-"));
   let child: ChildProcess | undefined;
   try {
@@ -24,20 +24,22 @@ test("extension commands enqueue durable runs through the packaged host context"
         version: "1.0.0",
         type: "module",
         main: "./extension.ts",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     writeFileSync(
       join(sourcePath, "extension.ts"),
       `
-        export default { commands: [
+        export default { storage:{kinds:{job:{}}},commands: [
           { id: "start", ref: { kind: "command", id: "start" }, title: "Start", params: {}, async run(ctx) {
             return ctx.automation.enqueue({ command: { kind: "command", id: "worker" }, input: {}, key: "one" });
           } },
           { id: "worker", ref: { kind: "command", id: "worker" }, title: "Worker", automation: true, params: {}, async run(ctx) {
-            await ctx.storage.set("completed", true);
+            const { records } = ctx.storage;
+            await records.commit({operationId: records.ids.create(), edits:[{kind:"job", id:"one", replace:{completed:true}}]});
             return { source: ctx.source, completed: true };
           } },
+          { id: "result", ref: {kind:"command",id:"result"},title:"Result",async run(ctx){return (await ctx.storage.records.get("one"))?.value;} },
           { id: "list", ref: { kind: "command", id: "list" }, title: "List", params: {}, async run(ctx) { return ctx.automation.list(); } },
         ] };
       `,
@@ -91,7 +93,9 @@ test("extension commands enqueue durable runs through the packaged host context"
     child = undefined;
     started = await startPackagedServe(root);
     child = started.child;
-    expect((await execute("list")).outcome.value).toEqual(runs);
+    // ADR 0185 keeps the extension records durable and bounds runs to the current process.
+    expect((await execute("result")).outcome.value).toEqual({ completed: true });
+    expect((await execute("list")).outcome.value).toEqual([]);
   } finally {
     if (child) await stopProcess(child);
     rmSync(root, { recursive: true, force: true });

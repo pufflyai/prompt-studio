@@ -58,6 +58,7 @@ export const submitTextMember = (
       await validateTextEditorFrame(history.sourceState ?? history.state, Buffer.from(request.update, "base64"));
     }
     const snapshot = await deps.documents.submit({
+      acknowledgement: "durable",
       ...roomAddress(connection, member),
       update: Buffer.from(request.update, "base64"),
     });

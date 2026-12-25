@@ -5,9 +5,9 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./switch": "./src/db/sqlite-upgrade-switch.ts",
     "./test-fixtures": "./src/test-fixtures.ts",
     "./critical-store-benchmark": "./src/services/extension-storage/critical-store.benchmark-source.ts",
-    "./engine": "./src/engine.ts",
     "./testing": "./src/testing/index.ts"
   },
   "nx": {

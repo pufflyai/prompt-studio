@@ -8,7 +8,12 @@ import { writeCommandStreamExtension } from "../helpers/command-stream-extension
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
 setupPackagedSmokeTests();
@@ -17,7 +22,7 @@ test("packaged commands stream chunks and their final outcome", async () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-command-stream-"));
   let child: ChildProcess | null = null;
   try {
-    writeCommandStreamExtension(root);
+    writeCommandStreamExtension(await initializePackagedHome(root));
     const started = await startPackagedServe(root);
     child = started.child;
     const headers = { ...runtimeAuthorization(started.descriptor), "content-type": "application/json" };

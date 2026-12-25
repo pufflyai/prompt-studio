@@ -5,7 +5,7 @@
     "./extension-input-inspector": "./src/features/extensions/webview-input-inspector.ts",
     "./extension-watch-worker": "./src/features/extensions/extension-watch-worker.entry.ts",
     "./app": "./src/app.ts",
-    "./runtime": "./src/features/runtime/routes.ts"
+    "./test-legacy-app": "./src/test-utils/legacy-app.ts"
   },
   "scripts": {
     "start": "bun --conditions=source run src/server.ts",

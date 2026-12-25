@@ -3,11 +3,16 @@ import type { ChildProcess } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { removeTestDirectory } from "./remove-test-directory";
@@ -38,7 +43,7 @@ const exerciseSharedExtension = async () => {
   };
 
   // Startup discovery and all four projects must see the same complete source tree.
-  const extensionPath = join(root, "extensions", "shared-entry");
+  const extensionPath = join(await initializePackagedHome(root), "extensions", "shared-entry");
   mkdirSync(extensionPath, { recursive: true });
   writeFileSync(
     join(extensionPath, "package.json"),
@@ -47,7 +52,7 @@ const exerciseSharedExtension = async () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -159,7 +164,7 @@ test(
           publisher: "test",
           version,
           main: "./extension.ts",
-          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+          engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
         }),
       );
       writeFileSync(join(source, "extension.ts"), `// ${version}\nexport default {};`);

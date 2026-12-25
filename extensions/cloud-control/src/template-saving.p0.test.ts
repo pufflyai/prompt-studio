@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, makeCommandContext } from "@pstdio/sdk/testing";
 import { catalogPathFor, listCatalog, templateDirectory } from "./template-catalog";
 import { saveTemplate } from "./template-commands";
+import { createRunStorage } from "./testing/run-storage-fixture";
 
 const manifest = (name = "worker", version = "1.0.0") => ({
   apiVersion: "pocketcoder.dev/v1",
@@ -13,7 +14,7 @@ const manifest = (name = "worker", version = "1.0.0") => ({
 function fixture() {
   const files = createMemoryRepoFiles();
   const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
+    storage: createRunStorage(),
     params: {},
     overrides: { projectFiles: files },
   });

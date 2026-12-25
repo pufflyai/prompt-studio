@@ -15,6 +15,7 @@ const bunCacheDir = process.env.E2E_BUN_CACHE_DIR ?? join(tmpdir(), "pstdio-vite
 const terminalWebSocketUrl = `${viteOrigins.api.replace("http", "ws")}/v1/terminal`;
 const terminalOrigins = [viteOrigins.dev, viteOrigins.preview].join(",");
 
+const appHome = join(resolvedHomePath, "sqlite-home");
 process.env.E2E_HOME = resolvedHomePath;
 
 export default defineConfig({
@@ -56,10 +57,12 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
       env: {
-        PSTDIO_DB_PATH: ":memory:",
+        PSTDIO_DB_PATH: join(appHome, "pstdio.db"),
+        PSTDIO_STORAGE_PATH: join(appHome, "storage"),
+        PSTDIO_ACCOUNT_FILE: join(appHome, "native-account.json"),
         PSTDIO_DISABLE_EMBED_MANIFEST: "1",
         PSTDIO_EVENT_BUS_BUFFER_SIZE: "5",
-        PSTDIO_HOME: resolvedHomePath,
+        PSTDIO_HOME: appHome,
         PSTDIO_DEFAULT_EXTENSIONS: PSTDIO_E2E_DEFAULT_EXTENSIONS,
         PSTDIO_TERMINAL_ORIGINS: terminalOrigins,
         HOME: resolvedHomePath,

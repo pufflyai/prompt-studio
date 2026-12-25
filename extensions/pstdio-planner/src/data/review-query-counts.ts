@@ -1,7 +1,5 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { answeredReviewRequest, pendingReviewRequest } from "./review-query-indexes";
-import { preparePlannerIndexes } from "./storage-indexes";
-
+import { withReviews } from "./review-query-indexes";
 export const readReviewCounts = async (storage: ExtensionStorageApi, ids: string[]) => {
   if (!ids.length) return new Map<string, { total: number; pending: number; answered: number }>();
   if (ids.length > 100) {
@@ -10,22 +8,10 @@ export const readReviewCounts = async (storage: ExtensionStorageApi, ids: string
       for (const [id, counts] of await readReviewCounts(storage, ids.slice(start, start + 100))) result.set(id, counts);
     return result;
   }
-  await preparePlannerIndexes(storage);
-  const result = await storage.records.aggregate({
-    index: "review-request-state",
-    where: { field: "ticketId", op: "in", value: ids },
-    groupBy: "ticketId",
-    groupLimit: 100,
-    computed: {
-      pending: { type: "number", cases: [{ when: pendingReviewRequest, value: 1 }], otherwise: 0 },
-      answered: { type: "number", cases: [{ when: answeredReviewRequest, value: 1 }], otherwise: 0 },
-    },
-    metrics: {
-      pending: { operation: "sum", field: "pending" },
-      answered: { operation: "sum", field: "answered" },
-    },
-  });
-  const groups = new Map(result.groups.map((group) => [String(group.value), group]));
+  const result = await withReviews(storage, "page", { ticketIds: ids }, (models, selection) =>
+    models.summarize({ selection, summary: "perTicket" }),
+  );
+  const groups = new Map(result.groups.map((group) => [String(group.values[0]), group]));
   return new Map(
     ids.map((id) => {
       const group = groups.get(id);

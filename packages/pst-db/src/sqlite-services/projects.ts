@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, placeholder } from "drizzle-orm";
 import { projects } from "../db/schemas.sqlite";
 import { type CoreClient, now } from "./client";
 import { deriveShorthand } from "./derive-shorthand";
@@ -6,12 +6,12 @@ import { dropProjectHistoryChanges } from "./history-changes";
 import { dropProjectResourceRemovals } from "./resource-removals";
 
 export const createSqliteProjectsService = (db: CoreClient) => {
-  const get = (id: string) =>
-    db
-      .select()
-      .from(projects)
-      .where(and(eq(projects.id, id), isNull(projects.deleted_at)))
-      .get() ?? null;
+  const activeProject = db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, placeholder("id")), isNull(projects.deleted_at)))
+    .prepare();
+  const get = (id: string) => activeProject.get({ id }) ?? null;
   return {
     get,
     list: () => db.select().from(projects).where(isNull(projects.deleted_at)).orderBy(projects.created_at).all(),

@@ -15,9 +15,14 @@ import {
 
 // Scope the editor's projection to the copy and exact bytes it checkpointed.
 // A rebind or an incorrect save handler must fail before touching another file.
-const projection = new AsyncLocalStorage<{ key: string; hash: string }>();
-export const withWorkspaceProjection = <T>(key: string, hash: string, run: () => Promise<T>) =>
-  projection.run({ key, hash }, run);
+interface Projection {
+  key: string;
+  hash: string;
+  beforeWrite?: (revision: string) => Promise<void>;
+}
+const projection = new AsyncLocalStorage<Projection>();
+export const withWorkspaceProjection = <T>(expected: Projection, run: () => Promise<T>) =>
+  projection.run(expected, run);
 const bytesRevision = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 export const workspaceFileObservationKey = (root: string, path: string) =>
   JSON.stringify(["workspace-file", resolve(root), historicalStoragePath(normalizeMountRelativePath(path))]);
@@ -53,13 +58,20 @@ export const createObservedFileMount = (root: string, mount: ArtifactMount): Art
       throw error;
     }
   };
+  const checkWrite = async (expected: Projection | undefined, path: string, key: string) => {
+    if (expected?.beforeWrite) {
+      if (!isObservingStorage()) throw new Error("Missing file version for workspace projection");
+      await expected.beforeWrite(await fileRevision(mount, path));
+    }
+    if (isObservingStorage()) assertStorageVersion(key, await fileRevision(mount, path));
+  };
   const write = <T>(path: string, action: () => Promise<T>, revision: () => string, bytes?: Uint8Array) => {
     const key = keyFor(path);
     const expected = projection.getStore();
     if (expected && (expected.key !== key || !bytes || bytesRevision(bytes) !== expected.hash))
       throw new Error("The workspace write does not match the declared text source");
     return serializeFiles(key, async () => {
-      if (isObservingStorage()) assertStorageVersion(key, await fileRevision(mount, path));
+      await checkWrite(expected, path, key);
       const confirm = bytes ? await prepareNativeFileWrite(key, bytes) : undefined;
       if (confirm && isObservingStorage()) {
         try {

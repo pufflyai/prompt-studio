@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test";
 import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { connectionApi } from "./connection";
 import { activeRun, claimEnvironment, releaseEnvironment } from "./environments";
 import { localProcess } from "./process-fixture";
-import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import { awaitRun, cancelRun, checkRun, type RunDeps, type RunRecord } from "./runs";
 
 function fixture(request: ExtensionConnectionsApi["request"]) {
-  const store = createMemoryStorage();
+  const store = createRunStorage();
   const ctx = makeCommandContext({ storage: store, params: {}, overrides: { connections: { request } } });
   const record: RunRecord = {
     runId: "run",
@@ -66,8 +68,8 @@ test("a crashed runner cannot keep an unfinished run and its workspace open past
   expect(summary?.error).toContain("final receipt");
   expect(calls).toEqual(["GET /v1/workspaces/env/requests/request?conversationId=conversation"]);
   expect(await activeRun(deps.store, "env")).toBe("run");
-  expect(await deps.store.collection("environment-cleanups").get("run:env")).toMatchObject({ stop: true });
-  expect(await deps.store.get("run:run")).toMatchObject({ summary });
+  expect(await workQueue(deps.store, "environment-cleanups").lookup("run:env")).toMatchObject({ stop: true });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
 });
 
 test("a receipt finalized before collection keeps its real result even after the deadline", async () => {
@@ -166,7 +168,7 @@ test("an unavailable overdue request never frees a kept workspace for reuse", as
   await claimEnvironment(deps.store, "env", "run");
   expect(await checkRun(deps, record)).toBeNull();
   expect(await activeRun(deps.store, "env")).toBe("run");
-  expect(await deps.store.get("run:run")).toBeUndefined();
+  expect((await runSlot(deps.store, "run")).run).toBeUndefined();
 });
 
 test("overdue collection respects a previously accepted manual cancellation", async () => {
@@ -236,7 +238,7 @@ test.each([
   expect(summary).toMatchObject({ status: "passed", logPath: "run.log", tail: "finished" });
   expect(reads).toBe(2);
   expect(stops).toBe(1);
-  expect(await deps.store.get("run:run")).toMatchObject({ summary });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
   expect(await activeRun(deps.store, "env")).toBeNull();
 });
 
@@ -248,7 +250,7 @@ test("collection surfaces permanent controller authentication failure", async ()
   });
   await expect(awaitRun(deps, record)).rejects.toThrow("PocketCoder HTTP 401");
   expect(reads).toBe(1);
-  expect(await deps.store.get("run:run")).toBeUndefined();
+  expect((await runSlot(deps.store, "run")).run).toBeUndefined();
 });
 
 test("aborting a transient receipt wait preserves the cancellation and stops polling", async () => {
@@ -268,7 +270,7 @@ test("aborting a transient receipt wait preserves the cancellation and stops pol
   controller.abort(reason);
   await expect(waiting).rejects.toBe(reason);
   expect(reads).toBe(1);
-  expect(await deps.store.get("run:run")).toBeUndefined();
+  expect((await runSlot(deps.store, "run")).run).toBeUndefined();
 });
 
 test("a single view receipt check reports a transient failure without background polling", async () => {
@@ -326,7 +328,7 @@ test("recovered collection preserves a newer owner after an explicit handoff", a
   expect(summary.status).toBe("passed");
   expect(stops).toBe(0);
   expect(await activeRun(deps.store, "env")).toBe("new-owner");
-  expect(await deps.store.get("run:run")).toMatchObject({ summary });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
 });
 
 test.each(["expired", "missing"])("terminal cleanup requires a matching claim (%s)", async (claim) => {
@@ -365,7 +367,7 @@ test.each(["network", "server"])("terminal collection recovers a transient stop 
   expect(summary).toMatchObject({ status: "passed", logPath: "run.log" });
   expect(reads).toBe(1);
   expect(stops).toBe(2);
-  expect(await deps.store.get("run:run")).toMatchObject({ summary });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
   expect(await activeRun(deps.store, "env")).toBeNull();
 });
 
@@ -387,7 +389,7 @@ test("a shutdown retry rechecks ownership before touching a newly claimed enviro
   expect(summary.status).toBe("passed");
   expect(stops).toBe(1);
   expect(await activeRun(deps.store, "env")).toBe("new-owner");
-  expect(await deps.store.get("run:run")).toMatchObject({ summary });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
 });
 
 test.each(["stop", "log"])("an overdue result is saved independently of an unavailable %s service", async (service) => {
@@ -408,9 +410,9 @@ test.each(["stop", "log"])("an overdue result is saved independently of an unava
   };
   await claimEnvironment(deps.store, "env", "run");
   expect(await checkRun(deps, record, AbortSignal.timeout(300), true)).toMatchObject({ status: "timed_out" });
-  expect(await deps.store.get("run:run")).toMatchObject({ summary: { status: "timed_out" } });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary: { status: "timed_out" } });
   expect(await activeRun(deps.store, "env")).toBe("run");
-  expect(await deps.store.collection("environment-cleanups").get("run:env")).toMatchObject({
+  expect(await workQueue(deps.store, "environment-cleanups").lookup("run:env")).toMatchObject({
     runId: "run",
     environmentId: "env",
     stop: true,
@@ -448,9 +450,9 @@ test.each([
   const summary = await checkRun(deps, record, AbortSignal.timeout(300), true);
   expect(summary).toMatchObject({ status: "timed_out", exitCode: null, durationMs: 60000 });
   expect(summary?.error).toBeUndefined();
-  expect(await deps.store.get("run:run")).toMatchObject({ summary });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary });
   expect(await activeRun(deps.store, "env")).toBe("run");
-  expect(await deps.store.collection("environment-cleanups").get("run:env")).toMatchObject({
+  expect(await workQueue(deps.store, "environment-cleanups").lookup("run:env")).toMatchObject({
     runId: "run",
     environmentId: "env",
     stop: true,
@@ -468,7 +470,7 @@ test("a timeout queues cleanup immediately after saving its result", async () =>
   let admissions = 0;
   deps.cleanupEnvironment = async (input) => {
     expect(input).toEqual({ runId: "run", environmentId: "env", stop: true });
-    expect(await deps.store.get("run:run")).toMatchObject({ summary: { status: "timed_out" } });
+    expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary: { status: "timed_out" } });
     admissions++;
   };
   expect((await checkRun(deps, record))?.status).toBe("timed_out");
@@ -485,7 +487,7 @@ test("a saved timeout retains independent log recovery after workspace cleanup",
   await claimEnvironment(deps.store, "env", "run");
   await checkRun(deps, record);
   await releaseEnvironment(deps.store, "env", "run");
-  expect(await deps.store.collection("pending-run-logs").get("run")).toMatchObject({ runId: "run" });
+  expect(await workQueue(deps.store, "pending-run-logs").lookup("run")).toMatchObject({ runId: "run" });
 });
 
 test("a finalized timeout in a kept workspace preserves its duration and releases terminal ownership", async () => {
@@ -501,7 +503,7 @@ test("a finalized timeout in a kept workspace preserves its duration and release
   await claimEnvironment(deps.store, "env", "run");
   expect(await checkRun(deps, record)).toMatchObject({ status: "timed_out", durationMs: 60000 });
   expect(await activeRun(deps.store, "env")).toBeNull();
-  expect(await deps.store.collection("environment-cleanups").get("run:env")).toBeUndefined();
+  expect(await workQueue(deps.store, "environment-cleanups").lookup("run:env")).toBeUndefined();
 });
 
 test("an unacknowledged missing submission in a kept workspace eventually queues a safe stop", async () => {
@@ -511,10 +513,10 @@ test("an unacknowledged missing submission in a kept workspace eventually queues
   record.submissionPending = true;
   await claimEnvironment(deps.store, "env", "run");
   expect(await checkRun(deps, record)).toMatchObject({ status: "timed_out" });
-  expect(await deps.store.get("run:run")).toMatchObject({ summary: { status: "timed_out" } });
+  expect((await runSlot(deps.store, "run")).run).toMatchObject({ summary: { status: "timed_out" } });
   expect(await activeRun(deps.store, "env")).toBe("run");
   expect(await claimEnvironment(deps.store, "env", "competing-run")).toBe(false);
-  expect(await deps.store.collection("environment-cleanups").get("run:env")).toMatchObject({ stop: true });
+  expect(await workQueue(deps.store, "environment-cleanups").lookup("run:env")).toMatchObject({ stop: true });
 });
 
 test("a saved lifecycle outcome ends a collector holding a stale pending record", async () => {
@@ -535,7 +537,7 @@ test("a saved lifecycle outcome ends a collector holding a stale pending record"
     tail: "",
     error: "Setup was recovered",
   };
-  await deps.store.set("run:run", { ...record, summary });
+  await seedRun(deps.store, "run:run", { ...record, summary });
   expect(await checkRun(deps, record)).toEqual(summary);
   expect(reads).toBe(0);
 });
@@ -545,17 +547,17 @@ test.each([
   "during",
 ])("a kept run uses the saved acknowledgement before a stop decision (%s)", async (when) => {
   const { deps, record } = fixture(async <TBody>() => {
-    if (when === "during") await deps.store.set("run:run", { ...record, submissionPending: false });
+    if (when === "during") await seedRun(deps.store, "run:run", { ...record, submissionPending: false });
     return { status: 503, headers: {}, body: {} as TBody };
   });
   record.startedAt = new Date(Date.now() - 2_000_000).toISOString();
   record.stopAfterRun = false;
   record.submissionPending = true;
-  await deps.store.set("run:run", { ...record, submissionPending: when !== "before" });
+  await seedRun(deps.store, "run:run", { ...record, submissionPending: when !== "before" });
   await claimEnvironment(deps.store, "env", "run");
   expect(await checkRun(deps, record)).toBeNull();
   expect(await activeRun(deps.store, "env")).toBe("run");
-  expect(await deps.store.collection("environment-cleanups").get("run:env")).toBeUndefined();
+  expect(await workQueue(deps.store, "environment-cleanups").lookup("run:env")).toBeUndefined();
 });
 
 test("a kept uncertain submission is not stopped merely because the receipt service is unavailable", async () => {

@@ -56,9 +56,16 @@ test(
       expect((await client.views.queryBoards(project.id)).items.map((board) => board.id)).toContain(
         WORKSPACES_COLLECTION_ID,
       );
-      const activity = await client.workspaces.listActivity(workspace.id, { eventType: "workspace.changed" });
-      expect(activity.items).toEqual([]);
-      expect(activity.nextCursor).toBeNull();
+      // ADR 0185 retires workspace activity. Exercise the empty, filtered
+      // workspace page through the supported 0.7 query instead.
+      const unmatched = await client.workspaces.query(project.id, {
+        anchors: [{ type: "session", id: crypto.randomUUID() }],
+      });
+      expect(unmatched.items).toEqual([]);
+      expect(unmatched.nextCursor).toBeNull();
+      await expect(
+        client.workspaces.listActivity(workspace.id, { eventType: "workspace.changed" }),
+      ).rejects.toMatchObject({ status: 404 });
       expect(await client.filesystem.createDirectory({ parentPath: folder, name: "notes" })).toEqual({
         path: realpathSync.native(join(folder, "notes")),
       });

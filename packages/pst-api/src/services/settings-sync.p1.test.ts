@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createDb, createSettingsDBService } from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
+import { createLegacySyncState } from "../features/sync/legacy-sync-state";
 import { createSettingsService } from "./settings-service";
 import { createSyncService } from "./sync-service";
 
@@ -17,7 +18,7 @@ test("publishes confirmed settings and restores them in a new sync snapshot", as
         capacityChecks++;
       },
     });
-    const sync = createSyncService({ db: connection.db });
+    const sync = createSyncService({ state: createLegacySyncState(connection.db) });
     await settings.get();
     expect((await sync.getFullState()).settings).toEqual([
       expect.objectContaining({

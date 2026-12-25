@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writeSmokeExtension = (
   root: string,
@@ -25,7 +25,7 @@ export const writeSmokeExtension = (
       version: "1.0.0",
       type: "module",
       main: "./extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       ...(behavior === "repo" ? { pstdio: { scope: "repo" } } : {}),
       dependencies: { "smoke-dependency": "file:./dependency" },
     }),

@@ -8,51 +8,45 @@ import { getFreePort, waitForReady } from "./start-api";
 import { TEST_TIMEOUT } from "./timeouts";
 
 const PSTDIO_CLI = join(import.meta.dirname, "../../../pstdio/src/index.ts");
-const SHARED_PSTDIO_HOME = mkdtempSync(join(tmpdir(), "pstdio-e2e-serve-home-"));
+const serveEnv = (home: string) => ({
+  ...process.env,
+  PSTDIO_DISABLE_EMBED_MANIFEST: "1",
+  PSTDIO_DEFAULT_EXTENSIONS: "[]",
+  PSTDIO_DB_PATH: join(home, "pstdio.db"),
+  PSTDIO_HOME: home,
+  PSTDIO_STORAGE_PATH: join(home, "storage"),
+  PSTDIO_ACCOUNT_FILE: join(home, "native-account.json"),
+});
 
-const runtimeAuthorization = () => {
-  const descriptor = JSON.parse(readFileSync(join(SHARED_PSTDIO_HOME, "runtime.json"), "utf8")) as {
+const runtimeAuthorization = (home: string) => {
+  const descriptor = JSON.parse(readFileSync(join(home, "runtime.json"), "utf8")) as {
     token: string;
   };
   return { authorization: `Bearer ${descriptor.token}` };
 };
 
-const spawnServe = (port: number, storagePath: string, dbPath = ":memory:", owner = "persistent") => {
+const spawnServe = (port: number, home: string, owner = "persistent") => {
   const child = spawn("bun", ["run", PSTDIO_CLI, "serve", "--foreground", "--owner", owner, "--port", String(port)], {
     cwd: join(import.meta.dirname, "../.."),
-    env: {
-      ...process.env,
-      PSTDIO_DISABLE_EMBED_MANIFEST: "1",
-      PSTDIO_DB_PATH: dbPath,
-      PSTDIO_DEFAULT_EXTENSIONS: "[]",
-      PSTDIO_HOME: SHARED_PSTDIO_HOME,
-      PSTDIO_STORAGE_PATH: storagePath,
-    },
+    env: serveEnv(home),
     stdio: "pipe",
   });
 
   return child;
 };
 
-const spawnDetachedServe = (port: number, storagePath: string, dbPath: string) => {
+const spawnDetachedServe = (port: number, home: string) => {
   const child = spawn("bun", ["run", PSTDIO_CLI, "serve", "--port", String(port)], {
     cwd: join(import.meta.dirname, "../.."),
-    env: {
-      ...process.env,
-      PSTDIO_DISABLE_EMBED_MANIFEST: "1",
-      PSTDIO_DB_PATH: dbPath,
-      PSTDIO_DEFAULT_EXTENSIONS: "[]",
-      PSTDIO_HOME: SHARED_PSTDIO_HOME,
-      PSTDIO_STORAGE_PATH: storagePath,
-    },
+    env: serveEnv(home),
     stdio: "pipe",
   });
 
   return child;
 };
 
-const startServe = async (port: number, storagePath: string, dbPath = ":memory:") => {
-  const child = spawnServe(port, storagePath, dbPath);
+const startServe = async (port: number, home: string) => {
+  const child = spawnServe(port, home);
 
   await waitForReady(`http://localhost:${port}`, child);
   return child;
@@ -107,22 +101,22 @@ describe("pst serve", () => {
     async () => {
       const firstPort = await getFreePort();
       const secondPort = await getFreePort();
-      const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-e2e-concurrent-serve-"));
-      const dbPath = join(tempRoot, "pstdio.db");
-      child = spawnServe(firstPort, join(tempRoot, "first-storage"), dbPath, "desktop");
+      const home = mkdtempSync(join(tmpdir(), "pstdio-e2e-concurrent-serve-"));
+
+      child = spawnServe(firstPort, home, "desktop");
       await waitForReady(`http://localhost:${firstPort}`, child);
 
-      const original = JSON.parse(readFileSync(join(SHARED_PSTDIO_HOME, "runtime.json"), "utf8")) as {
+      const original = JSON.parse(readFileSync(join(home, "runtime.json"), "utf8")) as {
         instanceId: string;
         ownerType: string;
         pid: number;
       };
 
-      const second = spawnDetachedServe(secondPort, join(tempRoot, "second-storage"), dbPath);
+      const second = spawnDetachedServe(secondPort, home);
       const exitCode = await new Promise<number | null>((resolve) => second.once("exit", resolve));
 
       expect(exitCode).toBe(0);
-      const promoted = JSON.parse(readFileSync(join(SHARED_PSTDIO_HOME, "runtime.json"), "utf8")) as {
+      const promoted = JSON.parse(readFileSync(join(home, "runtime.json"), "utf8")) as {
         instanceId: string;
         ownerType: string;
         pid: number;
@@ -139,11 +133,11 @@ describe("pst serve", () => {
   test(
     "allows only the database owner to publish when foreground runtimes race",
     async () => {
-      const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-e2e-runtime-race-"));
-      const dbPath = join(tempRoot, "pstdio.db");
-      const descriptorPath = join(SHARED_PSTDIO_HOME, "runtime.json");
+      const home = mkdtempSync(join(tmpdir(), "pstdio-e2e-runtime-race-"));
+
+      const descriptorPath = join(home, "runtime.json");
       const ports = await Promise.all([getFreePort(), getFreePort()]);
-      const contenders = ports.map((port, index) => spawnServe(port, join(tempRoot, `storage-${index}`), dbPath));
+      const contenders = ports.map((port) => spawnServe(port, home));
 
       try {
         const runtime = await waitForRuntimeDescriptor(descriptorPath);
@@ -168,8 +162,8 @@ describe("pst serve", () => {
     "serves dashboard with text/html content-type at root",
     async () => {
       const port = await getFreePort();
-      const storagePath = mkdtempSync(join(tmpdir(), "pstdio-e2e-serve-"));
-      child = await startServe(port, storagePath);
+      const home = mkdtempSync(join(tmpdir(), "pstdio-e2e-serve-"));
+      child = await startServe(port, home);
 
       const res = await fetch(`http://localhost:${port}/`);
       expect(res.ok).toBe(true);
@@ -182,12 +176,12 @@ describe("pst serve", () => {
     "creates a project via serve API",
     async () => {
       const port = await getFreePort();
-      const storagePath = mkdtempSync(join(tmpdir(), "pstdio-e2e-serve-"));
-      child = await startServe(port, storagePath);
+      const home = mkdtempSync(join(tmpdir(), "pstdio-e2e-serve-"));
+      child = await startServe(port, home);
 
       const createRes = await fetch(`http://localhost:${port}/v1/projects`, {
         method: "POST",
-        headers: { ...runtimeAuthorization(), "content-type": "application/json" },
+        headers: { ...runtimeAuthorization(home), "content-type": "application/json" },
         body: JSON.stringify(folderProjectInput({ name: "serve-test" })),
       });
       expect(createRes.ok).toBe(true);
@@ -195,7 +189,7 @@ describe("pst serve", () => {
       const project = (await createRes.json()) as { id: string; name: string };
       expect(project.name).toBe("serve-test");
 
-      const listRes = await fetch(`http://localhost:${port}/v1/projects`, { headers: runtimeAuthorization() });
+      const listRes = await fetch(`http://localhost:${port}/v1/projects`, { headers: runtimeAuthorization(home) });
       const projects = (await listRes.json()) as { id: string; name: string }[];
       expect(projects.some((p) => p.name === "serve-test")).toBe(true);
     },

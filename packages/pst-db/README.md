@@ -1,31 +1,27 @@
 # pst-db
 
-The supported root export temporarily forwards to `pstdio-legacy-import`.
-The API uses PGlite by default. To try the SQLite API on Bun 1.4.4, set
-`PSTDIO_EXPERIMENTAL_SQLITE=1` and point `PSTDIO_HOME` at a new, empty
-directory. Keep the database, storage and account paths at their defaults
-inside that directory. The API refuses existing legacy data. Removing the
-flag does not convert an experimental home back to PGlite. Use the original
-home with the flag unset to return to the released runtime.
+The API and compiled CLI use SQLite and the Records extension API by default.
+Use Bun 1.4.4 and a fresh `PSTDIO_HOME` or a verified SQLite home. Keep the
+database, storage and account paths together. The former provider flag has
+no effect on startup. The engine is in `pst-db/sqlite`. Use `pst-db/runtime`
+for diagnostics and switch recovery. The root export is for older test
+fixtures and offline conversion. Importing it in the app bundles the legacy
+engine.
 
-The pilot supports declared collaborative text fields and projects editor
-changes into extension files and mounted documents. Pair the pilot host with
-the matching extension builds. Released extensions may use the older API.
-Use a disposable home and local test projects for qualification.
-
-The isolated experimental core is available through `pst-db/sqlite`.
+Core owns collaborative text. Match the host with extensions supporting
+the Records API (0.7.0). See the [upgrade guide](../../documentation/guides/getting-started/0006-sqlite-upgrade.md)
+before working with existing data.
 
 ```ts
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
-const connection = openSqliteDatabase({ home: "/temporary/empty-home", experimental: true });
+const connection = openSqliteDatabase({ home: "/temporary/empty-home" });
 const services = createSqliteCoreServices(connection.db);
 services.projects.create({ name: "Example" });
 connection.close();
 ```
 
-Opening requires an explicit option or `PSTDIO_EXPERIMENTAL_SQLITE=1`. An existing
-home without this core's marker or with a live PGlite database is refused.
-Opening a home never starts conversion. The opted-in API can finish a
+An existing home without this core's marker or with a live PGlite database is refused.
+Opening a home never starts conversion. The API can finish a
 previously committed switch before opening SQLite.
 
 The root export `stageSqliteCore({ home, release })` is an offline
@@ -65,7 +61,7 @@ After verification the coordinator closes the clone and staged databases.
 It writes restore instructions under `backups/sqlite-upgrade-<time>/` and
 commits a checksummed manifest in `pstdio.db.lock/sqlite-upgrade.json`.
 Older hosts refuse an extra file in that lock directory. A restart before
-this commit can reopen PGlite. Afterward the opted-in API verifies the
+this commit can reopen PGlite. Afterward the API verifies the
 original and converted files against the manifest and finishes interrupted
 moves. It retains the original database and sidecars in the backup, removes
 the working clone, writes the SQLite engine identity and installs the

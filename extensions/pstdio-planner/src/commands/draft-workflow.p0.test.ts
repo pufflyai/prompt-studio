@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { createMemoryRepoFiles, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
 import { changeTicketFiles } from "../data/collections";
 import { ticketFilesDir, ticketMarkdownPath } from "../data/draft-storage";
 import { parseTicketFrontmatter, stripFrontmatter } from "../data/frontmatter";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { readTicketFileContent, storeTicketFileContent } from "../data/ticket-file-content";
@@ -14,7 +15,7 @@ import { saveTicketCommand } from "./save-ticket";
 import { writeTicketCommand } from "./write-ticket";
 
 const setup = async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await seedDefaultStatuses(storage);
   await seedDefaultTags(storage);
   const projectFiles = createMemoryRepoFiles();
@@ -106,7 +107,7 @@ describe("draft workflow", () => {
     expect(saved.content).toContain("Body text.");
     expect(saved.tags).toEqual({ "default-priority": "default-priority-high" });
     expect(saved.files?.[0]?.name).toBe("notes.md");
-    expect(await readTicketFileContent(storage, saved.id, saved.files![0])).toBe("extra notes");
+    expect(await readTicketFileContent(storage, saved.files![0])).toBe("extra notes");
   });
 
   test("save resolves depends_on shorthands to ticket ids", async () => {

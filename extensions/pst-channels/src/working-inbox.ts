@@ -28,7 +28,7 @@ export const restoreWorking = async (
   const seen = new Set<string>();
   for (const {
     fields: { id, conversationId },
-  } of items.records) {
+  } of items.rows) {
     if (typeof id !== "string" || typeof conversationId !== "string") continue;
     const first = !seen.has(conversationId);
     seen.add(conversationId);

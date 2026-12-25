@@ -240,7 +240,6 @@ const run = async (
       return await startPackagedServe(
         input.home,
         {
-          PSTDIO_DB_PATH: join(input.home, "pstdio.db"),
           PSTDIO_LOG_PATH: join(input.evidence, `${phase}.jsonl`),
           PSTDIO_DEFAULT_EXTENSIONS: "",
           PSTDIO_EXTENSION_CATALOG: "",
@@ -278,7 +277,7 @@ const run = async (
       runtime = undefined;
       const before = await checkHomeHistory(input, id);
       runtime = await launch(candidate, "upgrade");
-      await assertCurrentDatabase(input.home);
+      await assertCurrentDatabase(join(input.home, "sqlite-home"));
       await assertHomeConflict(upgradeApi(runtime.descriptor), id);
       await stopUpgradeProcess(runtime.child);
       runtime = undefined;
@@ -294,7 +293,7 @@ const run = async (
     runtime = await launch(candidate, "upgrade");
     const restoreTicket = await verifyFirstProjectEdit(runtime, state.fixture, start, input.evidence, limitMs);
     await restoreTicket();
-    await assertCurrentDatabase(input.home);
+    await assertCurrentDatabase(join(input.home, "sqlite-home"));
     const expectedVersions = await availableProjectToolVersions(pair.expectedVersions);
     await record(input.evidence, "available-tool-versions", Object.fromEntries(expectedVersions ?? []));
     const edited = await verify(

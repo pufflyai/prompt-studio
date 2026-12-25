@@ -315,7 +315,7 @@ export const prepareSqliteRelayCutover = (input: Input & ConversionInput, progre
   stageSpaces(input, undefined, input, progress, true);
 
 // Internal upgrade coordinator. Only a full verified import can commit a switch.
-// The released app still opens existing homes using the legacy provider.
+// The SQLite host can resume a committed switch but cannot start an import.
 export const convertSqliteHome = async (
   input: Input & ConversionInput,
   progress: (phase: SwitchPhase) => void = () => {},

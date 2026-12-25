@@ -5,8 +5,8 @@ import type { DesktopRecoveryError } from "./lifecycle-machine";
 const recoveryCode = (detail: string): DesktopRecoveryError["code"] => {
   if (detail.startsWith("workbench_unavailable:")) return "workbench_unavailable";
   if (detail.startsWith("port_bind_failure:")) return "port_bind_failure";
-  if (detail.startsWith("pglite_ownership_conflict:")) return "pglite_ownership_conflict";
-  if (detail.startsWith("pglite_recovery_failure:")) return "pglite_recovery_failure";
+  if (detail.startsWith("database_ownership_conflict:")) return "database_ownership_conflict";
+  if (detail.startsWith("database_recovery_failure:")) return "database_recovery_failure";
   return "unexpected_exit";
 };
 
@@ -36,7 +36,7 @@ export const recoveryError = (error: unknown): DesktopRecoveryError => {
   // Unexpected exits supply the bounded runtime log tail, not a display message.
   // Classify it without sending startup output through the recovery renderer.
   const classified =
-    /^(?:port_bind_failure|pglite_ownership_conflict|pglite_recovery_failure|workbench_unavailable|unexpected_exit): /.test(
+    /^(?:port_bind_failure|database_ownership_conflict|database_recovery_failure|workbench_unavailable|unexpected_exit): /.test(
       detail,
     );
   return {

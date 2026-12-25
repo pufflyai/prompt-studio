@@ -122,7 +122,7 @@ test("cancels pending runtime readiness after preparation fails and waits for cl
 
 test("preserves the runtime startup failure when early browser login fails", async () => {
   const ready = Promise.withResolvers<ManagedRuntime>();
-  const runtimeFailure = new Error("pglite_recovery_failure: Fixture database failed to open");
+  const runtimeFailure = new Error("database_recovery_failure: Fixture database failed to open");
   const startup = startWorkbench(
     {
       showLifecycle: async () => {},
@@ -148,7 +148,7 @@ test("preserves the runtime startup failure when early browser login fails", asy
 
 test("preserves a diagnosed runtime failure when its asset request fails first", async () => {
   const ready = Promise.withResolvers<ManagedRuntime>();
-  const runtimeFailure = new Error("pglite_recovery_failure: Fixture database failed to open");
+  const runtimeFailure = new Error("database_recovery_failure: Fixture database failed to open");
   const startup = startWorkbench(
     {
       showLifecycle: async () => {},

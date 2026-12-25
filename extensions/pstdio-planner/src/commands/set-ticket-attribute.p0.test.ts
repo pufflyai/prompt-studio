@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryActivity, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryActivity } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { createTagOption, createTicketTag, readTicketTags } from "../data/tag-operations";
 import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
+import { ticketRecords } from "../data/ticket-records";
 import { queueTicketWrite } from "../data/ticket-write-queue";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -10,7 +12,7 @@ import { ticketPropertiesUpdateCommand } from "./ticket-properties/update";
 
 describe("setTicketAttributeCommand", () => {
   test("moves a ticket to the target status column", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
 
     const moved = await setTicketAttributeCommand.run(
@@ -22,7 +24,7 @@ describe("setTicketAttributeCommand", () => {
   });
 
   test("clears the status when dropped on the No Status column", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const created = await createTicketCommand.run(
       ...makeCommandArgs({ storage, params: { title: "X", statusId: "s-todo" } }),
     );
@@ -35,7 +37,7 @@ describe("setTicketAttributeCommand", () => {
   });
 
   test("ignores unknown attributes and missing tickets", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
 
     const unchanged = await setTicketAttributeCommand.run(
@@ -50,7 +52,7 @@ describe("setTicketAttributeCommand", () => {
   });
 
   test("updates a default tag using its display attribute id", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const created = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "X" } }));
     const { tags } = await readTicketTags(storage);
     const priority = tags.find((tag) => tag.id === "default-priority")!;
@@ -65,7 +67,7 @@ describe("setTicketAttributeCommand", () => {
   });
 
   test("updates a multi-select tag without replacing unrelated tag values", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const { tags } = await readTicketTags(storage);
     const priority = tags.find((tag) => tag.id === "default-priority")!;
     const high = priority.options.find((option) => option.id === "default-priority-high")!;
@@ -92,7 +94,7 @@ describe("setTicketAttributeCommand", () => {
 });
 
 test("concurrent property changes preserve each other's fields", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const created = await createTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Concurrent", statusId: "ready" } }),
   );
@@ -114,7 +116,7 @@ test("concurrent property changes preserve each other's fields", async () => {
 });
 
 test("property edits skip tickets whose core identity has not arrived", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const created = await createTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Waiting for identity", statusId: "ready" } }),
   );
@@ -128,15 +130,15 @@ test("property edits skip tickets whose core identity has not arrived", async ()
       }),
     ),
   ).toBeNull();
-  expect((await storage.collection<{ statusId: string }>("tickets").get(created.id))?.statusId).toBe("ready");
+  expect((await ticketRecords(storage).get(created.id))?.statusId).toBe("ready");
 });
 
 test("property edits retain the title derived from current native content", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const created = await createTicketCommand.run(
     ...makeCommandArgs({ storage, params: { title: "Old title", statusId: "ready" } }),
   );
-  const records = storage.collection<Record<string, unknown>>("tickets");
+  const records = ticketRecords(storage);
   await records.put(created.id, {
     ...(await records.get(created.id))!,
     title: "Old title",
@@ -153,7 +155,7 @@ test.each([
   "inline",
   "properties",
 ] as const)("%s status and tag edits publish their committed changes", async (route) => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const activity = createMemoryActivity();
   const [ctx] = makeCommandArgs({ storage, params: {}, overrides: { activity } });
   const created = await createTicketCommand.run(ctx, { title: "Activity", statusId: "ready" });
@@ -191,7 +193,7 @@ test.each([
 });
 
 test("Activity is published before the following queued ticket write starts", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const activity = createMemoryActivity();
   const [ctx] = makeCommandArgs({ storage, params: {}, overrides: { activity } });
   const created = await createTicketCommand.run(ctx, { title: "Ordered history", statusId: "ready" });

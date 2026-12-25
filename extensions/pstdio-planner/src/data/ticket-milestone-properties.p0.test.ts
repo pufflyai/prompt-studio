@@ -1,15 +1,16 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
 import { setTicketAttributeCommand } from "../commands/set-ticket-attribute";
 import { assignMilestoneCommand } from "../milestones/assign-milestone";
 import { createDeadlineCommand, deleteDeadlineCommand } from "../milestones/deadline-commands";
+import { plannerStorage } from "./planner-storage.fixture";
 import { runTicketsQuery } from "./query.fixture";
+import { putTicket } from "./ticket-context.fixture";
 import { readWorkflowStatuses, usableWorkflowStatuses } from "./workflow-statuses";
 
 test("ticket properties expose milestone, date, progress, and attention", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const [ctx] = makeCommandArgs({ storage, params: {} });
   const milestone = (await createDeadlineCommand.run(ctx, { date: "2000-01-01", name: "Past release" }))!;
   const completed = await createTicketCommand.run(ctx, { content: "# Completed release work", statusId: "done" });
@@ -60,7 +61,7 @@ test("ticket properties expose milestone, date, progress, and attention", async 
 });
 
 test("ticket inline milestone edits save the milestone without adding tag ids", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const [ctx] = makeCommandArgs({ storage, params: {} });
   const milestone = (await createDeadlineCommand.run(ctx, { date: "2030-01-01", name: "Release" }))!;
   const ticket = await createTicketCommand.run(ctx, {
@@ -104,14 +105,14 @@ test("ticket inline milestone edits save the milestone without adding tag ids", 
 });
 
 test("archived work does not change the active milestone progress", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const [ctx] = makeCommandArgs({ storage, params: {} });
   const milestone = (await createDeadlineCommand.run(ctx, { date: "2000-01-01", name: "Released" }))!;
   const done = await createTicketCommand.run(ctx, { content: "# Shipped", statusId: "done" });
   const archived = await createTicketCommand.run(ctx, { content: "# Abandoned" });
   await assignMilestoneCommand.run(ctx, { ticket: done.id, deadline: milestone.id });
   await assignMilestoneCommand.run(ctx, { ticket: archived.id, deadline: milestone.id });
-  await storage.collection("tickets").update(archived.id, { ...archived, archived: true });
+  await putTicket(storage, { ...archived, archived: true });
   const query = await runTicketsQuery({
     storage,
     resources: ctx.resources,

@@ -83,9 +83,25 @@ export const openSqliteAppHost = async (input: HostInput) => {
     identity = owners.ownIdentity(
       createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
     );
+    const admission = new RuntimeAdmission();
+    const sessions = createAppSessions({
+      admission,
+      sessionsDBService: state.app.sessionsDBService,
+      eventBus,
+      deps: getCommandDeps,
+    });
+    const hooks = createSqliteAppLifetime("session hooks", sessions.closeHooks);
+    stops.push(hooks.close);
     const publication = owners.ownHistory(
       createAppHistoryPublication({
         state,
+        approvals: {
+          current: (id) => sessions.sessionService.store.get(id)?.approvalService.pendingRequests() ?? [],
+          watch: (changed) =>
+            sessions.sessionService.store.watch((id, patch) => {
+              if (patch?.path === "/approval_requests") changed(id);
+            }),
+        },
         identity,
         projectWork,
         deviceId,
@@ -111,15 +127,6 @@ export const openSqliteAppHost = async (input: HostInput) => {
         apiLogger.warn({ event: "native.issuer.file_fallback", reason }, "Native editor secrets use local files."),
     });
     stops.push(nativeFields.close);
-    const admission = new RuntimeAdmission();
-    const sessions = createAppSessions({
-      admission,
-      sessionsDBService: state.app.sessionsDBService,
-      eventBus,
-      deps: getCommandDeps,
-    });
-    const hooks = createSqliteAppLifetime("session hooks", sessions.closeHooks);
-    stops.push(hooks.close);
     const sessionQueueEntriesService = createAppSessionQueue(state.app, eventBus, sessions.deliverIdleTurn);
     const settingsService = await createAppSettingsService({
       settingsDb: state.app.settingsDBService,

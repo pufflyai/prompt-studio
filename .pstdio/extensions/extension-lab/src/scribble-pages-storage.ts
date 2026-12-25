@@ -1,6 +1,7 @@
 import type { ExtensionStorageApi, JsonObject } from "@pstdio/sdk/extensions";
 import type { ScribbleDocument } from "./apps/scribble-data";
-import { scribblePageEdit, scribblePageFields } from "./scribble-page-record";
+import { labRows } from "./lab-records";
+import { saveScribbleFields, scribblePageFields } from "./scribble-page-record";
 import { createScribbleDocument } from "./scribble-pages-state";
 import { applyStateChanges, type StateChange } from "./state-changes";
 import { documentMarkdown, exampleDefaults } from "./state-defaults";
@@ -18,10 +19,7 @@ export const readScribblePageEntries = async (storage: ExtensionStorageApi) => {
   const entries = new Map(
     exampleDefaults.scribble.documents.map((document, index) => [document.id, seedEntry(document, index)]),
   );
-  for (const record of await storage.records.list()) {
-    const value = record.value;
-    if (record.deleted || !value || typeof value !== "object" || Array.isArray(value) || value.kind !== "scribble.page")
-      continue;
+  for await (const { value } of labRows(storage, "scribble.page")) {
     const { id, kind: _kind, position, content, favorite, ...fields } = value;
     const pageId = id as string;
     const seed =
@@ -39,7 +37,7 @@ export const readScribblePageEntries = async (storage: ExtensionStorageApi) => {
 
 export const updateScribblePageFields = async (storage: ExtensionStorageApi, id: string, fields: JsonObject) => {
   await migrateExampleStorage(storage);
-  await storage.records.commit({ operationId: crypto.randomUUID(), edits: [scribblePageEdit(storage, id, fields)] });
+  await saveScribbleFields(storage, [{ id, fields }]);
 };
 
 export const readScribbleState = async (storage: ExtensionStorageApi) => {
@@ -65,7 +63,12 @@ export const saveScribblePage = async (
   await updateScribblePageFields(
     storage,
     id,
-    scribblePageFields(document, storage.positions.between(entries.at(-1)?.position), content, false),
+    scribblePageFields(
+      document,
+      storage.records.positions.between(entries.at(-1)?.position ?? null, null),
+      content,
+      false,
+    ),
   );
 };
 
@@ -77,8 +80,8 @@ export const writeScribbleState = async (storage: ExtensionStorageApi, changes: 
     if (before.contentById[id] !== after.contentById[id]) fields.content = after.contentById[id] ?? "";
     if (before.favoriteIds.includes(id) !== after.favoriteIds.includes(id))
       fields.favorite = after.favoriteIds.includes(id);
-    return Object.keys(fields).length ? [scribblePageEdit(storage, id, fields)] : [];
+    return Object.keys(fields).length ? [{ id, fields }] : [];
   });
-  if (edits.length) await storage.records.commit({ operationId: crypto.randomUUID(), edits });
+  await saveScribbleFields(storage, edits);
   return readScribbleState(storage);
 };

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { makeCommandArgs } from "@pstdio/sdk/testing";
 import { amendmentCommands } from "./amendments";
 import { bookMenu, decisionPanelMenu } from "./book-menu";
 import { advance, tabExample } from "./decisions";
@@ -10,6 +10,7 @@ import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
 import { readRecord, saveRecord } from "./records";
+import { bookStorage } from "./records.fixture";
 import { statusRecordedAt } from "./repository";
 import { resourceContributions } from "./resources";
 
@@ -35,7 +36,7 @@ test("book review retains current labels and stored history without separate rev
       command: ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Book"],
       cwd: root,
     });
-    const storage = createMemoryStorage();
+    const storage = bookStorage();
     const workspace = {
       id: "workspace",
       rootPath: root,
@@ -87,7 +88,16 @@ test("book review retains current labels and stored history without separate rev
     const idea = resourceContributions.find((c) => c.kind.id === "idea")!;
     const ref = book.rules[0].ref;
     await saveRecord(storage, "decision", { ...approved, id: "IDEA-004", idea: `Clarify ${ref} in D-001` });
+    await saveRecord(storage, "draft", { id: "workspace-1", workspaceId: "workspace", chapter: 1, values: {} });
+    const [draft] = (await storage.records.query({ kind: "draft", limit: 1 })).rows;
+    const read = storage.assets.read;
+    storage.assets.read = async (asset) => {
+      if (asset.sha256 === (draft.value.$asset as { sha256: string }).sha256)
+        throw new Error("Navigation opened a draft.");
+      return read(asset);
+    };
     const exact = await decision.search.query(ctx, { query: ref.toLowerCase(), limit: 1 } as never);
+    storage.assets.read = read;
     expect(exact.items.map((item) => item.id)).toEqual([ref]);
     const matches = await decision.search.query(ctx, { query: "Preserve user work", limit: 10 } as never);
     expect(matches.items.map((item) => item.id)).toEqual(book.rules.map((rule) => rule.ref));

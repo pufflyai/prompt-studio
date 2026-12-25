@@ -1,6 +1,10 @@
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ExtensionSetupWarning } from "pst-api-contracts";
-import { matchesExtensionInstallName } from "pst-api-contracts/extension-host";
+import {
+  type ExtensionApiMode,
+  legacyExtensionApi,
+  matchesExtensionInstallName,
+} from "pst-api-contracts/extension-host";
 import { resolvePstHome } from "pst-paths";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
@@ -84,6 +88,7 @@ const canAdoptDefault = async (
   names: { name: string; source: string }[],
   source: InstalledSource,
   restored: boolean,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
   registry?: string,
 ) => {
   // Restored repo folders have a separate, restricted discovery pass.
@@ -95,7 +100,7 @@ const canAdoptDefault = async (
   if (!starter) return true;
   if (source.extension_id !== starter) return false;
   if (await matchesWorkspaceStarter(source, registry)) return true;
-  return matchesInstalledRelease(source, starter, registry, true);
+  return matchesInstalledRelease(source, starter, registry, extensionApiMode);
 };
 
 const enableDefaultProjectExtensions = async (
@@ -116,7 +121,15 @@ const enableDefaultProjectExtensions = async (
   for (const { instance, installedSource } of extensions) {
     const pack = (installedSource.manifest_json as { extensionPack?: string[] } | null)?.extensionPack;
     if (recoveredChoices?.has(installedSource.extension_id) || (instance.enabled && !pack)) continue;
-    if (!(await canAdoptDefault(names, installedSource, !!recoveredChoices, deps.extensionUpgradeService?.registry)))
+    if (
+      !(await canAdoptDefault(
+        names,
+        installedSource,
+        !!recoveredChoices,
+        deps.extensionApiMode,
+        deps.extensionUpgradeService?.registry,
+      ))
+    )
       continue;
     try {
       if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);

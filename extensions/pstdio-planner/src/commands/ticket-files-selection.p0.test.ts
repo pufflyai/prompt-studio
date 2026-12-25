@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { makeCommandArgs } from "./command-context.fixture";
@@ -8,7 +9,7 @@ import { createTicketFileCommand, listTicketFilesTreeCommand, renameTicketFileCo
 
 describe("ticket files tree selection commands", () => {
   test("creates a ticket file from the selected ticket resource without a ticketId param", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
 
     const file = await createTicketFileCommand.run(
@@ -23,7 +24,7 @@ describe("ticket files tree selection commands", () => {
   });
 
   test("keeps the current file extension when renaming a ticket file", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const file = await createTicketFileCommand.run(
       ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
@@ -38,7 +39,7 @@ describe("ticket files tree selection commands", () => {
   });
 
   test("returns an empty files tree without a ticket resource", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
 
     const body = await listTicketFilesTreeCommand.run(
       ...makeCommandArgs({

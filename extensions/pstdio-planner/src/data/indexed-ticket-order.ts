@@ -1,19 +1,12 @@
-import type { StoragePredicate } from "@pstdio/sdk/extensions";
 import { ticketsCollection } from "./collections";
 import type { TicketContext } from "./ticket-identity";
-import { missingTicketPosition, ticketSelectionPage } from "./ticket-selection";
-
-const active: StoragePredicate = { field: "archived", op: "eq", value: false };
+import { ticketOrderPage } from "./ticket-order-page";
 
 export const appendTicketPositionFromStorage = async (storage: TicketContext["storage"]) => {
-  if (
-    (await ticketSelectionPage(storage, { index: "ticket-missing-position", where: missingTicketPosition, limit: 1 }))
-      .records.length
-  )
+  if ((await ticketOrderPage(storage, "unpositioned", 0, 1)).rows.length)
     throw new Error("Ticket order is waiting for the synced Planner update.");
-  const last = (await ticketSelectionPage(storage, { index: "ticket-active-order", where: active, limit: 1 }))
-    .records[0];
-  return storage.positions.between(last ? String(last.fields.position) : undefined);
+  const last = (await ticketOrderPage(storage, "active", 0, 1)).rows[0];
+  return storage.records.positions.between(last ? String(last.fields.position) : null, null);
 };
 
 export const readTicketOrderChange = async (ctx: TicketContext, rowId: string, beforeRowId?: string) => {
@@ -25,19 +18,11 @@ export const readTicketOrderChange = async (ctx: TicketContext, rowId: string, b
   if (!moving.position || (before && !before.position))
     throw new Error("Ticket order is waiting for the synced Planner update.");
   const previous = (
-    await ticketSelectionPage(ctx.storage, {
-      index: "ticket-active-order",
-      limit: 1,
-      where: {
-        all: [
-          active,
-          { field: "id", op: "ne", value: rowId },
-          ...(before ? [{ field: "position", op: "lt", value: before.position! } satisfies StoragePredicate] : []),
-        ],
-      },
-    })
-  ).records[0];
+    before?.position
+      ? await ticketOrderPage(ctx.storage, "previous", 0, 1, { logical: rowId, before: before.position })
+      : await ticketOrderPage(ctx.storage, "except", 0, 1, { logical: rowId })
+  ).rows[0];
   const lower = previous ? String(previous.fields.position) : undefined;
   if ((!lower || moving.position > lower) && (!before || moving.position < before.position!)) return [];
-  return [{ ...moving, position: ctx.storage.positions.between(lower, before?.position) }];
+  return [{ ...moving, position: ctx.storage.records.positions.between(lower ?? null, before?.position ?? null) }];
 };

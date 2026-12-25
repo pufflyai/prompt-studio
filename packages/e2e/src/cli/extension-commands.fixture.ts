@@ -1,6 +1,7 @@
 import type { ExtensionDefinition } from "@pstdio/sdk/extensions";
 
 export default {
+  storage: { kinds: { counter: {} } },
   commands: [
     {
       id: "counter.bump",
@@ -9,9 +10,13 @@ export default {
       cli: true,
       params: { amount: { type: "number", defaultValue: 1 } },
       async run(ctx, input) {
-        const current = (await ctx.storage.get<number>("counter")) ?? 0;
+        const { records } = ctx.storage;
+        const current = Number((await records.get("counter"))?.value.count ?? 0);
         const counter = current + Number(input.amount ?? 1);
-        await ctx.storage.set("counter", counter);
+        await records.commit({
+          operationId: records.ids.create(),
+          edits: [{ kind: "counter", id: "counter", replace: { count: counter } }],
+        });
         return { counter };
       },
     },
@@ -22,7 +27,7 @@ export default {
       cli: true,
       params: {},
       async run(ctx) {
-        return { counter: (await ctx.storage.get<number>("counter")) ?? 0 };
+        return { counter: (await ctx.storage.records.get("counter"))?.value.count ?? 0 };
       },
     },
   ],

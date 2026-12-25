@@ -5,7 +5,11 @@ export async function withFreshCursor<T>(read: (restart: boolean) => Promise<T>)
     try {
       return await read(attempt > 0);
     } catch (error) {
-      if (attempt >= 2 || !(error instanceof Error) || error.message !== "Query cursor is stale; restart the query") {
+      if (
+        attempt >= 2 ||
+        !(error instanceof Error) ||
+        !["model_read_stale", "Query cursor is stale; restart the query"].includes(error.message)
+      ) {
         throw error;
       }
     }

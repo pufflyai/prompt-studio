@@ -2,9 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AssetReference, ResourceIdentity } from "@pstdio/sdk/extensions";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
-import type { StorageRecord, StorageSaveOutcome } from "pst-sync-contracts";
+import type { AssetReference, RecordOutcome, RecordView, ResourceIdentity } from "@pstdio/sdk/extensions";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -32,7 +31,7 @@ test(
         version: "1.0.0",
         type: "module",
         main: "extension.js",
-        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+        engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
       }),
     );
     const env = { PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source, installName: "shared-notes" }]) };
@@ -53,7 +52,7 @@ test(
       expect(body.outcome).toMatchObject({ ok: true });
       return body.outcome.value;
     };
-    const read = (id: string) => command<{ note: StorageRecord; caption: StorageRecord }>(id, "read");
+    const read = (id: string) => command<{ note: RecordView; caption: RecordView }>(id, "read");
     try {
       const created = await post("/projects", folderProjectInput({ name: "Shared notes" }, root));
       expect(created.status).toBe(201);
@@ -64,25 +63,34 @@ test(
         migrationAllowed: true,
         value: { title: "Newer title", position: "position" },
       });
+      await command(project.id, "commit", {
+        group: {
+          operationId: "initialize",
+          edits: [
+            { id: "note", kind: "note", replace: { body: "" } },
+            { id: "caption", kind: "value", replace: { caption: "" } },
+          ],
+        },
+      });
       const initial = await read(project.id);
       await command(project.id, "seed-query-records");
       const expectSelected = async () => {
         const selected = await command<{
-          page: { records: { fields: { rank: number } }[] };
-          next: { records: { fields: { rank: number } }[]; cursor: string | null };
-          rows: StorageRecord[];
+          page: { rows: { fields: { rank: number } }[] };
+          next: { rows: { fields: { rank: number } }[]; after?: string };
+          rows: RecordView[];
           count: { count: number };
-          scalarText: { records: { fields: { rank: number } }[] };
+          scalarText: { rows: { fields: { rank: number } }[] };
         }>(project.id, "query-records");
-        expect(selected.page.records.map((row) => row.fields.rank)).toEqual([1, 2]);
-        expect(selected.next.records.map((row) => row.fields.rank)).toEqual([3]);
-        expect(selected.next.cursor).toBeNull();
+        expect(selected.page.rows.map((row) => row.fields.rank)).toEqual([1, 2]);
+        expect(selected.next.rows.map((row) => row.fields.rank)).toEqual([3]);
+        expect(selected.next.after).toBeUndefined();
         expect(selected.rows.map((row) => row.value)).toEqual([
           { state: "ready", rank: 1, body: "full \ud800 value" },
           { state: "ready", rank: 2, body: "full\u0000value" },
         ]);
         expect(selected.count.count).toBe(3);
-        expect(selected.scalarText.records.map((row) => row.fields)).toEqual([{ rank: 2 }]);
+        expect(selected.scalarText.rows.map((row) => row.fields)).toEqual([{ rank: 2 }]);
       };
       await expectSelected();
       const allocated = await command<{ id: string; shorthand: string }>(project.id, "allocate");
@@ -95,85 +103,79 @@ test(
         id: "resource.renumbered",
       });
       const cached = await command<{
-        before: StorageRecord;
-        reads: { record: StorageRecord; legacy: unknown }[];
+        before: RecordView;
+        reads: { record: RecordView; fixed: unknown }[];
       }>(project.id, "check-read-cache");
-      expect(cached.before).toEqual(initial.caption);
+      // Observation tokens cover the whole owner. Unrelated commits can advance them.
+      const unchangedCaption = { ...initial.caption, at: expect.any(String) };
+      expect(cached.before).toEqual(unchangedCaption);
       expect(cached.reads).toEqual(
         Array.from({ length: 3 }, () => ({
-          record: initial.caption,
-          legacy: { saved: true },
+          record: unchangedCaption,
+          fixed: { saved: true },
         })),
       );
       const image = await command<AssetReference>(project.id, "stage", {
         operationId: "image",
         content: "first image",
       });
-      const group = {
-        operationId: "first-caller",
+      const edit = (operationId: string, text: string, asset: AssetReference) => ({
+        operationId,
+        localGuards: [initial.note, initial.caption].map(({ id, at }) => ({ id, at })),
         edits: [
           {
-            recordId: initial.note.recordId,
-            expectedRevision: initial.note.revision,
-            shared: [{ kind: "text.insert", index: 0, text: "First" }],
-            asset: image,
+            id: initial.note.id,
+            kind: "note",
+            text: { "/body": [{ kind: "text.insert", index: 0, text }] },
+            set: { "/image": { $asset: asset } },
           },
-          {
-            recordId: initial.caption.recordId,
-            expectedRevision: initial.caption.revision,
-            replace: "First caption",
-          },
+          { id: initial.caption.id, kind: "value", replace: { caption: `${text} caption` } },
         ],
-      };
-      expect((await command<StorageSaveOutcome>(project.id, "commit", { group })).status).toBe("saved-locally");
-      expect((await command<StorageSaveOutcome>(project.id, "commit", { group })).status).toBe("saved-locally");
+      });
+      const group = edit("first-caller", "First", image);
+      expect((await command<RecordOutcome>(project.id, "commit", { group })).state).toBe("saved-locally");
+      expect((await command<RecordOutcome>(project.id, "commit", { group })).state).toBe("saved-locally");
       const replacement = await command<AssetReference>(project.id, "stage", {
         operationId: "replacement",
         content: "second image",
       });
-      const stale = await command<StorageSaveOutcome>(project.id, "commit", {
-        group: {
-          operationId: "second-caller",
-          edits: [
-            {
-              recordId: initial.note.recordId,
-              expectedRevision: initial.note.revision,
-              shared: [{ kind: "text.insert", index: 0, text: "Second" }],
-              asset: replacement,
-            },
-            {
-              recordId: initial.caption.recordId,
-              expectedRevision: initial.caption.revision,
-              replace: "Second caption",
-            },
-          ],
-        },
+      const stale = await command<RecordOutcome>(project.id, "commit", {
+        group: edit("second-caller", "Second", replacement),
       });
-      expect(stale).toMatchObject({ status: "saved-locally", state: "refused" });
-      expect((await read(project.id)).caption.value).toBe("First caption");
+      expect(stale).toMatchObject({ operationId: "second-caller", state: "refused" });
+      expect((await read(project.id)).caption.value.caption).toBe("First caption");
       await stopProcess(host.child);
       host = await startPackagedServe(root, env);
       await expectSelected();
-      expect((await command<StorageSaveOutcome>(project.id, "outcome", { operationId: "second-caller" })).state).toBe(
+      expect((await command<RecordOutcome>(project.id, "outcome", { operationId: "second-caller" })).state).toBe(
         "refused",
       );
       expect(await command(project.id, "identity", { id: allocated.id })).toEqual(identity);
       expect(await command(project.id, "find-number", { shorthand: allocated.shorthand })).toEqual([identity]);
       const final = await read(project.id);
-      expect(final.caption.value).toBe("First caption");
-      expect(final.note.asset).toEqual(image);
-      expect(final.note.shared).toEqual({ kind: "text", value: "First" });
+      expect(final.caption.value.caption).toBe("First caption");
+      expect(final.note.value.image).toEqual({ $asset: image });
+      expect(final.note.value.body).toBe("First");
       await stopProcess(host.child);
       host = await startPackagedServe(root, env);
-      expect(await read(project.id)).toEqual(final);
-      const later = await command<StorageSaveOutcome>(project.id, "commit", {
+      // A restart can advance the project observation. Both records must still
+      // share one observation, with every durable field and revision unchanged.
+      const reopened = await read(project.id);
+      expect(reopened.note.at).toBeString();
+      expect(reopened.caption.at).toBe(reopened.note.at);
+      expect(reopened).toEqual({
+        note: { ...final.note, at: reopened.note.at },
+        caption: { ...final.caption, at: reopened.note.at },
+      });
+      const later = await command<RecordOutcome>(project.id, "commit", {
         group: {
           operationId: "later-save",
-          edits: [{ recordId: final.caption.recordId, replace: "Later caption" }],
+          localGuards: [{ id: reopened.caption.id, at: reopened.caption.at }],
+          edits: [{ id: final.caption.id, kind: "value", replace: { caption: "Later caption" } }],
         },
       });
       expect(later.state).toBe("saved-locally");
-      expect((await read(project.id)).caption.value).toBe("Later caption");
+      expect((await read(project.id)).caption.value.caption).toBe("Later caption");
     } finally {
       await stopProcess(host.child);
       rmSync(root, { recursive: true, force: true });

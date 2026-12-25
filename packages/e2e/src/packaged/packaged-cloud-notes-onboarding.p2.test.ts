@@ -91,7 +91,11 @@ test(
         const settings = widget.getByRole("button", { name: "Cloud settings", exact: true });
         await browserExpect(settings).toBeVisible();
         await widget.getByRole("button", { name: "Sync activity", exact: true }).click();
-        await browserExpect(widget.getByText("Project information", { exact: true })).toBeVisible();
+        // The Records relay groups all project tools, including Notes, in one stream.
+        await browserExpect(widget.getByText("Project Records", { exact: true })).toBeVisible();
+        const privateActivity = widget.getByText("Private Records", { exact: true });
+        await browserExpect(privateActivity).toBeVisible();
+        await browserExpect(widget.getByText("Synced", { exact: true }).filter({ visible: true })).toHaveCount(3);
         await page.mouse.move(0, 0);
         await page.screenshot({
           path: join(import.meta.dir, "../../test-results/cloud-notes-onboarding.png"),
@@ -99,9 +103,8 @@ test(
         });
         const viewport = page.viewportSize()!;
         await page.setViewportSize({ width: 980, height: 420 });
-        const notesActivity = widget.getByText("Notes", { exact: true });
-        await notesActivity.scrollIntoViewIfNeeded();
-        await browserExpect(notesActivity).toBeInViewport();
+        await privateActivity.scrollIntoViewIfNeeded();
+        await browserExpect(privateActivity).toBeInViewport();
         await page.setViewportSize(viewport);
         await settings.click();
         await browserExpect(page.getByRole("dialog", { name: "Cloud settings", exact: true })).toBeVisible();

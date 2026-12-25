@@ -1,12 +1,13 @@
-// The SDK preview can move ahead of the installed catalog. Before cutover,
-// all source tools must still load on the same host as the release bundles.
+/**
+ * Every tracked extension manifest must load on this host: its extension API caret ranges
+ * must include EXTENSION_API_VERSION. Uses the same declaration parser as the host, so a
+ * breaking bump lists every manifest the new host would refuse.
+ */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import { manifestFields } from "pst-extensions/distribution";
-
-import { releaseExtensionApi } from "../release/extension-runtime-hosts";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 
@@ -46,10 +47,7 @@ export const readExtensionManifests = (root: string, files: string[]) => {
   return manifests;
 };
 
-export const checkExtensionApiVersions = (
-  manifests: ExtensionManifest[],
-  hostVersion: string = releaseExtensionApi.apiVersion,
-) =>
+export const checkExtensionApiVersions = (manifests: ExtensionManifest[], hostVersion: string) =>
   manifests
     .filter((manifest) => !supportsExtensionApiVersion(manifest.enginesPstdio, hostVersion))
     .map(
@@ -61,14 +59,14 @@ const main = () => {
   const manifests = readExtensionManifests(ROOT, listTrackedManifestFiles(ROOT));
   if (manifests.length === 0) throw new Error("No extension manifests found — the scan is looking in the wrong place");
 
-  const errors = checkExtensionApiVersions(manifests);
+  const errors = checkExtensionApiVersions(manifests, EXTENSION_API_VERSION);
   if (errors.length > 0) {
     console.error(`Extension API version violations (${errors.length}):`);
     for (const error of errors) console.error(`  - ${error}`);
     process.exit(1);
   }
 
-  console.log(`Extension API version OK: ${manifests.length} manifests accept ${releaseExtensionApi.apiVersion}.`);
+  console.log(`Extension API version OK: ${manifests.length} manifests accept ${EXTENSION_API_VERSION}.`);
 };
 
 if (import.meta.main) main();

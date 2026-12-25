@@ -87,3 +87,13 @@ test("public note projection checks current workspace write access", async () =>
   expect(await readNote(mount, "selected")).toBe("");
   expect(events).toHaveLength(0);
 });
+
+test("projecting already committed collaborative text preserves the document revision", async () => {
+  const { mount, ctx, events } = fixture();
+  const content = '---\ntitle: "Kept"\n---\n\nText already saved by the room';
+  await mount.writeText("selected/content.md", content);
+  const stored = mount.files.get("selected/content.md");
+  await provider().project(ctx as never, { params: { noteId: "selected" }, content });
+  expect(mount.files.get("selected/content.md")).toBe(stored);
+  expect(events).toHaveLength(0);
+});

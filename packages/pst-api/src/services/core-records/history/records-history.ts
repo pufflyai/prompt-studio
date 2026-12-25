@@ -5,6 +5,7 @@ import type { createSqliteAppRecordsState } from "../../../sqlite-app-records-st
 import { createHistoryListeners } from "../../personal-history/listeners";
 import { createSessionLogFiles } from "../../personal-history/log-files";
 import { recordId } from "../../records/identity";
+import { recordModelStale } from "../../records/read-model-inputs";
 import { createPersonalAnnouncements } from "../../relay/personal-announcements";
 import { historyItemId, historyOwnerKey } from "./identity";
 import type { HistoryWorkspaceReadOptions } from "./workspace-reads";
@@ -100,12 +101,34 @@ export const createRecordsHistory = (input: Input) => {
     const failures = stopped.filter((item) => item.status === "rejected").map((item) => item.reason);
     if (failures.length) throw new AggregateError(failures, "History feed cleanup failed");
   });
+  // These lists have no caller-pinned model revision. If a remote turn
+  // invalidates preparation or advances history during projection, discard the entire page and reselect
+  // once under the same identity. Never retry mutations or pinned reads.
+  const latestPage = async <T>(read: () => Promise<T>) => {
+    const revision = identity.revision;
+    try {
+      return await read();
+    } catch (error) {
+      const preparing = error instanceof Error && "code" in error && error.code === "model_not_ready";
+      if (
+        (!preparing && !recordModelStale(error)) ||
+        identity.revision !== revision ||
+        identity.signal.aborted ||
+        closed
+      )
+        throw error;
+      input.signal?.throwIfAborted();
+      return read();
+    }
+  };
   const history = {
     ...listeners,
     ...snapshots,
-    ...lists,
     ...sessions,
     ...workspaces,
+    querySessions: (...args: Parameters<typeof lists.querySessions>) => latestPage(() => lists.querySessions(...args)),
+    queryWorkspaces: (...args: Parameters<typeof lists.queryWorkspaces>) =>
+      latestPage(() => lists.queryWorkspaces(...args)),
     // The account removal path still retires any retained legacy log files.
     logs: createSessionLogFiles(input.storageRoot),
     reference: core.history.reference,

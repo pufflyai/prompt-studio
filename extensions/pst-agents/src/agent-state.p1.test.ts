@@ -3,13 +3,13 @@ import { requireEnabledAgent, setAgentEnabled, showAgentState, withEnabledAgent 
 import { loadAgent } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
 import { refreshRun, wakeAgent } from "./runs";
-import { agentKey, saveRecords } from "./storage";
+import { saveRecords } from "./storage";
 
 test("legacy agents default On and Off preserves configuration, documents and accepted receipt recovery", async () => {
   const f = await routineFixture();
   const legacy = { ...f.agent } as Partial<typeof f.agent>;
   delete legacy.enabled;
-  await saveRecords(f.ctx.storage, [{ recordId: f.ctx.storage.records.id(agentKey(f.agent.id)), replace: legacy }]);
+  await saveRecords(f.ctx.storage, [{ target: (await loadAgent(f.ctx.storage, f.agent.id)).record, replace: legacy }]);
   expect((await requireEnabledAgent(f.ctx, f.agent.id)).agent.enabled).toBe(true);
   const request = { agentId: f.agent.id, key: "accepted", prompt: "Check" };
   const run = await wakeAgent(f.ctx, request);
@@ -31,8 +31,8 @@ test("legacy agents default On and Off preserves configuration, documents and ac
 test("fresh admission callback receives the exact conditional record and never runs while Off", async () => {
   const f = await routineFixture();
   const saved = await loadAgent(f.ctx.storage, f.agent.id);
-  expect(await withEnabledAgent(f.ctx, f.agent.id, async ({ record }) => record.revision)).toBe(saved.record.revision);
-  await setAgentEnabled(f.ctx, f.agent.id, false, saved.record.revision);
+  expect(await withEnabledAgent(f.ctx, f.agent.id, async ({ record }) => record.at)).toBe(saved.record.at);
+  await setAgentEnabled(f.ctx, f.agent.id, false, saved.record.at);
   let called = false;
   await expect(
     withEnabledAgent(f.ctx, f.agent.id, async () => {
@@ -40,4 +40,15 @@ test("fresh admission callback receives the exact conditional record and never r
     }),
   ).rejects.toThrow("agent_off");
   expect(called).toBe(false);
+});
+
+test("saving a routine leaves an unchanged Supervisor toggle valid", async () => {
+  const { ctx, agent } = await routineFixture();
+  const state = await showAgentState(ctx, agent.id);
+  await ctx.storage.records.commit({
+    operationId: "unrelated",
+    edits: [{ id: "routine:other", kind: "routines", replace: { agentId: agent.id } }],
+  });
+  expect((await setAgentEnabled(ctx, agent.id, false, state.revision)).enabled).toBe(false);
+  await expect(setAgentEnabled(ctx, agent.id, true, state.revision)).rejects.toThrow("saved revision changed");
 });

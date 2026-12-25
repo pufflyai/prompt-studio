@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
-export const registryNotesEngines = `^${legacyExtensionApi.apiVersion}`;
+export const registryNotesEngines = `^${recordsExtensionApi.apiVersion}`;
 
 export const writeRegistryNotes = async (source: string, version: string) => {
   await mkdir(source, { recursive: true });

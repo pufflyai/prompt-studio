@@ -151,6 +151,17 @@ test.each([
   expect(desktop.calls).toEqual(["spawn", "stop", "spawn"]);
 });
 
+test("reports a database conflict if a different runtime wins every launch attempt", async () => {
+  const desktop = createDesktop({
+    running: null,
+    overrides: {
+      discoverRuntime: async (_path, options) =>
+        options?.expectedRuntime ? { state: "healthy", descriptor: blockedRuntime } : { state: "missing" },
+    },
+  });
+  await expect(desktop.start()).rejects.toThrow("database_ownership_conflict:");
+});
+
 test("keeps a runtime when restarting it would not restore access", async () => {
   const desktop = createDesktop({ running: blockedRuntime, appCanRead: false });
   expect(await desktop.start()).toBe(blockedRuntime.instanceId);

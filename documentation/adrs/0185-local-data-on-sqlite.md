@@ -1,7 +1,7 @@
 # Local data on SQLite with a minimal core
 
 Proposed: 2026-12-10
-Status: Accepted design; implementation is gated and incomplete.
+Status: SQLite is the application default on the implementation branch. Release qualification is pending.
 
 ## Decision
 
@@ -84,13 +84,12 @@ the latest occurrence per schedule and executing device.
 
 ## Staging and release
 
-Phases 1–3 are disabled by default and opt in only on empty homes. Existing homes
-must be refused by the experimental SQLite entry point. The current supported
-runtime remains available until the upgrade and cutover exist. PGlite's remaining
-openers are isolated in the temporary `pstdio-legacy-import` package during the
-database port. The importer is not an alternate database for the new engine.
+The branch starts the API and CLI with SQLite. The compiled application
+includes the code to resume a committed switch. Only the offline converter
+and legacy fixtures can open PGlite. Startup refuses an unconverted home.
+The previous released build can still open that original home.
 
-The later upgrade operates on a clone and verifies every table before switching.
+The offline upgrade operates on a clone and verifies every table before switching.
 Keep the complete original PGlite backup until the next breaking release. No
 30-day automatic deletion is authorized. Importer removal follows the supported
 upgrade window. No existing home is converted in Phases 0–3.
@@ -98,7 +97,7 @@ upgrade window. No existing home is converted in Phases 0–3.
 ## Consequences
 
 This removes a second local engine from the final runtime and reduces startup
-work. The experimental database is synchronous; move it to a worker only if
+work. Database access is synchronous. Move it to a worker only if
 measurement finds main-thread stalls above 16 ms. Measure open, query, disk and
 memory costs on representative data; prototype measurements do not qualify a
 release. Cross-platform keychain coverage and unchanged-or-better startup and

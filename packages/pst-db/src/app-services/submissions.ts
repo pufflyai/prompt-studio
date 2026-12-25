@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { SessionSubmissionPreconditionError } from "pst-api-contracts";
 import { session_queue_entries, session_submissions, sessions } from "../db/schemas.sqlite";
 import type { CoreClient } from "../sqlite-services/client";
 
@@ -35,11 +36,8 @@ const awaitingOutput = (sessionId: string, position: number) =>
     eq(session_submissions.queue_position, position),
     inArray(session_submissions.status, pendingOutput),
   );
-export class SessionSubmissionPreconditionError extends Error {
-  constructor() {
-    super("The saved state changed before session admission.");
-  }
-}
+
+export { SessionSubmissionPreconditionError };
 
 export const insertSubmission = (
   tx: CoreClient,

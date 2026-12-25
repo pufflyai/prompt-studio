@@ -8,20 +8,9 @@ import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
-import {
-  agentIndex,
-  channelApprovalIndex,
-  externalWorkspaceIndex,
-  identityIndex,
-  learningIndex,
-  memoryIndex,
-  postIndex,
-  runIndex,
-  scheduledWakeIndex,
-} from "./src/indexes";
+import { supervisorStorage } from "./src/indexes";
 import { retentionCommands } from "./src/retention-commands";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
-import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
 import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
 import { scheduledWakeCompletionHook } from "./src/scheduled-wake-replies";
 import { scheduledWakeCommands } from "./src/scheduled-wakes";
@@ -46,19 +35,7 @@ export default defineExtension({
   hooks: [mirrorPost, scheduledWakeCompletionHook],
   schedules: [routineSchedule],
   workspaceTypes: [agentWorkspace],
-  storageIndexes: [
-    postIndex,
-    agentIndex,
-    channelApprovalIndex,
-    externalWorkspaceIndex,
-    identityIndex,
-    memoryIndex,
-    runIndex,
-    scheduledWakeIndex,
-    routineIndex,
-    occurrenceIndex,
-    learningIndex,
-  ],
+  storage: supervisorStorage,
   resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources],
   views: [...views, ...editorViews, ...routineViews],
   pages: [...pages, ...editorPages, ...routinePages],

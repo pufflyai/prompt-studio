@@ -1,6 +1,6 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
-import { stageMarkdown } from "./storage";
+import { newItem, stageMarkdown } from "./storage";
 
 export const routineKey = (id: string) => `routine:${id}`;
 
@@ -10,7 +10,7 @@ export async function stageRoutine(storage: ExtensionStorageApi, deviceId: strin
   const asset = await stageMarkdown(storage, JSON.stringify({ prompt }));
   const routine: Routine = {
     ...metadata,
-    id: storage.ids.create("routine"),
+    id: storage.records.ids.create("routine"),
     deviceId,
     revision: crypto.randomUUID(),
     enabled: true,
@@ -21,5 +21,5 @@ export async function stageRoutine(storage: ExtensionStorageApi, deviceId: strin
     pendingOccurrenceId: null,
     active: false,
   };
-  return { recordId: storage.records.id(routineKey(routine.id)), replace: routine, asset };
+  return { target: newItem(storage.records, routineKey(routine.id)), replace: routine, asset };
 }

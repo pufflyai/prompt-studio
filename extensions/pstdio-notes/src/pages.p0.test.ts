@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage as createIdStorage } from "@pstdio/sdk/testing";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { parseNoteDocument } from "./note-frontmatter";
+import { noteStorage } from "./note-storage.fixture";
 import { createNote, deleteNote, listNotes, renameNote } from "./notes";
-import { editor, notePage } from "./pages";
+import { editor, notePage, noteResource } from "./pages";
 import { createNotesMount } from "./test-mount";
 import { noteText } from "./text-source";
-
-const coreIds = createIdStorage().ids;
 
 const createContext = (files = "write") => {
   const mount = createNotesMount();
@@ -44,9 +43,19 @@ const save = async (ctx: unknown, id: string, content: string) => {
 };
 
 describe("note editor", () => {
+  test("resolving write access keeps the restored note on the same document", () => {
+    const resource = noteResource("saved", "Saved", undefined, true);
+    const restored = noteResource("saved", "Saved");
+    const { metadataKey } = editor.body.document;
+    const key = (note: ResourceRef) => [note.id, note.metadata?.[metadataKey]];
+    expect(key(resource)).toEqual(key(restored));
+    expect(key(resource)).toEqual(key(noteResource("saved", "Renamed", undefined, false)));
+    expect(key(resource)).not.toEqual(key(noteResource("other", "Saved")));
+  });
+
   test("loads read-only note content without allowing edits", async () => {
     const { ctx, mount } = createContext("read");
-    const note = await createNote(mount, coreIds.create(), "Read-only note");
+    const note = await createNote(mount, noteStorage().records.ids.create(), "Read-only note");
     expect(await load(ctx, note.id)).toMatchObject({ content: "", editable: false });
   });
 
@@ -59,7 +68,7 @@ describe("note editor", () => {
   });
   test("opens a new note with an empty body", async () => {
     const { ctx, mount } = createContext();
-    const note = await createNote(mount, coreIds.create(), "Release checklist");
+    const note = await createNote(mount, noteStorage().records.ids.create(), "Release checklist");
     mount.exists = () => {
       throw new Error("A successful read does not need a separate existence check");
     };
@@ -76,7 +85,7 @@ describe("note editor", () => {
 
   test("keeps Markdown source intact across saves and reloads without changing the title", async () => {
     const { ctx, mount } = createContext();
-    const note = await createNote(mount, coreIds.create(), "My title");
+    const note = await createNote(mount, noteStorage().records.ids.create(), "My title");
     const content = "# A different heading\n\n- [ ] Try **bold** and `code`\n";
     await save(ctx, note.id, content);
     expect(await load(ctx, note.id)).toMatchObject({ content });
@@ -85,7 +94,7 @@ describe("note editor", () => {
 
   test("loads the current title for an open tab after a rename", async () => {
     const { ctx, mount } = createContext();
-    const note = await createNote(mount, coreIds.create(), "Original");
+    const note = await createNote(mount, noteStorage().records.ids.create(), "Original");
     await renameNote(mount, note.id, "Renamed");
     const query = notePage.main.tab.query;
     expect(
@@ -99,7 +108,7 @@ describe("note editor", () => {
 
   test("handles a note removed while the editor is opening", async () => {
     const { ctx, mount } = createContext();
-    const note = await createNote(mount, coreIds.create(), "Removing");
+    const note = await createNote(mount, noteStorage().records.ids.create(), "Removing");
     const readText = mount.readText;
     mount.readText = async (path) => {
       await deleteNote(mount, note.id);
@@ -110,7 +119,7 @@ describe("note editor", () => {
 
   test("does not bring back a note that was deleted while its tab stayed open", async () => {
     const { ctx, mount } = createContext();
-    const note = await createNote(mount, coreIds.create(), "Dropped");
+    const note = await createNote(mount, noteStorage().records.ids.create(), "Dropped");
     await deleteNote(mount, note.id);
     await expect(save(ctx, note.id, "# Dropped\n\nrestored?\n")).rejects.toThrow();
     expect(await listNotes(mount)).toEqual([]);

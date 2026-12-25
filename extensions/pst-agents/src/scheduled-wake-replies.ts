@@ -1,7 +1,6 @@
 import { defineHook, sessionEvents } from "@pstdio/sdk/extensions";
 import { confirmedReply } from "./activity-details";
 import { changed } from "./events";
-import { runIndex } from "./indexes";
 import { isMatchingRunReceipt } from "./run-schema";
 import { loadRun } from "./runs";
 import { StaleRevision, saveRecords } from "./storage";
@@ -11,13 +10,15 @@ export const scheduledWakeCompletionHook = defineHook({
   event: sessionEvents.completed,
   async run(ctx, { sessionId }) {
     const page = await ctx.storage.records.query({
-      index: runIndex.name,
-      where: { field: "sessionId", op: "eq", value: sessionId },
-      fields: ["id"],
+      kind: "agent-runs",
+      orderBy: "createdAt",
+      desc: true,
+      where: { sessionId },
+
       limit: 50,
     });
-    for (const row of page.records) {
-      const saved = await loadRun(ctx.storage, String(row.fields.id));
+    for (const row of page.rows) {
+      const saved = await loadRun(ctx.storage, String(row.value.id));
       if (!saved) continue;
       const { record, run } = saved;
       if (run.triggerKind !== "scheduled" || run.scheduledReply || !run.admissionKey || run.sessionId !== sessionId)
@@ -30,9 +31,7 @@ export const scheduledWakeCompletionHook = defineHook({
       const { opening, answer } = reply;
       if (!opening && !answer) continue;
       try {
-        await saveRecords(ctx.storage, [
-          { recordId: record.recordId, expectedRevision: record.revision, set: wakePreview({ opening, answer }) },
-        ]);
+        await saveRecords(ctx.storage, [{ target: record, set: wakePreview({ opening, answer }) }]);
       } catch (error) {
         if (!(error instanceof StaleRevision)) throw error;
       }

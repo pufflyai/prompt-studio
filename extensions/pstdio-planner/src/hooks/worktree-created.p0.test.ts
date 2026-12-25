@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ArtifactMount, WorkspaceFilesMount } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
+import { plannerStorage } from "../data/planner-storage.fixture";
 import { putTicket, ticketContext } from "../data/ticket-context.fixture";
 
 import type { Ticket } from "../data/types";
@@ -18,7 +18,7 @@ const memoryMount = (initial: Record<string, string> = {}) => {
 };
 
 test.each(["local", "remote"])("ticket-linked %s provisioning without file mounts", async (executionKind) => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   await putTicket(storage, { id: "ticket-1", shorthand: "PS-1" } as Ticket);
   const ctx = makeCommandContext({
     storage,
@@ -40,7 +40,7 @@ test("workspace provisioning ignores canonical Planner drafts before copying one
   await copyOrWriteTicketFile({
     projectFiles: repo.mount,
     workspaceFiles: workspace.mount as WorkspaceFilesMount,
-    ...ticketContext(createMemoryStorage()),
+    ...ticketContext(plannerStorage()),
     ticket,
     extensionId,
   });

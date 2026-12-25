@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ExtensionWorkspace } from "@pstdio/sdk/extensions";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { archiveArgs, workspaceArgs } from "./archive-context.fixture";
 import { archiveTicketCommand } from "./archive-ticket";
 import { createTicketCommand } from "./create-ticket";
@@ -23,7 +24,7 @@ describe("ticket work in shared folders", () => {
     { linked: false },
     { linked: true },
   ])("archiving a ticket preserves the project folder (linked: $linked)", async ({ linked }) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "First" } })));
     const deleteWorkspace = mock(async () => undefined);
     await archiveTicketCommand.run(
@@ -53,7 +54,7 @@ describe("ticket work in shared folders", () => {
   ])("archiving a ticket respects a remote provider's delete capability ($supportsDelete)", async ({
     supportsDelete,
   }) => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Remote" } })));
     const remote: ExtensionWorkspace = {
       ...home,
@@ -87,7 +88,7 @@ describe("ticket work in shared folders", () => {
   });
 
   test("keeps unlinked project folders and other tickets' sessions off a ticket", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "First" } })));
     const otherSession = {
       id: "other",

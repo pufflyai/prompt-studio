@@ -99,3 +99,28 @@ describe("createCommandRegistry", () => {
     expect(commands.isCommandVisible("project.close")).toBe(true);
   });
 });
+
+test("extension catalogs register and retire as atomic command sets", () => {
+  const commands = createCommandRegistry();
+  const updates: number[] = [];
+  const stop = commands.store.subscribe(({ commands }) => updates.push(Object.keys(commands).length));
+  const entries = ["first", "second"].map((id) => ({
+    command: { id, label: id },
+    handler: { execute: () => id },
+    metadata: { ownerId: "tool" },
+  }));
+  const before = commands.store.getState().commands;
+  const catalog = commands.registerCommands(entries);
+  const loaded = commands.store.getState().commands;
+  expect(loaded.first.ownerId).toBe("tool");
+  expect(() =>
+    commands.registerCommands([{ ...entries[0], command: { id: "next", label: "Next" } }, entries[1]]),
+  ).toThrow("Command already registered");
+  expect(commands.getCommand("next")).toBeUndefined();
+  catalog.dispose();
+  catalog.dispose();
+  stop();
+  expect(updates).toEqual([2, 0]);
+  expect(Object.keys(before)).toEqual([]);
+  expect(Object.keys(loaded)).toEqual(["first", "second"]);
+});

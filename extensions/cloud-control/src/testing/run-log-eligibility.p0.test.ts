@@ -1,15 +1,17 @@
 import { expect, spyOn, test } from "bun:test";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workQueue } from "../cloud-records";
 import { collectRun } from "./collection";
 import { recoverEnvironmentCleanup } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
 import { collectRunLog, rememberRunLog } from "./run-log";
-import { createRunStorage } from "./run-storage-fixture";
+import { createRunStorage, seedRun, seedWork } from "./run-storage-fixture";
+import { runSlot } from "./run-store";
 import type { RunRecord } from "./runs";
 
 const fetchTarget: { fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch> } = globalThis;
 
-async function fixture(status: "error" | "timed_out" = "error") {
+async function fixture(status: "error" | "timed_out" = "error", completed = true) {
   const store = createRunStorage();
   const record: RunRecord = {
     runId: "old",
@@ -32,10 +34,11 @@ async function fixture(status: "error" | "timed_out" = "error") {
       error: status === "error" ? "Accepted POST reply was lost" : "No finalized receipt before deadline",
     },
   };
-  await store.set("run:old", record);
+  const { summary: _summary, ...running } = record;
+  await seedRun(store, "run:old", completed ? record : running);
   // Exact old launcher shape: a finite lease, no submissionPending/checkpoint,
   // and an error whose accepted execution can still be live after log upload.
-  await store.collection("environment-claims").put("env", { runId: "old", until: Date.now() - 1 });
+  await seedWork(store, "environment-claims", "env", { runId: "old", until: Date.now() - 1 });
   const requests: string[] = [];
   const admissions: string[] = [];
   const savedLogs = new Map<string, string>();
@@ -98,13 +101,13 @@ test("public log backfill cannot turn an old lost-reply error into terminal clai
     await recoverEnvironmentCleanup.run(f.ctx, {});
     expect(await activeRun(f.store, "env")).toBe("old");
     expect(await claimEnvironment(f.store, "env", "competitor")).toBe(false);
-    expect((await f.store.get<RunRecord>("run:old"))?.summary).toEqual(f.record.summary);
+    expect((await runSlot(f.store, "old")).run?.summary).toEqual(f.record.summary);
     expect(downloads).toBe(0);
     expect(f.savedLogs.size).toBe(0);
     expect(f.requests).toEqual([]);
     expect(f.admissions).toEqual([]);
     expect(commandError).toBeInstanceOf(Error);
-    expect(await f.store.collection("pending-run-logs").get("old")).toBeUndefined();
+    expect(await workQueue(f.store, "pending-run-logs").lookup("old")).toBeUndefined();
   } finally {
     download.mockRestore();
   }
@@ -119,20 +122,20 @@ test.each([
   const replacement = {
     ...f.record.summary!,
     status,
-    error: status === "error" ? "Accepted POST reply was lost" : undefined,
+    error: status === "error" ? "Accepted POST reply was lost" : "",
   };
   let downloads = 0;
   const download = spyOn(fetchTarget, "fetch").mockImplementation(async () => {
     downloads++;
-    await f.store.set("run:old", { ...f.record, summary: replacement });
+    await seedRun(f.store, "run:old", { ...f.record, summary: replacement });
     return new Response("stale timeout log");
   });
   try {
     await collectRunLog.run(f.ctx, { runId: "old" });
-    expect((await f.store.get<RunRecord>("run:old"))?.summary).toEqual(replacement);
+    expect((await runSlot(f.store, "old")).run?.summary).toEqual(replacement);
     expect(downloads).toBe(1);
     expect(f.requests).toEqual([]);
-    expect(await f.store.collection("pending-run-logs").get("old")).toBeUndefined();
+    expect(await workQueue(f.store, "pending-run-logs").lookup("old")).toBeUndefined();
     if (status === "error") {
       await recoverEnvironmentCleanup.run(f.ctx, {});
       expect(await activeRun(f.store, "env")).toBe("old");
@@ -147,12 +150,20 @@ test("public backfill rechecks eligibility after a collector wins the summary CA
   const f = await fixture("timed_out");
   await rememberRunLog(f.store, "old");
   const replacement = { ...f.record.summary!, status: "error" as const, error: "Accepted POST reply was lost" };
-  const commit = f.store.records.commitIfCurrent;
+  const commit = f.store.records.commit;
   let conflicts = 0;
-  f.store.records.commitIfCurrent = async (group) => {
-    if (!conflicts && group.edits.some((edit) => edit.set?.["/summary/logPath"])) {
+  f.store.records.commit = async (group) => {
+    if (
+      !conflicts &&
+      group.edits.some(
+        (edit) =>
+          edit.kind === "runs" &&
+          "replace" in edit &&
+          (edit.replace.summary as { logPath?: string } | undefined)?.logPath,
+      )
+    ) {
       conflicts++;
-      await f.store.set("run:old", { ...f.record, summary: replacement });
+      await seedRun(f.store, "run:old", { ...f.record, summary: replacement });
     }
     return commit(group);
   };
@@ -161,7 +172,7 @@ test("public backfill rechecks eligibility after a collector wins the summary CA
     await collectRunLog.run(f.ctx, { runId: "old" });
     await recoverEnvironmentCleanup.run(f.ctx, {});
     expect(conflicts).toBe(1);
-    expect((await f.store.get<RunRecord>("run:old"))?.summary).toEqual(replacement);
+    expect((await runSlot(f.store, "old")).run?.summary).toEqual(replacement);
     expect(await activeRun(f.store, "env")).toBe("old");
     expect(await claimEnvironment(f.store, "env", "competitor")).toBe(false);
     expect(f.requests).toEqual([]);
@@ -179,14 +190,14 @@ test("public timeout backfill preserves its diagnostic and claim while enriching
   try {
     await collectRunLog.run(f.ctx, { runId: "old" });
     await recoverEnvironmentCleanup.run(f.ctx, {});
-    expect((await f.store.get<RunRecord>("run:old"))?.summary).toMatchObject({
+    expect((await runSlot(f.store, "old")).run?.summary).toMatchObject({
       ...f.record.summary,
       logPath: expect.stringContaining("runs/old.log"),
       tail: "actual timeout diagnostic",
     });
     expect(await activeRun(f.store, "env")).toBe("old");
     expect(f.requests).toEqual([]);
-    expect(await f.store.collection("pending-run-logs").get("old")).toBeUndefined();
+    expect(await workQueue(f.store, "pending-run-logs").lookup("old")).toBeUndefined();
   } finally {
     download.mockRestore();
   }
@@ -194,20 +205,18 @@ test("public timeout backfill preserves its diagnostic and claim while enriching
 
 test("recovery retires a timeout-log intent superseded by an ambiguous launch error without admission", async () => {
   const f = await fixture();
-  await f.store.collection("pending-run-logs").put("old", { runId: "old", jobId: "failed-log-worker" });
+  await seedWork(f.store, "pending-run-logs", "old", { runId: "old", jobId: "failed-log-worker" });
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(f.admissions).toEqual([]);
   expect(f.requests).toEqual([]);
-  expect((await f.store.get<RunRecord>("run:old"))?.summary).toEqual(f.record.summary);
+  expect((await runSlot(f.store, "old")).run?.summary).toEqual(f.record.summary);
   expect(await activeRun(f.store, "env")).toBe("old");
-  expect(await f.store.collection("pending-run-logs").get("old")).toBeUndefined();
+  expect(await workQueue(f.store, "pending-run-logs").lookup("old")).toBeUndefined();
 });
 
 test("the public finalized collector still saves an actual error log and releases its kept claim", async () => {
-  const f = await fixture();
-  const { summary: _summary, ...record } = f.record;
-  await f.store.set("run:old", record);
-  await f.store.collection("environment-claims").put("env", { runId: "old", until: Number.MAX_SAFE_INTEGER });
+  const f = await fixture("error", false);
+  await seedWork(f.store, "environment-claims", "env", { runId: "old", until: Number.MAX_SAFE_INTEGER });
   f.ctx.connections.request = async <T>(_id: string, input: { method: string; path: string }) => {
     f.requests.push(`${input.method} ${input.path}`);
     return {
@@ -229,7 +238,7 @@ test("the public finalized collector still saves an actual error log and release
   );
   try {
     await collectRun.run(f.ctx, { runId: "old" });
-    expect((await f.store.get<RunRecord>("run:old"))?.summary).toMatchObject({
+    expect((await runSlot(f.store, "old")).run?.summary).toMatchObject({
       status: "error",
       error: "Runner failed",
       durationMs: 37,
@@ -246,14 +255,12 @@ test("the public finalized collector still saves an actual error log and release
 });
 
 test("a prepared timeout log intent waits for its saved result before log admission", async () => {
-  const f = await fixture("timed_out");
-  const { summary: _summary, ...record } = f.record;
-  await f.store.set("run:old", record);
+  const f = await fixture("timed_out", false);
   await rememberRunLog(f.store, "old");
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(f.admissions.filter((command) => command === "runs.collect-log")).toEqual([]);
-  expect(await f.store.collection("pending-run-logs").get("old")).toMatchObject({ runId: "old" });
-  await f.store.set("run:old", f.record);
+  expect(await workQueue(f.store, "pending-run-logs").lookup("old")).toMatchObject({ runId: "old" });
+  await seedRun(f.store, "run:old", f.record);
   await recoverEnvironmentCleanup.run(f.ctx, {});
   expect(f.admissions.filter((command) => command === "runs.collect-log")).toHaveLength(1);
   expect(f.requests).toEqual([]);

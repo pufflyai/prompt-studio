@@ -1,20 +1,14 @@
 import { expect, test } from "bun:test";
-import {
-  createMemoryStorage as createIdStorage,
-  createMemoryRepoFiles,
-  createMemoryStorage,
-  makeCommandArgs,
-} from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles, makeCommandArgs } from "@pstdio/sdk/testing";
 import { deleteNoteCommand, renameNoteCommand } from "./commands";
+import { noteStorage } from "./note-storage.fixture";
 import { createNote, readNoteTitle } from "./notes";
-
-const coreIds = createIdStorage().ids;
 
 const fixture = async () => {
   const mount = createMemoryRepoFiles();
   let files = "write";
   const [ctx] = makeCommandArgs({
-    storage: createMemoryStorage(),
+    storage: noteStorage(),
     params: {},
     overrides: {
       artifacts: { mount: () => mount },
@@ -28,7 +22,7 @@ const fixture = async () => {
       } as never,
     },
   });
-  const note = await createNote(mount, coreIds.create(), "Original");
+  const note = await createNote(mount, noteStorage().records.ids.create(), "Original");
   return {
     ctx,
     mount,

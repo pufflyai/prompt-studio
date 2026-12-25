@@ -1,5 +1,6 @@
 import { type ControlsQueryResult, type ExtensionContextBase, l10n } from "@pstdio/sdk/extensions";
 import { currentSource } from "./bindings";
+import { channelPage } from "./channel-model";
 import { type Binding, readBinding } from "./inbound-store";
 import { type Connection, readDestination } from "./store";
 import { sourceSnapshot } from "./target-options";
@@ -10,26 +11,13 @@ const sourceList = async (ctx: ExtensionContextBase, connection: Connection) => 
   const sources: Binding[] = [];
   let cursor: string | undefined;
   do {
-    const page = await ctx.storage.records.query({
-      index: "slack-bindings",
-      where: {
-        any: [
-          { field: "enabled", op: "eq", value: true },
-          { field: "pendingActivation", op: "eq", value: true },
-        ],
-      },
-      fields: ["channelId"],
-      limit: 50,
-      cursor,
-    });
-    const records = await Promise.all(
-      page.records.map((row) => readBinding(ctx.storage, String(row.fields.channelId))),
-    );
+    const page = await channelPage(ctx.storage, "configured", {}, 50, cursor);
+    const records = await Promise.all(page.rows.map((row) => readBinding(ctx.storage, String(row.fields.channelId))));
     for (const { value } of records) {
       const source = currentSource(connection, value);
       if (source) sources.push(source);
     }
-    cursor = page.cursor ?? undefined;
+    cursor = page.after ?? undefined;
   } while (cursor);
   return sources;
 };

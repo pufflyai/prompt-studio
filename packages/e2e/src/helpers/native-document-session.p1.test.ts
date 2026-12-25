@@ -21,7 +21,7 @@ const fixture = async () => {
 const waitFor = (session: ReturnType<typeof createNativeDocumentSession>, source: string) =>
   new Promise<void>((resolve) => {
     const check = () => {
-      if (session.getSnapshot().document?.getText("content").toString() !== source) return;
+      if (session.getSnapshot().document?.getText("t").toString() !== source) return;
       stop();
       resolve();
     };
@@ -47,7 +47,7 @@ test("browser sessions share transient selections and clear participants when th
       changed();
     });
   await when(f.session, () => f.session.getSnapshot().participants.length === 1);
-  const text = f.session.getSnapshot().document!.getText("content");
+  const text = f.session.getSnapshot().document!.getText("t");
   const position = Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text, 2));
   await f.session.setSelection({ anchor: position, focus: position });
   const hasSelection = () => Boolean(peer.getSnapshot().participants[0]?.selection);
@@ -69,8 +69,8 @@ test("two browser sessions receive concurrent local edits through the host strea
   const peer = createNativeDocumentSession(f);
   cleanup.push(() => peer.close());
   await peer.start();
-  const first = f.session.getSnapshot().document!.getText("content");
-  const second = peer.getSnapshot().document!.getText("content");
+  const first = f.session.getSnapshot().document!.getText("t");
+  const second = peer.getSnapshot().document!.getText("t");
   first.insert(0, "LEFT ");
   second.insert(second.length, " RIGHT");
   await Promise.all([f.session.flush(), peer.flush()]);
@@ -97,7 +97,7 @@ test("a closed retained editor leaves presence while keeping its pending documen
   await participants(1);
   const document = f.session.getSnapshot().document!;
   const gate = f.pauseNextAcknowledgement();
-  document.getText("content").insert(0, "RETAINED ");
+  document.getText("t").insert(0, "RETAINED ");
   const saving = f.session.flush();
   await gate.entered.promise;
   try {
@@ -160,7 +160,7 @@ test("a late initial stream cannot restore a closed retained editor's presence",
 test("an edit arriving while its preceding acknowledgement waits is saved in the next batch", async () => {
   const f = await fixture();
   const gate = f.pauseNextAcknowledgement();
-  const text = f.session.getSnapshot().document!.getText("content");
+  const text = f.session.getSnapshot().document!.getText("t");
   text.insert(0, "FIRST ");
   const saving = f.session.flush();
   await gate.entered.promise;
@@ -170,36 +170,32 @@ test("an edit arriving while its preceding acknowledgement waits is saved in the
   expect(f.session.getSnapshot().pending).toBe(false);
   const read = createNativeDocumentSession({ ...f, client: f.client });
   await read.start();
-  expect(read.getSnapshot().document!.getText("content").toString()).toBe("FIRST first\nlast LAST");
+  expect(read.getSnapshot().document!.getText("t").toString()).toBe("FIRST first\nlast LAST");
   await read.close();
 }, 5_000);
 
-test("a late local frame survives a reconnect acknowledgement that adopts another root", async () => {
+test("a late local frame survives a reconnect acknowledgement on the original Records writer", async () => {
   const f = await fixture();
-  const other = await createNativeDocumentSessionFixture();
-  cleanup.push(other.close);
-  const remote = await other.client.open({ projectId: other.projectId, target: other.target });
   f.setOffline(true);
   const original = f.session.getSnapshot().document!;
-  original.getText("content").insert(0, "OFFLINE ");
+  original.getText("t").insert(0, "OFFLINE ");
   await expect(f.session.flush()).rejects.toThrow();
-  await f.adopt(remote.state);
   f.setOffline(false);
   const gate = f.pauseNextHandshake();
   const reconnecting = f.session.retry();
   await gate.entered.promise;
-  original.getText("content").insert(original.getText("content").length, " LATE");
+  original.getText("t").insert(original.getText("t").length, " LATE");
   gate.release.resolve();
   await reconnecting;
   expect(f.session.getSnapshot().pending).toBe(false);
-  expect(f.session.getSnapshot().document).not.toBe(original);
-  expect(f.session.getSnapshot().document!.getText("content").toString()).toBe("OFFLINE first\nlast LATE");
+  expect(f.session.getSnapshot().document).toBe(original);
+  expect(f.session.getSnapshot().document!.getText("t").toString()).toBe("OFFLINE first\nlast LATE");
 }, 15_000);
 
 test("a failed local-host request keeps unsaved frames and reconnect merges their original history", async () => {
   const f = await fixture();
   f.setOffline(true);
-  const text = f.session.getSnapshot().document!.getText("content");
+  const text = f.session.getSnapshot().document!.getText("t");
   text.insert(0, "OFFLINE ");
   await expect(f.session.flush()).rejects.toThrow();
   expect(f.session.getSnapshot().pending).toBe(true);
@@ -207,13 +203,13 @@ test("a failed local-host request keeps unsaved frames and reconnect merges thei
   f.setOffline(false);
   await f.session.retry();
   expect(f.session.getSnapshot().pending).toBe(false);
-  expect(f.session.getSnapshot().document!.getText("content").toString()).toBe("OFFLINE first\nlast");
+  expect(f.session.getSnapshot().document!.getText("t").toString()).toBe("OFFLINE first\nlast");
 }, 5_000);
 
 test("closing during an outage retains unsaved frames and releases the session after retry", async () => {
   const f = await fixture();
   f.setOffline(true);
-  f.session.getSnapshot().document!.getText("content").insert(0, "RETAIN ");
+  f.session.getSnapshot().document!.getText("t").insert(0, "RETAIN ");
   await expect(f.session.close()).rejects.toThrow();
   expect(f.session.getSnapshot().pending).toBe(true);
   f.setOffline(false);
@@ -222,5 +218,5 @@ test("closing during an outage retains unsaved frames and releases the session a
   const peer = createNativeDocumentSession(f);
   cleanup.push(() => peer.close());
   await peer.start();
-  expect(peer.getSnapshot().document!.getText("content").toString()).toBe("RETAIN first\nlast");
+  expect(peer.getSnapshot().document!.getText("t").toString()).toBe("RETAIN first\nlast");
 }, 5_000);

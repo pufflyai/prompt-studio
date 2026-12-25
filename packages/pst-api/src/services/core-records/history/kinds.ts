@@ -2,6 +2,7 @@ import { sessionSchema, workspaceSchema } from "pst-api-contracts";
 import type { RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { sharedQueueRecordSchema } from "../../personal-history/queue-snapshot";
+import { personalSessionSchema } from "../../personal-history/record-schemas";
 import { transcriptSchema } from "./transcript";
 
 const source = {
@@ -20,7 +21,13 @@ export const historySessionSchema = z
     ...ordered,
     workspaceId: z.string().nullable(),
     // App-row snapshots exclude references; the relation owner independently manages /links.
-    row: sessionSchema.omit({ anchors_json: true, device: true }),
+    row: sessionSchema.omit({ anchors_json: true, device: true }).extend({
+      approval_requests: personalSessionSchema.shape.approval_requests
+        .unwrap()
+        .element.extend({ toolInput: z.json() })
+        .array()
+        .optional(),
+    }),
     transcript: transcriptSchema.nullable(),
   })
   .refine(

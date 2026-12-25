@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { nativeSubmissionIndex } from "./native-submission";
+import { makeCommandContext } from "@pstdio/sdk/testing";
+import { sessionStorage } from "./session-storage.test-fixture";
 import { readSnapshot } from "./snapshot";
 
 const presentation = {
@@ -13,7 +13,7 @@ const presentation = {
 const workspaces = [{ id: "a", name: "Workspace A", isDefault: true }];
 const snapshotContext = () =>
   makeCommandContext({
-    storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }),
+    storage: sessionStorage(),
     params: {},
     projectId: "p",
     overrides: {

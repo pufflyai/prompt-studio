@@ -18,6 +18,7 @@ interface PublicationInput {
   projectWork: ReturnType<typeof createProjectWork>;
   privateOwner: () => Promise<PrivateRecordOwner | undefined>;
   deviceId: string;
+  pendingApprovals?: HistoryPublisherInput["pendingApprovals"];
   publishReference?: HistoryPublisherInput["publishReference"];
   signal?: AbortSignal;
   /** Actual local mutation completion hints; remote announcements must not enter this adapter. */
@@ -80,6 +81,7 @@ const publishSource = async (input: PublicationInput, source: HistoryChange, sig
           journal: view,
           deviceId: input.deviceId,
           publishReference: input.publishReference,
+          pendingApprovals: input.pendingApprovals,
           owner,
           signal: admitted,
         });

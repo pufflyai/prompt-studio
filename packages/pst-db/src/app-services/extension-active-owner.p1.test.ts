@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { openSqliteDatabase } from "../db/connection.sqlite";
 import { createSqliteCoreServices } from "../sqlite-services/core-services";
 import { createSqliteExtensionOwners, extensionActiveOwnerQuery } from "./extension-owner";
@@ -54,6 +54,38 @@ test("bug class 6: active record owner resolution seeks the canonical identity a
     expect(plan.join("\n")).toContain("installed_ext_identity_idx");
     expect(plan.join("\n")).toContain("project_id=? AND extension_ref=?");
     expect(plan.join("\n")).not.toMatch(/SCAN (?:TABLE )?(?:extensions|project_extensions)\b|TEMP B-TREE/);
+  } finally {
+    connection.close();
+  }
+});
+
+test("catalog guards reuse compiled statements and read current project membership on each check", () => {
+  const connection = openSqliteDatabase({ home: ":memory:" });
+  try {
+    const local = createSqliteCoreServices(connection.db);
+    const owners = createSqliteExtensionOwners(connection.db);
+    local.projects.create({ id: "p", name: "One" });
+    local.projects.create({ id: "q", name: "Two" });
+    const tool = local.extensions.register({
+      install_name: "notes",
+      extension_id: "pstdio.notes",
+      display_name: "Notes",
+      source_kind: "local_path",
+      source_path: "/fixture/notes",
+    });
+    local.extensions.enable("p", tool.id);
+    const selects = spyOn(connection.db, "select");
+    try {
+      for (let i = 0; i < 10; i++) {
+        const id = i % 2 ? "p" : "q";
+        expect(local.projects.get(id)?.name).toBe(i % 2 ? "One" : "Two");
+        expect(owners.resolveActive(id, "pstdio.notes")?.projectId).toBe(i % 2 ? "p" : undefined);
+        expect(owners.resolveActive(id, "pstdio.planner")).toBeNull();
+      }
+      expect(selects.mock.calls.length).toBeLessThanOrEqual(3);
+    } finally {
+      selects.mockRestore();
+    }
   } finally {
     connection.close();
   }

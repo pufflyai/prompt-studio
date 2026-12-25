@@ -1,8 +1,10 @@
 import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { preloadCodeEditor } from "@pstdio/ui/diff";
+import { preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
-import { createNativeDocumentKey } from "pst-api-contracts";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { codeLanguageFor, createNativeDocumentKey, pickFileKind } from "pst-api-contracts";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredFileRendererContribution,
@@ -17,7 +19,6 @@ import {
 } from "../../model/registries/renderers/file-section-navigation";
 import { boundedResource, setWorkbenchSelection } from "../../model/workbench-context";
 import { useMarkdownActivity } from "../../shell/resource-activity/markdown-activity";
-import { ResourceMarkdownSelectionActions } from "../../shell/resource-activity/markdown-selection-actions";
 import { useOpenPlacementIds } from "../../shell/shared/use-open-placement-ids";
 import { usePageParams } from "../use-page-params";
 import { useWorkbenchReadNotice } from "../use-workbench-read-notice";
@@ -32,6 +33,12 @@ import { SelectedTextEditor } from "./selected-text-editor";
 import { useFileRendererAuthority } from "./use-file-renderer-authority";
 import { useFileRendererBinding } from "./use-file-renderer-binding";
 import { openWorkbenchPageLink } from "./workbench-page-link";
+
+const ResourceMarkdownSelectionActions = lazy(() =>
+  import("../../shell/resource-activity/markdown-selection-actions").then((module) => ({
+    default: module.ResourceMarkdownSelectionActions,
+  })),
+);
 
 interface WorkbenchFileRendererViewProps {
   workbench: WorkbenchCore;
@@ -168,6 +175,28 @@ const useFilePlacementOpen = (props: WorkbenchFileRendererViewProps) => {
   return !props.placement?.placementIdentity || (hostedOpen ?? openPlacements.has(props.placement.instanceId));
 };
 
+// A declared metadata key can be a file path or an opaque document ID. Only
+// speculate on code for known languages. The read still decides access and presentation.
+const editorPreload = (hint: unknown) => {
+  if (typeof hint !== "string") return preloadMarkdownEditor;
+  const kind = pickFileKind(hint, undefined);
+  if (kind === "image" || kind === "video") return;
+  return kind === "code" && codeLanguageFor(hint) !== "plaintext" ? preloadCodeEditor : preloadMarkdownEditor;
+};
+
+const usePendingEditor = (props: WorkbenchFileRendererViewProps, pending: boolean) => {
+  const { contribution, presentationInput, placement } = props;
+  const key = contribution.documentMetadataKey;
+  const visible = presentationInput?.visible !== false;
+  const load =
+    pending && visible && contribution.documentKey
+      ? editorPreload(key && placement?.resource?.metadata?.[key])
+      : undefined;
+  useEffect(() => {
+    void load?.().catch(() => {});
+  }, [load]);
+};
+
 export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, contribution } = props;
@@ -211,6 +240,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
   const focusOnOpen = useFileFocusHandoff(props, cacheKey, open);
   useFileSectionSelection(workbench, resource, sectionNavigation);
   const currentLoaded = isCurrentLoadedFile(loaded, loadKey) ? loaded : null;
+  usePendingEditor(props, open && !currentLoaded);
   const loadError = error?.loadKey === loadKey ? error.message : undefined;
   useFileLoadNotice(props, open, loadKey, currentLoaded, loadError);
   const connectDocument = getNativeMarkdownConnection(contribution, currentLoaded, resource, pageParams);
@@ -270,12 +300,14 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
           focusOnOpen={focusOnOpen}
           errorNotice={errorNotice}
           selectionToolbar={
-            <ResourceMarkdownSelectionActions
-              workbench={workbench}
-              placement={props.placement}
-              activity={commentActions}
-              documentPath={currentLoaded?.filePath}
-            />
+            <Suspense fallback={null}>
+              <ResourceMarkdownSelectionActions
+                workbench={workbench}
+                placement={props.placement}
+                activity={commentActions}
+                documentPath={currentLoaded?.filePath}
+              />
+            </Suspense>
           }
           onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
           onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}

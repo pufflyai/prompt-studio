@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorage } from "../data/planner-storage.fixture";
+
 import { workspaceArgs } from "./archive-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -20,7 +21,7 @@ const ticketRendererParams = (ticket: { id: string; shorthand: string }, documen
 
 describe("ticket files tree workspace commands", () => {
   test("keeps the configured opener's explicit parent chain", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
     const parent = {
       kind: "page" as const,
@@ -52,7 +53,7 @@ describe("ticket files tree workspace commands", () => {
   });
 
   test("appends a Workspaces section for linked workspaces and excludes unrelated ones", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
 
     const linked = {
@@ -153,7 +154,7 @@ describe("ticket files tree workspace commands", () => {
   });
 
   test("sorts linked workspaces by latest workspace activity before shorthand", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
 
     const sections = await listTicketFilesTreeCommand.run(
@@ -192,7 +193,7 @@ describe("ticket files tree workspace commands", () => {
   });
 
   test("keeps workspace creation on the ticket when its empty group is hidden", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
     const sections = await listTicketFilesTreeCommand.run(
       ...(await workspaceArgs({

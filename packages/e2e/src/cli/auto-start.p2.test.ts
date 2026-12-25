@@ -31,18 +31,12 @@ const isReachable = async (url: string) => {
 
 describe("ensureApi auto-start", () => {
   const dirs: string[] = [];
-  let portToCleanup: number | null = null;
-
-  afterEach(async () => {
-    for (const dir of dirs) {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  let runtimeHome: string | undefined;
+  afterEach(() => {
+    if (runtimeHome) runPstdioSafe("close", process.cwd(), { PSTDIO_HOME: runtimeHome });
+    runtimeHome = undefined;
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
     dirs.length = 0;
-
-    if (portToCleanup) {
-      runPstdioSafe("close", process.cwd(), {});
-      portToCleanup = null;
-    }
   });
 
   test(
@@ -50,21 +44,21 @@ describe("ensureApi auto-start", () => {
     async () => {
       const port = await getFreePort();
       const url = `http://localhost:${port}`;
-      portToCleanup = port;
 
       expect(await isReachable(url)).toBe(false);
 
       const repo = createLocalGitRepo();
       dirs.push(repo);
 
-      const storagePath = mkdtempSync(join(tmpdir(), "pstdio-e2e-autostart-storage-"));
-      dirs.push(storagePath);
+      runtimeHome = mkdtempSync(join(tmpdir(), "pstdio-e2e-autostart-storage-"));
+      dirs.push(runtimeHome);
 
       const output = runPstdio("projects create auto-test", repo, {
         PSTDIO_API_URL: url,
         PSTDIO_API_PORT: String(port),
-        PSTDIO_DB_PATH: ":memory:",
-        PSTDIO_STORAGE_PATH: storagePath,
+        PSTDIO_HOME: runtimeHome,
+        PSTDIO_DB_PATH: join(runtimeHome, "pstdio.db"),
+        PSTDIO_STORAGE_PATH: join(runtimeHome, "storage"),
         PSTDIO_DISABLE_API_AUTO_START: "0",
         PSTDIO_DEFAULT_EXTENSIONS: "[]",
         PSTDIO_LOG_LEVEL: "info",

@@ -1,5 +1,6 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { defineCommand, l10n } from "@pstdio/sdk/extensions";
+import { preference } from "./cloud-records";
 import { listDeployed, workspaceAccess } from "./deployed-controller";
 import { machineActionReason, projectDeployedMachineResource } from "./deployed-machine-resource";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
@@ -28,7 +29,7 @@ export const listDeployedMachines = defineCommand({
     const access = await workspaceAccess(ctx);
     const machines = await listDeployed<ControllerMachine>(access, "/v1/workspaces");
     const dismissed = await Promise.all(
-      machines.map(async ({ id }) => (await ctx.storage.get(dismissedDeployedMachineKey(id, access))) === true),
+      machines.map(async ({ id }) => (await preference(ctx.storage, dismissedDeployedMachineKey(id, access))) === true),
     );
     const rows: DeployedMachineRow[] = [];
     for (const [index, machine] of machines.entries()) {

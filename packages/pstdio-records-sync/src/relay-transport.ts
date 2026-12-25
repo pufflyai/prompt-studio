@@ -11,6 +11,7 @@ import type { Orderer, Replica, Save } from "pstdio-records";
 import { flatBlobIds } from "./asset-pages";
 import type { RecordsAssetTransport } from "./asset-types";
 import { batchAssetUses, validateAssetDescriptors } from "./asset-wire";
+import { compactionDelay } from "./compaction-delay";
 import { prepareConvertedSpace } from "./cutover";
 import { publishLatestState } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
@@ -254,6 +255,7 @@ export class RelayTransport implements Orderer {
     await this.pull();
     this.replica.online = true;
     this.replica.flush();
+    let uploaded = false;
     await this.replica.store.durable();
     for (;;) {
       const pending = this.replica.store.pending().filter((entry) => entry.batch !== null);
@@ -261,12 +263,13 @@ export class RelayTransport implements Orderer {
       const counter = Math.min(...pending.map((entry) => entry.batch!));
       const saves = pending.filter((entry) => entry.batch === counter).map((entry) => entry.save);
       await this.upload(counter, saves);
+      uploaded = true;
       await this.pull();
     }
-    this.maybeCompact();
+    this.maybeCompact(uploaded);
   }
 
-  private maybeCompact() {
+  private maybeCompact(uploaded = false) {
     const meta = this.replica.meta();
     if (
       this.options.compact !== false &&
@@ -275,10 +278,13 @@ export class RelayTransport implements Orderer {
       meta.appliedSeq > (this.latest?.through ?? 0) &&
       (meta.appliedSeq - (this.latest?.through ?? 0) >= 1000 || meta.tailBytes >= 1024 * 1024)
     ) {
-      this.compaction = setTimeout(() => {
-        this.compaction = undefined;
-        void this.buildLatestState().catch(this.options.onError ?? (() => {}));
-      }, Math.random() * 30_000);
+      this.compaction = setTimeout(
+        () => {
+          this.compaction = undefined;
+          void this.buildLatestState().catch(this.options.onError ?? (() => {}));
+        },
+        compactionDelay(uploaded, Math.random()),
+      );
     }
   }
 

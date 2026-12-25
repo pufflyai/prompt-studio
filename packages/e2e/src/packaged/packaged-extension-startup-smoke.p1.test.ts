@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -41,7 +41,7 @@ test(
       const project = (await created.json()) as { id: string };
       await stopProcess(child);
 
-      const source = join(root, "extensions", "slow-extension");
+      const source = join(initial.home, "extensions", "slow-extension");
       mkdirSync(source, { recursive: true });
       writeFileSync(
         join(source, "package.json"),
@@ -50,7 +50,7 @@ test(
           version: "1.0.0",
           publisher: "test",
           main: "./extension.ts",
-          engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+          engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
         }),
       );
       writeFileSync(

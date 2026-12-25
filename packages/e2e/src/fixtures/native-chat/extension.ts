@@ -110,13 +110,13 @@ const conversation = defineView({
       };
     },
     async loadDraft(ctx, { draftKey }) {
-      const record = await ctx.storage.records.read(ctx.storage.records.id(draftKey));
-      return record.exists ? (record.value as unknown as ChatDraft) : { text: "", attachments: [], values: {} };
+      const record = await ctx.storage.records.get(draftKey);
+      return record ? (record.value as unknown as ChatDraft) : { text: "", attachments: [], values: {} };
     },
     async saveDraft(ctx, { draftKey, draft }) {
       await ctx.storage.records.commit({
-        operationId: ctx.storage.ids.create(),
-        edits: [{ recordId: ctx.storage.records.id(draftKey), replace: JSON.parse(JSON.stringify(draft)) }],
+        operationId: ctx.storage.records.ids.create(),
+        edits: [{ id: draftKey, kind: "draft", replace: JSON.parse(JSON.stringify(draft)) }],
       });
     },
     async resolveLink(_ctx, { candidate }) {
@@ -243,4 +243,9 @@ const page = definePage({
   main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page" },
   slots: [{ id: "side", region: "side", item: { kind: "view", view: conversation.ref, presence: "open" } }],
 });
-export default defineExtension({ commands: [watch], views: [conversation], pages: [page] });
+export default defineExtension({
+  storage: { kinds: { draft: {} } },
+  commands: [watch],
+  views: [conversation],
+  pages: [page],
+});

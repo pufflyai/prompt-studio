@@ -5,6 +5,7 @@ import { chromium } from "@playwright/test";
 import { workspaceExtensions, workspaceStarters } from "pst-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
+import { sqliteWorkloadEnvironment, sqliteWorkloadHome } from "./critical/sqlite-workload-home";
 
 const repo = join(import.meta.dirname, "../../../..");
 const desktopFixtureExtensions = ["workspaces", "base-themes", "agent-quotas", "pstdio-terminal"];
@@ -34,7 +35,7 @@ export const prepareMemoryExtensions = async (root: string, signal: AbortSignal,
 };
 
 export const readMemoryRuntime = (home: string) => {
-  const path = join(home, "runtime.json");
+  const path = join(sqliteWorkloadHome(home), "runtime.json");
   return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as RuntimeDescriptor) : undefined;
 };
 
@@ -42,10 +43,7 @@ export const memoryEnvironment = (home: string, defaults?: { installName: string
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: home,
-    PSTDIO_HOME: home,
-    PSTDIO_DB_PATH: join(home, "db.sqlite"),
-    PSTDIO_STORAGE_PATH: join(home, "storage"),
-    PSTDIO_ACCOUNT_FILE: join(home, "account.json"),
+    ...sqliteWorkloadEnvironment(home),
     USERPROFILE: home,
     APPDATA: join(home, "app-data"),
     LOCALAPPDATA: join(home, "local-app-data"),

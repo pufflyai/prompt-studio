@@ -1,3 +1,4 @@
+import type { RuntimeHost, RuntimeOwnerType } from "pst-api/app";
 import {
   apiWebSocket,
   assertListenHostAllowed,
@@ -6,7 +7,6 @@ import {
   disableExtensionPreparationTimeout,
   resolveAppConfig,
 } from "pst-api/app";
-import type { RuntimeHost, RuntimeOwnerType } from "pst-api/runtime";
 import { createLogger, drainLogWrites } from "pst-logging";
 import { CLI_VERSION } from "@/features/cli-version";
 import { DEFAULT_EXTENSION_RELEASE_REF } from "@/features/extension-release-ref";
@@ -218,7 +218,7 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
 
       fatalExitStarted = true;
       // The listeners stay until exit: an unhandled error during close would otherwise end the
-      // process while PGlite is still closing.
+      // process before database cleanup finishes.
       void closeBeforeFatalExit(closeApp, deps.fatalCloseTimeoutMs).then(() => {
         removeShutdownListeners();
         deps.exit(1);

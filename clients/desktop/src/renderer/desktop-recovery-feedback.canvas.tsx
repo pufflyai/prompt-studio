@@ -15,7 +15,7 @@ const RecoveryActionFeedback = () => {
         state={{
           kind: "recovery",
           error: {
-            code: "pglite_recovery_failure",
+            code: "database_recovery_failure",
             message: "Prompt Studio could not open its database safely.",
             actions: ["retry", "open_logs", "quit"],
           },

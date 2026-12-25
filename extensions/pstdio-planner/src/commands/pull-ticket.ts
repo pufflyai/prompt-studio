@@ -37,7 +37,7 @@ const pullTicket = async (input: {
   for (const file of ticket.files ?? []) {
     await projectFiles.writeText(
       `${ticketFilesDir(ticket.shorthand)}/${file.name}`,
-      await readTicketFileContent(input.storage, ticket.id, file),
+      await readTicketFileContent(input.storage, file),
     );
   }
   await pullTicketImages(input.storage, projectFiles, ticket);
@@ -80,7 +80,7 @@ export const pullTicketCommand = defineCommand({
 
     let pulled = 0;
     let total = 0;
-    for await (const page of ticketRecordPages(ctx.storage, { field: "archived", op: "eq", value: false })) {
+    for await (const page of ticketRecordPages(ctx.storage, { plan: "activeKeys" })) {
       for (const ticket of await withTicketIdentities(ctx, page)) {
         const result = await pullTicket({
           storage: ctx.storage,

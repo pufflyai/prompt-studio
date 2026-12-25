@@ -372,18 +372,10 @@ describe("ensureApi fixed URL startup", () => {
     );
   });
 
-  // The hint ships inside the published CLI, so it must carry the repair steps itself.
-  it("spells out WAL recovery steps instead of pointing at repo-only docs", async () => {
-    // The db path is a fixture, so the startup logger has to be pointed somewhere writable —
-    // it otherwise derives its own path from the db path and tries to create that directory.
+  it("never recommends resetting a PostgreSQL log for a SQLite launch failure", async () => {
     process.env.PSTDIO_LOG_PATH = logPath;
-    process.env.PSTDIO_DB_PATH = "/home/dev/.pstdio/pstdio.db";
     const deps = loggingDeps("RuntimeError: Aborted(). Build with -sASSERTIONS for more info.");
-
-    await expect(ensureApi("http://localhost:3000", deps)).rejects.toThrow(
-      "pg_resetwal -f '/home/dev/.pstdio/pstdio.db'",
-    );
-    await expect(ensureApi("http://localhost:3000", deps)).rejects.not.toThrow(/docs\//);
+    await expect(ensureApi("http://localhost:3000", deps)).rejects.not.toThrow("pg_resetwal");
   });
 
   it("reports when the child exits before becoming healthy", async () => {

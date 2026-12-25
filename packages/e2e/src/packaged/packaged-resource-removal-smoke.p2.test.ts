@@ -4,12 +4,18 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect as browserExpect, chromium } from "@playwright/test";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { folderProjectInput } from "../helpers/folder-project";
 import { installBuiltSdk } from "../helpers/installed-sdk";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
-import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import {
+  initializePackagedHome,
+  runtimeAuthorization,
+  signInBrowser,
+  startPackagedServe,
+  stopProcess,
+} from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
 const writeExtension = (root: string) => {
@@ -23,7 +29,7 @@ const writeExtension = (root: string) => {
       version: "0.1.0",
       main: "extension.ts",
       type: "module",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   cpSync(join(import.meta.dirname, "../fixtures/resource-removal/extension.ts"), join(source, "extension.ts"));
@@ -38,7 +44,7 @@ test("packaged related loading cannot reopen a resource deleted during resolutio
   const browser = await chromium.launch(PACKAGED_DASHBOARD_BROWSER);
   const release = Promise.withResolvers<void>();
   try {
-    writeExtension(root);
+    writeExtension(await initializePackagedHome(root));
     const runtime = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
     child = runtime.child;
     const response = await fetch(`${runtime.baseUrl}/v1/projects`, {

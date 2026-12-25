@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 
 export const writePageParamsExtension = (root: string) => {
   const sourcePath = join(root, ".pstdio", "extensions", "page-params");
@@ -13,7 +13,7 @@ export const writePageParamsExtension = (root: string) => {
       displayName: "Page params",
       version: "1.0.0",
       main: "extension.ts",
-      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
+      engines: { pstdio: `^${recordsExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(

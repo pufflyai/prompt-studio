@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { quotaSeries, saveQuotaHistory } from "./quota-history";
+import { quotaStorage } from "./quota-storage.test-fixture";
 import type { ProviderQuotas } from "./shared";
 
 const resetsAt = "2026-11-16T00:00:00Z";
@@ -12,11 +12,11 @@ const report = (checkedAt: string, remainingPercent: number, reset = resetsAt): 
   checkedAt,
   limits: [{ id: "weekly", label: "Weekly", remainingPercent, resetsAt: reset, windowMinutes: 10080 }],
 });
-const save = (storage: ReturnType<typeof createMemoryStorage>, reports: ProviderQuotas[]) =>
-  saveQuotaHistory(storage, reports, Date.parse(reports[0]!.checkedAt));
+const save = (storage: ReturnType<typeof quotaStorage>, reports: ProviderQuotas[]) =>
+  saveQuotaHistory({ storage, projectId: "proj-1" }, reports, Date.parse(reports[0]!.checkedAt));
 
 test("quota history survives later reads, keeps the latest hourly reading, and separates reset weeks", async () => {
-  const storage = createMemoryStorage();
+  const storage = quotaStorage();
   await save(storage, [report("2026-11-10T00:10:00Z", 90)]);
   await save(storage, [report("2026-11-10T00:30:00Z", 85)]);
   const [latest] = await save(storage, [report("2026-11-10T01:00:00Z", 75)]);
@@ -27,10 +27,27 @@ test("quota history survives later reads, keeps the latest hourly reading, and s
   const [nextWeek] = await save(storage, [report("2026-11-16T00:05:00Z", 99, "2026-11-23T00:00:00Z")]);
   expect(nextWeek?.limits[0]?.history).toHaveLength(1);
   await save(storage, [report("2026-11-19T01:00:00Z", 80, "2026-11-23T00:00:00Z")]);
-  expect((await storage.records.list()).some((record) => JSON.stringify(record.value).includes("2026-11-10"))).toBe(
-    false,
+  expect(
+    (await storage.records.query({ kind: "quota", limit: 100 })).rows.some((record) =>
+      JSON.stringify(record.value).includes("2026-11-10"),
+    ),
+  ).toBe(false);
+  expect((await storage.records.query({ kind: "quota", limit: 100 })).rows.length).toBe(2);
+});
+
+test("a long outage preserves the last chart and resumes normal cleanup after recovery", async () => {
+  const storage = quotaStorage();
+  await save(storage, [report("2026-11-10T00:10:00Z", 90)]);
+  const latest = report("2026-11-10T02:10:00Z", 75);
+  const [before] = await save(storage, [latest]);
+  const [during] = await saveQuotaHistory(
+    { storage, projectId: "proj-1" },
+    [latest],
+    Date.parse("2026-12-10T02:10:00Z"),
   );
-  expect((await storage.records.list()).length).toBe(2);
+  expect(during).toEqual(before);
+  await save(storage, [report("2026-12-10T02:15:00Z", 95, "2026-12-14T00:00:00Z")]);
+  expect(await storage.records.count({ kind: "quota" })).toBe(1);
 });
 
 test("weekly charts use native period bounds, connect a first reading from zero, and forecast past the limit", () => {
@@ -54,7 +71,7 @@ test("only a future crossing before reset gets a separate marker", () => {
 });
 
 test("overlapping checks cannot replace a newer hourly observation with an older one", async () => {
-  const storage = createMemoryStorage();
+  const storage = quotaStorage();
   const commit = storage.records.commit.bind(storage.records);
   const newerCommitted = Promise.withResolvers<void>();
   storage.records.commit = async (group) => {
@@ -68,7 +85,7 @@ test("overlapping checks cannot replace a newer hourly observation with an older
     save(storage, [report("2026-11-10T00:10:00Z", 90)]),
     save(storage, [report("2026-11-10T00:30:00Z", 85)]),
   ]);
-  const records = await storage.records.list();
+  const records = (await storage.records.query({ kind: "quota", limit: 100 })).rows;
   expect(records).toHaveLength(1);
   expect(records[0]?.value).toMatchObject({ at: "2026-11-10T00:30:00Z", usedPercent: 15 });
 });
@@ -95,7 +112,7 @@ test("usage starts at zero at the period start even after multiple readings accu
 });
 
 test("recent Sessions observations join the current reset window without duplicating samples", async () => {
-  const storage = createMemoryStorage();
+  const storage = quotaStorage();
   const checkedAt = "2026-11-10T01:00:00Z";
   const legacy = [
     {
@@ -107,11 +124,40 @@ test("recent Sessions observations join the current reset window without duplica
       usedPercent: 15,
     },
   ];
-  const [current] = await saveQuotaHistory(storage, [report(checkedAt, 75)], Date.parse(checkedAt), undefined, legacy);
+  const [current] = await saveQuotaHistory(
+    { storage, projectId: "proj-1" },
+    [report(checkedAt, 75)],
+    Date.parse(checkedAt),
+    undefined,
+    legacy,
+  );
   expect(current?.limits[0]?.history).toEqual([
     { at: legacy[0]!.at, usedPercent: 15 },
     { at: checkedAt, usedPercent: 25 },
   ]);
-  await saveQuotaHistory(storage, [report(checkedAt, 75)], Date.parse(checkedAt), undefined, legacy);
-  expect(await storage.records.list()).toHaveLength(2);
+  await saveQuotaHistory(
+    { storage, projectId: "proj-1" },
+    [report(checkedAt, 75)],
+    Date.parse(checkedAt),
+    undefined,
+    legacy,
+  );
+  expect((await storage.records.query({ kind: "quota", limit: 100 })).rows).toHaveLength(2);
+});
+
+test("an expired page is removed without skipping later samples in the same window", async () => {
+  const storage = quotaStorage();
+  const checkedAt = "2026-11-10T01:00:00Z";
+  const sample = { kind: "quota-sample", providerId: "codex", limitId: "weekly", resetsAt, usedPercent: 15 };
+  await storage.records.commit({
+    operationId: "existing",
+    edits: Array.from({ length: 102 }, (_, index) => ({
+      kind: "quota",
+      id: String(index).padStart(3, "0"),
+      replace: { ...sample, at: index === 101 ? "2026-11-09T00:00:00Z" : "2026-10-25T00:00:00Z" },
+    })),
+  });
+  const [current] = await save(storage, [report(checkedAt, 75)]);
+  expect(current?.limits[0]?.history).toHaveLength(2);
+  expect(await storage.records.count({ kind: "quota" })).toBe(2);
 });

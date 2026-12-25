@@ -1,5 +1,5 @@
 import { createLiveHub, defaultRelayLimits } from "pst-relay";
-import { syncPath, syncRoute } from "pst-sync-contracts";
+import { liveProtocolHeader, supportedLiveProtocolVersions, syncPath, syncRoute } from "pst-sync-contracts";
 import { createPackagedSyncPeer } from "./packaged-sync-relay.fixture";
 
 /** Disposable manager identities with the production relay call router and frame limits. */
@@ -96,24 +96,27 @@ export const createDeviceCommandPeer = (tls?: { key: Bun.BunFile; cert: Bun.BunF
     async fetch(request, server) {
       const url = new URL(request.url);
       const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+      if (!url.pathname.startsWith("/sync/"))
+        return (await managerRequest(request, url, credentials.get(token))) ?? forward(request, url);
       const route = syncRoute(url.pathname);
-      if (url.pathname.startsWith("/sync/")) {
-        if (!route) return new Response(null, { status: 404 });
-        const access = accessTokens.get(token);
-        if (!access || access.projectId !== route.projectId || Date.parse(access.expiresAt) <= Date.now())
-          return new Response(null, { status: 403 });
-        if (route.kind === "live") {
-          const handler = hub.connect({
-            projectKey: syncPath({ kind: "live", projectId: route.projectId }),
-            accountId: access.accountId,
-            deviceId: access.deviceId,
-            expiresAt: access.expiresAt,
-          });
-          if (server.upgrade(request, { data: { handler } })) return;
-          return new Response(null, { status: 426 });
-        }
-      }
-      return (await managerRequest(request, url, credentials.get(token))) ?? forward(request, url);
+      if (!route) return new Response(null, { status: 404 });
+      const access = accessTokens.get(token);
+      if (!access || access.projectId !== route.projectId || Date.parse(access.expiresAt) <= Date.now())
+        return new Response(null, { status: 403 });
+      if (route.kind !== "live") return forward(request, url);
+      const protocolVersion = supportedLiveProtocolVersions.find(
+        (version) => request.headers.get(liveProtocolHeader) === String(version),
+      );
+      if (!protocolVersion) return new Response(null, { status: 426 });
+      const handler = hub.connect({
+        protocolVersion,
+        projectKey: syncPath({ kind: "live", projectId: route.projectId }),
+        accountId: access.accountId,
+        deviceId: access.deviceId,
+        expiresAt: access.expiresAt,
+      });
+      if (server.upgrade(request, { data: { handler } })) return;
+      return new Response(null, { status: 426 });
     },
     websocket: {
       open(socket) {

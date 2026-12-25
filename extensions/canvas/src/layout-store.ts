@@ -1,16 +1,20 @@
+import { projectRecordId } from "@pstdio/sdk/data";
 import type { ExtensionStorageApi, JsonValue } from "@pstdio/sdk/extensions";
 import type { CanvasDefinition } from "./canvas-model";
 import { object, readLayout, updateLayout } from "./layout";
 import { migrateLayouts } from "./layout-migration";
 
-const recordId = (storage: ExtensionStorageApi, canvas: CanvasDefinition) => storage.records.id(`layout:${canvas.id}`);
+const recordId = (storage: ExtensionStorageApi, canvas: CanvasDefinition) =>
+  projectRecordId(storage.records.projectId, `layout:${canvas.id}`);
 const field = (key: string) => `/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
 // Only frame positions are shared with the project. The camera and frame themes stay on each device
 // (see view-state.ts); old records may still hold them, and they are ignored.
 export const loadLayout = async (storage: ExtensionStorageApi, canvas: CanvasDefinition) => {
   await migrateLayouts(storage);
-  const record = await storage.records.read(recordId(storage, canvas));
-  const value = object(record.value);
+  const record = await storage.records.get(recordId(storage, canvas));
+  // A device can supply an older canvas after the migration marker. Use its
+  // positions as defaults until ordinary field edits arrive for those frames.
+  const value = { ...object(record?.value.$legacyMap), ...record?.value };
   const positions = Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => key.startsWith("position:"))
@@ -28,9 +32,10 @@ export const saveLayout = async (storage: ExtensionStorageApi, canvas: CanvasDef
   if (!moved.length) return loadLayout(storage, canvas);
   const set: Record<string, JsonValue> = { "/version": 1 };
   for (const item of moved) set[field(`position:${item.id}`)] = { ...next.positions[item.id] };
-  await storage.records.commit({
+  const result = await storage.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId: recordId(storage, canvas), set }],
+    edits: [{ kind: "layout", id: recordId(storage, canvas), set }],
   });
+  if (result.state === "refused") throw new Error("The canvas layout changed. Reload before saving.");
   return loadLayout(storage, canvas);
 };

@@ -51,18 +51,20 @@ interface StartApiOptions {
 
 export const startApi = async (options: StartApiOptions = {}) => {
   const port = await getFreePort();
-  const homePath = mkdtempSync(join(tmpdir(), "pstdio-e2e-home-"));
+  const profile = mkdtempSync(join(tmpdir(), "pstdio-e2e-home-"));
+  const homePath = join(profile, "sqlite-home");
   const storagePath = join(homePath, "storage");
   const evidenceRoot = join(import.meta.dirname, "../../test-results/source-runtime");
   mkdirSync(evidenceRoot, { recursive: true });
-  const logPath = options.env?.PSTDIO_LOG_PATH ?? join(evidenceRoot, `${basename(homePath)}.jsonl`);
+  const logPath = options.env?.PSTDIO_LOG_PATH ?? join(evidenceRoot, `${basename(profile)}.jsonl`);
 
   const child = spawn("bun", ["run", "../../packages/pst-api/src/server.ts"], {
     cwd: join(import.meta.dirname, "../.."),
     env: {
       ...process.env,
       PORT: String(port),
-      PSTDIO_DB_PATH: ":memory:",
+      PSTDIO_DB_PATH: join(homePath, "pstdio.db"),
+      PSTDIO_ACCOUNT_FILE: join(homePath, "native-account.json"),
       PSTDIO_STORAGE_PATH: storagePath,
       PSTDIO_DEFAULT_EXTENSIONS: PSTDIO_E2E_DEFAULT_EXTENSIONS,
       PSTDIO_EXTENSION_WEBVIEW_BUILDS: "0",
@@ -70,7 +72,7 @@ export const startApi = async (options: StartApiOptions = {}) => {
         options.eventBusBufferSize !== undefined ? String(options.eventBusBufferSize) : undefined,
       PSTDIO_HOME: homePath,
       PSTDIO_LOG_PATH: logPath,
-      HOME: homePath,
+      HOME: profile,
       BUN_INSTALL_CACHE_DIR: process.env.E2E_BUN_CACHE_DIR ?? process.env.BUN_INSTALL_CACHE_DIR,
       ...options.env,
     },
@@ -79,7 +81,7 @@ export const startApi = async (options: StartApiOptions = {}) => {
 
   const stop = async () => {
     await stopChildProcess(child);
-    rmSync(homePath, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true });
   };
   const url = `http://127.0.0.1:${port}`;
   try {

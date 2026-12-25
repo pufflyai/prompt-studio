@@ -1,139 +1,15 @@
 import {
   type CollectionPageRequest,
-  type DataTableRendererQueryParams,
   defineCommand,
   defineExtension,
   defineNavigationItem,
   definePage,
   defineView,
-  type ExtensionContextBase,
-  type KanbanRendererQueryParams,
   params,
-  type StoragePredicate,
-  type StorageRecordIndex,
-  type ViewFilterGroup,
-  type ViewFilterRule,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 
-const fields: StorageRecordIndex["fields"] = {
-  title: { path: ["title"], type: "string" },
-  rank: { path: ["rank"], type: "number" },
-  status: { path: ["status"], type: "string" },
-  owner: { path: ["owner"], type: "string" },
-};
-const indexes: StorageRecordIndex[] = ["rank", "title", "status"].flatMap((field) =>
-  (["asc", "desc"] as const).flatMap((direction) =>
-    [false, true].map((grouped) => ({
-      name: `${grouped ? "group-" : ""}${field}-${direction}`,
-      fields,
-      orderBy: [
-        ...(grouped && field !== "status" ? [{ field: "status", direction: "asc" as const }] : []),
-        { field, direction },
-      ],
-    })),
-  ),
-);
-const textPredicate = (rule: ViewFilterRule) => {
-  if (typeof rule.value !== "string" || !rule.value) return [];
-  const match: StoragePredicate = {
-    field: rule.attributeId,
-    op: rule.condition.includes("contain") ? "contains" : "equalsIgnoreCase",
-    value: rule.value,
-  };
-  return [rule.condition === "is-not" || rule.condition === "does-not-contain" ? { not: match } : match];
-};
-const predicate = (filter: ViewFilterGroup): StoragePredicate => {
-  const group = (value: Pick<ViewFilterGroup, "conjunction" | "rules">): StoragePredicate => {
-    const rules = value.rules.flatMap((rule): StoragePredicate[] => {
-      const field = rule.attributeId;
-      const text = fields[field]?.type === "string";
-      if (text && ["is", "is-not", "contains", "does-not-contain"].includes(rule.condition)) {
-        return textPredicate(rule);
-      }
-      switch (rule.condition) {
-        case "is":
-          return [{ field, op: "eq", value: rule.value ?? null }];
-        case "is-not":
-          return [{ field, op: "ne", value: rule.value ?? null }];
-        case "contains":
-          return [{ field, op: "contains", value: rule.value ?? "" }];
-        case "gt":
-        case "gte":
-        case "lt":
-        case "lte":
-          return [{ field, op: rule.condition, value: rule.value ?? null }];
-        case "is-any-of":
-          return [{ field, op: "in", value: Array.isArray(rule.value) ? rule.value : [] }];
-        case "is-none-of":
-          return [{ field, op: "notIn", value: Array.isArray(rule.value) ? rule.value : [] }];
-        case "is-empty":
-          return [{ field, op: "empty" }];
-        case "is-not-empty":
-          return [{ field, op: "notEmpty" }];
-        default:
-          throw new Error(`Unsupported fixture condition: ${rule.condition}`);
-      }
-    });
-    return value.conjunction === "or" && rules.length ? { any: rules } : { all: rules };
-  };
-  return { all: [group(filter), ...(filter.groups ?? []).map(group)] };
-};
-
-export const queryFixturePage = async (
-  ctx: Pick<ExtensionContextBase, "storage">,
-  input: DataTableRendererQueryParams | KanbanRendererQueryParams,
-) => {
-  const request = input.page;
-  if (!request) throw new Error("This fixture requires the bounded page contract");
-  const grouped = "grouping" in input.settings && input.settings.grouping === "status";
-  const sort = input.sorts[0] ?? { attributeId: "rank", direction: "asc" };
-  const index = `${grouped ? "group-" : ""}${sort.attributeId}-${sort.direction}`;
-  const filter = predicate(input.filter);
-  const needle = request.search.trim();
-  const settings = input.settings;
-  const searchFields =
-    "hiddenColumns" in settings
-      ? ["title", "rank", "status"].filter((field) => !settings.hiddenColumns.includes(field))
-      : ["title", ...settings.displayProperties].filter((field) => field in fields);
-  const search: StoragePredicate = needle
-    ? { any: searchFields.map((field) => ({ field, op: "textContains", value: needle })) }
-    : { all: [] };
-  const searched: StoragePredicate = { all: [filter, search] };
-  const where: StoragePredicate = {
-    all: [
-      searched,
-      ...(grouped && request.collapsedGroups?.length
-        ? [{ field: "status", op: "notIn" as const, value: request.collapsedGroups }]
-        : []),
-    ],
-  };
-  const records = ctx.storage.records;
-  const selected = request.fields.filter((field) => field in fields);
-  const rows = await records.query({
-    index,
-    where,
-    fields: selected,
-    limit: request.limit,
-    ...(request.cursor ? { cursor: request.cursor } : { offset: request.offset }),
-    revision: request.revision,
-  });
-  const total = await records.aggregate({ index, where: filter });
-  const matches = await records.aggregate({ index, where });
-  const groups = await records.aggregate({ index, where: searched, groupBy: "status" });
-  if ([total, matches, groups].some((result) => result.revision !== rows.revision))
-    throw new Error("The query revision changed");
-  return {
-    records: rows.records,
-    page: {
-      revision: rows.revision,
-      cursor: rows.cursor,
-      total: total.count,
-      filteredTotal: matches.count,
-      groups: groups.groups.map((group) => ({ field: "status", ...group })),
-    },
-  };
-};
+import { pagedRows, queryFixturePage } from "./paged-collection-model";
 
 export const createPagedCollectionFixture = (owner: string) => {
   const changed = { kind: "event", id: "changed" } as const;
@@ -149,7 +25,8 @@ export const createPagedCollectionFixture = (owner: string) => {
     mutating: true,
     async run(ctx) {
       const edits = Array.from({ length: 250 }, (_, rank) => ({
-        recordId: ctx.storage.records.id(`row-${String(rank).padStart(4, "0")}`),
+        id: `row-${String(rank).padStart(4, "0")}`,
+        kind: "row",
         replace: {
           title: `${owner} row ${String(rank).padStart(4, "0")}`,
           rank: Math.floor(rank / 2),
@@ -167,17 +44,13 @@ export const createPagedCollectionFixture = (owner: string) => {
     mutating: true,
     params: { id: params.text({ required: true }), rank: params.number({ required: true }) },
     async run(ctx, input) {
-      const id = ctx.storage.records.id(input.id);
-      const row = await ctx.storage.records.read(id);
+      const id = input.id;
+      const row = await ctx.storage.records.get(id);
+      if (!row) throw new Error("Missing row");
       const outcome = await ctx.storage.records.commit({
         operationId: crypto.randomUUID(),
-        edits: [
-          {
-            recordId: id,
-            expectedRevision: row.revision,
-            replace: { ...(row.value as Record<string, unknown>), rank: input.rank },
-          },
-        ],
+        localGuards: [{ id, at: row.at }],
+        edits: [{ id, kind: "row", set: { "/rank": input.rank } }],
       });
       await ctx.events.emit(changed, {});
       return outcome;
@@ -190,11 +63,12 @@ export const createPagedCollectionFixture = (owner: string) => {
     mutating: true,
     params: { id: params.text({ required: true }) },
     async run(ctx, input) {
-      const id = ctx.storage.records.id(input.id);
-      const row = await ctx.storage.records.read(id);
+      const id = input.id;
+      const row = await ctx.storage.records.get(id);
+      if (!row) throw new Error("Missing row");
       return ctx.storage.records.commit({
         operationId: crypto.randomUUID(),
-        edits: [{ recordId: id, replace: { ...(row.value as Record<string, unknown>), body: crypto.randomUUID() } }],
+        edits: [{ id, kind: "row", set: { "/body": crypto.randomUUID() } }],
       });
     },
   });
@@ -217,7 +91,7 @@ export const createPagedCollectionFixture = (owner: string) => {
       defaultSorts: [{ attributeId: "rank", direction: "asc" }],
       query: async (ctx, input) => {
         const result = await queryFixturePage(ctx, input);
-        return { rows: result.records.map((row) => ({ id: row.recordId, values: row.fields })), page: result.page };
+        return { rows: result.records.map((row) => ({ id: row.id, values: row.fields })), page: result.page };
       },
     },
   });
@@ -255,7 +129,7 @@ export const createPagedCollectionFixture = (owner: string) => {
         const result = await queryFixturePage(ctx, input);
         return {
           rows: result.records.map((row) => ({
-            id: row.recordId,
+            id: row.id,
             title: String(row.fields.title),
             attributes: row.fields,
           })),
@@ -275,7 +149,7 @@ export const createPagedCollectionFixture = (owner: string) => {
     }),
   );
   return defineExtension({
-    storageIndexes: indexes,
+    storage: { kinds: { row: {} }, readModels: [pagedRows] },
     commands: [seed, change, touch, select],
     views: [table, board],
     pages,

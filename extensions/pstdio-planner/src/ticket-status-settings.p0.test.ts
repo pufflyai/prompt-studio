@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryActivity, createMemoryStorage } from "@pstdio/sdk/testing";
+import { createMemoryActivity } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "./commands/command-context.fixture";
 import { statusesCollection } from "./data/collections";
+import { plannerStorage } from "./data/planner-storage.fixture";
 import { putTicket, ticketContext, ticketsCollection } from "./data/ticket-context.fixture";
 import type { Ticket } from "./data/types";
 import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
@@ -19,7 +20,7 @@ const makeTicket = (statusId: string): Ticket => ({
   updatedAt: "2026-01-01T00:00:00.000Z",
 });
 
-const context = (storage: ReturnType<typeof createMemoryStorage>) =>
+const context = (storage: ReturnType<typeof plannerStorage>) =>
   ({
     ...ticketContext(storage),
     events: { emit: async () => undefined },
@@ -27,7 +28,7 @@ const context = (storage: ReturnType<typeof createMemoryStorage>) =>
 
 describe("ticket status settings", () => {
   test("seeds stored statuses without exposing board behavior", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
 
     const result = await readStatusSettings.run(context(storage), {});
 
@@ -39,7 +40,7 @@ describe("ticket status settings", () => {
   });
 
   test("exposes create and column commands as status commands", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
 
     const result = await readStatusSettings.run(context(storage), {});
 
@@ -49,7 +50,7 @@ describe("ticket status settings", () => {
   });
 
   test("stores create as canCreate and keeps the other commands apart", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const current = await readStatusSettings.run(context(storage), {});
 
     await saveStatusSettings.run(context(storage), {
@@ -66,7 +67,7 @@ describe("ticket status settings", () => {
   });
 
   test("reassigns tickets when the shared editor removes a status", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const current = await readStatusSettings.run(context(storage), {});
     await putTicket(storage, makeTicket("ready"));
 
@@ -78,7 +79,7 @@ describe("ticket status settings", () => {
   });
 
   test("refreshes board filter options after a save", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const current = await readStatusSettings.run(context(storage), {});
     const events: unknown[] = [];
     const ctx = { storage, events: { emit: async (event: unknown) => void events.push(event) } } as never;
@@ -89,7 +90,7 @@ describe("ticket status settings", () => {
   });
 
   test("renames a status without losing column actions", async () => {
-    const storage = createMemoryStorage();
+    const storage = plannerStorage();
     const current = await readStatusSettings.run(context(storage), {});
     const done = current.statuses.find((status) => status.id === "done")!;
 
@@ -105,14 +106,14 @@ describe("ticket status settings", () => {
 });
 
 test("missing status settings cannot erase the stored workflow", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const before = await readStatusSettings.run(context(storage), {});
   await expect(saveStatusSettings.run(context(storage), {} as never)).rejects.toThrow("Statuses are required");
   expect(await readStatusSettings.run(context(storage), {})).toEqual(before);
 });
 
 test("removing a status in settings preserves its display name in ticket history", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const activity = createMemoryActivity();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
   const current = await readStatusSettings.run(ctx, {});

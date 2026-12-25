@@ -1,7 +1,16 @@
-import type { ExtensionContextBase, ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, ExtensionStorageApi, RecordView } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, profileGeneration, requireDevice } from "./profiles";
-import { requireRecord, requireSaved, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import {
+  address,
+  newItem,
+  metadata as recordMetadata,
+  requireRecord,
+  runKey,
+  StaleRevision,
+  saveRecords,
+  stageMarkdown,
+} from "./storage";
 
 const scheduledWakeSchema = z.object({
   id: z.string(),
@@ -22,8 +31,10 @@ const scheduledWakeSchema = z.object({
 export type ScheduledWake = z.infer<typeof scheduledWakeSchema>;
 
 export async function readScheduledWake(storage: ExtensionStorageApi, id: string) {
-  const record = await storage.records.read(storage.records.id(`scheduled-wake:${id}`));
-  return { record, wake: record.exists && !record.deleted ? scheduledWakeSchema.parse(record.value) : null };
+  const record = await storage.records.get(address(storage.records, `scheduled-wake:${id}`));
+  return record
+    ? { record, wake: scheduledWakeSchema.parse(recordMetadata(record)) }
+    : { record: undefined, wake: null };
 }
 
 export function requireMatchingWake(
@@ -42,15 +53,17 @@ export function requireMatchingWake(
 export async function wakeOwnerRecord(storage: ExtensionStorageApi, agent: Agent) {
   const generation = profileGeneration(agent);
   const recordId = wakeOwnerId(storage, agent.id, generation);
-  const existing = await storage.records.read(recordId);
-  if (!existing.exists) {
+  const existing = await storage.records.get(recordId);
+  if (!existing && !(await storage.records.deletion(recordId))) {
     try {
-      await saveRecords(storage, [{ recordId, expectedRevision: existing.revision, replace: { generation } }]);
+      await saveRecords(storage, [
+        { target: newItem(storage.records, `wake-owner:${agent.id}:${generation}`), replace: { generation } },
+      ]);
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
     }
   }
-  return storage.records.read(recordId);
+  return storage.records.get(recordId);
 }
 
 export const scheduledWakeDispatchId = "wakes.dispatch";
@@ -98,9 +111,7 @@ export async function rememberWakeCleanup(storage: ExtensionStorageApi, wakeId: 
     const { record, wake } = await readScheduledWake(storage, wakeId);
     if (!wake?.cancelled || wake.cleanupCompleted) return;
     try {
-      await saveRecords(storage, [
-        { recordId: record.recordId, expectedRevision: record.revision, set: { "/cleanupCompleted": true } },
-      ]);
+      await saveRecords(storage, [{ target: record, set: { "/cleanupCompleted": true } }]);
       return;
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
@@ -108,19 +119,20 @@ export async function rememberWakeCleanup(storage: ExtensionStorageApi, wakeId: 
   }
 }
 
-export const cancelSavedWakeJobs = (ctx: ExtensionContextBase, record: StorageRecord) =>
-  cancelWakeJobs(ctx, scheduledWakeSchema.parse(record.value));
+export const cancelSavedWakeJobs = (ctx: ExtensionContextBase, record: RecordView) =>
+  cancelWakeJobs(ctx, scheduledWakeSchema.parse(recordMetadata(record)));
 
 const wakeOwnerId = (storage: ExtensionStorageApi, agentId: string, generation: string) =>
-  storage.records.id(`wake-owner:${agentId}:${generation}`);
+  address(storage.records, `wake-owner:${agentId}:${generation}`);
 
 export const readWakeOwner = (storage: ExtensionStorageApi, wake: ScheduledWake) =>
-  storage.records.read(wakeOwnerId(storage, wake.agentId, wake.profileGeneration));
+  storage.records.get(wakeOwnerId(storage, wake.agentId, wake.profileGeneration));
 
 export async function saveScheduledWake(ctx: ExtensionContextBase, wake: ScheduledWake, agent: Agent, prompt: string) {
   const { storage } = ctx;
   const saved = await readScheduledWake(storage, wake.id);
-  if (saved.record.deleted) throw new Error("This key belongs to a deleted wake. Use a new key for a new wake.");
+  if (!saved.record && (await storage.records.deletion(address(storage.records, `scheduled-wake:${wake.id}`))))
+    throw new Error("This key belongs to a deleted wake. Use a new key for a new wake.");
   if (saved.wake) {
     requireMatchingWake(saved.wake, wake);
     return;
@@ -130,10 +142,11 @@ export async function saveScheduledWake(ctx: ExtensionContextBase, wake: Schedul
     const asset = await stageMarkdown(storage, prompt);
     await requireDevice(ctx, agent);
     // Guard the wake owner's lifetime without changing the profile revision used for session admission.
-    await saveRecords(storage, [
-      { recordId: owner.recordId, expectedRevision: owner.revision, set: {} },
-      { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: wake, asset },
-    ]);
+    await saveRecords(
+      storage,
+      [{ target: newItem(storage.records, `scheduled-wake:${wake.id}`), replace: wake, asset }],
+      [owner],
+    );
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
     const current = await readScheduledWake(storage, wake.id);
@@ -160,15 +173,7 @@ export async function reserveWakeAttempt(
     const reservation: { attempt: number; notBefore?: string } = { attempt };
     if (notBefore) reservation.notBefore = notBefore;
     try {
-      requireSaved(
-        await storage.records.commitIfCurrent({
-          operationId: crypto.randomUUID(),
-          edits: [
-            { recordId: owner.recordId, expectedRevision: owner.revision, set: {} },
-            { recordId: record.recordId, expectedRevision: record.revision, set: { "/reservation": reservation } },
-          ],
-        }),
-      );
+      await saveRecords(storage, [{ target: record, set: { "/reservation": reservation } }], [owner]);
       return { ...reservation, job: wake.job };
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
@@ -186,9 +191,7 @@ export async function rememberWakeAttempt(
     const { record, wake } = await readScheduledWake(storage, wakeId);
     if (!wake || wake.cancelled || (wake.job?.attempt ?? 0) >= attempt) return;
     try {
-      await saveRecords(storage, [
-        { recordId: record.recordId, expectedRevision: record.revision, set: { "/job": { id: jobId, attempt } } },
-      ]);
+      await saveRecords(storage, [{ target: record, set: { "/job": { id: jobId, attempt } } }]);
       return;
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
@@ -203,13 +206,13 @@ export async function cancelScheduledWakeRecord(ctx: ExtensionContextBase, wakeI
     if (!wake) throw new Error("Scheduled wake not found.");
     await requireDevice(ctx, wake);
     if (wake.cancelled) return wake;
-    const run = await storage.records.read(storage.records.id(runKey(wakeId)));
-    if (run.exists && !run.deleted) throw new Error("This wake has already started. Open Supervisor Activity.");
+    const run = await storage.records.get(address(storage.records, runKey(wakeId)));
+    if (run) throw new Error("This wake has already started. Open Supervisor Activity.");
     // Fence both the submission and any new enqueue attempt before resolving the last host job.
     try {
       await saveRecords(storage, [
-        { recordId: run.recordId, expectedRevision: run.revision, deleted: true },
-        { recordId: record.recordId, expectedRevision: record.revision, set: { "": { ...wake, cancelled: true } } },
+        { target: newItem(storage.records, runKey(wakeId)), remove: true },
+        { target: record, set: { "/cancelled": true } },
       ]);
       return { ...wake, cancelled: true };
     } catch (error) {

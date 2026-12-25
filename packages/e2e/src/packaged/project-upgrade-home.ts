@@ -3,7 +3,7 @@ import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { openClosedDocumentStorage, readClosedDocumentText } from "pst-db/test-fixtures";
 import type { StackApi } from "pst-scripts/testing";
-import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
+import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/test-fixtures";
 import * as Y from "yjs";
 import savedQuota from "./fixtures/home-quota-047.json";
 import type { ProjectUpgradeInput } from "./project-upgrade-fixture";
@@ -247,7 +247,7 @@ const seedDocumentText = async (
 
 // Open only the stopped disposable profile. The candidate must run the migrations itself.
 export const checkHomeHistory = async (input: ProjectUpgradeInput, project: string, before?: HomeHistory) => {
-  const path = join(input.home, "pstdio.db");
+  const path = join(input.home, "sqlite-home", "pstdio.db");
   await access(join(path, "PG_VERSION"));
   const icu = legacyIcuArchivePath();
   const db = new PGlite(path, { database: "template1", username: "postgres", icuDataDir: Bun.file(icu) });

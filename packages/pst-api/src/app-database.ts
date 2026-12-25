@@ -31,6 +31,7 @@ import {
   type DbClient,
 } from "pst-db";
 import type { EventBus } from "./features/sync/event-bus";
+import { createLegacySyncState } from "./features/sync/legacy-sync-state";
 import { publishBoardOwnerRename } from "./features/views/board-owner-renames";
 import { legacyCloudOwners } from "./services/legacy-cloud-owners";
 import type { createProjectWork } from "./services/project-work";
@@ -49,6 +50,7 @@ export const createAppDatabaseServices = (
   work?: ReturnType<typeof createProjectWork>,
   eventBus?: EventBus,
 ) => ({
+  syncState: createLegacySyncState(db),
   assetTransfersDBService: createAssetTransfersDBService(db),
   environmentDBService: createEnvironmentDBService(db),
   boardViewsDBService: createBoardViewsDBService(db),
@@ -95,4 +97,4 @@ export const upgradeAppStorage = async (
   });
 };
 
-export { openAppDatabase } from "./open-app-database";
+export { openLegacyAppDatabase as openAppDatabase } from "./open-legacy-app-database";

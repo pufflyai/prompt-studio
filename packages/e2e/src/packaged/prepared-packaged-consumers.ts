@@ -36,12 +36,7 @@ export const preparePackagedConsumers = async (signal: AbortSignal) => {
       E2E_BUN_CACHE_DIR: join(root, "bun-cache"),
       NPM_CONFIG_USERCONFIG: npmConfigPath,
     };
-    await prepareUiFixtures(
-      env,
-      signal,
-      registry.packageArtifacts,
-      env.E2E_SQLITE === "1" ? "candidate" : "compatibility",
-    );
+    await prepareUiFixtures(env, signal, registry.packageArtifacts, "candidate");
     signal.throwIfAborted();
     console.log(`Packaged consumer preparation completed (${Math.round(performance.now() - started)}ms)`);
     return { env, close };

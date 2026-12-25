@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { buildBinary } from "./packaged-helpers";
-import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { legacyFixture, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { prepareReleasedStorageHost } from "./released-storage-host";
 
@@ -30,7 +30,7 @@ const jsonLines = async (path: string) =>
     .map((line) => JSON.parse(line));
 
 test(
-  "a packaged 0.45 home is exported as JSON and moved aside, and the new release starts empty",
+  "a packaged 0.45 home is exported as JSON and moved aside, and the legacy retirement fixture starts empty",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "packaged-database-retirement-"));
     const source = join(root, "source");
@@ -81,13 +81,17 @@ test(
       await stopProcess(host.child);
 
       const firstLog = join(root, "first.log");
-      host = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: firstLog });
+      host = await startPackagedServe(
+        root,
+        { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: firstLog },
+        legacyFixture,
+      );
       expect(await startupPhases(firstLog)).toEqual(["database_retiring", "database_retired"]);
       expect(await request("GET", "/v1/projects")).toEqual([]);
 
-      const [backup] = await readdir(join(root, "backups"));
-      const exported = join(root, "backups", backup, "export");
-      const exportError = Bun.file(join(root, "backups", backup, "export-error.txt"));
+      const [backup] = await readdir(join(host.home, "backups"));
+      const exported = join(host.home, "backups", backup, "export");
+      const exportError = Bun.file(join(host.home, "backups", backup, "export-error.txt"));
       expect((await exportError.exists()) ? await exportError.text() : "").toBe("");
       expect(await jsonLines(join(exported, "tables", "public.projects.jsonl"))).toEqual([
         expect.objectContaining({ id: project.id, name: "Retired project" }),
@@ -99,13 +103,17 @@ test(
           value: { title: "Kept for re-import", files: [{ name: "plan.md", content: "# Plan" }] },
         }),
       ]);
-      expect(await readdir(join(root, "backups", backup, "database"))).toContain("PG_VERSION");
+      expect(await readdir(join(host.home, "backups", backup, "database"))).toContain("PG_VERSION");
       await stopProcess(host.child);
 
       const restartLog = join(root, "restart.log");
-      host = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: restartLog });
+      host = await startPackagedServe(
+        root,
+        { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: restartLog },
+        legacyFixture,
+      );
       expect(await startupPhases(restartLog)).toEqual([]);
-      expect(await readdir(join(root, "backups"))).toEqual([backup]);
+      expect(await readdir(join(host.home, "backups"))).toEqual([backup]);
     } finally {
       try {
         if (host) await stopProcess(host.child);

@@ -87,7 +87,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     if (!disposed) checked.set(id, new Set(webviews));
   });
   const webviewCacheRoot = input.webviewCacheRoot ?? defaultWebviewCacheRoot(process.env);
-  const usage = createWebviewUsage(webviewCacheRoot, input.extensionApiMode ?? legacyExtensionApi);
+  const usage = createWebviewUsage(webviewCacheRoot, input.extensionApiMode ?? legacyExtensionApi, input.whenQuiet);
   const { reportResult } = createBuildReporters(input);
   const sources = createWebviewSourceAccess(input, backoff, () => disposed);
   const { getInstalledSource, loadCurrentSource, findCurrentSource } = sources;
@@ -296,7 +296,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     activeBuilds.clear();
     attempts.clear();
     checked.clear();
-    usage.opened.clear();
+    usage.dispose();
     pending.clear();
     backoff.clear();
   };

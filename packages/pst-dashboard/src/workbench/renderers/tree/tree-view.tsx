@@ -1,11 +1,12 @@
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
+import { InitialResourcePending } from "../../shell/workbench/use-initial-resource";
 import { createTreeNavigator } from "./tree-navigator";
 
 export { createTreeNavigator } from "./tree-navigator";
 
 import { Flex, Text } from "@chakra-ui/react";
 import { type ResourceContextAction, TreeList, TreeListDragProvider } from "@pstdio/ui";
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type { ResourceRef, TreeViewSection, WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
@@ -148,6 +149,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { workbench, treeViewId, activeNodeId, resource, viewId } = props;
   const { renderParamField, onOpenResourceError, onSidenavContextActionsChange } = props;
   const isSidenav = Boolean(onSidenavContextActionsChange);
+  const initial = useContext(InitialResourcePending);
   const treeRef = useRef<HTMLDivElement>(null);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -156,18 +158,19 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { projectId, hostRegion, owner, stateScope, presentationKey, presentation, treeState } = viewState;
   const query = treeRenderer?.searchable ? presentation.filter.trim() || undefined : undefined;
   const { body, childrenByNodeId, moveNode, error, footer, groupScope, header, loadChildren, loading, retry } =
-    useTreeData(
-      workbench,
-      treeViewId,
+    useTreeData(workbench, treeViewId, {
       resource,
       viewId,
-      query,
-      props.readOwnerKey,
-      onOpenResourceError,
-      props.placement,
+      filter: query,
+      ownerKey: props.readOwnerKey,
+      onMoveError: onOpenResourceError,
+      placement: props.placement,
       stateScope,
-      props.visible === false ? undefined : treeRenderer?.title,
-    );
+      noticeTitle: props.visible === false ? undefined : treeRenderer?.title,
+      // Collapsed navigation rows otherwise issue their extension commands
+      // while the editor is still waiting for its first text session.
+      enabled: !(initial && isSidenav),
+    });
   const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);
   const { toggleNode, regions } = createTreeListRegions(
@@ -307,7 +310,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           }}
         >
           <TreeViewBody
-            deferRows={levelTransition.depth > 0}
+            deferRows={levelTransition.depth > 0 || (initial && isSidenav)}
             restore={{ key: presentationKey, query, top: presentation.scrollTop }}
             {...treeControls}
             activeNodeId={activeNodeSelection}

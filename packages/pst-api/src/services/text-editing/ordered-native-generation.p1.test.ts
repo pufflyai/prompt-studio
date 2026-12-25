@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTextEditingClient, type GuestHost } from "@pstdio/sdk/extensions";
@@ -11,10 +11,26 @@ import { expectRejection } from "../../test-utils/expect-rejection";
 import { numberRelayFixture } from "../relay/resource-number-sync.fixture";
 import { selected, textEditingFixture } from "./text-editing.test-fixture";
 
+// This fixture opens the pre-cutover SQL engine and its extension host.
+// Start it before timing the two-party relay and editor recovery scenario.
+let f: Awaited<ReturnType<typeof textEditingFixture>>;
+beforeAll(async () => {
+  f = await textEditingFixture();
+});
+afterAll(async () => {
+  await f?.cleanup();
+});
+
+let peer: Awaited<ReturnType<typeof createDb>>;
+beforeEach(async () => {
+  peer = await createDb({ path: ":memory:" });
+});
+afterEach(async () => {
+  await peer?.close();
+});
+
 /** Real ordered relay + SQL authority; only network delivery of the SDK batch is held. */
 test("a real refused field group fences SDK deltas and full-state reopen while preserving editor recovery", async () => {
-  const f = await textEditingFixture();
-  const peer = await createDb({ path: ":memory:" });
   const connections: { projectId: string; token: string }[] = [];
   try {
     await writeFile(
@@ -167,7 +183,5 @@ test("a real refused field group fences SDK deltas and full-state reopen while p
     expect(failures).toEqual([]);
   } finally {
     for (const address of connections) await f.text.disconnect(address);
-    await peer.close();
-    await f.cleanup();
   }
 });

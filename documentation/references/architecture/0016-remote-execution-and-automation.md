@@ -81,11 +81,10 @@ Cancellation aborts the command environment before the run becomes terminal. The
 
 Terminal runs, validated inputs, bounded results, and their events are retained for 30 days. The host prunes them at startup. Token records remain available for revocation and audit until their project is deleted.
 
-## Experimental SQLite automation
+## SQLite automation
 
-The preceding durable-run behavior remains the released default. Under `PSTDIO_EXPERIMENTAL_SQLITE=1`,
-the Phase 3 service primitives use a process-owned registry instead of run tables. The full API refuses
-this opt-in until Phase 4 supplies its records services; the flag does not upgrade existing homes.
+The SQLite API keeps runs in a process-owned registry. A restart loses the
+registry. The durable run tables described above apply to older releases.
 
 Run IDs are the SHA-256 of principal, project, canonical command and idempotency key. A retained run
 with the same input is returned; changed input returns `409 idempotency_conflict`. The registry holds

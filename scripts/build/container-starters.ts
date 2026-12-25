@@ -8,7 +8,7 @@ const target = `bun-${process.platform === "win32" ? "windows" : process.platfor
 const seed = await bundledStarters(root, bakedExtensionReleaseRef(), target);
 const output = join(root, "__test-tmp__/container-starters");
 await mkdir(output, { recursive: true });
-for (const entry of [...Object.values(seed.releases), ...Object.values(seed.records ?? {})]) {
+for (const entry of Object.values(seed.releases)) {
   for (const kind of ["source", "runtime"] as const) {
     const path = entry[kind];
     if (!path) continue;

@@ -1,32 +1,39 @@
 import { describe, expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
 import { cleanupLegacyWorkspaceStatus } from "./cleanup-legacy-workspace-status";
+import { plannerStorage } from "./planner-storage.fixture";
 
 describe("cleanupLegacyWorkspaceStatus", () => {
   test("removes only legacy workspace status storage and is idempotent", async () => {
-    const storage = createMemoryStorage();
-    await storage.set("workspace-status-definitions-initialized", true);
-    await storage.set("unrelated", "keep");
-    for (let i = 0; i < 203; i++) {
-      await storage.collection("workspace-status-definitions").put(String(i), { id: String(i) });
-      await storage.collection("workspace-status-values").put(String(i), { workspaceId: String(i) });
-    }
-    await storage.collection("tickets").put("ticket-1", { id: "ticket-1" });
-    const collection = storage.collection.bind(storage);
-    storage.collection = <T>(name: string) => ({
-      ...collection<T>(name),
-      list: async () => {
-        throw Error("Unbounded read");
-      },
+    const storage = plannerStorage();
+    const { records } = storage;
+    const marker = projectRecordId(records.projectId, "workspace-status-definitions-initialized");
+    const kinds = ["workspace-status-definitions", "workspace-status-values"];
+    await records.commit({
+      operationId: "import",
+      edits: [
+        { id: marker, kind: "setting", replace: { value: true } },
+        { id: "keep", kind: "setting", replace: { value: "keep" } },
+        { id: "ticket-1", kind: "ticket", replace: { id: "ticket-1" } },
+        ...kinds.flatMap((kind) =>
+          Array.from({ length: 203 }, (_, i) => ({
+            id: projectCollectionItemId(records.projectId, kind, String(i)),
+            kind,
+            replace: { value: { id: String(i) } },
+          })),
+        ),
+      ],
     });
-
+    const query = records.query.bind(records);
+    records.query = async (input) => {
+      expect(input.limit).toBeLessThanOrEqual(100);
+      return query(input);
+    };
     await cleanupLegacyWorkspaceStatus(storage);
     await cleanupLegacyWorkspaceStatus(storage);
-
-    expect(await storage.get("unrelated")).toBe("keep");
-    expect(await storage.get("workspace-status-definitions-initialized")).toBeUndefined();
-    for (const name of ["workspace-status-definitions", "workspace-status-values"])
-      expect((await storage.records.aggregate({ index: `cleanup:${name}` })).count).toBe(0);
-    expect(await storage.collection("tickets").get("ticket-1")).toEqual({ id: "ticket-1" });
+    expect((await records.get("keep"))?.value.value).toBe("keep");
+    expect(await records.get(marker)).toBeUndefined();
+    for (const kind of kinds) expect(await records.count({ kind })).toBe(0);
+    expect((await records.get("ticket-1"))?.value.id).toBe("ticket-1");
   });
 });

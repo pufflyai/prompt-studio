@@ -5,14 +5,13 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { routineFixture } from "./routine.test-fixture";
 import { nextOccurrence } from "./routine-config";
-import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
 import { AgentBusy, wakeAgent } from "./runs";
+import { address } from "./storage";
 import { planOpening } from "./supervisor-defaults";
 
 async function fixture() {
   const f = await routineFixture();
-  await f.ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
   let processes = 0;
   f.ctx.process.spawn = () => {
     processes++;
@@ -110,7 +109,9 @@ test("pausing before prompt admission cancels unsubmitted and coalesced work", a
   release.resolve();
   expect((await running).status).toBe("cancelled");
   expect(f.inputs).toHaveLength(0);
-  expect((await f.ctx.storage.records.read(f.ctx.storage.records.id(`occurrence:${pending.id}`))).value).toMatchObject({
+  expect(
+    (await f.ctx.storage.records.get(address(f.ctx.storage.records, `occurrence:${pending.id}`)))!.value,
+  ).toMatchObject({
     status: "cancelled",
   });
   expect(f.processes()).toBe(0);
@@ -168,8 +169,8 @@ test("a delayed reconciliation cannot clear a newer running occurrence", async (
   const release = Promise.withResolvers<void>();
   let hold = true;
   f.ctx.events.emit = async () => {
-    const record = await f.ctx.storage.records.read(f.ctx.storage.records.id(`occurrence:${first.id}`));
-    if (hold && (record.value as { status: string }).status === "completed") {
+    const record = await f.ctx.storage.records.get(address(f.ctx.storage.records, `occurrence:${first.id}`));
+    if (hold && (record!.value as { status: string }).status === "completed") {
       hold = false;
       held.resolve();
       await release.promise;
@@ -245,6 +246,7 @@ test("accepted legacy checkpoint recovery survives a lost occurrence link and a 
     if (
       interrupt &&
       group.edits.some((edit) => {
+        if (!("replace" in edit)) return false;
         const value = edit.replace;
         return (
           value &&
@@ -277,7 +279,11 @@ test("accepted legacy checkpoint recovery survives a lost occurrence link and a 
   await f.ctx.storage.records.commit({
     operationId: crypto.randomUUID(),
     edits: [
-      { recordId: f.ctx.storage.records.id(`occurrence:${active}`), set: { "/checkpointCandidate": "cursor-2" } },
+      {
+        id: address(f.ctx.storage.records, `occurrence:${active}`),
+        kind: "routine-occurrences",
+        set: { "/checkpointCandidate": "cursor-2" },
+      },
     ],
   });
   f.ctx.storage.assets.read = async () => {

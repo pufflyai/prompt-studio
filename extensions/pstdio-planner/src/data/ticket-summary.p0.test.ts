@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { createTicketParentLookup, ticketToRow } from "./mappers";
+import { plannerStorage } from "./planner-storage.fixture";
 import { observeStorageReads } from "./storage-reads.fixture";
 import { ticketContext, ticketsCollection } from "./ticket-context.fixture";
 import { readTicketParentLookup } from "./ticket-resource-hierarchy";
@@ -58,7 +58,7 @@ test("summary rows preserve full-ticket values, hierarchy, tags, archives and li
 });
 
 test("selected hierarchy retains summaries without retaining bodies or rereading selected records", async () => {
-  const storage = createMemoryStorage();
+  const storage = plannerStorage();
   const parent = ticket("parent");
   const child = ticket("child", parent.id);
   await ticketsCollection(storage).put(parent.id, parent);

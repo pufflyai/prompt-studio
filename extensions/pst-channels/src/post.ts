@@ -2,6 +2,7 @@ import { type CommandContext, commandRef, defineCommand, l10n, params } from "@p
 import { isHostBusy, lookupSupervisor } from "./agent-target";
 import { alertSource } from "./alert-thread";
 import { channelError, destinationSource, requireTaskAuthority } from "./authorization";
+import { channelPage } from "./channel-model";
 import type { ReplyFile } from "./contracts";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Binding, type Inbound, readBinding, readInbound } from "./inbound-store";
@@ -189,29 +190,8 @@ export async function enqueuePost(
 }
 
 export async function waitingForPosts(ctx: CommandContext, event: Inbound) {
-  const page = await ctx.storage.records.query({
-    index: "deliveries",
-    fields: ["id"],
-    limit: 1,
-    where: {
-      all: [
-        { field: "inboundId", op: "eq", value: event.id },
-        {
-          any: [
-            { field: "status", op: "eq", value: "queued" },
-            { field: "status", op: "eq", value: "sending" },
-            {
-              all: [
-                { field: "status", op: "eq", value: "failed" },
-                { field: "retryAt", op: "notEmpty" },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  });
-  return page.records.length > 0;
+  const page = await channelPage(ctx.storage, "posts", { inboundId: event.id }, 1);
+  return page.rows.length > 0;
 }
 
 async function checkRoute(ctx: CommandContext, connection: Connection, delivery: Delivery) {
@@ -257,7 +237,7 @@ async function planPending(ctx: CommandContext, event: Inbound, requestId: strin
   if (event.status !== "completed") {
     const id = planStepIds(event, requestId).plan;
     const plan = await deliveryJournal(ctx.storage).read(id);
-    if (!plan && !(await ctx.storage.records.read(planSkipped(ctx, id))).exists) return true;
+    if (!plan && !(await planSkipped(ctx, id)).row) return true;
     if (
       plan &&
       (plan.status === "sending" || plan.status === "queued" || (plan.status === "failed" && plan.retryAt !== null))

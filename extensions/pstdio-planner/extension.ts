@@ -6,6 +6,7 @@ import {
   defineTemplateType,
   l10n,
   packageAsset,
+  savedViewsKind,
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
 import { plannerCommands } from "./src/commands";
@@ -19,11 +20,18 @@ import {
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
+import { attemptModel } from "./src/data/attempt-model";
 import { defaultMaxInProgress, maxInProgressSetting } from "./src/data/automation-policy";
+import { boardModel } from "./src/data/board-model";
 import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
+import { milestoneProgressModel } from "./src/data/milestone-progress";
+import { plannerKinds } from "./src/data/planner-kinds";
 import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
-import { plannerStorageIndexes } from "./src/data/storage-indexes";
+import { reviewModel } from "./src/data/review-query-indexes";
+import { laneModel } from "./src/data/ticket-lane-model";
+import { navigationModel, ticketColumnModel, ticketOrderModel } from "./src/data/ticket-order-model";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
+import { suggestionModel } from "./src/data/ticket-suggestions";
 import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
 import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
 import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
@@ -45,7 +53,20 @@ const templateCommandRefs = {
 
 export default defineExtension({
   boardLanes: [parentLane],
-  storageIndexes: plannerStorageIndexes(),
+  storage: {
+    kinds: { ...plannerKinds, view: savedViewsKind },
+    readModels: [
+      suggestionModel,
+      attemptModel,
+      milestoneProgressModel,
+      laneModel,
+      boardModel,
+      ticketOrderModel,
+      ticketColumnModel,
+      navigationModel,
+      reviewModel,
+    ],
+  },
   textSources: [ticketText],
   settings: {
     properties: {
