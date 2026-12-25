@@ -277,3 +277,53 @@ test.each([
     await harness.dispose!(ctx);
   }
 });
+
+test.each([
+  "start",
+  "resume",
+  "question",
+] as const)("host cancellation during preparation prevents %s submission", async (operation) => {
+  const host = new AbortController();
+  const writes: string[] = [];
+  const posts: string[] = [];
+  const form = { id: "question", metadata: { kind: "question" }, fields: [{ key: "answer", type: "string" }] };
+  const harness = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    isPortOpen: async () => false,
+    fetcher: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/api/session") return Response.json({ data: { id: "native" } });
+      if (path.endsWith("/environment")) {
+        const token = JSON.parse(String(init?.body)).variables.PSTDIO_INVOCATION_TOKEN;
+        writes.push(token);
+        if (token) host.abort();
+      }
+      if (path.endsWith("/message")) return emptyMessages();
+      if (path.endsWith("/form")) return Response.json({ data: [form] });
+      if (path.endsWith("/form/question")) return Response.json({ data: form });
+      if (path.endsWith("/prompt") || path.endsWith("/reply")) {
+        posts.push(path);
+        return acceptedPrompt();
+      }
+      return new Response(null, { status: 204 });
+    },
+  });
+  try {
+    const input = { ...request("host", "first"), signal: host.signal, agentSessionId: "native" };
+    const session =
+      operation === "start"
+        ? await harness.start(ctx, input)
+        : await harness.resume(ctx, {
+            ...input,
+            questionResponse: operation === "question" ? { answers: [["yes"]] } : undefined,
+          });
+    // Let submission run before the host can use the returned handle to stop it.
+    await Bun.sleep(0);
+    await session.stop();
+    await session.done;
+    expect(posts).toEqual([]);
+    expect(writes).toEqual(["first", ""]);
+  } finally {
+    await harness.dispose!(ctx);
+  }
+});

@@ -46,6 +46,8 @@ const opencodeParams = {
   }),
 };
 
+const requestSignal = (scope: AbortSignal, host?: AbortSignal) => (host ? AbortSignal.any([scope, host]) : scope);
+
 const MODEL_CACHE_TTL_MS = 5 * 60 * 1_000;
 
 type ModelCatalog = ReturnType<typeof parseOpencodeModels>;
@@ -178,7 +180,7 @@ export const createOpencodeHarness = (
           services.run(ctx, async (signal) => {
             const result = await prepared.invoke({
               ...invocation,
-              signal: invocation.signal ? AbortSignal.any([signal, invocation.signal]) : signal,
+              signal: requestSignal(signal, invocation.signal),
             });
             if (result.kind === "started") await services.track(ctx, result.session);
             return result;
@@ -188,7 +190,8 @@ export const createOpencodeHarness = (
     dispose: services.dispose,
 
     start: (ctx, input) =>
-      services.run(ctx, async (signal) => {
+      services.run(ctx, async (scope) => {
+        const signal = requestSignal(scope, input.signal);
         const opencode = await serviceFor(ctx);
         const session = await opencode.withRequest(input, async (prepare) => {
           const abortController = new AbortController();
@@ -228,7 +231,8 @@ export const createOpencodeHarness = (
       }),
 
     resume: (ctx, input) =>
-      services.run(ctx, async (signal) => {
+      services.run(ctx, async (scope) => {
+        const signal = requestSignal(scope, input.signal);
         const opencode = await serviceFor(ctx);
         const session = await opencode.withRequest(input, async (prepare) => {
           await prepare(input.agentSessionId);
