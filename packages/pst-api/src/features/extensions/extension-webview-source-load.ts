@@ -8,7 +8,7 @@ import type { InstalledSourceWithManifest } from "./extension-webview-build-runn
 interface SourceLoadInput {
   backoff: ReturnType<typeof createWebviewBuildBackoff>;
   loadSource: (sourcePath: string) => Promise<LoadedExtension | null>;
-  onError?: (error: unknown) => void;
+  onError?: (error: unknown, sourcePath?: string) => void;
   row: InstalledSourceWithManifest;
   validatedSource?: LoadedExtensionSnapshot;
   inspectLoadKey?: typeof inspectExtensionLoadKey;
@@ -36,7 +36,7 @@ const loadWebviewSource = async (input: SourceLoadInput) => {
       return { loaded, loadKey: key };
     }
   } catch (error) {
-    onError?.(error);
+    onError?.(error, row.source_path);
   }
   // Files that could not be read to compute the key record nothing, so the next request tries again.
   if (key) backoff.recordFailure(row.id, key);

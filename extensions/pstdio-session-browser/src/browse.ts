@@ -45,6 +45,14 @@ const sessionActivityDate = (session: ExtensionSession) =>
         .map((timestamp) => Date.parse(timestamp)),
     ),
   );
+function starterTag(session: ExtensionSession) {
+  if (!("startedBy" in session)) return;
+  if (session.startedBy === "automation")
+    return [{ id: "automation", icon: "clock", label: "", tooltip: "Started by an automation" }];
+  if (session.startedBy === "agent")
+    return [{ id: "agent", icon: "bot", label: "", tooltip: "Started by another agent" }];
+}
+
 const sessionNodes = async (
   ctx: ExtensionContextBase,
   sessions: Awaited<ReturnType<typeof ctx.sessions.query>>["items"],
@@ -76,6 +84,7 @@ const sessionNodes = async (
       label: session.title,
       icon: resource.icon,
       iconColor: resource.iconColor,
+      tags: starterTag(session),
       resource,
       canDrag: true,
       metadata: { reorderPreview: pinned },

@@ -1,7 +1,7 @@
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { Checkbox, DeleteConfirmationModal } from "@pstdio/ui";
 import type { AgentInfo } from "pst-api-contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { useActionError } from "@/shared/components/use-action-error";
@@ -14,6 +14,7 @@ import {
 } from "@/shared/extensions/use-project-extensions";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchStore, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
+import { registerConnectionRemoval } from "../extension-connection-removal";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionDetail } from "./extension-detail";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
@@ -50,6 +51,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   const upgradeAction = toggleAction ? undefined : action;
   const { showError, errorNotice, clearError } = useActionError();
   const { workbench } = settingsInput;
+  const removalPanelId = `${extension.id}.connection-removal`;
   const panelId = useWorkbenchStore(
     workbench.settings.store,
     () =>
@@ -59,6 +61,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
           (panel) =>
             panel.kind === "view" &&
             panel.extension?.id === extension.extensionId &&
+            extension.enabled !== (panel.id === removalPanelId) &&
             !panel.parentPanelId &&
             workbench.context.matches(panel.when),
         )?.id,
@@ -67,6 +70,19 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   // The per-extension endpoint documents contributions even while the extension
   // is disabled, unlike the workbench metadata which only covers enabled ones.
   const contributionsQuery = useExtensionContributions(projectId, extension.id);
+  const definitions = contributionsQuery.data?.connections;
+  const { displayName, enabled, extensionId } = extension;
+  const hasActiveOwner = metadata?.extensions.some((owner) => owner.id === extensionId);
+  useEffect(() => {
+    if (!projectId || enabled || hasActiveOwner || !definitions?.length) return;
+    const registration = registerConnectionRemoval(workbench, {
+      id: removalPanelId,
+      extension: { id: extensionId, title: displayName },
+      projectId,
+      definitions,
+    });
+    return () => registration.release();
+  }, [workbench, projectId, enabled, extensionId, displayName, removalPanelId, hasActiveOwner, definitions]);
   const reload = useReloadProjectExtension(projectId);
   const uninstall = useUninstallProjectExtension(projectId);
   const [exporting, setExporting] = useState(false);

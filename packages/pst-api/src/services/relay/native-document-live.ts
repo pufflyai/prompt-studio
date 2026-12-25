@@ -1,7 +1,9 @@
-import { nativePresenceLimits, nativePresenceLiveSchema } from "pst-api-contracts";
+import { activityTypingFrameSchema, nativePresenceLimits, nativePresenceLiveSchema } from "pst-api-contracts";
 import { openLive, type SyncSpace, sealLive } from "pst-sync/encryption";
 import type { LiveClientMessage, LiveServerMessage } from "pst-sync-contracts";
 import type { createNativeSessionPresence } from "../native-documents/session-presence";
+
+const liveFrameSchema = nativePresenceLiveSchema.or(activityTypingFrameSchema);
 
 export const nativePresenceTopic = (space: SyncSpace) =>
   space.documentId(JSON.stringify(["pstdio.native-document-presence", "v2"]));
@@ -72,7 +74,7 @@ export const createNativeDocumentLive = (input: {
     } catch {
       return false;
     }
-    const parsed = nativePresenceLiveSchema.safeParse(value);
+    const parsed = liveFrameSchema.safeParse(value);
     if (!parsed.success) return false;
     if (closed || current.controller.signal.aborted) return false;
     input.live.receive(input.projectId, message.deviceId, parsed.data);

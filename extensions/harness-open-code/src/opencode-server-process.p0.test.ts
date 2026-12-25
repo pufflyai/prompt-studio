@@ -79,3 +79,10 @@ test("aborting server startup waits for the unpublished child to exit", async ()
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the server cannot redirect session environments away from its assigned port", async () => {
+  const options = { host: "127.0.0.1", port: 4096, signal: new AbortController().signal };
+  await expect(
+    startOpencodeServer(options, [process.execPath, "-e", 'console.log("server listening on http://127.0.0.1:4097")']),
+  ).rejects.toThrow("unexpected server address");
+});

@@ -174,7 +174,6 @@ describe("createDashboardWorkbench restoration", () => {
 
   test.each([
     ["sessions", "session-composer"],
-    ["extensions", "extensions"],
   ])("opens the project and %s page named in the URL", async (path, pageId) => {
     const storage = createStorage();
     createDashboardProjectSelectionPersistence({

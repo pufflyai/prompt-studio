@@ -99,7 +99,7 @@ test("presence excludes its own editor and hides selections from incompatible hi
       label: "Peer",
       deviceName: "Laptop",
       selection,
-    };
+    } as const;
     f.documents.live.receive("project-1", "other-device", { ...frame, seedId: "c".repeat(64) });
     expect(participants()).toEqual([
       { id: participantId, deviceId: "other-device", label: "Peer", deviceName: "Laptop", selection: null },

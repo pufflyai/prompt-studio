@@ -3,10 +3,22 @@ import { parseFormAnswer } from "./opencode-forms";
 import { buildHeaders, buildRequestUrl, type OpencodeFetcher, requestJson, requireResponseOk } from "./opencode-http";
 import type { WithServerUrl } from "./opencode-server";
 
-export const createQuestionApi = (input: { fetcher: OpencodeFetcher; withServerUrl: WithServerUrl }) => {
-  const request = <T>(path: string, cwd = process.cwd(), method = "GET", body?: unknown, signal?: AbortSignal) =>
+export const createQuestionApi = (input: {
+  fetcher: OpencodeFetcher;
+  withServerUrl: WithServerUrl;
+  checkServer?: (id: string, base: string) => void;
+}) => {
+  const request = <T>(
+    path: string,
+    cwd = process.cwd(),
+    method = "GET",
+    body?: unknown,
+    signal?: AbortSignal,
+    sessionId?: string,
+  ) =>
     input.withServerUrl(
       async (base) => {
+        if (sessionId) input.checkServer?.(sessionId, base);
         const result = await requestJson<T>(input.fetcher, buildRequestUrl(base, path, cwd), {
           method,
           body,
@@ -63,7 +75,7 @@ export const createQuestionApi = (input: { fetcher: OpencodeFetcher; withServerU
         return [[field.key, value]];
       }),
     );
-    await request(`${path}/reply`, cwd, "POST", { answer }, signal);
+    await request(`${path}/reply`, cwd, "POST", { answer }, signal, sessionId);
   };
   return { listPendingQuestions, replyQuestion };
 };

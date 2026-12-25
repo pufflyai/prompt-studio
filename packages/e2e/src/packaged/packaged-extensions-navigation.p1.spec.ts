@@ -142,7 +142,7 @@ const expectMetadataOnly = (requests: string[], root: string) => {
 };
 
 // Route identity and fixed controls must survive browsing long extension lists and contribution details.
-test("extension pages keep headers reachable and restore nested navigation", async () => {
+test("the Extensions dialog keeps headers reachable and preserves the project URL", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "packaged-extension-pages-")));
   let child: ChildProcess | undefined;
   let browser: Browser | undefined;
@@ -156,7 +156,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     const created = await fetch(`${runtime.baseUrl}/v1/projects`, {
       method: "POST",
       headers: { ...runtimeAuthorization(runtime.descriptor), "content-type": "application/json" },
-      body: JSON.stringify(folderProjectInput({ name: "Extension pages" }, join(root, "project"))),
+      body: JSON.stringify(folderProjectInput({ name: "Extension dialog" }, join(root, "project"))),
     });
     expect(created.status).toBe(201);
     const project = (await created.json()) as { id: string };
@@ -164,11 +164,14 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     const page = await browser.newPage({ viewport: { width: 1100, height: 650 } });
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await signInBrowser(page, runtime.descriptor);
-    const listUrl = `${runtime.baseUrl}/projects/${project.id}/extensions`;
-    await page.goto(listUrl);
+    await page.goto(`${runtime.baseUrl}/projects/${project.id}`);
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
+    const projectUrl = page.url();
+    const parent = page.getByRole("button", { name: "Back to Extensions", exact: true });
     const availableDetail = page.getByTestId("available-extension-detail").filter({ visible: true });
     const search = page.getByTestId("extensions-search");
     await expect(search).toBeVisible();
+    await search.click({ trial: true });
     const headerTop = (await search.boundingBox())!.y;
     const listScroll = page
       .getByTestId("extensions-panel")
@@ -213,19 +216,15 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       (await longDetail.getByTestId("available-extension-install").boundingBox())!.x,
     );
     expect(await longDetail.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-    await page
-      .getByRole("navigation", { name: "breadcrumb" })
-      .getByRole("button", { name: "Extensions", exact: true })
-      .click();
-    await expect(page).toHaveURL(listUrl);
+    await parent.click();
+    await expect(page).toHaveURL(projectUrl);
     await search.fill("");
     const row = page
       .getByTestId("marketplace-extension-entry")
       .filter({ has: page.getByText("Example tool 0", { exact: true }) });
     await expect(row).toBeVisible();
     await row.click();
-    await expect(page).toHaveURL(/extensions\/detail\?resource=/);
-    const detailUrl = page.url();
+    await expect(page).toHaveURL(projectUrl);
     await expect(availableDetail).toBeVisible();
     await expect(availableDetail.getByText("Example command 49", { exact: true })).toBeVisible();
     const title = availableDetail.getByText("Example tool 0", { exact: true });
@@ -241,24 +240,9 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await expect.poll(() => detailScroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     await expect.poll(async () => (await title.boundingBox())!.y).toBe(detailTop);
     await expect.poll(async () => (await availableTabs.boundingBox())!.y).toBe(availableTabsTop);
-    await page.reload();
-    await expect(page).toHaveURL(detailUrl);
-    await expect(title).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Example tool 0");
-    await page
-      .getByRole("navigation", { name: "breadcrumb" })
-      .getByRole("button", { name: "Extensions", exact: true })
-      .click();
-    await expect(page).toHaveURL(listUrl);
-    await page.goBack();
-    await expect(page).toHaveURL(detailUrl);
-    await expect(title).toBeVisible();
-    const parent = page
-      .getByRole("navigation", { name: "breadcrumb" })
-      .getByRole("button", { name: "Extensions", exact: true });
-    await expect(parent).toBeVisible();
     await parent.click();
-    await expect(page).toHaveURL(listUrl);
+    await expect(row).toBeFocused();
+    await expect(page).toHaveURL(projectUrl);
     await row.click();
     expectMetadataOnly(registry.requests, root);
     await availableDetail.getByTestId("available-extension-install").click();
@@ -267,7 +251,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     expect(registry.requests).toContain("/api/acme/tool/1.0.0/file");
     expect(existsSync(join(root, "fixture-entry-imported"))).toBe(true);
     await parent.click();
-    await expect(page).toHaveURL(listUrl);
+    await expect(page).toHaveURL(projectUrl);
     const installed = page
       .getByTestId("extension-entry")
       .filter({ visible: true })
@@ -275,8 +259,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await expect(installed).toBeVisible();
     await installed.getByText("Example tool 0", { exact: true }).click();
     await expect(installedDetail).toBeVisible();
-    const installedUrl = page.url();
-    await expect(page).toHaveURL(/extensions\/detail\?resource=/);
+    await expect(page).toHaveURL(projectUrl);
     await page.getByRole("tab", { name: "Contributions", exact: true }).click();
     const installedTitle = installedDetail.getByText("Example tool 0", { exact: true });
     const installedTop = (await installedTitle.boundingBox())!.y;
@@ -290,24 +273,18 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await expect.poll(() => installedScroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     await expect.poll(async () => (await installedTitle.boundingBox())!.y).toBe(installedTop);
     await expect.poll(async () => (await installedTabs.boundingBox())!.y).toBe(installedTabsTop);
-    await page.reload();
-    await expect(page).toHaveURL(installedUrl);
-    await expect(installedTitle).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Example tool 0");
-    await page
-      .getByRole("navigation", { name: "breadcrumb" })
-      .getByRole("button", { name: "Extensions", exact: true })
-      .click();
-    await expect(page).toHaveURL(listUrl);
+    await parent.click();
+    await expect(installed).toBeFocused();
     const toggle = installed.getByRole("checkbox");
     await expect(toggle).toBeChecked();
     await toggle.focus();
     await page.keyboard.press("Space");
-    await expect(page).toHaveURL(listUrl);
+    await expect(page).toHaveURL(projectUrl);
     await expect(toggle).not.toBeChecked();
     await installed.focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(installedUrl);
+    await expect(installedDetail).toBeVisible();
+    await expect(page).toHaveURL(projectUrl);
   } finally {
     await browser?.close();
     if (child) await stopProcess(child);

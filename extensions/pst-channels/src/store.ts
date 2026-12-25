@@ -88,7 +88,13 @@ export const channelIndexes: StorageRecordIndex[] = [
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
     equality: ["status", "id", "receipt", "uploadTs", "alertSource", "inboundId", "mirrorPending"],
-    alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
+    alternateOrders: [
+      [{ field: "createdAt", direction: "asc" }],
+      [
+        { field: "createdAt", direction: "asc" },
+        { field: "id", direction: "asc" },
+      ],
+    ],
     fields: {
       id: { path: ["id"], type: "string" },
       teamId: { path: ["target", "teamId"], type: "string" },

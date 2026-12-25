@@ -34,6 +34,7 @@ export type CronHandle = {
 export type CronFactory = (cron: string, handler: () => void | Promise<void>) => CronHandle;
 
 export type SchedulerInput = {
+  admit?: () => boolean;
   listJobs: () => Promise<Job[]>;
   runJob: (job: Job, ctx: RunContext) => Promise<void>;
   watermarks?: WatermarkStore;

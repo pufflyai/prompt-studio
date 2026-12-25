@@ -60,9 +60,8 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
     }),
   });
   expect(response.status).toBe(200);
-  await page.getByRole("option", { name: "Extensions", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/extensions$`));
   await page.reload();
+  await page.getByRole("option", { name: "Extensions", exact: true }).click();
   const entry = page.getByTestId("extension-entry").filter({ has: page.getByText("Native settings", { exact: true }) });
   await entry.click();
   const configure = page.getByRole("button", { name: "Configure", exact: true });

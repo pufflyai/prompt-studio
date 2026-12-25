@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { describeSlack, gateway } from "./provider";
+import { deliverSlack, describeSlack, gateway } from "./provider";
 
 const context = (runId: string, commandRef = "pstdio.channels.command.supervise") => {
   const ctx = makeCommandContext({
@@ -93,4 +93,40 @@ test("a stopped child finishing Slack discovery cannot displace the replacement"
   expect(await work).toEqual({ health: "offline" });
   expect(cancellations).toEqual(["old-child"]);
   await describeSlack.run(next, { request: { ...request, generation: 2, operation: "stop" } });
+});
+
+test.each([
+  "missing_scope",
+  "process_environment_not_granted",
+  "process_environment_unavailable",
+])("an inbound restart reports %s without falling back to sending only", async (code) => {
+  const ctx = context("router");
+  const request = { account: "T123", generation: 1, workspaceId: "workspace", appId: "A123" };
+  ctx.automation.enqueue = async () => ({ id: "worker", status: "queued" }) as never;
+  ctx.automation.get = async () => ({ status: "queued" }) as never;
+  ctx.automation.cancel = async () => undefined as never;
+  await describeSlack.run(ctx, { request: { ...request, operation: "start" } });
+  const child = context("worker", "pstdio.channel-slack.command.gateway");
+  child.workspaces.getDefault = async () => ({ id: "workspace", rootPath: "/test" }) as never;
+  child.process.run = async ({ envFromHost }) => {
+    if (code === "missing_scope") return { exitCode: 2, stdout: '{"error":"app"}' } as never;
+    if (envFromHost?.length === 1) return { exitCode: 0, stdout: '{"teamId":"T123"}' } as never;
+    throw Object.assign(new Error("Missing grant"), { code });
+  };
+  const result = await gateway.run(child, {
+    request: { teamId: "T123", generation: 1, workspaceId: "workspace", inboundAppId: "A123", router: "router" },
+  });
+  await describeSlack.run(ctx, { request: { ...request, operation: "stop" } });
+  expect(result).toEqual({ health: "credential_unavailable" });
+});
+
+test("a gateway lost after the router check defers a reply before any Slack request", async () => {
+  const request = {
+    address: { account: "T123", conversation: "C123", thread: "1710000000.000001" },
+    generation: 1,
+    operation: "post",
+    id: "request",
+    text: "reply",
+  };
+  expect(await deliverSlack.run(context("worker"), { request })).toEqual({ kind: "authorizationPending" });
 });

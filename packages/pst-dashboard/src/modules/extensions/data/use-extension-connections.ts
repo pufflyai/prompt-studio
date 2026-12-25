@@ -5,8 +5,8 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
-import { dashboardCommandIds } from "@/shared/app/commands";
 import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 
 export type ConnectionDefinition = NonNullable<WorkbenchExtensionMetadata["connections"]>[number];
 type ConnectionTarget = Pick<ConnectionDefinition, "extensionId" | "localId" | "scope">;
@@ -15,6 +15,7 @@ type ConnectionChange =
   | { action: "revoke"; baseUrl: string }
   | { action: "disconnect" | "check" };
 
+export const connectionSettingsId = (extensionId: string) => `${extensionId}.connection-settings`;
 const connectionsKey = (authority: string) => ["extension-connections", authority] as const;
 const connectionSubject = (projectId: string, target: ConnectionTarget) =>
   operationSubject(
@@ -32,20 +33,12 @@ const titles = {
 const endpoint = (value: string) => (URL.canParse(value) ? new URL(value).origin : undefined);
 const signInScope = (scope: ConnectionTarget["scope"]): SavedExtensionSignIn["signInScope"] =>
   scope === "global" ? "global" : "shared";
-export const findSavedExtensionSignIn = (
-  signIns: SavedExtensionSignIn[] | undefined,
-  target: ConnectionTarget,
-  baseUrl: string | undefined,
-) => {
-  const origin = baseUrl ? endpoint(baseUrl) : undefined;
-  return signIns?.find(
-    (item) =>
-      item.extensionId === target.extensionId &&
-      item.connectionId === target.localId &&
-      item.origin === origin &&
-      item.signInScope === signInScope(target.scope),
-  );
-};
+const revokeSignInIntent = (origin: string) => `revoke:${origin}`;
+export const matchesConnectionSignIn = (item: SavedExtensionSignIn, target: ConnectionTarget) =>
+  item.extensionId === target.extensionId &&
+  item.connectionId === target.localId &&
+  item.signInScope === signInScope(target.scope);
+
 const connectionRemoval = (
   action: ConnectionChange["action"],
   scope: ConnectionTarget["scope"],
@@ -93,7 +86,8 @@ export const getExtensionConnectionOperations = createRuntimeState((owner) => {
         const { connections, savedSignIns } = await api.listConnections(projectId);
         const confirmed =
           removal?.credentialScope === "all-projects"
-            ? Array.isArray(savedSignIns) && !findSavedExtensionSignIn(savedSignIns, target, removal.origin)
+            ? Array.isArray(savedSignIns) &&
+              !savedSignIns.some((item) => matchesConnectionSignIn(item, target) && item.origin === removal.origin)
             : !connections.some((item) => item.extensionId === extensionId && item.connectionId === localId);
         return confirmed ? { status: "confirmed" as const, result: undefined } : { status: "unknown" as const };
       };
@@ -102,8 +96,8 @@ export const getExtensionConnectionOperations = createRuntimeState((owner) => {
         projectId: scope === "global" ? undefined : projectId,
         subjects: [connectionSubject(projectId, target)],
         title: titles[action],
-        sourceCommand: { id: dashboardCommandIds.openExtensions },
-        intent: action,
+        sourceCommand: { id: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId: connectionSettingsId(extensionId) } },
+        intent: removal?.credentialScope === "all-projects" ? revokeSignInIntent(removal.origin) : action,
         draft: { extensionId, connectionId: localId, origin },
         classify: classifyApiWrite,
         async write(signal) {
@@ -139,11 +133,12 @@ export const useExtensionConnectionActions = (projectId: string, target: Connect
   };
 };
 
-export const useExtensionConnections = (projectId: string) => {
+export const useExtensionConnections = (projectId: string, enabled: boolean) => {
   const service = getExtensionConnectionOperations();
   useSyncExternalStore(service.subscribe, service.snapshot, service.snapshot);
   const authority = service.authority();
   const query = useQuery({
+    enabled,
     queryKey: [...connectionsKey(authority), projectId],
     queryFn: () => service.read(projectId),
   });

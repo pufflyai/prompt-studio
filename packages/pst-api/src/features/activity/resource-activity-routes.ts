@@ -1,8 +1,16 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { publishResourceActivitySchema, resourceActivityQuerySchema, resourceLinkRefSchema } from "pst-api-contracts";
+import {
+  activityTypingSchema,
+  publishResourceActivitySchema,
+  resourceActivityQuerySchema,
+  resourceLinkRefSchema,
+} from "pst-api-contracts";
+import { resourceKey } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import type { AppBindings } from "../../types";
+import type { RouteDeps } from "../deps";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { resourceActivityAccess } from "./resource-activity-access";
 import { createResourceActivityApi } from "./resource-activity-api";
 import { createResourceChanges } from "./resource-changes";
 
@@ -44,7 +52,7 @@ const operations = (api: ReturnType<typeof createResourceActivityApi>) => ({
     return { attachment: file.attachment, base64: Buffer.from(file.data).toString("base64") };
   },
 });
-export const createResourceActivityRoutes = (deps: ExtensionsRouteDeps) => {
+export const createResourceActivityRoutes = (deps: ExtensionsRouteDeps & Pick<RouteDeps, "nativeDocuments">) => {
   const routes = new OpenAPIHono<AppBindings>();
   routes.post("/projects/:projectId/resource-changes/:operation", async (c) => {
     try {
@@ -74,6 +82,14 @@ export const createResourceActivityRoutes = (deps: ExtensionsRouteDeps) => {
   routes.post("/projects/:projectId/activity/:operation", async (c) => {
     try {
       const raw = await c.req.json();
+      if (c.req.param("operation") === "typing") {
+        const { resource, signal } = reference.extend({ signal: activityTypingSchema }).parse(raw);
+        const projectId = c.req.param("projectId");
+        const access = await resourceActivityAccess(deps, { projectId }, resource, "comment");
+        if (!access) throw new Error("Activity is not enabled on this resource.");
+        await deps.nativeDocuments.typing.send(projectId, resourceKey(access.resource), signal);
+        return c.json({ ok: true });
+      }
       const handlers = operations(
         createResourceActivityApi(deps, {
           projectId: c.req.param("projectId"),

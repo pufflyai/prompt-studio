@@ -18,7 +18,7 @@ export const startOpencodeServer = async (options: OpencodeServerOptions, comman
   const launcher = opencodeServerCommand(file!);
   const password = crypto.randomUUID();
   const child = spawn(launcher.file, [...args, "serve", "--hostname", host, "--port", String(port)], {
-    env: { ...process.env, OPENCODE_PASSWORD: password },
+    env: { ...process.env, PSTDIO_INVOCATION_TOKEN: "", OPENCODE_PASSWORD: password },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
     signal,
@@ -52,6 +52,10 @@ export const startOpencodeServer = async (options: OpencodeServerOptions, comman
         if (line.trim().startsWith(prefix)) address = line.trim().slice(prefix.length).trim();
         if (address && password) {
           const endpoint = new URL(address);
+          if (endpoint.origin !== `http://${host}:${port}`) {
+            reject(new Error("OpenCode reported an unexpected server address."));
+            return;
+          }
           endpoint.username = "opencode";
           endpoint.password = password;
           resolve(endpoint.href.replace(/\/$/, ""));
