@@ -50,4 +50,17 @@ test("reorders project tabs by pointer with only the active tab showing a close 
   await expect.poll(async () => (await active.boundingBox())!.y).toBeCloseTo(from.y, 0);
   await page.mouse.up();
   await expect(tabs).toHaveText(["Agentic kanban", "Agentic design", "Docs"]);
+  // Held by its left edge, the tab reaches the end before the pointer passes the middle of the last one.
+  await settled();
+  await active.click();
+  const first = preview.getByRole("tab", { name: "Agentic kanban", exact: true });
+  const start = (await first.boundingBox())!;
+  const last = (await active.boundingBox())!;
+  await page.mouse.move(start.x + 4, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last.x + last.width * 0.3, start.y + start.height / 2, { steps: 12 });
+  await page.mouse.move(last.x + last.width * 0.8, start.y + start.height / 2, { steps: 4 });
+  await expect.poll(async () => last.x - (await active.boundingBox())!.x).toBeGreaterThan(5);
+  await page.mouse.up();
+  await expect(tabs).toHaveText(["Agentic design", "Docs", "Agentic kanban"]);
 });
