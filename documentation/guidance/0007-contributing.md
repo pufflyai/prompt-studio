@@ -1,5 +1,7 @@
 # Contributing
 
+Before changing any file, follow [Starting work](#7-starting-work): every change needs a ticket and a workspace.
+
 ## 1. Git
 
 1. Name branches `<category>/<kebab-description>`, using `feature`, `bugfix`, `hotfix`, `test`, or `chore`. Example: `feature/add-new-event-button`.
@@ -60,3 +62,19 @@
 2. Change the schema source first, then generate the migration with the package script, such as `bun run --cwd packages/pst-db db:generate`.
 3. If a generated migration is wrong, fix the schema or generation setup and generate it again.
 4. A PR may contain only one migration entry. If the tools create more than one, combine them into one without editing generated SQL by hand.
+
+## 7. Starting work
+
+1. Track every change in a Planner ticket. Before the first edit, find the ticket or create one with the `create-ticket` skill. This includes quick fixes, documentation and changes requested in chat.
+2. Make every change in a Prompt Studio workspace linked to its ticket. If your session already runs in a workspace, use it. Otherwise create one and work at the path it prints:
+
+   ```bash
+   pst workspaces create --provider pstdio.worktree --params '{"base":"main"}'
+   pst pstdio.planner link --id PS-XXX --workspace WS-XXX
+   ```
+
+3. Keep the main checkout, the project's default workspace, clean and on `main`. Read there, and fast-forward `main` when it has no changes. Do not edit files, commit or switch branches there.
+4. If a session starts in the main checkout, move to a workspace before the first edit. If you find uncommitted changes there that are not yours, leave them and tell the user.
+5. Prompt Studio commands may write their own files to the main checkout, such as ticket files, reports and Shape Art output. Move any output you want to commit into your workspace.
+6. Reading, answering questions and reviewing need no ticket or workspace. Automated release and dependency PRs need no ticket.
+7. Only an explicit user instruction for that change can waive these rules. Record the waiver in the PR, or in the ticket when there is no PR.
