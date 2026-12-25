@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { stopExtensionPreparation } from "pst-extensions";
-import { type EmbeddedRegistrySeed, packExtensionSource, starterExtensionIds } from "pst-extensions/distribution";
+import {
+  type EmbeddedRegistrySeed,
+  packExtensionReleaseBundle,
+  packExtensionSource,
+  starterExtensionIds,
+} from "pst-extensions/distribution";
 import { createRegistryExtensionSource } from "../../services/registry-extension-source";
 import { installDefaultExtensions, installRepoDefaultExtensions } from "./default-extensions";
 
@@ -98,7 +103,12 @@ test("cold startup verifies all four bundled starters even with a different offl
     await Bun.write(manifest, JSON.stringify(seed));
     process.env.PSTDIO_EXTENSION_SEED_MANIFEST = manifest;
     const input = { env: { PSTDIO_HOME: join(root, "home") }, releaseRef: "psx:http://127.0.0.1:8" };
-    const installed = await installDefaultExtensions(input);
+    const prefetched: string[] = [];
+    const installed = await installDefaultExtensions({
+      ...input,
+      prefetchRepoDefault: ({ id }) => prefetched.push(id),
+    });
+    expect(prefetched).toEqual([]);
     expect(installed.map(({ metadata }) => metadata.id).sort()).toEqual([
       "pstdio.onboarding",
       "pstdio.session-browser",
@@ -120,6 +130,24 @@ test("cold startup verifies all four bundled starters even with a different offl
         extension_id: starter!.metadata.id,
       }),
     ).toBe(false);
+    expect(publicCalls).toBe(0);
+    const home = seed.releases["pstdio.home"]!;
+    const bundle = await packExtensionReleaseBundle(
+      { extensionId: home.release.id, version: home.release.version, sourceSha256: home.release.sha256, webviews: [] },
+      { "runtime.mjs": new TextEncoder().encode("throw new Error('must not execute during startup')") },
+      legacyExtensionApi,
+    );
+    home.runtime = join(root, "home-runtime.tgz");
+    await Bun.write(home.runtime, bundle.bytes);
+    home.release.bundles = [bundle.descriptor];
+    await Bun.write(manifest, JSON.stringify(seed));
+    const next = await installDefaultExtensions({
+      ...input,
+      env: { PSTDIO_HOME: join(root, "fresh") },
+      prefetchRepoDefault: ({ id }) => prefetched.push(id),
+    });
+    expect(prefetched).toEqual(["pstdio.home"]);
+    expect(next.some(({ metadata }) => metadata.id === "pstdio.home")).toBe(false);
     expect(publicCalls).toBe(0);
     await Bun.write(seed.releases["pstdio.home"]!.source, "corrupt");
     await expect(
