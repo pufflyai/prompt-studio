@@ -945,7 +945,7 @@ test.each([
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
     // Let asynchronous record reads settle between heartbeats without extending the stall deadline.
-    for (let elapsed = 0; elapsed < 390_000; elapsed += 1_000) {
+    for (let elapsed = 0; elapsed < (phase === "slow" ? 1_500_000 : 390_000); elapsed += 1_000) {
       await new Promise<void>((resolve) => setImmediate(resolve));
       jest.advanceTimersByTime(1_000);
     }
@@ -1213,9 +1213,9 @@ test.each([
   jest.useFakeTimers();
   const work = connectionCommands.supervise.run(ctx, { generation: 2 });
   try {
-    for (let i = 0; i < 4; i++) {
+    for (let elapsed = 0; elapsed < 20_000; elapsed += 500) {
       await new Promise<void>((resolve) => setImmediate(resolve));
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(500);
     }
     expect((await readConnection(storage)).value?.health).toBe("verified");
     expect(await deliveryJournal(storage).read(alert.id)).toMatchObject({ status: "delivered", attempts: 1 });

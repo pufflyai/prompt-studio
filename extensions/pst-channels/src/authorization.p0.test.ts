@@ -1161,9 +1161,9 @@ test("more than one batch of deferred routine updates cannot starve a later elig
       abort.signal,
     );
     try {
-      for (let i = 0; i < 6; i++) {
+      for (let elapsed = 0; elapsed < 6000; elapsed += 25) {
         await new Promise<void>((resolve) => setImmediate(resolve));
-        jest.advanceTimersByTime(1000);
+        jest.advanceTimersByTime(25);
       }
       expect(posts).toEqual(["eligible"]);
       expect(await deliveryJournal(storage).read(last.id)).toMatchObject({ status: "delivered" });
@@ -1234,9 +1234,9 @@ test.each([
     ),
   );
   const tick = async (count: number) => {
-    for (let i = 0; i < count; i++) {
+    for (let elapsed = 0; elapsed < count * 15_000; elapsed += 5_000) {
       await new Promise<void>((resolve) => setImmediate(resolve));
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(5_000);
     }
   };
   try {

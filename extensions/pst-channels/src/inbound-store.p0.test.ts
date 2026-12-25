@@ -240,7 +240,7 @@ test("only authorized oversized mentions get a diagnostic, without storing or ru
 });
 
 test("a full Supervisor backlog reserves admission for an independent Slack source", async () => {
-  const storage = createMemoryStorage({ indexes });
+  const storage = channelsStorage();
   await writeBinding(storage, binding);
   await writeBinding(storage, {
     ...binding,
@@ -255,5 +255,5 @@ test("a full Supervisor backlog reserves admission for an independent Slack sour
   const extra = await acceptInbound(storage, supervisor(99));
   expect(await acceptInbound(storage, root)).toBe("persisted");
   expect(extra).toBe("retry");
-  expect((await pendingInbound(storage, 100)).records).toHaveLength(100);
+  expect((await pendingInbound(storage, 100)).rows).toHaveLength(100);
 });

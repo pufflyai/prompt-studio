@@ -83,7 +83,8 @@ const queue = {
     { field: "id", direction: "asc" },
   ],
 } as const;
-const later = { any: [by("createdAt", "gt"), { all: [by("createdAt"), by("id", "gt")] }] } as const;
+const sameTime = { all: [by("createdAt"), by("id", "gt")] } as const;
+const later = by("createdAt", "gt");
 const work = { ...inbox, fields: ["id", "conversationId"] } as const;
 export const activeStatuses = ["queued", "submitting", "submitted", "replying"] as const;
 const active = status(...activeStatuses);
@@ -188,14 +189,26 @@ const channelModel = {
       where: { all: [by("inboundId"), { any: [status("queued", "sending"), { all: retry }] }] },
     },
     queued: { ...queue, parameters: team, where: { all: [...granted, eq("status", "queued")] } },
+    queuedSameTime: {
+      ...queue,
+      orderBy: [{ field: "id", direction: "asc" }],
+      parameters: { ...team, ...at, id: text },
+      where: { all: [...granted, eq("status", "queued"), sameTime] },
+    },
+    retryableSameTime: {
+      ...queue,
+      orderBy: [{ field: "id", direction: "asc" }],
+      parameters: { ...team, retryAt: numeric, ...at, id: text },
+      where: { all: [...granted, ...retry, by("retryAt", "lte"), sameTime] },
+    },
     queuedAfter: {
       ...queue,
-      parameters: { ...team, ...at, id: text },
+      parameters: { ...team, ...at },
       where: { all: [...granted, eq("status", "queued"), later] },
     },
     retryableAfter: {
       ...queue,
-      parameters: { ...team, retryAt: numeric, ...at, id: text },
+      parameters: { ...team, retryAt: numeric, ...at },
       where: { all: [...granted, ...retry, by("retryAt", "lte"), later] },
     },
     retryable: {

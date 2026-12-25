@@ -25,17 +25,25 @@ import { legacyAlertAllowed } from "./supervisor-alerts";
 const pendingPages = (ctx: CommandContext, status: "queued" | "failed", teamId: string) => {
   let after: { id: string; createdAt: number } | undefined;
   return async () => {
-    const plan = status === "queued" ? (after ? "queuedAfter" : "queued") : after ? "retryableAfter" : "retryable";
-    const args = status === "queued" ? { teamId, ...after } : { teamId, retryAt: Date.now(), ...after };
-    const page = await channelPage(ctx.storage, plan, args, 20);
-    const last = page.rows.at(-1)?.fields;
+    const lane = status === "queued" ? "queued" : "retryable";
+    const args: Record<string, string | number> = status === "queued" ? { teamId } : { teamId, retryAt: Date.now() };
+    // Two index ranges keep equal timestamps in id order without a full sort.
+    const tied = after && (await channelPage(ctx.storage, `${lane}SameTime`, { ...args, ...after }, 21));
+    const rows = tied?.rows ?? [];
+    if (rows.length < 21) {
+      const page = after
+        ? await channelPage(ctx.storage, `${lane}After`, { ...args, createdAt: after.createdAt }, 21 - rows.length)
+        : await channelPage(ctx.storage, lane, args, 21);
+      rows.push(...page.rows);
+    }
+    const last = rows[19]?.fields;
     after =
-      page.after && typeof last?.createdAt === "number" && typeof last.id === "string"
+      rows.length > 20 && typeof last?.createdAt === "number" && typeof last.id === "string"
         ? { createdAt: last.createdAt, id: last.id }
         : undefined;
-    const entries = page.rows.flatMap(({ fields }) =>
-      typeof fields.id === "string" ? [[fields.id, status] as const] : [],
-    );
+    const entries = rows
+      .slice(0, 20)
+      .flatMap(({ fields }) => (typeof fields.id === "string" ? [[fields.id, status] as const] : []));
     return { entries, complete: !after, status };
   };
 };
