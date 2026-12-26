@@ -111,8 +111,8 @@ Local setup failures reject creation with the saved workspace ID and setup error
 The workspace remains available for diagnosis and retry.
 Workspace context records expose `root_path` for a local directory. Remote workspaces have no local root.
 
-The SDK client exposes `client.workspaces.listProviders(projectId)` and
-`client.filesystem.createDirectory({ parent_path, name })`.
+The SDK client exposes `client.workspaces.queryProviders(projectId)` and
+`client.filesystem.createDirectory({ parentPath, name })`.
 Directory creation accepts one child name under an existing parent.
 
 Webviews can set `workspaceId` in `createWebviewClient(host, { workspaceId })`

@@ -1,5 +1,6 @@
 import { cpSync } from "node:fs";
 import { basename, join } from "node:path";
+import { collectPages } from "@pstdio/sdk/client";
 import { e2eExtension } from "../default-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/session-test";
@@ -23,9 +24,13 @@ test("opens an installed skill browser with native menus and preserves files acr
     data: { source: { kind: "project-folder", path: "skill-browser" } },
   });
   expect(installed.ok(), await installed.text()).toBe(true);
-  const listed = await request.get(`/v1/projects/${project.id}/skills`);
-  expect(listed.ok()).toBe(true);
-  const skills = (await listed.json()) as { name: string; title: string }[];
+  const skills = await collectPages<{ name: string; title: string }>(async ({ cursor }) => {
+    const listed = await request.get(`/v1/projects/${project.id}/skills/query`, { params: cursor ? { cursor } : {} });
+    expect(listed.ok()).toBe(true);
+    return listed.json();
+  });
+  // The browser selects by name, while the query pages by stable ID.
+  skills.sort((a, b) => a.name.localeCompare(b.name));
   const first = skills[0]!;
   const skill = skills.find((item) => item.name === "create-pstdio-extension")!;
   expect(skill).toBeTruthy();

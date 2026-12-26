@@ -63,11 +63,11 @@ describe("dashboard workspace actions", () => {
         method: "POST",
         url: "http://localhost:19840/v1/workspaces",
         body: JSON.stringify({
-          project_id: "project-1",
-          provider_id: "cloud.environment",
+          providerId: "cloud.environment",
           params: { image: "notes" },
           anchors: [{ type: "ticket", id: "ticket-1", role: "primary" }],
-          shorthand_base: "T-1",
+          shorthandBase: "T-1",
+          projectId: "project-1",
         }),
       },
     ]);

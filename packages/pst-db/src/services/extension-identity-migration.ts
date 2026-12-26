@@ -119,12 +119,7 @@ export const migrateExtensionIdentities = async (
             WHERE ${availableSource(projectColumn(table), ownerColumn)} AND ${ownerColumn} IN (${oldOwners})`,
         ),
         sql`SELECT extension_id FROM ${s.installed_extension_sources} WHERE ${ownerColumn} IN (${oldOwners})`,
-        sql`SELECT source_extension_id AS extension_id FROM ${s.notifications} WHERE ${availableSource(s.notifications.project_id, s.notifications.source_extension_id)} AND source_extension_id IN (${sql.join(
-          oldIds.map((id) => sql`${id}`),
-          sql`, `,
-        )})`,
         sql`SELECT owner AS extension_id FROM ${s.files} WHERE ${availableSource(s.files.project_id, s.files.owner)} AND owner IN (${oldOwners})`,
-        sql`SELECT name AS extension_id FROM ${s.automation_tokens} WHERE created_by = 'extension' AND ${availableSource(s.automation_tokens.project_id, s.automation_tokens.name)} AND name IN (${oldOwners})`,
         sql`SELECT substring(principal from 11) AS extension_id FROM ${s.automation_runs}
           WHERE ${availableSource(s.automation_runs.project_id, sql`substring(principal from 11)`)} AND principal IN (${sql.join(
             oldIds.map((id) => sql`${`extension:${id}`}`),
@@ -160,17 +155,8 @@ export const migrateExtensionIdentities = async (
         await tx.execute(sql`UPDATE ${s.installed_extension_sources} SET extension_id = ${to},
         install_name = CASE WHEN install_name IN (${previous.name}, ${from}, ${canonical.name}, ${to}) THEN ${canonical.name} ELSE install_name END,
         manifest_json = CASE WHEN manifest_json->>'name' = ${previous.name} THEN jsonb_set(manifest_json, '{name}', to_jsonb(${canonical.name}::text)) ELSE manifest_json END WHERE extension_id = ${from}`);
-        await tx.execute(
-          sql`UPDATE ${s.notifications} SET source_extension_id = ${to} WHERE source_extension_id = ${from}
-            AND ${availableIdentityProject(s.notifications.project_id, excluded)}`,
-        );
-        // Extension references follow the owner; user-created token names are prose.
         await tx.execute(sql`UPDATE ${s.automation_runs} SET principal = ${`extension:${to}`}
           WHERE principal = ${`extension:${from}`} AND ${availableIdentityProject(s.automation_runs.project_id, excluded)}`);
-        await tx.execute(
-          sql`UPDATE ${s.automation_tokens} SET name = ${to} WHERE created_by = 'extension' AND name = ${from}
-            AND ${availableIdentityProject(s.automation_tokens.project_id, excluded)}`,
-        );
         await tx.execute(sql`UPDATE ${s.installed_extension_sources} SET status = 'pending', last_error_json = NULL
         WHERE extension_id = ${to} AND last_error_json->>'code' = 'extension_identity_conflict'`);
       });

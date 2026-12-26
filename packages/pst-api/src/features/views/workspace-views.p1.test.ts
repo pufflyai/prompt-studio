@@ -51,7 +51,7 @@ test("native Workspaces exposes stable fields without extensions or data rows", 
       expect.objectContaining({ id: "diff", kind: "number", filterable: false, sortable: true, displayable: true }),
     ]),
   );
-  expect(await (await request(id, "/boards")).json()).toEqual(expect.arrayContaining([board]));
+  expect((await (await request(id, "/boards/query")).json()).items).toEqual(expect.arrayContaining([board]));
 });
 
 test("workspace views reject Diff filters while retaining Diff sorting", async () => {
@@ -76,11 +76,11 @@ test("workspace views share create edit default reorder and delete within their 
   const id = await project("Saved workspaces");
   const other = await project("Other workspaces");
   const path = `/boards/${boardId}/views`;
-  const initial = await request(id, path);
+  const initial = await request(id, path + "/query");
   expect(initial.status).toBe(200);
   const initialViews = await initial.json();
-  const initialId = initialViews.views[0].id;
-  expect(initialViews).toMatchObject({ defaultViewId: initialId, views: [{ builtIn: false }] });
+  const initialId = initialViews.items[0].id;
+  expect(initialViews).toMatchObject({ defaultViewId: initialId, items: [{ builtIn: false }] });
   const filter = { conjunction: "and", rules: [{ attributeId: "name", condition: "contains", value: "release" }] };
   const create = await request(id, path, "POST", {
     title: "Release",
@@ -92,7 +92,7 @@ test("workspace views share create edit default reorder and delete within their 
   const view = await create.json();
   expect(view).toMatchObject({ filter, settings: { grouping: "type", rowNumbers: false, showStats: true } });
   expect((await request(other, `/board-views/${view.id}`)).status).toBe(404);
-  expect((await (await request(other, path)).json()).views).toHaveLength(1);
+  expect((await (await request(other, path + "/query")).json()).items).toHaveLength(1);
   expect((await request(id, `/board-views/${view.id}`, "PATCH", { title: "Release workspaces" })).status).toBe(200);
   expect((await (await request(id, `/board-views/${view.id}`)).json()).title).toBe("Release workspaces");
   for (const viewId of [view.id, initialId, view.id]) {
@@ -102,7 +102,7 @@ test("workspace views share create edit default reorder and delete within their 
   }
   expect((await request(id, `${path}/order`, "PUT", { viewIds: [view.id, initialId] })).status).toBe(200);
   expect((await request(id, `/board-views/${view.id}`, "DELETE")).status).toBe(200);
-  expect(await (await request(id, path)).json()).toMatchObject({ defaultViewId: initialId });
+  expect(await (await request(id, path + "/query")).json()).toMatchObject({ defaultViewId: initialId });
   expect((await request(id, `/board-views/${initialId}`, "PATCH", { title: "All workspaces" })).status).toBe(200);
   expect((await request(id, `/board-views/${initialId}`, "DELETE")).status).toBe(409);
   const bad = await request(id, path, "POST", { title: "Wrong kind", settings: { viewMode: "board" } });

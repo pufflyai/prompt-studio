@@ -325,6 +325,7 @@
   "activityHistoryFailed": "以前のアクティビティを取得できませんでした。",
   "reopenFinding": "指摘事項を再開",
   "resolveFinding": "指摘事項を解決",
+  "activityTyping": "{{name}} が入力中…",
   "leaveReply": "返信を書く…",
   "leaveComment": "コメントを書く…",
   "submitReply": "返信を送信",

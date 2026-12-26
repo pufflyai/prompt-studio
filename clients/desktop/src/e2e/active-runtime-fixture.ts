@@ -59,17 +59,17 @@ export const startActiveRuntime = async (cleanup: Array<() => void | Promise<voi
       response.writeHead(401).end();
       return;
     }
-    if (request.url === "/runtime/ready") {
+    const sendJson = (body: object) => {
       response.setHeader("content-type", "application/json");
-      response.end(
-        JSON.stringify({ ok: true, protocolVersion: 1, instanceId: "active-runtime", ownerType: "desktop" }),
-      );
-      return;
-    }
-    if (request.url === "/runtime/browser-login") {
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ url: `http://${request.headers.host}/#browser-login=fixture-code` }));
-      return;
+      response.end(JSON.stringify(body));
+    };
+    switch (request.url) {
+      case "/runtime/ready":
+        return sendJson({ ok: true, protocolVersion: 1, instanceId: "active-runtime", ownerType: "desktop" });
+      case "/runtime/folder-access":
+        return sendJson({ blocked: [] });
+      case "/runtime/browser-login":
+        return sendJson({ url: `http://${request.headers.host}/#browser-login=fixture-code` });
     }
     if (request.url === "/runtime/events") {
       response.setHeader("content-type", "text/event-stream");

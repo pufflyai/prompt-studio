@@ -1,14 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
-import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
-import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
-import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pst-sync-contracts";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { type AccountSignInProvider, identitySchema } from "pst-sync-contracts";
 import { createDirectoryReader } from "./account-directory";
 import { createAccountProfileReader } from "./account-profile";
+import { signInPolicy } from "./admission-policy";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
 import * as authSchema from "./auth-schema";
 import { digestCredential } from "./credential";
@@ -21,34 +21,14 @@ import { microsoftSignIn } from "./microsoft-provider";
 import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "./native-login-approval";
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
 import { previewAccount, readProviderIdentity } from "./provider-identity";
+import { socialProviders } from "./provider-registry";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
-import { accounts, devices, googleIdentityClaims, microsoftIdentityClaims } from "./schema";
+import { accounts, devices, microsoftIdentityClaims } from "./schema";
 import { acceptTeamInvitation, inspectTeamInvitation, teamInvitationProvider } from "./team-invitations";
 import { createTeamManagedExtensions } from "./team-managed-extensions";
 import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from "./team-publication-access";
 import { lockAccount, withAccountTransaction } from "./transactions";
 import { createWorkspaceAccess } from "./workspace-access";
-
-const signInPolicy = (allowlist: ManagerAuthConfig["signInAllowlist"]) => {
-  if (!allowlist) return undefined;
-  return {
-    validateUserInfo({ source }) {
-      const oauth = source.method === "oauth" ? source.oauth : undefined;
-      const profile = oauth?.profile;
-      if (oauth?.providerId === "google" && profile?.email_verified === true) {
-        const email = teamInviteEmailSchema.safeParse(profile.email);
-        if (email.success && allowlist.some((entry) => entry.email === email.data)) return;
-      }
-      if (oauth?.providerId === "microsoft" && profile?.tid && profile.oid) {
-        if (
-          allowlist.some(({ microsoft }) => microsoft?.tenantId === profile.tid && microsoft?.objectId === profile.oid)
-        )
-          return;
-      }
-      return { error: "access_denied", errorDescription: "This account cannot sign in to this Cloud deployment." };
-    },
-  } satisfies NonNullable<BetterAuthOptions["user"]>;
-};
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
@@ -65,52 +45,14 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       .returning({ objectId: microsoftIdentityClaims.objectId });
     return stored !== undefined;
   };
+  const providers = socialProviders(config, connection)!;
   const auth = betterAuth({
     // Better Auth adds /api/auth only to a bare origin, so name the full path for addresses with a path.
     baseURL: `${config.origin}/api/auth`,
     secret: config.secret,
     database: drizzleAdapter(connection.db, { provider: "pg", schema: authSchema }),
-    socialProviders: {
-      google: {
-        clientId: config.googleClientId,
-        clientSecret: config.googleClientSecret,
-        async mapProfileToUser(profile) {
-          const issuedAt = profile.iat;
-          if (!Number.isInteger(issuedAt) || !profile.sub) return {};
-          const email = teamInviteEmailSchema.safeParse(profile.email);
-          const verifiedEmail = profile.email_verified === true && email.success ? email.data : null;
-          // An older provider token cannot roll back the invitation identity. A conflict at the
-          // same provider timestamp requires fresh sign-in before either address can accept.
-          await connection.db
-            .insert(googleIdentityClaims)
-            .values({ subject: profile.sub, issuedAt, verifiedEmail })
-            .onConflictDoUpdate({
-              target: googleIdentityClaims.subject,
-              set: {
-                issuedAt,
-                verifiedEmail: sql`case
-                  when ${googleIdentityClaims.issuedAt} = ${issuedAt}
-                    and ${googleIdentityClaims.verifiedEmail} is distinct from ${verifiedEmail}
-                  then null
-                  else ${verifiedEmail}
-                end`,
-              },
-              setWhere: lte(googleIdentityClaims.issuedAt, issuedAt),
-            });
-          return {};
-        },
-      },
-      microsoft: config.microsoft
-        ? {
-            ...config.microsoft,
-            tenantId: "common",
-            disableDefaultScope: true,
-            scope: ["openid", "profile", "email"],
-            disableProfilePhoto: true,
-          }
-        : undefined,
-    },
-    user: signInPolicy(config.signInAllowlist),
+    socialProviders: providers,
+    user: signInPolicy(config.signInAllowlist, config.github?.userIds),
     session: { expiresIn: config.sessionLifetimeSeconds, updateAge: config.sessionUpdateAgeSeconds },
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
     logger: { disabled: true },
@@ -176,7 +118,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       accept: (headers: Headers, secret: string) =>
         withPersonalAccount(headers, (transaction, userId) => acceptTeamInvitation(transaction, userId, secret)),
     },
-    supportsSignIn: (provider: AccountSignInProvider) => provider === "google" || !!config.microsoft,
+    supportsSignIn: (provider: AccountSignInProvider) => !!providers[provider],
     nativeLogin: (provider: AccountSignInProvider, callbackURL: string, errorCallbackURL: string) =>
       auth.api.signInSocial({ body: { provider, callbackURL, errorCallbackURL }, asResponse: true }),
     async nativeCode(headers: Headers, attempt: NativeLoginAttempt) {

@@ -62,8 +62,6 @@ client.sessions; // Session CRUD, follow-up, approval, queued requests, stream
 client.skills; // Skill listing and preferences
 client.agents; // Harness availability and models
 client.extensions; // Extension installation, checks, command execution, and metadata
-client.automation; // Scoped tokens and durable automation runs
-client.notifications; // Project inbox items and resolution
 client.settings; // Global settings
 client.sync; // SSE sync helpers
 client.runtime; // Browser login links and, from the release after 0.43.x, environment identity
@@ -199,14 +197,11 @@ if (response.outcome.status === "success") {
 Discover qualified IDs with `client.extensions.listCommands(projectId)`. HTTP
 success returns a command outcome; inspect its status before reading its value.
 
-## Connections and remote automation
+## Named connections
 
 Runtime-authenticated clients configure named extension connections. The secret is sent only when it is created or replaced and is never returned by list calls.
 
-These examples assume your enabled `acme.remote` extension declares a
-`control-plane` connection and a `launch` command with `automation: true` and a
-`ticketId` parameter. Replace those names with your provider's contract. Planner's
-normal workflow commands do not opt into remote automation automatically.
+This example assumes the enabled `acme.remote` extension declares a `control-plane` connection.
 
 ```ts
 await client.extensions.configureConnection(projectId, "acme.remote", "control-plane", {
@@ -215,24 +210,6 @@ await client.extensions.configureConnection(projectId, "acme.remote", "control-p
 });
 const checked = await client.extensions.checkConnection(projectId, "acme.remote", "control-plane");
 
-const issued = await client.automation.issueToken({
-  name: "notion-trigger",
-  projectId,
-  commandScopes: ["acme.remote.command.launch"],
-  expiresInSeconds: 30 * 24 * 60 * 60,
-});
-```
-
-Each token has its own run identity and idempotency history. For rotation, issue a new token with the required project and command scopes, switch the caller, then revoke the old credential. Runs created by the original token remain associated with it.
-
-Create a second client with the returned machine token. That client can call its allowed automation routes but cannot use normal project or settings routes.
-
-```ts
-const machine = createClient({ baseUrl, token: issued.token });
-const run = await machine.automation.createRun(projectId, "notion-page-123-revision-7", {
-  commandId: "acme.remote.command.launch",
-  input: { params: { ticketId: "PS-294" } },
-});
 ```
 
 ## Error Handling

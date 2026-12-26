@@ -129,6 +129,28 @@ afterEach(async () => {
   if (failures.length) throw new AggregateError(failures, "Failed to dispose dashboard workbench fixtures");
 });
 describe("createDashboardWorkbench restoration", () => {
+  test("starting a workbench cannot overwrite a newer layout saved by another project", async () => {
+    const key = `${dashboardWorkbenchStorageNamespace}:layout:workbench-mode:["other","project"]`;
+    const storage = { ...createStorage(), length: 1, key: () => key };
+    const tab = { widgetId: "tool", contributionId: "tool" };
+    const saved = (widget: typeof tab) =>
+      JSON.stringify({
+        version: 5,
+        layout: {
+          regions: {
+            side: { id: "side", widgets: [], visible: false },
+            secondary: { id: "secondary", widgets: [widget], visible: true },
+          },
+        },
+      });
+    storage.setItem(key, saved(tab));
+    const workbench = createDashboardWorkbench({ storage, layoutDebounceMs: 1000 });
+    const newer = saved({ ...tab, widgetId: "replacement" });
+    storage.setItem(key, newer);
+    await disposeWorkbench(workbench);
+    expect(storage.getItem(key)).toBe(newer);
+  });
+
   test("restores the chosen status bar order when the dashboard starts again", async () => {
     const storage = createStorage();
     const registerIndicators = (workbench: ReturnType<typeof createDashboardWorkbench>) => {
@@ -152,7 +174,6 @@ describe("createDashboardWorkbench restoration", () => {
 
   test.each([
     ["sessions", "session-composer"],
-    ["extensions", "extensions"],
   ])("opens the project and %s page named in the URL", async (path, pageId) => {
     const storage = createStorage();
     createDashboardProjectSelectionPersistence({
@@ -282,5 +303,29 @@ describe("createDashboardWorkbench restoration", () => {
       false,
     );
     expect(sidePanelSessionUris(second)).toEqual([resourceKey(sessionResource)]);
+  });
+  test("a link that starts the desktop app opens its extension in that project's tab only", async () => {
+    seedSyncedRows();
+    const pageLocationBrowser = browserAt("/projects/project-1/extensions/acme.notes");
+    const openTab = (projectId: string, active: boolean) =>
+      createDashboardWorkbench({
+        active,
+        projectId,
+        projectTabs: { select: () => undefined, clear: () => undefined },
+        pageLocationBrowser,
+        storage: createStorage(),
+      });
+    const openedExtension = (workbench: ReturnType<typeof createDashboardWorkbench>) =>
+      workbench.layout.getLayout().regions.overlay.widgets[0]?.resource?.id;
+    const background = openTab("project-1", false);
+    const other = openTab("project-2", true);
+    expect(pageLocationBrowser.current().url).toBe("/projects/project-1/extensions/acme.notes");
+    const linked = openTab("project-1", true);
+    await selectProject(linked);
+    await flushMicrotasks();
+    expect(openedExtension(linked)).toBe("extension:acme.notes");
+    expect(openedExtension(background)).toBeUndefined();
+    expect(openedExtension(other)).toBeUndefined();
+    expect(pageLocationBrowser.current().url).not.toContain("acme.notes");
   });
 });

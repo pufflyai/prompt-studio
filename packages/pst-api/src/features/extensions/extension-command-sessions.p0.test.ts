@@ -67,7 +67,6 @@ const createSessionEnvironment = (
     cancel?: (sessionId: string) => Promise<void>;
     createActivity?: () => Promise<unknown>;
     link?: (workspaceId: string, sessionId: string) => Promise<void>;
-    hasCapacity?: boolean;
     removeQueueEntry?: () => Promise<void>;
     transitionStatus?: ReturnType<typeof mock>;
   } = {},
@@ -106,9 +105,8 @@ const createSessionEnvironment = (
         get: async () => ({ start: harness.start, listModels: () => [], params: harness.params }),
         list: async () => [{ id: "fake-agent" }],
       },
-      workspaceCapacityService: { hasCapacity: async () => services.hasCapacity ?? true },
       settingsService: {
-        get: async () => ({ max_concurrent_sessions: null }),
+        get: async () => ({}),
       },
       sessionQueueEntriesService: {
         createDispatchStarted: async (input: unknown) => {
@@ -242,22 +240,22 @@ describe("createCommandEnvironment sessions attachments", () => {
     expect(transitionStatus).not.toHaveBeenCalledWith("session-1", "failed", expect.anything());
   });
 
-  test("an extension session waits for capacity and records its workspace once", async () => {
+  test("an extension session starts immediately and records its workspace once", async () => {
     const start = startedHarness();
     const dispatchEntries: unknown[] = [];
     const link = mock(async () => {});
     const createActivity = mock(async () => ({}));
     const env = createSessionEnvironment({ start }, dispatchEntries, undefined, {
-      hasCapacity: false,
       link,
       createActivity,
     });
 
-    const session = await env.sessions.create({ title: "Later", prompt: "Wait for capacity" });
+    const session = await env.sessions.create({ title: "Start", prompt: "Work" });
 
-    expect(session.status).toBe("queued");
-    expect(start).not.toHaveBeenCalled();
-    expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Wait for capacity", request_kind: "start" })]);
+    expect(session.status).toBe("in_progress");
+    await firstStart(start);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Work", request_kind: "start" })]);
     expect(link).toHaveBeenCalledTimes(1);
     expect(createActivity).toHaveBeenCalledTimes(1);
   });

@@ -46,8 +46,11 @@ export const setup = (
       if (new URL(request.url).pathname === "/v1/account")
         return Response.json({ login: null, features: null, cloudProjects: [], cloudProjectsLoaded: true });
       if (request.method === "PUT") return handle(request);
+      if (!new URL(request.url).pathname.endsWith("/views/query")) return new Response(null, { status: 404 });
       const current = await readOrder();
-      return Array.isArray(current) ? Response.json({ views: current.map((id) => ({ id })) }) : current;
+      return Array.isArray(current)
+        ? Response.json({ nextCursor: null, items: current.map((id) => ({ id })) })
+        : current;
     },
   });
   servers.push(server);

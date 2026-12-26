@@ -243,7 +243,6 @@ for (const mode of ["gone", "full", "resume", "failure"]) {
       expect((await handle.deps.sessionService.get(session.id))?.status).toBe("completed");
       expect(handle.deps.sessionService.store.get(session.id)).toBeNull();
       if (mode === "full") {
-        await handle.deps.settingsService.update({ max_concurrent_sessions: 1 });
         await handle.deps.sessionService.create({
           project_id: project.id,
           title: "Active reservation",

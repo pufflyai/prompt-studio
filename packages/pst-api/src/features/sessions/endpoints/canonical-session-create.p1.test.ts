@@ -15,7 +15,7 @@ test("session creation accepts canonical project and workspace fields alongside 
         body: JSON.stringify(folderProjectInput({ name: "Canonical sessions" })),
       })
     ).json();
-    const workspaces = await (await app.request(`/v1/workspaces?project_id=${project.id}`)).json();
+    const workspaces = (await (await app.request(`/v1/projects/${project.id}/workspaces`)).json()).items;
     for (const input of [
       { projectId: project.id, workspaceId: workspaces[0].id, title: "Canonical" },
       { project_id: project.id, workspace_id: workspaces[0].id, title: "Legacy" },

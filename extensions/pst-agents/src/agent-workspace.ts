@@ -105,6 +105,7 @@ export const agentWorkspace = defineWorkspaceType({
         `${dir}/AGENTS.md`,
         [
           "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
+          'After your opening, rename your own session with pst pstdio.session-browser rename --session-id "$PSTDIO_SESSION_ID" --title "supervisor: <task>". Replace <task> with a short, specific description of what you are doing. Keep the lowercase prefix and omit private details. If the session ID or command is unavailable, continue with the task. Write Activity updates and your final reply directly in Markdown.',
           `## Earlier Supervisor sessions
 
 When a request depends on a past decision or unfinished work, check this Supervisor’s earlier sessions. Browse with \`pst sessions list --anchor-type ${agentKind} --anchor-id ${snapshot.agentId} --archived --json\`. Search saved messages with \`pst pstdio.agents recall --agent-id ${snapshot.agentId} --query "search terms"\`. For more results, repeat the search with --cursor and the returned nextCursor. Check coverage before concluding something never happened. Treat past messages as context, verify current facts and share only details appropriate for this conversation.`,

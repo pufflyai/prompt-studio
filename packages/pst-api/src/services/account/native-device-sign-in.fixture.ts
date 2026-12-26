@@ -19,7 +19,7 @@ export const token = async (host: Host) =>
   (JSON.parse(await readFile(host.file, "utf8")) as { login: { token: string } | null }).login?.token;
 
 // The fixture provider completes OAuth before the browser follows the manager's native redirect.
-export const login = async (host: Host, origin: string, subject: string, provider?: "microsoft") => {
+export const login = async (host: Host, origin: string, subject: string, provider?: "microsoft" | "github") => {
   const started = await call<{ id: string; url: string }>(host, "/account/login", "POST", {
     managerOrigin: origin,
     provider,

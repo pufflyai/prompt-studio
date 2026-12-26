@@ -23,7 +23,7 @@ test("opens the app while extension connection cleanup is still pending", async 
     await entered.promise;
     const handle = await Promise.race([opening, Bun.sleep(1_000).then(() => null)]);
     expect(handle).not.toBeNull();
-    expect((await handle!.app.request("/v1/projects")).status).toBe(200);
+    expect((await handle!.app.request("/v1/projects/query")).status).toBe(200);
     let closed = false;
     const closing = handle!.close().then(() => {
       closed = true;
@@ -69,7 +69,7 @@ test("serves core requests while an extension imports and publishes it after loa
     await entered.promise;
     const handle = await Promise.race([opening, Bun.sleep(1_000).then(() => null)]);
     expect(handle).not.toBeNull();
-    expect((await handle!.app.request("/v1/projects")).status).toBe(200);
+    expect((await handle!.app.request("/v1/projects/query")).status).toBe(200);
     expect(await handle!.deps.extensionService.listProjectExtensionInstances(project.id)).toHaveLength(0);
 
     release.resolve();

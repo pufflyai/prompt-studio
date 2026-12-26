@@ -1,10 +1,7 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
 import { uiOrigin as apiBase } from "../ui-server";
-import { test } from "./helpers/notification-settings";
-
-test.use({ notificationsEnabled: true });
 
 const appSwitchProjectButton = (page: import("@playwright/test").Page) =>
   page
@@ -12,8 +9,8 @@ const appSwitchProjectButton = (page: import("@playwright/test").Page) =>
     .getByRole("button", { name: "Switch project", exact: true });
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
-  const projects = (await res.json()) as { id: string }[];
+  const res = await request.get(`${apiBase}/v1/projects/query`);
+  const projects = (await res.json()).items as { id: string }[];
   for (const project of projects) {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
   }

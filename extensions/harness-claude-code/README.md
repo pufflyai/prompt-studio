@@ -58,7 +58,7 @@ If the run has already stopped accepting input, delivery is rejected. If the con
 
 ## Account quotas
 
-Run `pst harness-claude-code quotas` to inspect the native account quota snapshot, including model-specific windows. It sends only `initialize` and `get_usage` control requests in a temporary process, with no prompt, MCP servers, or saved session. It requests that local transcript analysis be skipped; CLI releases that ignore that request may still scan local usage history. Reads are time bounded, and cleanup stops the owned process tree and closes its pipes within a separate one-second allowance. Claude Code may return no account quota snapshot for the current sign-in; the command then reports `unavailable` rather than estimating a balance from session tokens.
+Run `pst harness-claude-code quotas` to inspect the native account quota snapshot, including model-specific windows. It sends only `initialize` and `get_usage` control requests in a temporary process, with no prompt, MCP servers, or saved session. It requests that local transcript analysis be skipped; CLI releases that ignore that request may still scan local usage history. Startup and the quota request share a 12-second deadline. Cleanup has a separate second to stop the process tree and close its pipes. Claude Code may return no account quota snapshot for the current sign-in; the command then reports `unavailable` rather than estimating a balance from session tokens.
 
 
 ## Restart after quota reset

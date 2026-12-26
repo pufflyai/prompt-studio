@@ -1,4 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import { accountSignInProviderSchema } from "pst-api-contracts";
 import type { createCloudDeploymentSettings } from "../../services/account/cloud-deployment-settings";
 import type { AppBindings } from "../../types";
 
@@ -12,6 +13,7 @@ const responses = {
         deploymentOrigin: z.string().nullable(),
         managerOrigin: z.string(),
         activeManagerOrigin: z.string().nullable(),
+        signInProviders: z.array(accountSignInProviderSchema).optional(),
       }),
     ),
   },

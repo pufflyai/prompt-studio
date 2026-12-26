@@ -25,14 +25,6 @@ const errors = {
   503: { description: "Board fields unavailable", content: json(z.object({ error: z.string() })) },
 };
 const tags = ["Board views"];
-const listBoards = createRoute({
-  deprecated: true,
-  method: "get",
-  path: "/projects/{projectId}/boards",
-  tags,
-  request: { params: project },
-  responses: { 200: { description: "Available boards", content: json(z.array(boardSummarySchema)) }, ...errors },
-});
 const getBoard = createRoute({
   method: "get",
   path: "/projects/{projectId}/boards/{boardId}",
@@ -46,22 +38,6 @@ const getView = createRoute({
   tags,
   request: { params: view },
   responses: { 200: { description: "Saved view", content: json(boardViewSchema) }, ...errors },
-});
-const listViews = createRoute({
-  deprecated: true,
-  method: "get",
-  path: "/projects/{projectId}/boards/{boardId}/views",
-  tags,
-  request: { params: board },
-  responses: { 200: { description: "Board views", content: json(boardViewsSchema) }, ...errors },
-});
-const listOrphans = createRoute({
-  deprecated: true,
-  method: "get",
-  path: "/projects/{projectId}/board-views",
-  tags,
-  request: { params: project, query: z.object({ orphaned: z.literal("true") }) },
-  responses: { 200: { description: "Orphaned views", content: json(z.array(boardViewSchema)) }, ...errors },
 });
 const createView = createRoute({
   method: "post",
@@ -140,7 +116,6 @@ export const createBoardViewsRoutes = (deps: BoardViewsDeps) => {
   routes.openapi(queryOrphans, async (c) =>
     c.json(await service.queryOrphaned(c.req.valid("param").projectId, c.req.valid("query")), 200),
   );
-  routes.openapi(listBoards, async (c) => c.json(await service.boards(c.req.valid("param").projectId), 200));
   routes.openapi(getBoard, async (c) => {
     const p = c.req.valid("param");
     return c.json(await service.board(p.projectId, p.boardId), 200);
@@ -153,11 +128,6 @@ export const createBoardViewsRoutes = (deps: BoardViewsDeps) => {
     const p = c.req.valid("param");
     return c.json(await service.query(p.projectId, p.boardId, c.req.valid("query")), 200);
   });
-  routes.openapi(listViews, async (c) => {
-    const p = c.req.valid("param");
-    return c.json(await service.list(p.projectId, p.boardId), 200);
-  });
-  routes.openapi(listOrphans, async (c) => c.json(await service.orphaned(c.req.valid("param").projectId), 200));
   routes.openapi(createView, async (c) => {
     const p = c.req.valid("param");
     return c.json(await service.create(p.projectId, p.boardId, c.req.valid("json")), 201);

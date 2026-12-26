@@ -14,7 +14,6 @@ import {
   createSubmittedDispatchEntry,
   type DispatchContext,
   type ExistingSession,
-  hasCreateCapacity,
   insertAbortAwareFollowUp,
   prepareExistingDispatch,
   type StartExistingInput,
@@ -180,9 +179,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
       scheduled = await withSchedulingLock(async () => {
         input.signal?.throwIfAborted();
         const hasFirstMessage = Boolean(input.prompt.trim() || input.attachments?.length);
-        const hasCapacity = !hasFirstMessage || (await hasCreateCapacity(deps, input.workspaceId));
-
-        if (!hasCapacity || input.submission) {
+        if (input.submission) {
           return queueCreatedSession(deps, input, cleanup);
         }
 
@@ -271,10 +268,6 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     }
 
     if (status === "queued") return insertAbortAwareFollowUp(deps, context, false);
-    const workspace = await deps.workspaceSessionService.getWorkspaceBySessionId(fresh.id);
-    if (input.respectCapacity && !(await hasCreateCapacity(deps, workspace?.id))) {
-      return insertAbortAwareFollowUp(deps, context, true);
-    }
 
     input.signal?.throwIfAborted();
     return prepareExistingDispatch(deps, context);

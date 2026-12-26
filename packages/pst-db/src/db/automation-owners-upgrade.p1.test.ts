@@ -10,7 +10,7 @@ import { restoreAutomationRun } from "./automation-run-upgrade";
 import { createDb } from "./connection.pglite";
 import { restoreReleasedPreferenceTables } from "./preference-upgrade.fixture";
 import { prepareProjectExtensionsUpgrade } from "./project-extensions-upgrade";
-import { automation_runs, automation_tokens } from "./schemas/automation";
+import { automation_runs } from "./schemas/automation";
 
 const stamp = "2026-11-20T12:00:00.000Z";
 const owner = (id: string, name: string, created_by = "user", disabled_at: string | null = null) => ({
@@ -32,22 +32,18 @@ const restorePart = async (store: Awaited<ReturnType<typeof createDb>>, path: st
   for (const principal of principals) {
     await restoreAutomationPolicy(store.db, principal);
   }
-  for (const [name, table] of [
-    ["automation-tokens", automation_tokens],
-    ["automation-runs", automation_runs],
-  ] as const) {
+  for (const [name, table] of [["automation-runs", automation_runs]] as const) {
     const rows = (await Bun.file(`${path}-${name}-upgrade.jsonl`).text())
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line));
     for (const row of partial ? rows.slice(0, 1) : rows) {
       if (table === automation_runs) await restoreAutomationRun(store.db, path, row);
-      else await store.db.insert(automation_tokens).values(row).onConflictDoNothing();
     }
   }
 };
 for (const interruption of ["normal", "capture", "schema", "partial-restore", "partial-cleanup"])
-  test(`released automation authentication and run identity survive ${interruption}`, async () => {
+  test(`extension policy and run identity survive ${interruption}`, async () => {
     const root = await mkdtemp(join(tmpdir(), "automation-owners-upgrade-"));
     const path = join(root, "database");
     let store: Awaited<ReturnType<typeof createDb>> | undefined;
@@ -96,17 +92,7 @@ for (const interruption of ["normal", "capture", "schema", "partial-restore", "p
       await store.close();
       store = await createDb({ path });
       const service = createAutomationDBService(store.db);
-      const token = await service.getToken("active");
-      expect(token).toMatchObject({
-        principal: { id: "released:machine-owner", name: "Retained machine", created_by: "user", disabled_at: null },
-        token: {
-          id: "active",
-          token_digest: "private-digest-active",
-          command_scopes_json: ["example.retained.command.run"],
-          revoked_at: null,
-        },
-      });
-      expect((await service.getToken("disabled"))?.token.revoked_at).toBe(stamp);
+      expect((await service.listQueuedRuns()).map((row) => row.id)).toEqual(["extension-alias"]);
       expect(await service.getRun("project", "extension")).toMatchObject({
         principal_id: "extension:example.retained",
         status: "running",
@@ -121,43 +107,23 @@ for (const interruption of ["normal", "capture", "schema", "partial-restore", "p
       expect(
         (await service.getExtensionPrincipal({ projectId: "project", extensionId: "example.disabled" })).disabled_at,
       ).toBe(stamp);
-      const replacement = (await service.getToken("rotated"))!;
-      expect(replacement.principal.id).toBe(token!.principal.id);
-      const retry = await service.createRun({
-        projectId: "project",
-        principalId: replacement.principal.id,
-        tokenId: replacement.token.id,
-        commandId: "example.retained.command.run",
-        idempotencyKey: "queued",
-        inputHash: "hash-queued",
-        inputJson: { input: "日本語" },
-      });
-      expect(retry.created).toBe(false);
-      expect(retry.run.id).toBe("queued");
       const exported = await Bun.file(`${path}-migration-exports/automation/extension-alias.json`).json();
       expect(exported).toMatchObject({
         id: "extension-alias",
         idempotency_key: "extension",
         principal_id: "second-extension-owner",
       });
-      const events = await service.listRunEvents("finished");
-      expect(events.map((event) => event.type)).toEqual(["queued", "running", "succeeded"]);
-      expect((await service.listRunEvents("finished", events[1].cursor)).map((event) => event.type)).toEqual([
-        "succeeded",
-      ]);
       expect((await readdir(root)).filter((file) => file.endsWith("-upgrade.jsonl"))).toEqual([]);
       await store.close();
       store = await createDb({ path });
-      expect((await createAutomationDBService(store.db).getToken("active"))?.token.token_digest).toBe(
-        "private-digest-active",
-      );
+      expect(await createAutomationDBService(store.db).getRun("project", "extension")).toBeTruthy();
     } finally {
       await store?.close();
       await rm(root, { recursive: true, force: true });
     }
   });
 
-for (const mismatch of ["token-project", "run-token", "run-kind"])
+for (const mismatch of ["run-kind"])
   test(`an inconsistent released ${mismatch} owner cannot gain authority during migration`, async () => {
     const root = await mkdtemp(join(tmpdir(), "automation-owner-boundary-"));
     const path = join(root, "database");

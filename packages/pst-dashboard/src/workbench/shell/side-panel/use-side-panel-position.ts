@@ -1,4 +1,4 @@
-import { floatingPanelGeometry } from "@pstdio/ui";
+import { floatingPanelGeometry, glideFrom } from "@pstdio/ui";
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
@@ -32,9 +32,17 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
     pointerId: number;
   } | null>(null);
   const suppressClick = useRef(false);
+  // The panel is already under the pointer. Let it slide to its resting place.
+  const settle = (header: HTMLElement) => {
+    const panel = header.closest('[data-workbench-panel="side"]');
+    if (!panel) return;
+    const from = panel.getBoundingClientRect();
+    requestAnimationFrame(() => glideFrom(panel, from));
+  };
   const cancelDrag = () => {
     const current = drag.current;
     drag.current = null;
+    if (current?.moved) settle(current.target);
     if (current?.moved) suppressClick.current = true;
     if (current?.target.hasPointerCapture(current.pointerId)) current.target.releasePointerCapture(current.pointerId);
     setPreview(undefined);
@@ -88,6 +96,7 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
         drag.current = null;
         if (!current?.moved) return;
         suppressClick.current = true;
+        settle(current.target);
         const next = alignmentAt(current.x + current.offset, current.width);
         const accepted = { alignment: next, offset: 0 };
         setPreview(accepted);

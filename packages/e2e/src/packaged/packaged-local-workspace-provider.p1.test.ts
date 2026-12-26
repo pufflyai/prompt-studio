@@ -82,12 +82,12 @@ test(
         version: "1.0.0",
       });
       const providerId = "test.local-provider.workspace-type.local";
-      const providers = `/projects/${project.id}/workspace-providers`;
-      expect(await request(providers)).toMatchObject([
+      const providers = `/projects/${project.id}/workspace-providers/query`;
+      expect((await request(providers)).items).toMatchObject([
         { id: providerId, params: { revision: { defaultValue: "main" } } },
       ]);
       writeFileSync(join(folder, "revision.txt"), "review");
-      expect(await request(providers)).toMatchObject([
+      expect((await request(providers)).items).toMatchObject([
         { id: providerId, params: { revision: { defaultValue: "review" } } },
       ]);
       const workspace = await request("/workspaces", { project_id: project.id, provider_id: providerId, params: {} });
@@ -100,7 +100,7 @@ test(
       expect(existsSync(workspace.root_path)).toBe(false);
       expect(existsSync(folder)).toBe(true);
       writeFileSync(join(folder, "revision.txt"), "unavailable");
-      expect(await request(providers)).toEqual([]);
+      expect((await request(providers)).items).toEqual([]);
     } finally {
       if (child) await stopProcess(child);
       rmSync(root, { recursive: true, force: true });

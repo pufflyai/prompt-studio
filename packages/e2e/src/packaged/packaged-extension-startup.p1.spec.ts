@@ -16,7 +16,7 @@ test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
 
-for (const destination of ["start", "extension", "navigate-away"] as const) {
+for (const destination of ["start", "extension", "open-dialog"] as const) {
   test(`opens core navigation before extension metadata (${destination})`, async () => {
     const root = mkdtempSync(join(tmpdir(), "packaged-extension-metadata-"));
     const loading = Promise.withResolvers<void>();
@@ -62,7 +62,7 @@ for (const destination of ["start", "extension", "navigate-away"] as const) {
       } else {
         await expect(page).toHaveURL(destinationUrl);
       }
-      if (destination === "navigate-away") await page.getByRole("option", { name: "Extensions", exact: true }).click();
+      if (destination === "open-dialog") await page.getByRole("option", { name: "Extensions", exact: true }).click();
       const registered = page.waitForEvent("console", {
         predicate: (message) =>
           message.text().includes('"event":"registration-ready"') && message.text().includes(project.id),
@@ -71,7 +71,12 @@ for (const destination of ["start", "extension", "navigate-away"] as const) {
       await registered;
       if (destination === "extension") await expect(page.locator('iframe[title="Host page"]')).toBeVisible();
       if (destination === "start") await expect(homePage(page)).toBeVisible();
-      if (destination === "navigate-away") await expect(page).toHaveURL(`${projectUrl}/extensions`);
+      if (destination === "open-dialog") {
+        await expect(page.getByRole("dialog", { name: "Extensions" })).toBeVisible();
+        await expect(page).toHaveURL(destinationUrl);
+        await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
+        await expect(page.locator('iframe[title="Host page"]')).toBeVisible();
+      }
       // A page with its own navigation replaces the project rows. Return to Start
       // after proving restoration so the extension's root entry is visible again.
       if (destination !== "start") await page.goto(projectUrl);

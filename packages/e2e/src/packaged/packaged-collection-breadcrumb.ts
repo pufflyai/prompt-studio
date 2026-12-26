@@ -32,15 +32,13 @@ export const verifyPackagedCollectionBreadcrumb = async (
   await expect(breadcrumbs.getByText("Pages", { exact: true })).toBeVisible();
   await expect(breadcrumbs.getByText(title, { exact: true })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${new URL(libraryUrl).pathname}/view`);
-  const moved = page
-    .locator('[data-workbench-panel-header="secondary"]')
-    .getByRole("tab", { name: title, exact: true });
+  const moved = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: title, exact: true });
   await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
   const detailUrl = page.url();
   const pageHeader = page.locator('[data-workbench-panel-header="main"]');
   const move = async () => {
     await pageHeader.press("Shift+F10");
-    await page.getByRole("menuitem", { name: "Move to Bottom", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
     await expect(moved).toBeVisible();
   };
   await move();

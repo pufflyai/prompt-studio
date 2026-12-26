@@ -15,6 +15,7 @@ interface BoardEntryProps {
   entry: BoardEntryData;
   index: number;
   selectedItemId: string | null;
+  reorderable: boolean;
   collapsed: boolean;
   dropTarget: boolean;
   /** 0 for the column's one Tab stop, -1 for the rest. */
@@ -38,6 +39,7 @@ export const BoardEntry = (props: BoardEntryProps) => {
     entry,
     index,
     selectedItemId,
+    reorderable,
     collapsed,
     dropTarget,
     tabIndex,
@@ -108,6 +110,7 @@ export const BoardEntry = (props: BoardEntryProps) => {
           {...cardProps}
           isSelected={item.id === selectedItemId}
           draggable
+          reorderable={reorderable}
           onDragStart={onDragStart(item.id)}
           onDragEnd={onDragEnd}
         />

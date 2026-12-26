@@ -1,5 +1,6 @@
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { createElement } from "react";
+import i18n from "@/i18n";
 import { apiClientOptions, buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -39,7 +40,9 @@ import {
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 import { sessionsNavigationWhen } from "../sessions/sessions-widget-flag";
 import { DeclaredExtensionSettings } from "./components/declared-extension-settings";
+import { ExtensionConnectionSettings } from "./components/extension-connection-settings";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
+import { connectionSettingsId } from "./data/use-extension-connections";
 import { createSharedTableViews } from "./extension-board-views";
 import {
   type ExecuteDashboardExtensionCommand,
@@ -205,6 +208,7 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         resourceChanges: getApiClient().resourceChanges,
         resourceActivity: {
           api: getApiClient().activity,
+          typing: (resource, signal) => getApiClient().activity.typing(resource, signal),
           watch: (resource, options) => getApiClient().activity.watch(resource, options),
           targets: async () => {
             const api = getApiClient().agents;
@@ -268,6 +272,15 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
           if (panel.id === "pstdio.cloud.settings-panel.managed-extensions")
             return registerFlaggedPanel(input.ctx, panel, ["teams_enabled", "managed_extensions_enabled"], owner);
           return input.ctx.settings.registerPanel(panel);
+        },
+        connectionSettings: (extensionId) => {
+          const definitions = input.metadata.connections?.filter((item) => item.extensionId === extensionId);
+          if (!definitions?.length) return;
+          return {
+            id: connectionSettingsId(extensionId),
+            title: i18n.t("projectSettings.extensionsPanel.connections.title", { ns: "projects" }),
+            render: () => createElement(ExtensionConnectionSettings, { projectId: input.projectId, definitions }),
+          };
         },
         renderDeclaredSettings: (extensionId, keys) =>
           createElement(DeclaredExtensionSettings, {

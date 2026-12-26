@@ -1,74 +1,17 @@
 # Session Queue
 
-Prompt Studio limits agent runtime concurrency by routing session starts and follow-ups through a scheduler. The queue is persisted so accepted work survives API restarts and can resume when capacity becomes available.
-
-## Why This Exists
-
-Before the queue, every create or follow-up request attempted to start an agent
-immediately. That made the system easy to overload and made planner ticket
-attempt creation sensitive to workspace setup timing. The queue separates
-accepting user work from starting agent processes.
+The scheduler persists accepted requests so they can survive a restart and wait for workspace setup. Independent sessions can run at the same time. There is no global session limit or device workspace limit.
 
 ## Product Contract
 
-1. A user can submit a new session or follow-up even when all concurrency slots are full.
-2. Work waiting for capacity returns a session with status `queued`. A follow-up behind an active turn returns `follow_up.status: queued` while the session stays `in_progress`.
-3. Queued work preserves the submitted prompt in persisted session history.
-4. Queued sessions are visible in the dashboard and cannot be stopped as running processes.
-5. When capacity opens, queued sessions start automatically in FIFO order.
-6. If concurrency is unlimited, session starts continue immediately.
-7. Stopping an active run preserves pending follow-ups, their order, settings, and attachment references. The session stays cancelled and the scheduler does not replay that saved work automatically. The stopped live stream ends normally. Cancelling a session that has not left the queued state still removes its undelivered queued request.
+1. A new session can start as soon as its workspace is ready. A waiting session is visible as `queued`.
+2. A follow-up behind an active turn returns `follow_up.status: queued` while the session stays `in_progress`. Ordinary follow-ups run in the order saved for that session.
+3. The queue preserves prompts, settings and attachment references. Stopping an active run leaves pending follow-ups available without replaying them automatically.
+4. Cancelling a session before dispatch removes its undelivered request. A queued session has no running process to stop.
 
 ## Architecture
 
-```
-create / follow-up / planner ticket attempt
-        │
-        ▼
- session scheduler
-        │
-        ├── capacity available ──► start or resume agent runtime
-        │
-        └── at capacity ─────────► sessions.status = queued
-                                  session_queue_entries row
-                                  persisted prompt payload
-
-agent exits / settings change / startup recovery
-        │
-        ▼
- scheduler drain
-        │
-        ▼
- claim next queued session
-        │
-        ▼
- start or resume agent runtime
-```
-
-## Capacity Model
-
-The global runtime setting `max_concurrent_sessions` controls how many sessions may actively occupy runtime capacity.
-
-Active capacity includes:
-
-- `in_progress`
-- `awaiting_input`
-
-Queued capacity does not include:
-
-- `queued`
-- `completed`
-- `failed`
-- `cancelled`
-- `disconnected`
-
-`null` means unlimited concurrency. A positive integer means the scheduler only starts more work when active sessions are below that limit.
-
-The host also owns a device-local workspace limit in `storage/device-workspace-capacity.json`. It is outside synced database state. `workspaceCapacityService` reads this file and derives active workspace IDs from local session links with `in_progress` or `awaiting_input` status. It does not count synced personal history. Several active sessions in one workspace occupy one workspace slot. The scheduler checks both limits under its existing scheduling lock, before reserving a new run.
-
-`GET /v1/workspaces/capacity` returns this device's identity, name, active count, and limit across projects. `PATCH` accepts `{ limit: positiveInteger | null }`, saves it atomically, and drains waiting work. Extension commands and the SDK client expose `workspaces.getCapacity()` and `workspaces.updateCapacity()`.
-
-A queue entry for an already active workspace can run even if an earlier entry needs a new workspace slot. New workspace slots still go to waiting entries in order. Workspace creation remains unlimited. Lowering the limit does not interrupt existing runs.
+Creation, follow-ups and ticket attempts persist a request in `session_queue_entries`. The scheduler claims eligible work and starts or resumes the runtime. An unready workspace does not prevent other sessions from starting. Workspace changes, turn completion and startup recovery trigger further drains.
 
 ## Queue Ownership
 
@@ -108,11 +51,10 @@ rule, the drain never claims work that the spawn gate would release again, which
 the same entry in a tight loop.
 
 A drain waits for startup and durable queue cleanup after releasing the scheduling lock.
-One app-owned lifecycle tracks every drain, including workspace readiness, released
-session capacity, and settings changes. Shutdown stops accepting new drains, unsubscribes
+One app-owned lifecycle tracks every drain, including workspace readiness and turn
+completion. Shutdown stops accepting new drains, unsubscribes
 from workspace changes, and waits for all active drains before closing storage. New work
-stays in the durable queue for the next app instance. Startup failures can therefore release
-capacity without deadlocking the scheduler, and shutdown cannot close the database during dispatch.
+stays in the durable queue for the next app instance. Shutdown cannot close the database during dispatch.
 
 Queue claiming is intentionally two phase:
 
@@ -129,7 +71,7 @@ Queue recovery must run before orphaned `in_progress` recovery. Otherwise, a cla
 Startup order:
 
 1. Recover queued sessions and reset stale dispatch claims.
-2. Drain queued sessions while capacity is available.
+2. Drain eligible queued sessions.
 3. Resolve unrelated orphaned `in_progress` sessions.
 
 ## Follow-Ups
@@ -138,12 +80,12 @@ Follow-up requests use the same scheduler path as new sessions. Enter and the co
 
 When a follow-up is accepted but queued:
 
-1. A session waiting for capacity becomes `queued`. An active session keeps its current status while its next messages wait.
+1. A session waiting for dispatch becomes `queued`. An active session keeps its current status while its next messages wait.
 2. The follow-up prompt is persisted in the queue entry.
 3. Conversation hydration includes the queued user prompt before the queued status banner.
 4. The dashboard clears the composer when the message enters the conversation and keeps sending locked until the request settles. After acceptance, it hydrates the durable queue. It does not keep a separate client queue.
 
-Question responses for `awaiting_input` sessions bypass capacity checks. They resume work that already occupies active capacity, so queueing them would deadlock the question flow.
+Question responses resume the waiting turn directly. Waiting for the turn to finish before delivering the answer would deadlock the session.
 
 ## Planner Ticket Attempts
 
@@ -170,7 +112,7 @@ The dashboard treats `queued` as an accepted-but-not-running state:
 2. Queued sessions must always have durable queue entries.
 3. Do not delete a queue entry before the runtime dispatch boundary is crossed.
 4. Startup recovery must reset stale dispatch claims before orphan recovery.
-5. Question responses must not be queued behind their own active session capacity.
+5. Question responses must not be queued behind the turn waiting for the answer.
 6. Dashboard chat must preserve queued prompts until persisted history replaces optimistic state.
 
 Queued follow-up removal deletes only entries whose dispatch marker is still empty, in one conditional database statement. Once the scheduler claims an entry, client removal returns false and leaves scheduler-owned state intact.

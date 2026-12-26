@@ -232,17 +232,8 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
       },
     },
     preferences: preferenceQueries ? { ...preferences, set: preferenceQueries.set } : preferences,
-    terminal: workbench.terminal,
   } satisfies ExtensionWebviewHostAdapters;
 };
 
 export const createWorkbenchWebviewHostCapabilities = (input: CreateWorkbenchWebviewHostAdaptersInput) =>
-  createExtensionWebviewHostCapabilities(
-    createWorkbenchWebviewHostAdapters(input),
-    JSON.stringify([
-      input.projectId ?? input.workbench.pages.store.getState().projectId,
-      input.extensionId,
-      input.webviewId ?? input.placement?.viewId,
-      input.placement?.instanceId,
-    ]),
-  );
+  createExtensionWebviewHostCapabilities(createWorkbenchWebviewHostAdapters(input));

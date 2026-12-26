@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { projectEvents } from "pst-api-contracts/extension-kernel";
 import { startDeadRowCleanup } from "pst-db";
-import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { closeBackendWorkers, withBackgroundPreparation } from "pst-extensions";
 import type { openAppDatabase } from "./app-database";
 import type { RouteDeps } from "./features/deps";
@@ -15,7 +14,6 @@ import { prepareQueuedSessionRecovery } from "./features/sessions/session-queue-
 import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import { prepareOrphanedSessionRecovery } from "./features/sessions/startup";
 import { apiLogger, shutdownLogger } from "./lib/logger";
-import type { createNotificationService } from "./services/notification-service";
 import type { createProjectService } from "./services/project-service";
 import { runStartupTasks } from "./startup";
 
@@ -37,18 +35,6 @@ export const createAppTerminalSupervisor = (admission: RuntimeAdmission) =>
         apiLogger.error({ event: "extension.terminal.log", metadata: metadata ?? {} }, message),
     },
   });
-
-export const startNotificationWakeTimer = (notificationService: ReturnType<typeof createNotificationService>) => {
-  const timer = setInterval(() => {
-    withRuntimeOperationOrigin({ kind: "background", name: "notifications.wake-due-snoozed" }, () =>
-      notificationService.wakeDueSnoozed(),
-    ).catch((err) =>
-      apiLogger.error({ err, event: "notifications.snooze_wakeup.error" }, "Failed to wake notifications"),
-    );
-  }, 30_000);
-  timer.unref?.();
-  return timer;
-};
 
 export const startAppExtensionScheduler = (
   deps: RouteDeps,
@@ -137,7 +123,6 @@ export const createAppCloser = (input: {
   startupDone: Promise<void>;
   getStartupBackgroundDone: () => Promise<void>;
   drainProjectSetups: () => Promise<void>;
-  notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };
@@ -213,7 +198,6 @@ export const createAppCloser = (input: {
           await stopBackendWorkers().catch(recordFailure);
         await consumersStopped;
         await nativeDocumentsStopped;
-        clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
         await traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose());
@@ -267,7 +251,6 @@ export const closeAppDatabase = async (
 
 export const startAppLifecycle = async (input: {
   deps: RouteDeps;
-  notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };

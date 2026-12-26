@@ -7,7 +7,7 @@ import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { closeBackendWorkers } from "pst-extensions";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
-import { issueAutomationToken, requestWithToken } from "../../automation/automation-runs.fixture";
+import { requestWithToken } from "../../automation/automation-runs.fixture";
 import { hashExtensionSource, loadExtensionSource } from "../extension-runtime";
 
 const OWNER_TOKEN = "owner-runtime-token";
@@ -163,9 +163,9 @@ describe("extension process environment permissions", () => {
     expect(await response.json()).toMatchObject({ code: "extension_not_found" });
   });
 
-  test("machine automation tokens and callers without the owner credential cannot grant or revoke", async () => {
+  test("callers without the owner credential cannot grant or revoke", async () => {
     const { sourceIdentity } = await read();
-    const { token } = await issueAutomationToken(owner, projectId, ["example.agent.command.agent"]);
+    const token = "wrong-owner";
     const anonymous = (path: string, init?: RequestInit) => handle.app.request(path, init);
 
     expect((await grant({ names: ["EXTENSION_AGENT_KEY"], sourceIdentity }, anonymous)).status).toBe(401);

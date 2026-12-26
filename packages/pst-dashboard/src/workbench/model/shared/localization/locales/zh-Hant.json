@@ -325,6 +325,7 @@
   "activityHistoryFailed": "無法取得較早的活動。",
   "reopenFinding": "重新開啟審查發現事項",
   "resolveFinding": "解決審查發現事項",
+  "activityTyping": "{{name}} 正在輸入…",
   "leaveReply": "撰寫回覆…",
   "leaveComment": "撰寫留言…",
   "submitReply": "送出回覆",

@@ -124,36 +124,167 @@ test("refreshes installed extensions when a previously loaded marketplace stops 
   }
 });
 
-// Critical risk: late connection controls must not replace the panel the user selected.
-test("preserves the Contributions tab selected while extension management controls load", async ({ page, request }) => {
+// Critical risk: credentials must be reachable through Settings and stay masked after reopening.
+test("configures a tool connection from Settings and returns to the extension", async ({ page, request }) => {
   const project = await createProject(request);
   await openExtensions(page, project.id);
-  const release = Promise.withResolvers<void>();
-  let held = 0;
-  await page.route(new RegExp(`/v1/projects/${project.id}/extensions/[^/]+/contributions$`), async (route) => {
-    held += 1;
-    await release.promise;
-    const response = await route.fetch();
-    const connection = {
-      id: "test.automation.connection.reports",
-      localId: "reports",
-      extensionId: "test.automation",
-      label: "Reports",
-      authType: "bearer",
-      supportsCheck: true,
-    };
-    await route.fulfill({ response, json: { ...(await response.json()), connections: [connection] } });
-  });
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const contributions = page.getByRole("tab", { name: "Contributions", exact: true });
-  try {
-    await expect.poll(() => held).toBe(1);
-    await contributions.click();
-  } finally {
-    release.resolve();
-  }
-  await expect(page.getByRole("tab", { name: "Management", exact: true })).toBeVisible();
-  await expect(contributions).toHaveAttribute("aria-selected", "true");
+  const detail = page.getByTestId("extension-detail");
+  await detail.getByRole("button", { name: "Configure" }).click();
+  const reports = page.getByRole("group", { name: "Reports", exact: true });
+  const form = page.getByRole("form", { name: "Reports", exact: true });
+  const options = reports.getByRole("button", { name: "Reports options" });
+  await expect(form).toBeHidden();
+  await reports.getByRole("button", { name: "Connect", exact: true }).click();
+  await form.getByLabel("Service URL").fill("https://reports.example.test");
+  const credential = form.getByLabel("Credential", { exact: true });
+  await expect(credential).toHaveAttribute("type", "password");
+  await credential.fill("fixture-token");
+  await form.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(options).toBeVisible();
+  await expect(reports.getByText("Not connected")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(reports).toBeHidden();
+  await expect(detail).toContainText("Automation fixture");
+  await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await page.getByRole("option", { name: "Automation fixture", exact: true }).click();
+  await options.click();
+  await page.getByRole("menuitem", { name: "Reconnect" }).click();
+  await expect(credential).toHaveValue("");
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await options.click();
+  await page.getByRole("menuitem", { name: "Disconnect project" }).click();
+  await expect(reports.getByText("Not connected")).toBeVisible();
+  await options.click();
+  await page.getByRole("menuitem", { name: "Remove saved sign-in for reports.example.test" }).click();
+  await page.getByRole("button", { name: "Remove sign-in", exact: true }).click();
+  await expect(options).toBeHidden();
+});
+
+// Critical risk: a refused credential must be reported where it was entered, with the form ready for another try.
+test("tests a new credential itself and keeps the form open when the service refuses it", async ({ page, request }) => {
+  const project = await createProject(request);
+  const connections = `**/v1/projects/${project.id}/extension-connections`;
+  let status: number | null = null;
+  await page.route(connections, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    // The server records the real check. Only the answer of the remote service is simulated.
+    for (const connection of body.connections)
+      if (connection.lastCheck && status) connection.lastCheck = { ...connection.lastCheck, ok: status < 400, status };
+    await route.fulfill({ response, json: body });
+  });
+  await openExtensions(page, project.id);
+  await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
+  await page.getByTestId("extension-detail").getByRole("button", { name: "Configure" }).click();
+  const archive = page.getByRole("group", { name: "Archive", exact: true });
+  const form = page.getByRole("form", { name: "Archive", exact: true });
+  await archive.getByRole("button", { name: "Connect", exact: true }).click();
+  await form.getByLabel("Service URL").fill("https://archive.example.test");
+  await form.getByLabel("Credential", { exact: true }).fill("fixture-token");
+  await form.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(archive.getByText("couldn’t be reached")).toBeVisible();
+  status = 401;
+  // The project may still be adopting the extension that setup enabled, which redraws this page and closes its menus.
+  await expect(async () => {
+    await archive.getByRole("button", { name: "Archive options" }).click({ timeout: 1_000 });
+    await page.getByRole("menuitem", { name: "Reconnect" }).click({ timeout: 1_000 });
+    await expect(form).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await form.getByLabel("Credential", { exact: true }).fill("wrong-token");
+  await form.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(archive.getByText("Needs attention")).toBeVisible();
+  status = 200;
+  await form.getByLabel("Credential", { exact: true }).fill("right-token");
+  await form.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(archive.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(form).toBeHidden();
+});
+
+// Critical risk: device sign-in must show its code, allow cancelling and end in a removable connection.
+test("signs in with a device code and disconnects from the menu", async ({ page, request }) => {
+  const project = await createProject(request);
+  const attemptId = crypto.randomUUID();
+  let status = "disconnected";
+  let attempts = 0;
+  await page.route(`**/v1/projects/${project.id}/extension-connections/test.automation/device/oauth**`, (route) => {
+    const method = route.request().method();
+    if (method === "POST") {
+      status = ++attempts === 1 ? "authorizing" : "connected";
+      return route.fulfill({
+        json: { attemptId, userCode: "TEST-CODE", authorizationUrl: "https://example.test/verify" },
+      });
+    }
+    if (method === "DELETE") {
+      status = "disconnected";
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: status === "authorizing" ? { status, attemptId } : { status } });
+  });
+  await openExtensions(page, project.id);
+  await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
+  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
+  await configure.focus();
+  await page.keyboard.press("Enter");
+  const device = page.getByRole("group", { name: "Device", exact: true });
+  const connect = device.getByRole("button", { name: "Connect", exact: true });
+  await connect.click();
+  const code = page.getByText("TEST-CODE", { exact: true });
+  await expect(code).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy code" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("TEST-CODE");
+  await device.getByRole("button", { name: "Cancel sign-in" }).click();
+  await expect(code).toBeHidden();
+  expect(status).toBe("disconnected");
+  await connect.click();
+  await device.getByRole("button", { name: "Device options" }).click();
+  await page.getByRole("menuitem", { name: "Disconnect", exact: true }).click();
+  await expect(connect).toBeEnabled();
+  expect(status).toBe("disconnected");
+  await page.keyboard.press("Escape");
+  await expect(configure).toBeFocused();
+});
+
+// Critical risk: people must be able to remove access without running a disabled extension.
+test("a disabled extension keeps saved sign-in removal in Settings", async ({ page, request }) => {
+  const project = await createProject(request);
+  const base = `${apiBase}/v1/projects/${project.id}`;
+  const origin = "https://archive.example.test";
+  const saved = await request.put(`${base}/extension-connections/test.automation/archive`, {
+    data: { baseUrl: origin, secret: "test-credential" },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await openExtensions(page, project.id);
+  const toggle = page.getByRole("checkbox", { name: "Toggle Automation fixture" });
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
+  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
+  await configure.click();
+  const archive = page.getByRole("button", { name: "Archive options" });
+  await archive.click();
+  await expect(page.getByRole("menuitem", { name: "Reconnect" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Remove saved sign-in for archive.example.test" }).click();
+  await page.getByRole("button", { name: "Remove sign-in", exact: true }).click();
+  await expect(archive).toBeHidden();
+  await expect(page.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  const list = await request.get(`${base}/extension-connections`);
+  expect((await list.json()).savedSignIns).not.toContainEqual(expect.objectContaining({ origin }));
+  const disconnected = page.waitForResponse(
+    (response) => response.request().method() === "DELETE" && response.url().includes("/test.automation/device/oauth"),
+  );
+  await page.getByRole("button", { name: "Device options" }).click();
+  await page.getByRole("menuitem", { name: "Disconnect", exact: true }).click();
+  expect((await disconnected).ok()).toBe(true);
+  await expect(page.getByRole("button", { name: "Device options" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(configure).toBeFocused();
+  await expect(toggle).not.toBeChecked();
 });
 
 // Critical risk: a schedule change must survive navigation and a fresh read of project schedules.

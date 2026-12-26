@@ -39,7 +39,6 @@ test("stale structured answers leave ordinary active and queued runs owned", asy
   const handle = await createTestApp({ harnessRegistry: registry });
   const sessionIds: string[] = [];
   try {
-    await handle.deps.settingsService.update({ max_concurrent_sessions: 1 });
     const project = await (
       await handle.app.request("/v1/projects", {
         method: "POST",
@@ -47,7 +46,7 @@ test("stale structured answers leave ordinary active and queued runs owned", asy
         body: JSON.stringify(folderProjectInput({ name: "Ordinary runs" })),
       })
     ).json();
-    for (const status of ["in_progress", "queued"] as const) {
+    const startSession = async () => {
       const created = await handle.app.request("/v1/sessions", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -59,7 +58,23 @@ test("stale structured answers leave ordinary active and queued runs owned", asy
         }),
       });
       expect(created.status).toBe(201);
-      const session = await created.json();
+      return created.json();
+    };
+    for (const status of ["in_progress", "queued"] as const) {
+      const session =
+        status === "queued"
+          ? await handle.deps.sessionService.createQueuedWithEntry(
+              {
+                project_id: project.id,
+                title: "Pending",
+                agent: testHarnessId("ordinary-run"),
+                cwd: "/tmp",
+                prompt: "Work",
+                request_kind: "start",
+              },
+              { emitStartedHook: false },
+            )
+          : await startSession();
       sessionIds.push(session.id);
       expect(session.status).toBe(status);
       if (status === "in_progress")

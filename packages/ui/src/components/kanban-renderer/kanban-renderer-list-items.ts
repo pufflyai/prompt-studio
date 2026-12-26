@@ -53,6 +53,12 @@ export const buildKanbanRendererListItems = <TRow extends KanbanRendererRow>(
   } = input;
   // A sorted view decides its own order, so rows only accept drops that keep a manual order.
   const supportsManualReorder = sorts.length === 0;
+  // Sorted rows can only move to another group, so they need a grouped list with more than one group.
+  const canDragRows = supportsManualReorder
+    ? Boolean(onMove || onAttributeChange || onReorder)
+    : settings.columnGrouping !== NO_GROUPING &&
+      (grouped.length > 1 || grouped.some((column) => column.subgroups.length > 1)) &&
+      Boolean(onMove || onAttributeChange);
   const sortFields = withTitleField(attributes);
   const sorted = (rows: KanbanRendererRow[]) => (input.presorted ? rows : sortRowsByView(rows, sorts, sortFields));
   const listDisplayProperties = settings.displayProperties.filter((property) => property !== "id");
@@ -89,7 +95,7 @@ export const buildKanbanRendererListItems = <TRow extends KanbanRendererRow>(
         ? (attributeId: string, value: unknown) =>
             runKanbanAction("Update attribute", () => onAttributeChange(row.id, attributeId, value), onActionError)
         : undefined,
-      draggable: Boolean(onMove || onAttributeChange || onReorder),
+      draggable: canDragRows,
       onDropRow:
         supportsManualReorder && (onMove || onAttributeChange || onReorder)
           ? (draggedId) =>

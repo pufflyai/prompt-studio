@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { HarnessContext } from "@pstdio/sdk/extensions";
 import { detectOpencode } from "./detection";
+import { ctx as harnessFixture } from "./harness.test-helpers";
 
 const probe = async (stdout: string, stderr = "", exitCode = 0) => {
   const run = async () => ({ stdout, stderr, exitCode });
@@ -16,14 +17,7 @@ const probe = async (stdout: string, stderr = "", exitCode = 0) => {
     },
     net: { findFreePort: async () => 0 },
     state: { get: async () => undefined, set: async () => {}, delete: async () => {} },
-    connections: {
-      request: async () => {
-        throw new Error("No fixture connection");
-      },
-      stream: async function* () {
-        yield { type: "end" } as const;
-      },
-    },
+    connections: harnessFixture.connections,
     process: {
       ...{
         spawn: () => {
