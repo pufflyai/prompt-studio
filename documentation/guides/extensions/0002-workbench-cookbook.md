@@ -40,7 +40,7 @@ Use a page target to change location. Use a panel target to open a panel and pre
 
 ## Editable resource pages
 
-[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its editor](../../../.pstdio/extensions/extension-lab/src/apps/scribble.tsx) edits Markdown through the public UI package.
+[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its document view](../../../.pstdio/extensions/extension-lab/src/scribble-document-view.tsx) edits Markdown in the native text editor.
 
 For a native editor, choose a view body with `kind: "file"`. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, choose `kind: "controls"`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
 

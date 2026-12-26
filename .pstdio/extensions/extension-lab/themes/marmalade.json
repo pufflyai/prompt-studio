@@ -13,10 +13,7 @@
   },
   "pstdio": {
     "uiCore": {
-      "fontFamily": [
-        "Onest",
-        "sans-serif"
-      ]
+      "fontFamily": ["Onest", "sans-serif"]
     }
   }
 }
