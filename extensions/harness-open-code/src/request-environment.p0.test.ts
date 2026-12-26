@@ -347,7 +347,8 @@ test("a new CLI peer cannot inherit a shell list captured before its shell start
     },
     async (run) => run("http://localhost", { pid: 3, running: true, url: "http://localhost", dispose: async () => {} }),
   );
-  const session = await env.withRequest({ bindCli: async () => {} }, async (prepare) => {
+  const input = { ...request("host"), bindCli: async () => {} };
+  const session = await env.withRequest(input, async (prepare) => {
     await prepare("session");
     return { done: finished.promise, stop: () => {} };
   });

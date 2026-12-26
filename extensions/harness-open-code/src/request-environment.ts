@@ -1,10 +1,6 @@
-import type { HarnessSession } from "@pstdio/sdk/extensions";
+import type { HarnessSession, HarnessStartInput } from "@pstdio/sdk/extensions";
 import { buildHeaders, buildRequestUrl, isConnectionError, type OpencodeFetcher, requestJson } from "./opencode-http";
 import type { WithServerUrl } from "./opencode-server";
-
-// The published SDK predates this optional host field.
-const requestToken = (input: object) =>
-  "invocationToken" in input && typeof input.invocationToken === "string" ? input.invocationToken : "";
 
 const writeEnvironment = async (fetcher: OpencodeFetcher, url: string, directory: string, value?: string) => {
   const { OPENCODE_PASSWORD, PSTDIO_INVOCATION_TOKEN, PST_INVOCATION_TOKEN, ...variables } = process.env;
@@ -22,11 +18,6 @@ const writeEnvironment = async (fetcher: OpencodeFetcher, url: string, directory
     if (isConnectionError(error)) throw new Error("OpenCode environment fetch failed.");
   }
   throw new Error("OpenCode could not set the session tool environment.");
-};
-
-type RequestInput = {
-  cwd?: string;
-  bindCli?: (providerPid: number) => Promise<void>;
 };
 
 type Shell = { pid: number; status: string; metadata?: { sessionID?: string }; time?: { started: number } };
@@ -61,12 +52,14 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
   const dirty = new Set<string>();
 
   const withRequest = async (
-    input: RequestInput,
+    input: HarnessStartInput,
     run: (
       prepare: (id: string, deferBinding?: boolean) => Promise<void>,
       bind: () => Promise<void>,
     ) => Promise<HarnessSession>,
   ) => {
+    // Older supported SDKs predate these optional harness capabilities.
+    const bindCli = "bindCli" in input && typeof input.bindCli === "function" ? input.bindCli : undefined;
     const directory = input.cwd?.trim() || process.cwd();
     let ownsCliShell: ((pids: number[]) => Promise<boolean>) | undefined;
     let sessionId: string | undefined;
@@ -77,13 +70,14 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
       if (active.has(id)) throw new Error("OpenCode already has an active request for this session.");
       active.set(id, undefined);
       sessionId = id;
-      const token = requestToken(input);
-      if (!token && !input.bindCli && !dirty.has(id)) return;
+      const token =
+        "invocationToken" in input && typeof input.invocationToken === "string" ? input.invocationToken : "";
+      if (!token && !bindCli && !dirty.has(id)) return;
       await withServerUrl(async (baseUrl, owned) => {
         if (!owned) throw new Error("OpenCode requires an owned server for task credentials.");
         active.set(id, baseUrl);
         const url = buildRequestUrl(baseUrl, `/api/session/${encodeURIComponent(id)}/environment`, directory);
-        if (input.bindCli && owned.pid) {
+        if (bindCli && owned.pid) {
           // Replace the server environment so shells inherit neither its password nor a task credential.
           await writeEnvironment(fetcher, url, directory);
           dirty.delete(id);
@@ -107,9 +101,10 @@ export const createRequestEnvironment = (fetcher: OpencodeFetcher, withServerUrl
               )
             );
           };
-          const register = input.bindCli;
           const pid = owned.pid;
-          bind = () => register(pid);
+          bind = async () => {
+            await bindCli(pid);
+          };
           if (!deferBinding) await bind();
           return;
         }

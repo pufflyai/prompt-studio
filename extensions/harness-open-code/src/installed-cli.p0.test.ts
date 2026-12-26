@@ -176,11 +176,14 @@ test.if(enabled && process.platform !== "win32")(
         },
       };
       const session = await provider.start(context, input);
-      const verify = (session as typeof session & { ownsCliShell: (pids: number[]) => Promise<boolean> }).ownsCliShell;
-      verifier.resolve(verify);
+      if (!("ownsCliShell" in session) || typeof session.ownsCliShell !== "function") {
+        throw new Error("The native OpenCode session did not provide shell verification.");
+      }
+      const verify = session.ownsCliShell;
+      verifier.resolve(async (pids) => verify(pids));
       await session.done;
       expect(results).toEqual([false, true]);
-      expect(await verify!([process.pid])).toBe(false);
+      expect(await verify([process.pid])).toBe(false);
     } finally {
       await provider.dispose!(context);
       host.stop(true);
