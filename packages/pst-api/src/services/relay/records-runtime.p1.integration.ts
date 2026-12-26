@@ -7,6 +7,7 @@ import { openStore } from "pstdio-records";
 import { createAppRecordsBindings } from "../../app-records-bindings";
 import { EventBus } from "../../features/sync/event-bus";
 import { createCoreProjectInfo } from "../core-records/project-info";
+import { createNativeSessionPresence } from "../native-documents/session-presence";
 import { managerAssetFixture } from "../record-storage/manager-assets.fixture";
 import { readCloudProjectInfo } from "./cloud-project-info";
 import { createNativeRelayAccess } from "./native-relay-access";
@@ -96,6 +97,13 @@ test.each(["waiting", "complete"])("project and private sync preserve a recovere
   const owner = { projectId: context.scope.workbenchId, ownerId: "core" };
   const a = await managerAssetFixture(context, owner);
   const b = await managerAssetFixture(context, owner);
+  const presence = (deviceId: string, label: string) =>
+    createNativeSessionPresence({
+      deviceId,
+      identity: async () => ({ label, deviceName: deviceId }),
+    });
+  const sender = presence(a.deviceId, "Alice");
+  const reader = presence(b.deviceId, "Bob");
   const sources: ReturnType<typeof startRecordsProjectSync>[] = [];
   const channels: ReturnType<typeof createLiveConnection>[] = [];
   const controllers: AbortController[] = [];
@@ -129,6 +137,7 @@ test.each(["waiting", "complete"])("project and private sync preserve a recovere
     const deps = {
       extensionApiMode: recordsExtensionApi,
       ...createAppRecordsBindings(manager),
+      nativeDocuments: manager === a ? sender : reader,
       accountService: {
         async readManagedProjectPolicy() {
           if (manager === b && denyPolicy) throw new Error("Policy unavailable");
@@ -211,12 +220,29 @@ test.each(["waiting", "complete"])("project and private sync preserve a recovere
       "restarted project/private Records",
     );
     expect((await createCoreProjectInfo(b.records).read(owner.projectId)).name).toBe("Renamed before runtime");
+    const typing: unknown[] = [];
+    const stop = reader.typing.watch(owner.projectId, "ticket", (event) => typing.push(event));
+    try {
+      const signal = { participantId: crypto.randomUUID(), thread: null, active: true };
+      await sender.typing.send(owner.projectId, "other", signal);
+      await sender.typing.send(owner.projectId, "ticket", signal);
+      await sender.typing.send(owner.projectId, "ticket", { ...signal, active: false });
+      await until(() => typing.length >= 2, "typing after the receiver restarts");
+      expect(typing).toEqual([
+        { ...signal, deviceId: a.deviceId, name: "Alice" },
+        { ...signal, deviceId: a.deviceId, name: "Alice", active: false },
+      ]);
+    } finally {
+      stop();
+    }
   } finally {
     for (const controller of controllers) controller.abort();
     for (const source of sources) source.close();
     await Promise.allSettled(sources.map((source) => source.done));
     for (const channel of channels) channel.close();
     await Promise.allSettled(channels.map((channel) => channel.done));
+    sender.close();
+    reader.close();
     await Promise.all([a.close(), b.close()]);
     await relay.stop(true);
     await managerServer.stop(true);
