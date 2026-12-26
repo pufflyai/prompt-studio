@@ -7,6 +7,7 @@ import { runExtensionPreparation } from "./extension-preparation";
 import { deferWebviewEquationStyles } from "./extension-webview-equation-styles";
 import { emitWebviewFonts } from "./extension-webview-fonts";
 import { runCommand } from "./install-extension-dependencies";
+import { inlinePreviewImages } from "./preview-webview-images";
 
 import { extensionWebviewBuildOptions } from "./webview-build-options";
 
@@ -98,6 +99,7 @@ const runBuild = async (input: WebviewBuildInput, entryNaming: string) => {
     if (result.exitCode === 0) {
       deferWebviewEquationStyles(input.outdir, metafilePath);
       emitWebviewFonts(input.outdir);
+      if (!extensionWebviewBuildOptions.splitting) inlinePreviewImages(input.outdir);
       return { success: true, details: "" };
     }
     return { success: false, details: result.stderr.trim() || result.stdout.trim() || "Webview build failed." };
