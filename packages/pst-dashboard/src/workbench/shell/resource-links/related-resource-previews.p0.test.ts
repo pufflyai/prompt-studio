@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { RelatedResourceOpenings } from "@pstdio/sdk/extensions";
 import { opening, ref, setup } from "./related-resource-openings.fixture";
+import { relatedResourceStateKey } from "./related-resource-page-key";
 
 test("opens only explicitly opted-in resources in their requested trays without changing route or focus", async () => {
   const s = setup([
@@ -316,4 +317,36 @@ test("an owned resource menu cannot become the related viewer's selection", asyn
   expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("related");
   expect(s.workbench.shell.getRegionState("side").open).toBe(true);
   s.controller.dispose();
+});
+
+test("former Project bottom previews open in Side and respect its visibility preference", async () => {
+  const s = setup([opening("legacy", "secondary")], {}, ["main", "side"]);
+  await s.controller.open(s.source);
+  expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("legacy");
+  s.workbench.shell.setRegionOpen("side", false);
+  s.workbench.pageLocations.navigate({ kind: "page", page: { kind: "page", id: "home", extensionId: "example" } });
+  s.workbench.pageLocations.navigate(s.target(s.source));
+  await s.controller.open(s.source);
+  expect(s.workbench.shell.getRegionState("side").open).toBe(false);
+  s.controller.dispose();
+});
+
+test("a redirected Project preview remembers a closed Bottom unless Side has its own choice", async () => {
+  for (const preferSide of [false, true]) {
+    const s = setup([opening("legacy", "secondary")], {}, ["main", "side"]);
+    const scopeId = relatedResourceStateKey(s.workbench.pages.store.getState(), s.source);
+    await s.workbench.preferences.setOwnedValue(
+      "workbench.related-resources",
+      "panels",
+      {
+        secondary: { visible: false },
+        ...(preferSide ? { side: { visible: true } } : {}),
+      },
+      { scope: "user", scopeId },
+    );
+    await s.controller.open(s.source);
+    expect(s.workbench.shell.getRegionState("side").open).toBe(preferSide);
+    s.controller.dispose();
+    s.workbench.dispose();
+  }
 });

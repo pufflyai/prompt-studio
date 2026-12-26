@@ -87,6 +87,16 @@ export const applyPgliteMigrations = async (
       if (previous && Number(previous.created_at) >= migration.folderMillis) continue;
       if (migration.folderMillis === 1797199907799 && Number(previous?.created_at) === 1796976818847)
         await stopInstructionDispatches(tx);
+      // Earlier releases stored retired settings and token ownership in shared preferences.
+      if (migration.folderMillis === 1797329384238)
+        await tx.exec(`
+        DELETE FROM preferences WHERE extension_id = '' AND (
+          (scope = 'global' AND scope_id = 'global' AND key IN ('notifications_enabled','machine_tokens_enabled','max_concurrent_sessions'))
+          OR (scope = 'project' AND key LIKE 'automation-token-owner:%')
+        );
+        UPDATE workspaces SET provider_id = 'pstdio.worktree'
+          WHERE provider_id = 'pstdio.git-workspaces.workspace-type.git';
+      `);
       await tx.exec(migration.sql.join("\n"));
       // Install released owner IDs when 0011 creates the identity column.
       if (migration.folderMillis === 1795380506774) await layoutImport?.(tx);

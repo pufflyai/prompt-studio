@@ -309,7 +309,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       <ViewLayout
         name="controls"
         parts={{
-          notice: read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null,
+          notice: read.error ? (
+            <RendererReadNotice initial={!read.value} error={read.error} retry={read.retry} />
+          ) : null,
           actions: actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>,
           fields: (
             <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>

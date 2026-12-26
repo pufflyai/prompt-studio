@@ -26,6 +26,4 @@ export const availabilitySchema = z.object({
 });
 
 export const agentInfoResponseSchema = agentInfoSchema;
-export const agentInfoListResponseSchema = z.array(agentInfoResponseSchema);
 export const agentModelResponseSchema = agentModelSchema;
-export const agentModelsListResponseSchema = z.array(agentModelResponseSchema);

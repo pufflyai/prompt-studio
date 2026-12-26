@@ -4,6 +4,7 @@ import type { DragEvent } from "react";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { ListRow } from "../list-row/list-row";
 import type { ListRowItem } from "../list-row/list-row.types";
+import { carryNativeDrag } from "../primitives/drag-motion";
 import { nativeReorderMotion } from "../primitives/reorder-motion";
 import { Tooltip } from "../primitives/tooltip";
 import type { FlattenedKanbanRendererListItem, KanbanRendererListItem } from "./kanban-renderer-list";
@@ -190,7 +191,17 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
     event.stopPropagation();
     event.dataTransfer.setData("text/plain", item.id);
     event.dataTransfer.effectAllowed = "move";
-    onDraggedItemChange({ id: item.id, height: event.currentTarget.offsetHeight });
+    const source = event.currentTarget;
+    carryNativeDrag({
+      dataTransfer: event.dataTransfer,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      source,
+      axis: "y",
+      id: item.id,
+      list: source.closest("[data-kanban-list]"),
+    });
+    onDraggedItemChange({ id: item.id, height: source.offsetHeight });
     onDropTargetChange(null);
   };
 
@@ -241,13 +252,10 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
     >
       <ListRow
         {...rowItem}
+        data-reorder-item={item.id}
         borderBottomWidth="1px"
         borderBottomColor="border.subtle"
-        {...nativeReorderMotion(
-          props.offset ?? 0,
-          props.offset !== undefined && item.id === draggedItemId,
-          props.offset !== undefined,
-        )}
+        {...nativeReorderMotion(props.offset ?? 0, item.id === draggedItemId, props.offset !== undefined)}
         aria-label={isGroup ? undefined : item.title}
         // Group headers sit flush in the list like resource rows: same density as compact, no rounded corners.
         variant={isGroup ? "full-width" : "collection"}

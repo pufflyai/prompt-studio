@@ -1,15 +1,13 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { revealTreeEntry } from "../helpers/tree-entry";
-import { expect, type Locator, mergeTests, type Page, test as sessionTest } from "../scripts/session-test";
+import { expect, type Locator, type Page, test as sessionTest } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { test as notificationTest } from "./helpers/notification-settings";
 import { openSidenavPanelMenu, showSidenavEntry } from "./helpers/sidenav-navigation";
 
-const test = mergeTests(notificationTest, sessionTest);
-test.use({ notificationsEnabled: true });
+const test = sessionTest;
 
 // Host rows lead each slot; Home is an ordinary extension row after them.
-const allSectionRowNames = ["Search", "Home", "Notifications", "Sessions", "Tickets", "Files", "Workspaces"] as const;
+const allSectionRowNames = ["Search", "Home", "Sessions", "Tickets", "Files", "Workspaces"] as const;
 const withoutWorkspaces = allSectionRowNames.filter((name) => name !== "Workspaces");
 
 const createProject = async (request: import("@playwright/test").APIRequestContext, folderPath?: string) => {
@@ -63,7 +61,7 @@ const prepareDashboard = async (page: Page, projectId: string) => {
 };
 
 const row = (sidenav: Locator, name: (typeof allSectionRowNames)[number]) =>
-  name === "Workspaces" || name === "Notifications"
+  name === "Workspaces"
     ? sidenav
         .getByRole("option", {
           name: new RegExp(`^${name}(?:\\s|$)`),
@@ -176,7 +174,9 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
       .getByRole("list", { name: "Project Workspaces", exact: true })
       .getByRole("button", { name: "Hide Workspaces", exact: true }),
   ).toBeVisible();
-  for (const name of ["Header", "Navigation", "Footer"]) {
+  // The host no longer contributes any rows to the Navigation section.
+  await expect(hide("Navigation")).toHaveCount(0);
+  for (const name of ["Header", "Footer"]) {
     await expect(hide(name)).toBeVisible();
   }
   await hide("Workspaces").click();
@@ -222,7 +222,7 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
   await expectSidenavSections(sidenav);
 
   const resetTopEdges = await Promise.all(
-    [row(sidenav, "Search"), row(sidenav, "Notifications")].map(async (item) => (await item.boundingBox())!.y),
+    [row(sidenav, "Search"), row(sidenav, "Home")].map(async (item) => (await item.boundingBox())!.y),
   );
   expect(resetTopEdges[0]).toBeLessThan(resetTopEdges[1]);
 });

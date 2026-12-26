@@ -144,9 +144,31 @@ export const sendingInterrupted = (delivery: Delivery, workerId: string | undefi
   delivery.status === "sending" &&
   (delivery.workerId !== workerId || !attempting.has(attemptKey(workerId, delivery.id)));
 
-const canDispatch = (delivery: Delivery, at: number) =>
+export const canDispatch = (delivery: Delivery, at: number) =>
   (delivery.status === "queued" || (delivery.status === "failed" && delivery.retryAt !== null)) &&
   (delivery.retryAt === null || at >= delivery.retryAt);
+
+// Sleep may outlast the window before a Slack reply or routine can run.
+// Reauthorize unsent work on wake, including explicit rate limits. Keep
+// both the attempt cap and the maximum wait for any individual retry.
+const resumable = (delivery: Delivery) =>
+  !delivery.target.teamId.startsWith("@") &&
+  (delivery.target.threadTs || delivery.post?.routineId || delivery.id.startsWith("alert-")) &&
+  (delivery.attempts === 0 || delivery.error === "rate_limited" || delivery.error === "authorization_pending");
+
+// Never turn a manual retry into work that can outlive the delivery window.
+// A concurrent settlement wins the revision check in update().
+export const deferAuthorization = async (journal: DeliveryJournal, delivery: Delivery) => {
+  if (!resumable(delivery) || !canDispatch(delivery, Date.now())) return;
+  return update(journal, delivery, {
+    status: "failed",
+    error: "authorization_pending",
+    retryAt: Date.now() + 60_000,
+  });
+};
+
+const expired = (delivery: Delivery, now: number) =>
+  delivery.attempts >= maxAttempts || (!resumable(delivery) && now >= delivery.createdAt + deliveryWindowMs);
 
 type DispatchInput = {
   id: string;
@@ -169,7 +191,7 @@ const attemptDelivery = async ({
 }: DispatchInput) => {
   const pending = await journal.read(id);
   if (!pending || !canDispatch(pending, now())) return pending;
-  if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
+  if (expired(pending, now())) {
     return update(journal, pending, { status: "failed", error: "retry_window_expired", retryAt: null });
   }
   const permission = await authorize(pending);
@@ -228,8 +250,10 @@ const attemptDelivery = async ({
       break;
     case "rateLimited": {
       const backoffMs = 1000 * 2 ** (sending.attempts - 1);
-      const retryAt = now() + Math.max(backoffMs, outcome.retryAfterMs);
-      const canRetry = sending.attempts < maxAttempts && retryAt < sending.createdAt + deliveryWindowMs;
+      const at = now();
+      const retryAt = at + Math.max(backoffMs, outcome.retryAfterMs);
+      const start = resumable(pending) ? at : sending.createdAt;
+      const canRetry = sending.attempts < maxAttempts && retryAt < start + deliveryWindowMs;
       return update(journal, sending, { status: "failed", error: "rate_limited", retryAt: canRetry ? retryAt : null });
     }
     case "rejected":

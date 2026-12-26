@@ -4,9 +4,9 @@ import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const response = await request.get(`${apiBase}/v1/projects`);
+  const response = await request.get(`${apiBase}/v1/projects/query`);
   expect(response.ok()).toBe(true);
-  for (const project of (await response.json()) as Array<{ id: string }>) {
+  for (const project of (await response.json()).items as Array<{ id: string }>) {
     expect((await request.delete(`${apiBase}/v1/projects/${project.id}`)).ok()).toBe(true);
   }
 };
@@ -54,7 +54,7 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   const forward = nav.getByRole("button", { name: "Navigate forward" });
   const appHeader = page.getByRole("banner", { name: "App header", exact: true });
   const controls = appHeader.getByRole("group", { name: "Panel controls" });
-  const showSecondary = controls.getByRole("button", { name: "Show Bottom Panel" });
+  const bottomToggle = controls.getByRole("button", { name: /Bottom Panel/ });
 
   await expect(
     page.locator('[data-workbench-region="status"]').getByRole("group", { name: "Panel controls" }),
@@ -70,10 +70,7 @@ test("keeps project and panel controls above page navigation", async ({ page, re
     "aria-pressed",
     "true",
   );
-  await expect(showSecondary).toHaveAttribute("aria-pressed", "false");
-  await showSecondary.click();
-  const secondary = controls.getByRole("button", { name: "Hide Bottom Panel" });
-  await expect(secondary).toHaveAttribute("aria-pressed", "true");
+  await expect(bottomToggle).toHaveCount(0);
   await expect(page.getByTestId("workbench-side-panel-floating")).toBeHidden();
   // A session can be started from any project location, so the Tickets board offers the
   // Side Panel exactly as the Workspaces view does. Global controls stay in host chrome.
@@ -192,15 +189,16 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   expect(await chatInputNode!.evaluate((element) => element.isConnected)).toBe(true);
 });
 
-test("keeps the Secondary Panel closed from Workspaces until requested", async ({ page, request }) => {
+test("opens Side from the keyboard after switching Project pages", async ({ page, request }) => {
   await deleteAllProjects(request);
   const project = await createProject(request);
   await prepareDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/tickets`);
 
   const controls = page.getByRole("group", { name: "Panel controls" });
-  const showSecondary = controls.getByRole("button", { name: "Show Bottom Panel" });
-  await expect(showSecondary).toHaveAttribute("aria-pressed", "false");
+  const bottomToggle = controls.getByRole("button", { name: /Bottom Panel/ });
+  await expect(controls).toBeVisible();
+  await expect(bottomToggle).toHaveCount(0);
 
   await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
   await expect(
@@ -210,11 +208,13 @@ test("keeps the Secondary Panel closed from Workspaces until requested", async (
       .filter({ hasText: "Project folder" })
       .first(),
   ).toBeVisible();
-  await expect(showSecondary).toHaveAttribute("aria-pressed", "false");
-  await showSecondary.click();
-
-  await expect(controls.getByRole("button", { name: "Hide Bottom Panel" })).toHaveAttribute("aria-pressed", "true");
-  const secondaryPanel = page.locator('[data-workbench-region="secondary"]');
-  await expect(secondaryPanel).toBeVisible();
-  await expect(secondaryPanel.getByRole("button", { name: "Add panel" })).toBeVisible();
+  await expect(controls).toBeVisible();
+  await expect(bottomToggle).toHaveCount(0);
+  await page.keyboard.press("Alt+Shift+E");
+  const side = page.locator('[data-workbench-panel="side"]:visible');
+  await expect(side.getByRole("button", { name: "Add panel" })).toBeVisible();
+  await page.keyboard.press("Alt+Shift+B");
+  await expect(side).toBeVisible();
+  await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);
+  await expect(bottomToggle).toHaveCount(0);
 });

@@ -328,17 +328,7 @@ test.each(
       details,
     });
     await insertAutomationRun(db, `${planner}.opaque-run`, planner, now);
-    await db.insert(s.automation_tokens).values({
-      id: "user-token",
-      project_id: "project",
-      name: planner,
-      created_by: "user",
-      created_at: now,
-      token_prefix: "test",
-      token_digest: "digest",
-      command_scopes_json: [],
-      expires_at: "2099-01-01",
-    });
+
     await migrateExtensionIdentities(db, { extensionId: "pstdio.planner" });
     expect((await resourceLinkQuery(db))[0]).toMatchObject({
       source_owner: endpoint === "source" ? "pstdio.planner" : "pstdio",
@@ -351,7 +341,6 @@ test.each(
       id: `${planner}.opaque-run`,
       principal: "extension:pstdio.planner",
     });
-    expect((await db.select().from(s.automation_tokens))[0]).toMatchObject({ id: "user-token", name: planner });
     if (!marked)
       expect((await readDocumentHistory(db)).rows.filter((row) => row.document_id === "other-owner")).toMatchObject([
         { document_id: "other-owner", state: new Uint8Array([17]) },

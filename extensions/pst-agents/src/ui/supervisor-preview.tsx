@@ -93,7 +93,6 @@ export function PreviewMemories({ t }: { t: Translate }) {
 }
 
 interface PreviewRoutine {
-  revision?: string;
   cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
   id: string;
   name: string;
@@ -116,7 +115,6 @@ function routine(id: string, name: string, prompt: string, time = "09:00"): Prev
     name,
     prompt,
     time,
-    revision: id ? crypto.randomUUID() : undefined,
     enabled: true,
     dueAt: nextTime(time),
   };
@@ -127,7 +125,6 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
     {
       ...projectStatusCheck,
       id: "status",
-      revision: "5d4ce837-2c96-4aaa-acac-a740b1d67a1a",
       enabled: true,
       dueAt: nextOccurrence(
         projectStatusCheck.time,
@@ -141,6 +138,12 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
   ]);
   const [edit, setEdit] = useState<PreviewRoutine>();
   const [running, setRunning] = useState<string>();
+  const [wake] = useState(() => ({
+    id: "wake",
+    kind: "wake" as const,
+    title: "Check the pull request after CI finishes.",
+    dueAt: new Date(Date.now() + 30 * 60000).toISOString(),
+  }));
   const [cancelled, setCancelled] = useState<string[]>([]);
   useEffect(() => {
     if (!running) return;
@@ -154,7 +157,7 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
       onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
       onCancel={() => setEdit(undefined)}
       onSave={() => {
-        const saved = { ...edit, id: edit.id || crypto.randomUUID(), revision: crypto.randomUUID() };
+        const saved = { ...edit, id: edit.id || crypto.randomUUID() };
         if (edit.id) setRoutines(routines.map((item) => (item.id === edit.id ? saved : item)));
         else setRoutines([saved, ...routines]);
         setEdit(undefined);
@@ -162,11 +165,14 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
     />
   );
   return {
-    actions: routines
-      .filter((item) => item.enabled && !cancelled.includes(item.id))
-      .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
-      .slice(0, 3)
-      .map(({ id, name, dueAt }) => ({ id, title: name, dueAt })),
+    actions: [
+      ...routines
+        .filter((item) => item.enabled)
+        .map(({ id, name, dueAt }) => ({ kind: "routine" as const, id, title: name, dueAt })),
+      wake,
+    ]
+      .filter((item) => !cancelled.includes(item.id))
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
     cancel: (id: string) => setCancelled((current) => [...current, id]),
     panel: (
       <Stack gap="md">
@@ -192,9 +198,7 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
               onRun={() => setRunning(item.id)}
               onPause={() =>
                 setRoutines(
-                  routines.map((entry) =>
-                    entry.id === item.id ? { ...entry, enabled: !entry.enabled, revision: crypto.randomUUID() } : entry,
-                  ),
+                  routines.map((entry) => (entry.id === item.id ? { ...entry, enabled: !entry.enabled } : entry)),
                 )
               }
             />

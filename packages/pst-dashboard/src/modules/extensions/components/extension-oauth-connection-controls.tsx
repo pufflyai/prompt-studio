@@ -1,9 +1,10 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionOAuthStatus } from "@pstdio/sdk/extensions";
-import { CopyButton } from "@pstdio/ui";
+import { CopyButton, SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ConnectionMenu } from "./connection-credential-settings";
 
 const key = "projectSettings.extensionsPanel.connections";
 const statuses = {
@@ -13,7 +14,11 @@ const statuses = {
   reconnect_required: "oauthReconnectRequired",
 } as const;
 
+const connectedStates: (string | undefined)[] = ["connected", "reconnect_required"];
+
 interface OAuthConnectionControlsProps {
+  /** A disabled extension can only be disconnected. */
+  removalOnly?: boolean;
   label: string;
   status: ExtensionOAuthStatus["status"] | undefined;
   authorizationFailed?: boolean;
@@ -44,67 +49,86 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
     onRetry,
   } = props;
   const { t } = useTranslation("projects");
+  const removable = props.removalOnly ? status !== "disconnected" : connectedStates.includes(status);
+  const options = [
+    ...(setupUrl
+      ? [
+          {
+            key: "setup",
+            label: t(`${key}.oauthSetup`),
+            icon: <ArrowUpRight size={14} />,
+            onClick: () => void window.open(setupUrl, "_blank", "noopener,noreferrer"),
+          },
+        ]
+      : []),
+    ...(removable ? [{ key: "disconnect", label: t(`${key}.oauthDisconnect`), onClick: onDisconnect }] : []),
+  ];
   const connected = status === "connected";
   const authorizing = status === "authorizing";
+  const description = status && t(`${key}.${authorizationFailed ? "oauthAuthorizationFailed" : statuses[status]}`);
   return (
-    <Stack position="relative" gap="sm" borderWidth="1px" borderColor="border.subtle" borderRadius="md" padding="md">
+    <Stack position="relative" gap="0">
       {error}
-      <Stack gap="0">
-        <Text textStyle="label/S/medium">{label}</Text>
-        {status && (
-          <Text role="status" textStyle="label/XS" color={connected ? "fg.success" : "fg.muted"}>
-            {t(`${key}.${authorizationFailed ? "oauthAuthorizationFailed" : statuses[status]}`)}
-          </Text>
+      <SettingsGroup>
+        <SettingsRow
+          label={label}
+          wide
+          description={
+            <Text as="span" role="status">
+              {failed ? t(`${key}.oauthStatusFailed`) : description}
+            </Text>
+          }
+        >
+          <HStack gap="xs" flexWrap="wrap">
+            {setupUrl && authorizing && (
+              <Button size="xs" variant="outline" asChild>
+                <a href={setupUrl} target="_blank" rel="noopener noreferrer">
+                  {t(`${key}.oauthSetup`)}
+                  <ArrowUpRight size={12} />
+                </a>
+              </Button>
+            )}
+            {failed && (
+              <Button size="xs" variant="outline" onClick={onRetry}>
+                {t("opening.retry")}
+              </Button>
+            )}
+            {!props.removalOnly && !failed && !connected && !(authorizing && authorizationUrl) && (
+              <Button size="xs" disabled={!status || Boolean(busy)} loading={busy === "connect"} onClick={onConnect}>
+                {t(`${key}.${status === "reconnect_required" ? "reconnect" : "connect"}`)}
+              </Button>
+            )}
+            {authorizing && authorizationUrl && (
+              <Button size="xs" asChild>
+                <a href={authorizationUrl} target="_blank" rel="noopener noreferrer">
+                  {t(`${key}.openProviderSignIn`)}
+                </a>
+              </Button>
+            )}
+            {authorizing && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={Boolean(busy)}
+                loading={busy === "disconnect"}
+                onClick={onDisconnect}
+              >
+                {t(`${key}.oauthCancel`)}
+              </Button>
+            )}
+            {!authorizing && !busy && <ConnectionMenu label={label} actions={options} />}
+          </HStack>
+        </SettingsRow>
+        {authorizing && userCode && (
+          <HStack gap="xs" flexWrap="wrap" paddingX="md" paddingBottom="sm">
+            <Text textStyle="label/XS">{t(`${key}.oauthEnterCode`)}</Text>
+            <Text as="code" userSelect="all" fontFamily="mono">
+              {userCode}
+            </Text>
+            <CopyButton size="2xs" text={() => userCode} label={t(`${key}.oauthCopyCode`)} />
+          </HStack>
         )}
-        {failed && <Text textStyle="label/XS">{t(`${key}.oauthStatusFailed`)}</Text>}
-      </Stack>
-      {authorizing && userCode && (
-        <HStack gap="xs" flexWrap="wrap">
-          <Text textStyle="label/XS">{t(`${key}.oauthEnterCode`)}</Text>
-          <Text as="code" userSelect="all" fontFamily="mono">
-            {userCode}
-          </Text>
-          <CopyButton size="2xs" text={() => userCode} label={t(`${key}.oauthCopyCode`)} />
-        </HStack>
-      )}
-      <HStack gap="xs" flexWrap="wrap">
-        {setupUrl && !authorizing && (
-          <Button size="2xs" variant="outline" asChild>
-            <a href={setupUrl} target="_blank" rel="noopener noreferrer">
-              {t(`${key}.oauthSetup`)}
-              <ArrowUpRight size={12} />
-            </a>
-          </Button>
-        )}
-        {failed && (
-          <Button size="2xs" variant="outline" onClick={onRetry}>
-            {t("opening.retry")}
-          </Button>
-        )}
-        {!failed && !connected && !(authorizing && authorizationUrl) && (
-          <Button size="2xs" disabled={!status || Boolean(busy)} loading={busy === "connect"} onClick={onConnect}>
-            {t(`${key}.${status === "reconnect_required" ? "reconnect" : "connect"}`)}
-          </Button>
-        )}
-        {authorizing && authorizationUrl && (
-          <Button size="2xs" asChild>
-            <a href={authorizationUrl} target="_blank" rel="noopener noreferrer">
-              {t(`${key}.openProviderSignIn`)}
-            </a>
-          </Button>
-        )}
-        {(connected || authorizing || status === "reconnect_required") && (
-          <Button
-            size="2xs"
-            variant="outline"
-            disabled={Boolean(busy)}
-            loading={busy === "disconnect"}
-            onClick={onDisconnect}
-          >
-            {t(`${key}.${authorizing ? "oauthCancel" : "oauthDisconnect"}`)}
-          </Button>
-        )}
-      </HStack>
+      </SettingsGroup>
     </Stack>
   );
 };

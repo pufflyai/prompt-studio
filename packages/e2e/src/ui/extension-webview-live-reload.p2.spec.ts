@@ -48,8 +48,8 @@ const bypassOnboarding = async (page: import("@playwright/test").Page, projectId
 };
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
-  const projects = (await res.json()) as { id: string }[];
+  const res = await request.get(`${apiBase}/v1/projects/query`);
+  const projects = (await res.json()).items as { id: string }[];
   for (const project of projects) {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
   }

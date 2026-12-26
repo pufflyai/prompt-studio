@@ -120,10 +120,10 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
   } = props;
   const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   const composerStyles = useSlotRecipe({ recipe: chatComposerRecipe })({ workspace: hasWorkspaceHub });
-  const hasQueuedFollowUps = queuedFollowUps.length > 0;
-
   const hasPendingResponse = Boolean(chatInputQuestionPrompt || composerDecision);
   const editing = queuedComposer.isEditing && !hasPendingResponse;
+  // A question or decision suspends the edit, so the queue is available again until editing resumes.
+  const hasQueuedFollowUps = !editing && queuedFollowUps.length > 0;
   const editor = <QueuedComposerInput {...props} editing={editing} hasQueuedFollowUps={hasQueuedFollowUps} />;
   return (
     <Stack gap="0" css={composerStyles.root} data-workbench-composer="">
@@ -137,7 +137,7 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
           <Box ms="auto" ref={workspaceActivityRef} />
         </Flex>
         {composerHeader}
-        {composerFallback && readOnlyQueue && (
+        {composerFallback && readOnlyQueue && !editing && (
           <QueuedFollowUpList
             items={queuedFollowUps}
             steeringUnavailableReason={queueSteeringUnavailableReason}
@@ -148,22 +148,20 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
         {!composerFallback && (
           <>
             <QueuedFollowUpList
+              hidden={editing}
               items={queuedFollowUps}
               readOnly={readOnlyQueue}
-              editor={editing && !queuedComposer.createNew ? editor : undefined}
-              retainedEditor={editing && queuedComposer.createNew ? editor : undefined}
-              retainedEditorPosition={queuedComposer.editingItem?.position}
               dirtyItemIds={[...queuedComposer.dirtyItemIds, ...unsavedQueueItemIds]}
               steeringUnavailableReason={queueSteeringUnavailableReason}
               onSteer={onQueuedFollowUpSteer}
               onCombine={onQueuedFollowUpCombine}
-              editingItemId={queuedComposer.editingItemId}
               itemKeys={queuedComposer.itemKeys}
               onEdit={onQueuedFollowUpUpdate && !keepDraftVisibleForQuestion ? queuedComposer.edit : undefined}
               onRemove={onQueuedFollowUpRemove}
               onMove={onQueuedFollowUpMove}
             />
-            {!hasPendingResponse &&
+            {!queuedComposer.isEditing &&
+              !hasPendingResponse &&
               queuedComposer.retainedEdits.map(({ key, text }) => (
                 <Box key={key} css={styles.draft} asChild>
                   <button
@@ -175,16 +173,9 @@ const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
                   </button>
                 </Box>
               ))}
-            {editing && (
-              <Box css={styles.draft} asChild>
-                <button type="button" onClick={queuedComposer.selectDraft} aria-label="Edit saved draft">
-                  {queuedComposer.draftValue || "Saved draft · select to edit"}
-                </button>
-              </Box>
-            )}
           </>
         )}
-        {!editing && (!composerFallback || hasPendingResponse) && editor}
+        {(!composerFallback || hasPendingResponse) && editor}
       </Box>
     </Stack>
   );

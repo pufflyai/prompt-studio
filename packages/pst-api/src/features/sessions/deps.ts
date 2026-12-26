@@ -17,6 +17,5 @@ export type SessionsRouteDeps = Pick<
   | "settingsService"
   | "workspaceService"
   | "localDevice"
-  | "workspaceCapacityService"
   | "workspaceSessionService"
 >;

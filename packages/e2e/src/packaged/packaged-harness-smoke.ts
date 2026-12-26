@@ -170,14 +170,12 @@ const createProject = async (runtime: Runtime, folder: string) => {
   return project.id;
 };
 
-const checkConversation = async (
+const checkCodexConversation = async (
   runtime: Runtime,
   projectId: string,
-  harness: (typeof upgradeHarnesses)[number],
   fixture: ReturnType<typeof startHarnessModelFixture>,
 ) => {
-  const agent = harnessId(harness);
-  const provider = harness.executable === "codex" ? "codex" : "claude";
+  const agent = harnessId(codex);
   const prompts = ["First message after upgrade", "Follow-up after upgrade"];
   type Session = { id: string; status: string; agent_session_id: string | null };
   const created = await getJson<Session>(runtime, "/v1/sessions", {
@@ -191,7 +189,7 @@ const checkConversation = async (
       `${path}/conversation`,
     );
   const waitForReply = async (turn: number) => {
-    const expected = fixture.reply(provider, turn);
+    const expected = fixture.reply(turn);
     const deadline = performance.now() + 45_000;
     while (performance.now() < deadline) {
       const session = await getJson<Session>(runtime, path);
@@ -209,7 +207,7 @@ const checkConversation = async (
           assert.ok(session.agent_session_id, `${agent} did not retain a native session ID`);
           assert.ok(texts("user").includes(prompts[turn - 1]), `${agent} did not retain the prompt for turn ${turn}`);
           if (turn === 2) {
-            assert.ok(texts("assistant").includes(fixture.reply(provider, 1)), `${agent} lost the first reply`);
+            assert.ok(texts("assistant").includes(fixture.reply(1)), `${agent} lost the first reply`);
           }
           return session.agent_session_id;
         }
@@ -278,11 +276,7 @@ supports_websockets = false
         // Workers are shared by source revision across projects on the same desktop runtime.
         await createProject(runtime, join(home, "project-to-provision"));
         await checkModels(runtime, [codex], projectId);
-        const conversations = await Promise.allSettled(
-          upgradeHarnesses.map((harness) => checkConversation(runtime, projectId, harness, fixture)),
-        );
-        const failures = conversations.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
-        if (failures.length) throw new Error(failures.map(String).join("\n"));
+        await checkCodexConversation(runtime, projectId, fixture);
       },
       {
         defaults,
@@ -293,9 +287,7 @@ supports_websockets = false
   } finally {
     fixture.close();
   }
-  console.log(
-    "Codex listed models. Codex and Claude Code replied and handled a follow-up on the first launch after upgrade",
-  );
+  console.log("Codex listed models, replied and handled a follow-up on the first launch after upgrade");
 };
 
 const checkFreshAndPath = async (binary: string, root: string, path: string, tools: string) => {

@@ -1,11 +1,5 @@
 import { Flex } from "@chakra-ui/react";
-import {
-  HostStorageScope,
-  ResizableSplitLayout,
-  type ThemePreferenceStorage,
-  UiScopeProvider,
-  UiScopeRoot,
-} from "@pstdio/ui";
+import { HostStorageScope, type ThemePreferenceStorage, UiScopeProvider, UiScopeRoot } from "@pstdio/ui";
 import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
@@ -16,7 +10,6 @@ import { WorkbenchKeyboardLayer } from "../keybindings/keyboard-layer";
 import { WorkbenchKeybindingDispatcher } from "../keybindings/workbench-keybinding-dispatcher";
 import { WorkbenchPanelMenuHosts } from "../panel-menu/panel-menu-hosts";
 import { movePanelHost } from "../region/move-panel-host";
-import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
 import { WorkbenchPanelViewHosts } from "../region/panel-view-hosts";
 import { useWorkbenchPanelHeaderVisible } from "../region/region-tabs";
 import { WorkbenchTabDragProvider } from "../region/tab-drag-context";
@@ -24,7 +17,7 @@ import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { usePanelResizePreview, ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 import { previewRetainedSidePanel } from "../side-panel/preview-retained-side-panel";
-import { WorkbenchFloatingSidePanel } from "../side-panel/side-panel";
+import { WorkbenchAttachedSidePanel, WorkbenchFloatingSidePanel } from "../side-panel/side-panel";
 import { useWorkbenchFileIconThemePreferences } from "../theme/use-workbench-file-icon-theme-preferences";
 import { useWorkbenchThemePreferences } from "../theme/use-workbench-theme-preferences";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
@@ -34,14 +27,17 @@ import { FullscreenKeyboard } from "./fullscreen-controls";
 import { WorkbenchOverlayLayer } from "./overlay-layer";
 import { CONTENT_MIN_SIZE_PX } from "./panel-default-sizes";
 import { useSidenavContextActions } from "./use-sidenav-context-actions";
-import { useWorkbenchArrangement } from "./use-workbench-arrangement";
 import { useWorkbenchLayoutFlags } from "./use-workbench-layout-flags";
 import { WorkbenchArrangementFrame } from "./workbench-arrangement";
 import { WorkbenchBody } from "./workbench-body";
+import { WorkbenchColumns } from "./workbench-columns";
 import { resolvePanelCollapsible } from "./workbench-panel-state";
 import { WORKBENCH_STATUS_BAR_HEIGHT, WorkbenchSidenav, WorkbenchStatusBar } from "./workbench-panels";
-import { WorkbenchSidePanelBoundary } from "./workbench-side-panel-boundary";
-import { WorkbenchSidePanelRegionHeader, WorkbenchSidePanelRegionPortal } from "./workbench-side-panel-layout";
+import {
+  useSidePanelSplit,
+  WorkbenchSidePanelRegionHeader,
+  WorkbenchSidePanelRegionPortal,
+} from "./workbench-side-panel-layout";
 import { WorkbenchSingleTab } from "./workbench-single-tab";
 
 interface WorkbenchProps {
@@ -99,7 +95,6 @@ const WorkbenchContent = (
 ) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
-  const arrangement = useWorkbenchArrangement(workbench);
   const active = useContext(ViewActivityContext);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
@@ -156,58 +151,55 @@ const WorkbenchContent = (
     />
   );
 
-  const contentWithSidenav = (
-    <WorkbenchPanelDropFrame workbench={workbench} region="sidenav">
-      <ResizableSplitLayout
-        flex="1"
-        minH="0"
-        minW="0"
-        resizablePanel={
+  const sideSplit = useSidePanelSplit(workbench, showAttachedSidePanel, () =>
+    sidePreview.beginPreview(() => previewRetainedSidePanel(sidePanelHost, attachedSidePanelSlot)),
+  );
+  const columns = (
+    <WorkbenchColumns
+      workbench={workbench}
+      content={{
+        sidenav: (
           <ViewActivityContext value={active && sidenavVisible}>
             <ViewPreviewContext value={sidenavPreview.previewing}>
               <WorkbenchSidenav workbench={workbench} contextActions={props.contextActions} />
             </ViewPreviewContext>
           </ViewActivityContext>
-        }
-        resizableSide={arrangement.sidenav}
-        previewingPlacement={arrangement.previewingPlacement}
-        contentPanel={
-          <WorkbenchSidePanelBoundary
+        ),
+        main: contentWithMainPanel,
+        side: (
+          <WorkbenchAttachedSidePanel
             workbench={workbench}
-            showAttachedSidePanel={showAttachedSidePanel}
-            contentFrame={contentWithMainPanel}
-            sideHeader={sideHeader}
-            contentMinSizePx={CONTENT_MIN_SIZE_PX}
-            onAttachedSlotChange={setAttachedSidePanelSlot}
-            onReopenPreview={() =>
-              sidePreview.beginPreview(() => {
-                return previewRetainedSidePanel(sidePanelHost, attachedSidePanelSlot);
-              })
-            }
+            contentSlotRef={setAttachedSidePanelSlot}
+            header={sideHeader}
           />
-        }
-        collapsed={!sidenavVisible}
-        resizable={sidenavPolicy.resizable}
-        collapsible={sidenavPolicy.canClose && sidenavCollapsible}
-        reopenOnDrag={!fullscreen.active && showSidenav && sidenavPolicy.canOpen}
-        defaultSizePx={sidenavSize.defaultPx}
-        minSizePx={sidenavSize.minPx}
-        maxSizePx={sidenavSize.maxPx}
-        contentMinSizePx={CONTENT_MIN_SIZE_PX}
-        resizeLabel={translate("resizeSidenav")}
-        onReopenPreview={() => sidenavPreview.beginPreview()}
-        onSizeChange={(width) => workbench.shell.setRegionSize("sidenav", width)}
-        onCollapsedChange={(collapsed) => {
-          if (!collapsed || sidenavCollapsible) setPanelOpen("sidenav", !collapsed);
-        }}
-      />
-    </WorkbenchPanelDropFrame>
+        ),
+      }}
+      splits={{
+        sidenav: {
+          collapsed: !sidenavVisible,
+          resizable: sidenavPolicy.resizable,
+          collapsible: sidenavPolicy.canClose && sidenavCollapsible,
+          reopenOnDrag: !fullscreen.active && showSidenav && sidenavPolicy.canOpen,
+          defaultSizePx: sidenavSize.defaultPx,
+          minSizePx: sidenavSize.minPx,
+          maxSizePx: sidenavSize.maxPx,
+          contentMinSizePx: CONTENT_MIN_SIZE_PX,
+          resizeLabel: translate("resizeSidenav"),
+          onReopenPreview: () => sidenavPreview.beginPreview(),
+          onSizeChange: (width) => workbench.shell.setRegionSize("sidenav", width),
+          onCollapsedChange: (collapsed) => {
+            if (!collapsed || sidenavCollapsible) setPanelOpen("sidenav", !collapsed);
+          },
+        },
+        side: sideSplit,
+      }}
+    />
   );
 
   const contentFrame = (
     <Flex position="relative" h="full" minH="0" minW="0" w="full" bg={workbenchBackgrounds.main} color="fg">
       <WorkbenchArrangementFrame workbench={workbench} activityVisible={showActivity}>
-        {contentWithSidenav}
+        {columns}
       </WorkbenchArrangementFrame>
       <WorkbenchOverlayLayer workbench={workbench} />
     </Flex>

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { useComposerReferences } from "../resource-links/composer-references";
+import { typingSender } from "./activity-typing";
 import { type ActivityDraft, emptyActivityDraft, resourceActivityDraft } from "./resource-activity-drafts";
 import { resourceActivityOutbox } from "./resource-activity-outbox";
 
@@ -86,6 +87,7 @@ export const useResourceActivityComposer = (
       });
   };
   return {
+    createTypingSender: () => typingSender(binding, resource, draftKey ?? null),
     references,
     draft,
     attach,

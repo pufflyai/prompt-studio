@@ -86,7 +86,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
       join(root, ".pstdio", "extension-storage", "pstdio.planner", "tickets", ticket.shorthand, "draft.md"),
       "Exact unsaved draft bytes",
     );
-    const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const [workspace] = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const ticketUri = `pst://extension-resource/ticket/${ticket.id}?extensionId=pstdio.planner&projectId=${project.id}`;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {

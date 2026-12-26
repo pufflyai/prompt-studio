@@ -29,10 +29,7 @@ test("skill queries page resolved skills with canonical fields and a terminal nu
     expect(last.items).toHaveLength(2);
     expect(last.nextCursor).toBeNull();
     expect(new Set([...first.items, ...last.items].map((item) => item.id)).size).toBe(52);
-    const legacy = await (await app.request(`/v1/projects/${project.id}/skills`)).json();
-    expect(legacy).toHaveLength(52);
-    expect(legacy[0].projectId).toBe(legacy[0].project_id);
-    const skill = await (await app.request(`/v1/projects/${project.id}/skills/${legacy[0].name}`)).json();
+    const skill = await (await app.request(`/v1/projects/${project.id}/skills/${first.items[0].name}`)).json();
     expect(skill.projectId).toBe(project.id);
     expect(skill.installedAgents).toEqual(skill.installed_agents);
   } finally {

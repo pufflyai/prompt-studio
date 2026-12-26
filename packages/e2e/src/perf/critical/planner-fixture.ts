@@ -100,9 +100,11 @@ export const seedHome = async (home: string) => {
   try {
     const folder = join(home, "project");
     mkdirSync(folder, { recursive: true });
-    const projects = await fetch(`${runtime.baseUrl}/v1/projects`, { headers: runtime.headers });
+    const projects = await fetch(`${runtime.baseUrl}/v1/projects/query`, { headers: runtime.headers });
     if (!projects.ok) throw new Error(`Reading projects failed: HTTP ${projects.status}`);
-    const existing = ((await projects.json()) as { name: string }[]).some((project) => project.name === "project");
+    const existing = ((await projects.json()).items as { name: string }[]).some(
+      (project) => project.name === "project",
+    );
     if (!existing) {
       const created = await fetch(`${runtime.baseUrl}/v1/projects`, {
         method: "POST",

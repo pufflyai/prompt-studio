@@ -69,7 +69,7 @@ export const createScheduler = (input: SchedulerInput): Scheduler => {
     if (entry.inFlight) return null;
 
     const minuteEpoch = toMinuteEpoch(scheduledFor);
-    if (!tryClaimMinute(entry.job.key, minuteEpoch)) return null;
+    if (input.admit?.() === false || !tryClaimMinute(entry.job.key, minuteEpoch)) return null;
 
     const ctx = {
       runId: entry.job.runId?.(scheduledFor) ?? crypto.randomUUID(),

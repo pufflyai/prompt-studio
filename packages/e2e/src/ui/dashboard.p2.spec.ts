@@ -1,11 +1,9 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
-import { expect, mergeTests, test as sessionTest } from "../scripts/session-test";
+import { expect, test as sessionTest } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { test as notificationTest } from "./helpers/notification-settings";
 
-const test = mergeTests(notificationTest, sessionTest);
-test.use({ notificationsEnabled: true });
+const test = sessionTest;
 
 const appSwitchProjectButton = (page: import("@playwright/test").Page) =>
   page
@@ -13,8 +11,8 @@ const appSwitchProjectButton = (page: import("@playwright/test").Page) =>
     .getByRole("button", { name: "Switch project", exact: true });
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
-  const projects = (await res.json()) as { id: string }[];
+  const res = await request.get(`${apiBase}/v1/projects/query`);
+  const projects = (await res.json()).items as { id: string }[];
   for (const project of projects) {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
   }
@@ -58,10 +56,10 @@ test("dashboard keeps the project mode and blocks controls behind the project sw
 
   const switchProject = appSwitchProjectButton(page);
   const search = page.getByRole("option", { name: "Search", exact: true });
-  const notifications = page.getByRole("option", { name: "Notifications", exact: true });
+  const home = page.getByRole("option", { name: "Home", exact: true });
   await expect(switchProject).toBeVisible();
   await expect(search).toBeVisible();
-  await expect(notifications).toBeVisible();
+  await expect(home).toBeVisible();
 
   const activeModeBefore = await page.evaluate(() => {
     const dashboardWindow = window as unknown as {
@@ -71,7 +69,7 @@ test("dashboard keeps the project mode and blocks controls behind the project sw
   });
   await page.evaluate(() => {
     const dashboardWindow = window as typeof window & { __overlayBackgroundClicks?: Record<string, number> };
-    dashboardWindow.__overlayBackgroundClicks = { search: 0, notifications: 0 };
+    dashboardWindow.__overlayBackgroundClicks = { search: 0, home: 0 };
   });
   await search.evaluate((element) => {
     element.addEventListener("click", () => {
@@ -79,14 +77,14 @@ test("dashboard keeps the project mode and blocks controls behind the project sw
       dashboardWindow.__overlayBackgroundClicks!.search += 1;
     });
   });
-  await notifications.evaluate((element) => {
+  await home.evaluate((element) => {
     element.addEventListener("click", () => {
       const dashboardWindow = window as typeof window & { __overlayBackgroundClicks?: Record<string, number> };
-      dashboardWindow.__overlayBackgroundClicks!.notifications += 1;
+      dashboardWindow.__overlayBackgroundClicks!.home += 1;
     });
   });
 
-  const clickBehindProjectPicker = async (control: typeof search, counter: "search" | "notifications") => {
+  const clickBehindProjectPicker = async (control: typeof search, counter: "search" | "home") => {
     const controlBox = await control.boundingBox();
     expect(controlBox).not.toBeNull();
     await switchProject.click();
@@ -113,7 +111,7 @@ test("dashboard keeps the project mode and blocks controls behind the project sw
   };
 
   await clickBehindProjectPicker(search, "search");
-  await clickBehindProjectPicker(notifications, "notifications");
+  await clickBehindProjectPicker(home, "home");
 
   expect(
     await page.evaluate(() => {

@@ -170,3 +170,23 @@ describe("runtime client", () => {
     expect(sleeps).toBe(2);
   });
 });
+
+test("passes runtime consent back without authorizing an unconditional shutdown", async () => {
+  const activity = { sessions: [{ id: "s", label: "Session" }], terminals: [], jobs: [] };
+  const first = await requestRuntimeShutdown(descriptor, false, async () =>
+    Response.json({ error: "runtime_active", activity, confirmation: "generation" }, { status: 409 }),
+  );
+  if (first.state !== "active") throw new Error("Expected active work");
+  let body: unknown;
+  await requestRuntimeShutdown(
+    descriptor,
+    false,
+    async (_, init) => {
+      body = JSON.parse(String(init?.body));
+      return new Response(null, { status: 202 });
+    },
+    undefined,
+    first.confirmation,
+  );
+  expect(body).toEqual({ instanceId: descriptor.instanceId, force: false, confirmation: "generation" });
+});

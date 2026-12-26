@@ -29,6 +29,50 @@ test("status details preload and retain their state across closing and reopening
   await expect(preview.getByRole("button", { name: "Activity checked 1 times" })).toBeVisible();
 });
 
+test("a status widget follows the pointer along the bar and Escape returns it", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#ReorderableItems",
+    undefined,
+    1120,
+  );
+  const widget = preview.locator('[data-status-bar-item="Performance"]');
+  const start = (await widget.boundingBox())!;
+  const center = (await preview.locator('[data-status-bar-drop-slot="center"]').boundingBox())!;
+  const drag = async () => {
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    // Moving up as well must not lift the widget off the bar.
+    await page.mouse.move(center.x + center.width / 4, center.y - 60, { steps: 12 });
+    await expect(widget).toHaveAttribute("data-dragging", "true");
+    await expect(widget).toHaveCSS("opacity", "1");
+    const lifted = (await widget.boundingBox())!;
+    expect(lifted.y).toBeCloseTo(start.y, 0);
+    expect(lifted.x + lifted.width / 2).toBeCloseTo(center.x + center.width / 4, 0);
+  };
+  await drag();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(async () => (await widget.boundingBox())!.x).toBeCloseTo(start.x, 0);
+  await drag();
+  await page.mouse.up();
+  await expect(widget).toHaveAttribute("data-status-bar-slot", "center");
+  await expect.poll(() => widget.evaluate((node) => node.getAnimations().length)).toBe(0);
+  const destination = (await widget.boundingBox())!;
+
+  // The portion of the widget past the right edge must not create more room to scroll into.
+  const bar = preview.locator("[data-status-bar-items]");
+  const bounds = (await bar.boundingBox())!;
+  await page.mouse.move(destination.x + 5, destination.y + destination.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 4, destination.y + destination.height / 2, { steps: 12 });
+  await expect(widget).toHaveAttribute("data-dragging", "true");
+  expect(await bar.evaluate((node) => node.parentElement!.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(widget).toHaveAttribute("data-status-bar-slot", "center");
+});
+
 // Critical: switching projects must not leak the preceding project's mutable view state.
 test("switching projects starts project views fresh", async ({ page }) => {
   const preview = await openCanvasPreview(
@@ -89,6 +133,7 @@ test("floating Side Panel swaps resize handles for snap targets during a drag", 
   await page.mouse.move(x - 30, y, { steps: 3 });
   const dropTarget = preview.locator('[data-drop-surface="panel"][data-drop-active]');
   await expect(dropTarget).toBeVisible();
+  expect((await header.boundingBox())!.x).toBeCloseTo(start.x - 30, 0);
   await expect(handles).toHaveCount(0);
   await page.mouse.up();
   await expect(dropTarget).toHaveCount(0);
@@ -172,10 +217,17 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   await page.mouse.move(box.x + box.width - 80, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 92, box.y + box.height / 2, { steps: 3 });
-  const target = (await preview.locator('[data-workbench-edge-hit="panel-right"]').boundingBox())!;
+  const edge = preview.locator('[data-workbench-edge-hit="panel-right"]');
+  await expect(edge).toBeVisible();
+  await expect.poll(async () => (await header.boundingBox())!.x).toBeCloseTo(box.x, 0);
+  const target = (await edge.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
-  await expect.poll(async () => (await source.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
+  // The tray stays put. A panel slides in with the width the tray takes in Side.
+  const docked = preview.locator('[data-workbench-edge-drop="panel-right"]');
+  await expect.poll(async () => (await docked.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
+  expect(await header.boundingBox()).toEqual(box);
   await page.mouse.up();
+  await expect(docked).toHaveCount(0);
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   await expect(side.getByRole("tab")).toHaveCount(2);
   await expect(source).toHaveCount(0);
@@ -210,6 +262,7 @@ test("single Bottom tabs use tab destinations while Side is closed", async ({ pa
     preview.locator('[data-workbench-edge-hit="secondary"][data-workbench-edge-position="right"]'),
   ).toHaveCount(0);
   await preview.locator('[data-workbench-edge-hit="side"][data-workbench-edge-position="right"]').hover();
+  await expect(preview.locator('[data-workbench-edge-drop="side"]')).toContainText((await tab.textContent())!);
   await page.mouse.up();
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   await expect(side.getByRole("tab")).toHaveCount(2);

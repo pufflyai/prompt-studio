@@ -126,27 +126,29 @@ headers("keeps a public header view and menus with their live tab across destina
     await tab.click();
     await openToolbar(page, "side");
     await expect(toolbar(page, "side").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
-    await move(page, tab, "Move to Secondary");
-    await openToolbar(page, "secondary");
-    await expect(toolbar(page, "secondary").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
-    await expect(panel(page, "secondary").locator('[data-workbench-content-header="secondary"]')).toBeVisible();
-    const secondaryMenu = panel(page, "secondary")
-      .locator('[data-view-companions="secondary"]')
-      .getByRole("button", { name: /(?:Open|Close) Secondary right menu/ });
-    await expect(secondaryMenu).toBeVisible();
-    await secondaryMenu.click();
+    await tab.click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Move to Secondary" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await openToolbar(page, "side");
+    await expect(toolbar(page, "side").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
+    await expect(panel(page, "side").locator('[data-workbench-content-header="side"]')).toBeVisible();
+    const restoredMenu = panel(page, "side")
+      .locator('[data-view-companions="side"]')
+      .getByRole("button", { name: /(?:Open|Close) Side right menu/ });
+    await expect(restoredMenu).toBeVisible();
+    await restoredMenu.click();
     await expect(
       page.frameLocator('iframe[title="Letter browser"]:visible').getByRole("textbox", { name: "Letter menu draft" }),
     ).toHaveValue("menu state follows A");
     await page.keyboard.press("Escape");
-    await openToolbar(page, "secondary");
-    await toolbar(page, "secondary").getByRole("button", { name: "Read header context" }).click();
-    await expect(toolbar(page, "secondary").getByRole("status", { name: "Header context", exact: true })).toHaveText(
+    await openToolbar(page, "side");
+    await toolbar(page, "side").getByRole("button", { name: "Read header context" }).press("Enter");
+    await expect(toolbar(page, "side").getByRole("status", { name: "Header context", exact: true })).toHaveText(
       "Command for A",
     );
-    const returning = (await panel(page, "secondary")
-      .getByRole("tab", { name: "Letter A", exact: true })
-      .boundingBox())!;
+    await page.keyboard.press("Escape");
+    await tab.hover({ timeout: 5000 });
+    const returning = (await tab.boundingBox())!;
     const destination = (await panel(page, "main").boundingBox())!;
     await page.mouse.move(returning.x + returning.width / 2, returning.y + returning.height / 2);
     await page.mouse.down();
@@ -166,7 +168,10 @@ headers("keeps a public header view and menus with their live tab across destina
   }
 });
 
-test("Extensions search remains usable after its page becomes a tab", async ({ page, request }) => {
+test("Extensions search supports text selection and clearing an empty result in the dialog", async ({
+  page,
+  request,
+}) => {
   const created = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Extensions header" }),
   });
@@ -174,41 +179,25 @@ test("Extensions search remains usable after its page becomes a tab", async ({ p
   const { id } = await created.json();
   try {
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
-    await page.goto(`/projects/${id}/extensions`);
-    const main = panel(page, "main");
-    await expect(
-      main.locator('[data-workbench-panel-header="main"]').getByRole("textbox", { name: /Search extensions/ }),
-    ).toBeVisible();
-    const mainSearch = main.getByRole("textbox", { name: /Search extensions/ });
-    await mainSearch.fill("Canvas search text");
-    await mainSearch.press("Home");
-    const input = (await mainSearch.boundingBox())!;
+    await page.goto(`/projects/${id}`);
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
+    const modal = page.getByRole("dialog", { name: "Extensions" });
+    const search = modal.getByRole("textbox", { name: /Search extensions/ });
+    await search.fill("Canvas search text");
+    await search.press("Home");
+    const input = (await search.boundingBox())!;
     await page.mouse.move(input.x + 12, input.y + input.height / 2);
     await page.mouse.down();
     await page.mouse.move(input.x + 72, input.y + input.height / 2, { steps: 10 });
     await page.mouse.up();
     await expect
       .poll(() =>
-        mainSearch.evaluate((node: HTMLInputElement) =>
-          Math.abs((node.selectionEnd ?? 0) - (node.selectionStart ?? 0)),
-        ),
+        search.evaluate((node: HTMLInputElement) => Math.abs((node.selectionEnd ?? 0) - (node.selectionStart ?? 0))),
       )
       .toBeGreaterThan(0);
-    await mainSearch.fill("Canvas");
-    await page.getByRole("button", { name: "Enter Main fullscreen", exact: true }).click();
-    await expect(main.getByRole("textbox", { name: /Search extensions/ })).toHaveValue("Canvas");
-    await page.getByRole("button", { name: "Exit Main fullscreen", exact: true }).click();
-    await move(page, main.locator('[data-workbench-panel-header="main"]'), "Move to Side");
-    const side = panel(page, "side");
-    await expect(side.getByRole("tab", { name: "Extensions", exact: true })).toBeVisible();
-    const search = page
-      .locator('[data-workbench-header-panel="side"]')
-      .getByRole("textbox", { name: /Search extensions/ });
-    await expect(search).toHaveValue("Canvas");
     await search.fill("no-such-extension-query");
-    await expect(side.getByTestId("extensions-empty")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await side.getByRole("button", { name: "Clear search", exact: true }).click();
+    await expect(modal.getByTestId("extensions-empty")).toBeVisible();
+    await modal.getByRole("button", { name: "Clear search", exact: true }).click();
     await expect(search).toHaveValue("");
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${id}`);

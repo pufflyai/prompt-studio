@@ -2,7 +2,6 @@ import { Box } from "@chakra-ui/react";
 import {
   type CollisionDetection,
   DndContext,
-  type DragOverEvent,
   PointerSensor,
   pointerWithin,
   TouchSensor,
@@ -10,7 +9,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
+import { holdInLane, Portal, ReorderSettle, ReorderTarget, ScrollArea, slideWithin, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
@@ -21,27 +20,39 @@ import { StatusBarItem } from "./status-bar-item";
 import { type StatusBarDrop, statusBarSlots, useStatusBarLayout } from "./status-bar-layout";
 import { useStatusBarChrome } from "./use-status-bar-chrome";
 
-const statusBarCollisions: CollisionDetection = (args) => {
-  const { pointerCoordinates, droppableRects } = args;
-  if (!pointerCoordinates) return [];
-  const collisions = pointerWithin(args);
-  const collision = collisions.find((entry) => entry.data?.droppableContainer.data.current?.itemId) ?? collisions[0];
-  const target = collision?.data?.droppableContainer.data.current as
-    | { slot: WorkbenchStatusBarSlot; itemId?: string }
-    | undefined;
-  if (!collision || !target) return [];
-  const rect = droppableRects.get(collision.id)!;
+// The widget stays on the bar, so its place follows the pointer even when that drifts above the bar.
+const statusBarCollisions = (bar: Element | null, args: Parameters<CollisionDetection>[0]) => {
+  const { droppableRects } = args;
+  if (!args.pointerCoordinates || !bar) return [];
+  const { left, right, top, height } = bar.getBoundingClientRect();
+  const middle = top + height / 2;
+  // The zones exclude their far edge, so stay just inside it.
+  const lane = { left, right: right - 1, top: middle, bottom: middle };
+  const pointerCoordinates = holdInLane(args.pointerCoordinates, lane);
+  const area = pointerWithin({ ...args, pointerCoordinates }).find(
+    (entry) => !entry.data?.droppableContainer.data.current?.itemId,
+  );
+  if (!area) return [];
+  const slot: WorkbenchStatusBarSlot = area.data?.droppableContainer.data.current?.slot;
+  // Empty space beside a group belongs to its nearest widget, so the widget lands where it is held.
+  let nearest: { id: string | number; distance: number } | undefined;
+  for (const { id, data } of args.droppableContainers) {
+    const rect = droppableRects.get(id);
+    if (!rect || !data.current?.itemId || data.current.slot !== slot) continue;
+    const distance = Math.max(rect.left - pointerCoordinates.x, pointerCoordinates.x - rect.right, 0);
+    if (!nearest || distance < nearest.distance) nearest = { id, distance };
+  }
+  if (!nearest) return [{ ...area, data: { ...area.data, drop: { slot } satisfies StatusBarDrop } }];
+  const rect = droppableRects.get(nearest.id)!;
   const drop = {
-    slot: target.slot,
-    id: target.itemId,
+    slot,
+    id: String(nearest.id),
     edge: pointerCoordinates.x < rect.left + rect.width / 2 ? "before" : "after",
   } satisfies StatusBarDrop;
-  return [{ ...collision, data: { ...collision.data, drop } }];
+  return [{ id: nearest.id, data: { drop } }];
 };
 
-const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
-
-const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot }) => {
+const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot; left: number; width: number }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { slot } = props;
   const target = useDroppable({ id: `status-slot:${slot}`, data: { slot } });
@@ -55,8 +66,8 @@ const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot }) => {
       position="absolute"
       top="0"
       bottom="0"
-      left={`${(statusBarSlots.indexOf(slot) * 100) / 3}%`}
-      width={`${100 / 3}%`}
+      left={`${props.left}px`}
+      width={`${props.width}px`}
       pointerEvents="none"
     />
   );
@@ -110,17 +121,16 @@ export const WorkbenchStatusBarItems = (props: {
           draggable: translate("statusReorderHelp"),
         },
       }}
-      collisionDetection={statusBarCollisions}
+      modifiers={[slideWithin(layout.viewport)]}
+      collisionDetection={(args) => statusBarCollisions(layout.viewport.current, args)}
       cancelDrop={() => origin.current !== context}
       onDragStart={(event) => {
         origin.current = context;
         setActiveId(String(event.active.id));
       }}
-      onDragOver={(event) => setDrop(origin.current === context ? resolveDrop(event) : undefined)}
-      onDragMove={(event) => setDrop(origin.current === context ? resolveDrop(event) : undefined)}
       onDragCancel={finish}
       onDragEnd={(event) => {
-        const target = resolveDrop(event);
+        const target = event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
         finish();
         if (target && target.id !== event.active.id) {
           let position: WorkbenchStatusBarPosition | undefined;
@@ -129,6 +139,8 @@ export const WorkbenchStatusBarItems = (props: {
         }
       }}
     >
+      <ReorderSettle />
+      <ReorderTarget<StatusBarDrop> onChange={(next) => setDrop(origin.current === context ? next : undefined)} />
       <ScrollArea
         flex="1"
         minW="0"
@@ -138,9 +150,23 @@ export const WorkbenchStatusBarItems = (props: {
         showHorizontalScrollbar
         contentProps={{ h: "full" }}
       >
-        <Box ref={layout.root} data-status-bar-items position="relative" w={`${layout.width}px`} h="full" gap="2xs">
-          {statusBarSlots.map((slot) => (
-            <StatusBarDropSlot key={slot} slot={slot} />
+        {/* Bound auto-scroll to the measured bar. A dragged widget must not extend the scroll range. */}
+        <Box
+          ref={layout.root}
+          data-status-bar-items
+          overflow={activeId ? "clip" : undefined}
+          position="relative"
+          w={`${layout.width}px`}
+          h="full"
+          gap="2xs"
+        >
+          {statusBarSlots.map((slot, index) => (
+            <StatusBarDropSlot
+              left={layout.boundaries[index]!}
+              width={layout.boundaries[index + 1]! - layout.boundaries[index]!}
+              key={slot}
+              slot={slot}
+            />
           ))}
           {placements.map((placement) => (
             <UiScopeActivity

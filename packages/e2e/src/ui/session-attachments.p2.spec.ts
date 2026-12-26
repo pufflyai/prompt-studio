@@ -20,9 +20,9 @@ const imagePng = Buffer.from(
 );
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
+  const res = await request.get(`${apiBase}/v1/projects/query`);
   expect(res.ok()).toBe(true);
-  const projects = (await res.json()) as { id: string }[];
+  const projects = (await res.json()).items as { id: string }[];
   for (const project of projects) {
     const del = await request.delete(`${apiBase}/v1/projects/${project.id}`);
     expect(del.ok()).toBe(true);

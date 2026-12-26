@@ -17,7 +17,7 @@ test("shows site icons on chat web links and opens them in a new tab", async ({ 
     })
   ).json();
   try {
-    const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const [workspace] = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {
         data: {

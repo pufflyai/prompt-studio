@@ -11,7 +11,7 @@ Prompt Studio desktop is a private Electron client in `clients/desktop`. Electro
 
 On Linux, the temporary launch bootstrap in [ADR 0076](../../adrs/0076-temporary-linux-desktop-descriptor-isolation.md) prevents Electron's native file descriptors from reaching the sidecar. It replaces itself with the normal Bun command on the same PID. Standard streams, runtime ownership, promotion, and detach keep their existing contracts.
 
-Before starting a new sidecar on macOS or Linux, desktop reads `PATH` from the user's configured interactive login shell. This lets Finder and desktop launchers find the same user-installed harnesses as a terminal, including tools configured in shell startup files. Only `PATH` is adopted; runtime settings and credentials remain those of the launching process. Windows keeps its inherited environment. Attaching to an existing runtime does not run a shell.
+Before starting a new sidecar on macOS or Linux, desktop reads `PATH` from the user's configured interactive login shell. This lets Finder and desktop launchers find the same user-installed harnesses as a terminal, including tools configured in shell startup files. Only `PATH` is adopted; runtime settings and credentials remain those of the launching process. Windows keeps its inherited environment. Attaching to an existing runtime does not run a shell. A runtime that `pst` starts without a terminal, such as from a login item, adds the login shell's `PATH` entries in the same way.
 
 The project picker shows search only when there are at least eight projects. Smaller lists show the projects and the Create project action directly. Search visibility depends on the total project count, so filtering the list does not hide the search field.
 
@@ -19,7 +19,7 @@ Harness availability diagnostics record `harness.detection.phase` at info level 
 
 Shell path resolution keeps waiting until it finishes or the person quits. The shell receives a login process name and interactive mode, which also supports csh and tcsh without combining their incompatible login and command flags. Resolution owns a separate process group. Quitting cancels that group and waits for the shell to close, so startup commands cannot survive Quit. If shell startup fails or returns no path, desktop shows startup recovery instead of silently marking installed harnesses unavailable.
 
-The lifecycle state machine distinguishes discovery, spawn, readiness, workbench, active-work confirmation, closing, recovery, retry, and persistent detach. Electron creates the runtime instance ID before spawn and accepts only a descriptor with that exact ID, so a competing process cannot replace the child during readiness. A runtime control event or a clean exit from the owned child marks shutdown as intentional. The process exit can arrive before the HTTP event, so both signals share one notification path.
+The lifecycle state machine distinguishes discovery, spawn, readiness, workbench, active-work confirmation, closing, recovery, retry, and persistent detach. Electron creates the runtime instance ID before spawn and accepts only a descriptor with that exact ID, so a competing process cannot replace the child during readiness. If one appears, desktop stops the child and starts discovery again. A runtime control event or a clean exit from the owned child marks shutdown as intentional. The process exit can arrive before the HTTP event, so both signals share one notification path.
 
 Before announcing an accepted intentional shutdown, the runtime atomically writes a private `runtime.json.shutdown` receipt with its process and instance IDs. The receipt survives descriptor cleanup and later startups. Desktop snapshots it before discovery starts. After a control-stream disconnect, desktop checks process liveness and then reads the receipt. A matching or changed receipt means the home was intentionally stopped and desktop closes, even if it missed the event or later replacement runtimes also stopped. Fresh attachments ignore receipts from earlier runtimes. One receipt bounds storage without expiring shutdown intent.
 
@@ -47,6 +47,12 @@ real extension command and verify its heartbeat continues after each shutdown.
 Desktop attaches to any healthy descriptor for the default `PSTDIO_HOME`. A desktop-owned runtime is stopped only after the authenticated shutdown endpoint accepts the request. Active work returns a backend-authoritative summary and requires confirmation before cancellation. Desktop waits without a shutdown timeout and does not escalate to process signals.
 
 A persistent runtime is detached. Ownership is rediscovered immediately before quit so an in-place `pst serve` promotion is observed and the promoted runtime is not stopped.
+
+macOS gives a process the folder permissions of the app that started it. A runtime started by a login item or another background program can therefore be refused folders under Documents, Desktop or Downloads that Prompt Studio may open. When desktop attaches, it reads `/runtime/folder-access` and tries the listed folders itself. If it can open any of them, it stops that runtime and starts its own. Active work ends only after the person agrees, and work that starts meanwhile is shown before anything stops; if they decline, desktop stays attached. Desktop stays attached if an older runtime cannot bind consent to the displayed activity. A folder desktop cannot open either causes no restart.
+
+When `pst` starts a runtime on macOS that is refused a project folder, it prints the refused folders to stderr and continues. It does not open the app, because a background job could then reopen an app the person quit. A runtime from a release without `/runtime/folder-access` is treated as unrestricted; `pst close` stops it.
+
+If another program's runtime wins while desktop is starting, by taking the database lock or by becoming ready first, desktop attaches to it, for at most three attempts.
 
 ## Browser security
 
@@ -88,7 +94,7 @@ The lifecycle protocol serves `index.html` with that theme's classes, `data-them
 
 ## Native menus and icon
 
-On macOS, Settings appears in the Prompt Studio application menu. On Windows and Linux, Settings appears in Edit. Edit keeps native undo, redo, clipboard, and selection actions, and adds Keyboard Shortcuts. View opens Search, the project picker, notifications, and theme selection. It also offers sidebar visibility, history navigation, reload, zoom, and full screen. The menu does not expose developer tools.
+On macOS, Settings appears in the Prompt Studio application menu. On Windows and Linux, Settings appears in Edit. Edit keeps native undo, redo, clipboard, and selection actions, and adds Keyboard Shortcuts. View opens Search, the project picker, and theme selection. It also offers sidebar visibility, history navigation, reload, zoom, and full screen. The menu does not expose developer tools.
 
 App menu items send command IDs only to the workbench renderer through the preload's `onCommand` subscription. The dashboard executes its registered commands and reports failures through workbench notifications. Lifecycle state enables those items only while the workbench is ready. Settings uses Cmd/Ctrl+,; existing workbench shortcuts remain owned by the workbench so native accelerators do not override editor shortcuts.
 

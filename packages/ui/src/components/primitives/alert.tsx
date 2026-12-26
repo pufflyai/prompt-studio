@@ -11,7 +11,7 @@ export interface AlertProps extends Omit<ChakraAlert.RootProps, "title"> {
   endElement?: React.ReactNode;
   title?: React.ReactNode;
   icon?: React.ReactElement;
-  /** Conversation records can disable dismissal while retaining copy and recovery controls. */
+  /** Disable dismissal when the alert replaces content or records a conversation error. */
   dismissible?: boolean;
   // Shows a close button that dismisses the alert.
   onClose?: () => void;

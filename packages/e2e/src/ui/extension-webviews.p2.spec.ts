@@ -67,14 +67,14 @@ test("isolated webviews preserve project storage and live updates, then dispose 
   }
 });
 
-terminalTest("opens host terminal tabs from the Secondary Panel", async ({ page, request }) => {
+terminalTest("opens host terminal tabs from the Side Panel", async ({ page, request }) => {
   const created = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Terminal tabs" }),
   });
   expect(created.ok()).toBe(true);
   const project = (await created.json()) as { id: string };
   try {
-    const terminalRows = page.locator('[data-workbench-panel="secondary"] .xterm-rows:visible');
+    const terminalRows = page.locator('[data-workbench-panel="side"] .xterm-rows:visible');
     const visibleTerminalText = async () => (await terminalRows.allTextContents()).join("\n");
     const expectVisibleTerminalOutput = async () => {
       // Playwright's last default interval can end a short poll before a late renderer appears.
@@ -90,14 +90,14 @@ terminalTest("opens host terminal tabs from the Secondary Panel", async ({ page,
     }, project.id);
     await page.goto(`/projects/${project.id}`);
 
-    const secondaryHeader = page.locator('[data-workbench-panel-header="secondary"]');
-    const terminalTabList = secondaryHeader.getByRole("tablist");
+    const sideHeader = page.locator('[data-workbench-panel-header="side"]');
+    const terminalTabList = sideHeader.getByRole("tablist");
     const terminalTabs = terminalTabList.getByRole("tab");
     const addTerminal = async () => {
       await expect(page.getByRole("region", { name: "Main", exact: true })).toBeVisible();
-      const showSecondary = page.getByRole("button", { name: "Show Bottom Panel" });
-      if (!(await secondaryHeader.isVisible())) await showSecondary.click();
-      await secondaryHeader.getByRole("button", { name: "Add panel" }).click();
+      const showSide = page.getByRole("button", { name: "Show Side Panel" });
+      if (!(await sideHeader.isVisible())) await showSide.click();
+      await sideHeader.getByRole("button", { name: "Add panel" }).click();
       await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     };
 
@@ -114,9 +114,9 @@ terminalTest("opens host terminal tabs from the Secondary Panel", async ({ page,
     await expect(terminalTabs.first()).toHaveAttribute("aria-selected", "true");
     await expectVisibleTerminalOutput();
 
-    await page.getByRole("separator", { name: "Resize Secondary Panel" }).press("Home");
-    await expect(page.getByRole("button", { name: "Show Bottom Panel" })).toBeVisible();
-    await page.getByRole("button", { name: "Show Bottom Panel" }).click();
+    await page.getByRole("separator", { name: "Resize Side Panel" }).press("Home");
+    await expect(page.getByRole("button", { name: "Show Side Panel" })).toBeVisible();
+    await page.getByRole("button", { name: "Show Side Panel" }).click();
     await expectVisibleTerminalOutput();
 
     // Close the active terminal, then add another alongside the remaining content.

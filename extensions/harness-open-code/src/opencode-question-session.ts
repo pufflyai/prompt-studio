@@ -24,14 +24,14 @@ export const resumeOpencodeQuestion = async (options: {
     });
   if (!pendingQuestion)
     throw Object.assign(new Error("OpenCode pending question request not found."), { questionRejected: true });
+  const abortController = new AbortController();
   const messageComplete = opencode.replyQuestion(
     input.agentSessionId,
     pendingQuestion.id,
     questionResponse.answers,
     input.cwd,
-    signal,
+    AbortSignal.any([signal, abortController.signal]),
   );
-  const abortController = new AbortController();
   const done = pollOpencodeQuestionReply({
     loadMessages: opencode.getSessionMessages,
     sessionId: input.agentSessionId,
@@ -49,5 +49,6 @@ export const resumeOpencodeQuestion = async (options: {
     abortController,
     abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
     done,
+    submission: messageComplete,
   });
 };

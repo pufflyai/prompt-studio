@@ -46,7 +46,14 @@ const WorkbenchWidgetFallback = (props: { label: string }) => {
   );
 };
 
-const WorkbenchRenderedWidgetFrame = (props: { children: ReactNode; centered: boolean; contentHeight: boolean }) => {
+interface WorkbenchRenderedWidgetFrameProps {
+  children: ReactNode;
+  centered: boolean;
+  contentHeight: boolean;
+  boundedTree: boolean;
+}
+
+const WorkbenchRenderedWidgetFrame = (props: WorkbenchRenderedWidgetFrameProps) => {
   const { children } = props;
 
   return (
@@ -57,7 +64,8 @@ const WorkbenchRenderedWidgetFrame = (props: { children: ReactNode; centered: bo
       w="full"
       h={props.contentHeight ? "auto" : "full"}
       overflow="hidden"
-      display={props.centered ? "flex" : undefined}
+      display={props.centered || props.boundedTree ? "flex" : undefined}
+      flexDirection={props.boundedTree ? "column" : undefined}
       alignItems={props.centered ? "center" : undefined}
     >
       {children}
@@ -95,6 +103,21 @@ const toHostedPanel = (input: {
   return undefined;
 };
 
+const widgetFrameSizing = (props: WorkbenchWidgetHostProps, view?: RegisteredWorkbenchView) => {
+  const tree = view?.body.kind === "tree";
+  const contentHeight = sizesToContentHeight(props.sizing);
+  // A tree owns its scrollbar. In a status popover both frames must shrink below the header,
+  // or the virtual spacer makes every row appear visible and triggers the next page.
+  const boundedTree = tree && props.sizing === "bounded-height" && Boolean(props.statusBar);
+  return {
+    contentHeight,
+    boundedTree,
+    contain: scrollsItself(view) && !contentHeight ? ("size" as const) : undefined,
+    // Other widgets can grow past their region and use its ScrollArea.
+    flex: boundedTree ? "1 1 auto" : "1 0 auto",
+  };
+};
+
 export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement } = props;
@@ -130,29 +153,29 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
   }
   const panel = toHostedPanel({ placement, region: props.region, view, widget });
   if (!panel) return <WorkbenchWidgetFallback label={translate("viewMissing")} />;
+  const frame = widgetFrameSizing(props, view);
 
   return (
-    // `flex: 1 0 auto` lets the host fill its region when the widget is short and
-    // grow past it when the widget is tall, so the region's ScrollArea can scroll.
     <Box
       data-workbench-presentation={placement.widgetId}
       data-workbench-view={view?.id ?? placement.contributionId}
       data-workbench-renderer={renderer ? "mounted" : "missing"}
       display="flex"
       flexDirection="column"
-      flex="1 0 auto"
+      flex={frame.flex}
       minW="0"
       minH="0"
       w="full"
       position="relative"
       overflow="hidden"
-      contain={scrollsItself(view) && !sizesToContentHeight(props.sizing) ? "size" : undefined}
+      contain={frame.contain}
     >
       <WorkbenchActionErrors workbench={workbench} target={placement.widgetId} />
       {renderer ? (
         <WorkbenchRenderedWidgetFrame
           centered={props.region === "status" || Boolean(props.viewId)}
-          contentHeight={sizesToContentHeight(props.sizing)}
+          contentHeight={frame.contentHeight}
+          boundedTree={frame.boundedTree}
         >
           <WorkbenchWidgetContents
             renderer={renderer}

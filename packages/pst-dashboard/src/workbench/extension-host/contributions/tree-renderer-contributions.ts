@@ -68,10 +68,8 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
   const originalNode = Symbol("extensionTreeNode");
   const getOriginalNode = (node: TreeNode) => (node as TreeNode & { [originalNode]?: ExtensionTreeNode })[originalNode];
   const runnerCommandId = `workbench.extensionTreeRenderer.${record.id}.command`;
-  const resolveResource: (resource: ExtensionTreeResource) => ResourceRef = (resource) => {
-    const resolved = input.resolveNodeResource?.(resource);
-    return resolved ?? resource;
-  };
+  const resolveResource = (resource: ExtensionTreeResource): ResourceRef =>
+    input.resolveNodeResource?.(resource) ?? resource;
   const mapEmptyState = (section: ExtensionTreeSection): TreeViewSection["emptyState"] => {
     if (!section.emptyState) return undefined;
     return {
@@ -203,6 +201,8 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
       canHide: node.canHide,
       canDrag: node.canDrag,
       canDrop: node.canDrop,
+      // Owner-managed drops can have a meaningful order even when navigation customization is locked.
+      reorderPreview: typeof node.metadata?.reorderPreview === "boolean" ? node.metadata.reorderPreview : undefined,
       canReorder: node.canReorder,
     };
     Object.assign(mapped, { [originalNode]: node });

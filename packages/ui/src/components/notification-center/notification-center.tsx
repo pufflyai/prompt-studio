@@ -255,7 +255,13 @@ export const NotificationCenter = (props: NotificationCenterProps) => {
     >
       {error ? (
         <Box p="sm">
-          <AlertMessage status="error" colorPalette="red" title="Notifications unavailable" size="sm">
+          <AlertMessage
+            status="error"
+            dismissible={false}
+            colorPalette="red"
+            title="Notifications unavailable"
+            size="sm"
+          >
             {error}
           </AlertMessage>
         </Box>

@@ -11,7 +11,15 @@ interface RendererReadNoticeProps {
 export const RendererReadNotice = (props: RendererReadNoticeProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { error, retry, initial } = props;
-  if (initial) return <ReadErrorRecovery error={error} title={translate("viewLoadFailed")} retry={retry} />;
+  if (initial)
+    return (
+      <ReadErrorRecovery
+        error={error}
+        title={translate("viewLoadFailed")}
+        retry={retry}
+        retryLabel={translate("retry")}
+      />
+    );
   return (
     <ActionErrorSlot>
       <AlertMessage

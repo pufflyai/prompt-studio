@@ -18,7 +18,7 @@ export const TrendsPage = () => {
   const trends = useCommandQuery({ queryKey: ["trends"], command: () => client.commands["benchmarks.trends"]() });
   if (trends.error)
     return (
-      <AlertMessage status="error" title="Benchmark results could not be read">
+      <AlertMessage status="error" dismissible={false} title="Benchmark results could not be read">
         {trends.error.message}
       </AlertMessage>
     );

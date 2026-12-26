@@ -1,4 +1,4 @@
-import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
+import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { isReviewedInstallName } from "pst-api-contracts/extension-host";
 
 export interface ExtensionFilters {
@@ -8,6 +8,9 @@ export interface ExtensionFilters {
 export const defaultExtensionFilters: ExtensionFilters = { search: "" };
 
 export const isIndividualExtension = (entry: { extensionPack?: readonly string[] }) => !entry.extensionPack;
+
+export const catalogExtensionId = (extension: MarketplaceExtension<true>) =>
+  extension.extensionId ?? extension.registry?.extensionId ?? extension.installName;
 
 export const matchesExtensionSearch = (
   extension: { displayName: string; extensionId?: string; installName?: string; description?: string },

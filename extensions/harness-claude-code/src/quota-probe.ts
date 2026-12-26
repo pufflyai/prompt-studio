@@ -80,7 +80,8 @@ const stopQuotaProcess = async (child: ChildProcessWithoutNullStreams, exited: P
 };
 
 export const readClaudeUsage = async (parentSignal?: AbortSignal, command = [resolveClaudeCommand()]) => {
-  const signal = AbortSignal.any([AbortSignal.timeout(5_000), ...(parentSignal ? [parentSignal] : [])]);
+  // Cold startup and get_usage share the deadline. Leave time for process cleanup in the 15s hourly job.
+  const signal = AbortSignal.any([AbortSignal.timeout(12_000), ...(parentSignal ? [parentSignal] : [])]);
   signal.throwIfAborted();
   const child = spawn(
     command[0]!,

@@ -214,3 +214,21 @@ test("compound navigation resolves dependent panels against the proposed page an
   workbench.pageLocations.goForward();
   expect(workbench.pages.store.getState().location?.page).toEqual(pageRef("notes"));
 });
+
+test("explicit Project bottom requests open in Side when the mode only provides Main and Side", async () => {
+  const w = createWorkbench();
+  w.views.registerView({ id: "tool", title: "Tool", body: { kind: "react", render: () => null } });
+  w.modes.registerMode({ id: "project", panels: ["main", "side"], activate() {} });
+  w.pageLocations.setProject("one");
+  w.modes.setActiveMode("project");
+  w.modePlacements.registerPlacement({
+    id: "tool",
+    ref: panelRef("tool"),
+    modeId: "project",
+    region: "side",
+    item: { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" },
+  });
+  await w.navigation.openTarget({ kind: "panel", panel: panelRef("tool"), region: "secondary" });
+  expect(w.layout.getActivePanel("side")?.viewId).toBe("tool");
+  w.dispose();
+});

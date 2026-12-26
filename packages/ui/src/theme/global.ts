@@ -16,7 +16,6 @@ export const globalCss = {
   ...themeGeometryGlobalCss,
   "@property --split-size": { syntax: '"<length>"', inherits: "true", initialValue: "0px" },
   "@keyframes text-chunk": { from: { opacity: 0 }, to: { opacity: 1 } },
-  "@keyframes panel-drop-preview": { from: { flexBasis: "0px", opacity: 0 } },
   // Sidenav levels: a deeper level arrives from the end edge, the outer one returns from the start edge.
   "@keyframes sidenav-level-enter": {
     from: { opacity: 0, transform: "translateX(calc(var(--sidenav-level-sign, 1) * {spacing.xl}))" },

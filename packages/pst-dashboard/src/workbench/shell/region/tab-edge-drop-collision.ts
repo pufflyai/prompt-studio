@@ -1,6 +1,6 @@
 import { type CollisionDetection, pointerWithin } from "@dnd-kit/core";
 
-/** Tabs keep their hit area while an insertion preview shifts their header. */
+/** A tab under the pointer wins over the panel edge behind it. */
 export const tabHeaderDropCollisions = (args: Parameters<CollisionDetection>[0]) => {
   const pointer = args.pointerCoordinates;
   if (!pointer) return [];
@@ -19,35 +19,7 @@ export const tabHeaderDropCollisions = (args: Parameters<CollisionDetection>[0])
       !node.closest("[inert]")
     );
   });
-  const rects = new Map(args.droppableRects);
-  for (const tab of tabs) {
-    if (tab.data.current?.region === "side") continue;
-    const node = tab.node.current!;
-    // Reach back only across the edge hit strip, not the whole panel preview, so a
-    // shifted tab cannot cover the strip that opened the preview.
-    const sideFrame = node.closest('[data-workbench-panel-drop-frame="side"]');
-    const sideSlot = sideFrame?.querySelector('[data-workbench-edge-drop="side"][data-workbench-edge-position="left"]')
-      ? sideFrame.querySelector('[data-workbench-edge-hit="side"][data-workbench-edge-position="left"]')
-      : null;
-    const bottomFrame = node.closest('[data-workbench-panel-drop-frame="secondary"]');
-    const bottomSlot = bottomFrame?.querySelector(
-      '[data-workbench-edge-drop="secondary"][data-workbench-edge-position="top"]',
-    )
-      ? bottomFrame.querySelector('[data-workbench-edge-hit="secondary"][data-workbench-edge-position="top"]')
-      : null;
-    const rect = rects.get(tab.id);
-    if (!rect) continue;
-    const x = sideSlot?.getBoundingClientRect().width ?? 0;
-    const y = bottomSlot?.getBoundingClientRect().height ?? 0;
-    rects.set(tab.id, {
-      ...rect,
-      left: rect.left - x,
-      top: rect.top - y,
-      width: rect.width + x,
-      height: rect.height + y,
-    });
-  }
-  return pointerWithin({ ...args, droppableContainers: tabs, droppableRects: rects });
+  return pointerWithin({ ...args, droppableContainers: tabs });
 };
 
 export const tabEdgeDropCollisions = (args: Parameters<CollisionDetection>[0]) => {
@@ -61,29 +33,10 @@ export const tabEdgeDropCollisions = (args: Parameters<CollisionDetection>[0]) =
       const frame = node?.closest(`[data-workbench-panel-drop-frame="${region}"]`);
       if (!node || !frame) return [];
       const rect = frame.getBoundingClientRect();
-      // Undo only the temporary Side slot's horizontal shift. An open Side
-      // stays excluded, and Bottom still starts below navigation.
-      const sideSlot =
-        region === "secondary"
-          ? node
-              .closest('[data-workbench-panel-drop-frame="side"]')
-              ?.querySelector('[data-workbench-edge-drop="side"]')
-              ?.getBoundingClientRect()
-          : undefined;
-      const horizontal = {
-        left: Math.min(rect.left, sideSlot?.left ?? rect.left),
-        right: Math.max(rect.right, sideSlot?.right ?? rect.right),
-      };
-      if (
-        pointer.x < horizontal.left ||
-        pointer.x > horizontal.right ||
-        pointer.y < rect.top ||
-        pointer.y > rect.bottom
-      )
-        return [];
+      if (pointer.x < rect.left || pointer.x > rect.right || pointer.y < rect.top || pointer.y > rect.bottom) return [];
       const distances = {
-        left: pointer.x - horizontal.left,
-        right: horizontal.right - pointer.x,
+        left: pointer.x - rect.left,
+        right: rect.right - pointer.x,
         top: pointer.y - rect.top,
         bottom: rect.bottom - pointer.y,
       };

@@ -27,7 +27,6 @@ interface ResizableSplitPanelsProps {
   resizablePanelId: string;
   resizablePanelRef: RefObject<HTMLDivElement | null>;
   rootRef: RefObject<HTMLDivElement | null>;
-  previewingPlacement: boolean;
   dragging: boolean;
   opening: boolean;
   resizeLabel: string;
@@ -56,7 +55,6 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
     resizablePanelId,
     resizablePanelRef,
     rootRef,
-    previewingPlacement,
     dragging,
     opening,
     resizeLabel,
@@ -71,8 +69,6 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
   const closedEdges = use(SplitClosedEdgeContext);
   const contentClosedEdges = atClosedEdge ? { ...closedEdges, [axis.side]: closedEdges[axis.side] + 1 } : closedEdges;
   useLayoutEffect(() => {
-    // A speculative move must never detach an embedded document, even in WebKit.
-    if (previewingPlacement) return;
     const root = rootRef.current;
     const panel = resizablePanelRef.current;
     const content = contentPanelRef.current;
@@ -89,14 +85,12 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
     move(axis.panelFirst ? content : panel, null);
   });
 
-  const panelOrder = axis.panelFirst ? -1 : 1;
   const resizablePanelNode = (
     <Box
       key="resizable-panel"
       id={resizablePanelId}
       ref={resizablePanelRef}
       css={styles.resizablePanel}
-      order={previewingPlacement ? panelOrder : undefined}
       data-collapsed={collapsed}
       data-previewing={(collapsed && dragging) || undefined}
       aria-hidden={collapsed ? true : undefined}
@@ -108,13 +102,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
     </Box>
   );
   const contentPanelNode = (
-    <Box
-      key="content-panel"
-      id={contentPanelId}
-      ref={contentPanelRef}
-      css={styles.contentPanel}
-      order={previewingPlacement ? -panelOrder : undefined}
-    >
+    <Box key="content-panel" id={contentPanelId} ref={contentPanelRef} css={styles.contentPanel}>
       <SplitClosedEdgeContext value={contentClosedEdges}>{contentPanel}</SplitClosedEdgeContext>
     </Box>
   );
@@ -142,7 +130,8 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       onResizeStart={onResizeStart}
     />
   ) : (
-    <Box ref={separatorRef} css={styles.separator} aria-hidden="true" />
+    // A closed panel leaves nothing to separate, so its fixed divider gives up the gap too.
+    <Box ref={separatorRef} css={styles.separator} data-collapsed={collapsed} aria-hidden="true" />
   );
 
   // Keep React's child order stable; the layout effect owns state-preserving DOM moves.
