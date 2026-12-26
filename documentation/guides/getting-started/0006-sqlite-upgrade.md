@@ -52,6 +52,8 @@ checked for conflicting changes.
 
 ## After a conversion
 
+Check queued and delayed automation before quitting. The SQLite runtime keeps runs in memory. After a restart, verify any external effects before resubmitting unfinished work.
+
 Check your project list, recent edits, attachments and extension settings.
 Confirm that other devices have received shared changes before retiring any
 copies. A database backup alone cannot restore file contents. Keep the

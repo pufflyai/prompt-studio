@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
@@ -56,6 +56,28 @@ describe("local SQLite database", () => {
     writeFileSync(join(legacy, "logs.jsonl"), "startup");
     mkdirSync(join(legacy, "storage"));
     expect(() => open(legacy)).toThrow("empty home");
+  });
+
+  test("a CLI browser install or local extension check may precede the first database open", () => {
+    const path = home();
+    const browser = join(path, "cache", "extension-browser-install", "1.60.0");
+    mkdirSync(browser, { recursive: true });
+    writeFileSync(join(browser, "package.json"), "{}");
+    mkdirSync(join(path, "cache", "extension-revisions", "revisions"), { recursive: true });
+    open(path);
+    expect(readFileSync(join(browser, "package.json"), "utf8")).toBe("{}");
+
+    const unknown = home();
+    mkdirSync(join(unknown, "cache", "unrecognized"), { recursive: true });
+    expect(() => open(unknown)).toThrow("empty home");
+    const legacy = home();
+    mkdirSync(join(legacy, "cache", "extension-revisions"), { recursive: true });
+    writeFileSync(join(legacy, "pstdio.db"), "preserve");
+    expect(() => open(legacy)).toThrow("existing PGlite");
+    const linked = home();
+    mkdirSync(join(linked, "cache"));
+    symlinkSync(home(), join(linked, "cache", "extension-revisions"), "junction");
+    expect(() => open(linked)).toThrow("empty home");
   });
 
   test("opens the local core with durable constraints", () => {

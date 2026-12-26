@@ -41,9 +41,19 @@ export const lockSqliteHome = (home: string) => {
   return release;
 };
 
+// Extension checking and browser setup can create these caches without starting the API.
+// Only inspect the directory entries. The database never follows or imports cached content.
+const isStartupCache = (path: string) =>
+  lstatSync(path).isDirectory() &&
+  readdirSync(path, { withFileTypes: true }).every(
+    (entry) =>
+      entry.isDirectory() && (entry.name === "extension-browser-install" || entry.name === "extension-revisions"),
+  );
+
 // The CLI and desktop open their logs before the database starts. A failed launch
 // can also leave its empty lock directory behind.
 const startupEntry = (home: string, name: string) => {
+  if (name === "cache") return isStartupCache(join(home, name));
   if (name === lockName || name.startsWith(`${lockName}-`)) return true;
   if (name !== "logs.jsonl" && name !== "desktop-runtime.log" && name !== "logs.jsonl.lock") return false;
   const path = join(home, name);

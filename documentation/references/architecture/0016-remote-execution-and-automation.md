@@ -64,14 +64,14 @@ release gates; injected tests alone do not qualify them.
 
 ## Extension-owned automation
 
-An installed extension can enqueue one of its own automation-enabled commands using `ctx.automation.enqueue`. The host persists the run and its idempotency key before dispatch. The executor checks the current extension owner and policy again before running it. See [Durable work](../extensions/0007-durable-automation.md).
+An installed extension can enqueue one of its own automation-enabled commands using `ctx.automation.enqueue`. The host registers the run and its idempotency key in memory before dispatch. The executor checks the current extension owner and policy again before running it. See [Durable work](../extensions/0007-durable-automation.md).
 
 Keep runtime routes restricted to trusted clients. External machine credentials and the public automation routes were retired in API 0.7. Never distribute a runtime credential as a substitute.
 
 ## SQLite automation
 
 The SQLite API keeps runs in a process-owned registry. A restart loses the
-registry. The durable run tables described above apply to older releases.
+registry. Only older releases used durable run tables.
 
 Run IDs are the SHA-256 of principal, project, canonical command and idempotency key. A retained run
 with the same input is returned; changed input returns `409 idempotency_conflict`. The registry holds
