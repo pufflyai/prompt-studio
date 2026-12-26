@@ -1,5 +1,5 @@
 import { savedViewPurpose } from "@pstdio/sdk/extensions";
-import { boardViewSchema, type PageQuery, pageLimit } from "pst-api-contracts";
+import { type BoardView, boardViewSchema, type PageQuery, pageLimit } from "pst-api-contracts";
 import type { RecordView } from "pst-api-contracts/extension-kernel";
 import { requestHash } from "../../services/records/identity";
 import type { RecordsService } from "../../services/records/types";
@@ -11,6 +11,32 @@ export const isSavedViewIndex = (fields: readonly string[]) => fields.join("\0")
 const savedView = (row: RecordView) => {
   if (row.value.purpose !== savedViewPurpose || row.value.type !== "view") return undefined;
   return boardViewSchema.parse({ ...row.value, id: row.id, builtIn: false });
+};
+
+const readOrphanCursor = (
+  encoded: string | undefined,
+  scope: string,
+  count: number,
+): { index: number; after?: string } => {
+  if (!encoded) return { index: 0 };
+  let cursor: unknown;
+  try {
+    cursor = JSON.parse(Buffer.from(encoded, "base64url").toString());
+  } catch {
+    throw new BoardViewError("Invalid orphaned-view cursor");
+  }
+  if (
+    !Array.isArray(cursor) ||
+    cursor.length !== 4 ||
+    cursor[0] !== 1 ||
+    cursor[1] !== scope ||
+    !Number.isSafeInteger(cursor[2]) ||
+    cursor[2] < 0 ||
+    cursor[2] >= count ||
+    (cursor[3] !== null && typeof cursor[3] !== "string")
+  )
+    throw new BoardViewError("Orphaned-view cursor belongs to another catalog");
+  return { index: cursor[2], after: cursor[3] ?? undefined };
 };
 
 /** Registry enumeration reads schema metadata; item reads remain owner-scoped and indexed. */
@@ -48,55 +74,40 @@ export const createRecordsBoardIndex = (records: RecordsService) => {
       const kinds = await sources(projectId, catalog);
       const active = catalog.boards.map((board) => [board.extensionId, board.storageKind, board.id]);
       const scope = requestHash(["orphaned-views", projectId, kinds, active.sort()]);
-      let index = 0;
-      let after: string | undefined;
-      if (input.cursor) {
-        let cursor: unknown;
-        try {
-          cursor = JSON.parse(Buffer.from(input.cursor, "base64url").toString());
-        } catch {
-          throw new BoardViewError("Invalid orphaned-view cursor");
-        }
-        if (
-          !Array.isArray(cursor) ||
-          cursor.length !== 4 ||
-          cursor[0] !== 1 ||
-          cursor[1] !== scope ||
-          !Number.isSafeInteger(cursor[2]) ||
-          cursor[2] < 0 ||
-          cursor[2] >= kinds.length ||
-          (cursor[3] !== null && typeof cursor[3] !== "string")
-        )
-          throw new BoardViewError("Orphaned-view cursor belongs to another catalog");
-        index = cursor[2];
-        after = cursor[3] ?? undefined;
-      }
-      const source = kinds[index];
-      if (!source) return { items: [], nextCursor: null };
-      const page = await records.forOwner({ projectId, ownerId: source.ownerId }).query({
-        kind: source.kind,
-        where: { purpose: savedViewPurpose, type: "view" },
-        orderBy: "boardId",
-        limit: pageLimit(input),
-        after,
-      });
-      const items = page.rows.flatMap((row) => {
-        const view = savedView(row);
-        if (
-          !view ||
-          catalog.boards.some(
-            (board) =>
-              board.extensionId === source.ownerId && board.storageKind === source.kind && board.id === view.boardId,
+      let { index, after } = readOrphanCursor(input.cursor, scope, kinds.length);
+      const items: BoardView[] = [];
+      let remaining = pageLimit(input);
+      while (remaining > 0 && index < kinds.length) {
+        const source = kinds[index]!;
+        const page = await records.forOwner({ projectId, ownerId: source.ownerId }).query({
+          kind: source.kind,
+          where: { purpose: savedViewPurpose, type: "view" },
+          orderBy: "boardId",
+          limit: remaining,
+          after,
+        });
+        for (const row of page.rows) {
+          const view = savedView(row);
+          if (
+            !view ||
+            catalog.boards.some(
+              (board) =>
+                board.extensionId === source.ownerId && board.storageKind === source.kind && board.id === view.boardId,
+            )
           )
-        )
-          return [];
-        return [nativeView(projectId, { extensionId: source.ownerId, storageKind: source.kind }, view)];
-      });
-      const nextIndex = page.next ? index : index + 1;
-      // An active-view-only page can be empty. Carry its exact seek rather than scan to fill it.
+            continue;
+          items.push(nativeView(projectId, { extensionId: source.ownerId, storageKind: source.kind }, view));
+        }
+        // A seek belongs to exactly one owner and kind. Bound the total work
+        // across sources, including active views and empty kinds.
+        after = page.next ?? undefined;
+        if (after) break;
+        remaining -= Math.max(1, page.rows.length);
+        index++;
+      }
       const nextCursor =
-        nextIndex < kinds.length
-          ? Buffer.from(JSON.stringify([1, scope, nextIndex, page.next])).toString("base64url")
+        index < kinds.length
+          ? Buffer.from(JSON.stringify([1, scope, index, after ?? null])).toString("base64url")
           : null;
       return { items, nextCursor };
     },

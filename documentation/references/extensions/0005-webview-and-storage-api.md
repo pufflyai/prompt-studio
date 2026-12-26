@@ -449,8 +449,11 @@ For titles, arrays, and objects that a list needs only for visible rows, declare
 reads these values after selecting a page. Filters and sorting still build indexes
 for fields they use.
 
-Use `records.migrate(version, run)` for a versioned upgrade. If older records can
-arrive later through sync, check `await records.canMigrate()` before converting them.
+Pass the target version to `records.migrate(version, run)`. The host calls `run`
+only for a newer version and passes it the last completed version. Repeating the
+current version does nothing. A lower version is rejected, including after import.
+If older records arrive later through sync, check `await records.canMigrate()`
+before converting them.
 A private override can read the original records while the published extension
 handles the upgrade.
 
