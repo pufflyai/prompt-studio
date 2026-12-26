@@ -1,10 +1,14 @@
 import { expect, spyOn, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { acquireFileMutationLock, withFileMutationLockAsync } from "./file-mutation-lock";
-import { fileMutationWorkerMarker, registerFileMutationWorker } from "./file-mutation-worker";
+import {
+  fileMutationWorkerMarker,
+  pruneFileMutationWorkerMarkers,
+  registerFileMutationWorker,
+} from "./file-mutation-worker";
 
 test("worker ownership markers are private to the user and retire with their worker", async () => {
   const worker = new Worker(new URL("./file-mutation-worker.fixture.ts", import.meta.url));
@@ -67,6 +71,22 @@ test("a later lease request cannot pass a waiting reload", async () => {
     await Promise.all([first, second]);
     expect(order).toEqual(["reload", "install"]);
     expect(readdirSync(`${path}.lock`)).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("markers of a killed host are removed while a live host keeps its own", async () => {
+  const root = mkdtempSync(join(tmpdir(), "worker-markers-"));
+  const killed = Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"]);
+  killed.kill("SIGKILL");
+  await killed.exited;
+  const live = `${process.pid}-1`;
+  for (const name of [live, `${killed.pid}-1`, `${killed.pid}-2`, "notes.txt"])
+    writeFileSync(join(root, name), "alive");
+  try {
+    await pruneFileMutationWorkerMarkers(root);
+    expect(readdirSync(root).sort()).toEqual([live, "notes.txt"].sort());
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

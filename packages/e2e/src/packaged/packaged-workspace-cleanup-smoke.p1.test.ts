@@ -73,8 +73,8 @@ test(
         return value;
       };
       const project = await request("/projects", folderProjectInput({ name: "Cleanup" }, folder));
-      const workspaceList = `/workspaces?projectId=${project.id}`;
-      const before = await request(workspaceList);
+      const workspaceList = `/projects/${project.id}/workspaces`;
+      const before = (await request(workspaceList)).items;
       const rejected = await fetch(`${runtime.baseUrl}/v1/workspaces`, {
         method: "POST",
         headers,
@@ -82,7 +82,7 @@ test(
       });
       expect(rejected.status).toBe(400);
       expect((await rejected.json()).error).toContain("nope");
-      expect(await request(workspaceList)).toEqual(before);
+      expect((await request(workspaceList)).items).toEqual(before);
       await request(`/projects/${project.id}/extensions/installed/cleanup/enable`, {
         displayName: "Cleanup",
         extensionId: "test.cleanup",

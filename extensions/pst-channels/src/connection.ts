@@ -14,6 +14,7 @@ import { slackTeamId } from "./gateway-protocol";
 import { bounded, cleanupTimeoutMs } from "./gateway-timeout";
 import { runProvider } from "./provider-worker";
 import { status } from "./setup-status";
+import { credentialsRestored } from "./slack-setup";
 import {
   type Connection,
   channelsChanged,
@@ -138,7 +139,9 @@ export const startConnection = async (ctx: ExtensionContextBase, expectedRevisio
     generation,
     // Crash recovery starts a new worker for the same authorized connection.
     deliveryGeneration:
-      value.desired && value.health !== "provider_unavailable" ? connectionDeliveryGeneration(value) : generation,
+      value.desired && (value.installation || value.health !== "provider_unavailable")
+        ? connectionDeliveryGeneration(value)
+        : generation,
     runId: null,
   };
   if (!(await writeConnection(ctx.storage, record, next))) {
@@ -329,7 +332,7 @@ const reconcileOne = async (ctx: ExtensionContextBase, scope = "") => {
     if (value.runId || value.health !== "stopped") await stop(ctx, record.revision, scope);
     return;
   }
-  if (value.health === "credential_unavailable" || value.health === "wrong_workspace") return;
+  if (value.health === "wrong_workspace") return;
   const run = value.runId ? await ctx.automation.get(value.runId) : undefined;
   if (run?.status === "queued" || run?.status === "running") return;
   const workspace = await localWorkspace(ctx, value.deviceId);
@@ -339,6 +342,7 @@ const reconcileOne = async (ctx: ExtensionContextBase, scope = "") => {
     );
     return;
   }
+  if (value.health === "credential_unavailable" && !(await credentialsRestored(ctx, value))) return;
   await startConnection(ctx, record.revision, scope);
 };
 

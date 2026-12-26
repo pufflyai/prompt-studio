@@ -196,3 +196,15 @@ test("a download larger than the requested limit is refused even when the receip
   });
   expect(await pending).toEqual({ kind: "unavailable" });
 });
+
+test("a pending thread reply can resume after wake closes the socket before dispatch", async () => {
+  const client = gatewayRequests(address, async () => {
+    throw new Error("closed");
+  });
+  client.close();
+  const thread = { ...target, threadTs: "1710000000.000001" };
+  expect(await client.post({ target: thread, text: "reply", authorize: async () => true })).toEqual({
+    kind: "authorizationPending",
+  });
+  expect(await client.audience?.(thread)).toBe("pending");
+});

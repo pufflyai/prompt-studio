@@ -1,3 +1,4 @@
+import { resolveModePanelTarget } from "../../registries/modes/mode-layout";
 import { replacedPageSlot } from "../../registries/modes/placement-replacement";
 import type { NavigationTargetPage, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import type { WorkbenchCore } from "../../workbench-core-types";
@@ -12,9 +13,11 @@ const findPagePanelOwner = (core: WorkbenchCore, panel: PageSlotPanelRef) =>
 
 export const auxiliarySlotTarget = (
   core: WorkbenchCore,
-  target: NavigationTargetPage | NavigationTargetPanel,
+  requested: NavigationTargetPage | NavigationTargetPanel,
   activePageId?: string,
+  modeId = core.modes.getActiveModeId(),
 ) => {
+  const target = resolveModePanelTarget(modeId ? core.modes.getMode(modeId) : undefined, requested);
   if (target.kind !== "panel" || target.panel.kind !== "page-slot" || !target.region || target.region === "main")
     return target;
   const page = findPagePanelOwner(core, target.panel);

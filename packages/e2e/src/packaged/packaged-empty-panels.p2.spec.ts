@@ -61,10 +61,12 @@ test("adding a tool keeps the other empty panel open", async () => {
       page.locator('[data-workbench-panel="main"]').getByLabel("Available tabs", { exact: true }),
     ).toHaveCount(0);
     await verifyPageHeaders(page);
-    phase("project ready; check panel additions");
+    await expect(page.getByRole("button", { name: /Bottom Panel/ })).toHaveCount(0);
+    await page.goto(`${started.baseUrl}/projects/${project.id}/extensions/test.menu/tools`);
+    await expect(page.getByRole("tab", { name: "Menu content", exact: true })).toBeVisible();
+    phase("fixture mode ready; check panel additions");
     await test.step("Add tools while preserving the other empty panel", () => verifyEmptyPanelAddition(page));
     phase("panel additions checked");
-    await page.getByRole("option", { name: "Menu page", exact: true }).click();
     await page
       .locator('[data-workbench-panel="main"]')
       .getByRole("tab", { name: "Menu content", exact: true })

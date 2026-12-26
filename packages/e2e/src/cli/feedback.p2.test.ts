@@ -2,8 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { cleanupDirs, createTempDir, runPstdioSafe } from "./helpers";
 import { TEST_TIMEOUT } from "./timeouts";
 
-// One top-level group and one nested group exercise both help paths.
-const commandGroups = ["agents", "auth tokens"];
+const commandGroups = [
+  "agents",
+  "connections",
+  "extensions",
+  "projects",
+  "resources",
+  "sessions",
+  "views",
+  "workspaces",
+];
 
 // No API runs in these tests and auto-start stays disabled, so any command that needs one fails.
 const runOffline = (args: string) => {
@@ -43,13 +51,13 @@ describe("cli help and feedback", () => {
   );
 
   test(
-    "prints an error and nested group help for an unknown nested subcommand",
+    "prints an error and group help for an unknown project subcommand",
     () => {
-      const result = runOffline("auth tokens bogus");
+      const result = runOffline("projects bogus");
 
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Unknown argument: bogus");
-      expect(result.stderr).toContain("pst auth tokens issue");
+      expect(result.stderr).toContain("pst projects create");
     },
     TEST_TIMEOUT,
   );

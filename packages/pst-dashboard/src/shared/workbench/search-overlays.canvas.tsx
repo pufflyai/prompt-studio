@@ -1,7 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { getCollection, getWriter } from "@/lib/sync/collections";
-import { createNotificationsModule } from "@/modules/notifications/module";
 import { ProjectStoryFixture } from "@/modules/projects/data/project-story-fixture";
 import { createProjectsModule } from "@/modules/projects/module";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -11,7 +10,7 @@ import { createWorkbench } from "@/workbench/public/index";
 import { WorkbenchOverlayLayer } from "@/workbench/public/react";
 
 interface SearchOverlayStoryProps {
-  overlay: "Projects" | "Notifications";
+  overlay: "Projects";
   projectCount?: number;
 }
 const SearchOverlayStory = (props: SearchOverlayStoryProps) => {
@@ -30,19 +29,14 @@ const SearchOverlayStory = (props: SearchOverlayStoryProps) => {
       );
     }
     receiveSettings({
-      notifications_enabled: true,
-      machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
-      max_concurrent_sessions: null,
     });
     const projects = workbench.registerModule(createProjectsModule());
-    const notifications = workbench.registerModule(createNotificationsModule());
     selectDashboardProject(workbench, { id: "preview-search-overlays", name: "Prompt Studio" });
-    const command = overlay === "Projects" ? dashboardCommandIds.openProjects : dashboardCommandIds.openNotifications;
+    const command = dashboardCommandIds.openProjects;
     void workbench.commands.executeCommand(command);
     return () => {
-      notifications.dispose();
       projects.dispose();
       if (overlay === "Projects") getWriter("projects")?.truncateAndWrite(previousProjects);
       if (previousSettings) receiveSettings(previousSettings);
@@ -70,10 +64,7 @@ export const Projects: Story = {
   id: "dashboard-search-overlays--projects",
   args: { overlay: "Projects" },
 };
-export const Notifications: Story = {
-  id: "dashboard-search-overlays--notifications",
-  args: { overlay: "Notifications" },
-};
+
 export const NoProjects: Story = {
   id: "dashboard-search-overlays--no-projects",
   args: { overlay: "Projects", projectCount: 0 },

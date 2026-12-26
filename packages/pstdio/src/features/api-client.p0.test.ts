@@ -36,11 +36,11 @@ it("keeps each runtime client bound to its own URL and credential", async () => 
     process.env.PSTDIO_API_URL = other.url.origin;
     process.env.PSTDIO_API_TOKEN = "second";
     const second = apiClient();
-    await first.projects.list();
-    await second.projects.list();
+    await first.projects.query();
+    await second.projects.query();
     expect(calls).toEqual([
-      { url: `${server.url.origin}/v1/projects`, token: "Bearer first" },
-      { url: `${other.url.origin}/v1/projects`, token: "Bearer second" },
+      { url: `${server.url.origin}/v1/projects/query`, token: "Bearer first" },
+      { url: `${other.url.origin}/v1/projects/query`, token: "Bearer second" },
     ]);
   } finally {
     server.stop(true);
@@ -59,7 +59,7 @@ it("uses the same default API URL as the rest of the CLI", async () => {
   }) as typeof fetch;
 
   try {
-    await apiClient().projects.list();
+    await apiClient().projects.query();
   } finally {
     globalThis.fetch = originalFetch;
   }

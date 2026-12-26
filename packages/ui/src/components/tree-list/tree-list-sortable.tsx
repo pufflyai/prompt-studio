@@ -11,8 +11,8 @@ import { buildVirtualRows, isActiveNode, type VirtualSectionHeaderRow } from "./
 import { MoveContent } from "./tree-list-node-row";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
-import { type TreeListPreview, useTreeDragPreview } from "./tree-list-preview";
-import { toSectionDragId, verticalTreeDrag } from "./tree-list-reorder";
+import { keepBelowHeader, type TreeListPreview, useTreeDragPreview } from "./tree-list-preview";
+import { toSectionDragId, toSectionTailId, verticalTreeDrag } from "./tree-list-reorder";
 import { TreeListReveal } from "./tree-list-reveal";
 import { TreeListSectionHeader } from "./tree-list-section-header";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
@@ -124,11 +124,15 @@ const SectionContent = (props: SortableSectionGroupProps) => {
     onRowFocus,
   } = props;
 
+  const headerOffset = preview?.offset(toSectionDragId(section.id));
+  const headerTransition = preview ? "transform {durations.moderate} {easings.enter}" : undefined;
+
   return (
     <SortableHost
       id={toSectionDragId(section.id)}
       disabled={section.canReorder === false}
-      preview={null}
+      section
+      preview={showEmptyDropZone ? null : preview}
       handle="child"
       highlighted={preview?.groupId === section.id ? preview.groupInsets : undefined}
     >
@@ -139,11 +143,10 @@ const SectionContent = (props: SortableSectionGroupProps) => {
             // it, while click-to-collapse still works via the activation
             // distance on the pointer sensor.
             <Box
-              transform={
-                preview?.offset(toSectionDragId(section.id))
-                  ? `translateY(${preview.offset(toSectionDragId(section.id))}px)`
-                  : undefined
-              }
+              data-reorder-item={toSectionDragId(section.id)}
+              transition={headerTransition}
+              _motionReduce={{ transition: "none" }}
+              transform={headerOffset ? `translateY(${headerOffset}px)` : undefined}
               onPointerDownCapture={(event) => {
                 if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
               }}
@@ -209,7 +212,10 @@ type SortableSectionsProps = Omit<
 const SortableSections = (props: SortableSectionsProps) => {
   const selection = useContext(TreeListSelectionContext);
   const { sections, expandedSectionIds, expandedNodeIds, sectionGap, ...rest } = props;
-  const { drag, preview } = useTreeDragPreview(sections);
+  // Trees that share a drag, such as a pinned header above the main list, make room as one list.
+  // On its own, each would push its rows over the next.
+  const shared = useContext(SharedTreeListDragContext);
+  const { drag, preview } = useTreeDragPreview(shared ?? sections);
   const rows = buildVirtualRows(sections, expandedSectionIds, expandedNodeIds);
   const keyboard = useTreeListKeyboardNavigation({
     rows,
@@ -226,18 +232,40 @@ const SortableSections = (props: SortableSectionsProps) => {
         rows={rows}
         scrollRef={props.scrollRef}
         sortable
-        preview={preview}
+        preview={keepBelowHeader(sections, preview)}
         draggedId={drag?.id}
       />
     );
+  // A pinned list that takes in a row grows over the scrolling list beside it, and hides what it covers.
+  const first = sections[0];
+  const last = sections.at(-1);
+  const above = first ? Math.max(0, -(preview?.offset(toSectionDragId(first.id)) ?? 0)) : 0;
+  const below = last ? Math.max(0, preview?.offset(toSectionTailId(last.id)) ?? 0) : 0;
   return (
     <Stack
       ref={keyboard.rootRef}
       role="listbox"
+      bg={above || below ? "inherit" : undefined}
+      zIndex={above || below ? "1" : undefined}
+      _before={
+        above || below
+          ? {
+              content: '""',
+              position: "absolute",
+              insetInline: "0",
+              bottom: above ? "100%" : undefined,
+              top: above ? undefined : "100%",
+              height: `calc(${above || below}px + {spacing.xs})`,
+              bg: "inherit",
+            }
+          : undefined
+      }
       aria-multiselectable={Boolean(selection) || undefined}
       onKeyDown={keyboard.handleKeyDown}
       onKeyDownCapture={keyboard.handleKeyDownCapture}
-      gap="0"
+      data-reorder-list=""
+      rowGap="0"
+      columnGap={sectionGap}
       w="full"
       minW="0"
       maxW="full"
@@ -298,7 +326,7 @@ export const TreeListSortable = (props: TreeListProps) => {
   } = props;
 
   const sensors = useTreeListDragSensors();
-  const usesSharedDragContext = useContext(SharedTreeListDragContext);
+  const usesSharedDragContext = Boolean(useContext(SharedTreeListDragContext));
   const collisionDetection = treeListCollisionDetection(sections, canMove);
   const handleDragEnd = createTreeListDropHandler({
     sections,

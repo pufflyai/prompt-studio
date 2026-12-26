@@ -11,13 +11,12 @@ import { registerApi } from "./app-routing";
 import {
   closeAppDatabase,
   createAppTerminalSupervisor,
-  createRuntimeRouteDeps,
   startAppArtifactMountWatch,
   startAppDeadRowCleanup,
   startAppExtensionScheduler,
   startAppLifecycle,
-  startNotificationWakeTimer,
 } from "./app-runtime";
+import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createAppSessions } from "./app-sessions";
 import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
@@ -27,7 +26,9 @@ import { provisionWorkspacesUsingSource } from "./features/extensions/extension-
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
 import { createInvocationAuthority } from "./features/invocation-authority/authority";
 import { runtimeOperationOrigin } from "./features/performance/operation-origin";
+import { listBlockedProjectFolders } from "./features/runtime/folder-access";
 import type { RuntimeRouteDeps } from "./features/runtime/routes";
+import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
 import { EventBus } from "./features/sync/event-bus";
@@ -44,7 +45,6 @@ import { createProjectWork } from "./services/project-work";
 import { createSessionQueueService } from "./services/session-queue-service";
 import { createSkillService } from "./services/skill-service";
 import { createTextEditingService } from "./services/text-editing/service";
-import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import type { AppBindings } from "./types";
 
 // A runtime accepts its token and its own browser session secret as bearer credentials.
@@ -72,7 +72,8 @@ const registerAppRuntime = (
   input: CreateAppInput,
   runtime: Parameters<typeof createRuntimeRouteDeps>[0],
 ) => {
-  const runtimeDeps = createRuntimeRouteDeps(runtime);
+  const hostDeps = createRuntimeRouteDeps(runtime);
+  const runtimeDeps = hostDeps && { ...hostDeps, blockedFolders: () => listBlockedProjectFolders(deps) };
   if (runtimeDeps) deps.runtime = runtimeDeps;
   registerApi(app, deps, {
     security: apiSecurity(input.host, runtimeDeps),
@@ -178,7 +179,7 @@ export const buildApp = async (
     eventBus,
     storageRoot,
   });
-  const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
+  const { fileService, projectService, workspaceService } = core;
   await fileService.recoverRemovals();
   const account = await createAccountWithRemovalBarrier(
     input.config,
@@ -223,24 +224,17 @@ export const buildApp = async (
     automationDBService,
     getCommandDeps: () => deps,
     maxRunsPerMinute: input.config.automation.runsPerMinute,
-    projectWork: work,
   });
 
-  const sessions = createAppSessions({ sessionsDBService, eventBus, deps: () => deps });
+  const admission = new RuntimeAdmission();
+  const sessions = createAppSessions({ admission, sessionsDBService, eventBus, deps: () => deps });
   const { sessionQueueLifecycle, sessionService } = sessions;
   const settingsService = await createAppSettingsService({
     eventBus,
     settingsDb: settingsDBService,
-    onCapacityAvailable: () => sessions.drainSessionQueue(),
   });
 
-  const workspaceCapacityService = createWorkspaceCapacityService({
-    path: join(storageRoot, "device-workspace-capacity.json"),
-    deviceId: environmentId,
-    activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
-    onCapacityAvailable: () => sessions.drainSessionQueue(),
-  });
-  const terminalSupervisor = createAppTerminalSupervisor();
+  const terminalSupervisor = createAppTerminalSupervisor(admission);
 
   const { nativeDocuments, textEditing } = createAppNativeDocuments(
     environmentId,
@@ -285,7 +279,6 @@ export const buildApp = async (
         return hostname();
       },
     },
-    workspaceCapacityService,
     skillService,
     boardViewsService: boardViewsDBService,
     nativeDocuments,
@@ -305,14 +298,14 @@ export const buildApp = async (
   await deps.nativeDocuments.recover();
   await automationService.recoverInterruptedRuns();
 
-  const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot);
+  const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot, admission);
   const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
-  const notificationWakeTimer = startNotificationWakeTimer(notificationService);
   let stopDeadRowCleanup = async () => {};
 
   try {
     registerBenchmarkCounters(app, db, runtimeHost);
     registerAppRuntime(app, deps, input, {
+      admission,
       extensionScheduler,
       host: runtimeHost,
       sessionService,
@@ -325,7 +318,6 @@ export const buildApp = async (
     const { close, startupSettled } = await startAppLifecycle({
       deps,
       closeSessionHooks: sessions.closeHooks,
-      notificationWakeTimer,
       stopDeadRowCleanup: () => stopDeadRowCleanup(),
       unsubscribeExtensionEvents,
       extensionRuntime,

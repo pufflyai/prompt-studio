@@ -84,7 +84,7 @@ export const gateway = defineCommand({
       gateways.has(ctx.projectId)
     )
       throw denied();
-    const details = await discoverSlack(ctx, "").catch((error) =>
+    const details = await discoverSlack(ctx, "", !!c.inboundAppId).catch((error) =>
       error instanceof InvalidCredentials ? ("credential_unavailable" as const) : ("offline" as const),
     );
     if (typeof details === "string") return { health: details };
@@ -216,6 +216,7 @@ export const deliverSlack = defineCommand({
     const live = gateways.get(ctx.projectId);
     const r = request as DeliveryRequest;
     if (!r.address || !r.id || !validPayload(r)) throw denied();
+    if (!live && (r.operation === "post" || r.operation === "stream")) return { kind: "authorizationPending" as const };
     if (
       !live ||
       live.connection.router !== runId ||
@@ -233,7 +234,7 @@ export const deliverSlack = defineCommand({
     };
     const authorize = async () => {
       const result = await ctx.commands.execute(permit, { params: { id: r.id } });
-      if (!result.ok || gateways.get(ctx.projectId) !== live) return false;
+      if (!result.ok || gateways.get(ctx.projectId) !== live) return "pending" as const;
       return result.value;
     };
     switch (r.operation) {

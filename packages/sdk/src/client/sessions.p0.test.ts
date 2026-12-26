@@ -332,19 +332,18 @@ it("session list sends time and anchor filters through the public client", async
       return Response.json([]);
     }) as typeof fetch,
   });
-  await client.sessions.list("project", {
+  await client.sessions.query("project", {
     createdFrom: "2026-10-01T00:00:00Z",
     createdTo: "2026-10-02T00:00:00Z",
     updatedFrom: "2026-10-01T01:00:00Z",
-    anchorType: "ticket",
-    anchorId: "T",
+    anchor: { type: "ticket", id: "T" },
   });
   const query = new URL(requestUrl).searchParams;
-  expect(query.get("created_from")).toBe("2026-10-01T00:00:00Z");
-  expect(query.get("created_to")).toBe("2026-10-02T00:00:00Z");
-  expect(query.get("updated_from")).toBe("2026-10-01T01:00:00Z");
-  expect(query.get("anchor_type")).toBe("ticket");
-  expect(query.get("anchor_id")).toBe("T");
+  expect(query.get("createdFrom")).toBe("2026-10-01T00:00:00Z");
+  expect(query.get("createdTo")).toBe("2026-10-02T00:00:00Z");
+  expect(query.get("updatedFrom")).toBe("2026-10-01T01:00:00Z");
+  expect(query.get("anchorType")).toBe("ticket");
+  expect(query.get("anchorId")).toBe("T");
 });
 
 it("removes an accepted tab-interest claim when its POST response is lost", async () => {

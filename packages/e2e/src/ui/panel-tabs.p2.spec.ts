@@ -12,9 +12,9 @@ const openTabCustomMenu = async (tab: import("@playwright/test").Locator) => {
 };
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const response = await request.get(`${apiBase}/v1/projects`);
+  const response = await request.get(`${apiBase}/v1/projects/query`);
   expect(response.ok()).toBe(true);
-  for (const project of (await response.json()) as Array<{ id: string }>) {
+  for (const project of (await response.json()).items as Array<{ id: string }>) {
     expect((await request.delete(`${apiBase}/v1/projects/${project.id}`)).ok()).toBe(true);
   }
 };
@@ -122,8 +122,8 @@ test("keeps the tab viewport unscrolled during drag and supports pointer and key
   }, project.id);
   await page.goto(`/projects/${project.id}`);
   await expect(homePage(page)).toBeVisible();
-  await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
-  const header = page.locator('[data-workbench-panel-header="secondary"]');
+  await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
+  const header = page.locator('[data-workbench-panel-header="side"]');
   for (let index = 0; index < 3; index += 1) {
     await header.getByRole("button", { name: "Add panel", exact: true }).click();
     const terminalChoice = page

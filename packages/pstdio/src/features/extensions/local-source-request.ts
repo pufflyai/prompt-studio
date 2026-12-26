@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { InstallExtensionRequest } from "@pstdio/sdk/api";
+import { collectPages } from "@pstdio/sdk/client";
 import { unpackExtension } from "pst-extensions/distribution";
 import { expandHomePath } from "pst-paths";
 import { apiClient } from "../api-client";
@@ -45,7 +46,9 @@ export const localExtensionSourceRequest = async (
   const origin = process.env.PSTDIO_API_URL;
   const localHost = !origin || ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
   if (localHost) {
-    const workspace = (await apiClient().workspaces.list(projectId)).find((workspace) => workspace.is_default);
+    const workspace = (await collectPages((page) => apiClient().workspaces.query(projectId, page))).find(
+      (workspace) => workspace.is_default,
+    );
     const path =
       workspace?.execution_kind === "local" && workspace.root_path
         ? hostProjectSourcePath(workspace.root_path, source)

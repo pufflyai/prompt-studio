@@ -32,9 +32,9 @@ afterAll(async () => {
 });
 
 test("lists an unavailable harness with the reason it gives", async () => {
-  const response = await handle.app.request("/v1/agents/info");
+  const response = await handle.app.request("/v1/agents/query");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual([
+  expect((await response.json()).items).toEqual([
     expect.objectContaining({ id: testHarnessId("outdated"), availability: { type: "NOT_FOUND", reason } }),
   ]);
 });

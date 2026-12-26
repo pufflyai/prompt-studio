@@ -58,7 +58,7 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await expect(page.getByLabel("Stop active or queued work before deleting.", { exact: true })).toBeFocused();
   await expect(page.getByText("Stop active or queued work before deleting.", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  const [workspace] = await (await request.get(`/v1/workspaces?project_id=${project.id}`)).json();
+  const [workspace] = (await (await request.get(`/v1/projects/${project.id}/workspaces`)).json()).items;
   const resource = `pstdio://extension-resource/workspace/${workspace.id}`;
   await page.goto(
     `/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`,

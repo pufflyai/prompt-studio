@@ -2,7 +2,7 @@ import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PublishResourceActivity, ResourceRef } from "@pstdio/sdk/extensions";
 import { Activity, AlertMessage, ScopedPopover as Popover, Portal, ReferenceSearchContext, Tooltip } from "@pstdio/ui";
 import { Reply, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
@@ -17,11 +17,21 @@ export const ResourceActivityComposer = (props: {
   const { t: translate } = useWorkbenchTranslation();
   const { controller, reply = false, autoFocus, onPosted } = props;
   const { draft, busy } = controller;
+  const [typing] = useState(controller.createTypingSender);
+  useEffect(() => typing.stop, [typing]);
+  const focused = useRef(false);
   const upload = useRef<HTMLInputElement>(null);
   return (
     <Stack gap="xs">
       <ReferenceSearchContext.Provider value={controller.references}>
         <Activity.Composer
+          onFocusCapture={() => {
+            focused.current = true;
+          }}
+          onBlurCapture={() => {
+            focused.current = false;
+            typing.stop();
+          }}
           autoFocus={autoFocus}
           variant="compact"
           value={draft.body}
@@ -29,9 +39,13 @@ export const ResourceActivityComposer = (props: {
           submitLabel={reply ? translate("submitReply") : translate("submitComment")}
           disabled={busy}
           hasAttachments={draft.attachments.length > 0}
-          onChange={(body) => controller.changeDraft({ ...draft, body, key: crypto.randomUUID() })}
+          onChange={(body) => {
+            if (focused.current && body !== draft.body) typing.input();
+            controller.changeDraft({ ...draft, body, key: crypto.randomUUID() });
+          }}
           onSubmit={() => {
             if (busy) return;
+            typing.stop();
             void controller.publish();
             onPosted?.();
           }}

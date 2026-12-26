@@ -5,13 +5,12 @@ import { sidePanelAlignments } from "./use-side-panel-position";
 interface SidePanelDropTargetsProps {
   alignment?: (typeof sidePanelAlignments)[number];
   bottom: string;
-  surface?: "bubble" | "panel";
 }
 
 export const SidePanelDropTargets = (props: SidePanelDropTargetsProps) => {
-  const { alignment, bottom, surface = "panel" } = props;
+  const { alignment, bottom } = props;
   if (!alignment) return null;
-  const inset = surface === "bubble" ? "6" : `${floatingPanelGeometry.inset}px`;
+  const inset = `${floatingPanelGeometry.inset}px`;
   return (
     <Portal>
       <Flex
@@ -28,7 +27,7 @@ export const SidePanelDropTargets = (props: SidePanelDropTargetsProps) => {
           <Box
             key={slot}
             data-side-panel-drop-slot={slot}
-            data-drop-surface={surface}
+            data-drop-surface="panel"
             data-drop-active={slot === alignment || undefined}
             layerStyle="panelSnapIndicator"
           />

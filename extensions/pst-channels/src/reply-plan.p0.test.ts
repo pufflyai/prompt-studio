@@ -7,7 +7,7 @@ import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writ
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
-import { post } from "./post";
+import { enqueuePost, post, postAllowed } from "./post";
 import { permit, providerTransport } from "./provider-worker";
 import { recoverReaction } from "./reaction-recovery";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
@@ -101,11 +101,12 @@ const setup = async ({
     ...(session ? { ...source, ...target } : binding),
     ...(replyMode ? { replyMode } : {}),
   });
-  const audiencePartition = Bun.CryptoHasher.hash(
-    "sha256",
-    JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", root.threadTs, 1]),
-    "hex",
-  );
+  const audiencePartition = (threadId: string) =>
+    Bun.CryptoHasher.hash(
+      "sha256",
+      JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", threadId, 1]),
+      "hex",
+    );
   const state = {
     messages: [prompt(requestId)] as Messages,
     receipt: null as (SessionSubmissionReceipt & { audiencePartition: string }) | null,
@@ -138,7 +139,7 @@ const setup = async ({
             const status = refusal === "target_unavailable" ? "rejected" : "failed";
             return { ok: false, status, code: refusal, reason: refusal };
           }
-          const { eventId } = input.params as { eventId: string };
+          const { eventId, threadId } = input.params as { eventId: string; threadId: string };
           if (command.id === "external-start" || command.id === "external-continue") {
             state.prompts.push(String((input.params as { prompt: string }).prompt));
             state.receiptEvent = eventId;
@@ -150,7 +151,7 @@ const setup = async ({
               deviceId: "device-a",
               status: "running",
               assistantMessageIds: [],
-              audiencePartition,
+              audiencePartition: audiencePartition(threadId),
             };
           }
           return {
@@ -2066,4 +2067,141 @@ test("recovery keeps eyes on a message that joined after the opening plan", asyn
     (event) => removed.push(event.id),
   );
   expect(removed).toEqual([]);
+});
+
+test("Supervisor reload and a network drop before posting resume one accepted mention exactly once", async () => {
+  const { ctx, state, posts, hooks, gateway, drain, finish, inbound, storage } = await setup();
+  await drain(3);
+  state.messages = planned;
+  await drain(2);
+  state.refusal = "command_not_found";
+  ctx.extensions = {
+    list: async () => ({ extensions: [{ extensionId: "pstdio.agents", enabled: true, status: "pending" }] }) as never,
+    install: async () => {},
+  };
+  await drain();
+  expect((await inbound())?.status).toBe("submitted");
+  state.refusal = null;
+  finish("completed");
+  hooks.beforeWrite = async () => {
+    gateway.up = false;
+  };
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  await acceptInbound(storage, root);
+  gateway.up = true;
+  hooks.beforeWrite = async () => {};
+  try {
+    setSystemTime(new Date(Date.now() + 20 * 60_000));
+    await drain(5, { ...running, generation: 2, deliveryGeneration: 1, runId: "restarted" });
+  } finally {
+    setSystemTime();
+  }
+  expect(state.prompts).toHaveLength(1);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test.each([
+  "command_not_found",
+  "extension_overloaded",
+  "handler_threw",
+])("provider %s preserves the certainty of posts and file requests", async (code) => {
+  const { ctx } = await setup();
+  ctx.commands.execute = async () => ({ ok: false, code, status: "rejected", reason: "unavailable" }) as never;
+  const { transport } = providerTransport(ctx, running, {
+    write: {
+      ...commandRef({ id: "deliver", extensionId: "pstdio.channel-slack" }),
+      extensionId: "pstdio.channel-slack",
+    },
+    info: {
+      account: "T123",
+      appId: "A123",
+      features: ["threads", "files"],
+      workerId: "gateway-run",
+      health: "verified",
+    },
+    inspect: async () => {
+      throw new Error("unused");
+    },
+  });
+  const target = { teamId: "T123", channelId: "C123", generation: 1, threadTs: root.threadTs };
+  expect(await transport.post({ target, text: "answer", authorize: async () => true })).toEqual({
+    kind: code === "handler_threw" ? "uncertain" : "authorizationPending",
+  });
+  expect(await transport.slackFile?.({ target, eventId: "event", fileId: "F123" })).toEqual({ kind: "retry" });
+});
+
+test("a queued Supervisor thread post waits while policy verification reloads", async () => {
+  const { ctx, task, storage, state, drain } = await reactionFixture("Supervisor");
+  state.messages = planned;
+  await drain(2);
+  const execute = ctx.commands.execute;
+  let busy = false;
+  ctx.commands.execute = (async (ref, input) => {
+    if (ref.id !== "external-policy") return execute(ref, input);
+    if (busy) return { ok: false, status: "rejected", code: "extension_overloaded", reason: "busy" };
+    return { ok: true, status: "success", value: { ...agentTarget, enabled: true, contractVersion: 1 } };
+  }) as typeof ctx.commands.execute;
+  try {
+    const queued = await enqueuePost(task, { message: "Update" });
+    const delivery = (await deliveryJournal(storage).read(queued.id))!;
+    busy = true;
+    expect(await postAllowed(ctx, delivery)).toBe("pending");
+    busy = false;
+    expect(await postAllowed(ctx, delivery)).toBe(true);
+  } finally {
+    reactionRoutes.delete(ctx.projectId);
+  }
+});
+
+test("a missing Supervisor leaves independent conversations running and explains the pending request", async () => {
+  const { ctx, state, drain, storage, inbound } = await setup();
+  await drain(3);
+  state.refusal = "command_not_found";
+  ctx.extensions = { list: async () => ({ extensions: [] }) as never, install: async () => {} };
+  const { agentTarget: _ignored, ...other } = binding;
+  await writeBinding(storage, { ...other, channelId: "C456", harness: { harnessId: "agent" } });
+  const message = {
+    ...root,
+    channelId: "C456",
+    eventId: "Ev456",
+    threadTs: "1710000001.000001",
+    messageTs: "1710000001.000001",
+  };
+  const waiting = { ...message, channelId: root.channelId, eventId: "Ev457", text: "Second question" };
+  expect(await acceptInbound(storage, waiting)).toBe("persisted");
+  await acceptInbound(storage, message);
+  let admissions = 0;
+  let receipt: SessionSubmissionReceipt | null = null;
+  ctx.sessions.submissions = {
+    get: async () => receipt,
+    submit: async ({ key }) => {
+      admissions++;
+      receipt = {
+        key,
+        projectId: ctx.projectId,
+        deviceId: running.deviceId,
+        sessionId: "second",
+        requestId: "second:1",
+        status: "running",
+        assistantMessageIds: [],
+      };
+      return receipt;
+    },
+  };
+  await drain(10);
+  expect(admissions).toBe(1);
+  expect((await readInbound(storage, inboundId(message))).value?.status).toBe("submitted");
+  expect(await inbound()).toMatchObject({ status: "submitted", diagnostic: "target_unavailable" });
+  expect((await readInbound(storage, inboundId(waiting))).value).toMatchObject({
+    status: "queued",
+    diagnostic: "target_unavailable",
+  });
+  state.refusal = null;
+  await drain(2);
+  expect((await inbound())?.diagnostic).toBeUndefined();
+  expect((await readInbound(storage, inboundId(waiting))).value?.diagnostic).toBeUndefined();
+  expect(state.prompts).toHaveLength(2);
+  expect(state.prompts[1]).toEndWith("Second question");
 });

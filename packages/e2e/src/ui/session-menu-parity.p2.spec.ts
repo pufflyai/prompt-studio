@@ -13,15 +13,15 @@ test("Session menus share resource actions and switch through the full history",
     "Inspect this session",
     ...Array.from({ length: 65 }, (_, i) => `History ${String(i).padStart(2, "0")}`),
   ];
+  let historyId: string | undefined;
   for (const title of titles) {
-    expect(
-      (
-        await request.post("/v1/sessions", {
-          data: { project_id: project.id, title, prompt: "", agent: "pstdio.workbench-fixture.harness.fake" },
-        })
-      ).ok(),
-    ).toBe(true);
+    const response = await request.post("/v1/sessions", {
+      data: { project_id: project.id, title, prompt: "", agent: "pstdio.workbench-fixture.harness.fake" },
+    });
+    expect(response.ok()).toBe(true);
+    if (title === "History 00") historyId = (await response.json()).id;
   }
+  expect(historyId).toBeTruthy();
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
   const nav = page.locator('[data-workbench-region="sidenav"]');
@@ -81,17 +81,15 @@ test("Session menus share resource actions and switch through the full history",
   await search.fill("history 00");
   await expect(options).toHaveText(["History 00"]);
   await expect(picker.getByRole("img", { name: "Session status: pending" })).toBeVisible();
-  const sessions = await (await request.get(`/v1/sessions?project_id=${project.id}`)).json();
-  const history = sessions.find((session: { title: string }) => session.title === "History 00");
   try {
     expect(
-      (await request.patch(`/v1/sessions/${history.id}/title`, { data: { title: "History 00 updated" } })).ok(),
+      (await request.patch(`/v1/sessions/${historyId}/title`, { data: { title: "History 00 updated" } })).ok(),
     ).toBe(true);
     await expect(options).toHaveText(["History 00 updated"]);
     await expect(search).toHaveValue("history 00");
     await expect(search).toBeFocused();
   } finally {
-    await request.patch(`/v1/sessions/${history.id}/title`, { data: { title: "History 00" } });
+    await request.patch(`/v1/sessions/${historyId}/title`, { data: { title: "History 00" } });
   }
   await expect(options).toHaveText(["History 00"]);
   await search.fill("history 01");

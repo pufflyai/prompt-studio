@@ -29,7 +29,7 @@ test("previews note and artifact paths from chat beside the conversation", async
   try {
     const note = await execute("pstdio.notes.command.notes.create", { title: "Launch plan" });
     const artifact = await execute("pstdio.artifacts.command.publish", { file_path: "report.html" });
-    const workspaces = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const workspaces = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const response = await request.post(`${apiBase}/v1/sessions`, {
       data: {
         project_id: project.id,

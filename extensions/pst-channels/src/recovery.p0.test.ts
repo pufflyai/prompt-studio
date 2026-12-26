@@ -843,6 +843,7 @@ test.each([
 
 test.each([
   "deferred",
+  "paged",
   "mixed",
   "slow",
   "claim",
@@ -856,42 +857,10 @@ test.each([
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued", inboundAppId: "A123" });
   ctx.source = "automation";
   mockWorker(ctx, async () => "verified");
-  await writeBinding(storage, {
-    schema: 1,
-    generation: 1,
-    teamId: "T123",
-    channelId: "C123",
-    appId: "A123",
-    enabled: true,
-    workspaceId: baseConnection.workspaceId,
-    senderIds: ["U123"],
-    agentTarget: { agentId: "agent", revision: "source:current" },
-  });
-  const id = "alert-test";
-  const alert: Delivery = {
-    id,
-    revision: 1,
-    destination: "updates",
-    target: { teamId: "T123", channelId: "C123", generation: 1 },
-    grantId: "routine",
-    grantRevision: "approved",
-    sourceRevision: (await readBinding(storage, "C123")).record.revision,
-    grantSubject: {
-      kind: "automation",
-      deviceId: baseConnection.deviceId,
-      runId: "routine-run",
-      commandRef: "pstdio.agents.command.run",
-    },
-    status: "queued",
-    attempts: 0,
-    receipt: null,
-    error: null,
-    retryAt: null,
-    createdAt: Date.now(),
-  };
-  await stageDelivery(storage, alert, "synthetic alert");
-  if (phase === "mixed" || phase === "slow") {
-    const count = phase === "mixed" ? 2 : 19;
+  const alert = await stageRoutine(storage);
+  const { id } = alert;
+  if (phase === "mixed" || phase === "slow" || phase === "paged") {
+    const count = { mixed: 2, slow: 19, paged: 24 }[phase];
     for (let index = 0; index < count; index++) {
       const age = phase === "mixed" ? (13 - index * 2) * 60_000 : 0;
       await stageDelivery(storage, { ...alert, id: `alert-${index}`, createdAt: alert.createdAt - age }, "other alert");
@@ -930,7 +899,7 @@ test.each([
   const checkRoutine = async () => {
     checks++;
     if (phase === "slow") await new Promise((resolve) => setTimeout(resolve, 30_000));
-    if (["deferred", "mixed", "slow"].includes(phase) || (phase === "restore" && checks === 2))
+    if (["deferred", "mixed", "slow", "paged"].includes(phase) || (phase === "restore" && checks === 2))
       throw new Error("routine unavailable");
     if (["authorization", "offline-error", "refused", "cleanup"].includes(phase) && checks === 2) await resume.promise;
   };
@@ -972,12 +941,26 @@ test.each([
   jest.useFakeTimers();
   const worker = connectionCommands.supervise.run(ctx, { generation: 1 });
   try {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (phase === "slow" ? 100 : 26); i++) {
       await new Promise<void>((resolve) => setImmediate(resolve));
       jest.advanceTimersByTime(15_000);
     }
     expect(checks).toBeGreaterThanOrEqual(phase === "claim" ? 1 : 2);
+    if (phase === "paged") expect(checks).toBeGreaterThanOrEqual(25);
     if (["claim", "restore", "offline-error", "refused", "cleanup"].includes(phase)) expect(interrupted).toBe(true);
+    if (["deferred", "paged", "mixed", "slow"].includes(phase)) {
+      expect(stops).toBe(0);
+      expect(posts).toBe(0);
+      expect((await readConnection(storage)).value?.health).toBe("verified");
+      expect(await deliveryJournal(storage).read(id)).toMatchObject({
+        status: "failed",
+        error: "authorization_pending",
+        retryAt: expect.any(Number),
+        attempts: 0,
+        receipt: null,
+      });
+      return;
+    }
     expect(stops).toBe(1);
     expect((await readConnection(storage)).value?.health).toBe("offline");
     await worker;
@@ -1118,6 +1101,179 @@ test("late provider discovery cannot enqueue a gateway after the startup deadlin
     expect(operations).toEqual(["stop"]);
   } finally {
     resume.resolve();
+    jest.useRealTimers();
+  }
+});
+
+async function stageRoutine(storage: Awaited<ReturnType<typeof setup>>["storage"], age = 0) {
+  await writeBinding(storage, {
+    schema: 1,
+    generation: 1,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A123",
+    enabled: true,
+    workspaceId: baseConnection.workspaceId,
+    senderIds: ["U123"],
+    agentTarget: { agentId: "agent", revision: "source:current" },
+  });
+  const id = "alert-test";
+  const alert: Delivery = {
+    id,
+    revision: 1,
+    destination: "updates",
+    target: { teamId: "T123", channelId: "C123", generation: 1 },
+    grantId: "routine",
+    grantRevision: "approved",
+    sourceRevision: (await readBinding(storage, "C123")).record.revision,
+    grantSubject: {
+      kind: "automation",
+      deviceId: baseConnection.deviceId,
+      runId: "routine-run",
+      commandRef: "pstdio.agents.command.run",
+    },
+    status: "queued",
+    attempts: 0,
+    receipt: null,
+    error: null,
+    retryAt: null,
+    createdAt: Date.now() - age,
+  };
+  await stageDelivery(storage, alert, "synthetic alert");
+  return alert;
+}
+
+test.each([
+  "pending",
+  "absent",
+])("an upgrade with Slack %s resumes a queued routine once after sleep", async (state) => {
+  const installation = JSON.stringify(["provider", "now"]);
+  const { ctx, storage, runs } = await setup({
+    ...baseConnection,
+    installation,
+    health: "queued",
+    inboundAppId: "A123",
+  });
+  const alert = await stageRoutine(storage, 20 * 60_000);
+  ctx.source = "automation";
+  let loaded = false;
+  const provider = { id: "provider", extensionId: "pstdio.channel-slack", enabled: true, instanceUpdatedAt: "now" };
+  let posts = 0;
+  mockWorker(ctx, async () => "verified");
+  ctx.extensions!.list = async () =>
+    ({
+      extensions: !loaded && state === "absent" ? [] : [{ ...provider, status: loaded ? "loaded" : "pending" }],
+    }) as never;
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  loaded = true;
+  await connectionCommands.reconcile.run(ctx, {});
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+  expect((await readConnection(storage)).value).toMatchObject({ deliveryGeneration: 1, installation });
+  const subject = ctx.invocation.authority!.subject!;
+  if (subject.kind !== "automation") throw new Error("Missing worker");
+  subject.runId = "slack:2";
+  const execute = ctx.commands.execute;
+  ctx.commands.execute = (async (ref, input) => {
+    const operation = (input?.params as { request?: { operation: string } }).request?.operation;
+    if (operation === "post") {
+      posts++;
+      return { ok: true, status: "success", value: { kind: "delivered", messageId: "1234567890.123456" } };
+    }
+    if (ref.id === "routines.show")
+      return {
+        ok: true,
+        status: "success",
+        value: {
+          id: "routine",
+          agentId: "agent",
+          enabled: true,
+          agentEnabled: true,
+          deviceId: baseConnection.deviceId,
+          revision: "approved",
+        },
+      };
+    if (ref.id === "external-policy")
+      return {
+        ok: true,
+        status: "success",
+        value: { agentId: "agent", revision: "source:current", contractVersion: 1, enabled: true },
+      };
+    const result = await execute(ref, input);
+    if (result.ok) Object.assign(result.value as object, { appId: "A123" });
+    return result;
+  }) as typeof ctx.commands.execute;
+  const controller = new AbortController();
+  Object.assign(ctx, { signal: controller.signal });
+  jest.useFakeTimers();
+  const work = connectionCommands.supervise.run(ctx, { generation: 2 });
+  try {
+    for (let i = 0; i < 4; i++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      jest.advanceTimersByTime(5000);
+    }
+    expect((await readConnection(storage)).value?.health).toBe("verified");
+    expect(await deliveryJournal(storage).read(alert.id)).toMatchObject({ status: "delivered", attempts: 1 });
+    expect(posts).toBe(1);
+  } finally {
+    controller.abort();
+    await work;
+    jest.useRealTimers();
+  }
+});
+
+test("a send-only worker resumes after its saved bot token becomes available", async () => {
+  const { ctx, runs } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  ctx.process.run = async () => ({ exitCode: 0, stdout: '{"teamId":"T123"}', stderr: "" });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+});
+
+test("an inbound worker resumes only when restored credentials verify its saved workspace and app", async () => {
+  const { ctx, runs, storage } = await setup({
+    ...baseConnection,
+    health: "credential_unavailable",
+    inboundAppId: "A123",
+  });
+  for (const details of [{ teamId: "T123" }, { teamId: "T234", appId: "A123" }, { teamId: "T123", appId: "A234" }]) {
+    ctx.process.run = async () => ({ exitCode: 0, stdout: JSON.stringify(details), stderr: "" });
+    await connectionCommands.reconcile.run(ctx, {});
+  }
+  expect(runs).toEqual([]);
+  ctx.process.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify({ teamId: "T123", appId: "A123" }),
+    stderr: "",
+  });
+  await connectionCommands.reconcile.run(ctx, {});
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+  expect((await readConnection(storage)).value).toMatchObject({ deliveryGeneration: 1, health: "queued" });
+});
+
+test("a deferred delivery absent from a complete scan no longer stalls the gateway", async () => {
+  const running = { ...baseConnection, health: "verified" as const };
+  const { ctx } = await setup(running);
+  mockWorker(ctx, async () => "verified");
+  jest.useFakeTimers();
+  const monitor = monitorGateway(ctx, running, "gateway", JSON.stringify([null, "now"]));
+  try {
+    const alert = pendingAlert("alert-removed");
+    await monitor.dispatched(alert.id, "queued", alert);
+    monitor.scanned("queued");
+    // Another writer removed the alert before the next scan.
+    monitor.scanned("queued");
+    for (let i = 0; i < 21; i++) {
+      monitor.progress("wait");
+      jest.advanceTimersByTime(15_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    expect(monitor.signal.aborted).toBe(false);
+    await stageDelivery(ctx.storage, alert, "reappeared");
+    await monitor.dispatched(alert.id, "queued", alert);
+    expect(await monitor.journal.read(alert.id)).toMatchObject({ status: "queued", error: null });
+  } finally {
+    monitor.close();
     jest.useRealTimers();
   }
 });

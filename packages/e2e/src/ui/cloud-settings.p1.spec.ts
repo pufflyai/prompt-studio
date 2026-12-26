@@ -120,10 +120,10 @@ test("a local project can retry background tool setup without a Cloud account", 
   const { id } = await response.json();
   let attempts = 0;
   let pending = false;
-  await page.route(`**/v1/workspaces?projectId=${id}`, async (route) => {
+  await page.route(`**/v1/projects/${id}/workspaces`, async (route) => {
     const response = await route.fetch();
     const rows = await response.json();
-    for (const row of rows) {
+    for (const row of rows.items) {
       if (!row.is_default || attempts >= 2) continue;
       const failure = attempts ? { toolProvisionError: "Provisioning failed" } : { toolSetupError: "Download failed" };
       Object.assign(

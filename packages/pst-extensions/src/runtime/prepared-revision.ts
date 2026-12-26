@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import { resolvePstHome } from "pst-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
+import { canLoadExtensionOnHost } from "./host-api-compatibility";
 import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
 import { runtimeHostKey } from "./runtime-cache";
@@ -51,38 +52,118 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => {
+const compatibleBundle = (
+  host: string,
+  target: string,
+  enginesPstdio: string,
+  acceptsTarget: typeof supportsExtensionApiVersion,
+) => {
   const actual = host.split(":");
   const expected = target.split(":");
+  const builtFor = actual[1];
   const api = expected[1];
+  if (
+    actual.length !== 6 ||
+    expected.length !== 6 ||
+    !builtFor ||
+    !api ||
+    !/^\d+\.\d+\.\d+$/.test(builtFor) ||
+    !/^\d+\.\d+\.\d+$/.test(api) ||
+    !actual.every((value, index) => index === 1 || value === expected[index])
+  )
+    return false;
+
   return (
-    actual.length === 6 &&
-    expected.length === 6 &&
-    !!api &&
-    /^\d+\.\d+\.\d+$/.test(actual[1] ?? "") &&
-    actual.every((value, index) => (index === 1 ? Bun.semver.satisfies(api, `^${value}`) : value === expected[index]))
+    supportsExtensionApiVersion(enginesPstdio, builtFor) &&
+    acceptsTarget(enginesPstdio, api) &&
+    Bun.semver.order(builtFor, api) <= 0
   );
 };
 
-// A release install has no dependency tree to rebuild from. Additive API updates can
-// keep its verified runtime, but format, Bun build, platform and architecture must match.
+// New downloads require explicit support for both APIs. Only existing installs get the upgrade exception.
+export const compatibleReleaseHost = (host: string, enginesPstdio: string, target = releaseBundleHost()) =>
+  compatibleBundle(host, target, enginesPstdio, supportsExtensionApiVersion);
+
+// A release install has no dependency tree to rebuild from. Keep the verified runtime
+// only when the manifest covers its build API, the host accepts it and all other fields match.
 export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
   if (!revision) return false;
   if (revision.host === preparationHostIdentity()) return true;
   if (!revision.prebuiltRelease) return false;
   try {
     const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
-    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host);
+    return (
+      typeof bundle.host === "string" &&
+      typeof revision.manifest.enginesPstdio === "string" &&
+      compatibleBundle(bundle.host, releaseBundleHost(), revision.manifest.enginesPstdio, canLoadExtensionOnHost)
+    );
   } catch {
     return false;
   }
 };
 
-// This is deliberately the entire foreground cache check. Freshness is checked later in the
-// worker; source hashing here would put the same scan back on the startup critical path.
+// A new executable must rebundle local code. Use the last adopted copy, because
+// the editable folder can contain changes the user has not reloaded.
+export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | null) => {
+  if (
+    !revision ||
+    revision.prebuiltRelease ||
+    typeof revision.host !== "string" ||
+    revision.host === preparationHostIdentity()
+  )
+    return false;
+  // Through 0.50 the snapshot layout was implicit. Both layouts store the
+  // absolute package path, so the new worker can read either as source.
+  const fields = revision.host.split(":");
+  const legacy = fields.length === 5;
+  if (legacy) fields.splice(1, 0, "");
+  const [format, layout, api, executable, platform, arch, extra] = fields;
+  const declared = revision.manifest?.enginesPstdio;
+  return (
+    format === String(PREPARATION_FORMAT) &&
+    (legacy || layout === String(SNAPSHOT_FORMAT)) &&
+    !!api &&
+    /^0\.6\.\d+$/.test(api) &&
+    !!executable &&
+    platform === process.platform &&
+    arch === process.arch &&
+    extra === undefined &&
+    typeof declared === "string" &&
+    Bun.semver.satisfies(EXTENSION_API_VERSION, "^0.7.0") &&
+    supportsExtensionApiVersion(declared, api) &&
+    canLoadExtensionOnHost(declared, EXTENSION_API_VERSION)
+  );
+};
+
+export const rebuildAdoptedSource = async (sourcePath: string, previous: PreparedExtensionRevision) => {
+  // An unchanged installation can retain its verified origin. Check the original
+  // inputs again after preparation so an edit during the build cannot be adopted.
+  const key = previous.contentKey && revisionId(`${previous.contentKey}:${preparationHostIdentity()}`);
+  const unchanged = key && (await inspectExtensionLoadKey(sourcePath)) === key;
+  const inputs = unchanged ? sourcePath : previous.packagePath;
+  // Absolute imports can still resolve outside a snapshot. Never run their new
+  // contents under the adopted identity or grant them its verified origin.
+  const changed = "The adopted extension inputs have changed. Review the source and use Reload to accept it.";
+  if (!key || (!unchanged && (await inspectExtensionLoadKey(inputs)) !== key)) throw new Error(changed);
+  const prepared = await prepareExtensionRevision(inputs, { priority: "requested" });
+  if (prepared.contentKey !== previous.contentKey) throw new Error(changed);
+  // Never publish a partial set. Missing outputs go through initial webview completion.
+  const files = Object.values(previous.webviews ?? {}).map((view) => access(join(view.distDir, "module.js")));
+  const webviews = await Promise.all(files).then(
+    () => previous.webviews,
+    () => undefined,
+  );
+  const revision = { ...prepared, sourceHash: previous.sourceHash, webviews };
+  await acceptPreparedRevision(sourcePath, revision, { expectedState: preparedRevisionState(previous) });
+  return revision;
+};
+
+// Inspecting an adopted source must not start a build or import disabled code.
+// The loader rebuilds an inherited snapshot when it actually needs its callbacks.
 export const readAcceptedRevision = async (sourcePath: string) => {
   try {
     const revision: PreparedExtensionRevision = JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
+    if (canRebuildAdoptedSource(revision)) return revision;
     if (!runsOnThisHost(revision)) return null;
     await Promise.all([
       access(revision.entryPath),

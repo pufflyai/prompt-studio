@@ -2,15 +2,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { usesShortManifest } from "pst-api-contracts/extension-host";
-import {
-  EXTENSION_API_VERSION,
-  parseExtensionApiDeclaration,
-  supportsExtensionApiVersion,
-} from "pst-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, parseExtensionApiDeclaration } from "pst-api-contracts/extension-kernel";
 import { ID_SEGMENT_PATTERN } from "../contract-identity";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { createDiagnostic } from "./diagnostics";
 import { readExtensionPack } from "./extension-pack";
+import { canLoadExtensionOnHost } from "./host-api-compatibility";
 import { manifestFields } from "./manifest-fields";
 import { parseProcessEnvironmentDeclaration } from "./process-environment-declaration";
 
@@ -229,7 +226,7 @@ export const getExtensionApiVersionError = (
   if (!minimums) {
     return `Extension "${name}" declares engines.pstdio "${declared}". Declare caret ranges separated by "||", such as "^${EXTENSION_API_VERSION}".`;
   }
-  if (supportsExtensionApiVersion(declared, EXTENSION_API_VERSION)) return null;
+  if (canLoadExtensionOnHost(declared, EXTENSION_API_VERSION)) return null;
 
   // No term matched, so a term whose minimum is below the host must be on an older breaking line.
   const targetsOlderApi = minimums.every((minimum) => Bun.semver.order(minimum, EXTENSION_API_VERSION) < 0);

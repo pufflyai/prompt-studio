@@ -24,7 +24,7 @@ afterAll(async () => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
-describe("GET /v1/sessions", () => {
+describe("GET /v1/projects/:id/sessions", () => {
   test("filters sessions by linked workspace", async () => {
     const firstWorkspace = await handle.deps.workspaceService.createStandalone({ project_id: projectId });
     const secondWorkspace = await handle.deps.workspaceService.createStandalone({ project_id: projectId });
@@ -41,10 +41,10 @@ describe("GET /v1/sessions", () => {
     await handle.deps.workspaceSessionService.link(firstWorkspace.id, firstSession.id);
     await handle.deps.workspaceSessionService.link(secondWorkspace.id, secondSession.id);
 
-    const response = await app.request(`/v1/sessions?project_id=${projectId}&workspace_id=${firstWorkspace.id}`);
+    const response = await app.request(`/v1/projects/${projectId}/sessions?workspaceId=${firstWorkspace.id}`);
 
     expect(response.status).toBe(200);
-    const sessions = (await response.json()) as Array<{ id: string }>;
+    const sessions = (await response.json()).items as Array<{ id: string }>;
     expect(sessions.map((session) => session.id)).toEqual([firstSession.id]);
   });
 });
@@ -57,17 +57,16 @@ test("HTTP time and anchor filters use the shared project query", async () => {
     anchors: [{ type: "session", id: "query-ticket" }],
   });
   const query = new URLSearchParams({
-    project_id: projectId,
     agent: "codex",
-    anchor_type: "session",
-    anchor_id: "query-ticket",
-    created_from: session.created_at,
-    created_to: session.created_at,
+    anchorType: "session",
+    anchorId: "query-ticket",
+    createdFrom: session.created_at,
+    createdTo: session.created_at,
   });
-  const response = await app.request(`/v1/sessions?${query}`);
+  const response = await app.request(`/v1/projects/${projectId}/sessions?${query}`);
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject([{ id: session.id, usage_json: null, workspace_id: null }]);
-  expect((await app.request(`/v1/sessions?project_id=${projectId}&anchor_type=ticket`)).status).toBe(400);
+  expect((await response.json()).items).toMatchObject([{ id: session.id }]);
+  expect((await app.request(`/v1/projects/${projectId}/sessions?anchorType=ticket`)).status).toBe(400);
 });
 
 test("workspace shorthand selects the same complete history as its ID", async () => {
@@ -80,7 +79,9 @@ test("workspace shorthand selects the same complete history as its ID", async ()
   await handle.deps.workspaceSessionService.link(workspace.id, session.id);
   await handle.deps.sessionService.archive(session.id);
   const read = (id: string) =>
-    app.request(`/v1/sessions?${new URLSearchParams({ project_id: projectId, workspace_id: id, archived: "true" })}`);
+    app.request(
+      `/v1/projects/${projectId}/sessions?${new URLSearchParams({ workspaceId: id, includeArchived: "true" })}`,
+    );
   const byId = await read(workspace.id);
   const byName = await read(workspace.workspace_shorthand);
   expect(byName.status).toBe(200);
@@ -92,7 +93,7 @@ test("unknown and foreign workspace filters fail instead of returning an empty h
   const workspace = await handle.deps.workspaceService.createStandalone({ project_id: foreign.id });
   for (const id of ["WS-missing", workspace.id]) {
     const response = await app.request(
-      `/v1/sessions?${new URLSearchParams({ project_id: projectId, workspace_id: id })}`,
+      `/v1/projects/${projectId}/sessions?${new URLSearchParams({ workspaceId: id })}`,
     );
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: `Workspace not found: ${id}` });

@@ -1,5 +1,4 @@
 import {
-  Bell,
   Blocks,
   Bot,
   GitBranch,
@@ -41,13 +40,6 @@ export const WORKBENCH_SERVICES = [
     name: "Search",
     description: "Find files, open tools, and run commands from one search.",
     icon: Search,
-  },
-  {
-    id: "notifications",
-    docs: "/docs/guides/features/notifications/",
-    name: "Notifications",
-    description: "Know when work finishes or needs your attention.",
-    icon: Bell,
   },
   {
     id: "navigation",

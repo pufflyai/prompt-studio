@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { projectEvents } from "pst-api-contracts/extension-kernel";
 import { startDeadRowCleanup } from "pst-db";
-import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { closeBackendWorkers, withBackgroundPreparation } from "pst-extensions";
 import type { openAppDatabase } from "./app-database";
 import type { RouteDeps } from "./features/deps";
@@ -9,16 +8,13 @@ import { createArtifactMountWatchService } from "./features/extensions/artifact-
 import { fireExtensionEvent } from "./features/extensions/extension-event-runtime";
 import { createExtensionScheduler } from "./features/extensions/extension-scheduler";
 import { createTerminalSupervisor } from "./features/extensions/extension-terminal-runtime";
-import type { RuntimeHost } from "./features/runtime/routes";
-import { createBrowserSessions } from "./features/runtime/runtime-auth";
+import type { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import { watchSessionQueueReadiness } from "./features/sessions/session-queue-readiness";
 import { prepareQueuedSessionRecovery } from "./features/sessions/session-queue-recovery";
 import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import { prepareOrphanedSessionRecovery } from "./features/sessions/startup";
 import { apiLogger, shutdownLogger } from "./lib/logger";
-import type { createNotificationService } from "./services/notification-service";
 import type { createProjectService } from "./services/project-service";
-import type { createSessionService } from "./services/session-service";
 import { runStartupTasks } from "./startup";
 
 const EXTENSION_SCHEDULE_WATERMARK_FILE = "extension-schedule-watermarks.json";
@@ -27,8 +23,9 @@ const WORKER_SHUTDOWN_GRACE_MS = 1_000;
 
 export { closeBeforeFatalExit } from "./fatal-close";
 
-export const createAppTerminalSupervisor = () =>
+export const createAppTerminalSupervisor = (admission: RuntimeAdmission) =>
   createTerminalSupervisor({
+    admit: admission.admit,
     logger: {
       info: (message, metadata) =>
         apiLogger.info({ event: "extension.terminal.log", metadata: metadata ?? {} }, message),
@@ -39,64 +36,14 @@ export const createAppTerminalSupervisor = () =>
     },
   });
 
-export const createRuntimeRouteDeps = (input: {
-  extensionScheduler: ReturnType<typeof createExtensionScheduler>;
-  host: RuntimeHost | undefined;
-  sessionService: ReturnType<typeof createSessionService>;
-  terminalSupervisor: ReturnType<typeof createTerminalSupervisor>;
-}) => {
-  if (!input.host) return undefined;
-
-  const activeSessions = async () => {
-    const rows = await Promise.all(
-      (["queued", "in_progress", "awaiting_input"] as const).map((status) => input.sessionService.listByStatus(status)),
-    );
-    return rows.flat().map((session) => ({ id: session.id, label: session.title }));
-  };
-
-  return {
-    host: input.host,
-    browserSessions: createBrowserSessions(),
-    activity: async () => ({
-      sessions: await activeSessions(),
-      terminals: await input.terminalSupervisor.activity(),
-      jobs: input.extensionScheduler.activity(),
-    }),
-    cancelActivity: async () => {
-      const sessions = await activeSessions();
-      // A harness that fails to stop must not keep the runtime up; shutdown closes its worker anyway.
-      const cancelled = await Promise.allSettled(
-        sessions.map((session) => input.sessionService.cancel(session.id, { shutdownGraceMs: 5_000 })),
-      );
-      for (const [index, result] of cancelled.entries())
-        if (result.status === "rejected")
-          shutdownLogger.warn(
-            { err: result.reason, event: "runtime.shutdown.session_cancel_failed", session_id: sessions[index]!.id },
-            "A session did not stop before shutdown",
-          );
-      await Promise.all([input.terminalSupervisor.dispose(), input.extensionScheduler.dispose()]);
-    },
-  };
-};
-
-export const startNotificationWakeTimer = (notificationService: ReturnType<typeof createNotificationService>) => {
-  const timer = setInterval(() => {
-    withRuntimeOperationOrigin({ kind: "background", name: "notifications.wake-due-snoozed" }, () =>
-      notificationService.wakeDueSnoozed(),
-    ).catch((err) =>
-      apiLogger.error({ err, event: "notifications.snooze_wakeup.error" }, "Failed to wake notifications"),
-    );
-  }, 30_000);
-  timer.unref?.();
-  return timer;
-};
-
 export const startAppExtensionScheduler = (
   deps: RouteDeps,
   projectService: ReturnType<typeof createProjectService>,
   storageRoot: string,
+  admission: RuntimeAdmission,
 ) =>
   createExtensionScheduler({
+    admit: admission.admit,
     deps,
     listProjectIds: async () => (await projectService.list()).map((project) => project.id),
     watermarkPath: join(storageRoot, EXTENSION_SCHEDULE_WATERMARK_FILE),
@@ -176,7 +123,6 @@ export const createAppCloser = (input: {
   startupDone: Promise<void>;
   getStartupBackgroundDone: () => Promise<void>;
   drainProjectSetups: () => Promise<void>;
-  notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };
@@ -252,7 +198,6 @@ export const createAppCloser = (input: {
           await stopBackendWorkers().catch(recordFailure);
         await consumersStopped;
         await nativeDocumentsStopped;
-        clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
         await traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose());
@@ -306,7 +251,6 @@ export const closeAppDatabase = async (
 
 export const startAppLifecycle = async (input: {
   deps: RouteDeps;
-  notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };

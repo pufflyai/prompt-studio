@@ -1,6 +1,7 @@
 import { commandRefId, contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
 import { relatedResourceOpeningSchema } from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { executeExtensionCommand } from "@/shared/extensions/api";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
@@ -48,6 +49,11 @@ export const openDashboardResource = async (
 ) => {
   const projectId = getDashboardSelectedProjectId(ctx);
   if (!projectId || (resource.projectId && resource.projectId !== projectId)) return;
+  // Extensions open in the host's dialog, which has no page for a resource opener to name.
+  if (resource.type === "extension" && resource.extensionId === "pstdio") {
+    await ctx.commands.executeCommand(dashboardCommandIds.openExtensions, { projectId, extensionId: resource.id });
+    return;
+  }
   const request = beginDashboardNavigation(ctx, projectId);
   try {
     const pending = signal ? AbortSignal.any([signal, request.signal]) : request.signal;

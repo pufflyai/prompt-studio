@@ -47,10 +47,18 @@ export const normalizeOpencodeQuotas = (native: { data: unknown }) => {
   };
 };
 
-const nativeApi = async (ctx: QuotaContext, path: string) => {
+// A standalone server can take most of the 15s hourly job to start. Share the budget with the Go fallback.
+const remainingMs = (deadline: number) => {
+  const ms = Math.ceil(deadline - performance.now());
+  if (ms <= 0) throw new DOMException("Quota check timed out.", "TimeoutError");
+  return ms;
+};
+
+const nativeApi = async (ctx: QuotaContext, path: string, deadline: number) => {
+  ctx.signal?.throwIfAborted();
   const result = await ctx.process.run({
     command: [resolveOpencodeCommand(), "api", "GET", path, "--standalone"],
-    timeoutMs: 5_000,
+    timeoutMs: remainingMs(deadline),
   });
   if (result.exitCode !== 0) throw new Error("OpenCode request failed.");
   return JSON.parse(result.stdout) as unknown;
@@ -75,8 +83,9 @@ const goMeter = (value: unknown) => {
  * API key gets nothing from the native endpoint, so ask the Go usage endpoint with that key directly.
  * The key stays in this function: it is never returned, logged, or included in an error.
  */
-export const readGoUsageWithKey = async (ctx: QuotaContext, fetcher: Fetcher = fetch) => {
-  const credentials = ((await nativeApi(ctx, "/api/credential")) as { data?: CredentialListOutput }).data ?? [];
+const readGoUsageWithKey = async (ctx: QuotaContext, fetcher: Fetcher, deadline: number) => {
+  const native = (await nativeApi(ctx, "/api/credential", deadline)) as { data?: CredentialListOutput };
+  const credentials = native.data ?? [];
   const candidates = GO_INTEGRATIONS.flatMap((integration) =>
     credentials.filter((entry) => entry.integrationID === integration && entry.active),
   );
@@ -85,7 +94,8 @@ export const readGoUsageWithKey = async (ctx: QuotaContext, fetcher: Fetcher = f
     if (value.type !== "key" && value.type !== "oauth") continue;
     const secret = value.type === "key" ? value.key : value.access;
     ctx.signal?.throwIfAborted();
-    const signal = ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000);
+    const timeout = AbortSignal.timeout(Math.min(5_000, remainingMs(deadline)));
+    const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout;
     const response = await fetcher(GO_USAGE_URL, { headers: { authorization: `Bearer ${secret}` }, signal });
     if (response.status === 401 || response.status === 403) {
       rejected = true;
@@ -103,11 +113,11 @@ export const readGoUsageWithKey = async (ctx: QuotaContext, fetcher: Fetcher = f
 
 export const readOpencodeQuotas = async (ctx: QuotaContext, fetcher: Fetcher = fetch) => {
   try {
-    ctx.signal?.throwIfAborted();
-    const native = (await nativeApi(ctx, "/api/experimental/usage/limits")) as { data: unknown };
+    const deadline = performance.now() + 14_000;
+    const native = (await nativeApi(ctx, "/api/experimental/usage/limits", deadline)) as { data: unknown };
     const data = native.data as ExperimentalUsageLimitsOutput["data"];
     if (data?.go) return normalizeOpencodeQuotas(native);
-    const fallback = await readGoUsageWithKey(ctx, fetcher).catch((error) => {
+    const fallback = await readGoUsageWithKey(ctx, fetcher, deadline).catch((error) => {
       ctx.signal?.throwIfAborted();
       if (data) return {};
       throw error;

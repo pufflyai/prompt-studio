@@ -53,7 +53,7 @@ export const ComparePage = () => {
   const error = commits.error ?? comparison.error;
   if (error)
     return (
-      <AlertMessage status="error" title="Benchmark results could not be read">
+      <AlertMessage status="error" dismissible={false} title="Benchmark results could not be read">
         {error.message}
       </AlertMessage>
     );

@@ -102,6 +102,8 @@ async function fixture() {
     return job;
   };
   f.ctx.automation.get = async (id) => jobs.get(id);
+  f.ctx.automation.list = async (filter) =>
+    [...jobs.values()].filter((job) => !filter?.status || filter.status.includes(job.status)).slice(0, filter?.limit);
   f.ctx.automation.cancel = async (id) => {
     const job = jobs.get(id)!;
     job.status = "cancelled";
@@ -616,6 +618,12 @@ test("a wake that comes due while Supervisor is busy runs once Supervisor is fre
   expect((await listScheduledWakes.run(f.ctx, {})).items).toContainEqual(
     expect.objectContaining({ wakeId: next.wakeId, status: "queued", attempt: 2 }),
   );
+  expect((await activityList.run(f.ctx, { agentId: f.agent.id })).upcoming).toContainEqual({
+    id: next.wakeId,
+    kind: "wake",
+    title: "Send the screenshots.",
+    dueAt: f.enqueued.at(-1)!.notBefore!,
+  });
   // A repeated delivery of the older job reports the waiting retry instead of scheduling another.
   expect(await dispatch(f.ctx, next.wakeId, next.id)).toMatchObject({ status: "deferred", attempt: 2, jobId: "job-3" });
   expect(f.enqueued).toHaveLength(3);
@@ -1520,4 +1528,29 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
     status: "submitted",
     requestId: "r1",
   });
+});
+
+test("Activity lists queued wakes alongside routines by local due time and removes cancelled wakes", async () => {
+  const f = await fixture();
+  const read = async () => (await activityList.run(f.ctx, { agentId: f.agent.id })).upcoming;
+  const routines = await read();
+  expect(routines).toHaveLength(1);
+  // Jobs on other devices can fill the first page in creation order.
+  for (let i = 0; i < 100; i++)
+    f.jobs.set(`other-${i}`, { id: `other-${i}`, status: "queued", notBefore: f.task.at } as AutomationRun);
+  const delayed = await scheduleFixtureWake(f.ctx, { ...f.task, key: "delayed" });
+  const later = await scheduleFixtureWake(f.ctx, { ...f.task, at: new Date(Date.now() + 86400000).toISOString() });
+  const soon = await scheduleFixtureWake(f.ctx, {
+    key: "soon",
+    prompt: "Review CI.\nFurther details",
+    at: new Date(Date.now() + 60000).toISOString(),
+  });
+  const failed = await scheduleFixtureWake(f.ctx, { ...f.task, key: "failed", at: soon.notBefore! });
+  f.jobs.get(failed.id)!.status = "failed";
+  const waiting = { id: delayed.wakeId, kind: "wake" as const, title: f.task.prompt, dueAt: delayed.notBefore! };
+  const first = { id: soon.wakeId, kind: "wake" as const, title: "Review CI.", dueAt: soon.notBefore! };
+  const last = { id: later.wakeId, kind: "wake" as const, title: f.task.prompt, dueAt: later.notBefore! };
+  expect(await read()).toEqual([waiting, first, ...routines, last].sort((a, b) => a.dueAt.localeCompare(b.dueAt)));
+  await cancelScheduledWake.run(f.ctx, { wakeId: soon.wakeId });
+  expect(await read()).toEqual([waiting, ...routines, last]);
 });

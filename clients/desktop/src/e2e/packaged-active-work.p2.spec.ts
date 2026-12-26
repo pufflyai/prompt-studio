@@ -43,12 +43,12 @@ for (const shutdown of ["desktop confirmation", "forced CLI close"] as const) {
         "websocket",
         (socket) => new URL(socket.url()).pathname === "/v1/terminal",
       );
-      const showSecondary = app.page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-      if (await showSecondary.isVisible()) await showSecondary.click();
-      // The empty panel offers Terminal as soon as the extension registers, with one action to open it.
+      // Terminal is the only installed panel, so Add panel opens it directly.
+      const showSide = app.page.getByRole("button", { name: "Show Side Panel", exact: true });
+      if (await showSide.isVisible()) await showSide.click();
       await app.page
-        .getByRole("region", { name: "Secondary Panel", exact: true })
-        .getByRole("button", { name: "Open terminal", exact: true })
+        .locator('[data-workbench-panel-header="side"]')
+        .getByRole("button", { name: "Add panel", exact: true })
         .click();
       const socket = await socketOpened;
       expect(new URL(socket.url()).origin).toBe(app.runtime.origin.replace(/^http/, "ws"));

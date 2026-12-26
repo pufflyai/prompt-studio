@@ -270,7 +270,7 @@ ships. Use bounded batches instead of `Promise.all` over hundreds of storage cal
 
 Commands are executable operations used by the CLI, dashboard menus, command palette, schedules, automations, and other commands.
 
-Set `automation: true` only on commands that a scoped machine token may run. The host validates the declared params before it creates a durable automation run. Commands without this flag cannot be added to a machine token.
+Set `automation: true` on commands that your extension can submit as durable jobs through `ctx.automation.enqueue`. The host checks ownership and validates the declared parameters before accepting a job.
 
 On `main`, a command can set `copyResultToClipboard: true` to copy its successful text result when invoked from the dashboard. Return a string from `run`; other result types show an action error. The host starts the clipboard write during menu selection, before waiting for the command. Clipboard permission failures use the action's normal error surface. CLI and API calls return the text without changing a clipboard. This additive option shares the planned extension API 0.4.0 release; publish its SDK and host before extensions adopt it.
 
@@ -364,7 +364,6 @@ Without `--json`, success prints the command's returned value as JSON. With `--j
 
 Return IDs and relevant state from mutating commands, and expose read or list commands when callers need to check the result. An agent can then discover an operation, run it, inspect its response, and continue without scraping the dashboard.
 
-`cli: true` is local CLI exposure. `automation: true` is separate: it lets that exact command be granted to a scoped machine token for remote automation. Neither flag grants unrestricted access to every command. See [Remote automation](../cli/0007-automation.md).
 
 ## Named connections
 
@@ -471,9 +470,10 @@ declare that exact origin in `auth.authorizationServerOrigin`. Discovered OAuth
 endpoints must use the trusted authorization server origin. OAuth and resource
 requests never follow redirects.
 
-In **Project Settings**, open **Extensions**, select the extension, and find the
-provider in **Connections**. **Connect** and **Reconnect** open the provider in
-the browser. **Disconnect** removes the current account's grant from this host.
+In **Settings → Extensions**, select the extension and find the provider under
+**Connections**. **Connect** and **Reconnect** open the provider in the browser.
+For device sign-in, copy the code and follow the provider link. **Disconnect**, in
+the **…** menu, removes the current account's grant from this host.
 Use the host event
 `eventRef({ extensionId: "pstdio.host", id: "connection-oauth.changed" })`
 to refresh views when a grant is saved, disconnected, or invalidated.
@@ -1050,7 +1050,7 @@ Views can refresh on `viewDataEvents.sessionsChanged` (`view.sessions.changed`).
 
 ### Workspace presentation and device capacity
 
-`ctx.workspaces.getCapacity()` reads this device's live count and limit. Pass `{ deviceId }` to read another online account device through the existing authenticated project-device channel. Offline or unavailable devices reject the read; do not present their last synced history as a live count. `updateCapacity({ limit })` always updates the current device only.
+Use `ctx.workspaces.getDevice()` to read the current runtime’s device ID and name, including when signed out.
 
 Native file views can declare `saveMode: "manual"` to retain drafts until an explicit save. Declare `document: { metadataKey: "path" }` when a resource contains several documents; this keeps editor identity stable when unrelated metadata changes. Match the page's document declaration. Workspace text sources accept `{ kind: "workspace", workspaceId, path }` for a selected local workspace; omitting `workspaceId` keeps the default project-folder behavior. Source validation enforces the current project, local execution, readiness and file capabilities. Resolve and project such a source through `ctx.workspaces.readFile(workspaceId, path)` and `writeFile(workspaceId, path, { content })`; these APIs observe the source bytes and reject stale writes. `ctx.workspaceFiles` continues to address the invocation workspace.
 
@@ -1101,7 +1101,7 @@ For harnesses that discover `AGENTS.md` in the working directory, write the appr
 
 The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. Input object keys are canonicalized before hashing. Changing the fingerprinted payload under an admitted key throws `idempotency_conflict`. Save and reuse the key and the same payload. Storage guards can change on a retry. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
 
-A receipt supplies `projectId`, `deviceId`, `sessionId`, `requestId`, `status`, `assistantMessageIds` and, on termination, `exitCause`. The device identity matches local workspace capacity, including when signed out. Status is `queued`, `running`, `awaiting-input`, `completed`, `failed` or `cancelled`; `accepted` is reserved for admission acknowledgement. Read assistant messages through the existing conversation API and select only the receipt's IDs. These IDs exclude user, tool-role and unrelated request messages. Assistant messages retain their normal parts, so consumers deliver only the supported assistant text parts. A completed request can have no output. Terminal receipts survive queue cleanup.
+A receipt supplies `projectId`, `deviceId`, `sessionId`, `requestId`, `status`, `assistantMessageIds` and, on termination, `exitCause`. The device identity matches `ctx.workspaces.getDevice()`, including when signed out. Status is `queued`, `running`, `awaiting-input`, `completed`, `failed` or `cancelled`; `accepted` is reserved for admission acknowledgement. Read assistant messages through the existing conversation API and select only the receipt's IDs. These IDs exclude user, tool-role and unrelated request messages. Assistant messages retain their normal parts, so consumers deliver only the supported assistant text parts. A completed request can have no output. Terminal receipts survive queue cleanup.
 
 Submissions keep immutable queue payloads and wait for the preceding native execution to finish. They cannot be combined, edited, moved across another submission or delivered as live steering. Explicitly removing pending work records a cancelled receipt. This keeps request identity and terminal results stable while existing create/followup callers retain their queue behavior.
 

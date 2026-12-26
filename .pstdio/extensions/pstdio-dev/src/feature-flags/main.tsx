@@ -50,8 +50,6 @@ const Widget = () => {
   );
   const save = (patch: Partial<Flags>) => execute(workbenchCommands.updateFeatureFlags.id, patch);
   const controls = {
-    notifications_enabled: useFlag("notifications_enabled", save),
-    machine_tokens_enabled: useFlag("machine_tokens_enabled", save),
     teams_enabled: useFlag("teams_enabled", save),
     managed_extensions_enabled: useFlag("managed_extensions_enabled", save),
     sessions_widget_enabled: useFlag("sessions_widget_enabled", save),

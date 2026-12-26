@@ -8,12 +8,16 @@ import {
   type RuntimeActivitySummary,
   type RuntimeHost,
 } from "./routes";
+import { RuntimeAdmission } from "./runtime-admission";
 import { createBrowserSessions } from "./runtime-auth";
 
 const emptyActivity = (): RuntimeActivitySummary => ({ jobs: [], sessions: [], terminals: [] });
 
 const createHarness = (
-  input: { activity?: RuntimeActivitySummary | (() => RuntimeActivitySummary | Promise<RuntimeActivitySummary>) } = {},
+  input: {
+    failure?: "cleanup" | "announcement" | "none";
+    activity?: RuntimeActivitySummary | (() => RuntimeActivitySummary | Promise<RuntimeActivitySummary>);
+  } = {},
 ) => {
   let ownerType: "desktop" | "persistent" = "desktop";
   const calls: string[] = [];
@@ -29,6 +33,7 @@ const createHarness = (
     announceShutdown: () => {
       const event = { type: "intentional_shutdown" as const, instanceId: "runtime-one" };
       calls.push("announce");
+      if (input.failure === "announcement") throw new Error("Cannot write shutdown receipt");
       for (const listener of listeners) listener(event);
     },
     subscribe: (listener) => {
@@ -41,12 +46,15 @@ const createHarness = (
   };
   const deps = {
     host,
+    admission: new RuntimeAdmission(),
     browserSessions: createBrowserSessions(),
     activity: async () =>
       typeof input.activity === "function" ? input.activity() : (input.activity ?? emptyActivity()),
     cancelActivity: async () => {
       calls.push("cancel");
+      if (input.failure === "cleanup") throw new Error("Terminal cleanup failed");
     },
+    blockedFolders: async () => ["/projects/protected"],
   };
   const app = new OpenAPIHono<AppBindings>();
   app.route("/runtime", createBrowserSessionRoutes(deps));
@@ -61,6 +69,12 @@ const waitFor = async (condition: () => boolean | Promise<boolean>) => {
 };
 
 describe("runtime control routes", () => {
+  test("reports project folders this process may not read to runtime token holders only", async () => {
+    const { app, request } = createHarness();
+    expect((await app.request("/runtime/folder-access")).status).toBe(401);
+    expect(await (await request("/runtime/folder-access")).json()).toEqual({ blocked: ["/projects/protected"] });
+  });
+
   test("releases the event subscription when the reader cancels", async () => {
     const { request, listeners } = createHarness();
     const response = await request("/runtime/events");
@@ -189,17 +203,46 @@ describe("runtime control routes", () => {
       method: "POST",
     });
     expect(shutdownResponse.status).toBe(409);
-    expect(await shutdownResponse.json()).toEqual({ activity, error: "runtime_active" });
+    expect(await shutdownResponse.json()).toEqual({
+      activity,
+      confirmation: expect.any(String),
+      error: "runtime_active",
+    });
     expect(calls).toEqual([]);
   });
 
-  test("cancels active work, announces intentional shutdown, then exits gracefully when forced", async () => {
+  test("rechecks consent when new work arrives between confirmation and shutdown", async () => {
+    const activity = emptyActivity();
+    activity.sessions.push({ id: "same", label: "Session" });
+    const { request, calls } = createHarness({ activity });
+    const stop = (confirmation?: string) =>
+      request("/runtime/shutdown", {
+        method: "POST",
+        body: JSON.stringify({ instanceId: "runtime-one", force: false, confirmation }),
+      });
+    const first = (await (await stop()).json()) as { confirmation: string };
+    expect(first.confirmation).toBeString();
+    activity.jobs.push({ id: "same", label: "New job" });
+    const stale = await stop(first.confirmation);
+    expect(stale.status).toBe(409);
+    const fresh = (await stale.json()) as { confirmation: string; activity: RuntimeActivitySummary };
+    expect(fresh.activity).toEqual(activity);
+    expect(calls).toEqual([]);
+    expect((await stop(fresh.confirmation)).status).toBe(202);
+    expect(calls).toEqual(["cancel", "announce"]);
+  });
+
+  test.each([
+    "none",
+    "cleanup",
+    "announcement",
+  ] as const)("forced shutdown finishes after admission closes (failure: %s)", async (failure) => {
     const activity: RuntimeActivitySummary = {
       sessions: [{ id: "session-one", label: "Implement runtime" }],
       terminals: [],
       jobs: [],
     };
-    const { calls, request } = createHarness({ activity });
+    const { calls, request } = createHarness({ activity, failure });
 
     const response = await request("/runtime/shutdown", {
       body: JSON.stringify({ force: true, instanceId: "runtime-one" }),
@@ -224,4 +267,28 @@ describe("runtime control routes", () => {
     expect(event).toContain('"type":"intentional_shutdown"');
     expect(event).toContain('"instanceId":"runtime-one"');
   });
+});
+
+test("shutdown retries a scan crossed by session admission and closes admission before cancellation", async () => {
+  const admission = new RuntimeAdmission();
+  const activity = emptyActivity();
+  const read = async () => structuredClone(activity);
+  const started = Promise.withResolvers<void>();
+  const firstScan = admission.shutdown(read, false, undefined);
+  const create = admission.track(async () => {
+    await started.promise;
+    activity.sessions.push({ id: "s", label: "Session" });
+  });
+  const pending = create();
+  started.resolve();
+  await pending;
+  const first = await firstScan;
+  if (first.state !== "active") throw new Error("Shutdown missed the new session");
+  // A new run can reuse the same session ID.
+  expect(admission.admit()).toBe(true);
+  const retry = await admission.shutdown(read, false, first.confirmation);
+  if (retry.state !== "active") throw new Error("Consent was reused for a different run");
+  expect((await admission.shutdown(read, false, retry.confirmation)).state).toBe("accepted");
+  expect(admission.admit()).toBe(false);
+  await expect(create()).rejects.toThrow("Runtime is shutting down");
 });

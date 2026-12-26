@@ -116,14 +116,11 @@
         "credential": "Autentiseringsuppgift",
         "credentialUnchanged": "Lämna tomt för att behålla nuvarande autentiseringsuppgift",
         "credentialRequired": "Ange en autentiseringsuppgift",
-        "connected": "Autentiserad",
+        "connected": "Ansluten",
         "notConnected": "Inte ansluten",
-        "lastCheckOk": "Senaste kontrollen lyckades ({{status}})",
-        "lastCheckFailed": "Senaste kontrollen misslyckades ({{status}})",
         "connect": "Anslut",
         "reconnect": "Anslut igen",
-        "check": "Kontrollera",
-        "saved": "Anslutningen sparades",
+        "check": "Kontrollera anslutningen",
         "actionFailed": "Det gick inte att utföra åtgärden för anslutningen",
         "oauthAuthorizationFailed": "Inloggningen slutfördes inte. Försök ansluta igen.",
         "globalScope": "Delas mellan alla lokala projekt på den här enheten.",
@@ -138,15 +135,23 @@
         "oauthCancel": "Avbryt inloggningen",
         "oauthStatusFailed": "Det gick inte att läsa in anslutningens status.",
         "disconnectProject": "Koppla från projektet",
-        "revokeSignIn": "Återkalla inloggning",
-        "revokeSharedSignIn": "Återkalla delad inloggning"
+        "connecting": "Ansluter…",
+        "savedUnchecked": "Sparad",
+        "rejected": "Åtgärd krävs: tjänsten nekade den här autentiseringsuppgiften ({{status}}).",
+        "unreachable": "Sparad, men tjänsten kunde inte nås.",
+        "requestFailed": "Sparad, men den senaste begäran misslyckades ({{status}}).",
+        "options": "Alternativ för {{name}}",
+        "removeSignIn": "Ta bort sparad inloggning för {{origin}}",
+        "removeSignInTitle": "Ta bort sparad inloggning?",
+        "removeSignInWarning": "Alla projekt på den här enheten som använder inloggningen för {{name}} kopplas från.",
+        "removeSignInConfirm": "Ta bort inloggning",
+        "cancel": "Avbryt"
       },
       "detail": {
         "back": "Tillägg",
         "sourcePath": "Källmapp",
         "configure": "Konfigurera",
         "tabs": {
-          "management": "Hantering",
           "contributions": "Bidrag"
         },
         "noContributions": "Tillägget innehåller inga bidrag.",
@@ -241,24 +246,6 @@
       },
       "noMatches": "Inga tillägg matchar sökningen.",
       "clearSearch": "Rensa sökningen"
-    },
-    "machineTokens": {
-      "title": "Maskintoken",
-      "description": "Utfärda tidsbegränsade token för specifika automatiseringskommandon i projektet.",
-      "issuedTitle": "Kopiera denna token nu",
-      "issuedDescription": "Hela tokenvärdet visas bara en gång och kan inte hämtas senare.",
-      "copy": "Kopiera",
-      "issueTitle": "Utfärda token",
-      "name": "Ägare och syfte",
-      "scopes": "Tillåtna kommando-ID:n",
-      "scopesHint": "Ange ett exakt ID för ett automatiseringskommando per rad.",
-      "expiry": "Giltighetstid i dagar",
-      "issue": "Utfärda token",
-      "issueFailed": "Det gick inte att utfärda en maskintoken",
-      "activeTitle": "Aktiva token",
-      "empty": "Inga aktiva maskintoken.",
-      "expires": "Upphör att gälla {{date}}",
-      "revoke": "Återkalla"
     }
   },
   "list": {

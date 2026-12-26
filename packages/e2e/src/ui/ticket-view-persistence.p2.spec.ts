@@ -22,7 +22,8 @@ test("shares saved ticket views while keeping active views local", async ({ page
       await Promise.all(
         [page, second].map(async (client) => {
           const initialViews = client.waitForResponse(
-            (response) => new URL(response.url()).pathname === boardPath && response.request().method() === "GET",
+            (response) =>
+              new URL(response.url()).pathname === boardPath + "/query" && response.request().method() === "GET",
           );
           const [response] = await Promise.all([initialViews, client.goto(path)]);
           expect(await response.finished()).toBeNull();
@@ -42,11 +43,13 @@ test("shares saved ticket views while keeping active views local", async ({ page
     await page.getByRole("textbox", { name: "View name" }).fill("Shared default");
     await page.getByRole("button", { name: "Rename", exact: true }).click();
     await expect(second.getByRole("tab", { name: "Shared default", exact: true })).toBeVisible();
-    const listed = await (await request.get(boardPath)).json();
-    const saved = listed.views.find((view: { title: string }) => view.title === "Shared default");
+    const listed = await (await request.get(boardPath + "/query")).json();
+    const saved = listed.items.find((view: { title: string }) => view.title === "Shared default");
     const defaultResponse = await request.put(`${boardPath}/default`, { data: { viewId: saved.id } });
     expect(defaultResponse.ok(), await defaultResponse.text()).toBe(true);
-    await expect.poll(async () => (await (await request.get(boardPath)).json()).defaultViewId).toBe(saved.id);
+    await expect
+      .poll(async () => (await (await request.get(boardPath + "/query")).json()).defaultViewId)
+      .toBe(saved.id);
     await page.reload();
     await expect(page.getByRole("tab", { name: "Shared default", exact: true })).toHaveAttribute(
       "aria-selected",

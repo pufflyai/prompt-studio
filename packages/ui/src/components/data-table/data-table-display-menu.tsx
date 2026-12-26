@@ -6,6 +6,7 @@ import { Check, GripVertical, Settings2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { SearchableMenuInput } from "@/components/overlays/searchable-menu-input";
 import { Checkbox } from "@/components/primitives/checkbox";
+import { lockToAxis } from "@/components/primitives/drag-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Switch } from "@/components/primitives/switch";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -77,6 +78,8 @@ interface ColumnRowProps {
   onColumnVisibilityChange: (columnId: string, visible: boolean) => void;
 }
 
+const dragAxis = [lockToAxis("y")];
+
 const ColumnRow = (props: ColumnRowProps) => {
   const { column, checked, onColumnVisibilityChange } = props;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: column.id });
@@ -84,13 +87,16 @@ const ColumnRow = (props: ColumnRowProps) => {
   return (
     <HStack
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
       gap="2xs"
       minW="0"
       width="full"
       borderRadius="xs"
       px="xs"
       py="2xs"
+      bg={isDragging ? "bg.hover" : undefined}
+      position="relative"
+      zIndex={isDragging ? 1 : undefined}
       _hover={{ bg: "bg.hover" }}
     >
       <Box as="span" display="inline-flex" cursor="grab" color="fg.muted" {...attributes} {...listeners}>
@@ -213,7 +219,12 @@ export const DataTableDisplayMenu = (props: DataTableDisplayMenuProps) => {
             <SectionLabel end={`${shownCount} of ${columns.length} shown`}>COLUMNS</SectionLabel>
             <SearchableMenuInput value={query} placeholder="Search columns" onValueChange={setQuery} />
             <ScrollArea maxH="280px" viewportProps={{ overscrollBehavior: "contain" }}>
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <DndContext
+                sensors={sensors}
+                modifiers={dragAxis}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
                 <SortableContext items={columns.map((column) => column.id)} strategy={verticalListSortingStrategy}>
                   <Stack gap="1px" padding="2xs">
                     {filteredColumns.map((column) => (

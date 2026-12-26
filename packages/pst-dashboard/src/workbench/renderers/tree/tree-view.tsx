@@ -30,6 +30,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     setVisibilityOpen,
     presentation,
     treeState,
+    initial,
     error,
     retry,
     loading,
@@ -88,7 +89,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
                 onChange={presentation.setFilter}
               />
             ),
-            notice: error && !isSidenav ? <RendererReadNotice error={error} retry={retry} /> : null,
+            notice: error && !isSidenav ? <RendererReadNotice initial={initial} error={error} retry={retry} /> : null,
             nodes: (
               <TreeViewport
                 scrollRef={scrollRef}

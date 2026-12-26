@@ -92,6 +92,11 @@ function fileResult(result: object & { kind: unknown }, maxBytes?: number): Slac
     return { kind: "unavailable", reason: "missing_scope" };
   return { kind: "unavailable" };
 }
+const beforeDispatch = (code: string | undefined, operation: Operation["operation"]) => {
+  if (code !== "command_not_found" && code !== "extension_overloaded") return;
+  return operation === "file" ? { kind: "retry" } : { kind: "authorizationPending" };
+};
+
 export const providerTransport = (
   ctx: CommandContext,
   running: Connection,
@@ -123,7 +128,9 @@ export const providerTransport = (
     try {
       if (payload.operation === "post" && payload.deliveryId) sending?.();
       const outcome = await ctx.commands.execute(api.write, { params: { request } });
-      return outcome.ok ? outcome.value : undefined;
+      // Only pre-handler failures prove the provider could not have posted.
+      if (outcome.ok) return outcome.value;
+      return beforeDispatch(outcome.code, payload.operation);
     } finally {
       ctx.signal.removeEventListener("abort", revoke);
       revoke();
@@ -137,7 +144,7 @@ export const providerTransport = (
     )
       return { kind: "accessDenied" } as const;
     if (authorize) {
-      const allowed = await authorize();
+      const allowed = await authorize().catch(() => "pending" as const);
       if (allowed !== true) return { kind: allowed === false ? "accessDenied" : "authorizationPending" } as const;
     }
     return postResult(await send(target, payload, authorize));
