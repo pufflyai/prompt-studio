@@ -83,7 +83,7 @@ test("SQLite full state includes real Records views, local memberships, canonica
     await state.core.links.add({ type: "session", id: session.id, projectId: "p", extensionId: "pstdio" }, [
       { type: "note", id: "note", extensionId: owner.ownerId, projectId: "p", role: "context" },
     ]);
-    await sync.dbs.settingsDBService.update({ notifications_enabled: true });
+    await sync.dbs.settingsDBService.update({ teams_enabled: true });
     const snapshot = await sync.service.getFullState();
     expect(Object.keys(snapshot).sort()).toEqual([...SYNCED_TABLES].sort());
     expect(snapshot.installed_extension_sources).toContainEqual(expect.objectContaining(source));
@@ -95,7 +95,7 @@ test("SQLite full state includes real Records views, local memberships, canonica
         anchors_json: [expect.objectContaining({ id: "note", extensionId: "test.boards" })],
       }),
     );
-    expect(snapshot.settings).toEqual([expect.objectContaining({ notifications_enabled: true })]);
+    expect(snapshot.settings).toEqual([expect.objectContaining({ teams_enabled: true })]);
     expect(snapshot.board_views).toEqual([
       expect.objectContaining({ title: "All tasks", project_id: "p", storage_kind: "saved-view" }),
     ]);

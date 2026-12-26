@@ -10,8 +10,6 @@ const resourceConventions = async (client: PstdioClient) => {
   const cursor: string | null = page.nextCursor;
   void [project.createdAt, updated.defaultAgentId, workspace.rootPath, session.projectId, skill.sourceKind, cursor];
 
-  await client.workspaces.create({ project_id: project.id, provider_id: "pstdio.worktree" });
-  await client.sessions.create({ project_id: project.id, title: "Legacy" });
   // @ts-expect-error Canonical scope-first calls use camelCase input.
   await client.sessions.create(project.id, { project_id: "other", title: "Invalid" });
 };

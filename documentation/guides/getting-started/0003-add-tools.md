@@ -17,12 +17,14 @@ New projects start with Home, Sessions, Onboarding, and Prompt Studio Skills. On
 ## Install from the dashboard
 
 1. Open **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
-2. Find the tool under **Available**.
+2. In the Extensions dialog, find the tool under **Available**.
 3. Choose **Install**.
+
+Select a tool to see its details. Use the back arrow to return to your search results. Press Escape or choose **Close Extensions** to return to your work.
 
 The extension is installed and turned on for this project. Its tools appear in the sidebar, in menus, or in the command palette.
 
-![Extensions page filtered to Artifacts, showing an Available row with an Install button.](../../images/install-extension.png)
+![Extensions list filtered to Artifacts, showing an Available row with an Install button.](../../images/install-extension.png)
 
 Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. The screenshot shows Pages under its former name, Artifacts. The list changes as you add extensions.
 
@@ -35,7 +37,7 @@ cd ~/my-tools
 pst extensions add pstdio.planner
 ```
 
-The command installs a compatible release and turns it on for this project. You can also install an unpublished extension from a folder or a GitHub repository.
+The command installs a compatible release and turns it on for this project. The registry requires a network connection. Your project folder does not need to be a Git repository. You can also install an unpublished extension from a folder or a GitHub repository.
 
 ```sh
 pst extensions add ~/extensions/my-extension
@@ -50,7 +52,7 @@ Each project has its own list in **Extensions**. Use the switch next to an exten
 
 Settings and saved data belong to each project, so two projects can use the same extension in different ways.
 
-![Extensions page filtered to Notes, showing the installed extension with its project switch turned on.](../../images/extension-settings.png)
+![Extensions list filtered to Notes, showing the installed extension with its project switch turned on.](../../images/extension-settings.png)
 
 The switch controls whether this project uses Notes. Turning it off removes its tools from this project's workbench. It does not uninstall the extension from your user.
 

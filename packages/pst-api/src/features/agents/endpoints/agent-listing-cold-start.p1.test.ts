@@ -27,27 +27,26 @@ const readListing = (url: string) =>
     }).on("error", reject);
   });
 
-for (const endpoint of ["info", "query"]) {
-  testProjectHome(
-    `serves agent ${endpoint} after cold extension preparation exceeds the HTTP idle limit`,
-    async ({ open, root, mode, home }) => {
-      const source = join(root, endpoint, "source");
-      mkdirSync(source, { recursive: true });
-      writeFileSync(
-        join(source, "package.json"),
-        JSON.stringify({
-          name: "cold-listed-harness",
-          publisher: "pstdio",
-          version: "1.0.0",
-          type: "module",
-          main: "./extension.ts",
-          engines: { pstdio: `^${mode.apiVersion}` },
-        }),
-      );
-      const marker = join(root, endpoint, "cold-start");
-      writeFileSync(
-        join(source, "extension.ts"),
-        `
+testProjectHome(
+  "serves agent queries after cold extension preparation exceeds the HTTP idle limit",
+  async ({ open, root, mode, home }) => {
+    const source = join(root, "source");
+    mkdirSync(source, { recursive: true });
+    writeFileSync(
+      join(source, "package.json"),
+      JSON.stringify({
+        name: "cold-listed-harness",
+        publisher: "pstdio",
+        version: "1.0.0",
+        type: "module",
+        main: "./extension.ts",
+        engines: { pstdio: `^${mode.apiVersion}` },
+      }),
+    );
+    const marker = join(root, "cold-start");
+    writeFileSync(
+      join(source, "extension.ts"),
+      `
 import { existsSync, unlinkSync } from "node:fs";
 if (existsSync(${JSON.stringify(marker)})) {
   unlinkSync(${JSON.stringify(marker)});
@@ -59,37 +58,36 @@ export default { harnesses: [{
   capabilities: () => [], detect: async () => ({ available: true }), start: run, resume: run,
 }] };
 `,
-      );
-      // Initialize the database before installing anything into an empty SQLite home.
-      if (mode.storage === "records") openSqliteDatabase({ home, experimental: true }).close();
-      await installExtensionSource({ extensionApiMode: mode, source, skipInstall: true });
-      // Validation installs a fast module; the first host load then models cold preparation.
-      writeFileSync(marker, "");
-      const { app, close } = await open();
-      const server = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        idleTimeout: 1,
-        fetch(request, server) {
-          disableExtensionPreparationTimeout(request, server);
-          return app.fetch(request, server);
-        },
-      });
-      try {
-        const response = await readListing(`http://127.0.0.1:${server.port}/v1/agents/${endpoint}`);
-        expect(response.status).toBe(200);
-        const agents = endpoint === "info" ? response.body : (response.body as { items: unknown }).items;
-        expect(agents).toEqual([
-          expect.objectContaining({
-            id: "pstdio.cold-listed-harness.harness.cold",
-            availability: { type: "INSTALLED" },
-          }),
-        ]);
-      } finally {
-        server.stop(true);
-        await close();
-      }
-    },
-    45_000,
-  );
-}
+    );
+    // Initialize the database before installing anything into an empty SQLite home.
+    if (mode.storage === "records") openSqliteDatabase({ home, experimental: true }).close();
+    await installExtensionSource({ extensionApiMode: mode, source, skipInstall: true });
+    // Validation installs a fast module; the first host load then models cold preparation.
+    writeFileSync(marker, "");
+    const { app, close } = await open();
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      idleTimeout: 1,
+      fetch(request, server) {
+        disableExtensionPreparationTimeout(request, server);
+        return app.fetch(request, server);
+      },
+    });
+    try {
+      const response = await readListing(`http://127.0.0.1:${server.port}/v1/agents/query`);
+      expect(response.status).toBe(200);
+      const agents = (response.body as { items: unknown }).items;
+      expect(agents).toEqual([
+        expect.objectContaining({
+          id: "pstdio.cold-listed-harness.harness.cold",
+          availability: { type: "INSTALLED" },
+        }),
+      ]);
+    } finally {
+      server.stop(true);
+      await close();
+    }
+  },
+  45_000,
+);

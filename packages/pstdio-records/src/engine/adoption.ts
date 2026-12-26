@@ -110,7 +110,7 @@ export const planAdoption = (store: StoreReadView, device: string, input: Adopti
     ? pending.map((entry) => ({
         save: {
           ...rebase(entry.save, base),
-          conditional: converted || entry.save.legacyCreate ? entry.save.conditional : undefined,
+          conditional: converted || store.meta().joined || entry.save.legacyCreate ? entry.save.conditional : undefined,
         },
         batch: null,
       }))

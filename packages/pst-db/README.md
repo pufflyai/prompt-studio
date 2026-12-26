@@ -87,12 +87,10 @@ secret only after a successful keychain readback. The database backup
 contains references. Keep the original storage directory with the home.
 
 The qualification tests use the five distinct SQL journals shipped from
-0.46.0 through 0.53.0. On Bun 1.4.4 on macOS ARM64, staging 100,000
-synthetic notifications took 3.0–3.8 seconds across those journals.
-A second verification wrote no rows. The 0.46.0 test also kills the process
-at 25,000, 50,000 and 75,000 rows and compares the resumed fingerprints
-with an uninterrupted conversion. These measurements cover core staging
-only. Old recovery points remain available in the original PGlite home.
+0.46.0 through 0.53.0. They stage synthetic sessions and verify that a second
+pass writes no rows. The 0.46.0 test also kills the process at 25,000, 50,000
+and 75,000 rows and compares the resumed fingerprints for 100,000 sessions
+with an uninterrupted conversion. Old recovery points remain available in the original PGlite home.
 Relay preparation checks the compressed snapshot lengths and SHA-256 hashes
 on the private copy.
 
@@ -132,21 +130,24 @@ inserts do not inflate the durable write count.
 
 Only an app marked `converted` starts the temporary rollback log. Fresh
 SQLite homes and offline staging skip it. The app writes local record saves to
-`upgrade/since-upgrade.jsonl` for 30 days or until the device's rollback
-notice is dismissed. It uses immediate commits during this period. A pending
+`upgrade/since-upgrade.jsonl` for up to 30 days. It logs the expiry date
+at startup and respects a dismissal recorded by an earlier SQLite pilot.
+It uses immediate commits during this period. A pending
 file holds the edit until SQLite commits its checksum and the log append is
 flushed. On restart a matching checksum finishes an interrupted append.
-Reading the notice leaves the log intact. Dismissing it deletes the log.
 The log contains potentially private edits across projects, including text
 updates. Keep it local. It can assist manual recovery of record edits.
-It cannot replay sessions, notifications or other app database changes.
+It cannot replay sessions or other app database changes.
 
-The generated baseline has the ten retained core tables and `projections`,
-`device_preferences`, `schedule_cursors`, and `meta`. It also includes the
-device-local `session_submissions` admission receipts added on `main` after
-the fourteen-table Phase 0 inventory, bringing the core to fifteen tables.
-These retain session submission identity, not prompts or transcript bytes,
-and leave with their project. It contains no records,
+The current SQLite schema has thirteen tables. It includes
+`session_submissions` receipts that retain submission identity and leave
+with their project. The inbox and machine tokens are retired. For existing
+SQLite pilot homes, the upgrade saves private inbox history to
+`app.db-migration-exports/notifications.jsonl` and discards machine tokens.
+When switching from PGlite, the inbox export is at
+`pstdio.db-migration-exports/notifications.jsonl`. Keep these files private.
+
+The SQLite core contains no extension records,
 activity, automation run history, or binary payload columns. SQLite services use
 synchronous prepared statements, immediate transactions, WAL, full durability,
 foreign keys, and an OS-backed lifetime writer lock. The new service interface

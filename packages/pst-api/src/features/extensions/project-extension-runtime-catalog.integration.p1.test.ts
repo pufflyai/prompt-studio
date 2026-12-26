@@ -8,6 +8,7 @@ import { testProjectHome } from "../../test-utils/test-project-home";
 import type { EndpointApp } from "../../test-utils/test-with-app";
 import type { AppBindings } from "../../types";
 import { legacyStorage } from "../legacy-storage";
+import { fireExtensionEvent } from "./extension-event-runtime";
 import { ExtensionRuntimeGenerationStaleError } from "./project-extension-runtime-snapshot";
 import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
@@ -552,4 +553,40 @@ testCatalog(
     const commandPath = `/v1/projects/${second.id}/extensions/commands/pstdio.lab.command.ping/execute`;
     await expectLabReloadRequired(commandPath, enabled.instanceId);
   },
+);
+
+testCatalog(
+  "a running gateway uses current workspace hooks after a harness reload without changing its own snapshot",
+  async () => {
+    const catalog = handle.deps.extensionRuntimeCatalog;
+    const read = () => catalog.get(projectId);
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const held = runWithRuntimeSnapshot(read, {}, async (original) => {
+      started.resolve();
+      await resume.promise;
+      expect(await read()).toBe(original);
+      for (const event of ["workspace.provision", "workspace.ready"]) {
+        const outcome = await fireExtensionEvent(handle.deps, projectId, event, {});
+        expect(outcome.diagnostics?.[0]?.message).toContain(`updated ${event}`);
+      }
+      expect(await read()).toBe(original);
+    });
+    await started.promise;
+    try {
+      writeFileSync(
+        join(sourcePath, "extension.ts"),
+        `export default { hooks: ["workspace.provision","workspace.ready"].map((id,i)=>({
+      id:"hook"+i, ref:{kind:"hook",id:"hook"+i},event:{extensionId:"pstdio",kind:"event",id},
+      run(){throw new Error("updated "+id)}
+    })) };`,
+      );
+      await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+      expect((await read()).stale).toBeNull();
+    } finally {
+      resume.resolve();
+      await held;
+    }
+  },
+  15000,
 );

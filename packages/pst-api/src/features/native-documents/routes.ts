@@ -17,7 +17,6 @@ import type { createNativeDocumentService } from "../../services/native-document
 import { NativeDocumentSourceError } from "../../services/native-documents/file-source";
 import { NativePresenceError } from "../../services/native-documents/presence";
 import type { AppBindings } from "../../types";
-import { streamNativeDocument } from "./stream";
 
 const projectParams = z.object({ projectId: z.string() });
 const documentParams = projectParams.extend({ documentKey: z.string().regex(/^[a-f0-9]{64}$/) });
@@ -137,27 +136,6 @@ export const createNativeDocumentRoutes = (service: ReturnType<typeof createNati
     }),
     async (c) =>
       c.json(wireSnapshot(await service.snapshot({ ...c.req.valid("param"), ...c.req.valid("query") })), 200),
-  );
-  routes.openapi(
-    createRoute({
-      method: "get",
-      path: `${base}/{documentKey}/stream`,
-      deprecated: true,
-      description: "Use native_document subscriptions on /v1/session-stream.",
-      tags: ["Native documents"],
-      request: { params: documentParams, query: roomQuery },
-      responses: {
-        200: {
-          description: "Current source and live document changes.",
-          content: { "text/event-stream": { schema: z.string() } },
-        },
-      },
-    }),
-    async (c) => {
-      const room = { ...c.req.valid("param"), ...c.req.valid("query") };
-      await service.snapshot(room);
-      return streamNativeDocument(c, service, room);
-    },
   );
   routes.openapi(
     createRoute({

@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   loadExtensionPackage,
@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 // Release installs ship the editable source without its dependency tree; only the prebuilt runtime runs it.
-const releaseInstall = async (apiVersion: string = legacyExtensionApi.apiVersion) => {
+const releaseInstall = async (extensionApiMode: ExtensionApiMode = legacyExtensionApi) => {
   const root = mkdtempSync(join(tmpdir(), "prepared-release-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -49,7 +49,7 @@ const releaseInstall = async (apiVersion: string = legacyExtensionApi.apiVersion
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${apiVersion}` },
+      engines: { pstdio: `^${extensionApiMode.apiVersion}` },
       dependencies: { "release-dependency": "1.0.0" },
     }),
   );
@@ -66,7 +66,7 @@ const releaseInstall = async (apiVersion: string = legacyExtensionApi.apiVersion
   writeFileSync(join(dependency, "index.js"), `export const value = "released";`);
   const sourceSha256 = "a".repeat(64);
   const archive = await exportPreparedReleaseBundle(
-    await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi }),
+    await prepareExtensionRevision(source, { extensionApiMode }),
     sourceSha256,
   );
   rmSync(join(source, "node_modules"), { recursive: true, force: true });
@@ -76,14 +76,17 @@ const releaseInstall = async (apiVersion: string = legacyExtensionApi.apiVersion
     { path, descriptor: archive.descriptor, sourceSha256 },
     source,
     sourceSha256,
+    false,
+    extensionApiMode,
   );
   await acceptPreparedRevision(source, release);
   // The previous executable accepted the release under its own preparation identity.
   const inherited = { ...release, host: "previous-executable" };
   const accepted = join(preparedCacheRoot(), "accepted");
   const [pointer] = readdirSync(accepted).filter((name) => name.endsWith(".json"));
-  writeFileSync(join(accepted, pointer!), JSON.stringify(inherited));
-  return { source, release, inherited, bundle: { path, descriptor: archive.descriptor, sourceSha256 } };
+  const pointerPath = join(accepted, pointer!);
+  writeFileSync(pointerPath, JSON.stringify(inherited));
+  return { source, release, inherited, pointerPath, bundle: { path, descriptor: archive.descriptor, sourceSha256 } };
 };
 
 test("reloading a release picks up packages installed under a nested source directory", async () => {
@@ -108,7 +111,7 @@ test("repeated prefetch leaves unused warm releases eligible for maintenance", a
       id: release.manifest.id,
       version: release.manifest.version,
       sha256: bundle.sourceSha256,
-      enginesPstdio: legacyExtensionApi.apiVersion,
+      enginesPstdio: release.manifest.enginesPstdio,
       withdrawn: false,
       bundles: [bundle.descriptor],
     },
@@ -255,35 +258,49 @@ test("an updated executable keeps running a release install that has no dependen
   expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(replacement.id);
 });
 
-test("an additive API patch keeps an installed release command available without reinstalling dependencies", async () => {
-  const { source, inherited } = await releaseInstall("0.6.0");
+test.each([
+  ["0.6.6", "^0.6.0"],
+  ["0.6.7", "^0.6.7"],
+  ["0.6.7", "^0.6.7 || ^0.7.0"],
+  ["0.7.0", "^0.7.0"],
+] as const)("an installed %s release supporting this host runs without rebuilding dependencies", async (version, range) => {
+  const extensionApiMode = version === "0.7.0" ? recordsExtensionApi : legacyExtensionApi;
+  const { source, inherited, pointerPath } = await releaseInstall(extensionApiMode);
+  // Model the declaration accepted by the previous executable alongside its build API.
+  inherited.manifest.enginesPstdio = range;
+  writeFileSync(pointerPath, JSON.stringify(inherited));
   const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const host = manifest.host.split(":");
-  host[1] = "0.6.0";
+  host[1] = version;
   writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
 
-  const loaded = await loadExtensionSource(source, { accepted: true });
+  const loaded = await loadExtensionSource(source, { accepted: true, extensionApiMode });
 
   expect(loaded.diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
   const commands = loaded.definition.commands as { run: () => Promise<string> }[];
   expect(await commands[0]!.run()).toBe("released");
-  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
+  expect((await readAcceptedRevision(source, extensionApiMode))?.id).toBe(inherited.id);
 });
 
 const [apiMajor, apiMinor, apiPatch] = legacyExtensionApi.apiVersion.split(".").map(Number);
-for (const [name, version] of [
-  ["a breaking API line", "0.5.0"],
+for (const [name, version, previousRange] of [
+  ["an undeclared API line", "0.6.7"],
+  ["an API below the declared minimum", "0.6.6", "^0.6.7"],
   ["a newer API patch", `${apiMajor}.${apiMinor}.${apiPatch! + 1}`],
 ])
   test(`an updated executable rejects an inherited release built for ${name}`, async () => {
-    const { source, inherited } = await releaseInstall();
+    const { source, inherited, pointerPath } = await releaseInstall();
     const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     const host = manifest.host.split(":");
     host[1] = version;
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
 
+    if (previousRange) {
+      inherited.manifest.enginesPstdio = previousRange;
+      writeFileSync(pointerPath, JSON.stringify(inherited));
+    }
     expect(await readAcceptedRevision(source, legacyExtensionApi)).toBeNull();
     const error = await acceptPreparedRevision(source, inherited).then(
       () => undefined,

@@ -160,7 +160,7 @@ export interface CommandDefinition<
   menus?: readonly MenuContribution[];
   palette?: readonly CommandPaletteContribution<SchemaParams<TSchema>>[];
   cli?: true | CliContribution;
-  /** Exposes this exact command and its params schema to scoped machine tokens. */
+  /** Allows the owning extension to enqueue this command as durable work. */
   automation?: true;
   /** The trusted workbench must confirm the command and its inputs with the signed-in owner. */
   requiresOwnerConfirmation?: true;

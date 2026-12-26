@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir as defaultHomedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { createClient } from "@pstdio/sdk/client";
+import { collectPages, createClient } from "@pstdio/sdk/client";
 import { type AgentInfo, harnessLocalId } from "@pstdio/sdk/resources";
 import { resolveApiUrl } from "@/features/api-url";
 import { listSkillsWithFiles } from "./api/list-skills";
@@ -24,7 +24,7 @@ type InstallSkillsOptions = {
 };
 
 const listAvailableAgents = async (baseUrl: string, projectId?: string) => {
-  return createClient({ baseUrl }).agents.info(projectId ? { project: projectId } : undefined);
+  return collectPages((page) => createClient({ baseUrl }).agents.query(projectId, page));
 };
 
 const findAgentInfo = (agents: AgentInfo[], agentId: string) =>

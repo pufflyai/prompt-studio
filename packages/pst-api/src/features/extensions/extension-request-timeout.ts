@@ -13,7 +13,7 @@ const isLongRunningExtensionRequest = (request: Request) => {
   if (segments.length === 4 && segments[3] === "open" && request.method === "POST") return true;
   if (segments[3] === "boards" && request.method === "GET") {
     // Listing saved views resolves their fields through the extension's renderer.
-    return segments.length === 6 && segments[5] === "views";
+    return segments.length === 7 && segments[5] === "views" && segments[6] === "query";
   }
   if (segments[3] !== "extensions") return false;
   if (request.method === "GET") {

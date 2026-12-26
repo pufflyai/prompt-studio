@@ -84,7 +84,14 @@ test.skipIf(process.platform === "win32")(
     writeFileSync(
       shell,
       `#!/bin/sh
-exec "$BUN" -e 'const child = require("node:child_process").spawn("/bin/sleep", ["30"], {detached:true, stdio:["ignore","inherit","ignore"]}); child.unref(); require("node:fs").writeFileSync("daemon.pid", String(child.pid));'
+exec "$BUN" -e '
+  const fs = require("node:fs");
+  const child = require("node:child_process").spawn("/bin/sleep", ["30"], {detached:true, stdio:["ignore","inherit","ignore"]});
+  child.unref();
+  // The test treats the file appearing as proof that the PID is ready to read.
+  fs.writeFileSync("daemon.pid.tmp", String(child.pid));
+  fs.renameSync("daemon.pid.tmp", "daemon.pid");
+'
 `,
       { mode: 0o700 },
     );

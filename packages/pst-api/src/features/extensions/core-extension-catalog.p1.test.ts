@@ -104,8 +104,8 @@ describe("core extension catalog", () => {
       },
     });
 
-    const skillsRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
-    const skills = await skillsRes.json();
+    const skillsRes = await handle.app.request(`/v1/projects/${project.id}/skills/query`);
+    const skills = (await skillsRes.json()).items;
     expect(
       skills.some(
         (skill: { install_name?: string; name: string; source_kind: string }) =>

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { CreateWorkspaceInput } from "../api/workspaces";
 import type { RequestFn } from "./request";
 import { createSessionStreamTransport } from "./session-stream";
 import { createWorkspaceClient } from "./workspaces";
@@ -30,16 +29,17 @@ test("creates a provider workspace with its resource anchors and shorthand prefi
     return Promise.resolve({ id: "cloud-workspace" });
   }) as RequestFn);
   const input = {
-    project_id: "project-1",
-    provider_id: "example.cloud",
+    providerId: "example.cloud",
     params: { image: "documents" },
     anchors: [{ type: "document", id: "doc-7" }],
-    shorthand_base: "DOC-7",
-  } satisfies CreateWorkspaceInput;
+    shorthandBase: "DOC-7",
+  };
 
-  await client.create(input);
+  await client.create("project-1", input);
 
-  expect(calls).toEqual([{ path: "/v1/workspaces", options: { method: "POST", body: input } }]);
+  expect(calls).toEqual([
+    { path: "/v1/workspaces", options: { method: "POST", body: { ...input, projectId: "project-1" } } },
+  ]);
 });
 
 describe("workspace file client", () => {

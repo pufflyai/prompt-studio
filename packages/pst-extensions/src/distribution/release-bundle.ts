@@ -140,12 +140,12 @@ export const packExtensionReleaseBundle = async (
 export const unpackExtensionReleaseBundle = async (
   bytes: Uint8Array,
   descriptor: ExtensionReleaseBundle,
-  extension: { id: string; version: string; sha256: string },
+  extension: { id: string; version: string; sha256: string; enginesPstdio: string },
   destination: string,
   extensionApiMode?: import("pst-api-contracts/extension-host").ExtensionApiMode,
 ) => {
   extensionReleaseBundleSchema.parse(descriptor);
-  if (!compatibleReleaseHost(descriptor.host, releaseBundleHost(extensionApiMode)))
+  if (!compatibleReleaseHost(descriptor.host, extension.enginesPstdio, releaseBundleHost(extensionApiMode)))
     throw new Error("Extension runtime bundle is for a different host.");
   const { files, manifest } = await readReleaseBundle(bytes, descriptor);
   if (

@@ -107,4 +107,4 @@ Save results as you go. Finish even when every channel is skipped. Summarize the
 pst social-radar finish-run --input '{"runId":"<runId>","summary":"<summary>","searches":{"hn":1,"lobsters":0},"skippedSites":[{"site":"lobsters","reason":"Browser tool unavailable","needsLogin":false}]}'
 ```
 
-Do not report a completed run until this command succeeds. It sends one notification that opens the run's digest. Search counts are self-reported: the platform cannot measure browser actions. If research fails, keep what you saved and report the failure in the session instead of inventing results.
+Do not report a completed run until this command succeeds. Search counts are self-reported: the platform cannot measure browser actions. If research fails, keep what you saved and report the failure in the session instead of inventing results.

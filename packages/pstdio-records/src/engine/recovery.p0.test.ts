@@ -539,3 +539,37 @@ test("returning text merges only with a peer graph that includes the imported do
   await local.store.durable();
   expect(local.store.get("doc")?.val.body).toBe("remote shared local");
 });
+
+test("adopting a new epoch preserves pending conditional group atomicity", async () => {
+  const local = make("A");
+  local.store.commit({ meta: { joined: true, epoch: 1 } });
+  const group = local.save(
+    [
+      { id: "x", kind: "test/item", set: { "/name": "mine" } },
+      { id: "y", kind: "test/item", set: { "/published": true } },
+    ],
+    { conditional: true },
+  );
+  local.adopt({
+    buckets,
+    records: [],
+    upToSeq: 0,
+    upToPos: 0,
+    epoch: 2,
+    manifest: "new",
+    pages: {},
+    devices: {},
+    refound: true,
+  });
+  local.applyBatches([
+    remote(1, [{ id: "x", kind: "test/item", set: { "/name": "clash" } }]),
+    frame(
+      2,
+      "A",
+      1,
+      local.store.pending().map(({ save }) => save),
+    ),
+  ]);
+  expect((await local.outcome(group.id))?.status).toBe("refused");
+  expect(local.store.get("y")?.vdeleted ?? true).toBe(true);
+});

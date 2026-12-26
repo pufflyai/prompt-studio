@@ -16,7 +16,6 @@ import {
   createExtensionUserDataDBService,
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
-  createNotificationsDBService,
   createPreferencesDBService,
   createProjectInfoDBService,
   createProjectsDBService,
@@ -62,7 +61,6 @@ export const createAppDatabaseServices = (
   skillsDBService: createSkillsDBService(db),
   filesDBService: createFilesDBService(db),
   activityEventsDBService: createActivityEventsDBService(db),
-  notificationsDBService: createNotificationsDBService(db),
   installedExtensionSourcesDBService: createInstalledExtensionSourcesDBService(
     db,
     eventBus ? (change) => publishBoardOwnerRename(db, eventBus, change) : undefined,

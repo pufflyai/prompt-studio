@@ -14,7 +14,6 @@ import { prepareQueuedSessionRecovery } from "./features/sessions/session-queue-
 import { createSessionScheduler } from "./features/sessions/session-scheduler";
 import { prepareOrphanedSessionRecovery } from "./features/sessions/startup";
 import { apiLogger, shutdownLogger } from "./lib/logger";
-
 import type { createProjectService } from "./services/project-service";
 import { runStartupTasks } from "./startup";
 
@@ -125,7 +124,6 @@ export const createAppCloser = (input: {
   startupDone: Promise<void>;
   getStartupBackgroundDone: () => Promise<void>;
   drainProjectSetups: () => Promise<void>;
-  notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };
@@ -209,7 +207,6 @@ export const createAppCloser = (input: {
         await consumersStopped;
         await nativeDocumentsStopped;
         await skillsStopped;
-        clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
         await stopRuntime();
@@ -264,7 +261,6 @@ export const closeAppDatabase = async (
 
 export const startAppLifecycle = async (input: {
   deps: RouteDeps;
-  notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup?: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
   extensionRuntime: { dispose(): Promise<void>; stopPreparation?: () => Promise<void> };

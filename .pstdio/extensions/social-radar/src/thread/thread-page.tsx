@@ -76,7 +76,7 @@ const ThreadView = (props: { id: string }) => {
     invalidate,
   });
   const error = data.error ?? status.error ?? updateThread.error ?? updateIdea.error ?? ideaStatus.error;
-  if (!data.data) return error ? <AlertMessage status="error" title={error.message} /> : null;
+  if (!data.data) return error ? <AlertMessage status="error" dismissible={false} title={error.message} /> : null;
   const { thread, ideas, mediaRule, channelName } = data.data;
   const draft = isNewPost(thread) && thread.status !== "answered";
   const actions = statusActions(thread);

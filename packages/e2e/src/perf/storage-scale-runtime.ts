@@ -193,7 +193,7 @@ export const seedScaleRuntime = async (home: string, kind: Workload, churn: bool
   try {
     const folder = join(home, "project");
     mkdirSync(folder, { recursive: true });
-    const projects = await runtime.request<{ id: string }[]>("/v1/projects");
+    const { items: projects } = await runtime.request<{ items: { id: string }[] }>("/v1/projects/query");
     if (projects.length > 1) throw new Error("Expected a disposable fixture with one project");
     const project =
       projects[0] ??

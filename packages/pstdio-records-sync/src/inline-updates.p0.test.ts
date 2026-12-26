@@ -8,6 +8,7 @@ import { openStore, Replica } from "pstdio-records";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport } from "./asset-types";
 import { InvalidRecordsPayloadError } from "./decoder/errors";
+import { drainPending, RelayTransport } from "./relay-transport";
 import { applyInlineUpdate, readRemote } from "./remote-reader";
 import { encode } from "./wire";
 
@@ -271,4 +272,55 @@ test("a complete replica repairs an authenticated state missing a batch at the s
   expect(input.replica.store.get("item")?.val.value).toBe("accepted");
   await readRemote({ ...input, relay });
   expect(published).toBe(1);
+});
+
+test("canonical history quarantines an invalid edit and continues through the next durable save", async () => {
+  const { input, envelope, batch, reopen } = await setup();
+  const invalid = { ...batch.saves[0], changes: [{ id: "item", kind: "test/item", set: { "/bad~2": "invalid" } }] };
+  const bad = await envelope({ ...batch, saves: [invalid] });
+  const next = await envelope({ ...batch, counter: 2, saves: [{ ...batch.saves[0], id: "next" }] });
+  input.relay.read = async () => ({
+    status: "updates",
+    state: null,
+    lastSequence: 2,
+    updates: [bad, { ...next, sequence: 2 }],
+    more: false,
+  });
+  const errors: unknown[] = [];
+  await readRemote(input, (error) => errors.push(error));
+  expect(errors).toHaveLength(1);
+  const reopened = reopen();
+  expect(reopened.meta().quarantined).toEqual([1]);
+  expect(reopened.meta().appliedSeq).toBe(2);
+  expect(reopened.store.count()).toBe(1);
+});
+
+test("an unreadable upload leaves the local batch pending without reposting forever", async () => {
+  const { input, envelope, reopen } = await setup();
+  const { replica, relay, space, origin } = input;
+  const transport = new RelayTransport(replica, {
+    space,
+    origin,
+    compact: false,
+    access: async () => ({ token: "unused", expiresAt: "" }),
+  });
+  const unreadable = { ...(await envelope({})), payload: "AA==" };
+  let posts = 0;
+  relay.read = async (after) => ({
+    status: "updates",
+    state: null,
+    lastSequence: posts ? 1 : 0,
+    updates: posts && !after ? [unreadable] : [],
+    more: false,
+  });
+  replica.saveValue("item", "test/item", { title: "pending" });
+  await expect(
+    drainPending(replica, async () => {
+      if (++posts > 2) throw new Error("Repeated upload");
+      await readRemote(input);
+    }),
+  ).rejects.toThrow("unconfirmed");
+  expect(posts).toBe(1);
+  expect(transport.status().needsAttention).toBe(true);
+  expect(reopen().pendingCount()).toBe(1);
 });

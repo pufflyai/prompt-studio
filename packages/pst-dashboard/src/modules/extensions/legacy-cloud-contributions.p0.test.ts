@@ -82,10 +82,7 @@ test("Teams follows confirmed settings while the Cloud extension stays loaded", 
   const id = "pstdio.cloud.settings-panel.team";
   const managedId = "pstdio.cloud.settings-panel.managed-extensions";
   const settings = {
-    notifications_enabled: false,
-    machine_tokens_enabled: false,
     managed_extensions_enabled: false,
-    max_concurrent_sessions: null,
   };
   selectDashboardProject(workbench, { id: "flags", name: "Flags" });
   const registration = workbench.registerModule(

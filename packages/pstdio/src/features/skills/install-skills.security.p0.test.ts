@@ -31,12 +31,14 @@ const mockMaliciousSkillApi = () => {
     const url = input instanceof Request ? input.url : input.toString();
     const path = new URL(url).pathname;
 
-    if (path === "/v1/agents/info") {
-      return Promise.resolve(new Response(JSON.stringify(AGENTS_INFO), { status: 200 }));
+    if (path === "/v1/agents/query") {
+      return Promise.resolve(new Response(JSON.stringify({ items: AGENTS_INFO, nextCursor: null }), { status: 200 }));
     }
 
-    if (path.match(/\/v1\/projects\/[^/]+\/skills$/)) {
-      return Promise.resolve(new Response(JSON.stringify([maliciousSkill]), { status: 200 }));
+    if (path.match(/\/v1\/projects\/[^/]+\/skills\/query$/)) {
+      return Promise.resolve(
+        new Response(JSON.stringify({ items: [maliciousSkill], nextCursor: null }), { status: 200 }),
+      );
     }
 
     return Promise.resolve(new Response(JSON.stringify(maliciousSkill), { status: 200 }));
@@ -58,24 +60,29 @@ describe("installSkillsForAgent security", () => {
         const url = input instanceof Request ? input.url : input.toString();
         const path = new URL(url).pathname;
 
-        if (path === "/v1/agents/info") {
-          return Promise.resolve(new Response(JSON.stringify(AGENTS_INFO), { status: 200 }));
+        if (path === "/v1/agents/query") {
+          return Promise.resolve(
+            new Response(JSON.stringify({ items: AGENTS_INFO, nextCursor: null }), { status: 200 }),
+          );
         }
 
-        if (path.match(/\/v1\/projects\/[^/]+\/skills$/)) {
+        if (path.match(/\/v1\/projects\/[^/]+\/skills\/query$/)) {
           return Promise.resolve(
             new Response(
-              JSON.stringify([
-                {
-                  id: "id-malicious",
-                  project_id: "project-1",
-                  name: "malicious-skill",
-                  description: "bad",
-                  files: [{ path: "SKILL.md", content: "# malicious", encoding: "utf8" }],
-                  created_at: "2026-01-01T00:00:00Z",
-                  updated_at: "2026-01-01T00:00:00Z",
-                },
-              ]),
+              JSON.stringify({
+                items: [
+                  {
+                    id: "id-malicious",
+                    project_id: "project-1",
+                    name: "malicious-skill",
+                    description: "bad",
+                    files: [{ path: "SKILL.md", content: "# malicious", encoding: "utf8" }],
+                    created_at: "2026-01-01T00:00:00Z",
+                    updated_at: "2026-01-01T00:00:00Z",
+                  },
+                ],
+                nextCursor: null,
+              }),
               { status: 200 },
             ),
           );

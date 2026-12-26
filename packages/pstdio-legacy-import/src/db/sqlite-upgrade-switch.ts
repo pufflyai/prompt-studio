@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readdir, readFile, realpath, rename, rm } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { engineFile, flushDirectory } from "./pglite-home-recovery";
 import { acquirePgliteLock } from "./pglite-lock";
@@ -16,6 +16,7 @@ type Commit = {
   original: string;
   core: string;
   records: string | null;
+  inbox?: string;
   work: string;
 };
 const hash = (value: unknown) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
@@ -29,6 +30,7 @@ const parseCommit = (c: Commit) => {
     typeof c.release !== "string" ||
     !hash(c.original) ||
     !hash(c.core) ||
+    (c.inbox !== undefined && !hash(c.inbox)) ||
     (c.records !== null && !hash(c.records)) ||
     typeof c.work !== "string"
   )
@@ -87,7 +89,7 @@ Stop Prompt Studio and all background hosts before restoring. Keep a separate co
 2. Copy the original pstdio.db directory and every pstdio.db- sidecar directory in this backup into their original positions in the home. Keep the backup intact. Leave the existing storage directory in place.
 3. Move pstdio.db.lock/sqlite-upgrade.json into the recovery directory last. Keep the lock directory, its sqlite-format.active subdirectory and the lock database. Install the previous release and reopen the same home with the experimental SQLite flag unset.
 
-The original database excludes changes made after conversion. The temporary record edit log is retained for up to 30 days or until the upgrade notice is dismissed. Contact support before restoring if you need to recover those edits. Restoring does not replay new sessions, notifications or other device database changes. This backup contains no connection secret files. Credentials moved to a system keychain may require signing in again.
+The original database excludes changes made after conversion. The temporary record edit log is retained for up to 30 days. Contact support before restoring if you need to recover those edits. Restoring does not replay new sessions or other device database changes. This backup contains no connection secret files. Credentials moved to a system keychain may require signing in again.
 `;
 
 const paths = async (home: string, startedAt: number) => {
@@ -145,6 +147,32 @@ const verifyHome = async (home: string) => {
   }
 };
 
+const inboxFolder = "pstdio.db-migration-exports";
+const inboxFile = "notifications.jsonl";
+const inboxDigest = async (base: string) => {
+  const folder = join(base, inboxFolder);
+  if (!(await info(folder))) return;
+  await directory(folder);
+  const path = join(folder, inboxFile);
+  if (!(await info(path))) return;
+  await regular(path);
+  return sha256(path);
+};
+
+// The PGlite migration exports the inbox beside the clone. Promote only that private
+// archive before removing the clone, including on restart after an interrupted move.
+const promoteInbox = async (home: string, work: string, expected: string) => {
+  const installed = await inboxDigest(home);
+  if (installed === expected) return;
+  if (installed || (await inboxDigest(work)) !== expected) throw new Error("SQLite upgrade inbox export changed");
+  const folder = join(home, inboxFolder);
+  if (!(await info(folder))) {
+    await mkdir(folder, { mode: 0o700 });
+    await flushDirectory(home);
+  }
+  await move(join(work, inboxFolder, inboxFile), join(folder, inboxFile));
+};
+
 const finish = async (home: string, commit: Commit, progress?: Progress) => {
   const { backup, staged } = await paths(home, commit.startedAt);
   await verifyHome(home);
@@ -167,6 +195,7 @@ const finish = async (home: string, commit: Commit, progress?: Progress) => {
   const work = join(backup, "work");
   if (await info(work)) {
     if ((await directory(work)) !== commit.work) throw new Error("SQLite upgrade clone changed");
+    if (commit.inbox) await promoteInbox(home, work, commit.inbox);
     await rm(work, { recursive: true });
     await flushDirectory(backup);
   }
@@ -194,7 +223,13 @@ export const commitSqliteSwitch = async (input: Input, progress?: Progress) => {
   if ((await info(wal)) && (await regular(wal)).size) throw new Error("SQLite core was not checkpointed");
   const core = join(staged, "app.db");
   await regular(core);
+  const inbox = await inboxDigest(join(backup, "work"));
+  if (inbox) {
+    const installed = await inboxDigest(home);
+    if (installed && installed !== inbox) throw new Error("SQLite upgrade inbox export destination is occupied");
+  }
   const commit = parseCommit({
+    inbox,
     format: 1,
     source: home,
     startedAt: input.startedAt,

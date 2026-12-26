@@ -319,10 +319,7 @@ export class Replica {
       this.opts.nativeEvidence,
       observed,
       signal,
-      () => {
-        this.reloadPending();
-        this.inflight = null;
-      },
+      () => this.installPendingTransition(this.pendingList),
     );
   }
 
@@ -352,7 +349,7 @@ export class Replica {
     this.installAdoption(input, plan, before);
   }
 
-  private installAdoption(input: Adoption, plan: ReturnType<typeof planAdoption>, before: PendingEntry[]) {
+  private installPendingTransition(before: PendingEntry[]) {
     this.reloadPending();
     this.inflight = null;
     const retained = new Set(this.pendingList.map((entry) => entry.save.id));
@@ -370,6 +367,10 @@ export class Replica {
       .durable()
       .then(() => this.settle(outcomes))
       .catch(() => {});
+  }
+
+  private installAdoption(input: Adoption, plan: ReturnType<typeof planAdoption>, before: PendingEntry[]) {
+    this.installPendingTransition(before);
     this.emit({
       ids: plan.batch.puts.map((record) => record.id),
       kinds: Object.keys(this.schema),

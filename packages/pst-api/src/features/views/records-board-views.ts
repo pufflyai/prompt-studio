@@ -5,7 +5,7 @@ import { boardViewSchema, pageLimit } from "pst-api-contracts";
 import type { JsonObject } from "pst-api-contracts/extension-kernel";
 import { catalogPage } from "../../services/catalog-page";
 import type { RecordsService } from "../../services/records/types";
-import { localViewId, nativeView, nativeViews } from "./record-view-address";
+import { localViewId, nativeView, nativeViews, recordViewAddress } from "./record-view-address";
 import { createRecordsBoardIndex } from "./records-board-index";
 import { type BoardKind, BoardViewError } from "./view-rules";
 
@@ -87,6 +87,7 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
         result.items.map(async (view) => nativeView(projectId, board, await clean(projectId, board, view, result.at))),
       ),
       nextCursor: result.next,
+      defaultViewId: recordViewAddress(projectId, board, result.defaultViewId),
     };
   };
   const list = async (projectId: string, boardId: string) => {

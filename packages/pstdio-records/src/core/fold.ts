@@ -74,6 +74,10 @@ export const fold = (saves: Save[], device: string, nextId: () => string) => {
     if (records.size && actor !== save.actor) flush();
     actor = save.actor;
     const change = save.changes[0];
+    // A competing create can have assigned this id a different kind while
+    // we were offline. Preserve the outcome of each kind independently.
+    const previous = records.get(change.id);
+    if (previous && previous.change.kind !== change.kind) flush();
     let target = records.get(change.id);
     if (!target) {
       target = {

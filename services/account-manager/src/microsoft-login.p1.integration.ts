@@ -17,7 +17,7 @@ test("Microsoft uses the browser code flow and keeps its tenant-scoped account a
   const fetchManager = (url: URL, headers?: HeadersInit) => handler(new Request(url, { headers }));
   try {
     const providers = await fetchManager(new URL("/v1/sign-in-providers", config.origin));
-    expect(await providers.json()).toEqual({ microsoft: true });
+    expect(await providers.json()).toEqual({ google: true, microsoft: true, github: false });
     const browserLogin = async (
       provider: "google" | "microsoft",
       options?: Parameters<typeof oauth.complete>[2],

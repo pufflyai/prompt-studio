@@ -54,8 +54,8 @@ export const createWorkspaceInRepo = async (ctx: HookTestContext, repo: string) 
   if (!startRes.ok) throw new Error(`Failed to create planner workspace: ${await startRes.text()}`);
   const started = (await startRes.json()) as { outcome?: { value?: { workspace?: { id: string } } } };
 
-  const workspacesRes = await fetch(`${ctx.api.url}/v1/workspaces?project_id=${encodeURIComponent(projectId)}`);
-  const workspaces = (await workspacesRes.json()) as WorkspaceRecord[];
+  const workspacesRes = await fetch(`${ctx.api.url}/v1/projects/${encodeURIComponent(projectId)}/workspaces`);
+  const workspaces = (await workspacesRes.json()).items as WorkspaceRecord[];
   const workspace = workspaces.find((candidate) => candidate.id === started.outcome?.value?.workspace?.id);
 
   if (!workspace) {

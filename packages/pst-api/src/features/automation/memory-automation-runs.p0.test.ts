@@ -3,8 +3,7 @@ import { createMemoryAutomationRuns, deterministicAutomationRunId } from "./memo
 
 const runInput = (key = "retry-key") => ({
   projectId: "project-a",
-  principalId: "token:principal-a",
-  tokenId: "token-a",
+  principalId: "extension:principal-a",
   commandId: "example.command.create",
   idempotencyKey: key,
   inputHash: "input-hash",
@@ -81,7 +80,7 @@ describe("in-memory automation runs", () => {
     await registry.transitionRun(first.run.id, { status: "succeeded" });
     await registry.createRun(runInput("second"));
     const scope = {
-      principalId: "token:principal-a",
+      principalId: "extension:principal-a",
       projectId: "project-a",
       since: new Date(now - 60_000).toISOString(),
     };

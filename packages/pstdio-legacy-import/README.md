@@ -19,8 +19,10 @@ the original automation rows followed by schedule occurrences with their
 project and timeline. Resume verifies the bytes before accepting either file.
 Treat the backup as private because command inputs and results can contain
 user data. The importer keeps one cursor per schedule in SQLite and returns
-the counts of queued and running commands per project for a later notification.
-Staging never dispatches commands.
+the counts of queued and running commands per project for the host startup log.
+Staging never dispatches commands. During the switch, the importer retains
+the private inbox archive at `pstdio.db-migration-exports/notifications.jsonl`.
+It never exports machine token credentials.
 
 The frozen benchmark entry remains at its original catalog address and forwards
 to the same workload in this package. The workload and budgets are unchanged.

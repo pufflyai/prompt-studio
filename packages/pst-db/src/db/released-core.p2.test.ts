@@ -12,14 +12,14 @@ for (const journal of journals)
     try {
       const input = await seedReleasedCore(home, journal, 1000);
       const result = await stageSqliteCore(input);
-      expect(result.counts.notifications).toBe(1000);
+      expect(result.counts.sessions).toBe(1000);
       const again = await stageSqliteCore(input);
       expect(again.writes).toBe(0);
       expect(again.fingerprints).toEqual(result.fingerprints);
       const staged = new Database(join(home, "upgrade/staged/app.db"), { readonly: true });
       try {
         expect(
-          staged.query("SELECT COUNT(*) FROM notifications WHERE title='Test '||id AND project_id='p'").values(),
+          staged.query("SELECT COUNT(*) FROM sessions WHERE title='Test '||id AND project_id='p'").values(),
         ).toEqual([[1000]]);
       } finally {
         staged.close();
@@ -35,7 +35,7 @@ test("a 100k upgrade resumes committed pages after repeated process death with t
   try {
     const input = await seedReleasedCore(home, journals[0], 100000);
     const clean = await stageSqliteCore(input);
-    expect(clean.counts.notifications).toBe(100000);
+    expect(clean.counts.sessions).toBe(100000);
     await rename(join(home, "upgrade"), join(home, "uninterrupted"));
     const restart = { home, release: input.release };
     const script = join(import.meta.dirname, "released-core.fixture.ts");
@@ -50,7 +50,7 @@ test("a 100k upgrade resumes committed pages after repeated process death with t
     }
     const pages: number[] = [];
     const resumed = await stageSqliteCore(restart, ({ table, copied }) => {
-      if (table === "notifications") pages.push(copied);
+      if (table === "sessions") pages.push(copied);
     });
     expect(pages).toEqual(Array.from({ length: 25 }, (_, i) => 76000 + i * 1000));
     expect(resumed.counts).toEqual(clean.counts);
@@ -60,3 +60,23 @@ test("a 100k upgrade resumes committed pages after repeated process death with t
     await rm(home, { recursive: true, force: true });
   }
 }, 120000);
+
+test("the verified SQLite switch retains the released inbox export after removing its working clone", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ps-released-inbox-"));
+  try {
+    const input = await seedReleasedCore(home, journals[4], 1);
+    await stageSqliteCore(
+      input,
+      undefined,
+      undefined,
+      ({ sqlite }) => {
+        sqlite.run("INSERT INTO meta(key,value) VALUES ('converted','true')");
+      },
+      () => {},
+    );
+    const archive = Bun.file(join(home, "pstdio.db-migration-exports", "notifications.jsonl"));
+    expect(JSON.parse(await archive.text())).toMatchObject({ title: "Released inbox" });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 30000);

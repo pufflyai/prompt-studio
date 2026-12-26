@@ -174,21 +174,29 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
   const current = replica.meta();
   if (update.sequence <= current.appliedSeq) return 0;
   if (update.sequence !== current.appliedSeq + 1) throw new Error("Relay sequence gap");
-  let batch: Awaited<ReturnType<typeof readBatch>>;
-  try {
-    batch = await readBatch(input, update);
-  } catch (error) {
+  const quarantine = async (error: unknown) => {
     input.signal.throwIfAborted();
-    if (!(error instanceof InvalidRecordsPayloadError)) throw error;
     replica.store.commit({
       meta: { joined: true, appliedSeq: update.sequence, quarantined: [...current.quarantined, update.sequence] },
     });
     await replica.store.durable();
     onError?.(error);
     return 0;
+  };
+  let batch: Awaited<ReturnType<typeof readBatch>>;
+  try {
+    batch = await readBatch(input, update);
+  } catch (error) {
+    if (!(error instanceof InvalidRecordsPayloadError)) throw error;
+    return quarantine(error);
   }
   await ingestBatchAssets(input, batch);
-  applyOrderedUpdate(input, batch, batch.blobBytes + Buffer.byteLength(update.payload, "base64"));
+  try {
+    applyOrderedUpdate(input, batch, batch.blobBytes + Buffer.byteLength(update.payload, "base64"));
+  } catch (error) {
+    if (!(error instanceof InvalidRecordUpdateError)) throw error;
+    return quarantine(error);
+  }
   return batch.blobBytes + (await durableBytes(input, update));
 };
 

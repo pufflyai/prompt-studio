@@ -4,12 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { EventBus } from "./features/sync/event-bus";
-import { createNotificationService } from "./services/notification-service";
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
 import { expectRejection } from "./test-utils/expect-rejection";
 
-const fixture = (convertedAt?: number) => {
+const fixture = (convertedAt?: number, dismissed = false) => {
   const home = mkdtempSync(join(tmpdir(), "sqlite-app-records-"));
   const connection = openSqliteDatabase({ home, experimental: true });
   if (convertedAt !== undefined) {
@@ -17,6 +16,7 @@ const fixture = (convertedAt?: number) => {
     projects.create({ id: "p", name: "Project" });
     meta.set("converted", true);
     meta.set("upgrade.convertedAt", convertedAt);
+    if (dismissed) meta.set("upgrade.dismissed", true);
   }
   const eventBus = new EventBus();
   let shared: ReturnType<typeof createPersonalIdentity> | undefined;
@@ -360,29 +360,30 @@ test("only the last local provider may remove linked items and project preferenc
     expect(await userData.hasUserData(first.id)).toBe(false);
     expect(await notes.get("second")).toBeUndefined();
     expect(await state.manager.core.preferences.get(preference)).toBeNull();
-    const tokens = state.app.automationDBService;
-    expect((await tokens.getExtensionPrincipal(preference)).disabled_at).toBe(disabled.value);
-    expect((await tokens.getExtensionPrincipal({ ...preference, projectId: "unrelated" })).disabled_at).toBeNull();
+    const automation = state.app.automationDBService;
+    expect((await automation.getExtensionPrincipal(preference)).disabled_at).toBe(disabled.value);
+    expect((await automation.getExtensionPrincipal({ ...preference, projectId: "unrelated" })).disabled_at).toBeNull();
   } finally {
     await f.close();
   }
 });
 
-for (const mode of ["fresh", "active", "expired"])
+for (const mode of ["fresh", "active", "expired", "dismissed"])
   test(`the rollback journal records one admitted save in the conversion window, home=${mode}`, async () => {
     const now = Date.now();
-    const f = fixture(mode === "fresh" ? undefined : now - (mode === "expired" ? 31 : 1) * 86400000);
+    const f = fixture(
+      mode === "fresh" ? undefined : now - (mode === "expired" ? 31 : 1) * 86400000,
+      mode === "dismissed",
+    );
     try {
       const owner = { projectId: "p", ownerId: "example.bot" };
-      const { manager, local } = f.state;
+      const { manager } = f.state;
       await manager.records.registerKinds({ ...owner, kinds: { note: {} } });
       const records = manager.records.forOwner(owner);
       const commit = { operationId: "one", edits: [{ id: "b", kind: "note", replace: { title: "after upgrade" } }] };
       await records.commit(commit);
       await records.commit(commit);
       const path = join(f.home, "upgrade/since-upgrade.jsonl");
-      const notices = local.notifications.list({ projectId: "p" });
-      expect(notices.length).toBe(mode === "active" ? 1 : 0);
       if (mode === "active") {
         const saved = readFileSync(path, "utf8")
           .trim()
@@ -391,18 +392,8 @@ for (const mode of ["fresh", "active", "expired"])
         expect(saved).toHaveLength(1);
         expect(saved[0].space).toBe("p/project.db");
         expect(saved[0].save.changes[0].id).toBe("example.bot:b");
-        const service = createNotificationService({
-          eventBus: f.eventBus,
-          notificationsDb: f.state.app.notificationsDBService,
-        });
-        const notice = notices[0]!;
-        await service.setStatus("p", notice.id, { status: "read" });
-        expect(existsSync(path)).toBe(true);
-        await service.setStatus("p", notice.id, { status: "dismissed" });
-        expect(existsSync(path)).toBe(false);
-        await records.commit({ operationId: "two", edits: [{ id: "b", kind: "note", delete: true }] });
       }
-      expect(existsSync(path)).toBe(false);
+      expect(existsSync(path)).toBe(mode === "active");
     } finally {
       await f.close();
     }

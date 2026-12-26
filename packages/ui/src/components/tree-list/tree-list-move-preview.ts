@@ -20,7 +20,8 @@ const previewSelection = (
   const fromSameGroup = rows.some(
     (row) => row.kind === "node" && moving.has(row.node.id) && row.sectionId === destination.sectionId,
   );
-  if (target.position !== "inside" && destination.node.canReorder === false && fromSameGroup) return;
+  const previewOrder = destination.node.reorderPreview ?? (destination.node.canReorder !== false || !fromSameGroup);
+  if (target.position !== "inside" && !previewOrder) return;
   let slot = to;
   if (target.position !== "before") {
     slot++;
@@ -36,6 +37,15 @@ const previewSelection = (
   const remaining = rows.filter((row) => !moving.has(moveId(row)));
   const insertion = rows.slice(0, slot).filter((row) => !moving.has(moveId(row))).length;
   const projected = [...remaining.slice(0, insertion), ...lifted, ...remaining.slice(insertion)];
+  if (target.position !== "inside" && projected.every((row, index) => row === rows[index])) {
+    const sameParent = lifted.every(
+      (row) =>
+        row.kind === "node" &&
+        ((row.parentNodeId && moving.has(row.parentNodeId)) ||
+          (row.parentNodeId === destination.parentNodeId && row.sectionId === destination.sectionId)),
+    );
+    if (sameParent) return;
+  }
   const original = new Map(rows.map((row, index) => [moveId(row), index]));
   for (const [index, row] of projected.entries())
     offsets.set(moveId(row), (index - original.get(moveId(row))!) * height);
@@ -61,17 +71,18 @@ export const treeMoveLayout = (tree: TreeListProps, source?: { id: string; heigh
   const sectionOf = (id: string) => rows.find((row) => row.kind === "node" && row.node.id === id)?.sectionId;
   const targetSection = sectionOf(target.id);
   const groupId = targetSection !== sectionOf(source.id) ? targetSection : undefined;
-  return { expandedNodeIds, offsets, groupId };
+  return { expandedNodeIds, offsets, moving, groupId };
 };
 
 export const useTreeMovePreview = (tree: TreeListProps) => {
   const [source, setSource] = useState<{ id: string; height: number }>();
   const [target, setTarget] = useState<Target>();
   if (!tree.onMoveNode) return null;
+  const layout = treeMoveLayout(tree, source, target);
   return {
-    ...treeMoveLayout(tree, source, target),
+    ...layout,
     source: source?.id,
-    target,
+    target: layout.offsets.size ? target : undefined,
     start: (id: string, height: number) => setSource({ id, height }),
     hover: (next: Target | undefined) => {
       if (target?.id !== next?.id || target?.position !== next?.position) setTarget(next);

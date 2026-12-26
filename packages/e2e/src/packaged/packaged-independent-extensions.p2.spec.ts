@@ -79,6 +79,7 @@ test("Extensions lists individual tools before and after a published pack is ins
     const env = { PSTDIO_HOME: home, PSTDIO_API_URL: host.baseUrl, PSTDIO_API_TOKEN: host.descriptor.token };
     await runPackagedAsync(["extensions", "add", "pstdio.writing"], repo, env);
     await page.reload();
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
     await expect(page.getByTestId("extension-entry").filter({ has: notesRow, visible: true })).toBeVisible();
     await expect(packLabel).toHaveCount(0);
     expect(await runPackagedAsync(["pstdio.notes", "version", "--project-id", project.id], repo, env)).toContain(

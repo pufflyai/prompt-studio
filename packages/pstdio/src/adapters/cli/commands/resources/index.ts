@@ -3,9 +3,9 @@ import type { ResourceAnchorQuery, ResourceRef, ResourceRole } from "@pstdio/sdk
 import type { Argv } from "yargs";
 import { resolveApiUrl } from "@/features/api-url";
 import { defineCommandGroup } from "../../command-group";
-import { resolveProjectId } from "../notifications/project";
 import * as activityCommand from "./activity";
 import * as changesCommand from "./changes";
+import { resolveProjectId } from "./project";
 
 const roles = ["primary", "context", "source", "result"] as const;
 export const parseResource = (value: string): ResourceRef => {
@@ -63,7 +63,7 @@ export const { command, describe, subcommands, builder, handler } = defineComman
         .option("cursor", { type: "string" })
         .option("limit", { type: "number" }),
     handler: async (args) => {
-      const result = await client().listAnchors(resolveProjectId(args["project-id"] as string | undefined), {
+      const result = await client().queryAnchors(resolveProjectId(args["project-id"] as string | undefined), {
         resource: parseResource(args.resource as string),
         direction: args.direction as ResourceAnchorQuery["direction"],
         role: args.role as ResourceRole | undefined,

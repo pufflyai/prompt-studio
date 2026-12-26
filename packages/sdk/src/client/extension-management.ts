@@ -1,5 +1,4 @@
 import type {
-  CreateNotificationInput,
   ExtensionBlobRef,
   ExtensionUpgradeReviewRequest,
   ExtensionUpgradeReviewResponse,
@@ -7,7 +6,6 @@ import type {
   InspectGitHub,
   InspectInstallTarget,
   InstallTarget,
-  Notification,
   ProjectExtensionInstance,
   WebviewArtifactFile,
   WorkbenchExtensionAutomationRecord,
@@ -31,12 +29,6 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
       method: "POST",
       body,
       signal: options?.signal,
-    }),
-  /** @deprecated The inbox retires in API 0.7. Use client.activity.publish for durable feedback. */
-  createNotification: (projectId: string, extensionId: string, body: Omit<CreateNotificationInput, "projectId">) =>
-    request<Notification>(`${projectPath(projectId)}/${encodeURIComponent(extensionId)}/notifications`, {
-      method: "POST",
-      body,
     }),
   metadata: (projectId: string, options?: { signal?: AbortSignal }) =>
     request<WorkbenchExtensionMetadata>(`${projectPath(projectId)}/ui`, options),

@@ -17,7 +17,6 @@ export type SessionsRouteDeps = Pick<
   | "settingsService"
   | "workspaceService"
   | "localDevice"
-  | "workspaceCapacityService"
   | "workspaceSessionService"
 > & {
   personalHistoryService: Omit<RouteDeps["personalHistoryService"], "getSession" | "queuedMessages"> &

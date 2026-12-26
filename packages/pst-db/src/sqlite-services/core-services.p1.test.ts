@@ -102,7 +102,7 @@ test("file references protect transcript bytes and schedule cursors retain the l
   expect(services.schedules.get("p", "tool:daily")?.occurrence).toBe("2026-12-11T12:00:00.000Z");
 });
 
-test("extension enablement, notification deduplication and token metadata round-trip", () => {
+test("extension enablement and configuration round-trip", () => {
   const services = setup();
   services.projects.create({ id: "p", name: "Project" });
   const source = services.extensions.register({
@@ -116,39 +116,4 @@ test("extension enablement, notification deduplication and token metadata round-
   services.extensions.enable("p", source.id, { colour: "green" });
   expect(services.extensions.listProject("p")[0].config_json).toEqual({ colour: "green" });
   expect(services.extensions.setEnabled("p", source.id, false)?.enabled).toBe(false);
-  const first = services.notifications.create({
-    project_id: "p",
-    source: "tool",
-    origin: "command",
-    title: "Ready",
-    kind: "info",
-    dedupe_key: "build",
-    target_json: { type: "session", id: "s" },
-  });
-  const second = services.notifications.create({
-    project_id: "p",
-    source: "tool",
-    origin: "command",
-    title: "Updated",
-    kind: "info",
-    dedupe_key: "build",
-    target_json: { type: "session", id: "s" },
-  });
-  expect(second.id).toBe(first.id);
-  expect(services.notifications.list({ projectId: "p", resourceType: "session", resourceId: "s" })[0].title).toBe(
-    "Updated",
-  );
-  expect(services.notifications.setStatus("p", first.id, "done")?.status).toBe("done");
-  services.tokens.create({
-    id: "t",
-    name: "Deploy",
-    created_by: "local",
-    token_prefix: "prefix",
-    token_digest: "digest",
-    project_id: "p",
-    command_scopes_json: ["example.tool.deploy"],
-    expires_at: "2099-01-01T00:00:00.000Z",
-  });
-  expect(services.tokens.getByPrefix("prefix")?.command_scopes_json).toEqual(["example.tool.deploy"]);
-  expect(services.tokens.revoke("t")?.revoked_at).not.toBeNull();
 });

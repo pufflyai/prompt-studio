@@ -83,9 +83,9 @@ export default {
     });
     const result = await executed.json();
     expect(result.outcome.status, JSON.stringify(result)).toBe("success");
-    const persisted = await (await fetch(`${base}/boards/test.views.view.tasks/views`, { headers })).json();
-    expect(persisted).toEqual(result.outcome.value);
-    expect(persisted.views.find((view: { id: string }) => view.id === persisted.defaultViewId)).toMatchObject({
+    const persisted = await (await fetch(`${base}/boards/test.views.view.tasks/views/query`, { headers })).json();
+    expect({ views: persisted.items, defaultViewId: persisted.defaultViewId }).toEqual(result.outcome.value);
+    expect(persisted.items.find((view: { id: string }) => view.id === persisted.defaultViewId)).toMatchObject({
       title: "Team work",
       filter: { conjunction: "and", rules: [{ attributeId: "title", condition: "contains", value: "Ready" }] },
     });

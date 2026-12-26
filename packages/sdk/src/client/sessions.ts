@@ -1,14 +1,10 @@
 import type {
-  ActivityPage,
   ApprovalInput,
   CombineQueuedFollowUpsInput,
-  CreateSessionInput,
   DraftHarnessCommandInput,
   FollowUpInput,
   HarnessCommandState,
   HarnessOperation,
-  ListSessionActivityInput,
-  ListSessionActivityResponse,
   PendingQueuedFollowUpsResponse,
   QueuedFollowUpUpdateResponse,
   QueuedSteeringResult,
@@ -17,7 +13,6 @@ import type {
   SessionAttachment,
   SessionAttachmentDetails,
   SessionConversationResponse,
-  SessionConversationSources,
   SessionCreateRequest,
   SessionCreateResponse,
   SessionDetails,
@@ -36,27 +31,12 @@ import { retainSessionResources } from "./session-resource-retention";
 import type { createSessionStreamTransport } from "./session-stream";
 import type { SseEvent } from "./sse";
 
-/** @deprecated Use ExtensionSessionQuery from @pstdio/sdk/extensions with query or iterate. */
-export type ListSessionsInput = {
-  status?: string;
-  agent?: string;
-  workspaceId?: string;
-  archived?: boolean;
-  createdFrom?: string;
-  createdTo?: string;
-  updatedFrom?: string;
-  anchorType?: string;
-  anchorId?: string;
-};
-
 export type SessionClient = ReturnType<typeof createSessionQueryClient> & {
   imports: ReturnType<typeof createSessionImportsClient>;
   getDraftHarnessCommands(
     input: DraftHarnessCommandInput,
     signal?: AbortSignal,
   ): Promise<HarnessCommandState & { harnessId: string }>;
-  /** @deprecated Use query for one page or iterate for all matching sessions. */
-  list(projectId: string, input?: ListSessionsInput): Promise<Session[]>;
   get(sessionId: string): Promise<Session & SessionDetails>;
   getHarnessCommands(sessionId: string, signal?: AbortSignal): Promise<HarnessCommandState & { harnessId: string }>;
   invokeHarnessOperation(
@@ -70,8 +50,6 @@ export type SessionClient = ReturnType<typeof createSessionQueryClient> & {
   ): Promise<SessionAttachment & SessionAttachmentDetails>;
   deleteAttachment(projectId: string, fileId: string): Promise<void>;
   create(projectId: string, input: Omit<SessionCreateRequest, "projectId">): Promise<SessionCreateResponse>;
-  /** @deprecated Pass projectId first and use camelCase input. */
-  create(input: CreateSessionInput): Promise<SessionCreateResponse>;
   archive(sessionId: string): Promise<void>;
   fork(sessionId: string, options?: { messageId?: string }): Promise<SessionCreateResponse>;
   delete(sessionId: string): Promise<void>;
@@ -79,8 +57,6 @@ export type SessionClient = ReturnType<typeof createSessionQueryClient> & {
   steer(sessionId: string, input: SessionSteeringInput): Promise<QueuedSteeringResult>;
   approve(sessionId: string, input: ApprovalInput): Promise<void>;
   getConversation(sessionId: string, signal?: AbortSignal): Promise<SessionConversationResponse>;
-  /** @deprecated No maintained client caller. Use `GET /v1/sessions/{id}/conversation/sources` for this operation; the convenience method is removed in 0.45. */
-  getConversationSources(sessionId: string, signal?: AbortSignal): Promise<SessionConversationSources>;
   getQueuedMessages(sessionId: string, options?: { signal?: AbortSignal }): Promise<SessionQueuedMessagesResponse>;
   steerQueuedFollowUp(
     sessionId: string,
@@ -112,11 +88,6 @@ export type SessionClient = ReturnType<typeof createSessionQueryClient> & {
   resolveSessionId(input: ResolveSessionIdInput): Promise<ResolveSessionIdResponse>;
   updateStatus(sessionId: string, status: string): Promise<Session & SessionDetails>;
   rename(sessionId: string, title: string): Promise<Session & SessionDetails>;
-  /** @deprecated No maintained client caller. Use `GET /v1/sessions/{id}/activity` for this operation; the convenience method is removed in 0.45. */
-  listActivity(
-    sessionId: string,
-    input?: ListSessionActivityInput,
-  ): Promise<ListSessionActivityResponse & ActivityPage>;
   stream(sessionId: string, onEvent: (event: SseEvent) => void, options?: { signal?: AbortSignal }): Promise<void>;
   connectStream(sessionId: string, handlers: SessionStreamHandlers): SessionStreamConnection;
   /** Keep a session's idle tool resources while a tab or other consumer is open. Close to release interest. */
@@ -134,20 +105,6 @@ export type SessionStreamHandlers = {
 
 export type SessionStreamConnection = {
   close: () => void;
-};
-
-const buildSessionsQuery = (projectId: string, input: ListSessionsInput = {}) => {
-  const params = new URLSearchParams({ projectId });
-  if (input.status) params.append("status", input.status);
-  if (input.agent) params.append("agent", input.agent);
-  if (input.workspaceId) params.append("workspace_id", input.workspaceId);
-  if (input.archived) params.append("archived", "true");
-  if (input.createdFrom) params.append("created_from", input.createdFrom);
-  if (input.createdTo) params.append("created_to", input.createdTo);
-  if (input.updatedFrom) params.append("updated_from", input.updatedFrom);
-  if (input.anchorType) params.append("anchor_type", input.anchorType);
-  if (input.anchorId) params.append("anchor_id", input.anchorId);
-  return params.toString();
 };
 
 const dispatchSessionStreamEvent = (event: string, data: unknown, handlers: SessionStreamHandlers) => {
@@ -186,18 +143,6 @@ export const createSessionClient = (
     retainResources: (sessionId) => retainSessionResources(streams, sessionId),
     getDraftHarnessCommands: (input, signal) =>
       request("/v1/sessions/harness-command-state", { method: "POST", body: input, signal }),
-    listActivity: (sessionId, input = {}) => {
-      const params = new URLSearchParams();
-      if (input.eventType) params.append("eventType", input.eventType);
-      else if (input.event_type) params.append("event_type", input.event_type);
-      if (input.from) params.append("from", input.from);
-      if (input.to) params.append("to", input.to);
-      if (input.cursor) params.append("cursor", input.cursor);
-      if (input.limit !== undefined) params.append("limit", String(input.limit));
-      const query = params.toString();
-      return request(`/v1/sessions/${sessionId}/activity${query ? `?${query}` : ""}`);
-    },
-    list: (projectId, input) => request(`/v1/sessions?${buildSessionsQuery(projectId, input)}`),
     getHarnessCommands: (sessionId, signal) => request(`/v1/sessions/${sessionId}/harness-commands`, { signal }),
     invokeHarnessOperation: (sessionId, operation, harnessId) =>
       request(`/v1/sessions/${sessionId}/harness-commands`, { method: "POST", body: { operation, harnessId } }),
@@ -215,11 +160,7 @@ export const createSessionClient = (
       request(`/v1/projects/${encodeURIComponent(projectId)}/session-attachments/${encodeURIComponent(fileId)}`, {
         method: "DELETE",
       }),
-    create: (projectOrInput: string | CreateSessionInput, input?: Omit<SessionCreateRequest, "projectId">) =>
-      request("/v1/sessions", {
-        method: "POST",
-        body: typeof projectOrInput === "string" ? { ...input, projectId: projectOrInput } : projectOrInput,
-      }),
+    create: (projectId, input) => request("/v1/sessions", { method: "POST", body: { ...input, projectId } }),
     archive: (sessionId) => request(`/v1/sessions/${sessionId}/archive`, { method: "POST" }),
     fork: (sessionId, options) => {
       const query = options?.messageId === undefined ? "" : `?${new URLSearchParams({ messageId: options.messageId })}`;
@@ -230,8 +171,6 @@ export const createSessionClient = (
     steer: (sessionId, input) => request(`/v1/sessions/${sessionId}/steer`, { method: "POST", body: input }),
     approve: (sessionId, input) => request(`/v1/sessions/${sessionId}/approve`, { method: "POST", body: input }),
     getConversation: (sessionId, signal) => request(`/v1/sessions/${sessionId}/conversation`, { signal }),
-    getConversationSources: (sessionId, signal) =>
-      request(`/v1/sessions/${sessionId}/conversation/sources`, { signal }),
     getQueuedMessages: (sessionId, options) => request(`/v1/sessions/${sessionId}/queued-messages`, options),
     steerQueuedFollowUp: (sessionId, queuePosition, input) =>
       request(`/v1/sessions/${sessionId}/queued-follow-ups/${queuePosition}/steer`, { method: "POST", body: input }),

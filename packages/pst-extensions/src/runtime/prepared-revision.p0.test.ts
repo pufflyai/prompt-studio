@@ -18,6 +18,7 @@ import { pathToFileURL } from "node:url";
 import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { acquireFileMutationLock } from "pst-paths";
+import type { ExtensionDiagnostic } from "../types/runtime";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
 import { prepareRevision } from "./prepare-revision";
@@ -26,8 +27,11 @@ import {
   acceptPreparedRevision,
   inspectExtensionLoadKey,
   preparedCacheRoot,
+  preparedRevisionState,
   prepareExtensionRevision,
   readAcceptedRevision,
+  releaseBundleHost,
+  releaseBundleManifest,
 } from "./prepared-revision";
 
 const roots: string[] = [];
@@ -38,7 +42,7 @@ afterEach(async () => {
   else process.env.PSTDIO_HOME = previousHome;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
-const fixture = () => {
+const fixture = (range = `^${EXTENSION_API_VERSION}`) => {
   const root = mkdtempSync(join(tmpdir(), "prepared-extension-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -51,7 +55,7 @@ const fixture = () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: range },
     }),
   );
   writeFileSync(join(source, "value.txt"), "first");
@@ -110,6 +114,135 @@ test("a host rebuild preserves install provenance of the same preparation inputs
   );
   await acceptPreparedRevision(source, prepared, { expectedId: null, expectedState: null });
   expect((await readAcceptedRevision(source))?.verifiedInstall).toEqual(verifiedInstall);
+});
+
+test("an inherited legacy release stays bound to its provider when accepted again", async () => {
+  const source = fixture("^0.6.7");
+  const previous = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
+  await acceptPreparedRevision(source, previous);
+  const oldHost = releaseBundleHost(legacyExtensionApi).replace("0.6.8", "0.6.7");
+  writeFileSync(join(dirname(previous.packagePath), releaseBundleManifest), JSON.stringify({ host: oldHost }));
+  writeFileSync(
+    acceptedRevisionPath(source),
+    JSON.stringify({
+      ...previous,
+      extensionApiMode: undefined,
+      host: "previous-executable",
+      prebuiltRelease: true,
+    }),
+  );
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
+  const inherited = (await readAcceptedRevision(source, legacyExtensionApi))!;
+  await acceptPreparedRevision(source, inherited, { expectedState: preparedRevisionState(inherited) });
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(previous.id);
+});
+
+const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${version}`)) => {
+  const previous = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
+  const host = previous.host.split(":");
+  host[2] = version;
+  host[3] = "previous-executable";
+  if (version === "0.6.3") host.splice(1, 1);
+  // There is no reusable current-host descriptor on the upgrading machine.
+  rmSync(join(preparedCacheRoot(), "revisions", previous.id, "revision.json"));
+  const verifiedInstall = { sourcePath: source, ref: "catalog-release" };
+  await acceptPreparedRevision(source, previous);
+  const inherited = {
+    ...previous,
+    extensionApiMode: undefined,
+    id: "inherited",
+    host: host.join(":"),
+    verifiedInstall,
+    webviews: { missing: { id: "missing", distDir: join(source, "evicted") } },
+  };
+  writeFileSync(acceptedRevisionPath(source), JSON.stringify(inherited));
+  return { source, previous, inherited };
+};
+
+test.each([
+  "0.6.6",
+  "0.6.3",
+])("the legacy provider rebuilds an adopted %s snapshot without activating an offline draft", async (version) => {
+  const { source, previous, inherited } = await adoptOnPreviousHost(version);
+  writeFileSync(join(source, "value.txt"), "draft");
+  writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
+  const accepted = await readAcceptedRevision(source, legacyExtensionApi);
+  expect(accepted?.id).toBe(inherited.id);
+  const diagnostics: never[] = [];
+  const loaded = await loadExtensionPackage({ path: source }, diagnostics, {
+    preparedRevision: accepted!,
+    extensionApiMode: legacyExtensionApi,
+  });
+  expect(diagnostics).toEqual([]);
+  rmSync(previous.packagePath, { recursive: true, force: true });
+  expect(await loaded!.definition.commands![0].run({} as never, {})).toBe("first");
+  const active = await readAcceptedRevision(source, legacyExtensionApi);
+  expect(active?.host).toBe(previous.host);
+  expect(active?.webviews).toBeUndefined();
+  expect(active?.sourceHash).toBe(previous.sourceHash);
+  expect(readFileSync(join(source, "value.txt"), "utf8")).toBe("draft");
+  writeFileSync(join(source, "extension.ts"), "export default {};");
+  const updated = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
+  await acceptPreparedRevision(source, updated, { expectedId: active?.id });
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(updated.id);
+});
+
+test("rebundling unchanged 0.6 inputs keeps their verified install origin", async () => {
+  const { source, inherited } = await adoptOnPreviousHost();
+  const diagnostics: never[] = [];
+  await loadExtensionPackage({ path: source }, diagnostics, {
+    preparedRevision: inherited,
+    extensionApiMode: legacyExtensionApi,
+  });
+  expect(diagnostics).toEqual([]);
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.verifiedInstall).toEqual(inherited.verifiedInstall);
+});
+
+test("an absolute import changed offline cannot run under the adopted identity", async () => {
+  const source = fixture("^0.6.6");
+  const helper = join(source, "..", "helper.ts");
+  writeFileSync(helper, 'export const value = "original";');
+  writeFileSync(
+    join(source, "extension.ts"),
+    `import { value } from ${JSON.stringify(pathToFileURL(helper).href)}; export default { commands: [{ id: "get", title: value }] };`,
+  );
+  const { inherited } = await adoptOnPreviousHost("0.6.6", source);
+  writeFileSync(helper, 'export const value = "edited";');
+  const diagnostics: ExtensionDiagnostic[] = [];
+  const loaded = await loadExtensionPackage({ path: source }, diagnostics, {
+    preparedRevision: inherited,
+    extensionApiMode: legacyExtensionApi,
+  });
+  expect(loaded?.definition.commands).toBeUndefined();
+  expect(diagnostics[0]?.message).toContain("Reload");
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
+});
+
+test("a failed reload can restore the adopted snapshot before its first rebuild", async () => {
+  const { source } = await adoptOnPreviousHost();
+  const inherited = (await readAcceptedRevision(source, legacyExtensionApi))!;
+  writeFileSync(join(source, "extension.ts"), "export default {};");
+  const updated = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
+  await acceptPreparedRevision(source, updated, { expectedState: preparedRevisionState(inherited) });
+  rmSync(inherited.entryPath);
+  await acceptPreparedRevision(source, inherited, { expectedState: preparedRevisionState(updated) });
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
+});
+
+test("a previous host snapshot can be rebuilt on Records with explicit support for both APIs", async () => {
+  const { source } = await adoptOnPreviousHost("0.6.7", fixture("^0.6.7 || ^0.7.0"));
+  const accepted = await readAcceptedRevision(source, recordsExtensionApi);
+  expect(accepted?.id).toBe("inherited");
+  const diagnostics: ExtensionDiagnostic[] = [];
+  const loaded = await loadExtensionPackage({ path: source }, diagnostics, {
+    preparedRevision: accepted!,
+    extensionApiMode: recordsExtensionApi,
+  });
+  expect(diagnostics).toEqual([]);
+  expect(loaded?.preparedRevision?.extensionApiMode).toEqual(recordsExtensionApi);
+  expect((await readAcceptedRevision(source, recordsExtensionApi))?.id).toBe(loaded?.preparedRevision?.id);
+  expect(await readAcceptedRevision(source, legacyExtensionApi)).toBeNull();
 });
 
 test("accepted artifacts survive worker restart and offline source edits", async () => {

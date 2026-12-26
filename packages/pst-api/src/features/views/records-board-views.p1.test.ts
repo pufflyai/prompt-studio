@@ -67,8 +67,8 @@ test("native saved-view HTTP routes preserve validation and last-view status cod
   try {
     const boardId = f.boards[0]!.id;
     const prefix = `/v1/projects/${f.projectId}`;
-    const current = await (await f.routes.request(`${prefix}/boards/${boardId}/views`)).json();
-    const id = current.views[0].id;
+    const current = await (await f.routes.request(`${prefix}/boards/${boardId}/views/query`)).json();
+    const id = current.items[0].id;
     expect((await f.routes.request(`${prefix}/board-views/${id}`, { method: "DELETE" })).status).toBe(409);
     const invalid = await f.routes.request(`${prefix}/board-views/${id}`, {
       method: "PATCH",

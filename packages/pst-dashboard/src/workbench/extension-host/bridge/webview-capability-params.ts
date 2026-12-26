@@ -11,7 +11,6 @@ import type { WebviewHostCapability, WebviewHostCapabilityParams } from "pst-api
 import { deviceFileInputSchema, isNavigationTarget, type NavigationTarget } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { webviewEditingSessionParamsSchema } from "./webview-editing-params";
-import { webviewNotificationActionParamsSchema } from "./webview-notification-params";
 
 export class WebviewHostCapabilityError extends Error {
   constructor(
@@ -57,27 +56,8 @@ const scope = z.object({
   scopeId: z.string().optional(),
 });
 const preference = z.object({ name: identifier, scope: scope.optional() });
-const notificationIdentity = z
-  .object({
-    id: identifier.optional(),
-    dedupeKey: z.string().optional(),
-    status: z.enum(["done", "dismissed", "expired"]).optional(),
-  })
-  .refine(
-    (input) => input.id !== undefined || input.dedupeKey !== undefined,
-    "Provide a notification ID or dedupe key.",
-  );
 const binary = z.union([z.instanceof(Uint8Array), z.instanceof(ArrayBuffer)]);
 const fileScope = z.object({ type: identifier, id: z.string().optional() });
-const terminalId = { sessionId: identifier };
-const terminalRequest = z.object({
-  cols: z.number().int().positive(),
-  rows: z.number().int().positive(),
-  command: z.array(z.string()).optional(),
-  cwd: z.string().optional(),
-  env: z.record(z.string(), z.string()).optional(),
-});
-
 const projectId = { projectId: identifier.optional() };
 
 const serviceQuery = (source: z.ZodType) =>
@@ -193,9 +173,6 @@ const schemas = {
       message: z.string().optional(),
     }),
   ]),
-  "notification.action": webviewNotificationActionParamsSchema,
-  "notification.resolve": notificationIdentity,
-  "notification.dismiss": notificationIdentity,
   "preferences.get": z.union([
     preference,
     z.strictObject({
@@ -218,18 +195,6 @@ const schemas = {
   "extension.settings.get": z.object({ key: identifier }),
   "extension.settings.set": z.object({ key: identifier, value: z.unknown() }),
   "extension.settings.delete": z.object({ key: identifier }),
-  "terminal.session": z.discriminatedUnion("operation", [
-    z.object({ operation: z.literal("open"), request: terminalRequest }),
-    z.object({ ...terminalId, operation: z.literal("write"), data: z.union([z.string(), z.instanceof(Uint8Array)]) }),
-    z.object({
-      ...terminalId,
-      operation: z.literal("resize"),
-      cols: z.number().int().positive(),
-      rows: z.number().int().positive(),
-    }),
-    z.object({ ...terminalId, operation: z.literal("kill"), signal: z.string().optional() }),
-    z.object({ ...terminalId, operation: z.literal("subscribe") }),
-  ]),
   "files.upload": z.object({
     name: identifier,
     data: binary,

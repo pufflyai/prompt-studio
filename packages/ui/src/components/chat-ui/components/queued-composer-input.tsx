@@ -129,9 +129,7 @@ const QueuedComposerNotice = (props: Pick<QueuedComposerInputProps, "queuedCompo
   const stale = editing && queuedComposer.stale;
   const notice =
     queuedComposer.error ??
-    (stale
-      ? "This request changed. Your edit is kept; select the saved request again before updating."
-      : queuedComposer.notice);
+    (stale ? "This request changed. Select it again in the queue to continue with your edit." : queuedComposer.notice);
   if (!notice) return null;
   const failure = Boolean(queuedComposer.error || stale);
   return (
@@ -143,6 +141,11 @@ const QueuedComposerNotice = (props: Pick<QueuedComposerInputProps, "queuedCompo
       aria-label="Queued edit notice"
     >
       {notice}
+      {stale && (
+        <Button size="xs" variant="ghost" onClick={queuedComposer.selectDraft}>
+          Return to queue
+        </Button>
+      )}
     </Text>
   );
 };

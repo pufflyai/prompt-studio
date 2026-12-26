@@ -8,17 +8,8 @@ describe("createSyncService", () => {
   describe("cascadeDeletes", () => {
     testProjectServices("lists project dependents before the project", async ({ store, syncService }) => {
       const project = await store.projects.create({ name: "cascade-test" });
-      const notification = await store.notifications.create({
-        project_id: project.id,
-        source: "core",
-        origin: "system",
-        title: "Needs review",
-        kind: "needs_review",
-      });
-
       const deletes = await syncService.cascadeDeletes("projects", project.id);
 
-      expect(deletes).toContainEqual({ table: "notifications", id: notification.id });
       expect(deletes.at(-1)).toEqual({ table: "projects", id: project.id });
     });
 

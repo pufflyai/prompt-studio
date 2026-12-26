@@ -12,7 +12,6 @@ import { createActivityApi } from "./activity";
 import { createAutomationApi } from "./automation";
 import { createCommonCommandApis } from "./common-apis";
 import { createDesktopApi } from "./desktop";
-import { createNotifyApi } from "./notifications";
 import { createRecordsCommandEnvironment } from "./records-environment";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
 import { resourceReadSignal } from "./resource-read-signal";
@@ -46,7 +45,7 @@ export const createCommandEnvironment = (
     views: createViewsApi(deps, input),
     run: input.runId ? { id: input.runId } : undefined,
     schedule: input.scheduleOccurrence ? { occurrence: input.scheduleOccurrence } : undefined,
-    notify: createNotifyApi(deps, { projectId: input.projectId, enabledSource }),
+    notify: { toast: async () => {} },
     automation: createAutomationApi(() => deps.automationService, {
       projectId: input.projectId,
       extensionId: input.extensionId,

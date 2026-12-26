@@ -1,10 +1,5 @@
-import { getRuntimeApiClient } from "@/lib/api";
-import { getRuntimeCollections, type RuntimeCollections } from "@/lib/sync/collections";
-import { getNotificationStatusOperations } from "@/shared/notifications/notification-status-operations";
-import type {
-  ExtensionWebviewNotificationsAdapter,
-  ExtensionWebviewSettingsAdapter,
-} from "@/workbench/public/extensions";
+import type { RuntimeCollections } from "@/lib/sync/collections";
+import type { ExtensionWebviewSettingsAdapter } from "@/workbench/public/extensions";
 import { getExtensionSettingOperations } from "./extension-setting-operations";
 import { getCachedDashboardExtensionMetadata } from "./workbench-extension-contributions";
 
@@ -53,45 +48,4 @@ export const createDashboardWebviewSettingsAdapter = (
       await write(key, undefined);
     },
   };
-};
-
-export const createDashboardWebviewNotificationsAdapter = (input: {
-  runtime?: RuntimeCollections;
-  assertCurrent?(): void;
-  projectId?: string;
-  extensionId: string;
-  showNotice: (notice: { type?: "info" | "success" | "warning"; title?: string; description?: string }) => void;
-  showError: (notice: { title?: string; description?: string }) => void;
-}) => {
-  const projectId = input.projectId;
-  const runtime = input.runtime ?? getRuntimeCollections();
-  return {
-    show: (notice) => {
-      if (notice.type === "error") {
-        input.showError({ title: notice.title ?? "Extension action failed", description: notice.message });
-        return;
-      }
-      input.showNotice({ type: notice.type, title: notice.title, description: notice.message });
-    },
-    ...(projectId
-      ? ({
-          create: (notice) => {
-            input.assertCurrent?.();
-            return getRuntimeApiClient(runtime).extensions.createNotification(projectId, input.extensionId, notice);
-          },
-          resolve: async (request) => {
-            input.assertCurrent?.();
-            const status = request.status ?? "done";
-            if (request.dedupeKey !== undefined)
-              return getRuntimeApiClient(runtime).notifications.resolveByDedupeKey(projectId, {
-                dedupeKey: request.dedupeKey,
-                status,
-              });
-            if (!request.id) throw new Error("notification.resolve requires id or dedupeKey.");
-            if (status === "expired") throw new Error("notification.resolve by id does not support expired.");
-            return getNotificationStatusOperations(runtime).updateById(projectId, request.id, status);
-          },
-        } satisfies ExtensionWebviewNotificationsAdapter)
-      : {}),
-  } satisfies ExtensionWebviewNotificationsAdapter;
 };

@@ -129,6 +129,7 @@ const expectSettingsViewToLoad = async (
 };
 
 const expectExtensionSettingsViewsToLoad = async (page: import("@playwright/test").Page) => {
+  await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
   await page.getByText("Settings", { exact: true }).last().click();
   const settings = page.getByRole("dialog").last();
   await expect(settings.getByRole("option", { name: "Templates", exact: true })).toBeVisible();

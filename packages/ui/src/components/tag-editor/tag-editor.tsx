@@ -4,6 +4,7 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-ki
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { DeleteConfirmationModal } from "@/components/overlays/delete-confirmation-modal";
+import { lockToAxis } from "@/components/primitives/drag-motion";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { ListRow } from "../list-row/list-row";
 import type { TagEditorProps, TagEditorValue } from "./tag-editor.types";
@@ -148,6 +149,8 @@ const DefaultValueSelect = (props: DefaultValueSelectProps) => {
   );
 };
 
+const dragAxis = [lockToAxis("y")];
+
 export const TagEditor = (props: TagEditorProps) => {
   const {
     title,
@@ -259,6 +262,7 @@ export const TagEditor = (props: TagEditorProps) => {
           ) : null}
           <DndContext
             sensors={sensors}
+            modifiers={dragAxis}
             collisionDetection={closestCenter}
             onDragEnd={readOnly ? undefined : handleDragEnd}
           >

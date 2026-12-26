@@ -31,20 +31,21 @@ export const verifyModePanelState = async (page: Page, terminal: Locator) => {
   await expect(terminal).toBeVisible();
   await expect(terminal).toHaveCSS("font-style", "italic");
   await expect(terminal).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
+  await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
   await modeRoundTrip();
-  await expect(bottom).toHaveCount(0);
-  await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+  await expect(terminal).toBeHidden();
+  await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
   await tabAction(page, terminal, "Pin tab");
 
-  const header = page.locator('[data-workbench-panel-header="secondary"]');
+  const header = page.locator('[data-workbench-panel-header="side"]');
+  const initialTabs = await header.getByRole("tab").count();
   await header.getByRole("button", { name: "Add panel", exact: true }).click();
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
-  await expect(header.getByRole("tab")).toHaveCount(2);
+  await expect(header.getByRole("tab")).toHaveCount(initialTabs + 1);
   await expect(terminal).toHaveAttribute("aria-selected", "false");
   const temporary = header.getByRole("tab", { selected: true });
   await tabAction(page, temporary, "Unpin tab");
-  await expect(header.getByRole("tab")).toHaveCount(2);
+  await expect(header.getByRole("tab")).toHaveCount(initialTabs + 1);
   const destination = new URL(page.url());
   destination.pathname = `/projects/${destination.pathname.split("/")[2]}/sessions`;
   destination.search = "";
@@ -52,10 +53,10 @@ export const verifyModePanelState = async (page: Page, terminal: Locator) => {
     window.history.pushState(null, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, destination.href);
-  await expect(header.getByRole("tab")).toHaveCount(1);
+  await expect(header.getByRole("tab")).toHaveCount(initialTabs);
   await expect(terminal).toBeVisible();
   await page.goBack();
-  await expect(header.getByRole("tab")).toHaveCount(1);
+  await expect(header.getByRole("tab")).toHaveCount(initialTabs);
 };
 
 export const verifyExtensionModeSessionRestore = async (page: Page, projectId: string) => {

@@ -64,9 +64,10 @@ test("an installed public terminal accepts input, resizes, moves, hides, and rep
     const previousGeometry = JSON.stringify(resizes.at(-1));
     await page.setViewportSize({ width: 1060, height: 740 });
     await expect.poll(() => JSON.stringify(resizes.at(-1))).not.toBe(previousGeometry);
-    const header = page.locator('[data-workbench-panel-header="secondary"]');
+    const header = page.locator('[data-workbench-panel-header="side"]');
     await header.getByRole("tab", { name: /Public shell/ }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Move to Secondary" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(page.locator('[data-workbench-region="side"] .xterm')).toBeVisible();
     await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
     await expect(page.locator(".xterm:visible")).toHaveCount(0);

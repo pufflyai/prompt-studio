@@ -272,19 +272,16 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
     await expectPage(detail.getByTestId("extension-detail-health")).toHaveCount(0);
     await expectPage(detail.getByTestId("extension-upgrade")).toHaveCount(0);
 
-    // Recovery must leave the breadcrumb return path available to pointer users.
-    const extensionsBreadcrumb = page
-      .getByRole("navigation", { name: "breadcrumb" })
-      .getByRole("button", { name: "Extensions", exact: true });
-    await extensionsBreadcrumb.click({ timeout: 5_000 });
-    phase("planner recovered and breadcrumb returned");
+    const backToExtensions = page.getByRole("button", { name: "Back to Extensions", exact: true });
+    await backToExtensions.click({ timeout: 5_000 });
+    phase("planner recovered and returned to Extensions");
     const adoptedRow = list.getByTestId("extension-entry").filter({ hasText: "Prompt Studio Skills" });
     await adoptedRow.waitFor();
     await adoptedRow.click();
     await expectPage(detail).toContainText("v0.3.0");
     await expectPage(detail.getByTestId("extension-detail-health")).toHaveCount(1);
     await expectPage(detail.getByTestId("extension-upgrade")).toHaveCount(0);
-    await extensionsBreadcrumb.click({ timeout: 5_000 });
+    await backToExtensions.click({ timeout: 5_000 });
     const localRow = list.getByTestId("extension-entry").filter({ hasText: "Local Example" });
     await localRow.waitFor();
     await localRow.click();
@@ -294,7 +291,7 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
     await expectPage(detail.getByTestId("extension-upgrade")).toHaveCount(0);
     await expectPage(detail.getByTestId("extension-incompatible-upgrade")).toHaveCount(0);
 
-    await extensionsBreadcrumb.click({ timeout: 5_000 });
+    await backToExtensions.click({ timeout: 5_000 });
     await installedRow.click();
     phase("local source verified; planner selected for reinstall");
 

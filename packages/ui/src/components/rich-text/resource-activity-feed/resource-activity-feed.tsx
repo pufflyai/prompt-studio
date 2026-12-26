@@ -250,7 +250,7 @@ export const ResourceActivityFeed = (props: ResourceActivityFeedProps) => {
 
   if (error) {
     return (
-      <AlertMessage status="error" colorPalette="red" title={errorTitle} size="sm" {...rootProps}>
+      <AlertMessage status="error" dismissible={false} colorPalette="red" title={errorTitle} size="sm" {...rootProps}>
         {error}
       </AlertMessage>
     );

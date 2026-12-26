@@ -16,15 +16,12 @@ test("workspace membership uses its live local FK and real Records enrichment wi
     expect((await membership.listByWorkspace("w")).map(({ id }) => id)).toEqual(["s"]);
     expect(await membership.listLinks("p")).toEqual([link]);
     expect(await membership.listAllLinks()).toEqual([link]);
-    expect(await membership.activeWorkspaceIds()).toEqual([]);
     await expect(membership.link("other", "s")).rejects.toThrow("session project");
     await expect(membership.link("w", "s")).rejects.toThrow("already linked");
     const { workspace_id, ...row } = state.local.sessions.get("s")!;
     const { workspace_id: _previous, ...before } = original;
     expect(row).toEqual(before);
     expect(workspace_id).toBe("w");
-    state.local.sessions.updateStatus("s", "in_progress");
-    expect(await membership.activeWorkspaceIds()).toEqual(["w"]);
     expect(await membership.getWorkspaceBySessionId("missing")).toBeNull();
   } finally {
     await state.close();

@@ -74,7 +74,7 @@ test(
         await retirementPhases(log),
         `${nightly.tag} wrote ${marker}, which this build retires. Rebase on main if it already has a newer baseline. Otherwise starting a new baseline needs an ADR and an entry in deliberateRetirements.`,
       ).toEqual([]);
-      expect(await request("GET", "/v1/projects")).toEqual([
+      expect((await request("GET", "/v1/projects/query")).items).toEqual([
         expect.objectContaining({ id: projectId, name: "Nightly project" }),
       ]);
     } finally {

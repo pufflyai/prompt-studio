@@ -8,14 +8,14 @@ const testAuth = (name: string, run: (handle: EndpointApp) => Promise<void>) =>
 
 describe("api authentication", () => {
   testAuth("returns 401 when token is missing", async (handle) => {
-    const res = await handle.app.request("/v1/projects");
+    const res = await handle.app.request("/v1/projects/query");
 
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
   });
 
   testAuth("returns 401 when token is invalid", async (handle) => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "Bearer wrong-token",
       },
@@ -26,7 +26,7 @@ describe("api authentication", () => {
   });
 
   testAuth("allows requests with a valid bearer token", async (handle) => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "Bearer test-token",
       },
@@ -36,7 +36,7 @@ describe("api authentication", () => {
   });
 
   testAuth("allows requests with lowercase bearer scheme", async (handle) => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "bearer test-token",
       },
@@ -46,7 +46,7 @@ describe("api authentication", () => {
   });
 
   testAuth("allows requests with extra whitespace around token", async (handle) => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       headers: {
         Authorization: "Bearer   test-token   ",
       },
@@ -71,7 +71,7 @@ describe("api authentication", () => {
   });
 
   testAuth("rejects unauthenticated CORS preflight requests when no browser origin is configured", async (handle) => {
-    const res = await handle.app.request("/v1/projects", {
+    const res = await handle.app.request("/v1/projects/query", {
       method: "OPTIONS",
       headers: {
         Origin: "http://localhost:5173",

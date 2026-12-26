@@ -5,7 +5,7 @@ import type { ComponentProps, MouseEvent, TouchEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
-import { resolvePanelPosition, type WorkbenchPositionedRegion } from "../../model/registries/layout/panel-positions";
+import type { WorkbenchPositionedRegion } from "../../model/registries/layout/panel-positions";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -15,10 +15,7 @@ const usePanelMovePositions = (workbench: WorkbenchCore, region: WorkbenchPositi
   useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);
   return useWorkbenchStore(
     workbench.layout.store,
-    useShallow(() => {
-      const current = resolvePanelPosition(workbench.shell.getArrangement(), region);
-      return workbench.shell.getPanelPositions(region).filter((position) => position !== current);
-    }),
+    useShallow(() => workbench.shell.getPanelMoves(region)),
   );
 };
 
@@ -32,14 +29,15 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
     workbench.layout.store,
     useShallow(() => (content ? workbench.getPanelDestinations(content.widgetId) : [])),
   );
-  if (content)
-    return destinations.map((destination) => ({
-      key: `move-view-${destination}`,
-      label: translate(destination === "side" ? "moveToSide" : "moveToBottom"),
-      icon: <WorkbenchIcon name={destination === "side" ? "PanelRight" : "PanelBottom"} size={14} />,
-      onClick: () => workbench.movePanel(content.widgetId, destination),
-    }));
-  return positions.map((position) => ({
+  const transfers = content
+    ? destinations.map((destination) => ({
+        key: `move-view-${destination}`,
+        label: translate(destination === "side" ? "moveToSide" : "moveToBottom"),
+        icon: <WorkbenchIcon name={destination === "side" ? "PanelRight" : "PanelBottom"} size={14} />,
+        onClick: () => workbench.movePanel(content.widgetId, destination),
+      }))
+    : [];
+  const moves = positions.map((position) => ({
     key: `position-${position}`,
     label: translate(region === "activity" ? "moveActionBarToPosition" : "movePanelToPosition", {
       position: translate({ left: "toLeft", right: "toRight", top: "toTop", bottom: "toBottom" }[position]),
@@ -50,8 +48,9 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
         size={14}
       />
     ),
-    onClick: () => workbench.shell.repositionPanel(region, position),
+    onClick: () => workbench.shell.movePanelToward(region, position),
   }));
+  return [...transfers, ...moves];
 };
 
 const interactive =
@@ -61,12 +60,15 @@ const interactive =
 export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
   const { t: translate } = useWorkbenchTranslation();
   const positions = usePanelMovePositions(workbench, region);
-  const content = useWorkbenchStore(workbench.pages.store, (state) =>
+  const page = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,
   );
-  const canMove = useWorkbenchStore(workbench.layout.store, () =>
-    content ? tabDragDestinations(workbench, content.widgetId).length > 0 : positions.length > 0,
+  const canTransfer = useWorkbenchStore(workbench.layout.store, () =>
+    page ? tabDragDestinations(workbench, page.widgetId).length > 0 : false,
   );
+  // A page that another panel accepts moves there on its own. Otherwise the whole panel moves.
+  const content = canTransfer ? page : undefined;
+  const canMove = canTransfer || positions.length > 0;
   const floatingSide = useWorkbenchStore(
     workbench.layout.store,
     () => region === "side" && workbench.sidePanel.getMode() === "floating",

@@ -1,5 +1,5 @@
 export { and, eq, sql } from "drizzle-orm";
-export { createSqliteAutomationTokensAppService } from "./app-services/automation-tokens";
+export { createSqliteAutomationOwnersAppService } from "./app-services/automation-owners";
 export { createSqliteExtensionConnectionsAppService } from "./app-services/connections";
 export type {
   CorePreferenceAdmission,
@@ -19,7 +19,6 @@ export { createSqliteExtensionSkillPreferencesAppService } from "./app-services/
 export { createSqliteFilesAppService } from "./app-services/files";
 export { createInstalledExtensionSourcesDBService } from "./app-services/installed-sources";
 export type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./app-services/local-resource-links";
-export { createNotificationsDBService } from "./app-services/notifications";
 export { closeSqliteAppOperations } from "./app-services/operation-owner";
 export { createSqlitePreferenceOwnerResolver, createSqlitePreferencesAppService } from "./app-services/preferences";
 export { createSqliteProjectsAppService } from "./app-services/projects";

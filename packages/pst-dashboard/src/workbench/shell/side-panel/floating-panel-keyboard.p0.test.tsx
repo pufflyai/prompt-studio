@@ -49,6 +49,7 @@ for (const action of ["move", "resize", "align"] as const) {
       offsetWidth: 400,
       offsetHeight: 400,
       ownerDocument: { documentElement: { clientWidth: 1200, clientHeight: 800 } },
+      closest: () => null,
       focus() {},
       setPointerCapture() {
         captured = true;
