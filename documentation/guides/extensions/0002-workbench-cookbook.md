@@ -40,17 +40,17 @@ Use a page target to change location. Use a panel target to open a panel and pre
 
 ## Editable resource pages
 
-[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its document view](../../../.pstdio/extensions/extension-lab/src/scribble-document-view.tsx) edits Markdown in the native text editor.
+[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its editor](../../../.pstdio/extensions/extension-lab/src/apps/scribble.tsx) edits Markdown through the public UI package.
 
 For a native editor, choose a view body with `kind: "file"`. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, choose `kind: "controls"`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
 
-The [compiled controls example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/controls.tsx) shows every required text and read-only field. Use `params.text(...)` for command parameters; renderer controls use their serializable control types.
+The [compiled controls example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/controls.ts) shows every required text and read-only field. Use `params.text(...)` for command parameters; renderer controls use their serializable control types.
 
-Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../.pstdio/extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [Scribble notebook tree](../../../.pstdio/extensions/extension-lab/src/scribble-tree.tsx) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
+Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../.pstdio/extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [Scribble notebook tree](../../../.pstdio/extensions/extension-lab/src/scribble-tree.ts) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
 
 Open resource pages with `open: "preview"` for replaceable tabs or `open: "pin"` for retained tabs. Reopening the same resource reuses its instance. The default tab title is the resource label, falling back to the view title. A tab query can supply an explicit label, icon, or indicator.
 
-For a callback that refers to a page defined later, give the callback its public handler type. The [compiled table navigation example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/table-navigation.tsx) uses `DataTableRendererRowActivationHandler` to avoid a TypeScript inference cycle.
+For a callback that refers to a page defined later, give the callback its public handler type. The [compiled table navigation example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/table-navigation.ts) uses `DataTableRendererRowActivationHandler` to avoid a TypeScript inference cycle.
 
 `ctx.commands.execute(ref, { params })` returns a `CommandOutcome`. Check its `status` before reading `value`. A command with no parameters still takes `{}` as its invocation argument.
 
@@ -88,14 +88,14 @@ Use a type-only import of your own extension's commands record when creating a t
 
 [View mounting](../../../.pstdio/extensions/extension-lab/src/create-view.tsx) uses `defineExtensionView`, the supplied mount, and a cleanup function. Subscribe to the supplied props store when a mounted view needs updated resource or page context. Dispose subscriptions and the React root on unmount.
 
-Declare the `placement.close` capability on the webview, then call `host.call("placement.close", {})` from it. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected; closing the last routed resource returns to the page's declared parent.
+[Pigeon](../../../.pstdio/extensions/extension-lab/src/examples/pigeon.ts) declares `placement.close` for its reader. [The reader](../../../.pstdio/extensions/extension-lab/src/apps/pigeon.tsx) calls `host.call("placement.close", {})`. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected; closing the last routed resource returns to the page's declared parent.
 
 Declare every capability before calling it. `GuestHost.call` checks names, parameters, and results through its capability maps. Runtime validation checks the same boundary for JavaScript callers. Use `createWebviewClient<typeof commands>(host)` for command-specific results rather than casting bridge responses.
 
 ## Add resource actions to a tree row
 
 Declare the resource represented by a row separately from the page it opens. The host resolves that resource's
-actions from the owning view. A tree can reuse the same ticket or workspace actions.
+registered menu actions, so a tree does not need its own copy of ticket or workspace actions.
 
 ```ts
 const resource = { type: "ticket", id: ticket.id, label: ticket.title };
@@ -113,17 +113,19 @@ Include the page's declared parent in the target when it requires one.
 For a file displayed inside a ticket page, the destination and action subject differ. Keep the ticket page
 target and supply commands that receive the specific file IDs:
 
-```tsx
-import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
-
+```ts
 const node: TreeNode = {
   id: file.id,
   label: file.name,
   target: ticketDocumentTarget,
-  ...renderTreeRow(
-    <TreeAction id="delete" label="Delete" command={deleteTicketFileCommand.ref}
-      params={{ ticketId: ticket.id, fileId: file.id }} />
-  ),
+  contextMenuActions: [
+    {
+      id: "delete",
+      label: "Delete",
+      command: deleteTicketFileCommand.ref,
+      params: { ticketId: ticket.id, fileId: file.id },
+    },
+  ],
 };
 ```
 
@@ -145,7 +147,7 @@ const node = {
 } satisfies TreeNode;
 ```
 
-Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Render `<Action subject={workbenchResourceKinds.session} command={rename.ref} />` inside the view with `renderView`. The host supplies the row resource as command context and preserves it when collecting parameters.
+Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Use the existing `sessionSlots` menu refs to contribute session commands. The host supplies the row resource as command context and preserves it when collecting parameters.
 
 ## Share a filtered page
 
@@ -231,4 +233,4 @@ cancel pending work on disposal. Run saves one at a time. If a write
 fails or someone edits during the write, the dot stays visible. When restoring
 a draft in a new editor, report its current state again.
 
-*Updated at: 2026-12-26*
+*Updated at: 2026-12-18*
