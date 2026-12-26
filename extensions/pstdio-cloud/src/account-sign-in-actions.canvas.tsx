@@ -1,6 +1,5 @@
 import { Checkbox, HStack, Stack, Text } from "@chakra-ui/react";
-import type { AccountSignInProvider } from "@pstdio/sdk/extensions";
-import { createWebviewClient } from "@pstdio/sdk/extensions";
+import { type AccountSignInProvider, createWebviewClient } from "@pstdio/sdk/extensions";
 import { SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
@@ -18,11 +17,12 @@ const client = createWebviewClient<typeof cloudCommands>({
 
 export default {
   title: "Cloud/Account sign-in",
-  description: "One sign-in action opens a provider list with Google and Microsoft icons.",
+  description: "Choose among the providers enabled on this deployment.",
 };
 
 export const AccountSignIn = () => {
   const [provider, setProvider] = useState<AccountSignInProvider>();
+  const [githubOnly, setGithubOnly] = useState(false);
   const [failed, setFailed] = useState(false);
   const [disabled, setDisabled] = useState(false);
   return (
@@ -35,6 +35,11 @@ export const AccountSignIn = () => {
               <Checkbox.Control />
               <Checkbox.Label>Disable sign-in</Checkbox.Label>
             </Checkbox.Root>
+            <Checkbox.Root checked={githubOnly} onCheckedChange={({ checked }) => setGithubOnly(checked === true)}>
+              <Checkbox.HiddenInput />
+              <Checkbox.Control />
+              <Checkbox.Label>GitHub only</Checkbox.Label>
+            </Checkbox.Root>
             <HStack gap="xs">
               <CloudIcon name="user-round" />
               <Text textStyle="label/M/medium">Account</Text>
@@ -42,6 +47,7 @@ export const AccountSignIn = () => {
             <HStack justify="space-between" flexWrap="wrap">
               <Text>{provider ? "Waiting for sign-in…" : "Not signed in"}</Text>
               <AccountSignInActions
+                providers={githubOnly ? ["github"] : ["google", "microsoft", "github"]}
                 pending={!!provider}
                 disabled={disabled}
                 signIn={(selected) => {
