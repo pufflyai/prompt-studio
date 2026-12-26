@@ -4,6 +4,7 @@ import { createSqliteAppLifetime } from "../../../sqlite-app-lifetime";
 import type { createSqliteAppRecordsState } from "../../../sqlite-app-records-state";
 import { createHistoryListeners } from "../../personal-history/listeners";
 import { createSessionLogFiles } from "../../personal-history/log-files";
+import { readPersonalPrincipal } from "../../personal-history/principal";
 import { recordId } from "../../records/identity";
 import { recordModelStale } from "../../records/read-model-inputs";
 import { createPersonalAnnouncements } from "../../relay/personal-announcements";
@@ -101,24 +102,34 @@ export const createRecordsHistory = (input: Input) => {
     const failures = stopped.filter((item) => item.status === "rejected").map((item) => item.reason);
     if (failures.length) throw new AggregateError(failures, "History feed cleanup failed");
   });
+  const checkLease = (lease: AbortSignal, error: unknown) => {
+    input.signal?.throwIfAborted();
+    if (lease.aborted || closed) throw error;
+  };
+  // Membership notifications revoke a lease even if the manager, account
+  // and device are unchanged. Reauthorize before starting a fresh selection.
+  const samePrincipal = async (version: string | undefined, lease: AbortSignal) => {
+    if (!version) return false;
+    const current = await readPersonalPrincipal(identity, input.signal);
+    return !!current.login && current.signal === lease && identity.version === version;
+  };
   // These lists have no caller-pinned model revision. If a remote turn
   // invalidates preparation or advances history during projection, discard the entire page and reselect
   // once under the same identity. Never retry mutations or pinned reads.
   const latestPage = async <T>(read: () => Promise<T>) => {
-    const revision = identity.revision;
+    const { revision, version } = identity;
     try {
       return await read();
     } catch (error) {
       const preparing = error instanceof Error && "code" in error && error.code === "model_not_ready";
-      if (
-        (!preparing && !recordModelStale(error)) ||
-        identity.revision !== revision ||
-        identity.signal.aborted ||
-        closed
-      )
+      if ((!preparing && !recordModelStale(error)) || closed) throw error;
+      const lease = identity.signal;
+      if (identity.revision !== revision && (!recordModelStale(error) || !(await samePrincipal(version, lease))))
         throw error;
-      input.signal?.throwIfAborted();
-      return read();
+      checkLease(lease, error);
+      const page = await read();
+      checkLease(lease, error);
+      return page;
     }
   };
   const history = {
