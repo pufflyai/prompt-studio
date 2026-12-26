@@ -1,7 +1,7 @@
-import type { KanbanRendererContribution } from "../extension-kernel/types";
+import type { KanbanViewBody } from "../extension-kernel/types";
 
 export const normalizeKanbanViewDefaults = (
-  body: Pick<KanbanRendererContribution, "defaultSettings" | "defaultFilter" | "defaultSorts" | "defaultViews">,
+  body: Pick<KanbanViewBody, "defaultSettings" | "defaultFilter" | "defaultSorts" | "defaultViews">,
 ) => ({
   defaultSettings: body.defaultSettings ?? {},
   defaultFilter: body.defaultFilter ?? { conjunction: "and" as const, rules: [] },
@@ -21,7 +21,8 @@ export const normalizeResourceListViewDefaults = (
   >,
 ) =>
   normalizeKanbanViewDefaults({
-    ...body,
+    defaultFilter: body.defaultFilter,
+    defaultSorts: body.defaultSorts,
     defaultSettings: {
       ...body.defaultSettings,
       viewMode: "list",

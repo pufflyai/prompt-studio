@@ -1,5 +1,6 @@
-import { Activity, type ReactNode, startTransition, useContext, useEffect, useState } from "react";
+import { Activity, startTransition, useContext, useEffect, useState } from "react";
 import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistration } from "../../model";
+import { ViewContent } from "../../renderers/view-content";
 import { afterPaint } from "../shared/after-paint";
 import { ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 
@@ -27,7 +28,7 @@ export const WorkbenchWidgetContents = (props: WorkbenchWidgetContentsProps) => 
   }, [mounted]);
   // Keep mounted panels intact when resources, placements, or regions change.
   if (!mounted) return null;
-  const content = renderer.render({ ...input, visible: (input.visible ?? true) && active }) as ReactNode;
+  const content = <ViewContent binding={renderer} input={{ ...input, visible: (input.visible ?? true) && active }} />;
   // Webviews keep their bridge connected and receive visibility inside their document.
   return webview ? content : <Activity mode={active || preview ? "visible" : "hidden"}>{content}</Activity>;
 };

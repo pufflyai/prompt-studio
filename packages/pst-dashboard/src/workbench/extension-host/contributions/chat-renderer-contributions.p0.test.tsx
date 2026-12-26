@@ -36,7 +36,7 @@ test("native chat renders before commands and binds callbacks to their project, 
       return id === "chat.query" ? { messages: [] } : {};
     },
   });
-  const render = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render;
+  const render = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!;
   const renderInput: WorkbenchPanelRenderInput = {
     workbench,
     instance: {
@@ -129,7 +129,7 @@ test("shared chat reads, watches and draft persistence follow the current placem
       })();
     },
   });
-  const render = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render;
+  const render = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!;
   const renderInput: WorkbenchPanelRenderInput = {
     workbench,
     instance: { instanceId: "first", panelId: viewId, closable: true },
@@ -194,14 +194,12 @@ test("native host owns page validation while provider callbacks and external lin
       id === "chat.link" ? { href: "custom:owned", label: "Owned" } : "data:image/png;base64,owned",
   });
   try {
-    const element = getWorkbenchRenderers(workbench)
-      .getRenderer(viewId)!
-      .render({
-        workbench,
-        instance: { instanceId: "main", panelId: viewId, closable: true },
-        panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
-        refresh: () => undefined,
-      }) as ReactElement<{ session: ChatSession; linkHandler: ChatLinkHandler }>;
+    const element = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+      workbench,
+      instance: { instanceId: "main", panelId: viewId, closable: true },
+      panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
+      refresh: () => undefined,
+    }) as ReactElement<{ session: ChatSession; linkHandler: ChatLinkHandler }>;
     const { session, linkHandler } = element.props;
     const page = { source: `${origin}/projects/project-one/unknown`, origin: "markdown" as const };
     expect(linkHandler.resolveHref(page)).toBeNull();
@@ -245,14 +243,12 @@ test("an undeclared chat empty state retains the native conversation guidance", 
     },
     executeCommand: async () => ({}),
   });
-  const view = getWorkbenchRenderers(workbench)
-    .getRenderer("acme.chat")!
-    .render({
-      workbench,
-      panel: { id: "chat", title: "Chat", region: "side", rendererId: "acme.chat" },
-      instance: { instanceId: "side", panelId: "chat", closable: true },
-      refresh() {},
-    }) as ReactElement<{ emptyTitle?: string; emptyDescription?: string }>;
+  const view = getWorkbenchRenderers(workbench).getRenderer("acme.chat")!.render!({
+    workbench,
+    panel: { id: "chat", title: "Chat", region: "side", rendererId: "acme.chat" },
+    instance: { instanceId: "side", panelId: "chat", closable: true },
+    refresh() {},
+  }) as ReactElement<{ emptyTitle?: string; emptyDescription?: string }>;
   expect(view.props.emptyTitle).toBeUndefined();
   expect(view.props.emptyDescription).toBeUndefined();
   registration.dispose();

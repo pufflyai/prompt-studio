@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { localizableStringSchema } from "./common";
+import { viewPresentationSchema } from "./view-presentation";
 
 export const extensionRendererRecordBaseSchema = z.object({
   id: z.string(),
   extensionId: z.string(),
   title: localizableStringSchema,
   icon: z.string().optional(),
+  presentation: viewPresentationSchema.optional(),
   headerViewId: z.string().optional(),
   resourceKind: z.string().optional(),
   refreshEventIds: z.array(z.string().min(1)).optional(),

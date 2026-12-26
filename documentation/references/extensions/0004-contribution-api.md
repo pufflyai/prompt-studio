@@ -537,6 +537,111 @@ Resources menu when tabbed. Standalone pages continue to use the routed project
 navigation. Focusing an auxiliary tab does not replace that navigation; its
 resource, expansion, selection, search and scroll remain bound to its owner.
 
+## Compose a view in React
+
+### Compose native views
+
+Use `@pstdio/sdk/extensions/components` in a React 19 extension. Keep data reads and operations in ordinary TypeScript modules. In a separate TSX module, use `composeView` to arrange live React elements. Connect the two at registration with `defineComponentView`. Keep the old view ID, title, header, source callbacks and settings to preserve navigation, saved views and actions.
+
+```tsx
+// presentation.tsx
+import { composeView, Row } from "@pstdio/sdk/extensions/components"
+
+export const itemsPresentation = composeView(
+  "kanban",
+  ({ toolbar, content, dialog }) => <>{content}{toolbar}{dialog}</>,
+  ({ heading, title, properties }) => <><Row>{heading}{title}</Row>{properties}</>,
+)
+```
+
+```ts
+// views.ts
+import { defineComponentView } from "@pstdio/sdk/extensions/components"
+import { itemsPresentation } from "./presentation"
+import { queryItems, attributes, moveItem } from "./items-board"
+
+export const items = defineComponentView({
+  id: "items",
+  title: "Items",
+  presentation: itemsPresentation,
+  source: { query: queryItems, queryMode: "paged", initialPageSize: 50, attributes, onMove: moveItem },
+})
+```
+
+The example puts the toolbar below the content and the heading beside the title. In the layout callback, use each part exactly once. Compose fragments, `Row` and `Column` in pure functions. The optional second callback for a board controls the contents of a card. Omit it for the default card. Existing `defineView` declarations keep their default layouts.
+
+| View | Parts in default order |
+| --- | --- |
+| `kanban` | `toolbar`, `content`, `dialog` |
+| Board card | `heading`, `title`, `properties` |
+| `resourceList` | `toolbar`, `content`, `dialog` |
+| `dataTable` | `toolbar`, `content`, `pagination` |
+| `tree` | `header`, `navigation`, `search`, `notice`, `nodes`, `footer`, `dialogs` |
+| `controls` | `notice`, `actions`, `fields`, `footer` |
+| `file` | `header`, `editor` |
+| `chat` | `transcript`, `composer` |
+| `terminal` | `unavailable`, `session` |
+| `actionBar` | `actions`, `notice` |
+
+The extension evaluates the layout once at declaration time. The host validates part names and groups before mounting live components. Each layout can have up to 32 nodes and five nested groups. Only the structure travels with view metadata. The host retains input focus, keyboard and drag handling, document saves, chat streams and terminal sessions. Parts can be empty, for example when the terminal is unavailable or the user has hidden a toolbar.
+
+Use the isolated entry below for hooks, custom DOM, per-record logic or custom event handlers. Both approaches can read the same data through existing extension callbacks or authorized commands.
+
+### Compose a custom component in an isolated view
+
+Use `defineReactView` from `@pstdio/sdk/extensions` to register the entry module. Register its result in `views` and use its `ref` in a page or placement as usual. The host checks the same package asset and capabilities as for `defineView` with `kind: "webview"`. Existing declarations keep working. No extension JSX executes in the workbench.
+
+```ts
+import { defineReactView, packageAsset } from "@pstdio/sdk/extensions"
+
+export const itemsView = defineReactView({
+  id: "items",
+  title: "Items",
+  entry: packageAsset("./items.tsx", import.meta.url),
+  capabilities: ["commands.query"],
+})
+```
+
+Export a React component with `createReactView` in the entry module. Install matching React and React DOM versions and the `@tanstack/react-query` peer in your extension. The board example also uses `@chakra-ui/react` and `@pstdio/ui`. The SDK mounts one root per view, subscribes to host props, and releases subscriptions and queries on unmount. The component receives `host`, the current `props`, `files`, `page`, `locale` and `t`. Host prop updates preserve local state. Key state specific to a resource by that resource's identity.
+
+In this example, the extension's `useItems` hook calls an authorized command using the webview client and supplies board props. The command can read an indexed source with `defineCollectionSource`. The hook maps the results into rows, actions and paging controls. The view imports no storage code. Scope the storage key to the project and view.
+
+```tsx
+import "@pstdio/ui/style.css"
+import { Stack } from "@chakra-ui/react"
+import { createReactView } from "@pstdio/sdk/extensions/react"
+import { ChakraProvider, psTheme } from "@pstdio/ui"
+import { Board } from "@pstdio/ui/kanban-renderer"
+import { useItems } from "./use-items"
+
+export default createReactView(({ host, props }) => {
+  const board = useItems(host, props.projectId)
+  return (
+    <ChakraProvider value={psTheme}>
+      <Board {...board} renderCard={(row, body) => <article aria-label={row.title}>{body}</article>}>
+        {({ toolbar, content, dialog }) => (
+          <Stack height="full" minH="0" gap="0" overflow="hidden">
+            {toolbar}
+            {content}
+            {dialog}
+          </Stack>
+        )}
+      </Board>
+    </ChakraProvider>
+  )
+})
+```
+
+Give custom layouts a bounded, flexible content area for scrolling. Render each part once. The default layout works without children. Use `useBoardParts(board)` to place the same parts directly in your own component. The `renderCard` callback runs only for mounted cards, inside the existing keyboard, drag, context menu and activation controls. Returning the provided body preserves the default badges and editing controls. The third argument to `renderCard` contains the live `heading`, `title` and `properties` elements. For custom layouts, `BoardFrame` provides the bounded scroll container and `BoardCardBody` renders card parts in the requested order.
+
+| Component | Import from | Available parts |
+| --- | --- | --- |
+| `Board` | `@pstdio/ui/kanban-renderer` | `toolbar`, `content`, `dialog` |
+| `ResourceList` | `@pstdio/ui/kanban-renderer` | `toolbar`, `content`, `dialog` |
+| `DataTable` | `@pstdio/ui/data-table` | `toolbar`, `content`, `pagination` in display and edit modes |
+
+Compose these with other components such as `TreeList` or `SettingsGroup` from `@pstdio/ui`. Existing `KanbanRenderer` and `ResourceListRenderer` imports retain their behavior. A standalone React component does not register a collection or migrate a saved view. Keep the existing collection declaration for workbench discovery and saved-view identity.
+
 ## Native view toolbar actions
 
 Both `dataTable` and `kanban` bodies accept `toolbarActions`. These actions stay

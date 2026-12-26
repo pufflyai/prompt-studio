@@ -1,5 +1,5 @@
-import { ResourceListRenderer, resourceListSettings } from "@pstdio/ui/kanban-renderer";
-import { type ComponentProps, createElement } from "react";
+import { ResourceList, resourceListSettings } from "@pstdio/ui/kanban-renderer";
+import type { ComponentProps } from "react";
 import { WorkbenchKanbanView } from "../kanban/kanban-view";
 
 type Contribution = ComponentProps<typeof WorkbenchKanbanView>["contribution"];
@@ -17,10 +17,11 @@ const listContribution = (contribution: Contribution) => {
 };
 
 /** Resource lists share collection queries, saved views, refresh and menus with kanban. */
-export const renderWorkbenchResourceList = (props: ComponentProps<typeof WorkbenchKanbanView>) =>
-  createElement(WorkbenchKanbanView, {
-    ...props,
-    contribution: listContribution(props.contribution),
-    Renderer: ResourceListRenderer,
-    resolveSettings: resourceListSettings,
-  });
+export const WorkbenchResourceListView = (props: ComponentProps<typeof WorkbenchKanbanView>) => (
+  <WorkbenchKanbanView
+    {...props}
+    contribution={listContribution(props.contribution)}
+    Renderer={ResourceList}
+    resolveSettings={resourceListSettings}
+  />
+);

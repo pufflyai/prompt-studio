@@ -13,6 +13,6 @@ describe("createWorkbenchRendererRegistry", () => {
     first.dispose();
     registry.registerRenderer({ id: "project.settings", render: () => "second" });
 
-    expect(registry.getRenderer("project.settings")?.render({} as never)).toBe("second");
+    expect(registry.getRenderer("project.settings")?.render?.({} as never)).toBe("second");
   });
 });

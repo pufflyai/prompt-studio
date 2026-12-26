@@ -3,6 +3,7 @@ import { MessageCircleIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { PromptCommand } from "@/components/rich-text";
+import { ViewLayout } from "@/components/view-layout";
 import { chatPanelRecipe } from "@/theme/recipes/chat-panel";
 import { indexChatImageSources } from "../links/chat-image-sources";
 import type { ChatLinkProps } from "../links/chat-link";
@@ -162,8 +163,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     chatInputDefaultValue = "",
     onSubmitMessage,
     onInterrupt,
-    onForkMessage,
-    forkDisabledReason,
     onAttachFiles,
     onAttachText,
     onChatInputChange,
@@ -192,15 +191,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     chatInputAutoFocus = false,
     historyMessages = messages,
     queuedFollowUps = [],
-    onQueuedFollowUpUpdate,
-    onQueuedFollowUpCreate,
-    onQueuedFollowUpRestoreDraft,
-    onQueuedFollowUpSteer,
-    onQueuedFollowUpCombine,
-    queueSteeringUnavailableReason,
-    unsavedQueueItemIds,
-    onQueuedFollowUpRemove,
-    onQueuedFollowUpMove,
     chatInputCommands = [],
   } = props;
 
@@ -249,104 +239,117 @@ export const ChatPanel = (props: ChatPanelProps) => {
     <ChatLinkProvider handler={linkHandler}>
       <ChatQuestionNavigationContext value={questionNavigation.value}>
         <Flex className="ps-chat-panel" css={panelStyles}>
-          <ChatPrimitives.Root key={messageListKey} containerType="inline-size" css={outlineStyles}>
-            <AutoScroll
-              revealLatest={props.revealLatest}
-              conversationKey={messageListKey ?? null}
-              messages={merged}
-              reading={props.reading}
-            />
-            <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
-              <ChatTurnActivity
-                reading={props.reading}
-                ready={isMessageViewportReady}
-                running={streaming}
-                visible={showWorkingIndicator}
-                workspaceActivityHost={workspaceActivityHost}
-                startedAt={streamingStartedAt}
-                rows={rows}
-                messages={messages}
-              >
-                {hasMessages ? (
-                  <>
-                    <ChatMessageList
-                      key={messageListIdentity}
-                      imageHistory={indexChatImageSources(messages, linkHandler)}
-                      outlineHost={outlineHost}
+          <ViewLayout
+            name="chat"
+            parts={{
+              transcript: (
+                <ChatPrimitives.Root key={messageListKey} containerType="inline-size" css={outlineStyles}>
+                  <AutoScroll
+                    revealLatest={props.revealLatest}
+                    conversationKey={messageListKey ?? null}
+                    messages={merged}
+                    reading={props.reading}
+                  />
+                  <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
+                    <ChatTurnActivity
+                      reading={props.reading}
+                      ready={isMessageViewportReady}
+                      running={streaming}
+                      visible={showWorkingIndicator}
+                      workspaceActivityHost={workspaceActivityHost}
+                      startedAt={streamingStartedAt}
                       rows={rows}
-                      hideActiveQuestionForms={Boolean(activeQuestionPrompt)}
-                      onReady={() => setReadyMessageListKey(messageListIdentity)}
-                      onVisibleMessageIdsChange={onVisibleMessageIdsChange}
-                      onForkMessage={onForkMessage}
-                      forkDisabledReason={forkDisabledReason}
-                    />
-                    {conversationNotices}
-                  </>
-                ) : (
-                  <>
-                    {conversationNotices}
-                    {emptyContent}
-                  </>
-                )}
-              </ChatTurnActivity>
-            </ChatPrimitives.Viewport>
-            {isMessageViewportReady ? <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" /> : null}
-            <ChatOutlineHost enabled={isMessageViewportReady && hasOutline} onAvailable={setOutlineHost} />
-          </ChatPrimitives.Root>
-          <ChatPanelComposer
-            hidden={hideComposer}
-            approvalPrompt={approvalPrompt}
-            conversationKey={conversationKey ?? messages[0]?.id}
-            recentUserMessages={getRecentUserPrompts(historyMessages)}
-            actions={actions}
-            attachmentActions={attachmentActions}
-            composerHeader={composerHeader}
-            composerFallback={composerFallback}
-            readOnlyQueue={readOnlyQueue}
-            attachedResources={attachedResources}
-            attachmentList={attachmentList}
-            chatInputAutoFocus={chatInputAutoFocus}
-            chatInputPlaceholder={chatInputPlaceholder}
-            chatInputQuestionPrompt={activeQuestionPrompt}
-            {...questionComposer}
-            composerDecision={composerRequestsDisabled || questionNavigation.prompt ? undefined : composerDecision}
-            chatInputCommands={chatInputCommands}
-            hasWorkspaceHub={hasWorkspaceHub}
-            inputDisabled={inputDisabled}
-            keepDraftEditableWhileDisabled={props.keepDraftEditableWhileDisabled}
-            keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
-            submitDisabled={submitDisabled}
-            onAttachFiles={onAttachFiles}
-            onAttachText={onAttachText}
-            onClearAttachments={onClearAttachments}
-            onInterrupt={onInterrupt}
-            onQueuedFollowUpMove={onQueuedFollowUpMove}
-            onQueuedFollowUpRemove={onQueuedFollowUpRemove}
-            onQueuedFollowUpUpdate={onQueuedFollowUpUpdate}
-            onQueuedFollowUpSteer={onQueuedFollowUpSteer}
-            onQueuedFollowUpCombine={onQueuedFollowUpCombine}
-            queueSteeringUnavailableReason={queueSteeringUnavailableReason}
-            unsavedQueueItemIds={unsavedQueueItemIds}
-            draftSource={props.chatInputDraft}
-            canSubmitDraft={props.canSubmitDraft}
-            composerInput={{
-              defaultValue: chatInputDefaultValue,
-              unsavedEditKeys: props.unsavedQueueEditKeys,
-              onChange: onChatInputChange,
-              onSubmit: onSubmitMessage,
-              onUpdate: onQueuedFollowUpUpdate,
-              onCreate: onQueuedFollowUpCreate,
-              onRestoreDraft: onQueuedFollowUpRestoreDraft,
-              canRestoreDraft: props.canRestoreQueuedEditToDraft,
-              disabled: inputDisabled,
-              onSelect: props.onQueuedFollowUpSelect,
-              onDiscard: props.onQueuedFollowUpDiscard,
+                      messages={messages}
+                    >
+                      {hasMessages ? (
+                        <>
+                          <ChatMessageList
+                            key={messageListIdentity}
+                            imageHistory={indexChatImageSources(messages, linkHandler)}
+                            outlineHost={outlineHost}
+                            rows={rows}
+                            hideActiveQuestionForms={Boolean(activeQuestionPrompt)}
+                            onReady={() => setReadyMessageListKey(messageListIdentity)}
+                            onVisibleMessageIdsChange={onVisibleMessageIdsChange}
+                            onForkMessage={props.onForkMessage}
+                            forkDisabledReason={props.forkDisabledReason}
+                          />
+                          {conversationNotices}
+                        </>
+                      ) : (
+                        <>
+                          {conversationNotices}
+                          {emptyContent}
+                        </>
+                      )}
+                    </ChatTurnActivity>
+                  </ChatPrimitives.Viewport>
+                  {isMessageViewportReady ? (
+                    <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" />
+                  ) : null}
+                  <ChatOutlineHost enabled={isMessageViewportReady && hasOutline} onAvailable={setOutlineHost} />
+                </ChatPrimitives.Root>
+              ),
+              composer: (
+                <ChatPanelComposer
+                  hidden={hideComposer}
+                  approvalPrompt={approvalPrompt}
+                  conversationKey={conversationKey ?? messages[0]?.id}
+                  recentUserMessages={getRecentUserPrompts(historyMessages)}
+                  actions={actions}
+                  attachmentActions={attachmentActions}
+                  composerHeader={composerHeader}
+                  composerFallback={composerFallback}
+                  readOnlyQueue={readOnlyQueue}
+                  attachedResources={attachedResources}
+                  attachmentList={attachmentList}
+                  chatInputAutoFocus={chatInputAutoFocus}
+                  chatInputPlaceholder={chatInputPlaceholder}
+                  chatInputQuestionPrompt={activeQuestionPrompt}
+                  {...questionComposer}
+                  composerDecision={
+                    composerRequestsDisabled || questionNavigation.prompt ? undefined : composerDecision
+                  }
+                  chatInputCommands={chatInputCommands}
+                  hasWorkspaceHub={hasWorkspaceHub}
+                  inputDisabled={inputDisabled}
+                  keepDraftEditableWhileDisabled={props.keepDraftEditableWhileDisabled}
+                  keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
+                  submitDisabled={submitDisabled}
+                  onAttachFiles={onAttachFiles}
+                  onAttachText={onAttachText}
+                  onClearAttachments={onClearAttachments}
+                  onInterrupt={onInterrupt}
+                  onQueuedFollowUpMove={props.onQueuedFollowUpMove}
+                  onQueuedFollowUpRemove={props.onQueuedFollowUpRemove}
+                  onQueuedFollowUpUpdate={props.onQueuedFollowUpUpdate}
+                  onQueuedFollowUpSteer={props.onQueuedFollowUpSteer}
+                  onQueuedFollowUpCombine={props.onQueuedFollowUpCombine}
+                  queueSteeringUnavailableReason={props.queueSteeringUnavailableReason}
+                  unsavedQueueItemIds={props.unsavedQueueItemIds}
+                  draftSource={props.chatInputDraft}
+                  canSubmitDraft={props.canSubmitDraft}
+                  composerInput={{
+                    defaultValue: chatInputDefaultValue,
+                    unsavedEditKeys: props.unsavedQueueEditKeys,
+                    onChange: onChatInputChange,
+                    onSubmit: onSubmitMessage,
+                    onUpdate: props.onQueuedFollowUpUpdate,
+                    onCreate: props.onQueuedFollowUpCreate,
+                    onRestoreDraft: props.onQueuedFollowUpRestoreDraft,
+                    canRestoreDraft: props.canRestoreQueuedEditToDraft,
+                    disabled: inputDisabled,
+                    onSelect: props.onQueuedFollowUpSelect,
+                    onDiscard: props.onQueuedFollowUpDiscard,
+                  }}
+                  onSubmitNow={props.onSubmitNow}
+                  queuedFollowUps={queuedFollowUps}
+                  streaming={streaming}
+                  workspaceHub={workspaceHub}
+                  workspaceActivityRef={setWorkspaceActivityHost}
+                />
+              ),
             }}
-            onSubmitNow={props.onSubmitNow}
-            queuedFollowUps={queuedFollowUps}
-            streaming={streaming}
-            workspaceHub={workspaceHub}
-            workspaceActivityRef={setWorkspaceActivityHost}
           />
         </Flex>
       </ChatQuestionNavigationContext>

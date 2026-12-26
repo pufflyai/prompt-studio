@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-params-dialog";
-import { installWorkbenchTreeRenderer } from "./install-tree-renderer";
+import { BoundView } from "../view-content";
 
 const activateHostPage = (workbench: ReturnType<typeof createWorkbench>) => {
   workbench.views.registerView({ id: "host", title: "Host", body: { kind: "react", render: () => null } });
@@ -27,19 +27,19 @@ const activateHostPage = (workbench: ReturnType<typeof createWorkbench>) => {
     page: { extensionId: "pstdio", kind: "page", id: "host" },
   });
 };
-describe("installWorkbenchTreeRenderer", () => {
+describe("tree component binding", () => {
   test("mode chrome trees receive their Sidenav action owner without a layout widget", () => {
     const workbench = createWorkbench();
     const onSidenavContextActionsChange = () => undefined;
-    installWorkbenchTreeRenderer(workbench, { onSidenavContextActionsChange });
     workbench.views.registerView({
       id: "chrome.navigation",
       title: "Navigation",
       body: { kind: "tree", getBody: () => [], getChildren: () => [] },
     });
-    const rendered = getWorkbenchRenderers(workbench)
-      .getRenderer("chrome.navigation")
-      ?.render({
+    const rendered = BoundView({
+      binding: getWorkbenchRenderers(workbench).getRenderer("chrome.navigation")!,
+      onSidenavContextActionsChange,
+      input: {
         workbench,
         panel: { id: "chrome.navigation", title: "Navigation", region: "sidenav", rendererId: "chrome.navigation" },
         instance: {
@@ -49,13 +49,13 @@ describe("installWorkbenchTreeRenderer", () => {
           closable: false,
         },
         refresh() {},
-      }) as { props?: { onSidenavContextActionsChange?: unknown } };
+      },
+    }) as { props?: { onSidenavContextActionsChange?: unknown } };
     expect(rendered.props?.onSidenavContextActionsChange).toBe(onSidenavContextActionsChange);
   });
   test("passes the host param field renderer to tree action dialogs", () => {
     const workbench = createWorkbench();
     const renderParamField: CommandParamFieldRenderer = () => undefined;
-    installWorkbenchTreeRenderer(workbench, { renderParamField });
     workbench.views.registerView({
       id: "project.tree",
       title: "Project",
@@ -80,11 +80,15 @@ describe("installWorkbenchTreeRenderer", () => {
       .find((candidate) => candidate.viewId === "project.tree")!;
     const panel = workbench.layout.getPanel(instance.panelId);
     if (!panel) throw new Error("Project tree view was not registered");
-    const rendered = renderer?.render({
-      workbench,
-      panel,
-      instance,
-      refresh: () => undefined,
+    const rendered = BoundView({
+      binding: renderer!,
+      renderParamField,
+      input: {
+        workbench,
+        panel,
+        instance,
+        refresh: () => undefined,
+      },
     }) as {
       props?: {
         renderParamField?: CommandParamFieldRenderer;
@@ -95,7 +99,6 @@ describe("installWorkbenchTreeRenderer", () => {
   test("uses the live placement region instead of the view default", () => {
     const workbench = createWorkbench();
     const onSidenavContextActionsChange = () => undefined;
-    installWorkbenchTreeRenderer(workbench, { onSidenavContextActionsChange });
     workbench.views.registerView({
       id: "project.navigation",
       title: "Project",
@@ -119,14 +122,16 @@ describe("installWorkbenchTreeRenderer", () => {
       .find((candidate) => candidate.viewId === "project.navigation")!;
     const panel = workbench.layout.getPanel(instance.panelId);
     if (!panel) throw new Error("Project navigation view was not registered");
-    const rendered = getWorkbenchRenderers(workbench)
-      .getRenderer("project.navigation")
-      ?.render({
+    const rendered = BoundView({
+      binding: getWorkbenchRenderers(workbench).getRenderer("project.navigation")!,
+      onSidenavContextActionsChange,
+      input: {
         workbench,
         panel,
         instance,
         refresh: () => undefined,
-      }) as {
+      },
+    }) as {
       props?: {
         onSidenavContextActionsChange?: () => void;
       };

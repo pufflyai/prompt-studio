@@ -52,14 +52,12 @@ test("retained chats restart their provider watch when optional commands become 
   let registration = registerWorkbenchExtensionChatRenderers(input);
   const render = () =>
     (
-      getWorkbenchRenderers(workbench)
-        .getRenderer(viewId)!
-        .render({
-          workbench,
-          instance: { instanceId: "main", panelId: viewId, closable: true },
-          panel: { id: viewId, title: "Conversation", region: "main", rendererId: viewId },
-          refresh() {},
-        }) as ReactElement<{ session: ChatSession }>
+      getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+        workbench,
+        instance: { instanceId: "main", panelId: viewId, closable: true },
+        panel: { id: viewId, title: "Conversation", region: "main", rendererId: viewId },
+        refresh() {},
+      }) as ReactElement<{ session: ChatSession }>
     ).props.session;
   const session = render();
   const release = session.retain();

@@ -25,7 +25,7 @@ export interface WorkbenchReactViewBody {
   actionBarOrientation?: "horizontal" | "vertical";
   /** Fill the available settings body; full-width also expands its header. Views own scrolling. */
   layout?: "fill" | "full-width";
-  render: WorkbenchRendererRegistration["render"];
+  render: NonNullable<WorkbenchRendererRegistration["render"]>;
 }
 
 export interface WorkbenchWebviewBody extends Omit<WorkbenchReactViewBody, "kind"> {
@@ -53,6 +53,7 @@ export interface WorkbenchViewContribution {
   title: string;
   icon?: string;
   header?: { viewId: string };
+  presentation?: import("@pstdio/sdk/extensions").ViewPresentation;
   body: WorkbenchViewBody;
 }
 

@@ -33,6 +33,7 @@ import { extensionFileRendererRecordSchema, extensionTreeRendererRecordSchema } 
 import { placementItemSchema } from "./resource-binding-metadata";
 import { resourceHierarchyProviderMetadataSchema, resourcePresentationRecordSchema } from "./resource-presentation";
 import { extensionSettingDefinitionRecordSchema, extensionSettingsSectionRecordSchema } from "./settings";
+import { viewPresentationSchema } from "./view-presentation";
 import { viewToolbarActionSchema } from "./view-toolbar-action";
 import { resourceChangeProviderMetadataSchema } from "./workbench-resource-changes";
 
@@ -55,6 +56,7 @@ const normalizedWhenSchema = z.object({
 });
 
 const rendererBaseOmissions = {
+  presentation: true,
   id: true,
   extensionId: true,
   title: true,
@@ -157,15 +159,21 @@ export const workbenchExtensionViewBodySchema = z.discriminatedUnion("kind", [
   dataTableBodySchema,
 ]);
 
-export const workbenchExtensionViewRecordSchema = z.object({
-  header: z.object({ view: viewRefSchema }).optional(),
-  id: z.string(),
-  localId: z.string(),
-  extensionId: z.string(),
-  title: localizableStringSchema,
-  icon: z.string().optional(),
-  body: workbenchExtensionViewBodySchema,
-});
+export const workbenchExtensionViewRecordSchema = z
+  .object({
+    header: z.object({ view: viewRefSchema }).optional(),
+    id: z.string(),
+    localId: z.string(),
+    extensionId: z.string(),
+    title: localizableStringSchema,
+    icon: z.string().optional(),
+    presentation: viewPresentationSchema.optional(),
+    body: workbenchExtensionViewBodySchema,
+  })
+  .refine(
+    (view) => !view.presentation || view.presentation.kind === view.body.kind,
+    "Presentation does not match the view source",
+  );
 
 const workbenchExtensionModeRecordSchema = z.object({
   id: z.string(),

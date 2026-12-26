@@ -41,14 +41,12 @@ test("closing the registered view still persists the clear from its already-star
     },
   });
   const { session } = (
-    getWorkbenchRenderers(workbench)
-      .getRenderer(viewId)!
-      .render({
-        workbench,
-        instance: { instanceId: "main", panelId: viewId, closable: true },
-        panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
-        refresh: () => undefined,
-      }) as ReactElement<{ session: ChatSession }>
+    getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+      workbench,
+      instance: { instanceId: "main", panelId: viewId, closable: true },
+      panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
+      refresh: () => undefined,
+    }) as ReactElement<{ session: ChatSession }>
   ).props;
   const release = session.retain();
   try {
@@ -116,19 +114,17 @@ test("an independent native chat opts into browser drafts without changing provi
         return {};
       },
     });
-    const element = getWorkbenchRenderers(workbench)
-      .getRenderer(viewId)!
-      .render({
-        workbench,
-        instance: {
-          instanceId: "main",
-          panelId: viewId,
-          closable: true,
-          resource: { type: "session", id: "laptop-session" },
-        },
-        panel: { id: viewId, title: "Session", region: "main", rendererId: viewId },
-        refresh: () => undefined,
-      }) as ReactElement<{ session: ChatSession }>;
+    const element = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+      workbench,
+      instance: {
+        instanceId: "main",
+        panelId: viewId,
+        closable: true,
+        resource: { type: "session", id: "laptop-session" },
+      },
+      panel: { id: viewId, title: "Session", region: "main", rendererId: viewId },
+      refresh: () => undefined,
+    }) as ReactElement<{ session: ChatSession }>;
     const session = element.props.session;
     const release = session.retain();
     return {

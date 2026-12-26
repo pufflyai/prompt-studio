@@ -46,14 +46,12 @@ test("host-normalized native resources share drafts and a watch without aliasing
   });
   const render = (resource: ResourceRef, instanceId = "main") =>
     (
-      getWorkbenchRenderers(workbench)
-        .getRenderer(viewId)!
-        .render({
-          workbench,
-          instance: { instanceId, panelId: viewId, closable: true, resource },
-          panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
-          refresh: () => {},
-        }) as ReactElement<{ session: ChatSession }>
+      getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+        workbench,
+        instance: { instanceId, panelId: viewId, closable: true, resource },
+        panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
+        refresh: () => {},
+      }) as ReactElement<{ session: ChatSession }>
     ).props.session;
   const canonical = { type: "session", id: "same", extensionId: "pstdio", projectId: "project" };
   try {
@@ -118,14 +116,12 @@ test("an unconfirmed native follow-up stays attached to its conversation across 
   });
   const render = (id: string, instanceId: string) =>
     (
-      getWorkbenchRenderers(workbench)
-        .getRenderer(viewId)!
-        .render({
-          workbench,
-          instance: { instanceId, panelId: viewId, closable: true, resource: { type: "session", id } },
-          panel: { id: viewId, title: "Session", region: "main", rendererId: viewId },
-          refresh: () => {},
-        }) as ReactElement<{ session: ChatSession }>
+      getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+        workbench,
+        instance: { instanceId, panelId: viewId, closable: true, resource: { type: "session", id } },
+        panel: { id: viewId, title: "Session", region: "main", rendererId: viewId },
+        refresh: () => {},
+      }) as ReactElement<{ session: ChatSession }>
     ).props.session;
   const action = { type: "submit" as const, text: "Follow up", attachments: [], values: {} };
   try {

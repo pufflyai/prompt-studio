@@ -32,10 +32,10 @@ export interface WorkbenchPanelRenderInput {
   sizing?: WebviewSizing;
 }
 
-export interface WorkbenchRendererRegistration {
-  id: string;
-  render: (input: WorkbenchPanelRenderInput) => unknown;
-}
+/** Bind a data contribution to a React view without installing executable UI in the model. */
+export type WorkbenchRendererRegistration =
+  | { id: string; component: "kanban" | "resourceList" | "dataTable" | "controls" | "file" | "tree"; render?: never }
+  | { id: string; component?: never; render: (input: WorkbenchPanelRenderInput) => unknown };
 
 export type WorkbenchRendererChangeListener = () => void;
 

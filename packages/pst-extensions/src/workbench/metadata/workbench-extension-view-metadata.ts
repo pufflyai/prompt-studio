@@ -225,6 +225,7 @@ export const toViewRecord = (
     header: view.contribution.header
       ? { view: normalizedRef(view.contribution.header.view, view.extensionId) }
       : undefined,
+    ...(view.contribution.presentation && { presentation: view.contribution.presentation }),
     body: webview ? { kind: "webview", webview } : toNativeViewBody(view),
   };
 };

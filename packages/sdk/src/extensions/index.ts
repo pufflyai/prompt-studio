@@ -105,6 +105,7 @@ export {
   defineNavigationTree,
   definePage,
   definePlacement,
+  defineReactView,
   defineResourceHierarchyProvider,
   defineResourceKind,
   defineSchedule,

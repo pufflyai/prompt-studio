@@ -1,0 +1,118 @@
+import { resourceKey } from "@pstdio/sdk/extensions";
+import { LoadingState, ViewComposition } from "@pstdio/ui";
+import { createContext, lazy, type ReactNode, Suspense, useContext, useLayoutEffect } from "react";
+import {
+  getWorkbenchRenderers,
+  rendererReadKey,
+  type WorkbenchCore,
+  type WorkbenchPanelRenderInput,
+  type WorkbenchRendererRegistration,
+} from "../model";
+import { getWorkbenchQueries } from "../model/workbench-queries";
+import type { CommandParamFieldRenderer } from "../shell/command-palette/command-params-dialog";
+import type { SidenavContextActionsChange } from "../shell/shared/sidenav-context-actions";
+import { WorkbenchControlsView } from "./controls/controls-view";
+import { WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
+import { getFileContentCache } from "./file/file-renderer-load-state";
+import { WorkbenchFileRendererView } from "./file/file-renderer-view";
+import { WorkbenchTreeView } from "./tree/tree-view";
+
+const Board = lazy(() => import("./kanban/kanban-view").then((m) => ({ default: m.WorkbenchKanbanView })));
+const ResourceList = lazy(() =>
+  import("./resource-list/resource-list-view").then((m) => ({ default: m.WorkbenchResourceListView })),
+);
+
+interface ViewOptions {
+  renderParamField?: CommandParamFieldRenderer;
+  onSidenavContextActionsChange?: SidenavContextActionsChange;
+}
+const ViewContext = createContext<ViewOptions>({});
+
+// Each mounted workbench owns its adapters. Detached tabs can share a core
+// without a render in one window changing the callbacks in another window.
+export const ViewEnvironment = (props: ViewOptions & { workbench: WorkbenchCore; children: ReactNode }) => {
+  const { workbench, renderParamField, onSidenavContextActionsChange, children } = props;
+  useLayoutEffect(() => {
+    const subscription = workbench.resources.onWillRemove((resource) => {
+      getFileContentCache(getWorkbenchQueries(workbench)).clearResource(resourceKey(resource));
+      return [];
+    });
+    return () => subscription.dispose();
+  }, [workbench]);
+  return <ViewContext value={{ renderParamField, onSidenavContextActionsChange }}>{children}</ViewContext>;
+};
+
+interface ViewProps {
+  binding: WorkbenchRendererRegistration;
+  input: WorkbenchPanelRenderInput;
+}
+
+const treeContextId = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
+  const config = workbench.layout.getPanel(instance.panelId)?.config;
+  if (config && typeof config === "object" && "viewContextId" in config && typeof config.viewContextId === "string")
+    return config.viewContextId;
+  return instance.viewId;
+};
+
+/** Resolve existing view declarations at the React boundary. Data stores never import the components. */
+export const BoundView = (props: ViewProps & ViewOptions) => {
+  const { binding, input, renderParamField, onSidenavContextActionsChange } = props;
+  if (binding.render) return binding.render(input) as ReactNode;
+  const { workbench, panel, instance, visible } = input;
+  const sources = getWorkbenchRenderers(workbench);
+  const common = { workbench, placement: instance, visible, renderParamField };
+  switch (binding.component) {
+    case "tree":
+      return (
+        <WorkbenchTreeView
+          {...common}
+          statusBar={input.statusBar}
+          treeViewId={binding.id}
+          readOwnerKey={rendererReadKey(instance)}
+          resource={instance.resource}
+          viewId={treeContextId(input)}
+          onSidenavContextActionsChange={panel.region === "sidenav" ? onSidenavContextActionsChange : undefined}
+        />
+      );
+    case "file": {
+      const contribution = sources.getFileRenderer(binding.id);
+      return contribution ? (
+        <WorkbenchFileRendererView
+          workbench={workbench}
+          placement={instance}
+          contribution={contribution}
+          presentationInput={input}
+        />
+      ) : null;
+    }
+    case "controls": {
+      const contribution = sources.getControlsRenderer(binding.id);
+      return contribution ? <WorkbenchControlsView {...common} contribution={contribution} /> : null;
+    }
+    case "dataTable": {
+      const contribution = sources.getDataTableRenderer(binding.id);
+      return contribution ? <WorkbenchDataTableView {...common} contribution={contribution} /> : null;
+    }
+    case "kanban":
+    case "resourceList": {
+      const contribution = sources.getKanbanRenderer(binding.id);
+      if (!contribution) return null;
+      const Collection = binding.component === "resourceList" ? ResourceList : Board;
+      return (
+        <Suspense fallback={<LoadingState />}>
+          <Collection {...common} contribution={contribution} />
+        </Suspense>
+      );
+    }
+  }
+};
+
+export const ViewContent = (props: ViewProps) => {
+  const options = useContext(ViewContext);
+  const presentation = props.input.workbench.views.getView(props.binding.id)?.presentation;
+  return (
+    <ViewComposition value={presentation}>
+      <BoundView {...props} {...options} />
+    </ViewComposition>
+  );
+};

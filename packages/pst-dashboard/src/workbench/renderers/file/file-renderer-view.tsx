@@ -1,5 +1,6 @@
 import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { ViewLayout } from "@pstdio/ui";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { createNativeDocumentKey } from "pst-api-contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -225,58 +226,65 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
         }
       }}
     >
-      {currentLoaded && !sharedEditor && (
-        <FileRendererHeader file={currentLoaded} dirty={manualSave && editState.dirty} />
-      )}
-      <Box flex="1" minH="0">
-        <FileRendererContentView
-          presence={workbench.presence}
-          open={open}
-          content={currentLoaded}
-          position={position}
-          editorKey={editorKey}
-          focusOnOpen={(editor) => {
-            // Refreshes can remount the editor without opening another document.
-            if (focusHandoff.current.attempted) return false;
-            focusHandoff.current.attempted = true;
-            const panelRegion = props.presentationInput?.panel.region;
-            const region = editor.closest("[data-workbench-focus-region]");
-            const active = editor.ownerDocument.activeElement;
-            return (
-              open &&
-              props.presentationInput?.visible !== false &&
-              workbench.activation.isActive() &&
-              !workbench.keyboard.store.getState().active &&
-              workbench.focus.getActiveRegion() === panelRegion &&
-              region?.getAttribute("data-workbench-focus-region") === panelRegion &&
-              (active === region || active === editor.ownerDocument.body)
-            );
-          }}
-          errorNotice={errorNotice}
-          selectionToolbar={
-            <ResourceMarkdownSelectionActions
-              workbench={workbench}
-              placement={props.placement}
-              activity={commentActions}
-              documentPath={currentLoaded?.filePath}
-            />
-          }
-          onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
-          onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}
-          contributionCanSave={Boolean(contribution.save)}
-          onActiveSectionChange={
-            sectionNavigation
-              ? (sectionId) => syncActiveFileSection({ workbench, navigation: sectionNavigation, sectionId })
-              : undefined
-          }
-          onChange={(value) => controllerRef.current?.handleChange(value)}
-          rendererRef={rendererRef}
-          sectionNavigation={editorSectionNavigation}
-          title={resource?.label ?? contribution.title}
-          connectDocument={connectDocument}
-          connectText={connectText}
-        />
-      </Box>
+      <ViewLayout
+        name="file"
+        parts={{
+          header: currentLoaded && !sharedEditor && (
+            <FileRendererHeader file={currentLoaded} dirty={manualSave && editState.dirty} />
+          ),
+          editor: (
+            <Box flex="1" minH="0">
+              <FileRendererContentView
+                presence={workbench.presence}
+                open={open}
+                content={currentLoaded}
+                position={position}
+                editorKey={editorKey}
+                focusOnOpen={(editor) => {
+                  // Refreshes can remount the editor without opening another document.
+                  if (focusHandoff.current.attempted) return false;
+                  focusHandoff.current.attempted = true;
+                  const panelRegion = props.presentationInput?.panel.region;
+                  const region = editor.closest("[data-workbench-focus-region]");
+                  const active = editor.ownerDocument.activeElement;
+                  return (
+                    open &&
+                    props.presentationInput?.visible !== false &&
+                    workbench.activation.isActive() &&
+                    !workbench.keyboard.store.getState().active &&
+                    workbench.focus.getActiveRegion() === panelRegion &&
+                    region?.getAttribute("data-workbench-focus-region") === panelRegion &&
+                    (active === region || active === editor.ownerDocument.body)
+                  );
+                }}
+                errorNotice={errorNotice}
+                selectionToolbar={
+                  <ResourceMarkdownSelectionActions
+                    workbench={workbench}
+                    placement={props.placement}
+                    activity={commentActions}
+                    documentPath={currentLoaded?.filePath}
+                  />
+                }
+                onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
+                onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}
+                contributionCanSave={Boolean(contribution.save)}
+                onActiveSectionChange={
+                  sectionNavigation
+                    ? (sectionId) => syncActiveFileSection({ workbench, navigation: sectionNavigation, sectionId })
+                    : undefined
+                }
+                onChange={(value) => controllerRef.current?.handleChange(value)}
+                rendererRef={rendererRef}
+                sectionNavigation={editorSectionNavigation}
+                title={resource?.label ?? contribution.title}
+                connectDocument={connectDocument}
+                connectText={connectText}
+              />
+            </Box>
+          ),
+        }}
+      />
     </Flex>
   );
 };

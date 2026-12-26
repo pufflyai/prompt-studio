@@ -72,7 +72,7 @@ type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition,
 
 type ViewDefinition = Omit<ViewContribution, "ref">;
 
-const createView = (definition: ViewDefinition) => {
+export const createView = (definition: ViewDefinition) => {
   const body = definition.body;
   if (body.kind !== "kanban" && body.kind !== "resourceList" && body.kind !== "dataTable")
     return defineContribution("view")(definition);
@@ -88,6 +88,20 @@ export const defineView = createView as <const Definition extends ViewDefinition
   (Definition["body"] extends { kind: "kanban" | "resourceList" | "dataTable" }
     ? { body: Definition["body"] & { queryMode?: "paged" | "static" } }
     : unknown);
+
+type ReactViewDefinition = Omit<ViewDefinition, "body"> &
+  Pick<Extract<ViewDefinition["body"], { kind: "webview" }>, "entry" | "capabilities">;
+
+/** React entries use the normal isolated asset and capability checks. No React import in extension services. */
+export const defineReactView = <const Definition extends ReactViewDefinition>(
+  definition: NoExtraFields<Definition, ReactViewDefinition>,
+) => {
+  const { entry, capabilities, ...view } = definition;
+  return defineContribution("view")({
+    ...view,
+    body: { kind: "webview" as const, entry, ...(capabilities ? { capabilities } : {}) },
+  });
+};
 
 type ViewMenuDefinition = Omit<ViewMenuContribution, "ref">;
 export const defineViewMenu = defineContribution("view-menu") as <const Definition extends ViewMenuDefinition>(

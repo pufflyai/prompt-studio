@@ -123,14 +123,12 @@ for (const region of ["main", "side"] as const) {
           });
         const widget = () => (region === "main" ? w.pages.getContent()! : side());
         const render = () =>
-          getWorkbenchRenderers(w)
-            .getRenderer("chat")!
-            .render({
-              workbench: w,
-              instance: { ...widget(), instanceId: region, panelId: "chat", closable: true },
-              panel: { id: "reader", title: "Chat", region, rendererId: "chat" },
-              refresh: () => {},
-            } satisfies WorkbenchPanelRenderInput) as ChatElement;
+          getWorkbenchRenderers(w).getRenderer("chat")!.render!({
+            workbench: w,
+            instance: { ...widget(), instanceId: region, panelId: "chat", closable: true },
+            panel: { id: "reader", title: "Chat", region, rendererId: "chat" },
+            refresh: () => {},
+          } satisfies WorkbenchPanelRenderInput) as ChatElement;
         const sourceResource = widget().resource;
         const source = render();
         const release = source.props.session.retain();
@@ -218,19 +216,17 @@ for (const region of ["main", "side"] as const) {
             confirmMessage(target.props.session, revision, id);
             expect(target.props.session.getSnapshot().messages[0]?.animationKey).toBe(receipt.id);
           }
-          const shared = getWorkbenchRenderers(w)
-            .getRenderer("chat")!
-            .render({
-              workbench: w,
-              instance: {
-                instanceId: "converted",
-                panelId: "chat",
-                closable: true,
-                resource: viewerResource("created"),
-              },
-              panel: { id: "reader", title: "Chat", region: "side", rendererId: "chat" },
-              refresh: () => {},
-            }) as ChatElement;
+          const shared = getWorkbenchRenderers(w).getRenderer("chat")!.render!({
+            workbench: w,
+            instance: {
+              instanceId: "converted",
+              panelId: "chat",
+              closable: true,
+              resource: viewerResource("created"),
+            },
+            panel: { id: "reader", title: "Chat", region: "side", rendererId: "chat" },
+            refresh: () => {},
+          }) as ChatElement;
           expect(shared.props.session).toBe(target.props.session);
           if (region === "main") await w.navigation.openPage({ page: viewerPage("compose") });
           else

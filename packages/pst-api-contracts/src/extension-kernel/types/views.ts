@@ -1,4 +1,5 @@
 import type { Localizable } from "../l10n";
+import type { ViewPresentation } from "../view-presentation";
 import type { ActionBarViewBody } from "./action-bar";
 import type { ChatRendererContribution } from "./chat-renderer";
 import type { CommandRef } from "./commands";
@@ -64,6 +65,7 @@ export interface ViewContribution extends ContributionDefinition<"view"> {
   readonly icon?: string;
   /** Controls that follow this live view into its movable menu header. */
   readonly header?: { readonly view: ViewRef };
+  readonly presentation?: ViewPresentation;
   readonly body: ViewBody;
 }
 

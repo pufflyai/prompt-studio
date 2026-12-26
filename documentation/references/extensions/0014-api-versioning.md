@@ -59,6 +59,11 @@ ordinary apply follows a successful credential save. Neither call receives the
 credentials. When the only change is removing credentials, the host handles it
 directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
+API 0.7.0 adds optional [React layout metadata](0004-contribution-api.md#compose-native-views)
+for all nine native view kinds. Existing declarations retain the default layout.
+Require `^0.7.0` and pin a supporting SDK for custom layouts. Isolated React entries keep
+the existing webview asset and capability contract.
+
 API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
 
 API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports

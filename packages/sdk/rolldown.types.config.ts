@@ -7,6 +7,7 @@ const entries = [
   "client",
   "extensions",
   "extensions/react",
+  "extensions/components",
   "extensions/keyboard",
   "hooks",
   "prompts",

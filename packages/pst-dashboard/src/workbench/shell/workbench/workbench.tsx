@@ -3,11 +3,7 @@ import { HostStorageScope, type ThemePreferenceStorage, UiScopeProvider, UiScope
 import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
-import { installWorkbenchControlsRenderer } from "../../renderers/controls/install-controls-renderer";
-import { installWorkbenchDataTableRenderer } from "../../renderers/data-table/install-data-table-renderer";
-import { installWorkbenchFileRenderer } from "../../renderers/file/install-file-renderer";
-import { installWorkbenchKanbanRenderer } from "../../renderers/kanban/install-kanban-renderer";
-import { installWorkbenchTreeRenderer } from "../../renderers/tree/install-tree-renderer";
+import { ViewEnvironment } from "../../renderers/view-content";
 import { WorkbenchCommandPaletteHost } from "../command-palette/command-palette-host";
 import type { CommandParamFieldRenderer } from "../command-palette/command-params-dialog";
 import { WorkbenchKeyboardLayer } from "../keybindings/keyboard-layer";
@@ -79,18 +75,6 @@ const createSidePanelHost = () => {
   return host;
 };
 
-const installPanelRenderers = (
-  workbench: WorkbenchCore,
-  renderParamField: CommandParamFieldRenderer | undefined,
-  onSidenavContextActionsChange?: ReturnType<typeof useSidenavContextActions>["onSidenavContextActionsChange"],
-) => {
-  installWorkbenchTreeRenderer(workbench, { renderParamField, onSidenavContextActionsChange });
-  installWorkbenchKanbanRenderer(workbench, { renderParamField });
-  installWorkbenchDataTableRenderer(workbench, { renderParamField });
-  installWorkbenchFileRenderer(workbench);
-  installWorkbenchControlsRenderer(workbench, { renderParamField });
-};
-
 const presentSidePanelMode = (mode: "attached" | "closed" | "floating", fullscreen: boolean, sideOpen: boolean) => {
   if (!fullscreen) return mode;
   return sideOpen ? "floating" : "closed";
@@ -106,12 +90,12 @@ const resolveSidePanelSlot = (
   return mode === "closed" ? (host.parentElement ?? attached) : attached;
 };
 
-const WorkbenchContent = (props: WorkbenchProps) => {
+const WorkbenchContent = (
+  props: WorkbenchProps & Pick<ReturnType<typeof useSidenavContextActions>, "contextActions">,
+) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
   const active = useContext(ViewActivityContext);
-  const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
-  installPanelRenderers(workbench, renderParamField, onSidenavContextActionsChange);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [sidePanelHost] = useState(createSidePanelHost);
@@ -177,7 +161,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         sidenav: (
           <ViewActivityContext value={active && sidenavVisible}>
             <ViewPreviewContext value={sidenavPreview.previewing}>
-              <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
+              <WorkbenchSidenav workbench={workbench} contextActions={props.contextActions} />
             </ViewPreviewContext>
           </ViewActivityContext>
         ),
@@ -267,7 +251,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
 };
 
 export const Workbench = (props: WorkbenchProps) => {
-  if (props.singleTab) installPanelRenderers(props.workbench, props.renderParamField);
+  const { contextActions, onSidenavContextActionsChange } = useSidenavContextActions(props.workbench);
   const active = useWorkbenchStore(props.workbench.activation.store, (state) => state.active);
   const themePreferences = useWorkbenchThemePreferences(props.workbench);
   const mode = useWorkbenchStore(props.workbench.modes.store, (state) =>
@@ -287,22 +271,28 @@ export const Workbench = (props: WorkbenchProps) => {
             themeStorage={props.themeStorage}
           >
             <UiScopeRoot>
-              {props.singleTab ? (
-                <WorkbenchSingleTab
-                  workbench={props.workbench}
-                  titleBar={props.titleBar}
-                  renderParamField={props.renderParamField}
-                  {...props.singleTab}
-                />
-              ) : (
-                <WorkbenchTabDragProvider workbench={props.workbench}>
-                  <WorkbenchPanelViewHosts workbench={props.workbench}>
-                    <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                      <WorkbenchContent {...props} />
-                    </WorkbenchPanelMenuHosts>
-                  </WorkbenchPanelViewHosts>
-                </WorkbenchTabDragProvider>
-              )}
+              <ViewEnvironment
+                workbench={props.workbench}
+                renderParamField={props.renderParamField}
+                onSidenavContextActionsChange={props.singleTab ? undefined : onSidenavContextActionsChange}
+              >
+                {props.singleTab ? (
+                  <WorkbenchSingleTab
+                    workbench={props.workbench}
+                    titleBar={props.titleBar}
+                    renderParamField={props.renderParamField}
+                    {...props.singleTab}
+                  />
+                ) : (
+                  <WorkbenchTabDragProvider workbench={props.workbench}>
+                    <WorkbenchPanelViewHosts workbench={props.workbench}>
+                      <WorkbenchPanelMenuHosts workbench={props.workbench}>
+                        <WorkbenchContent {...props} contextActions={contextActions} />
+                      </WorkbenchPanelMenuHosts>
+                    </WorkbenchPanelViewHosts>
+                  </WorkbenchTabDragProvider>
+                )}
+              </ViewEnvironment>
             </UiScopeRoot>
           </WorkbenchThemeProvider>
         </HostStorageScope>

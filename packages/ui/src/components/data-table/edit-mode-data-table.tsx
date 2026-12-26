@@ -2,6 +2,7 @@ import { Box, Flex, Table, useSlotRecipe } from "@chakra-ui/react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import { ViewLayout } from "@/components/view-layout";
 import { dataTableRecipe } from "@/theme/recipes/data-table";
 import { DataTableColumnDrag } from "./data-table-column-drag";
 import {
@@ -139,107 +140,114 @@ export const EditModeDataTable = (props: DataTableProps) => {
     <DataTableRowDisplayMenu compact={!toolbarStorageKey} wrapRows={wrapRows} onWrapRowsChange={setWrapRows} />
   );
 
-  return (
-    <Flex direction="column" width="100%" gap="2xs">
-      {toolbarStorageKey && props.showToolbar !== false ? (
-        <DataTableHeader view={view} viewsSource={props.viewsSource} displayControl={rowDisplayControl} />
-      ) : null}
-      <Box position="relative" width="100%">
-        <ScrollArea
-          data-table-scroll-area
-          maxWidth="100%"
-          showHorizontalScrollbar
-          showVerticalScrollbar={false}
-          viewportProps={{ overflowY: "hidden" }}
-        >
-          <DataTableColumnDrag columnIds={columnKeys} onMove={moveColumn}>
-            <Table.Root
-              css={styles.root}
-              data-edit-mode="true"
-              size="sm"
-              tableLayout="fixed"
-              style={{ width: layout.width }}
-              borderWidth="1px"
-              borderColor="border.subtle"
-            >
-              <DataTableColumnWidths columns={layout.columns} />
-              <EditModeDataTableHeader
-                activeHeader={drafts.activeHeader}
-                canMoveColumns={canMoveColumns}
-                columnIcons={columnIcons}
-                columnWidths={widths}
-                columns={columns}
-                data={data}
-                editMode={editMode}
-                isReadOnly={isReadOnly}
-                rowNumbers={rowNumbers}
-                rowDisplayControl={toolbarStorageKey ? undefined : rowDisplayControl}
-                onAddColumn={addColumn}
-                onCancelHeaderEdit={drafts.cancelHeader}
-                onDeleteColumn={removeColumn}
-                onHeaderDraftChange={drafts.changeHeader}
-                onHeaderEdit={drafts.openHeader}
-                onResizeColumn={setWidth}
-                onSaveHeader={drafts.commitHeader}
-                selectionHeader={
-                  enableSelection ? (
-                    <EditModeSelectionHeader
-                      checked={allRowsSelected}
-                      indeterminate={selectedRowIds.size > 0 && !allRowsSelected}
-                      onChange={(checked) =>
-                        setSelectedRowIds(checked ? new Set(filteredRendererRows.map((row) => row.id)) : new Set())
-                      }
-                    />
-                  ) : undefined
-                }
-              />
-              <EditModeDataTableBody
-                activeCell={drafts.activeCell}
-                columns={columns}
-                data={data}
-                editMode={editMode}
-                enableSelection={enableSelection}
-                isReadOnly={isReadOnly}
-                pageIndex={pageIndex}
-                pageRows={pageRows}
-                pageSize={pageSize}
-                rowNumbers={rowNumbers}
-                selectedRowIds={selectedRowIds}
-                showNewRow={pageIndex === pageCount - 1}
-                wrapRows={wrapRows}
-                onActivateCell={drafts.openCell}
-                onAddRow={addRow}
-                onCancelCell={drafts.cancelCell}
-                onCommitCell={drafts.commitCell}
-                onDraftChange={drafts.changeCell}
-                onRemoveRow={removeRow}
-                onToggleRowSelection={toggleRowSelection}
-                rowIdFor={rowIdFor}
-              />
-            </Table.Root>
-          </DataTableColumnDrag>
-        </ScrollArea>
-        {enableSelection && selectedRows.length > 0 ? (
-          <SelectionToolbar
-            selectedCount={selectedRows.length}
-            totalCount={filteredRendererRows.length}
-            onClearSelection={() => setSelectedRowIds(new Set())}
-            onSelectAll={() => setSelectedRowIds(new Set(filteredRendererRows.map((row) => row.id)))}
-            actions={selectionActions}
-            selectedRows={selectedRows}
-          />
-        ) : null}
-      </Box>
-      {pageCount > 1 ? (
-        <PaginationFooter
-          pageCount={pageCount}
-          pageIndex={pageIndex}
-          pageSize={pageSize}
-          pageSizeOptions={cappedPageSizeOptions}
-          onPageChange={setPageIndex}
-          onPageSizeChange={changePageSize}
+  const toolbar =
+    toolbarStorageKey && props.showToolbar !== false ? (
+      <DataTableHeader view={view} viewsSource={props.viewsSource} displayControl={rowDisplayControl} />
+    ) : null;
+  const content = (
+    <Box position="relative" width="100%">
+      <ScrollArea
+        data-table-scroll-area
+        maxWidth="100%"
+        showHorizontalScrollbar
+        showVerticalScrollbar={false}
+        viewportProps={{ overflowY: "hidden" }}
+      >
+        <DataTableColumnDrag columnIds={columnKeys} onMove={moveColumn}>
+          <Table.Root
+            css={styles.root}
+            data-edit-mode="true"
+            size="sm"
+            tableLayout="fixed"
+            style={{ width: layout.width }}
+            borderWidth="1px"
+            borderColor="border.subtle"
+          >
+            <DataTableColumnWidths columns={layout.columns} />
+            <EditModeDataTableHeader
+              activeHeader={drafts.activeHeader}
+              canMoveColumns={canMoveColumns}
+              columnIcons={columnIcons}
+              columnWidths={widths}
+              columns={columns}
+              data={data}
+              editMode={editMode}
+              isReadOnly={isReadOnly}
+              rowNumbers={rowNumbers}
+              rowDisplayControl={toolbarStorageKey ? undefined : rowDisplayControl}
+              onAddColumn={addColumn}
+              onCancelHeaderEdit={drafts.cancelHeader}
+              onDeleteColumn={removeColumn}
+              onHeaderDraftChange={drafts.changeHeader}
+              onHeaderEdit={drafts.openHeader}
+              onResizeColumn={setWidth}
+              onSaveHeader={drafts.commitHeader}
+              selectionHeader={
+                enableSelection ? (
+                  <EditModeSelectionHeader
+                    checked={allRowsSelected}
+                    indeterminate={selectedRowIds.size > 0 && !allRowsSelected}
+                    onChange={(checked) =>
+                      setSelectedRowIds(checked ? new Set(filteredRendererRows.map((row) => row.id)) : new Set())
+                    }
+                  />
+                ) : undefined
+              }
+            />
+            <EditModeDataTableBody
+              activeCell={drafts.activeCell}
+              columns={columns}
+              data={data}
+              editMode={editMode}
+              enableSelection={enableSelection}
+              isReadOnly={isReadOnly}
+              pageIndex={pageIndex}
+              pageRows={pageRows}
+              pageSize={pageSize}
+              rowNumbers={rowNumbers}
+              selectedRowIds={selectedRowIds}
+              showNewRow={pageIndex === pageCount - 1}
+              wrapRows={wrapRows}
+              onActivateCell={drafts.openCell}
+              onAddRow={addRow}
+              onCancelCell={drafts.cancelCell}
+              onCommitCell={drafts.commitCell}
+              onDraftChange={drafts.changeCell}
+              onRemoveRow={removeRow}
+              onToggleRowSelection={toggleRowSelection}
+              rowIdFor={rowIdFor}
+            />
+          </Table.Root>
+        </DataTableColumnDrag>
+      </ScrollArea>
+      {enableSelection && selectedRows.length > 0 ? (
+        <SelectionToolbar
+          selectedCount={selectedRows.length}
+          totalCount={filteredRendererRows.length}
+          onClearSelection={() => setSelectedRowIds(new Set())}
+          onSelectAll={() => setSelectedRowIds(new Set(filteredRendererRows.map((row) => row.id)))}
+          actions={selectionActions}
+          selectedRows={selectedRows}
         />
       ) : null}
+    </Box>
+  );
+  const pagination =
+    pageCount > 1 ? (
+      <PaginationFooter
+        pageCount={pageCount}
+        pageIndex={pageIndex}
+        pageSize={pageSize}
+        pageSizeOptions={cappedPageSizeOptions}
+        onPageChange={setPageIndex}
+        onPageSizeChange={changePageSize}
+      />
+    ) : null;
+  if (props.children) return <>{props.children({ toolbar, content, pagination })}</>;
+
+  return (
+    <Flex direction="column" width="100%" gap="2xs">
+      <ViewLayout name="dataTable" parts={{ toolbar, content, pagination }} />
     </Flex>
   );
 };
