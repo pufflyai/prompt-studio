@@ -2,7 +2,7 @@ import { Button, Dialog, HStack, Icon, Input, Portal, Stack, Text } from "@chakr
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { CopyButton, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { Check, Database, Link2, Workflow } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 // Canvas frames can run without clipboard permission. Keep the same value selectable in that case.
 export const CopyValue = (props: { label: string; value: string; link?: boolean }) => {
@@ -67,78 +67,84 @@ export const CopyValue = (props: { label: string; value: string; link?: boolean 
   );
 };
 
-const DetailValue = ({ label, value }: { label: string; value: string }) => (
-  <Stack gap="0" minW="0">
-    <Text textStyle="label/S/regular" color="fg.muted">
-      {label}
+interface DetailRowProps {
+  heading: string;
+  narrow: boolean;
+  children: ReactNode;
+}
+
+const DetailRow = ({ heading, narrow, children }: DetailRowProps) => (
+  <Stack
+    as="section"
+    direction={narrow ? "column" : "row"}
+    align={narrow ? "stretch" : "center"}
+    gap={narrow ? "sm" : "md"}
+  >
+    <Text as="h2" textStyle="label/L/medium" minW="28" flexShrink="0">
+      {heading}
     </Text>
-    <HStack gap="xs">
-      <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
-        {value}
-      </Text>
-      <CopyValue label={`Copy ${label.toLowerCase()}`} value={value} />
-    </HStack>
+    {children}
   </Stack>
 );
 
 const permissions = [
-  { title: "Tickets", icon: Database, description: "Read and save tickets in this project." },
-  {
-    title: "Workspaces and agents",
-    icon: Workflow,
-    description: "Link workspaces and start agent sessions for tickets.",
-  },
+  { icon: Database, description: "Read and save tickets in this project." },
+  { icon: Workflow, description: "Link workspaces and start agent sessions for tickets." },
 ];
 
 export const ProjectAccess = ({ narrow }: { narrow: boolean }) => (
-  <Stack as="section" gap="sm">
-    <Text as="h2" textStyle="label/L/medium">
-      Project access
-    </Text>
-    <Stack as="ul" listStyleType="none" direction={narrow ? "column" : "row"} gap="sm">
-      {permissions.map(({ title, icon, description }) => (
-        <SimpleCard as="li" key={title} flex="1" minW="0">
-          <SimpleCardBody>
-            <HStack gap="sm" align="start">
-              <Icon as={icon} boxSize="5" color="fg.muted" flexShrink="0" />
-              <Stack gap="2xs">
-                <Text as="h3" textStyle="label/M/medium">
-                  {title}
-                </Text>
-                <Text textStyle="label/S/regular" color="fg.muted">
-                  {description}
-                </Text>
-              </Stack>
+  <DetailRow heading="Project access" narrow={narrow}>
+    <Stack as="ul" listStyleType="none" direction={narrow ? "column" : "row"} flex="1" gap="sm">
+      {permissions.map(({ icon, description }) => (
+        <SimpleCard as="li" key={description} flex="1">
+          <SimpleCardBody px={narrow ? "xs" : "md"} py="sm">
+            <HStack gap="xs">
+              <Icon as={icon} boxSize="4" color="fg.muted" flexShrink="0" />
+              <Text textStyle="label/S/regular">{description}</Text>
             </HStack>
           </SimpleCardBody>
         </SimpleCard>
       ))}
     </Stack>
-  </Stack>
+  </DetailRow>
+);
+
+interface DetailValueProps {
+  label: string;
+  value: string;
+  narrow: boolean;
+  copyLabel?: string;
+}
+
+const DetailValue = ({ label, value, narrow, copyLabel }: DetailValueProps) => (
+  <HStack gap={narrow ? "3xs" : "2xs"} minW="0">
+    <Text
+      textStyle={narrow ? "label/XS" : "label/S/regular"}
+      minW={narrow ? "10" : undefined}
+      color="fg.muted"
+      flexShrink="0"
+    >
+      {label}
+    </Text>
+    <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
+      {value}
+    </Text>
+    <CopyValue label={copyLabel ?? `Copy ${label.toLowerCase()}`} value={value} />
+  </HStack>
 );
 
 interface SourceProps {
   extension: ProjectExtensionInstance;
   available: boolean;
+  narrow: boolean;
 }
 
-export const SourceDetails = (props: SourceProps) => {
-  const { extension, available } = props;
-  return (
-    <Stack as="section" gap="xs">
-      <Text as="h2" textStyle="label/L/medium">
-        Source
-      </Text>
-      <Text textStyle="label/S/regular" color="fg.muted">
-        {available
-          ? "Installing makes Project Planner available to all projects on this device."
-          : "All projects on this device share this installation. Each project can turn it on or off separately."}
-      </Text>
-      <HStack flexWrap="wrap" align="start" columnGap="2xl" rowGap="sm">
-        <DetailValue label="Extension ID" value={extension.extensionId} />
-        <DetailValue label="Registry" value="https://base.prompt.studio/psx/pstdio.planner" />
-        {!available && <DetailValue label="Folder" value={extension.sourcePath} />}
-      </HStack>
+export const SourceDetails = ({ extension, available, narrow }: SourceProps) => (
+  <DetailRow heading="Source" narrow={narrow}>
+    <Stack direction={narrow ? "column" : "row"} gap={narrow ? "xs" : "md"} minW="0">
+      <DetailValue narrow={narrow} label="ID" copyLabel="Copy extension ID" value={extension.extensionId} />
+      <DetailValue narrow={narrow} label="Registry" value="https://base.prompt.studio/psx/pstdio.planner" />
+      {!available && <DetailValue narrow={narrow} label="Folder" value={extension.sourcePath} />}
     </Stack>
-  );
-};
+  </DetailRow>
+);
