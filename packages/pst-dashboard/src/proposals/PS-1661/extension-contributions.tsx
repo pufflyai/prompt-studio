@@ -1,15 +1,9 @@
-import { Badge, Box, Collapsible, HStack, Icon, Kbd, Separator, Stack, Text } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
-import { ChevronDown, ChevronRight, type LucideIcon, Package } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Badge, Box, Collapsible, HStack, Icon, Kbd, Stack, Text } from "@chakra-ui/react";
+import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import type { ContributionRecordRow } from "@/modules/extensions/components/extension-contributions";
-import { CopyValue, ProjectAccess } from "./extension-source";
+import { CopyValue } from "./extension-source";
 import { groups } from "./planner";
-
-interface ContributionFoldoutsProps {
-  source: ReactNode;
-  narrow: boolean;
-}
 
 const Keys = ({ keys }: { keys: string }) => (
   <HStack as="span" gap="2xs">
@@ -76,7 +70,7 @@ interface SectionProps {
   label: string;
   icon: LucideIcon;
   summary: string;
-  count?: number;
+  count: number;
   children: ReactNode;
   narrow: boolean;
 }
@@ -84,14 +78,14 @@ interface SectionProps {
 const Section = (props: SectionProps) => {
   const { label, icon, summary, count, children, narrow } = props;
   return (
-    <Collapsible.Root lazyMount>
+    <Collapsible.Root lazyMount borderBottomWidth="1px" borderColor="border.subtle" _last={{ borderBottomWidth: "0" }}>
       <Collapsible.Trigger
         display="flex"
         alignItems="center"
         w="full"
         gap="md"
         px="xs"
-        py="md"
+        py="sm"
         textAlign="start"
         cursor="pointer"
         borderRadius="xs"
@@ -103,11 +97,9 @@ const Section = (props: SectionProps) => {
           <Text as="span" textStyle="label/M/medium">
             {label}
           </Text>
-          {count && (
-            <Badge variant="chip" size="sm">
-              {count}
-            </Badge>
-          )}
+          <Badge variant="chip" size="sm">
+            {count}
+          </Badge>
         </HStack>
         {!narrow && (
           <Text as="span" flex="1" textStyle="label/S/regular" color="fg.muted">
@@ -121,31 +113,19 @@ const Section = (props: SectionProps) => {
   );
 };
 
-export const ContributionFoldouts = (props: ContributionFoldoutsProps) => {
-  const { source, narrow } = props;
-  return (
-    <ScrollArea flex="1" minH="0">
-      <ProjectAccess narrow={narrow} />
-      <Stack gap="sm" px={narrow ? "md" : "xl"} pb="xl">
-        <Text as="h2" textStyle="label/L/medium">
-          What’s included
-        </Text>
-        <Stack gap="0">
-          {groups.map((group) => (
-            <Fragment key={group.label}>
-              <Section {...group} narrow={narrow} count={group.rows.length}>
-                <Box ps={narrow ? "0" : "2xl"} pb="sm">
-                  <RecordList records={group.rows} narrow={narrow} />
-                </Box>
-              </Section>
-              <Separator borderColor="border.subtle" />
-            </Fragment>
-          ))}
-          <Section label="Source" summary="Installation details and extension files" icon={Package} narrow={narrow}>
-            {source}
-          </Section>
-        </Stack>
-      </Stack>
-    </ScrollArea>
-  );
-};
+export const ContributionFoldouts = ({ narrow }: { narrow: boolean }) => (
+  <Stack as="section" gap="sm">
+    <Text as="h2" textStyle="label/L/medium">
+      What’s included
+    </Text>
+    <Stack gap="0">
+      {groups.map((group) => (
+        <Section key={group.label} {...group} narrow={narrow} count={group.rows.length}>
+          <Box ps={narrow ? "0" : "2xl"} pb="sm">
+            <RecordList records={group.rows} narrow={narrow} />
+          </Box>
+        </Section>
+      ))}
+    </Stack>
+  </Stack>
+);

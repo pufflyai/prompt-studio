@@ -1,5 +1,5 @@
 import { Badge, Box, Button, Center, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage, ListRow } from "@pstdio/ui";
+import { AlertMessage, ListRow, ScrollArea } from "@pstdio/ui";
 import { ChevronRight, Download, X } from "lucide-react";
 import { useState } from "react";
 import { ExtensionIcon } from "@/modules/extensions/components/extension-icon";
@@ -9,7 +9,7 @@ import {
   ExtensionsDialogHeader,
 } from "@/modules/extensions/components/extensions-dialog-header";
 import { ContributionFoldouts } from "./extension-contributions";
-import { CopyValue, SourceDetails } from "./extension-source";
+import { CopyValue, ProjectAccess, SourceDetails } from "./extension-source";
 import { InstallationMenu } from "./installation-menu";
 import { planner } from "./planner";
 
@@ -38,13 +38,12 @@ const DetailFrame = (props: DetailProps) => {
     setEnabled(true);
     setState("installed");
   };
-  const source = <SourceDetails extension={extension} available={available} />;
 
   const copyLink = (
     <CopyValue link label="Copy link" value="https://example.com/projects/example/extensions/pstdio.planner" />
   );
   const header = (
-    <Stack gap="md" px={narrow ? "md" : "xl"} py="lg">
+    <Stack gap="md" px={narrow ? "md" : "xl"} pt="lg" pb="md">
       <Stack direction={narrow ? "column" : "row"} gap="md" align={narrow ? "stretch" : "center"}>
         <HStack gap="md" flex="1" minW="0">
           <Center
@@ -149,7 +148,13 @@ const DetailFrame = (props: DetailProps) => {
         <ExtensionsDetailLayout onBack={() => setPage("list")}>
           <Stack gap="0" h="full" minH="0">
             {header}
-            <ContributionFoldouts source={source} narrow={narrow} />
+            <ScrollArea flex="1" minH="0">
+              <Stack px={narrow ? "md" : "xl"} pb="lg" gap="lg">
+                <ProjectAccess narrow={narrow} />
+                <ContributionFoldouts narrow={narrow} />
+                <SourceDetails extension={extension} available={available} />
+              </Stack>
+            </ScrollArea>
           </Stack>
         </ExtensionsDetailLayout>
       )}
