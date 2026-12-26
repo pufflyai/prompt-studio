@@ -50,11 +50,11 @@ const releaseSchema = z.object({
 });
 export type RegistryRelease = z.infer<typeof releaseSchema>;
 export const selectReleaseBundle = (release: RegistryRelease, target = releaseBundleHost()) => {
-  const bundles = release.bundles?.filter((bundle) => bundle.sourceSha256 === release.sha256);
-  return (
-    bundles?.find((bundle) => bundle.host === target) ??
-    bundles?.find((bundle) => compatibleReleaseHost(bundle.host, target))
+  const bundles = release.bundles?.filter(
+    (bundle) =>
+      bundle.sourceSha256 === release.sha256 && compatibleReleaseHost(bundle.host, release.enginesPstdio, target),
   );
+  return bundles?.find((bundle) => bundle.host === target) ?? bundles?.[0];
 };
 
 const sourceSchema = z.object({ registry: z.string().url(), id: identity, version: registryVersionSchema });
@@ -198,7 +198,10 @@ export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000
       expectedHost = releaseBundleHost(),
     ) => {
       const bundle = extensionReleaseBundleSchema.parse(descriptor);
-      if (!compatibleReleaseHost(bundle.host, expectedHost) || bundle.sourceSha256 !== release.sha256)
+      if (
+        !compatibleReleaseHost(bundle.host, release.enginesPstdio, expectedHost) ||
+        bundle.sourceSha256 !== release.sha256
+      )
         throw new ExtensionRegistryError("Extension runtime bundle does not match the release and host.");
       const response = await request(`${releasePath(release)}/bundles/${bundle.sha256}`, signal);
       const bytes = await download(response, bundle.sizeBytes);

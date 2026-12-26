@@ -139,8 +139,6 @@ export const createWorkbenchLayoutCache = (
     const normalized = layout
       ? prunePageContentLayout(scope, canonicalLayout(layout, canonicalId), getPages(), migratePanelView)
       : undefined;
-    if (normalized && normalized !== layout)
-      runWorkbenchEffect("page content layout migration", () => adapter.setLayout(normalized, scope));
     inventory.set(scope, normalized);
     return normalized;
   };
@@ -149,6 +147,9 @@ export const createWorkbenchLayoutCache = (
     if (disposed) return undefined;
     const saved = runWorkbenchEffect(`layout cache read for ${scope ?? "unscoped"}`, () => adapter.getLayout(scope));
     const layout = remember(scope, saved);
+    // Inventory scans include other workbenches. Only migrate storage when restoring this scope.
+    if (layout && layout !== saved)
+      runWorkbenchEffect("page content layout migration", () => adapter.setLayout(layout, scope));
     return layout ? restoreLayoutPresentation(layout, getTab) : undefined;
   };
   const write = (layout: WorkbenchLayout, scope?: string) => {

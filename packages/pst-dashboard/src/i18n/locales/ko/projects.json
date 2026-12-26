@@ -123,7 +123,7 @@
         "apiToken": "API 토큰",
         "credentialUnchanged": "현재 자격 증명을 유지하려면 비워 두세요",
         "credentialRequired": "자격 증명을 입력하세요",
-        "connected": "인증됨",
+        "connected": "연결됨",
         "notConnected": "연결되지 않음",
         "oauthSetup": "액세스 설정",
         "oauthEnterCode": "제공업체 사이트에 이 코드를 입력하세요",
@@ -134,17 +134,23 @@
         "oauthDisconnect": "연결 해제",
         "oauthCancel": "로그인 취소",
         "oauthStatusFailed": "연결 상태를 불러오지 못했습니다.",
-        "lastCheckOk": "마지막 확인 성공 ({{status}})",
-        "lastCheckFailed": "마지막 확인 실패 ({{status}})",
         "connect": "연결",
         "reconnect": "다시 연결",
-        "check": "확인",
+        "check": "연결 확인",
         "disconnectProject": "프로젝트 연결 해제",
-        "revokeSignIn": "로그인 취소",
-        "revokeSharedSignIn": "공유 로그인 취소",
-        "saved": "연결을 저장했습니다",
         "actionFailed": "연결 작업에 실패했습니다",
-        "oauthAuthorizationFailed": "로그인이 완료되지 않았습니다. 다시 연결해 보세요."
+        "oauthAuthorizationFailed": "로그인이 완료되지 않았습니다. 다시 연결해 보세요.",
+        "connecting": "연결 중…",
+        "savedUnchecked": "저장됨",
+        "rejected": "확인 필요: 서비스가 이 자격 증명을 거부했습니다({{status}}).",
+        "unreachable": "저장했지만 서비스에 연결할 수 없습니다.",
+        "requestFailed": "저장했지만 마지막 요청이 실패했습니다({{status}}).",
+        "options": "{{name}} 옵션",
+        "removeSignIn": "{{origin}}의 저장된 로그인 삭제",
+        "removeSignInTitle": "저장된 로그인을 삭제할까요?",
+        "removeSignInWarning": "이 기기에서 {{name}}에 이 로그인을 사용하는 모든 프로젝트의 연결이 해제됩니다.",
+        "removeSignInConfirm": "로그인 삭제",
+        "cancel": "취소"
       },
       "credentials": {
         "title": "자격 증명",
@@ -162,7 +168,6 @@
         "sourcePath": "소스 폴더",
         "configure": "설정 열기",
         "tabs": {
-          "management": "관리",
           "contributions": "기여"
         },
         "noContributions": "이 확장은 기여를 선언하지 않습니다.",
@@ -240,24 +245,6 @@
         "source": "팀 프로젝트에 이 소스가 필요합니다. 프로젝트 소유자가 업데이트와 제거를 관리합니다.",
         "unavailable": "Cloud에 연결하여 확장 관리 설정을 확인하세요."
       }
-    },
-    "machineTokens": {
-      "title": "머신 토큰",
-      "description": "이 프로젝트의 정확한 자동화 명령에 만료되는 자격 증명을 발급합니다.",
-      "issuedTitle": "지금 이 토큰을 복사하세요",
-      "issuedDescription": "원본 토큰은 한 번만 표시되며 나중에 복구할 수 없습니다.",
-      "copy": "복사",
-      "issueTitle": "토큰 발급",
-      "name": "소유자 및 용도",
-      "scopes": "허용된 명령 ID",
-      "scopesHint": "자동화가 활성화된 정확한 명령 ID를 한 줄에 하나씩 입력하세요.",
-      "expiry": "만료 일수",
-      "issue": "토큰 발급",
-      "issueFailed": "머신 토큰을 발급하지 못했습니다",
-      "activeTitle": "활성 토큰",
-      "empty": "활성 머신 토큰이 없습니다.",
-      "expires": "{{date}} 만료",
-      "revoke": "폐기"
     }
   },
   "list": {

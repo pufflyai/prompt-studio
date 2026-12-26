@@ -21,9 +21,9 @@ Installed but disabled owners block explicit mutations. Uninstalled owners allow
 
 ## HTTP and client
 
-The SDK client exposes `client.resources.addAnchors(projectId, resource, anchors)`, `removeAnchors(projectId, resource, refs)` and `listAnchors(projectId, input)`.
+The SDK client exposes `client.resources.addAnchors(projectId, resource, anchors)`, `removeAnchors(projectId, resource, refs)` and `queryAnchors(projectId, input)`.
 
-All three use authenticated POST routes under `/v1/projects/:projectId/resource-anchors`: `add` accepts `{ resource, anchors }`, `remove` accepts `{ resource, refs }`, and `query` accepts the SDK query shape.
+All three use authenticated POST routes under `/v1/projects/:projectId/resource-anchors`: `add` accepts `{ resource, anchors }`, `remove` accepts `{ resource, refs }`, and `query-page` returns a page of matching anchors.
 
 ## CLI
 

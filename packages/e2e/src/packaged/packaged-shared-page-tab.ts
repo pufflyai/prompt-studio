@@ -19,12 +19,12 @@ export const verifySharedPageTab = async (page: Page, session: Locator, leaveWor
   await expect(shared).toBeVisible();
   await expect(session).toBeVisible();
   await shared.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();
-  await expect(page.locator('[data-workbench-panel-header="secondary"]').getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "Move to Secondary" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.reload();
   await expect(
     page
-      .locator('[data-workbench-panel-header="secondary"]')
+      .locator('[data-workbench-panel-header="side"]')
       .locator(`[data-workbench-tab=${JSON.stringify(id)}]`)
       .getByRole("tab"),
   ).toBeVisible();

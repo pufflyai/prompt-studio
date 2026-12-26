@@ -72,7 +72,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
             <Text>
               {t(
                 "agents.instructionsChanged",
-                "Instructions changed. Review the saved version before applying your draft.",
+                "Instructions changed elsewhere. Review the changes before saving your draft.",
               )}
             </Text>
             <LazyRichMessage key={data.identity.revision} defaultState={data.identity.markdown} fullWidth />
@@ -91,7 +91,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
             }
           }}
         >
-          {t("agents.useReviewedRevision", "Use reviewed revision")}
+          {dirty ? t("agents.keepDraft", "Keep my draft") : t("agents.reloadInstructions", "Reload instructions")}
         </Button>
       )}
     </Stack>

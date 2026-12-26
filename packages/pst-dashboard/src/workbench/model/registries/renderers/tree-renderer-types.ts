@@ -124,6 +124,8 @@ export interface TreeNode {
   canDrag?: boolean;
   /** Allow movable nodes to be dropped on this node. */
   canDrop?: boolean;
+  /** Whether owner-handled sibling drops change row order. Defaults to canReorder. */
+  reorderPreview?: boolean;
 }
 
 export interface TreeSectionEmptyState {

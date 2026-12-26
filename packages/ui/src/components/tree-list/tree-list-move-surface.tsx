@@ -18,6 +18,7 @@ export const TreeListMoveSurface = (props: TreeListMoveSurfaceProps) => {
   const handleDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!onMoveNode) return;
     event.preventDefault();
+    preview?.hover(undefined);
     event.dataTransfer.dropEffect = "move";
   };
 
@@ -31,6 +32,8 @@ export const TreeListMoveSurface = (props: TreeListMoveSurfaceProps) => {
   return (
     <Box
       p="xs"
+      // A pinned list covers its neighbor with this surface while it makes room for a row.
+      bg="inherit"
       w="full"
       minW="0"
       maxW="full"

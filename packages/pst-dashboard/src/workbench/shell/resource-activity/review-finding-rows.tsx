@@ -6,6 +6,7 @@ import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { ResourceActivityReplyButton } from "./resource-activity-composer";
+import { typingIndicator } from "./typing-indicator";
 import type { useResourceActivity } from "./use-resource-activity";
 
 export const ReviewFindingRows = (props: {
@@ -25,10 +26,13 @@ export const ReviewFindingRows = (props: {
         const location = finding.path && [finding.path, finding.startLine].filter(Boolean).join(":");
         return (
           <HStack key={index} gap="xs" align="start">
-            <Text flex="1">
-              {location ? `${finding.severity} · ${location}` : finding.severity}: {finding.body}
-              {resolved ? " (resolved)" : ""}
-            </Text>
+            <Stack flex="1" gap="xs">
+              <Text>
+                {location ? `${finding.severity} · ${location}` : finding.severity}: {finding.body}
+                {resolved ? " (resolved)" : ""}
+              </Text>
+              {typingIndicator(controller.typing.get(`finding:${review.id}:${index}`))}
+            </Stack>
             {controller.capabilities.comments && (
               <ResourceActivityReplyButton
                 workbench={workbench}

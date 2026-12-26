@@ -1,94 +1,34 @@
-import { useDndContext, useDndMonitor } from "@dnd-kit/core";
-import { useLayoutEffect, useRef } from "react";
+import { useDndMonitor } from "@dnd-kit/core";
+import type { RefObject } from "react";
+import type { WorkbenchCore } from "../../model";
+import { type PanelCarry, startPanelCarry } from "./panel-carry";
+import { panelLane } from "./panel-lanes";
 
-interface Delta {
-  x: number;
-  y: number;
+interface PanelDragMotionProps {
+  workbench: WorkbenchCore;
+  carry: RefObject<PanelCarry | undefined>;
+  /**
+   * How far the pointer has gone since the panel was grabbed. dnd-kit's own delta drops whatever
+   * distance the panel was carried each time a change in the page makes it measure the header again.
+   */
+  traveled: RefObject<{ x: number; y: number }>;
 }
 
-function panelSlot(region: string, node: HTMLElement) {
-  if (region === "activity") return node;
-  if (region === "main") return node.closest<HTMLElement>('[data-workbench-panel="main"]')?.parentElement;
-  return node.closest<HTMLElement>("[data-split-panel-content]")?.parentElement;
-}
-
-// Keep live views mounted. Only the lifted slot leaves the flex layout, so the
-// remaining pane fills the split without changing the saved divider position.
-function liftPanel(slot: HTMLElement, frame: HTMLElement, region: string) {
-  const bounds = frame.getBoundingClientRect();
-  const rect = slot.getBoundingClientRect();
-  const restore: (() => void)[] = [];
-  const apply = (element: HTMLElement, styles: Partial<CSSStyleDeclaration>) => {
-    const previous = Object.fromEntries(
-      Object.keys(styles).map((key) => [key, element.style[key as keyof CSSStyleDeclaration]]),
-    );
-    restore.push(() => {
-      Object.assign(element.style, previous);
-    });
-    Object.assign(element.style, styles);
-  };
-  if (getComputedStyle(frame).position === "static") apply(frame, { position: "relative" });
-  if (region !== "activity") {
-    // The split keeps its divider between the two panels for either orientation.
-    const divider = frame.children[1];
-    if (divider instanceof HTMLElement && divider !== slot) apply(divider, { display: "none" });
-    for (const sibling of frame.children) {
-      if (!(sibling instanceof HTMLElement) || sibling === slot || sibling === divider) continue;
-      // Contain sticky headers (including Kanban) below the lifted slot.
-      apply(sibling, { isolation: "isolate", flexGrow: "1" });
-      const inner = sibling.querySelector<HTMLElement>(":scope > [data-split-panel-content]");
-      if (inner) apply(inner, { width: "100%", height: "100%" });
-    }
-  }
-  apply(slot, {
-    position: "absolute",
-    left: `${rect.left - bounds.left}px`,
-    top: `${rect.top - bounds.top}px`,
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
-    transform: "none",
-    zIndex: "var(--chakra-z-index-docked, 10)",
-  });
-  return {
-    move(delta: Delta) {
-      const x = Math.max(bounds.left - rect.left, Math.min(delta.x, bounds.right - rect.right));
-      const y = Math.max(bounds.top - rect.top, Math.min(delta.y, bounds.bottom - rect.bottom));
-      slot.style.transform = `translate(${x}px, ${y}px)`;
-    },
-    reset() {
-      for (const undo of restore.reverse()) undo();
-    },
-  };
-}
-
-export const PanelDragMotion = () => {
-  const { activeNode, active, over } = useDndContext();
-  const region = active?.data.current?.panelRegion;
-  const delta = useRef({ x: 0, y: 0 });
-  const lifted = useRef<ReturnType<typeof liftPanel> | undefined>(undefined);
+/** Keeps the live panels under the pointer in step with the drag. */
+export const PanelDragMotion = (props: PanelDragMotionProps) => {
+  const { workbench, carry, traveled } = props;
   useDndMonitor({
-    onDragMove: (event) => {
-      if (!event.active.data.current?.panelRegion) return;
-      delta.current = event.delta;
-      lifted.current?.move(event.delta);
-    },
-    onDragStart: () => {
-      delta.current = { x: 0, y: 0 };
+    onDragMove: ({ active, over }) => {
+      const region = active.data.current?.panelRegion;
+      const delta = traveled.current;
+      if (!region || (!delta.x && !delta.y)) return;
+      if (!carry.current) {
+        const lane = panelLane(workbench, region, delta);
+        carry.current = lane && startPanelCarry(region, lane);
+      }
+      // A panel headed for an edge of another orientation leaves its lane.
+      carry.current?.move(over?.data.current?.position ? { x: 0, y: 0 } : delta);
     },
   });
-  const edge = over?.data.current?.position;
-  useLayoutEffect(() => {
-    if (!region || !activeNode || edge) return;
-    const slot = panelSlot(region, activeNode);
-    const frame = slot?.parentElement;
-    if (!frame || !slot) return;
-    const panel = liftPanel(slot, frame, region);
-    lifted.current = panel;
-    panel.move(delta.current);
-    return () => {
-      lifted.current = undefined;
-      panel.reset();
-    };
-  }, [activeNode, region, edge]);
   return null;
 };

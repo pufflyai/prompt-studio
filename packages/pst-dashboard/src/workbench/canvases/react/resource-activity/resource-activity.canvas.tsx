@@ -1,4 +1,4 @@
-import { Box } from "@chakra-ui/react";
+import { Box, Stack, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { createMemoryActivity } from "@pstdio/sdk/testing";
 import { useState } from "react";
@@ -10,7 +10,10 @@ const resource: ResourceRef = { projectId: "canvas", extensionId: "canvas.ticket
 const localUser = { type: "user" as const, id: "device:canvas-mac", name: "Sam Rivera" };
 const teammate = { type: "user" as const, id: "user:jordan", name: "Jordan Lee" };
 
-const createActivity = () => {
+type Variation = "thread" | "main" | undefined;
+
+const createActivity = (typing: Variation) => {
+  const channel = new EventTarget();
   const api = createMemoryActivity();
   const ready = (async () => {
     const comment = await api.importEntry(resource, {
@@ -31,8 +34,9 @@ const createActivity = () => {
       createdAt: new Date(Date.now() - 600_000).toISOString(),
       source: resource,
     });
+    return comment.id;
   })();
-  const binding: ResourceActivityBinding = {
+  const bindingFor = (writer: typeof localUser): ResourceActivityBinding => ({
     capabilities: { comments: true },
     api: {
       ...api,
@@ -43,19 +47,67 @@ const createActivity = () => {
       // New comments come from the local user, as they would on this device.
       publish: async (target, input) => {
         const entry = await api.publish(target, input);
-        return api.importEntry(target, { entry: input, author: localUser, createdAt: entry.createdAt, source: target });
+        const saved = await api.importEntry(target, {
+          entry: input,
+          author: writer,
+          createdAt: entry.createdAt,
+          source: target,
+        });
+        channel.dispatchEvent(new Event("change"));
+        return saved;
       },
     },
+    typing: async (_, signal) => {
+      channel.dispatchEvent(
+        new CustomEvent("typing", { detail: { ...signal, deviceId: writer.id, name: writer.name } }),
+      );
+    },
     watch: async (_resource, input) => {
+      const root = await ready;
+      if (input.signal.aborted) return;
+      channel.addEventListener("change", input.onChange, { signal: input.signal });
+      channel.addEventListener(
+        "typing",
+        (event) => {
+          const { detail } = event as CustomEvent;
+          input.onTyping?.({ ...detail, deviceId: detail.deviceId === writer.id ? null : detail.deviceId });
+        },
+        {
+          signal: input.signal,
+        },
+      );
+      // Jordan keeps writing while Sam can type in either composer without seeing their own echo.
+      const pulse = () =>
+        channel.dispatchEvent(
+          new CustomEvent("typing", {
+            detail: {
+              deviceId: teammate.id,
+              participantId: teammate.id,
+              name: teammate.name,
+              thread: typing === "thread" ? root : null,
+              active: true,
+            },
+          }),
+        );
+      if (typing) {
+        pulse();
+        const timer = setInterval(pulse, 2000);
+        input.signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+      }
       input.onReady?.();
       await new Promise<void>((resolve) => input.signal.addEventListener("abort", () => resolve(), { once: true }));
     },
-  };
-  return { workbench: createWorkbench(), binding };
+  });
+  const panel = (writer: typeof localUser) => ({ workbench: createWorkbench(), binding: bindingFor(writer), writer });
+  return { sam: panel(localUser), jordan: panel(teammate) };
 };
 
-const ActivityPanel = () => {
-  const [{ workbench, binding }] = useState(createActivity);
+const ActivityPanel = (props: { typing?: Variation }) => {
+  const [
+    {
+      sam: { workbench, binding },
+    },
+  ] = useState(() => createActivity(props.typing));
   return (
     <Box w="full" maxW="40rem">
       <WorkbenchResourceActivity workbench={workbench} binding={binding} resource={resource} visible />
@@ -69,3 +121,26 @@ export default {
     "A ticket's Activity with threaded replies. Hover a comment to reply in a popover; Enter sends and Shift+Enter starts a new line.",
 };
 export const Thread = { render: () => <ActivityPanel /> };
+export const ThreadTyping = { name: "Typing under a thread", render: () => <ActivityPanel typing="thread" /> };
+export const MainTyping = { name: "Typing above a new comment", render: () => <ActivityPanel typing="main" /> };
+
+const TwoParticipants = () => {
+  const [{ sam, jordan }] = useState(() => createActivity(undefined));
+  return (
+    <Stack gap="lg">
+      {[sam, jordan].map(({ writer, workbench, binding }) => (
+        <Box key={writer.id} as="section" aria-label={writer.name} maxW="40rem">
+          <Text textStyle="label/M/medium">{writer.name}</Text>
+          <WorkbenchResourceActivity workbench={workbench} binding={binding} resource={resource} visible />
+        </Box>
+      ))}
+    </Stack>
+  );
+};
+
+export const LiveTyping = {
+  name: "Two participants",
+  description:
+    "Type in either panel to see the other participant’s view. Pause for four seconds, send, or leave the editor to clear the indicator.",
+  render: () => <TwoParticipants />,
+};

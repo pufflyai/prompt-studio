@@ -4,7 +4,11 @@ import type { ParamObjectSchema } from "pst-api-contracts";
 import { text } from "pst-extensions/workbench";
 import type { InternalWorkbenchExtensionMetadata } from "./internal-workbench-extension-metadata";
 import { toWorkbenchWhenExpression } from "./workbench-extension-metadata-ref";
-import { toInternalWorkbenchPages } from "./workbench-extension-page-metadata";
+import {
+  resolveExtensionPanel,
+  resolveExtensionPanels,
+  toInternalWorkbenchPages,
+} from "./workbench-extension-page-metadata";
 import type { WorkbenchExtensionTabMetadata } from "./workbench-extension-tab-presentation";
 
 type MetadataView = WorkbenchExtensionMetadata["views"][number];
@@ -239,10 +243,10 @@ export const toInternalWorkbenchExtensionMetadata = (
       modeId: contributionRefId(placement.mode),
       replaces: placement.replaces,
       item: placement.item,
-      region: placement.region,
+      region: resolveExtensionPanel(placement.mode, placement.region),
       order: placement.order,
-      addableIn: placement.addableIn,
-      movableTo: placement.movableTo,
+      addableIn: resolveExtensionPanels(placement.mode, placement.addableIn),
+      movableTo: resolveExtensionPanels(placement.mode, placement.movableTo),
       mountStrategy: placement.mountStrategy,
       hiddenByDefault: placement.hiddenByDefault,
       headerBorderBottom: placement.headerBorderBottom,

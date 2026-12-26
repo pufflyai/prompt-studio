@@ -77,9 +77,8 @@ describe("createSessionHandler hooks", () => {
         transitionStatus: mock(async () => null),
         store: createTrackedSessionStore(),
       },
-      workspaceCapacityService: { hasCapacity: async () => true },
       settingsService: {
-        get: async () => ({ max_concurrent_sessions: null }),
+        get: async () => ({}),
       },
       eventBus: {
         emit: () => {},

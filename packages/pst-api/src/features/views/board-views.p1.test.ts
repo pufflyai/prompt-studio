@@ -89,11 +89,11 @@ afterEach(async () => {
 
 test("keeps the project default above the extension's initial active view", async () => {
   const path = "/boards/test.boards.view.explicit/views";
-  const initial = await (await request(path)).json();
-  const first = initial.views.find((view: { title: string }) => view.title === "First");
-  expect(initial.views.find((view: { id: string }) => view.id === initial.defaultViewId).title).toBe("Second");
+  const initial = await (await request(path + "/query")).json();
+  const first = initial.items.find((view: { title: string }) => view.title === "First");
+  expect(initial.items.find((view: { id: string }) => view.id === initial.defaultViewId).title).toBe("Second");
   expect((await request(`${path}/default`, "PUT", { viewId: first.id })).status).toBe(200);
-  expect(await (await request(path)).json()).toMatchObject({ defaultViewId: first.id });
+  expect(await (await request(path + "/query")).json()).toMatchObject({ defaultViewId: first.id });
 });
 
 test("requests fresh fields from an opted-in board without requesting rows", async () => {
@@ -115,7 +115,7 @@ test("preserves saved filters if a fields-only response omits its attributes", a
   expect(response.status).toBe(201);
   const created = await response.json();
   await command("fail");
-  const { views } = await (await request(path)).json();
+  const { items: views } = await (await request(path + "/query")).json();
   expect(views.find((view: { id: string }) => view.id === created.id).filter).toEqual(stateIs("gone"));
 });
 
@@ -130,8 +130,8 @@ test("exposes runtime fields and shares create/default/order/delete", async () =
       { id: "state", options: [{ value: "todo" }, { value: "gone" }] },
     ],
   });
-  expect((await request("/boards")).status).toBe(503);
-  const initial = (await (await request(`/boards/${boardId}/views`)).json()).views[0];
+  expect((await request("/boards/query")).status).toBe(503);
+  const initial = (await (await request(`/boards/${boardId}/views/query`)).json()).items[0];
   const invalid = await request(`/boards/${boardId}/views`, "POST", { title: "Invalid", filter: stateIs("bad") });
   expect(invalid.status).toBe(400);
   expect(await invalid.text()).toContain("todo");
@@ -153,12 +153,12 @@ test("exposes runtime fields and shares create/default/order/delete", async () =
   ).toBe(view.id);
   expect((await request(`/boards/${boardId}/views/order`, "PUT", { viewIds: [] })).status).toBe(400);
   expect((await request(`/board-views/${view.id}`, "DELETE")).status).toBe(200);
-  expect((await (await request(`/boards/${boardId}/views`)).json()).defaultViewId).toBe(initial.id);
+  expect((await (await request(`/boards/${boardId}/views/query`)).json()).defaultViewId).toBe(initial.id);
 });
 
 test("initial views can be renamed edited and deleted while one view remains", async () => {
   const path = `/boards/${boardId}/views`;
-  const initial = (await (await request(path)).json()).views[0];
+  const initial = (await (await request(path + "/query")).json()).items[0];
   expect(initial.builtIn).toBe(false);
   const updated = await request(`/board-views/${initial.id}`, "PATCH", { title: "My tasks", filter: stateIs("todo") });
   expect(updated.status).toBe(200);
@@ -166,22 +166,22 @@ test("initial views can be renamed edited and deleted while one view remains", a
   expect((await request(`/board-views/${initial.id}`, "DELETE")).status).toBe(409);
   const second = await (await request(path, "POST", { title: "Second" })).json();
   expect((await request(`/board-views/${initial.id}`, "DELETE")).status).toBe(200);
-  const current = await (await request(path)).json();
-  expect(current.views.map((view: { id: string }) => view.id)).toEqual([second.id]);
+  const current = await (await request(path + "/query")).json();
+  expect(current.items.map((view: { id: string }) => view.id)).toEqual([second.id]);
   expect(current.defaultViewId).toBe(second.id);
   expect((await request(`/board-views/${second.id}`, "DELETE")).status).toBe(409);
-  expect((await (await request(path)).json()).views).toHaveLength(1);
+  expect((await (await request(path + "/query")).json()).items).toHaveLength(1);
 });
 
 test("starting views retain displayed attributes unless display is explicitly disabled", async () => {
   const path = "/boards/test.boards.view.badges/views";
-  const initial = (await (await request(path)).json()).views[0];
+  const initial = (await (await request(path + "/query")).json()).items[0];
   expect(initial.settings.displayProperties).toEqual(["badge"]);
   const saved = await request(`/board-views/${initial.id}`, "PATCH", {
     settings: { displayProperties: ["badge"] },
   });
   expect(saved.status).toBe(200);
-  expect((await (await request(path)).json()).views[0].settings.displayProperties).toEqual(["badge"]);
+  expect((await (await request(path + "/query")).json()).items[0].settings.displayProperties).toEqual(["badge"]);
   expect(
     (
       await request(`/board-views/${initial.id}`, "PATCH", {
@@ -192,14 +192,14 @@ test("starting views retain displayed attributes unless display is explicitly di
 });
 
 test("orphaned views can be fully removed after their board disappears", async () => {
-  const initial = (await (await request(`/boards/${boardId}/views`)).json()).views[0];
+  const initial = (await (await request(`/boards/${boardId}/views/query`)).json()).items[0];
   const row = (await handle.deps.boardViewsService.get(projectId, initial.id))!;
   const orphan = await handle.deps.boardViewsService.create({ ...row, board_id: "removed-board", title: "Old view" });
-  expect(await (await request("/board-views?orphaned=true")).json()).toContainEqual(
+  expect((await (await request("/board-views/query?orphaned=true")).json()).items).toContainEqual(
     expect.objectContaining({ id: orphan.id }),
   );
   expect((await request(`/board-views/${orphan.id}`, "DELETE")).status).toBe(200);
-  expect(await (await request("/board-views?orphaned=true")).json()).toEqual([]);
+  expect((await (await request("/board-views/query?orphaned=true")).json()).items).toEqual([]);
 });
 
 test("retains saved rules when the board query fails", async () => {
@@ -207,8 +207,8 @@ test("retains saved rules when the board query fails", async () => {
     await request(`/boards/${boardId}/views`, "POST", { title: "Gone", filter: stateIs("gone") })
   ).json();
   await command("fail");
-  const failed = await (await request(`/boards/${boardId}/views`)).json();
-  expect(failed.views.find((view: { id: string }) => view.id === first.id).filter).toEqual(stateIs("gone"));
+  const failed = await (await request(`/boards/${boardId}/views/query`)).json();
+  expect(failed.items.find((view: { id: string }) => view.id === first.id).filter).toEqual(stateIs("gone"));
 });
 
 test("read-time cleanup persists removed options", async () => {
@@ -216,12 +216,12 @@ test("read-time cleanup persists removed options", async () => {
     await request(`/boards/${boardId}/views`, "POST", { title: "Gone", filter: stateIs("todo", "gone") })
   ).json();
   await command("remove");
-  const result = await (await request(`/boards/${boardId}/views`)).json();
-  expect(result.views.find((view: { id: string }) => view.id === created.id).filter).toEqual(stateIs("todo"));
+  const result = await (await request(`/boards/${boardId}/views/query`)).json();
+  expect(result.items.find((view: { id: string }) => view.id === created.id).filter).toEqual(stateIs("todo"));
 });
 
 test("returns not found for a missing project", async () => {
-  expect((await handle.app.request("/v1/projects/missing/boards")).status).toBe(404);
+  expect((await handle.app.request("/v1/projects/missing/boards/query")).status).toBe(404);
 });
 
 test("single reads clean stale options before a title edit", async () => {
@@ -257,8 +257,8 @@ test("data table views resolve fields from columns and save shared views", async
       })
     ).status,
   ).toBe(400);
-  const builtIns = await (await request(`/boards/${tableId}/views`)).json();
-  expect(builtIns.views).toMatchObject([
+  const builtIns = await (await request(`/boards/${tableId}/views/query`)).json();
+  expect(builtIns.items).toMatchObject([
     { id: expect.any(String), builtIn: false, settings: { grouping: "none" }, sorts: [{ attributeId: "score" }] },
   ]);
   const score = (condition: string, value: unknown) => ({
@@ -280,8 +280,8 @@ test("data table views resolve fields from columns and save shared views", async
     filter: score("gte", 70),
     sorts: [{ attributeId: "score", direction: "desc" }],
   });
-  const listed = await (await request(`/boards/${tableId}/views`)).json();
-  expect(listed.views.map((saved: { id: string }) => saved.id)).toEqual([builtIns.views[0].id, view.id]);
+  const listed = await (await request(`/boards/${tableId}/views/query`)).json();
+  expect(listed.items.map((saved: { id: string }) => saved.id)).toEqual([builtIns.items[0].id, view.id]);
   const wrongKind = await request(`/board-views/${view.id}`, "PATCH", { settings: { viewMode: "list" } });
   expect(wrongKind.status).toBe(400);
   expect(await wrongKind.text()).toContain("do not fit a data table view");
@@ -294,8 +294,8 @@ test("a table that cannot describe its columns keeps its saved views", async () 
   expect(created.status).toBe(201);
   const view = await created.json();
   await command("empty");
-  const listed = await (await request(`/boards/${tableId}/views`)).json();
-  expect(listed.views.find((saved: { id: string }) => saved.id === view.id)).toMatchObject({ filter });
+  const listed = await (await request(`/boards/${tableId}/views/query`)).json();
+  expect(listed.items.find((saved: { id: string }) => saved.id === view.id)).toMatchObject({ filter });
 });
 
 test("date-rendered table filters can be saved and reopened", async () => {

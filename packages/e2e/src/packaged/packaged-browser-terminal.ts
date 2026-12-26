@@ -5,9 +5,9 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   const iframe = page.locator('iframe[title="Host page"]');
   await expect(iframe.contentFrame().getByRole("heading", { name: "Host contract" })).toBeVisible();
   const connection = page.waitForEvent("websocket", (socket) => new URL(socket.url()).pathname === "/v1/terminal");
-  const showSecondary = page.getByRole("button", { name: "Show Bottom Panel" });
-  if (await showSecondary.isVisible()) await showSecondary.click();
-  await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+  const showSide = page.getByRole("button", { name: "Show Side Panel" });
+  if (await showSide.isVisible()) await showSide.click();
+  await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
   const choice = page.getByRole("menuitem", { name: "Open terminal", exact: true });
   await choice.click();
   const socket = await connection;
@@ -24,7 +24,7 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   await terminalInput.press("Enter");
   const mainTray = page.locator('[data-workbench-tab-tray="main"]');
   await expect(mainTray).toBeVisible();
-  const terminalTab = page.locator('[data-workbench-panel-header="secondary"]').getByRole("tab");
+  const terminalTab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { selected: true });
   const start = (await terminalTab.boundingBox())!;
   const end = (await iframe.boundingBox())!;
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);

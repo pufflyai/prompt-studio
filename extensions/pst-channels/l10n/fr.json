@@ -10,7 +10,7 @@
   "settings.connecting": "Connexion…",
   "settings.connected": "Connecté",
   "settings.offline": "Hors ligne",
-  "settings.credentialUnavailable": "Déconnectez Slack et enregistrez. Vérifiez les jetons avant de vous reconnecter.",
+  "settings.credentialUnavailable": "Slack ne peut pas vérifier l’accès. Déverrouillez le trousseau, vérifiez l’autorisation users:read du bot et réinstallez l’application Slack si les autorisations ont changé. Utilisez Modifier la connexion pour enregistrer à nouveau les jetons.",
   "settings.wrongWorkspace": "Ce robot appartient à un autre espace. Déconnectez Slack et vérifiez le jeton du robot.",
   "settings.unavailable": "Ouvrez le dossier du projet sur l’appareil utilisé pour connecter Slack.",
   "settings.oldHost": "Mettez à jour Prompt Studio pour saisir vos jetons Slack ici.",

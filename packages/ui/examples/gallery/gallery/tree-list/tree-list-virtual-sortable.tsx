@@ -56,18 +56,41 @@ export const LargeSessions: Story = {
 export const ReorderVisibleRows: Story = {
   id: "components-data-display-tree-list-virtual-sortable--reorder-visible-rows",
 };
+const groupRows: Record<string, TreeListSection["nodes"]> = {
+  Files: [{ id: "readme", label: "readme.md" }],
+  Sessions: [
+    { id: "today", label: "Today", children: [{ id: "standup", label: "Standup" }] },
+    ...Array.from({ length: 6 }, (_, index) => ({ id: `session-${index + 1}`, label: `Session ${index + 1}` })),
+  ],
+  Drafts: [],
+  Tools: [
+    { id: "canvas", label: "Canvas" },
+    { id: "terminal", label: "Terminal" },
+  ],
+};
 const VirtualSections = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [ids, setIds] = useState(["Files", "Sessions"]);
+  const [ids, setIds] = useState(Object.keys(groupRows));
   return (
     <Box w="80">
-      <ScrollArea height="64" viewportRef={scrollRef}>
+      <ScrollArea height="96" viewportRef={scrollRef}>
         <TreeList
           virtualize
           draggable
           scrollRef={scrollRef}
-          sections={ids.map((id) => ({ id, label: id, nodes: [{ id: `${id}-row`, label: `${id} row` }] }))}
+          sections={ids.map((id) => ({
+            id,
+            label: id,
+            nodes: groupRows[id],
+            emptyState: (
+              <Text px="sm" py="xs" color="fg.muted">
+                No drafts
+              </Text>
+            ),
+          }))}
+          sectionGap="md"
           expandedSectionIds={ids}
+          expandedNodeIds={["today"]}
           onReorderSections={setIds}
         />
       </ScrollArea>

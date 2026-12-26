@@ -26,6 +26,7 @@ export const createRelatedResourcePreferences = (
   // Only the current owner's automatic destinations have page-specific choices.
   // Other trays keep the project's live layout, including closures made elsewhere.
   let relatedRegions: Set<string> | undefined;
+  let redirectedBottom = false;
   let pendingChoices: PageChoices = {};
   const writes = new Map<string, { value: PageChoices; promise: Promise<void> }>();
   const currentResource = () => {
@@ -71,10 +72,12 @@ export const createRelatedResourcePreferences = (
           (panel.viewId && !ctx.views.getView(panel.viewId))),
     );
   const forSource = (source: ResourceRef) => {
-    const choices: PageChoices =
-      resourceKey(canonicalize(source)) === resourceKey(currentResource())
-        ? Object.fromEntries(Object.entries(read()).filter(([region]) => relatedRegions?.has(region)))
-        : {};
+    if (resourceKey(canonicalize(source)) !== resourceKey(currentResource())) return {};
+    const saved = read();
+    const choices: PageChoices = Object.fromEntries(
+      Object.entries(saved).filter(([region]) => relatedRegions?.has(region)),
+    );
+    if (redirectedBottom && saved.secondary) choices.side ??= saved.secondary;
     return choices;
   };
   const isResourcePage = () => {
@@ -158,13 +161,15 @@ export const createRelatedResourcePreferences = (
       if (resourceKey(canonicalize(source)) !== resourceKey(currentResource())) return;
       if (observing !== pageKey()) {
         relatedRegions = undefined;
+        redirectedBottom = false;
         pendingChoices = {};
       }
       observing = pageKey();
       previous = snapshot();
     },
-    openings(source: ResourceRef, defaults: RelatedResourceOpening[]) {
+    openings(source: ResourceRef, defaults: RelatedResourceOpening[], redirectBottom = false) {
       if (resourceKey(canonicalize(source)) === resourceKey(currentResource())) {
+        redirectedBottom = redirectBottom;
         relatedRegions = new Set(defaults.map((entry) => entry.region));
         const edits = Object.fromEntries(
           Object.entries(pendingChoices).filter(([region]) => relatedRegions?.has(region)),

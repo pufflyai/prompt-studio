@@ -4,6 +4,15 @@ import type { Tour } from "./model";
 import { PreviewTour } from "./preview-tour";
 
 declare const PREVIEW_TOUR: Tour;
+// A dashboard action can reload the preview and run this entry point again.
+const closedKey = `psdev.tour.closed:${JSON.stringify(PREVIEW_TOUR)}`;
+const wasClosed = () => {
+  try {
+    return sessionStorage.getItem(closedKey) === "1";
+  } catch {
+    return false;
+  }
+};
 const mount = document.createElement("div");
 document.body.append(mount);
 const root = createRoot(mount);
@@ -15,6 +24,11 @@ const rememberFocus = () => {
   if (el instanceof HTMLElement && el !== document.body && !mount.contains(el)) previous = el;
 };
 const close = () => {
+  try {
+    sessionStorage.setItem(closedKey, "1");
+  } catch {
+    // Storage may be disabled. Still close the current tour.
+  }
   document.removeEventListener("focusin", rememberFocus, true);
   if (mount.contains(document.activeElement)) {
     previous?.focus({ preventScroll: true });
@@ -48,4 +62,4 @@ window.addEventListener("message", (event) => {
   trigger.focus({ preventScroll: true });
   start();
 });
-start();
+if (!wasClosed()) start();

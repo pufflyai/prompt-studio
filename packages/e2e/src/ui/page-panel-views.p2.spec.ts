@@ -7,11 +7,11 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { uiOrigin } from "../ui-server";
 
 const panel = (page: Page, id: string) => page.locator(`[data-workbench-panel="${id}"]`);
-const openTool = async (page: Page, id: "side" | "secondary", label: string) => {
-  const show = page.getByRole("button", { name: id === "side" ? "Show Side Panel" : "Show Bottom Panel", exact: true });
+const openTool = async (page: Page, label: string) => {
+  const show = page.getByRole("button", { name: "Show Side Panel", exact: true });
   if (await show.isVisible()) await show.click();
   await page
-    .locator(`[data-workbench-panel-header="${id}"]`)
+    .locator(`[data-workbench-panel-header="side"]`)
     .getByRole("button", { name: "Add panel", exact: true })
     .click();
   await page.getByRole("menuitem", { name: label, exact: true }).click();
@@ -40,7 +40,7 @@ panelTest(
       await mainReader.getByRole("button", { name: "Switch to A", exact: true }).click();
       await expect(mainReader.getByText("Viewing A", { exact: true })).toBeVisible();
       const mainUrl = page.url();
-      await openTool(page, "side", "New letter viewer");
+      await openTool(page, "New letter viewer");
       const side = panel(page, "side");
       const sideReader = side.frameLocator('iframe[title="Letter viewer"]:visible');
       await sideReader.getByRole("button", { name: "Switch to B", exact: true }).click();
@@ -55,14 +55,14 @@ panelTest(
       ).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/projects/${id}/extensions/pstdio\\.home/home$`));
       await expect(main.locator('iframe[title="Letter viewer"]:visible')).toHaveCount(0);
-      await openTool(page, "secondary", "Letter browser");
-      const browser = panel(page, "secondary").frameLocator('iframe[title="Letter browser"]:visible');
+      await openTool(page, "Letter browser");
+      const browser = panel(page, "side").frameLocator('iframe[title="Letter browser"]:visible');
       // Opening it in Main from a browser moves it back instead of opening a second copy.
       await browser.getByRole("button", { name: "Open A in Main", exact: true }).click();
       await expect(mainReader.getByText("Viewing A", { exact: true })).toBeVisible();
       await expect(page).toHaveURL(mainUrl);
       await expect(side.getByRole("tab", { name: "Letter A", exact: true })).toHaveCount(0);
-      await openTool(page, "side", "New letter viewer");
+      await openTool(page, "New letter viewer");
       await sideReader.getByRole("button", { name: "Save letter", exact: true }).click();
       await expect(sideReader.getByText(/^Viewing saved-/)).toBeVisible();
       await expect(page).toHaveURL(mainUrl);
@@ -92,7 +92,7 @@ panelTest(
       await prepare(page);
       await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
       await expect(panel(page, "main").getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
-      await openTool(page, "side", "New letter viewer");
+      await openTool(page, "New letter viewer");
       const side = panel(page, "side");
       const source = side.getByRole("tab", { name: /^Letter draft-/ });
       await expect(source).toBeVisible();

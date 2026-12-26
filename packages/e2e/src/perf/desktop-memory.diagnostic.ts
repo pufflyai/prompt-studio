@@ -140,7 +140,7 @@ try {
     "idle terminal",
   );
   await navigate(activePage, `/projects/${project.id}/workspaces`);
-  const workspace = (await memoryRequest(runtime, `/workspaces?project_id=${project.id}`))[0];
+  const workspace = (await memoryRequest(runtime, `/projects/${project.id}/workspaces`)).items[0];
   await activePage
     .getByRole("region", { name: "Main", exact: true })
     .getByRole("option")

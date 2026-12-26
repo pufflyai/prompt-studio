@@ -1,5 +1,6 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { NavigationTarget, RegisteredResourceKind, WorkbenchModuleContext } from "../../model";
+import { resolveModePanelTarget } from "../../model/registries/modes/mode-layout";
 import { relatedResourcePageKey, relatedResourceStateKey } from "./related-resource-page-key";
 import { createRelatedResourcePreferences } from "./related-resource-preferences";
 import { resolveRelatedOpenings } from "./related-resource-resolution";
@@ -55,14 +56,19 @@ export const registerRelatedResourcePreviews = (
     try {
       const entries = await owner.relatedOpenings!(resource, controller.signal);
       if (!current()) return;
-      const defaults = entries.filter(
+      // Older Project providers target Bottom. Resolve the real tray before reading its saved choices.
+      const modeId = ctx.modes.getActiveModeId();
+      const mode = modeId ? ctx.modes.getMode(modeId) : undefined;
+      const eligible = entries.filter(
         (entry) =>
           entry.autoOpen === true &&
           entry.resource.projectId === resource.projectId &&
           resourceKey(entry.resource) !== resourceKey(resource) &&
           available(entry.resource),
       );
-      const openings = preferences.openings(resource, defaults);
+      const defaults = eligible.map((entry) => resolveModePanelTarget(mode, entry));
+      const redirectedBottom = eligible.some((entry, index) => entry.region !== defaults[index]?.region);
+      const openings = preferences.openings(resource, defaults, redirectedBottom);
       if (!present) return;
       if (!openings.length) return;
       const resolved = await resolveRelatedOpenings({

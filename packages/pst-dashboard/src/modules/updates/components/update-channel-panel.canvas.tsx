@@ -59,9 +59,6 @@ const UpdateChannelNavigation = () => {
     const next = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     next.setQueryData(["settings"], null);
     receiveSettings({
-      max_concurrent_sessions: null,
-      notifications_enabled: false,
-      machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
     });

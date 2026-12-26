@@ -1,3 +1,4 @@
+import { type ActivityTyping, type ActivityTypingEvent, activityTypingEventSchema } from "pst-api-contracts";
 import type { PublishResourceActivity, ResourceActivityApi, ResourceActivityEntry, ResourceRef } from "../extensions";
 import type { RequestFn } from "./request";
 import type { createSessionStreamTransport } from "./session-stream";
@@ -8,8 +9,12 @@ export interface ResourceActivityClient extends ResourceActivityApi {
     entry: PublishResourceActivity,
     options?: { sourceSessionId?: string },
   ): Promise<ResourceActivityEntry>;
+  typing(resource: ResourceRef, signal: ActivityTyping): Promise<void>;
   /** Observe invalidations over the client's existing shared stream. */
-  watch(resource: ResourceRef, input: { signal: AbortSignal; onChange(): void; onReady?(): void }): Promise<void>;
+  watch(
+    resource: ResourceRef,
+    input: { signal: AbortSignal; onChange(): void; onTyping?(event: ActivityTypingEvent): void; onReady?(): void },
+  ): Promise<void>;
 }
 const encode = (bytes: Uint8Array) => {
   let text = "";
@@ -47,6 +52,9 @@ export const createResourceActivityClient = (
         data: Uint8Array.from(atob(result.base64), (char) => char.charCodeAt(0)),
       };
     },
+    typing: async (resource, signal) => {
+      await post(resource, "typing", { signal });
+    },
     watch: (resource, input) =>
       new Promise<void>((resolve, reject) => {
         if (input.signal.aborted) return resolve();
@@ -63,10 +71,11 @@ export const createResourceActivityClient = (
         subscription = transport.subscribe(
           { resource_activity: { project_id: resource.projectId!, resource } },
           {
-            onEvent: (event) => {
+            onEvent: (event, data) => {
               if (input.signal.aborted) return;
               if (event === "activity_ready") input.onReady?.();
               else if (event === "activity_changed") input.onChange();
+              else if (event === "activity_typing") input.onTyping?.(activityTypingEventSchema.parse(data));
               else if (event === "end") close();
             },
             onError: (error) => {

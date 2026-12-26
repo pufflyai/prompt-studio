@@ -7,7 +7,6 @@ import type {
 import { legacyResourceOwner } from "pst-db";
 import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pst-extensions";
 import { queryReadableWorkspaces, readableWorkspaces } from "../../../services/personal-history/queries";
-import { readDeviceWorkspaceCapacity } from "../../workspaces/device-capacity";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";
 import { removeWorkspaceWorktree } from "../../workspaces/remove-workspace-worktree";
 import { deleteWorkspace } from "../../workspaces/workspace-deletion";
@@ -118,11 +117,6 @@ export const createWorkspacesApi = (
   return {
     ...createWorkspacePresentationApi(deps, input),
     getDevice: () => read(async () => ({ ...deps.localDevice })),
-    getCapacity: (options) => read(() => readDeviceWorkspaceCapacity(deps, input, options)),
-    updateCapacity: async (value) => {
-      input.signal?.throwIfAborted();
-      return deps.workspaceCapacityService.update(value);
-    },
     listProviders: () => read(() => listWorkspaceProviders(deps, input.projectId)),
     getDefault: async () =>
       read(async () => projectOptionalWorkspace(await read(() => deps.workspaceService.getDefault(input.projectId)))),

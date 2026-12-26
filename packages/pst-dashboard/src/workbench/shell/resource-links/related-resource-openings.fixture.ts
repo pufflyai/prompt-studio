@@ -15,7 +15,11 @@ export const opening = (id: string, region: "side" | "secondary" | "main" = "sid
   autoOpen: true,
   region,
 });
-export const setup = (initial: RelatedResourceOpenings = [], options: Parameters<typeof createWorkbench>[0] = {}) => {
+export const setup = (
+  initial: RelatedResourceOpenings = [],
+  options: Parameters<typeof createWorkbench>[0] = {},
+  panels?: ("main" | "side" | "secondary")[],
+) => {
   let saved: import("../../model").PersistedWorkbenchPageLocation | undefined;
   const workbench = createWorkbench({
     initialSidePanelMode: "closed",
@@ -27,7 +31,7 @@ export const setup = (initial: RelatedResourceOpenings = [], options: Parameters
     },
     ...options,
   });
-  workbench.modes.registerMode({ id: "project", label: "Project", activate() {} });
+  workbench.modes.registerMode({ id: "project", label: "Project", panels, activate() {} });
   workbench.views.registerView({ id: "document", title: "Document", body: { kind: "react", render: () => null } });
   workbench.pages.registerPage({
     id: "home",

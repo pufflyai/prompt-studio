@@ -25,11 +25,7 @@ test("workspace queries page within a project and keep canonical fields", async 
     const last = await (await app.request(`/v1/projects/${project.id}/workspaces?cursor=${first.nextCursor}`)).json();
     expect(last.items).toHaveLength(2);
     expect(last.nextCursor).toBeNull();
-    const legacy = await (await app.request(`/v1/workspaces?project_id=${project.id}`)).json();
-    const canonical = await (await app.request(`/v1/workspaces?projectId=${project.id}`)).json();
-    expect(canonical).toEqual(legacy);
-    expect((await app.request(`/v1/workspaces?projectId=${project.id}&project_id=${other.id}`)).status).toBe(400);
-    const shorthand = legacy[0].shorthand;
+    const shorthand = first.items[0].shorthand;
     expect(
       (await app.request(`/v1/workspaces/by-shorthand?projectId=${project.id}&shorthand=${shorthand}`)).status,
     ).toBe(200);

@@ -22,23 +22,7 @@
     "error": "無法更新通知。"
   },
   "runtimeSettings": {
-    "title": "執行階段設定",
-    "description": "設定工作階段佇列排程使用的全域並行值。",
-    "save": "儲存",
-    "saveSuccess": "執行階段設定已儲存",
-    "saveError": "無法儲存執行階段設定",
-    "loadError": "無法載入執行階段設定",
-    "loadErrorDescription": "請重試後再編輯此設定。",
-    "retry": "重試",
-    "maxConcurrentSessions": {
-      "label": "最大並行工作階段數",
-      "limit": "限制並行工作階段數",
-      "helper": "關閉後允許無限數量的並行工作階段。",
-      "placeholder": "無限制",
-      "none": "無限制",
-      "current": "目前值：{{value}}",
-      "invalid": "請輸入大於 0 的整數。"
-    }
+    "retry": "重試"
   },
   "harnessesPanel": {
     "defaultModelTitle": "預設模型",
@@ -58,7 +42,6 @@
     "failedToSetDefaultModel": "無法設定預設模型",
     "defaultsLabel": "預設代理程式與模型"
   },
-  "machineTokens": "機器權杖",
   "developerTools": {
     "title": "開發者工具",
     "description": "用於檢查此應用程式執行情況的工具。這些設定只會儲存在此裝置上。"
