@@ -105,19 +105,40 @@ variable "relay_secrets" {
 variable "manager_secrets" {
   type = object({
     BETTER_AUTH_SECRET           = string
-    GOOGLE_CLIENT_ID             = string
-    GOOGLE_CLIENT_SECRET         = string
+    GOOGLE_CLIENT_ID             = optional(string)
+    GOOGLE_CLIENT_SECRET         = optional(string)
     MICROSOFT_CLIENT_ID          = optional(string)
     MICROSOFT_CLIENT_SECRET      = optional(string)
+    GITHUB_CLIENT_ID             = optional(string)
+    GITHUB_CLIENT_SECRET         = optional(string)
+    GITHUB_USER_IDS              = optional(string)
+    GITHUB_ORGANIZATION          = optional(string)
+    GITHUB_ORGANIZATION_ID       = optional(string)
+    SIGN_IN_ALLOWLIST            = optional(string)
     PROJECT_DELETION_RELAY_TOKEN = optional(string)
   })
   sensitive = true
   validation {
+    condition = alltrue([
+      for provider in ["GOOGLE", "MICROSOFT", "GITHUB"] :
+      (var.manager_secrets["${provider}_CLIENT_ID"] != null) == (var.manager_secrets["${provider}_CLIENT_SECRET"] != null)
+      ]) && anytrue([
+      for provider in ["GOOGLE", "MICROSOFT", "GITHUB"] : var.manager_secrets["${provider}_CLIENT_ID"] != null
+      ]) && alltrue([
+      for key, value in var.manager_secrets : trimspace(value) != "" if value != null && key != "PROJECT_DELETION_RELAY_TOKEN"
+    ])
+    error_message = "Configure at least one complete provider pair and omit unused sign-in settings."
+  }
+  validation {
     condition = (
-      (var.manager_secrets.MICROSOFT_CLIENT_ID != null && var.manager_secrets.MICROSOFT_CLIENT_ID != "") ==
-      (var.manager_secrets.MICROSOFT_CLIENT_SECRET != null && var.manager_secrets.MICROSOFT_CLIENT_SECRET != "")
+      (var.manager_secrets.GITHUB_ORGANIZATION == null) == (var.manager_secrets.GITHUB_ORGANIZATION_ID == null) &&
+      (var.manager_secrets.GITHUB_ORGANIZATION_ID == null || can(regex("^[1-9][0-9]*$", var.manager_secrets.GITHUB_ORGANIZATION_ID))) &&
+      (var.manager_secrets.GITHUB_USER_IDS == null || can(regex("^ *[1-9][0-9]*( *, *[1-9][0-9]*)* *$", var.manager_secrets.GITHUB_USER_IDS))) &&
+      (var.manager_secrets.GITHUB_CLIENT_ID == null ?
+        var.manager_secrets.GITHUB_ORGANIZATION == null && var.manager_secrets.GITHUB_USER_IDS == null :
+      var.manager_secrets.SIGN_IN_ALLOWLIST == null || var.manager_secrets.GITHUB_USER_IDS != null)
     )
-    error_message = "Set both MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET, or leave both unset."
+    error_message = "GitHub restrictions require credentials, paired organization name and numeric ID, and numeric user IDs when a sign-in list is configured."
   }
 }
 

@@ -1,4 +1,5 @@
 import type { PstdioClient } from "@pstdio/sdk/client";
+import { collectPages } from "@pstdio/sdk/client";
 import type { WebviewHostCapabilityParams } from "pst-api-contracts/extension-kernel";
 import { getApiClient } from "@/lib/api";
 import { resolveSynchronizedModel } from "@/shared/agents/agent-model-selection";
@@ -23,7 +24,7 @@ export const createHarnessReadCapability =
   async (input: WebviewHostCapabilityParams["harnesses.read"]) => {
     const api = options.client ?? getApiClient();
     const [harnesses, confirmed] = await Promise.all([
-      api.agents.info({ project: projectId }),
+      collectPages((page) => api.agents.query(projectId, page)),
       api.projects.get(projectId),
     ]);
     const project = options.client
@@ -42,7 +43,9 @@ export const createHarnessReadCapability =
     });
     const selected = harnesses.find((harness) => harness.id === initial.harnessId);
     if (!selected) return { ...origin, harnesses, models: [] };
-    const models = selected.supportsModels ? await api.agents.models(selected.id, projectId) : [];
+    const models = selected.supportsModels
+      ? await collectPages((page) => api.agents.queryModels(projectId, selected.id, page))
+      : [];
     const synchronized = resolveSynchronizedModel({
       currentAgent: selected.id,
       currentModel: initial.model,

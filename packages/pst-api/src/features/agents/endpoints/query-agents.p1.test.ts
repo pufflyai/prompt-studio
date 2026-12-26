@@ -50,10 +50,6 @@ test("agent and model catalogs page without assuming a small registry", async ()
     );
     expect(availability.status).toBe(200);
     expect(await availability.json()).toEqual({ type: "NOT_FOUND" });
-    const canonical = await app.request(`/v1/agents/info?projectId=${project.id}`);
-    expect(canonical.status).toBe(200);
-    expect(await canonical.json()).toEqual(await (await app.request(`/v1/agents/info?project=${project.id}`)).json());
-    expect((await app.request(`/v1/agents/info?projectId=${project.id}&project=other`)).status).toBe(400);
   } finally {
     await close();
   }

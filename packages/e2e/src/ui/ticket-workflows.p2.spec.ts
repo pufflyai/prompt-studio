@@ -188,9 +188,10 @@ test("opens ticket action sessions and hides the lone Sessions page tab", async 
 });
 
 test("Implement ticket switches providers from a searchable model catalog", async ({ page, fixture }) => {
+  const items = Array.from({ length: 6 }, (_, index) => ({ id: `fixture-${index}` }));
   await page.route(
-    (url) => url.pathname === `/v1/agents/${fakeHarness}/models`,
-    (route) => route.fulfill({ json: Array.from({ length: 6 }, (_, index) => ({ id: `fixture-${index}` })) }),
+    (url) => url.pathname === `/v1/agents/${fakeHarness}/models/query`,
+    (route) => route.fulfill({ json: { items, nextCursor: null } }),
   );
   await openTicket(page, fixture.project.id);
   await page

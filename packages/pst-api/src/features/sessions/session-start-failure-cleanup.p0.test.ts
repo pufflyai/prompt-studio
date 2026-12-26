@@ -54,7 +54,6 @@ describe("session start failure cleanup", () => {
     const isolated = await createIsolatedApp({ deferExit: true });
     try {
       const project = await createProject(isolated.app, "Queued Dispatch Failure Project");
-      await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
       const holder = await isolated.deps.sessionService.create({
         project_id: project.id,
         title: "Capacity holder",

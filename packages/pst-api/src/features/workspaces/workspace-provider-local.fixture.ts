@@ -140,7 +140,7 @@ const setupLocalProvider = () => {
 const discoveryAndDirectoryTests = (s: LocalProviderState) => {
   test("an installed provider discovers current choices through its public project context", async () => {
     const providers = async () =>
-      await (await s.handle.app.request(`/v1/projects/${s.projectId}/workspace-providers`)).json();
+      (await (await s.handle.app.request(`/v1/projects/${s.projectId}/workspace-providers/query`)).json()).items;
     expect(await providers()).toMatchObject([{ id: providerId, params: { revision: { defaultValue: "main" } } }]);
     await writeFile(join(s.sourceFolder, "revision.txt"), "review");
     expect(await providers()).toMatchObject([{ id: providerId, params: { revision: { defaultValue: "review" } } }]);
@@ -433,8 +433,8 @@ const validationAndOwnershipTests = (s: LocalProviderState) => {
 
 const choiceAndRecoveryTests = (s: LocalProviderState) => {
   test("installed discovery qualifies local choice commands for select and multi-select fields", async () => {
-    const response = await s.handle.app.request(`/v1/projects/${s.projectId}/workspace-providers`);
-    const provider = (await response.json()).find((item: { id: string }) => item.id === providerId);
+    const response = await s.handle.app.request(`/v1/projects/${s.projectId}/workspace-providers/query`);
+    const provider = (await response.json()).items.find((item: { id: string }) => item.id === providerId);
     for (const key of ["branch", "labels"]) {
       const command = provider.params[key].options.command;
       expect(command.extensionId).toBe("fixture.local-provider");
@@ -452,8 +452,8 @@ const choiceAndRecoveryTests = (s: LocalProviderState) => {
   test("installed discovery validates option commands before advertising its schema", async () => {
     await writeFile(join(s.sourceFolder, "revision.txt"), "invalid");
     try {
-      const response = await s.handle.app.request(`/v1/projects/${s.projectId}/workspace-providers`);
-      expect(await response.json()).toEqual([]);
+      const response = await s.handle.app.request(`/v1/projects/${s.projectId}/workspace-providers/query`);
+      expect((await response.json()).items).toEqual([]);
     } finally {
       await writeFile(join(s.sourceFolder, "revision.txt"), "review");
     }

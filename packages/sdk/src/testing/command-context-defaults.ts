@@ -48,14 +48,7 @@ export const createCommandContextDefaults = (input: {
     },
     navigation: { open: () => {} },
     events: { emit: async () => ({ delivered: 0 }) },
-    notify: {
-      setStatus: unavailable,
-      setStatusByKey: unavailable,
-      action: unavailable,
-      dismiss: async () => [],
-      resolve: async () => [],
-      toast: async () => {},
-    },
+    notify: { toast: async () => {} },
     views: {
       list: unavailable,
       create: unavailable,
@@ -98,8 +91,6 @@ export const createCommandContextDefaults = (input: {
         await resources.removeAnchors(coreResource("workspace", id), refs);
       },
       getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
-      getCapacity: async () => ({ deviceId: "test-device", deviceName: "Test device", activeCount: 0, limit: null }),
-      updateCapacity: unavailable,
       listProviders: async () => [],
       getDefault: async () => null,
       list: async () => [],

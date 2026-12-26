@@ -94,8 +94,9 @@ test("moving across saved swimlanes updates the destination tag, status and nest
     await expect
       .poll(
         async () =>
-          (await (await request.get(viewsPath)).json()).views.find((view: { title: string }) => view.title === "Tracks")
-            ?.settings.swimlanes.values,
+          (await (await request.get(`${viewsPath}/query`)).json()).items.find(
+            (view: { title: string }) => view.title === "Tracks",
+          )?.settings.swimlanes.values,
       )
       .toEqual([mobile.id, desktop.id, web.id]);
     await page.reload();

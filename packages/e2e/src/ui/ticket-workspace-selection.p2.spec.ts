@@ -22,7 +22,7 @@ test("a ticket keeps selection and document context while its workspaces preview
     const created = await request.post(`${uiOrigin}/v1/projects`, { data: folderProjectInput({}, path) });
     expect(created.ok()).toBe(true);
     projectId = (await created.json()).id;
-    const [root] = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+    const [root] = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
     const provider = await enableCloudWorkspaceProvider({
       request,
       apiBase: uiOrigin,

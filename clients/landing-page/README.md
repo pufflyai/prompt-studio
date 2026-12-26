@@ -177,7 +177,7 @@ name or codepoint, select an icon, and rename it in local demo state. Its grid a
 inspector follow the repository's icon editor.
 The dashboard supports agent selection, replaying the workflow, and approving a result.
 Each building block keeps the same shape across the page and the tool stencils.
-The shapes above each example explain the blocks it uses. Search, notifications, navigation,
+The shapes above each example explain the blocks it uses. Search, navigation,
 extension management, and themes have a separate Features page. A single page gap separates feature sections, without extra section padding.
 Use "workbench" for the overall home for tools. A workspace is a separate product concept.
 

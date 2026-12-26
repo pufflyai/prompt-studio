@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } fro
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
+import { observeTyping, participantId, type TypingNames } from "./activity-typing";
 import { observeResourceActivity } from "./observe-resource-activity";
 import { readActivityWindow } from "./read-activity-window";
 import { type ActivityPost, activityPostEntry, resourceActivityOutbox } from "./resource-activity-outbox";
@@ -22,6 +23,7 @@ export const useResourceActivity = (
   const [capabilities, setCapabilities] = useState<
     NonNullable<Awaited<ReturnType<ResourceActivityBinding["api"]["capabilities"]>>>
   >({});
+  const [typing, setTyping] = useState<TypingNames>(new Map());
   const [items, setItems] = useState<ResourceActivityEntry[]>([]);
   const [optimisticResolutions, setOptimisticResolutions] = useState<ReadonlyMap<string, boolean>>(new Map());
   const resolutionWrites = useRef(new Map<string, Promise<void>>());
@@ -94,6 +96,7 @@ export const useResourceActivity = (
   const refreshEvent = useEffectEvent(() => refresh());
   useEffect(() => {
     alive.current = true;
+    setTyping(new Map());
     if (!visible)
       return () => {
         alive.current = false;
@@ -106,6 +109,7 @@ export const useResourceActivity = (
       controller.signal,
       () => void refreshEvent(),
       (error) => setError(errorText(error)),
+      observeTyping(participantId, controller.signal, setTyping),
     );
     return () => {
       alive.current = false;
@@ -132,6 +136,7 @@ export const useResourceActivity = (
   });
   return {
     ...composer,
+    typing,
     composer,
     capabilities,
     items: posts.length

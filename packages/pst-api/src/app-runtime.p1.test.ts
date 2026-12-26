@@ -87,7 +87,7 @@ describe("runtime authentication", () => {
   test("accepts the browser session as a bearer header for REST and SSE", async () => {
     const authorization = `Bearer ${await signInBrowser()}`;
 
-    const rest = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
+    const rest = await handle.app.request(`${runtimeOrigin}/v1/projects/query`, {
       headers: { authorization, origin: runtimeOrigin },
     });
     expect(rest.status).toBe(200);
@@ -106,7 +106,7 @@ describe("runtime authentication", () => {
   test("rejects the browser session replayed as a cookie by another local server", async () => {
     const cookie = `pstdio_runtime_session=${await signInBrowser()}`;
 
-    const rest = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
+    const rest = await handle.app.request(`${runtimeOrigin}/v1/projects/query`, {
       headers: { cookie, host: "127.0.0.1:43123" },
     });
     expect(rest.status).toBe(401);
@@ -167,7 +167,7 @@ describe("runtime authentication", () => {
     });
     expect(invalidCapability.status).toBe(404);
 
-    const nonAsset = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
+    const nonAsset = await handle.app.request(`${runtimeOrigin}/v1/projects/query`, {
       headers: { origin: "null" },
     });
     expect(nonAsset.status).toBe(403);
@@ -209,7 +209,7 @@ describe("runtime authentication", () => {
   });
 
   test("rejects arbitrary origins and unauthenticated WebSocket handshakes", async () => {
-    const foreign = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
+    const foreign = await handle.app.request(`${runtimeOrigin}/v1/projects/query`, {
       headers: { authorization: "Bearer runtime-secret", origin: "http://attacker.example" },
     });
     expect(foreign.status).toBe(403);

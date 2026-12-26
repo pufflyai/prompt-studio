@@ -23,7 +23,7 @@ test("HTTP links host resources with project scope and preserves links in sync s
     const source = { type: "workspace", id: first.id };
     const target = { type: "workspace", id: second.id, role: "result" as const };
     await request("add", { resource: source, anchors: [target] });
-    expect((await request("query", { resource: target, direction: "incoming" })).items).toHaveLength(1);
+    expect((await request("query-page", { resource: target, direction: "incoming" })).items).toHaveLength(1);
     await request("add", { resource: target, anchors: [source] });
     expect(
       (
@@ -43,16 +43,16 @@ test("HTTP links host resources with project scope and preserves links in sync s
     await expectRejection(request("add", { resource: source, anchors: [{ ...target, id: foreign.id }] })).toThrow(
       "another project",
     );
-    await expectRejection(request("query", { resource: source, limit: 101 })).toThrow();
+    await expectRejection(request("query-page", { resource: source, limit: 101 })).toThrow();
     await request("remove", { resource: source, refs: [target] });
-    expect((await request("query", { resource: source })).items).toEqual([]);
+    expect((await request("query-page", { resource: source })).items).toEqual([]);
     await request("remove", { resource: target, refs: [source] });
   } finally {
     await app.close();
   }
 });
 
-test("canonical link pages use a terminal null and retain the deprecated cursor shape", async () => {
+test("canonical link pages use a terminal null and retired routes are absent", async () => {
   const handle = await createTestApp();
   try {
     const project = await handle.deps.projectService.create({ name: "Link pages" });
@@ -66,9 +66,8 @@ test("canonical link pages use a terminal null and retain the deprecated cursor 
     const response = await handle.app.request(`${path}/query-page`, init);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ items: [], nextCursor: null });
-    expect(await (await handle.app.request(`${path}/query`, init)).json()).toEqual({ items: [] });
-    const notifications = await (await handle.app.request(`/v1/projects/${project.id}/notifications`)).json();
-    expect(notifications).toEqual({ items: [], nextCursor: null });
+    expect((await handle.app.request(`${path}/query`, init)).status).toBe(404);
+    expect((await handle.app.request(`/v1/projects/${project.id}/notifications`)).status).toBe(404);
   } finally {
     await handle.close();
   }

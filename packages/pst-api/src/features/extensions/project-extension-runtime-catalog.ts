@@ -266,12 +266,13 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  const ensureReady = (projectId: string) =>
+  const ensureReady = (projectId: string, selection?: "inherit" | "current") =>
     ensureProjectRuntimeReady(
       projectId,
       stateFor(projectId),
       startLoad,
       deps.extensionService.listEnabledSourcesForProject,
+      selection,
     );
 
   // Runs before an enable is persisted, so the candidate is described by its manifest

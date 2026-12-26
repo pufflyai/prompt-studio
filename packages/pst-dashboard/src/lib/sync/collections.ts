@@ -10,7 +10,6 @@ export const SYNCED_TABLES = [
   "settings",
   "projects",
   "installed_extension_sources",
-  "notifications",
   "extension_instances",
   "sessions",
   "workspaces",

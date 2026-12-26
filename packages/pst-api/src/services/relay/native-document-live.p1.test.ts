@@ -246,3 +246,52 @@ test("reconnecting drops live frames admitted by the previous connection before 
     manager.close();
   }
 });
+
+test("Activity typing uses the encrypted project presence topic and stays on its resource", async () => {
+  const { manager, live, publishing } = source();
+  const peer = createNativeSessionPresence({
+    deviceId: "receiver",
+    identity: async () => ({ label: "Bob", deviceName: "Phone" }),
+  });
+  const space = await createSyncSpace({ projectId, spaceOwner: null, keys: [key(1)] });
+  const events: unknown[] = [];
+  const receiver = createNativeDocumentLive({
+    projectId,
+    deviceId: "receiver",
+    live: peer.live,
+    subscribe: () => () => {},
+    send: () => true,
+  });
+  const deliveries: Promise<boolean>[] = [];
+  const sender = createNativeDocumentLive({
+    projectId,
+    deviceId: "sender",
+    live,
+    subscribe: () => () => {},
+    send: (message) => {
+      if (message.type === "publish")
+        deliveries.push(receiver.receive({ ...message, type: "event", deviceId: "sender" }));
+      return true;
+    },
+  });
+  try {
+    receiver.setSpace(space);
+    sender.setSpace(space);
+    peer.typing.watch(projectId, "ticket", (event) => events.push(event));
+    const signal = { participantId: crypto.randomUUID(), thread: "root", active: true };
+    await manager.typing.send(projectId, "other", signal);
+    await manager.typing.send(projectId, "ticket", signal);
+    await manager.typing.send(projectId, "ticket", { ...signal, active: false });
+    await Promise.all(publishing);
+    expect(await Promise.all(deliveries)).toEqual([true, true, true]);
+    expect(events).toEqual([
+      { ...signal, deviceId: "sender", name: "Alice private" },
+      { ...signal, deviceId: "sender", name: "Alice private", active: false },
+    ]);
+  } finally {
+    await sender.close();
+    await receiver.close();
+    manager.close();
+    peer.close();
+  }
+});

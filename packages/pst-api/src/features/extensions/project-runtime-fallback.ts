@@ -113,8 +113,9 @@ export const ensureProjectRuntimeReady = async (
   state: ProjectState,
   startLoad: (projectId: string, state: ProjectState) => Promise<ProjectExtensionRuntimeSnapshot>,
   listEnabledSources: ListEnabled,
+  selection: "inherit" | "current" = "inherit",
 ): Promise<ProjectExtensionRuntimeSnapshot> => {
-  const held = state.executions.inheritedSnapshot(projectId);
+  const held = selection === "inherit" && state.executions.inheritedSnapshot(projectId);
   if (held) return held;
   const published = readReadyRuntimeSnapshot(state);
   if (published) return published;

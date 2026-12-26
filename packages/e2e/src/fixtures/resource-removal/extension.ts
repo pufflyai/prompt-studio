@@ -1,6 +1,7 @@
 import {
   defineCommand,
   defineExtension,
+  defineMode,
   defineNavigationItem,
   definePage,
   defineResourceKind,
@@ -8,9 +9,9 @@ import {
   params,
   type ResourceRef,
   resourceMenuSlotRef,
-  workbenchModes,
 } from "@pstdio/sdk/extensions";
 
+const mode = defineMode({ id: "documents", label: "Documents", regions: ["main", "side", "secondary"] });
 const related = defineCommand({
   id: "related",
   title: "Related documents",
@@ -54,7 +55,7 @@ const home = definePage({
   id: "home",
   title: "Removal home",
   path: "removal-home",
-  mode: workbenchModes.project,
+  mode: mode.ref,
   main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
@@ -63,12 +64,13 @@ const document = definePage({
   title: "Removal source",
   path: "removal-source",
   parent: home.ref,
-  mode: workbenchModes.project,
+  mode: mode.ref,
   resource: { kinds: [kind.ref] },
   main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
 export default defineExtension({
+  modes: [mode],
   commands: [related, resolve, remove],
   resourceKinds: [kind],
   views: [view],
@@ -77,7 +79,7 @@ export default defineExtension({
     defineNavigationItem({
       id: "source",
       label: "Removal source",
-      owner: workbenchModes.project,
+      owner: mode.ref,
       action: {
         kind: "page",
         page: document.ref,
@@ -87,7 +89,7 @@ export default defineExtension({
     defineNavigationItem({
       id: "home",
       label: "Removal home",
-      owner: workbenchModes.project,
+      owner: mode.ref,
       action: { kind: "page", page: home.ref },
     }),
   ],

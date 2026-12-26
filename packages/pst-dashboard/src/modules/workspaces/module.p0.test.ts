@@ -51,3 +51,12 @@ test("workspace search follows the configured ordinary opener while core retains
     w.dispose();
   }
 });
+
+test("Project mode provides Main and Side without a bottom panel", () => {
+  const w = createWorkbench();
+  w.registerModule(createWorkspacesModule());
+  w.modes.setActiveMode("project");
+  expect(w.shell.getPanelPolicy("secondary").provided).toBe(false);
+  expect(w.shell.getPanelPolicy("side").provided).toBe(true);
+  w.dispose();
+});

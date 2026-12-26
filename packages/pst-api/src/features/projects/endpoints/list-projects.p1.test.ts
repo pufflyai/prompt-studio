@@ -24,13 +24,13 @@ afterAll(async () => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
-describe("GET /v1/projects", () => {
+describe("GET /v1/projects/query", () => {
   test("returns empty array when no projects exist", async () => {
-    const res = await app.request("/v1/projects");
+    const res = await app.request("/v1/projects/query");
 
     expect(res.status).toBe(200);
 
-    const body = await res.json();
+    const body = (await res.json()).items;
     expect(body).toEqual([]);
   });
 
@@ -47,18 +47,17 @@ describe("GET /v1/projects", () => {
       body: JSON.stringify(folderProjectInput({ name: "Project B" })),
     });
 
-    const res = await app.request("/v1/projects");
+    const res = await app.request("/v1/projects/query");
 
     expect(res.status).toBe(200);
 
-    const body = await res.json();
+    const body = (await res.json()).items;
     expect(body.length).toBe(2);
-    expect(body[0].name).toBe("Project A");
-    expect(body[1].name).toBe("Project B");
+    expect(body.map((row: { name: string }) => row.name).sort()).toEqual(["Project A", "Project B"]);
   });
 
   test("returns 400 when unknown query params are provided", async () => {
-    const res = await app.request("/v1/projects?x=1");
+    const res = await app.request("/v1/projects/query?x=1");
     expect(res.status).toBe(400);
   });
 });

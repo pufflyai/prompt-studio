@@ -62,7 +62,7 @@ test.skipIf(process.platform !== "darwin")(
 test(
   "serves the compiled dashboard at root and project routes with its bundled script",
   async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-dashboard-assets-"));
+    const tempRoot = mkdtempSync(join(tmpdir(), "pst-dashboard-assets-"));
     let child: ChildProcess | undefined;
     try {
       const started = await startPackagedServe(tempRoot);
@@ -230,21 +230,6 @@ test(
       });
       child = started.child;
 
-      const capacityUrl = `${started.baseUrl}/v1/workspaces/capacity`;
-      const capacityHeaders = { ...runtimeAuthorization(started.descriptor), "content-type": "application/json" };
-      const initialCapacity = await fetch(capacityUrl, { headers: capacityHeaders });
-      expect(initialCapacity.status).toBe(200);
-      expect(await initialCapacity.json()).toMatchObject({ activeCount: 0, limit: null });
-      for (const limit of [1, null]) {
-        const updated = await fetch(capacityUrl, {
-          method: "PATCH",
-          headers: capacityHeaders,
-          body: JSON.stringify({ limit }),
-        });
-        expect(updated.status).toBe(200);
-        expect(await updated.json()).toMatchObject({ activeCount: 0, limit });
-      }
-
       const projectFolder = join(tempRoot, "project");
       const peerFolder = join(tempRoot, "peer-project");
       mkdirSync(projectFolder, { recursive: true });
@@ -349,12 +334,13 @@ test("packaged CLI exposes Cloud project copy and deletion commands", () => {
   }
 });
 
-test("packaged CLI includes automation and machine authentication", () => {
+test("packaged CLI omits retired commands and checks desktop performance without starting a runtime", () => {
   const result = spawnSync(PACKAGED_BINARY_PATH, ["--help"], { encoding: "utf8" });
 
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain("pst automation [command]");
-  expect(result.stdout).toContain("pst auth [command]");
+  expect(result.stdout).not.toContain("pst automation [command]");
+  expect(result.stdout).not.toContain("pst auth [command]");
+  expect(result.stdout).not.toContain("pst notifications [command]");
 
   // Reads only this device's desktop app, so an empty home starts no runtime.
   const home = mkdtempSync(join(tmpdir(), "packaged-performance-"));

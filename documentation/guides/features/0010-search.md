@@ -23,7 +23,6 @@ A few useful entries:
 
 - **Reopen latest tab** restores the most recently closed tab in the current project.
 - **Related resources** shows what the current item is linked to. See [Links between tools](0013-links.md).
-- **Open notifications** opens your inbox when notifications are turned on. See [Notifications](0011-notifications.md).
 
 When a command needs you to pick a resource, such as a workspace or a ticket, it opens the same kind of search to choose it.
 

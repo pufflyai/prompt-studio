@@ -189,7 +189,7 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
   const { sectionId, submenus, extensionSections } = registerSettingsSections(input, disposables);
   disposables.push(...registerPreferences(input));
   const registerPanel = input.registerSettingsPanel ?? input.workbench.settings.registerPanel;
-  const { settingsPanels, settingsDefinitions, extensions } = input.metadata;
+  const { settingsPanels, extensions } = input.metadata;
   const owners = new Map(
     extensions.map((extension) => [
       extension.id,
@@ -217,42 +217,62 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
     );
   }
 
-  const render = input.renderDeclaredSettings;
-  if (!render) return disposables;
-  for (const extension of owners.values()) {
-    const editors = settingsPanels.filter((panel) => panel.extensionId === extension.id);
-    const claimed = new Set(editors.flatMap((panel) => panel.settingKeys ?? []));
-    const keys = settingsDefinitions
-      .filter(
-        (setting) =>
-          setting.extensionId === extension.id &&
-          !claimed.has(setting.key) &&
-          ["string", "boolean", "number"].includes(setting.type),
-      )
-      .map((setting) => setting.key);
-    if (!keys.length) continue;
-    const id = `${extension.id}.declared-settings`;
-    const title = editors.length ? workbenchText("general") : extension.title;
+  for (const extension of owners.values()) registerNativeSettings(input, sectionId, extension, disposables);
+  return disposables;
+};
+
+const registerNativeSettings = (
+  input: InternalRegisterWorkbenchExtensionContributionsInput,
+  sectionId: string,
+  extension: { id: string; title: string },
+  disposables: Disposable[],
+) => {
+  const { settingsPanels, settingsDefinitions } = input.metadata;
+  const registerPanel = input.registerSettingsPanel ?? input.workbench.settings.registerPanel;
+  const registerNativePanel = (
+    page: { id: string; title: string; render: () => unknown },
+    icon: string,
+    order: number,
+  ) => {
+    const { id, title, render } = page;
     disposables.push(
-      input.workbench.views.registerView({
-        id,
-        title,
-        body: { kind: "react", render: () => render(extension.id, keys) },
-      }),
-    );
-    disposables.push(
+      input.workbench.views.registerView({ id, title, body: { kind: "react", render } }),
       registerPanel({
         id,
         title,
         extension,
         viewId: id,
         section: sectionId,
-        icon: "settings",
+        icon,
         kind: "view",
         scope: "project",
-        order: extensionSettingsOrderBase + settingsPanels.length,
+        order,
       }),
     );
+  };
+  const order = extensionSettingsOrderBase + settingsPanels.length;
+  const render = input.renderDeclaredSettings;
+  const editors = settingsPanels.filter((panel) => panel.extensionId === extension.id);
+  const claimed = new Set(editors.flatMap((panel) => panel.settingKeys ?? []));
+  const keys = settingsDefinitions
+    .filter(
+      (setting) =>
+        setting.extensionId === extension.id &&
+        !claimed.has(setting.key) &&
+        ["string", "boolean", "number"].includes(setting.type),
+    )
+    .map((setting) => setting.key);
+  const connections = input.connectionSettings?.(extension.id);
+  if (render && keys.length) {
+    registerNativePanel(
+      {
+        id: `${extension.id}.declared-settings`,
+        title: editors.length || connections ? workbenchText("general") : extension.title,
+        render: () => render(extension.id, keys),
+      },
+      "settings",
+      order,
+    );
   }
-  return disposables;
+  if (connections) registerNativePanel(connections, "plug", order + 1);
 };

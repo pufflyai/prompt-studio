@@ -83,7 +83,7 @@ test(
       const firstLog = join(root, "first.log");
       host = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: firstLog });
       expect(await startupPhases(firstLog)).toEqual(["database_retiring", "database_retired"]);
-      expect(await request("GET", "/v1/projects")).toEqual([]);
+      expect((await request("GET", "/v1/projects/query")).items).toEqual([]);
 
       const [backup] = await readdir(join(root, "backups"));
       const exported = join(root, "backups", backup, "export");

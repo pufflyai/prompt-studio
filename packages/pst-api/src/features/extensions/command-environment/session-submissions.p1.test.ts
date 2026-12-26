@@ -95,7 +95,7 @@ test("concurrent same-key admissions recover the same durable session and correl
     const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
     expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
     expect(new Set(receipts.map((r) => r.sessionId)).size).toBe(1);
-    const capacity = await f.app.deps.workspaceCapacityService.get();
+    const capacity = f.app.deps.localDevice;
     expect(receipts[0]!.deviceId).toBe(capacity.deviceId);
     await settled(f, receipts[0]!.sessionId);
     const recovered = await createSessionsApi(f.app.deps, f.scope).submissions.get({ key: f.request.key });
@@ -520,7 +520,7 @@ test.each([
         project_id: f.project.id,
         owner_id: "local",
         extension_id: f.scope.extensionId,
-        device_id: f.app.deps.workspaceCapacityService.deviceId,
+        device_id: f.app.deps.localDevice.deviceId,
         key: f.request.key,
         fingerprint: "fixture",
       },
@@ -858,7 +858,7 @@ test("an exact prerelease retry recovers an existing receipt without admitting n
         project_id: f.project.id,
         owner_id: "local",
         extension_id: f.scope.extensionId,
-        device_id: f.app.deps.workspaceCapacityService.deviceId,
+        device_id: f.app.deps.localDevice.deviceId,
         key,
         fingerprint: createHash("sha256").update(JSON.stringify(request)).digest("hex"),
       },

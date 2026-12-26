@@ -14,7 +14,6 @@ For an example of a workspace provider and harness, see [Cloud Control](../../..
 4. Make the harness read `input.workspace.executionTarget`. Set `cwdRequirement` to `optional` only after start, resume, reattach, follow-up, and message reads all work without a local working directory.
 5. Implement the provider's `resolve` and the harness's `reattach` before you rely on recovery after a restart.
 6. Mark only safe public commands with `automation: true`. Keep their input and result small and free of credentials.
-7. Callers use machine tokens limited to one project and the exact commands they need. Each outside request needs a stable idempotency key, so a retry does not start the same work twice.
 8. Test local harnesses, recovery after a restart, cancellation, duplicate requests, refused scopes, and result size limits. Use a fake test credential and check that it never appears in logs, settings, or command output.
 
 Do not replace the named connection with `ctx.process`, direct requests from a webview, or a general way to read secrets. Those paths move credentials outside the host.
