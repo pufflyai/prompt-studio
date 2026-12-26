@@ -259,7 +259,7 @@ replacing that reader removes its actions and cancels pending work.
 
 The optional `HarnessStartInput.approvals` channel also shares API 0.5.0. A supporting host passes the session's approval channel on a session's first turn as well as on resume. Hosts up to 0.47 pass it only on resume, so providers must treat it as optional on start.
 
-The optional durable-automation `notBefore` deadline also shares API 0.5.0 on `main`. Waiting runs remain queued across restart until the deadline. See [delayed execution](0007-durable-automation.md#delayed-execution-on-main).
+The optional automation deadline `notBefore` was introduced in API 0.5.0. On the SQLite host, the queue lasts for the lifetime of the host process. After a restart, check for completed effects and reschedule outstanding work. See [delayed execution](0007-durable-automation.md#delayed-execution).
 
 ### Which version each check uses
 
@@ -821,4 +821,4 @@ Existing commands keep their request and response shapes. Remote playback requir
 a supporting device runtime. The workspace media endpoint
 handles byte ranges for the built-in player.
 
-*Updated at: 2026-12-18*
+*Updated at: 2026-12-26*
