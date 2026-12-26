@@ -60,7 +60,9 @@ test("an actual native join retains its assigned conditional body and file-owned
     f.replica.online = false;
     f.replica.orderer = null;
     const original = f.store.pending();
+    const waiting = f.replica.outcome(original[0]!.save.id);
     await f.replica.prepareJoin({ epoch: 1, manifest: "observed-nonempty-state", headSequence: 1 });
+    expect(await waiting).toBeUndefined();
     for (const entry of original) expect(f.store.nativeRetainedPending(entry.save.id)).toEqual(entry);
     expect(f.store.pending().every((entry) => !original.some((old) => old.save.id === entry.save.id))).toBe(true);
     const transition = [...nativeInventory(f.store, "native-transition")][0]!;
