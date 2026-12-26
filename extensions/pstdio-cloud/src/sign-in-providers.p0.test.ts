@@ -9,7 +9,7 @@ test("the picker waits for signed-out discovery and only offers supported choice
     deploymentOrigin: null,
     activeManagerOrigin: null,
   };
-  const switched = { ...previous, signInProviders: ["github", "future"] };
+  const switched = { ...previous, signInProviders: ["github" as const] };
   expect(signInProviders({ ...previous, activeManagerOrigin: previous.managerOrigin })).toBeUndefined();
   expect(signInProviders(previous)).toEqual(["google", "microsoft"]);
   expect(signInProviders(switched)).toEqual(["github"]);
@@ -31,11 +31,27 @@ test.each([
     },
     onEvent: () => () => {},
   });
-  const start = openSignIn(client, "github", "Update host");
+  const start = openSignIn(client, "github");
   if (matches) await start;
-  else await expect(start).rejects.toThrow("Update host");
+  else await expect(start).rejects.toThrow("Update Prompt Studio");
   expect(calls[0]).toMatchObject({ method: "account.manage", params: { op: "login", provider: "github" } });
   expect(calls).toHaveLength(2);
   if (matches) expect(calls[1]).toMatchObject({ method: "navigation.open" });
   else expect(calls[1]).toEqual({ method: "account.manage", params: { op: "cancelLogin", id: "attempt" } });
+});
+
+test("failed browser navigation cancels the verified attempt", async () => {
+  const calls: unknown[] = [];
+  const client = createWebviewClient<typeof cloudCommands>({
+    extensionId: "pstdio.cloud",
+    call: async <T>(method: string, params?: unknown) => {
+      calls.push({ method, params });
+      if (method === "navigation.open") throw new Error("Cannot open browser");
+      return { id: "attempt", url: "https://accounts.example.test/v1/native-login?provider=github" } as T;
+    },
+    onEvent: () => () => {},
+  });
+  await expect(openSignIn(client, "github")).rejects.toThrow("Cannot open browser");
+  expect(calls).toHaveLength(3);
+  expect(calls[2]).toEqual({ method: "account.manage", params: { op: "cancelLogin", id: "attempt" } });
 });

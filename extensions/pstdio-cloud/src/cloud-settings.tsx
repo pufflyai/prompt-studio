@@ -1,5 +1,5 @@
 import { HStack, Input, Stack, Text } from "@chakra-ui/react";
-import type { AccountDevice } from "@pstdio/sdk/extensions";
+import type { AccountDevice, AccountSignInProvider } from "@pstdio/sdk/extensions";
 import { AlertMessage, DeleteConfirmationModal, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
@@ -8,7 +8,7 @@ import { useCloudContext } from "./cloud-context";
 import { CloudDeploymentSettings } from "./cloud-deployment-settings";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
-import { type CloudProvider, openSignIn } from "./sign-in-providers";
+import { openSignIn } from "./sign-in-providers";
 import { TeamAccounts } from "./team-accounts";
 import { TeamProjectAccessAction } from "./team-project-sharing";
 import { useCloud } from "./use-cloud";
@@ -246,12 +246,12 @@ export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean
       setBusy(undefined);
     }
   };
-  const [providers, setProviders] = useState<CloudProvider[] | undefined>(
+  const [providers, setProviders] = useState<AccountSignInProvider[] | undefined>(
     typeof client.account.deployment === "function" ? undefined : ["google", "microsoft"],
   );
-  const signIn = async (provider: CloudProvider) => {
+  const signIn = async (provider: AccountSignInProvider) => {
     if (!providers?.includes(provider)) return;
-    await openSignIn(client, provider, t("account.updateHost", "Update Prompt Studio to use this sign-in provider."));
+    await openSignIn(client, provider);
   };
   const cancelSignIn = async () => {
     const id = data?.account.loginAttempt?.id;

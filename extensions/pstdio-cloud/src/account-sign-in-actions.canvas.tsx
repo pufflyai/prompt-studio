@@ -1,13 +1,11 @@
 import { Checkbox, HStack, Stack, Text } from "@chakra-ui/react";
-
-import { createWebviewClient } from "@pstdio/sdk/extensions";
+import { type AccountSignInProvider, createWebviewClient } from "@pstdio/sdk/extensions";
 import { SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
 import { CloudContext } from "./cloud-context";
 import { CloudIcon } from "./cloud-label";
 import type { cloudCommands } from "./project-state";
-import type { CloudProvider } from "./sign-in-providers";
 
 const client = createWebviewClient<typeof cloudCommands>({
   extensionId: "pstdio.pstdio-cloud",
@@ -23,7 +21,7 @@ export default {
 };
 
 export const AccountSignIn = () => {
-  const [provider, setProvider] = useState<CloudProvider>();
+  const [provider, setProvider] = useState<AccountSignInProvider>();
   const [githubOnly, setGithubOnly] = useState(false);
   const [failed, setFailed] = useState(false);
   const [disabled, setDisabled] = useState(false);

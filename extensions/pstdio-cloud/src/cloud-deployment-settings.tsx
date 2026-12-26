@@ -1,11 +1,11 @@
 import { HStack, Input, Stack, Text } from "@chakra-ui/react";
-import { accountEvents } from "@pstdio/sdk/extensions";
+import { type AccountSignInProvider, accountEvents } from "@pstdio/sdk/extensions";
 import { AlertMessage, SettingsList } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
-import { type CloudProvider, signInProviders } from "./sign-in-providers";
+import { signInProviders } from "./sign-in-providers";
 
 const hosted = "https://base.prompt.studio";
 
@@ -21,7 +21,7 @@ function deploymentOrigin(value: string) {
 
 interface CloudDeploymentSettingsProps {
   onChange(): void;
-  onProviders(providers: CloudProvider[] | undefined): void;
+  onProviders(providers: AccountSignInProvider[] | undefined): void;
   disabled?: boolean;
 }
 

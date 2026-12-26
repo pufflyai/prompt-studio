@@ -1,5 +1,5 @@
 import { Box, CloseButton, Stack } from "@chakra-ui/react";
-import type { AccountStatus } from "@pstdio/sdk/extensions";
+import type { AccountSignInProvider, AccountStatus } from "@pstdio/sdk/extensions";
 import { ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./button";
@@ -7,14 +7,12 @@ import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { GoogleIcon, MicrosoftIcon } from "./sign-in-provider-icons";
 
-import type { CloudProvider } from "./sign-in-providers";
-
 interface AccountSignInActionsProps {
-  providers?: readonly CloudProvider[];
+  providers?: readonly AccountSignInProvider[];
   pending: boolean;
   busy?: boolean;
   disabled?: boolean;
-  signIn(provider: CloudProvider): void;
+  signIn(provider: AccountSignInProvider): void;
   cancel(): void;
 }
 
@@ -34,7 +32,7 @@ export const AccountSignInActions = (props: AccountSignInActionsProps) => {
     const active = target.ownerDocument.activeElement;
     if (!active || active === target.ownerDocument.body) target.focus();
   });
-  const choose = (provider: CloudProvider) => {
+  const choose = (provider: AccountSignInProvider) => {
     recoverFocus.current = true;
     setOpen(false);
     signIn(provider);
