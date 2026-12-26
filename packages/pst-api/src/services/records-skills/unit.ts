@@ -31,14 +31,15 @@ export const readSkillUnit = async (
   const current = () => currentSkillSource(input, context, unit, signal);
   if (!(await current())) throw new StaleRecordSkill("Skill contribution is no longer enabled");
   if (unit.type === "static") {
-    if (options.name !== undefined && options.name !== unit.skill.name) return { items: [], nextCursor: null };
+    if (options.name !== undefined && options.name !== unit.skill.name)
+      return { items: [], nextCursor: null, inspected: 1 };
     const preferred = await applySkillPreference(input, { ...unit.skill, files: [] }, options.includeDisabled === true);
     const hydrate = options.name === undefined ? hydrateAvailableExtensionSkill : hydrateExtensionSkill;
     const hydrated = preferred && hydrate({ ...unit.skill, ...preferred });
     if (!(await current())) throw new StaleRecordSkill("Skill contribution changed while reading");
-    if (!hydrated) return { items: [], nextCursor: null };
+    if (!hydrated) return { items: [], nextCursor: null, inspected: 1 };
     const { source_path: _sourcePath, ...skill } = hydrated;
-    return { items: [skill], nextCursor: null };
+    return { items: [skill], nextCursor: null, inspected: 1 };
   }
   const owner = { projectId: context.projectId, ownerId: unit.source.ownerId, signal };
   const page = await readRecordSkillPage(
@@ -75,5 +76,5 @@ export const readSkillUnit = async (
   ).filter((skill) => skill !== null);
   if (!(await current())) throw new StaleRecordSkill("Skill contribution changed while reading");
   reportSkillPage(input, context, unit, page);
-  return { items, nextCursor: page.nextCursor };
+  return { items, nextCursor: page.nextCursor, inspected: page.readIds.length };
 };

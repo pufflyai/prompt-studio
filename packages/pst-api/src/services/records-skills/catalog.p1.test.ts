@@ -156,3 +156,32 @@ test("Records-first declaration order wins equal names while immutable IDs canno
     await f.close();
   }
 });
+
+test("skill pages share one candidate limit across sources and resume within each Records contribution", async () => {
+  const f = await skillCatalogFixture();
+  try {
+    await f.install("package", ["static"]);
+    for (const owner of ["alpha", "beta"]) {
+      const installed = await f.install(owner, ["records"]);
+      await installed.records.commit({
+        operationId: "seed",
+        edits: ["a", "b", "c"].map((id) => ({ id, kind: "skill", replace: skill(id) })),
+      });
+    }
+    const combined = await f.service.query("p", { limit: 2 });
+    expect(combined.items.map((row) => row.name)).toEqual(["static", "a"]);
+    await f.service.setPreference("p", "static", { enabled: false });
+    const filtered = await f.service.query("p", { limit: 2 });
+    expect(filtered.items.map((row) => row.name)).toEqual(["a"]);
+    expect(filtered.nextCursor).toBeString();
+    const middle = await f.service.query("p", { limit: 3, cursor: filtered.nextCursor! });
+    expect(middle.items.map((row) => row.name)).toEqual(["b", "c", "a"]);
+    expect(middle.nextCursor).toBeString();
+    const last = await f.service.query("p", { limit: 2, cursor: middle.nextCursor! });
+    expect(last.items.map((row) => row.name)).toEqual(["b", "c"]);
+    expect(last.nextCursor).toBeNull();
+    expect(new Set([...filtered.items, ...middle.items, ...last.items].map((row) => row.id)).size).toBe(6);
+  } finally {
+    await f.close();
+  }
+});
