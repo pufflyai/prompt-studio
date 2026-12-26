@@ -6,8 +6,7 @@ import {
   type ResourceControl,
   type ResourceOption,
 } from "@pstdio/sdk/extensions";
-import { ticketTagAttributeId } from "../../data/mappers";
-import { isSingleSelectTicketTag, tagValueIds } from "../../data/ticket-tags";
+import { isSingleSelectTicketTag, tagValueIds, ticketTagAttributeId } from "../../data/ticket-tags";
 import type { StoredStatus, StoredTag, Ticket } from "../../data/types";
 import type { StoredPlan } from "../../milestones/contracts";
 import { reviewLinkLabel, reviewLinkTooltip } from "../../views/review-link-values";

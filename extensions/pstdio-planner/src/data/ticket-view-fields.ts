@@ -1,8 +1,9 @@
 import type { CollectionQueryField } from "@pstdio/sdk/data";
-import type { KanbanRendererAttributeDescriptor, StorageExpression, StorageRecordQuery } from "@pstdio/sdk/extensions";
-import { ticketTagAttributeId } from "./mappers";
-import { isSingleSelectTicketTag } from "./ticket-tags";
-import type { StoredTag } from "./types";
+import type { StorageExpression, StorageRecordQuery } from "@pstdio/sdk/extensions";
+import type { Deadline } from "../milestones/contracts";
+import { sortedBySortOrder } from "../utils/sort";
+import { isSingleSelectTicketTag, ticketTagAttributeId } from "./ticket-tags";
+import type { StoredStatus, StoredTag } from "./types";
 
 export const ticketTagViewField = (tag: StoredTag) => {
   const selected: StorageExpression = {
@@ -25,52 +26,84 @@ export const ticketTagViewField = (tag: StoredTag) => {
     : { type: "array" as const, expression: selected };
 };
 
+const namedOptions = (items: { id: string; name: string }[]) =>
+  items.map(({ id, name }) => ({ value: id, label: name }));
+
+// Public field IDs map to indexed values. Card appearance and controls belong to the board.
 export const ticketViewFields = (
-  attributes: KanbanRendererAttributeDescriptor[],
+  statuses: StoredStatus[],
   tags: StoredTag[],
+  deadlines: readonly Deadline[],
   computed: NonNullable<StorageRecordQuery["computed"]>,
   requested: ReadonlySet<string>,
   instantOrder = true,
 ) => {
-  const names: Record<string, string> = {
-    id: "breadcrumb",
-    status: "statusId",
-    parent: "parentShorthand",
-    archived: "archiveState",
-    created: "createdAt",
-    updated: "updatedAt",
+  const fields: Record<string, CollectionQueryField> = {
+    title: { field: "title", kind: "string" },
+    parentId: {
+      field: "parentId",
+      kind: "string",
+      filter: ({ condition, value }) =>
+        condition === "is" && typeof value === "string" ? { field: "parentId", op: "eq", value } : undefined,
+    },
+    status: { field: "statusId", kind: "enum", options: namedOptions(sortedBySortOrder(statuses)) },
+    archived: {
+      field: "archiveState",
+      kind: "enum",
+      options: [
+        { value: "active", label: "Active" },
+        { value: "archived", label: "Archived" },
+      ],
+    },
+    created: { field: "createdAt", kind: "date", ...(instantOrder ? { orderField: "createdInstant" } : {}) },
+    updated: { field: "updatedAt", kind: "date", ...(instantOrder ? { orderField: "updatedInstant" } : {}) },
+    id: { field: "breadcrumb", kind: "string" },
+    parent: { field: "parentShorthand", kind: "string" },
   };
   for (const tag of tags) {
-    const name = `tag:${tag.id}`;
-    names[ticketTagAttributeId(tag)] = name;
-    if (!requested.has(ticketTagAttributeId(tag))) continue;
-    computed[name] = ticketTagViewField(tag);
-  }
-  const fields: Record<string, CollectionQueryField> = { title: { field: "title", kind: "string" } };
-  fields.parentId = {
-    field: "parentId",
-    kind: "string",
-    filter: ({ condition, value }) =>
-      condition === "is" && typeof value === "string" ? { field: "parentId", op: "eq", value } : undefined,
-  };
-  for (const attribute of attributes) {
-    if (attribute.id === "workspace") continue;
-    const kind = attribute.type.kind;
-    fields[attribute.id] = {
-      field: names[attribute.id] ?? attribute.id,
-      kind,
-      ...(instantOrder && attribute.id === "created" ? { orderField: "createdInstant" } : {}),
-      ...(instantOrder && attribute.id === "updated" ? { orderField: "updatedInstant" } : {}),
-      ...("options" in attribute.type
-        ? {
-            options: attribute.type.options.map(({ value, label }) => ({
-              value,
-              label: typeof label === "string" ? label : (label.default ?? label.$l10n),
-            })),
-          }
-        : {}),
+    const id = ticketTagAttributeId(tag);
+    const field = `tag:${tag.id}`;
+    fields[id] = {
+      field,
+      kind: isSingleSelectTicketTag(tag) ? "enum" : "enum-multi",
+      options: namedOptions(sortedBySortOrder(tag.options)),
     };
+    if (requested.has(id) || requested.has(field)) computed[field] = ticketTagViewField(tag);
   }
+  Object.assign(fields, {
+    milestone: {
+      field: "milestone",
+      kind: "enum",
+      options: deadlines.map(({ id, name, date }) => ({ value: id, label: name || date })),
+    },
+    milestoneDate: { field: "milestoneDate", kind: "date" },
+    milestoneState: {
+      field: "milestoneState",
+      kind: "enum",
+      options: [
+        { value: "unscheduled", label: "Unscheduled" },
+        { value: "open", label: "Open" },
+        { value: "complete", label: "Complete" },
+        { value: "completed-past", label: "Completed past milestone" },
+      ],
+    },
+    needsAttention: {
+      field: "needsAttention",
+      kind: "enum",
+      options: [
+        { value: "yes", label: "Yes" },
+        { value: "no", label: "No" },
+      ],
+    },
+    reviewRequests: {
+      field: "reviewRequests",
+      kind: "enum",
+      options: [
+        { value: "requested", label: "Review requested" },
+        { value: "answered", label: "Review answered" },
+      ],
+    },
+  } satisfies Record<string, CollectionQueryField>);
   return fields;
 };
 

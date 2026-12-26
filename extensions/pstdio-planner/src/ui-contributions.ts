@@ -36,8 +36,6 @@ import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
 import { queryWorkflowSettings, saveWorkflowSettings, workflowSettingKeys } from "./views/workflow-settings";
 
-export { ticketResourceKind } from "./resource-kinds";
-
 const createTagSettingsView = (baseUrl: string) =>
   defineView({
     id: "ticket-tags-settings",

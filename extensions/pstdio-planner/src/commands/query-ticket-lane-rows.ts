@@ -8,11 +8,10 @@ import {
 } from "@pstdio/sdk/extensions";
 import { tagsCollection } from "../data/collections";
 import { indexedStatuses, indexedTags } from "../data/definition-query";
-import { ticketTagAttributeId } from "../data/mappers";
 import { readStableTicketPage } from "../data/read-ticket-page";
 import { DEFAULT_STATUSES } from "../data/seed";
 import { ticketQuerySummary } from "../data/ticket-query-summary";
-import { tagValueIds } from "../data/ticket-tags";
+import { tagValueIds, ticketTagAttributeId } from "../data/ticket-tags";
 import { ticketTagViewField, ticketViewComputedFields } from "../data/ticket-view-fields";
 import { indexedTicketViewQuery } from "../data/ticket-view-selection";
 import type { TicketLaneQueryScope } from "../public-command-refs";
@@ -106,7 +105,7 @@ export const queryTicketLaneRowsCommand = defineCommand({
         );
         const sorted =
           !input.rowId && input.sorts?.length
-            ? await indexedTicketViewQuery(ctx, statuses, { sorts: input.sorts }, { groups: [] })
+            ? await indexedTicketViewQuery(ctx, statuses, { sorts: input.sorts, select: [] })
             : undefined;
         if (input.rowId) eligible.push({ field: "id", op: "eq", value: input.rowId });
         const scope = sorted?.scope;

@@ -1,20 +1,11 @@
 import { collectionViewSelection, formatViewDate } from "@pstdio/sdk/data";
-import type {
-  ExtensionContextBase,
-  KanbanRendererQueryParams,
-  StoragePredicate,
-  StorageRecordQuery,
-  ViewFilterGroup,
-} from "@pstdio/sdk/extensions";
-import { ticketPlanningAttributes } from "../milestones/attributes";
+import type { CollectionPageRequest, ExtensionContextBase, ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { readMilestones } from "../milestones/store";
 import { sortedBySortOrder } from "../utils/sort";
 import { indexedTags } from "./definition-query";
-import { buildTicketAttributes } from "./mappers";
 import { ensureTicketStorage } from "./read-migrated-tickets";
 import { ensureDefaultTags, seedDefaultStatuses } from "./seed";
 import { boardTicketIndex } from "./storage-indexes";
-import { ticketSummaryFields } from "./ticket-query-summary";
 import { ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
 import type { StoredStatus } from "./types";
@@ -24,36 +15,31 @@ export type TicketQueryContext = Pick<
   ExtensionContextBase,
   "files" | "projectId" | "storage" | "settings" | "resources" | "extensionId"
 >;
-export interface TicketViewSelection {
-  where?: StoragePredicate;
-  orderBy?: StorageRecordQuery["orderBy"];
+export interface TicketSelection {
+  filter?: ViewFilterGroup;
+  sorts?: ViewSort[];
+  page?: CollectionPageRequest;
   groups?: string[];
-  select?: string[];
-  owner?: string;
+  select: string[];
 }
 const filterFields = (filter?: ViewFilterGroup): string[] =>
   filter ? [...filter.rules.map(({ attributeId }) => attributeId), ...(filter.groups ?? []).flatMap(filterFields)] : [];
 
 /** Share view semantics with automation without taking a UI snapshot. */
-export const prepareTicketViewQuery = async (
-  ctx: TicketQueryContext,
-  input: Partial<KanbanRendererQueryParams>,
-  selection: TicketViewSelection = {},
-) => {
+export const prepareTicketViewQuery = async (ctx: TicketQueryContext, input: TicketSelection) => {
   await ensureTicketStorage(ctx);
   const [statuses] = await Promise.all([
     seedDefaultStatuses(ctx.storage),
     ensureDefaultTags(ctx.storage),
     readMilestones(ctx.storage),
   ]);
-  return indexedTicketViewQuery(ctx, statuses, input, selection);
+  return indexedTicketViewQuery(ctx, statuses, input);
 };
 
 export const indexedTicketViewQuery = async (
   ctx: TicketQueryContext,
   statuses: StoredStatus[],
-  input: Partial<KanbanRendererQueryParams>,
-  selection: TicketViewSelection = {},
+  input: TicketSelection,
 ) => {
   const workflow = await readWorkflowStatuses(ctx, statuses);
   const before = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
@@ -63,9 +49,9 @@ export const indexedTicketViewQuery = async (
   ]);
   const tags = sortedBySortOrder(definitions);
   const { computed, metadata } = state;
-  const attributes = [...buildTicketAttributes(statuses, tags), ...ticketPlanningAttributes(metadata.deadlines)];
-  const groups = [input.settings?.columnGrouping ?? "status", input.settings?.rowGrouping ?? "none"];
+  const groups = input.groups ?? [];
   const requested = new Set([
+    ...input.select,
     ...filterFields(input.filter),
     ...groups,
     ...(input.sorts ?? []).map(({ attributeId }) => attributeId),
@@ -85,7 +71,14 @@ export const indexedTicketViewQuery = async (
         where: { field: calendarField, op: "eq", value: true },
       })
     : undefined;
-  const fields = ticketViewFields(attributes, tags, computed, requested, !calendarRows?.records.length);
+  const fields = ticketViewFields(
+    statuses,
+    tags,
+    metadata.deadlines,
+    computed,
+    requested,
+    !calendarRows?.records.length,
+  );
   // The date-control translator requests calendar projections for indexed inputs.
   // Translate these locally after it emits the format, using Planner's milestone metadata.
   const { milestoneDate: _milestoneDate, ...viewComputed } = computed;
@@ -97,16 +90,9 @@ export const indexedTicketViewQuery = async (
     filter: input.filter,
     sorts: input.sorts,
     searchFields: input.page?.searchFields ?? input.page?.fields ?? ["title", "id"],
-    select: [
-      ...ticketSummaryFields,
-      "breadcrumb",
-      ...["milestone", "milestoneDate", "milestoneState", "needsAttention", "reviewRequests"].filter(
-        (field) => !input.page?.fields || input.page.fields.includes(field),
-      ),
-    ],
+    select: input.select,
     orderBy: [{ field: "position", direction: "asc" }],
     page: input.page,
-    ...selection,
   });
   Object.assign(computed, scope.computed);
   for (const [name, format] of Object.entries(scope.formats ?? {})) {
@@ -130,7 +116,6 @@ export const indexedTicketViewQuery = async (
   };
   scope.computed = computed;
   return {
-    attributes,
     tags,
     statuses,
     workflow: usableWorkflowStatuses(workflow),
