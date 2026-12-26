@@ -103,9 +103,9 @@ export const planAdoption = (store: StoreReadView, device: string, input: Adopti
   const mine = input.devices[device] ?? 0;
   // A converted device has not sent these saves in any epoch. Keep its atomic conflict checks.
   const converted = store.meta().legacy?.state === "converted";
-  // A converted save observed the foundation, never the later writes folded into a page.
+  // An existing device has not seen the new epoch’s post-foundation writes, even after compaction.
   // Even an edit followed by a revert must keep its conflict stamp against that save.
-  const base = converted ? 0 : input.upToPos;
+  const base = converted || store.meta().joined ? 0 : input.upToPos;
   const remaining = input.refound
     ? pending.map((entry) => ({
         save: {
