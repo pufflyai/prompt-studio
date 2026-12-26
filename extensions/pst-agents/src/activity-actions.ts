@@ -59,7 +59,8 @@ async function upcomingWakes(ctx: ExtensionContextBase, agent: Agent) {
   const rows = await Promise.all(
     upcoming.map(async ({ id, jobId, dueAt }) => {
       const { wake, record } = await readScheduledWake(ctx.storage, id);
-      if (wake?.job?.id !== jobId || wake.cancelled || wake.reservation?.attempt !== wake.job.attempt) return [];
+      if (!record || wake?.job?.id !== jobId || wake.cancelled || wake.reservation?.attempt !== wake.job.attempt)
+        return [];
       const prompt = await readMarkdown(ctx.storage, markdownFile(record)).catch(() => "");
       const line = prompt.trim().split("\n", 1)[0]?.trim() || wake.key;
       const title = line.length > 96 ? `${line.slice(0, 95)}…` : line;
