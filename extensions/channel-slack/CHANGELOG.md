@@ -1,5 +1,13 @@
 # channel-slack
 
+## 0.1.2
+
+_2026-12-26_
+
+### Patch Changes
+
+- 0720fbb: Resume pending Slack conversations after an extension reload, restart or connection loss without repeating accepted Supervisor requests.
+
 ## 0.1.1
 
 _2026-12-23_

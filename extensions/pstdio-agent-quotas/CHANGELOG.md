@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.4.1
+
+_2026-12-26_
+
+### Patch Changes
+
+- 7168aee: Keep the last successful quota readings and charts visible when a refresh fails.
+
 ## 0.4.0
 
 _2026-12-23_
