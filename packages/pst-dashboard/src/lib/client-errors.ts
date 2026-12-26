@@ -6,10 +6,7 @@ const connectionId = globalThis.crypto?.randomUUID?.();
 
 type View = { extensionId: string; id: string };
 export const clientErrorBody = (error: unknown, token: string, view?: View) => {
-  const safe = (text: string) => {
-    const redacted = text.replaceAll(/\/\.pc\/frames\/[\w-]+/g, "/.pc/frames/[Redacted]");
-    return clipClientErrorText(token ? redacted.replaceAll(token, "[Redacted]") : redacted);
-  };
+  const safe = (text: string) => clipClientErrorText(token ? text.replaceAll(token, "[Redacted]") : text);
   const describe = (value: unknown) => {
     const record = value as { message?: unknown; stack?: unknown } | null;
     return {

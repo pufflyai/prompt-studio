@@ -42,3 +42,14 @@ test("preserves unsupported capability and version diagnostics", () => {
     "unsupported_webview_capability_version",
   ]);
 });
+
+test("webview diagnostics redact private frame URLs including nested failures", () => {
+  const messages: string[] = [];
+  const diagnostics = createWebviewDiagnostics({ extensionId: "test", id: "art" }, (line) => messages.push(line));
+  const grant = "x".repeat(43);
+  const url = `https://preview.example/.pc/frames/${grant}/view/module.js`;
+  const error = { message: url, stack: url, causes: [{ message: url, stack: url }] };
+  diagnostics.onError(error);
+  expect(messages[0]).toContain("/.pc/frames/[Redacted]/view/module.js");
+  expect(messages[0]).not.toContain(grant);
+});
