@@ -1,10 +1,10 @@
 import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { microsoftIssuerSchema } from "./microsoft-provider";
-import { googleIssuer } from "./provider-identity";
+import { githubIssuer, googleIssuer } from "./provider-identity";
 
 export const ownerSchema = z.strictObject({
-  issuer: z.union([z.literal(googleIssuer), microsoftIssuerSchema]),
+  issuer: z.union([z.literal(googleIssuer), z.literal(githubIssuer), microsoftIssuerSchema]),
   subject: identitySchema,
 });
 export const provisionSchema = z.strictObject({
