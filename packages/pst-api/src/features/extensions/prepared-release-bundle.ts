@@ -142,7 +142,11 @@ export const importPreparedReleaseBundle = async (
   extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ): Promise<PreparedExtensionRevision> => {
   const { manifest, diagnostics } = readPackageManifest(sourcePath, { extensionApiMode });
-  if (!manifest) throw new Error("Extension manifest could not be read for its runtime bundle.");
+  if (!manifest) {
+    const unsupported = diagnostics.find(({ code }) => code === "extension_manifest_unsupported_api_version");
+    if (unsupported) throw new Error(`Extension runtime bundle is for a different host. ${unsupported.message}`);
+    throw new Error("Extension manifest could not be read for its runtime bundle.");
+  }
   if (!compatibleReleaseHost(bundle.descriptor.host, manifest.enginesPstdio, releaseBundleHost(extensionApiMode)))
     throw new Error("Extension runtime bundle is for a different host.");
   const host = preparationHostIdentity();
