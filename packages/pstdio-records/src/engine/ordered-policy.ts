@@ -9,6 +9,8 @@ export interface OrderedPolicy {
   }):
     | { changes: Change[] }
     | { refused: { status: "refused"; code: string; conflicts?: { id: string; path: string }[] } };
+  /** A non-conditional group conflicts only on this derived row. The rewritten group is checked again. */
+  canReconcileDerivedRow?(input: { row: RecordState; save: Save }): boolean;
   /** Only derived state whose ordered rule resolves concurrent creation can opt in. */
   canAdoptPendingCreation?(input: {
     row: RecordState;
