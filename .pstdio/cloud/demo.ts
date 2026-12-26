@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { encodeTour } from "../extensions/pstdio-dev/src/tour/model";
+import { encodeTours } from "../extensions/pstdio-dev/src/tour/model";
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -12,7 +12,7 @@ const { values } = parseArgs({
   },
 });
 if (!values.tour) throw new Error("Provide a demo description with bun run demo --tour <file.json>.");
-const encoded = encodeTour(await Bun.file(values.tour).json());
+const encoded = encodeTours(await Bun.file(values.tour).json());
 const run = async (cmd: string[], env = process.env) => {
   const child = Bun.spawn(cmd, { env, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
   process.exitCode = await child.exited;

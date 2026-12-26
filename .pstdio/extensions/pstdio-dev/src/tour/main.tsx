@@ -1,34 +1,51 @@
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { createRoot } from "react-dom/client";
-import type { Tour } from "./model";
+import type { Tour, TourChoice } from "./model";
 import { PreviewTour } from "./preview-tour";
+import { createSeenTours } from "./seen";
 
-declare const PREVIEW_TOUR: Tour;
-// A dashboard action can reload the preview and run this entry point again.
-const closedKey = `psdev.tour.closed:${JSON.stringify(PREVIEW_TOUR)}`;
-const wasClosed = () => {
-  try {
-    return sessionStorage.getItem(closedKey) === "1";
-  } catch {
-    return false;
-  }
-};
+declare const PREVIEW_TOURS: (Tour & { id: string })[];
+const seen = createSeenTours(() => sessionStorage);
 const mount = document.createElement("div");
 document.body.append(mount);
 const root = createRoot(mount);
 let run = 0;
 const devTools = '[data-status-bar-item="pstdio.dev.status-bar-item.feature-flags"]';
+// With several tours, the first tip only shows where to choose one.
+const welcome: Tour & { id: string } =
+  PREVIEW_TOURS.length === 1
+    ? PREVIEW_TOURS[0]
+    : {
+        id: `welcome:${PREVIEW_TOURS.map((tour) => tour.id).join(",")}`,
+        title: undefined,
+        reference: undefined,
+        setup: "Several changes to review.",
+        steps: [
+          {
+            target: devTools,
+            view: undefined,
+            action: "Open Dev tools to choose a change to review.",
+            recovery: undefined,
+          },
+        ],
+      };
+const devToolsFrame = () =>
+  document.querySelector<HTMLIFrameElement>('[data-workbench-view="pstdio.dev.view.feature-flag-controls"] iframe');
+const sendTours = () => {
+  const tours: TourChoice[] = PREVIEW_TOURS.map(({ id, title, reference }) => ({
+    id,
+    title,
+    reference,
+    seen: seen.has(id),
+  }));
+  devToolsFrame()?.contentWindow?.postMessage({ kind: "psdev.tour.list", tours }, "*");
+};
 let previous: HTMLElement | null = null;
 const rememberFocus = () => {
   const el = document.activeElement;
   if (el instanceof HTMLElement && el !== document.body && !mount.contains(el)) previous = el;
 };
 const close = () => {
-  try {
-    sessionStorage.setItem(closedKey, "1");
-  } catch {
-    // Storage may be disabled. Still close the current tour.
-  }
   document.removeEventListener("focusin", rememberFocus, true);
   if (mount.contains(document.activeElement)) {
     previous?.focus({ preventScroll: true });
@@ -38,28 +55,37 @@ const close = () => {
   previous = null;
   root.render(null);
 };
-const start = () => {
+const finish = (id: string) => {
+  close();
+  seen.mark(id);
+  sendTours();
+};
+const start = (tour: Tour & { id: string }) => {
   run++;
   rememberFocus();
   document.addEventListener("focusin", rememberFocus, true);
   root.render(
     <ChakraProvider value={psTheme}>
-      <PreviewTour key={run} tour={PREVIEW_TOUR} onClose={close} />
+      <PreviewTour key={run} tour={tour} onClose={() => finish(tour.id)} />
     </ChakraProvider>,
   );
 };
 
 window.addEventListener("message", (event) => {
-  if (event.data?.kind !== "psdev.tour.restart") return;
-  // Sandboxed views have opaque origins. Accept replay only from the open Dev tools widget.
-  const frame = document.querySelector<HTMLIFrameElement>(
-    '[data-workbench-view="pstdio.dev.view.feature-flag-controls"] iframe',
-  );
-  if (!frame?.contentWindow || event.source !== frame.contentWindow || frame.closest("[inert]")) return;
+  const kind = event.data?.kind;
+  if (kind !== "psdev.tour.list" && kind !== "psdev.tour.start") return;
+  // Sandboxed views have opaque origins. Accept messages only from the Dev tools widget.
+  const frame = devToolsFrame();
+  if (!frame?.contentWindow || event.source !== frame.contentWindow) return;
+  if (kind === "psdev.tour.list") return sendTours();
+  const tour = PREVIEW_TOURS[event.data.index];
+  if (!tour || frame.closest("[inert]")) return;
   const trigger = document.querySelector<HTMLElement>(`${devTools}[aria-expanded="true"]`);
   if (!trigger) return;
   trigger.click();
   trigger.focus({ preventScroll: true });
-  start();
+  start(tour);
 });
-if (!wasClosed()) start();
+// The widget may have requested its list before this listener loaded.
+sendTours();
+if (!seen.has(welcome.id)) start(welcome);

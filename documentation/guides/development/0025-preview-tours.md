@@ -14,6 +14,19 @@ Write a new tour for each change in a temporary JSON file outside the checkout. 
   - If the change happens automatically and no control triggers it, prepare the result in the demo and end on a control that reveals it. For example, open the inbox to show a notification created through the API.
 - If a menu can close or a control can disappear, provide an optional `recovery` instruction explaining how to reveal it. This replaces the action while the target is missing.
 
+### Combine several changes
+
+One preview can carry a tour for each change. Put the tours in a JSON array and give each a short `title`. Add an optional `reference`, such as the ticket and PR number, to tell similar changes apart.
+
+```json
+[
+  { "title": "Extensions open in a dialog", "reference": "PS-101 · #201", "setup": "…", "steps": [] },
+  { "title": "Simpler workspace settings", "reference": "PS-102 · #202", "setup": "…", "steps": [] }
+]
+```
+
+Fill in the `steps` for each tour as described above. The first tip points to **Dev tools**, where **Review tours** lists them all. Choosing one starts it on the current screen, so begin every tour with a control that is always visible, such as a sidebar entry. Finished and skipped tours are marked **Seen** until the browser tab closes. Choose a tour again to replay it. A preview with one tour keeps **Restart tour**.
+
 ## Attach each tip to a control
 
 Set `target` to a CSS selector for a single clickable element. Use a stable attribute from the running app. Avoid positional selectors, generated IDs and screen coordinates.
@@ -43,7 +56,7 @@ bun run demo --local --name my-demo --tour /tmp/tour.json
 
 Open the printed dashboard URL. When done, stop that stack with `bun run dev:isolated -- --name my-demo --down`. Ordinary isolated test runs still use [the development launcher](0001-setup.md).
 
-Before sharing either demo, open it in a fresh browser session. Click each highlighted control. Verify that every tip points to the right element and that the expected result appears. Restart the tour from Dev tools and check that it works with the changes already applied. Restore any sample settings or data you changed, then reload and check the first tip again. Fix discrepancies and relaunch before handing it over.
+Before sharing either demo, open it in a fresh browser session. Click each highlighted control. Verify that every tip points to the right element and that the expected result appears. Restart the tour from Dev tools, or run each tour under **Review tours**, and check that it works with the changes already applied. Restore any sample settings or data you changed, then reload and verify that the dismissed tour stays closed. Open a fresh browser session to check that the first tip appears again. Fix discrepancies and relaunch before handing it over.
 
 An agent usually cannot open the signed-in Cloud preview, so it checks the tour in a local demo of the same revision before every Cloud launch. Click through every tip with browser automation and record a screenshot of each one. Launch Cloud only after each tip highlighted the intended control and each click produced the expected result. When relaunching the same revision, reuse the checked tour unchanged.
 
