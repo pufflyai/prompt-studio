@@ -31,6 +31,8 @@ interface DeploymentSettingsOptions {
 }
 
 export function createCloudDeploymentSettings({ store, logins, readLogin, refresh }: DeploymentSettingsOptions) {
+  // Status events and login target resolution need only local preferences.
+  const selectedManager = async () => readManagerOrigin(undefined, (await store.readDeployment()).deploymentOrigin);
   const status = async (verified?: {
     manager: string;
     providers: AccountSignInProvider[];
@@ -57,13 +59,9 @@ export function createCloudDeploymentSettings({ store, logins, readLogin, refres
 
   return {
     status,
+    selectedManager,
     async login(managerOrigin?: string, provider?: AccountSignInProvider) {
-      return logins.start(
-        managerOrigin === undefined
-          ? async () => readManagerOrigin(undefined, (await store.readDeployment()).deploymentOrigin)
-          : readManagerOrigin(managerOrigin),
-        provider,
-      );
+      return logins.start(managerOrigin === undefined ? selectedManager : readManagerOrigin(managerOrigin), provider);
     },
     async select(input: CloudDeploymentSelection, signal?: AbortSignal): Promise<CloudDeploymentStatus> {
       const parsed = cloudDeploymentOriginSchema.nullable().safeParse(input.deploymentOrigin);
