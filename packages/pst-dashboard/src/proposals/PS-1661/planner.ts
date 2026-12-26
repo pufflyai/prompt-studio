@@ -1,6 +1,5 @@
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { FileText, Keyboard, PanelsTopLeft, Sparkles, Terminal } from "lucide-react";
-import type { ContributionRecordRow } from "@/modules/extensions/components/extension-contributions";
 
 export const planner: ProjectExtensionInstance = {
   projectId: "example",
@@ -23,7 +22,7 @@ export const planner: ProjectExtensionInstance = {
   updateAvailable: false,
 };
 
-const records = (kind: string, rows: string[][]): ContributionRecordRow[] =>
+const records = (kind: string, rows: string[][]) =>
   rows.map(([name, title, meta, keys]) => ({
     title,
     id: `pstdio.planner.${kind}.${name}`,

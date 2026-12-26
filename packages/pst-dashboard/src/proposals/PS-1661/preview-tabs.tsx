@@ -32,16 +32,16 @@ const columns = [
   },
 ];
 
-const PlannerPreview = (props: { narrow: boolean }) => {
+const PlannerPreview = ({ narrow }: { narrow: boolean }) => {
   const [view, setView] = useState("board");
-  const board = view === "board" && !props.narrow;
+  const board = view === "board" && !narrow;
   return (
     <Stack gap="md" minW="0" flex="1">
       <HStack justify="space-between">
         <Text as="h2" textStyle="label/L/medium">
           Preview
         </Text>
-        {!props.narrow && (
+        {!narrow && (
           <SegmentedControl
             aria-label="Preview layout"
             value={view}
