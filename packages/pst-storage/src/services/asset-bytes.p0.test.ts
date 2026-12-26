@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetBytePaths } from "../storage/asset-byte-paths";
 import { createAssetBytesStorage } from "./asset-bytes";
+import { importAssetTransfer } from "./import-asset-version";
 
 const roots: string[] = [];
 const scope = { workbenchId: "shared", extensionId: "example" };
@@ -170,4 +171,39 @@ test("asset collection and owner cleanup require ordinary storage ancestors", as
   );
   await expect(bytes.purgeOwner(scope)).rejects.toThrow("ordinary host-owned directories");
   expect(await readdir(directory)).toEqual([]);
+});
+
+test("transfer import resumes a matching prefix and refuses to append to conflicting bytes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pstdio-assets-"));
+  roots.push(root);
+  const bytes = createAssetBytesStorage(root);
+  const core = { ...scope, extensionId: "core" };
+  const expected = reference("abcdef");
+  const resume = () => importAssetTransfer(root, scope.workbenchId, scope.extensionId, "core", expected, "upload");
+  await bytes.append(scope, "upload", 0, stream("abc"));
+  await bytes.append(core, "upload", 0, stream("x"));
+  await expect(resume()).rejects.toThrow("Asset integrity mismatch");
+  expect(await bytes.progress(core, "upload")).toBe(1);
+
+  await bytes.removeTransfer(core, "upload");
+  await bytes.append(core, "upload", 0, stream("ab"));
+  await resume();
+  expect(await bytes.progress(core, "upload")).toBe(3);
+  await bytes.append(core, "upload", 3, stream("def"));
+  expect(await bytes.publish(core, "upload", expected)).toEqual(expected);
+  expect(await bytes.progress(scope, "upload")).toBe(3);
+});
+
+test("transfer import rejects a damaged published version even with a resumable upload", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pstdio-assets-"));
+  roots.push(root);
+  const bytes = createAssetBytesStorage(root);
+  const asset = reference("abcdef");
+  const source = assetBytePaths(root, scope);
+  await mkdir(source.versions, { recursive: true });
+  await writeFile(source.version(asset.sha256), "broken");
+  await bytes.append(scope, "upload", 0, stream("abc"));
+  await expect(
+    importAssetTransfer(root, scope.workbenchId, scope.extensionId, "core", asset, "upload"),
+  ).rejects.toThrow("Asset integrity mismatch");
 });
