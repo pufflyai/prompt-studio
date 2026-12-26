@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
+import { type CloudProvider, signInProviders } from "./sign-in-providers";
 
 const hosted = "https://base.prompt.studio";
 
@@ -20,10 +21,11 @@ function deploymentOrigin(value: string) {
 
 interface CloudDeploymentSettingsProps {
   onChange(): void;
+  onProviders(providers: CloudProvider[] | undefined): void;
   disabled?: boolean;
 }
 
-export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentSettingsProps) {
+export function CloudDeploymentSettings({ onChange, disabled, onProviders }: CloudDeploymentSettingsProps) {
   const { client, t } = useCloudContext();
   const [selection, setSelection] = useState<Awaited<ReturnType<typeof client.account.deployment>>>();
   const [edit, setDraft] = useState<string>();
@@ -54,16 +56,22 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
       const request = ++revision;
       void client.account.deployment().then(
         (current) => {
-          if (request === revision) setSelection(current);
+          if (request !== revision) return;
+          setSelection(current);
+          onProviders(signInProviders(current));
         },
         (cause) => {
-          if (request === revision) setError(cause instanceof Error ? cause.message : String(cause));
+          if (request === revision) {
+            onProviders([]);
+            setError(cause instanceof Error ? cause.message : String(cause));
+          }
         },
       );
     };
     if (!busy) refresh();
     const stop = client.events.subscribe(accountEvents.changed, () => {
       setConfirmedSwitch(undefined);
+      onProviders(undefined);
       if (!busy) refresh();
     });
     if (!busy) window.addEventListener("focus", refresh);
@@ -72,11 +80,12 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
       window.removeEventListener("focus", refresh);
       stop();
     };
-  }, [client, supported, busy]);
+  }, [client, supported, busy, onProviders]);
 
   const save = async () => {
     if (!target || !selection) return;
     setBusy(true);
+    onProviders(undefined);
     setError(undefined);
     try {
       const before = await client.account.deployment();
@@ -88,6 +97,7 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
       }
       const current = await client.account.selectDeployment({ deploymentOrigin: target, confirmed: confirm });
       setSelection(current);
+      onProviders(signInProviders(current));
       setDraft(undefined);
       setConfirmedSwitch(undefined);
       onChange();

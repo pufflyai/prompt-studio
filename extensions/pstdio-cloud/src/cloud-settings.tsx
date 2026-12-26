@@ -1,5 +1,5 @@
 import { HStack, Input, Stack, Text } from "@chakra-ui/react";
-import type { AccountDevice, AccountSignInProvider } from "@pstdio/sdk/extensions";
+import type { AccountDevice } from "@pstdio/sdk/extensions";
 import { AlertMessage, DeleteConfirmationModal, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
@@ -8,6 +8,7 @@ import { useCloudContext } from "./cloud-context";
 import { CloudDeploymentSettings } from "./cloud-deployment-settings";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
+import { type CloudProvider, openSignIn } from "./sign-in-providers";
 import { TeamAccounts } from "./team-accounts";
 import { TeamProjectAccessAction } from "./team-project-sharing";
 import { useCloud } from "./use-cloud";
@@ -245,14 +246,12 @@ export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean
       setBusy(undefined);
     }
   };
-  const signIn = async (provider: AccountSignInProvider) => {
-    const login = await client.account.login(undefined, provider);
-    try {
-      await client.navigation.open({ kind: "href", href: login.url });
-    } catch (cause) {
-      await client.account.cancelLogin(login.id).catch(() => {});
-      throw cause;
-    }
+  const [providers, setProviders] = useState<CloudProvider[] | undefined>(
+    typeof client.account.deployment === "function" ? undefined : ["google", "microsoft"],
+  );
+  const signIn = async (provider: CloudProvider) => {
+    if (!providers?.includes(provider)) return;
+    await openSignIn(client, provider, t("account.updateHost", "Update Prompt Studio to use this sign-in provider."));
   };
   const cancelSignIn = async () => {
     const id = data?.account.loginAttempt?.id;
@@ -274,7 +273,7 @@ export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean
               }
             />
           )}
-          <CloudDeploymentSettings onChange={refresh} disabled={Boolean(busy)} />
+          <CloudDeploymentSettings onProviders={setProviders} onChange={refresh} disabled={Boolean(busy)} />
           <SimpleCard>
             <SimpleCardBody>
               <Stack gap="sm" position="relative">
@@ -304,8 +303,9 @@ export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean
                     </Button>
                   ) : (
                     <AccountSignInActions
+                      providers={providers ?? []}
                       pending={!!data?.signingIn}
-                      disabled={!data}
+                      disabled={!data || (!providers && !data.signingIn)}
                       busy={!!busy}
                       signIn={(provider) => void run("account", () => signIn(provider))}
                       cancel={() => void run("account", cancelSignIn)}
