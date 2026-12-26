@@ -540,36 +540,71 @@ test("returning text merges only with a peer graph that includes the imported do
   expect(local.store.get("doc")?.val.body).toBe("remote shared local");
 });
 
-test("adopting a new epoch preserves pending conditional group atomicity", async () => {
-  const local = make("A");
-  local.store.commit({ meta: { joined: true, epoch: 1 } });
-  const group = local.save(
-    [
-      { id: "x", kind: "test/item", set: { "/name": "mine" } },
-      { id: "y", kind: "test/item", set: { "/published": true } },
-    ],
-    { conditional: true },
-  );
-  local.adopt({
-    buckets,
-    records: [],
-    upToSeq: 0,
-    upToPos: 0,
-    epoch: 2,
-    manifest: "new",
-    pages: {},
-    devices: {},
-    refound: true,
+for (const compacted of [true, false])
+  test(`adopting a new epoch preserves conditional atomicity with a ${compacted ? "compacted" : "tail"} conflict`, async () => {
+    const local = make("A");
+    local.store.commit({ meta: { joined: true, epoch: 1 } });
+    const group = local.save(
+      [
+        { id: "x", kind: "test/item", set: { "/name": "mine" } },
+        { id: "y", kind: "test/item", set: { "/published": true } },
+      ],
+      { conditional: true },
+    );
+    local.adopt({
+      buckets,
+      records: compacted
+        ? [
+            {
+              id: "x",
+              kind: "test/item",
+              val: { name: "clash" },
+              rev: pos(1, 0),
+              stamps: { "/name": [pos(1, 0), "B"] },
+              deleted: false,
+            },
+          ]
+        : [],
+      upToSeq: compacted ? 1 : 0,
+      upToPos: compacted ? pos(1, 0) : 0,
+      epoch: 2,
+      manifest: "new",
+      pages: {},
+      devices: compacted ? { B: 1 } : {},
+      refound: true,
+    });
+    local.applyBatches([
+      ...(compacted ? [] : [remote(1, [{ id: "x", kind: "test/item", set: { "/name": "clash" } }])]),
+      frame(
+        2,
+        "A",
+        1,
+        local.store.pending().map(({ save }) => save),
+      ),
+    ]);
+    expect((await local.outcome(group.id))?.status).toBe("refused");
+    expect(local.store.get("y")?.vdeleted ?? true).toBe(true);
   });
-  local.applyBatches([
-    remote(1, [{ id: "x", kind: "test/item", set: { "/name": "clash" } }]),
-    frame(
-      2,
-      "A",
-      1,
-      local.store.pending().map(({ save }) => save),
-    ),
-  ]);
-  expect((await local.outcome(group.id))?.status).toBe("refused");
-  expect(local.store.get("y")?.vdeleted ?? true).toBe(true);
-});
+
+for (const withText of [false, true]) {
+  test(`a conflict in a multi-record save ${withText ? "preserves collaborative text" : "blocks every plain edit"}`, async () => {
+    const local = make("A");
+    const save = local.save([
+      { id: "x", kind: "test/item", set: { "/name": "mine" } },
+      {
+        id: "y",
+        kind: "test/item",
+        set: { "/published": true },
+        ...(withText && { text: { "/body": textEdit(undefined, "local", 12) } }),
+      },
+    ]);
+    local.applyBatches([
+      remote(1, [{ id: "x", kind: "test/item", set: { "/name": "clash" } }]),
+      frame(2, "A", 1, [save]),
+    ]);
+    expect((await local.outcome(save.id))?.status).toBe(withText ? "synced" : "refused");
+    expect(local.store.get("x")?.val.name).toBe("clash");
+    if (withText) expect(local.store.get("y")?.val.body).toBe("local");
+    else expect(local.store.get("y")?.vdeleted ?? true).toBe(true);
+  });
+}
