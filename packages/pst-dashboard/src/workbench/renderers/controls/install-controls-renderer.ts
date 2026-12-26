@@ -1,11 +1,12 @@
 import { LoadingState } from "@pstdio/ui";
-import { createElement, lazy, Suspense } from "react";
+import { createElement, Suspense } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore } from "../../model";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
+import { createLazyPanel } from "../lazy-panel";
 
-const WorkbenchControlsView = lazy(() =>
-  import("./controls-view").then((module) => ({ default: module.WorkbenchControlsView })),
-);
+const WorkbenchControlsView = createLazyPanel(async () => ({
+  default: (await import("./controls-view")).WorkbenchControlsView,
+}));
 
 // Track per-core installation so repeated <Workbench> renders are idempotent.
 const installed = new WeakSet<WorkbenchCore>();

@@ -43,6 +43,9 @@ test("Packaged launches verify the binary against the exact manifest checked dur
     await expect(bundled.validateSidecarArtifact(options)).rejects.toThrow("version_mismatch");
     expect(probes).toBe(1);
 
+    await expect(inspectSidecarArtifact({ ...options, appVersion: "1.2.4" })).rejects.toThrow("version_mismatch");
+    expect(probes).toBe(1);
+
     // Every portable launch must still hash the executable. Replacing both writable
     // files with a mutually consistent pair must not overrule the application's pin.
     await verifier.prepare();
@@ -52,6 +55,7 @@ test("Packaged launches verify the binary against the exact manifest checked dur
     manifest.checksum = createHash("sha256").update("replaced").digest("hex");
     writeFileSync(manifestPath, JSON.stringify(manifest));
     await expect(verifier.resolve(signal)).rejects.toThrow("checksum_mismatch");
+    await expect(bundled.validateSidecarArtifact(options)).rejects.toThrow("checksum_mismatch");
     expect(probes).toBe(1);
   } finally {
     rmSync(root, { recursive: true, force: true });

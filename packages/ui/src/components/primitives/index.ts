@@ -33,7 +33,6 @@ export { Radio, RadioGroup } from "./radio";
 export { ReadErrorRecovery } from "./read-error-recovery";
 export { reorderMotion, reorderPreview, reorderShift } from "./reorder-motion";
 export { ResourceBadge } from "./resource-badge";
-export { createRetryableView } from "./retryable-view";
 export { ScrollArea } from "./scroll-area";
 export type { SegmentedControlOption, SegmentedControlProps } from "./segmented-control";
 export { SegmentedControl } from "./segmented-control";

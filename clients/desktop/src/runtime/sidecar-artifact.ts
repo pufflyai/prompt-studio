@@ -163,14 +163,14 @@ export const createSidecarVerification = (input: Omit<ValidateSidecarArtifactInp
     async resolve(signal: AbortSignal) {
       const current = pending;
       pending = undefined;
-      if (!current) return (await validate({ ...input, signal }, packagePin)).binaryPath;
+      if (!current) return (await validate({ ...input, signal }, Boolean(packagePin))).binaryPath;
       signal.throwIfAborted();
       const cancel = () => controller.abort();
       signal.addEventListener("abort", cancel, { once: true });
       try {
         const prepared = await current.catch(() => undefined);
         signal.throwIfAborted();
-        return (await validate({ ...input, signal }, packagePin, prepared)).binaryPath;
+        return (await validate({ ...input, signal }, Boolean(packagePin), prepared)).binaryPath;
       } finally {
         signal.removeEventListener("abort", cancel);
       }
@@ -185,7 +185,7 @@ export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInpu
 
 const validate = async (
   input: ValidateSidecarArtifactInput,
-  pin?: string,
+  allowVerifiedInstall = false,
   prepared?: Awaited<ReturnType<typeof prepareChecksum>>,
 ) => {
   const target = resolveSidecarTarget(input.platform, input.arch);
@@ -221,17 +221,21 @@ const validate = async (
 
   const manifestChecksum = createHash("sha256").update(bytes).digest("hex");
   const artifact = { binaryPath, manifestChecksum };
-  if (pin && pin !== manifestChecksum) {
+  if (packagePin && packagePin !== manifestChecksum) {
     throw new DesktopSidecarError(
       "checksum_mismatch",
       "The packaged runtime manifest does not match this application. Reinstall Prompt Studio Desktop.",
     );
   }
   // The trusted build checked the reported version against this exact manifest and binary.
-  if (pin && manifest.version !== input.appVersion) {
+  if (manifest.version !== input.appVersion) {
     throw new DesktopSidecarError("version_mismatch", "The packaged runtime and desktop versions do not match.");
   }
-  if (pin && isDebianInstall(input) && matchesDebianInstallation(manifest.checksum, manifestChecksum)) {
+  if (
+    allowVerifiedInstall &&
+    isDebianInstall(input) &&
+    matchesDebianInstallation(manifest.checksum, manifestChecksum)
+  ) {
     return artifact;
   }
 
@@ -247,9 +251,9 @@ const validate = async (
     );
   }
 
-  if (pin) return artifact;
+  if (allowVerifiedInstall) return artifact;
   const binaryVersion = await (input.readVersion ?? readBinaryVersion)(binaryPath, input.signal);
-  if (manifest.version !== input.appVersion || binaryVersion !== input.appVersion) {
+  if (binaryVersion !== input.appVersion) {
     throw new DesktopSidecarError(
       "version_mismatch",
       `Desktop ${input.appVersion} requires runtime ${input.appVersion}; found ${binaryVersion ?? "unreadable"}.`,

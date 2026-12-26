@@ -184,6 +184,7 @@
   "selectedEditorUnavailable": "Redigeraren för den markerade texten är inte tillgänglig",
   "connectDocumentFailed": "Det gick inte att ansluta till dokumentet.",
   "viewLoadFailed": "Det gick inte att läsa in vyn",
+  "viewLoadRecovery": "Spara ditt arbete och ladda sedan om Prompt Studio för att försöka igen.",
   "copyLink": "Kopiera länk",
   "openInSidePanel": "Öppna i sidopanelen",
   "loadingShort": "Läser in",

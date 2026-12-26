@@ -184,6 +184,7 @@
   "selectedEditorUnavailable": "所選文字的編輯器無法使用",
   "connectDocumentFailed": "無法連線至文件。",
   "viewLoadFailed": "無法載入此檢視",
+  "viewLoadRecovery": "請儲存工作內容，然後重新載入 Prompt Studio 再試一次。",
   "copyLink": "複製連結",
   "openInSidePanel": "在側邊面板開啟",
   "loadingShort": "正在載入",

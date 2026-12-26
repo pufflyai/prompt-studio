@@ -184,6 +184,7 @@
   "selectedEditorUnavailable": "L’éditeur du texte sélectionné est indisponible",
   "connectDocumentFailed": "Impossible de se connecter au document.",
   "viewLoadFailed": "Impossible de charger cette vue",
+  "viewLoadRecovery": "Enregistrez votre travail, puis rechargez Prompt Studio pour réessayer.",
   "copyLink": "Copier le lien",
   "openInSidePanel": "Ouvrir dans le panneau latéral",
   "loadingShort": "Chargement",
