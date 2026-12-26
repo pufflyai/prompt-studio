@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,9 @@ import { createDocumentRelay } from "pst-sync/relay";
 import { openStore, Replica } from "pstdio-records";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport } from "./asset-types";
+import * as decoder from "./decoder/budget";
 import { InvalidRecordsPayloadError } from "./decoder/errors";
+import { publishLatestState } from "./latest-state";
 import { drainPending, RelayTransport } from "./relay-transport";
 import { applyInlineUpdate, readRemote } from "./remote-reader";
 import { encode } from "./wire";
@@ -95,6 +97,84 @@ test("invalid optional bytes and referenced blobs do not advance or quarantine t
     globalThis.fetch = fetch;
   }
 });
+
+test("local decode exhaustion leaves a durable sequence retryable without quarantine", async () => {
+  const { input, envelope, batch, reopen } = await setup();
+  const update = await envelope(batch);
+  input.relay.read = async () => ({ status: "updates", state: null, lastSequence: 1, updates: [update], more: false });
+  const budget = Buffer.byteLength(JSON.stringify(batch)) - 1;
+  const limited = spyOn(decoder, "decodeBudget").mockReturnValue(budget);
+  try {
+    await expect(applyInlineUpdate(input, update)).rejects.toThrow("decode budget");
+    await expect(readRemote(input)).rejects.toThrow("decode budget");
+  } finally {
+    limited.mockRestore();
+  }
+  const replica = reopen();
+  expect(replica.meta()).toMatchObject({ appliedSeq: 0, quarantined: [], tailBytes: 0 });
+  expect(replica.store.count()).toBe(0);
+  await readRemote({ ...input, replica });
+  expect(replica.meta().appliedSeq).toBe(1);
+  expect(replica.store.get("item")?.val.value).toBe("accepted");
+});
+
+test("a locally unreadable batch remains durable and pending until a successful retry", async () => {
+  const { input, envelope, reopen } = await setup();
+  const { replica, origin, space } = input;
+  new RelayTransport(replica, { origin, space, access: async () => ({ token: "unused", expiresAt: "" }) });
+  replica.saveValue("item", "test/item", { title: "pending" });
+  const publish = () =>
+    drainPending(replica, async (counter, saves) => {
+      const update = await envelope({ device: replica.device, counter, saves });
+      await applyInlineUpdate(input, update);
+    });
+  const limited = spyOn(decoder, "decodeBudget").mockReturnValue(32);
+  try {
+    await expect(publish()).rejects.toBeInstanceOf(decoder.RecordsDecodeBudgetError);
+  } finally {
+    limited.mockRestore();
+  }
+  expect(replica.pendingCount()).toBe(1);
+  expect(replica.meta().appliedSeq).toBe(0);
+  await publish();
+  const saved = reopen();
+  expect(saved.pendingCount()).toBe(0);
+  expect(saved.meta().appliedSeq).toBe(1);
+  expect(saved.store.get("item")?.val.title).toBe("pending");
+});
+
+for (const kind of ["frame", "control"] as const)
+  test(`an unreadable ${kind} cannot publish a latest state or retire dirty pages`, async () => {
+    const { input, envelope, batch } = await setup();
+    await applyInlineUpdate(input, await envelope(batch));
+    const { dirty } = input.replica.meta();
+    expect(dirty.length).toBeGreaterThan(0);
+    let replaced = 0;
+    let uploaded = 0;
+    input.relay.blobs.put = async () => {
+      uploaded++;
+    };
+    input.relay.blobs.get = async () => {
+      throw new Error("Unexpected page download");
+    };
+    input.relay.replace = async () => {
+      replaced++;
+      return true;
+    };
+    const original = decoder.decodeBudget;
+    const limited = spyOn(decoder, "decodeBudget").mockImplementation((part) => (part === kind ? 32 : original(part)));
+    try {
+      await expect(publishLatestState(input, null)).rejects.toBeInstanceOf(decoder.RecordsDecodeBudgetError);
+    } finally {
+      limited.mockRestore();
+    }
+    if (kind === "frame") expect(uploaded).toBe(0);
+    expect(replaced).toBe(0);
+    expect(input.replica.meta()).toMatchObject({ dirty, manifest: null });
+    expect(await publishLatestState(input, null)).toBe(true);
+    expect(replaced).toBe(1);
+    expect(input.replica.meta().dirty).toEqual([]);
+  });
 
 test("valid optional updates use the durable merge path and storage failures propagate", async () => {
   const { input, envelope, batch } = await setup();
