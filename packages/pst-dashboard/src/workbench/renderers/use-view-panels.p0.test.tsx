@@ -111,6 +111,12 @@ test("a narrow workspace file view offers its tree until a file is chosen", asyn
   expect(open()).toEqual(["tree"]);
   await render({ workbench, panels, file: "src/other.ts" });
   expect(open()).toEqual([]);
+  // Wide enough for one panel at a time to end, but not for the tree beside a file.
+  await render({ workbench, panels });
+  await resize(600);
+  expect(open()).toEqual(["tree"]);
+  await render({ workbench, panels, file: "src/app.ts" });
+  expect(open()).toEqual([]);
 });
 
 test("panel choices survive a reload and a change of page scope, while narrow choices stay temporary", async () => {
