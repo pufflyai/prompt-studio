@@ -6,7 +6,10 @@ type SaveLogin = Parameters<typeof startNativeLogin>[1];
 export const createNativeLoginRequests = (
   save: (origin: string, ...args: Parameters<SaveLogin>) => ReturnType<SaveLogin>,
   changed: () => void,
-  resolveProvider?: (origin: string, provider: AccountSignInProvider) => Promise<AccountSignInProvider | undefined>,
+  resolveEnrollmentProvider?: (
+    origin: string,
+    provider: AccountSignInProvider,
+  ) => Promise<AccountSignInProvider | undefined>,
 ) => {
   let current: { id: string; request: ReturnType<typeof startNativeLogin> } | undefined;
   let mutations = Promise.resolve();
@@ -33,9 +36,9 @@ export const createNativeLoginRequests = (
       const requested = ++requestOrder;
       const resolving = typeof target !== "string";
       const origin = typeof target === "string" ? target : await mutations.then(target);
-      const resolve = provider && resolveProvider;
+      const resolve = provider && resolveEnrollmentProvider;
       // Capability checks must not block cancellation or logout for the active callback.
-      const selected = provider && resolve ? await resolve(origin, provider) : provider;
+      const enrollmentProvider = provider && resolve ? await resolve(origin, provider) : provider;
       const assertCurrent = () => {
         if (closed) throw new Error("Account is closed");
         if ((resolving || resolve) && requested < acceptedOrder)
@@ -49,7 +52,13 @@ export const createNativeLoginRequests = (
         await clear();
         assertCurrent();
         const id = crypto.randomUUID();
-        const request = startNativeLogin(origin, (...args) => save(origin, ...args), changed, selected);
+        // Even legacy managers can receive the explicit choice in the browser URL.
+        const request = startNativeLogin(
+          origin,
+          (token, signal, user) => save(origin, token, signal, { ...user, provider: enrollmentProvider }),
+          changed,
+          provider,
+        );
         current = { id, request };
         changed();
         return { id, url: request.url };

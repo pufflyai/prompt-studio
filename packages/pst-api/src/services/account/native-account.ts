@@ -135,7 +135,7 @@ const nativeTeamActions = (
   prepareTeamProject: teams.prepareProject,
 });
 
-const resolveProvider = async (origin: string, provider: AccountSignInProvider) => {
+const resolveEnrollmentProvider = async (origin: string, provider: AccountSignInProvider) => {
   // Pre-discovery managers reject additional enrollment fields. They only support Google.
   const { providers, legacy } = await readSignInProviders(origin);
   if (providers.includes(provider)) return legacy ? undefined : provider;
@@ -156,7 +156,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   const logins = createNativeLoginRequests(
     (...args) => finalizeDeviceLogin({ store, environment: input.environment, refresh }, ...args),
     changes.notify,
-    resolveProvider,
+    resolveEnrollmentProvider,
   );
   const cloud = createNativeCloudState();
   const { projectsFor } = cloud;

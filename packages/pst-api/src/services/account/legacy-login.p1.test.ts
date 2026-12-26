@@ -40,6 +40,7 @@ test.each([
   });
   try {
     const start = new URL((await account.login(origin, "google")).url);
+    expect(start.searchParams.get("provider")).toBe("google");
     const callback = new URL(start.searchParams.get("callback")!);
     callback.searchParams.set("state", start.searchParams.get("state")!);
     callback.searchParams.set("code", "fixture");
