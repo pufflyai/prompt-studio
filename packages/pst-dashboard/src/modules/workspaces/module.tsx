@@ -18,8 +18,8 @@ export const createWorkspacesModule = () =>
       ctx.modes.registerMode({
         id: "project",
         label: "Project",
-        panels: ["main", "secondary", "side"],
-        regionSettings: { side: { alwaysShowTabs: true }, secondary: { alwaysShowTabs: true } },
+        panels: ["main", "side"],
+        regionSettings: { side: { alwaysShowTabs: true } },
         activate: () => undefined,
       });
       ctx.resources.registerKind({

@@ -6,6 +6,7 @@ import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import journal from "../../drizzle/meta/_journal.json" with { type: "file" };
 import { isExperimentalSqliteEnabled } from "../provider";
 import { attachDatabaseAuthority } from "./database-authority";
+import { prepareInboxRetirement } from "./retire-inbox";
 import * as schema from "./schemas.sqlite";
 import { admitSqliteHome, canonicalSqliteHome, inspectSqliteHome, lockSqliteHome } from "./sqlite-home";
 
@@ -31,6 +32,7 @@ export const openSqliteDatabase = (options: { home: string; experimental?: boole
     const db = drizzle(sqlite, { schema });
     attachDatabaseAuthority(db, path);
     // Bun keeps embedded SQL next to the journal even when it bundles this module into another chunk.
+    prepareInboxRetirement(sqlite, path);
     migrate(db, { migrationsFolder: dirname(dirname(String(journal))) });
     if (path !== ":memory:") chmodSync(path, 0o600);
     const opened = sqlite;

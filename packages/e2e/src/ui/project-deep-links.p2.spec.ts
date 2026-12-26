@@ -1,9 +1,6 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { uiOrigin as apiBase } from "../ui-server";
-import { test } from "./helpers/notification-settings";
-
-test.use({ notificationsEnabled: true });
 
 const createProject = async (request: import("@playwright/test").APIRequestContext, name: string) => {
   const response = await request.post(`${apiBase}/v1/projects`, { data: folderProjectInput({ name }) });

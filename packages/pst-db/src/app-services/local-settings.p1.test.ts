@@ -10,17 +10,15 @@ test("host settings retain creation identity and isolated device values", async 
     expect(await settings.getStored()).toBeNull();
     const first = await settings.get();
     expect(first).toMatchObject({
-      notifications_enabled: false,
-      machine_tokens_enabled: false,
-      max_concurrent_sessions: null,
+      teams_enabled: false,
     });
-    const updated = await settings.update({ notifications_enabled: true, max_concurrent_sessions: 3 });
+    const updated = await settings.update({ teams_enabled: true, managed_extensions_enabled: true });
     expect(updated).toMatchObject({
       created_at: first.created_at,
-      notifications_enabled: true,
-      max_concurrent_sessions: 3,
+      teams_enabled: true,
+      managed_extensions_enabled: true,
     });
-    expect((await settings.update({ max_concurrent_sessions: null })).max_concurrent_sessions).toBeNull();
+    expect((await settings.update({ teams_enabled: false })).teams_enabled).toBe(false);
     const environment = createSqliteEnvironmentAppService(connection.db);
     const [a, b] = await Promise.all([environment.get(), environment.get()]);
     expect(a).toEqual(b);

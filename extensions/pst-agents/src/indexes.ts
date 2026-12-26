@@ -98,6 +98,9 @@ export const scheduledWakeIndex = {
   name: "scheduled-wakes",
   keyPrefix: "scheduled-wake:",
   fields: {
+    profileGeneration: { path: ["profileGeneration"], type: "string" },
+    cancelled: { path: ["cancelled"], type: "boolean" },
+    jobId: { path: ["job", "id"], type: "string" },
     key: { path: ["key"], type: "string" },
     id: { path: ["id"], type: "string" },
     agentId: { path: ["agentId"], type: "string" },

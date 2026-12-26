@@ -4,9 +4,6 @@ export const seedSidenavStory = (projectId: string) => {
   getWriter("settings")?.truncateAndWrite([
     {
       id: "global",
-      max_concurrent_sessions: null,
-      notifications_enabled: true,
-      machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
     },
@@ -50,33 +47,6 @@ export const seedSidenavStory = (projectId: string) => {
       root_path: "/repo",
       archived: false,
       workspace_shorthand: "default",
-    },
-  ]);
-  getWriter("notifications")?.truncateAndWrite([
-    {
-      id: "notification-1",
-      project_id: projectId,
-      title: "Review generated ticket summary",
-      body: "The planner has an update ready for review.",
-      kind: "needs_review",
-      priority: "normal",
-      status: "open",
-      source: "dashboard",
-      origin: "core",
-      source_extension_id: null,
-      actor_type: "agent",
-      actor_id: null,
-      target_json: null,
-      related_json: [],
-      actions_json: [],
-      dedupe_key: "story-notification",
-      metadata_json: null,
-      created_at: "2026-06-24T09:30:00Z",
-      updated_at: "2026-06-24T09:30:00Z",
-      read_at: null,
-      resolved_at: null,
-      snoozed_until: null,
-      expires_at: null,
     },
   ]);
 };

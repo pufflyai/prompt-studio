@@ -46,7 +46,6 @@ export const createApplicationMenuTemplate = (
         command("dashboard.openCommandPalette", "Search…"),
         command("dashboard.openProjects", "Open Project…"),
         command("workbench.toggleSideBar", "Toggle Sidebar"),
-        command("dashboard.openNotifications", "Notifications"),
         { type: "separator" },
         command("workbench.action.navigateBack", "Back"),
         command("workbench.action.navigateForward", "Forward"),

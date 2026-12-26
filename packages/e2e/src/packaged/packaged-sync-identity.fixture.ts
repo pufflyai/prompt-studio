@@ -73,7 +73,7 @@ export const createPackagedSyncIdentity = () => {
     },
     async request(request: Request, path: string, origin: string) {
       if (path === "/v1/sign-in-providers" && request.method === "GET")
-        return Response.json({ microsoft: microsoftSignIn });
+        return Response.json({ google: true, github: true, microsoft: microsoftSignIn });
       if (path === "/v1/native-login" && request.method === "GET")
         return new Response("Controlled sign-in. Complete or cancel through the test.", {
           headers: { "content-type": "text/plain; charset=utf-8" },

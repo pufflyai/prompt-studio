@@ -70,7 +70,6 @@ import {
   FAKE_ID,
   waitForCompleted,
 } from "../../sessions/endpoints/session-attachments.test-utils";
-import { createSessionScheduler } from "../../sessions/session-scheduler";
 
 testWithApp("extensions can create and open a session before sending its first message", async (open) => {
   const isolated = await createIsolatedApp(open);
@@ -128,65 +127,50 @@ const observeSessionRun = (isolated: EndpointApp, sessionId: string) => {
   return { completion: completion.promise, unsubscribe };
 };
 
-for (const queued of [false, true]) {
-  testWithApp(
-    `the first ${queued ? "queued" : "immediate"} extension message keeps its chosen parameters and model`,
-    async (open) => {
-      const starts: HarnessStartInput[] = [];
-      const record = createTestHarnessRecord("configured", {
-        provider: {
-          params: { safe: { type: "boolean", required: true } },
-          listModels: () => [{ id: "chosen-model" }],
-          start: (_ctx, input) => {
-            starts.push(input);
-            return {
-              agentSessionId: "configured-first",
-              done: Promise.resolve({ status: "completed" }),
-              stop: () => {},
-            };
-          },
-        },
-      });
-      const isolated = await open({ harnessRegistry: createTestHarnessRegistry([record]) });
-      let unsubscribe: (() => void) | undefined;
-      try {
-        const project = await createProject(isolated.app, "Configured idle session");
-        const api = createSessionsApi(isolated.deps, {
-          projectId: project.id,
-          project: { id: project.id, name: "Configured idle session", shorthand: "CI" },
-        });
-        const session = await api.create({
-          title: "Connect with parameters",
-          harness: { harnessId: record.id, model: "chosen-model", params: { safe: true } },
-        });
-        if (queued) {
-          await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
-          await isolated.deps.sessionService.create(
-            { project_id: project.id, title: "Reserved capacity", agent: record.id },
-            { emitStartedHook: false },
-          );
-        }
-        // Selected-model writes can publish the idle completed row before this run starts.
-        const observed = observeSessionRun(isolated, session.id);
-        unsubscribe = observed.unsubscribe;
-        await api.followup({ sessionId: session.id, prompt: "First configured message" });
-        if (queued) {
-          expect((await api.get(session.id))?.status).toBe("queued");
-          await isolated.deps.settingsService.update({ max_concurrent_sessions: null });
-          await createSessionScheduler(isolated.deps).drainQueue();
-        }
-        expect(await observed.completion).toBe("completed");
-        expect(await api.get(session.id)).toMatchObject({ status: "completed" });
-        expect(starts).toHaveLength(1);
-        expect(starts[0]).toMatchObject({
-          prompt: "First configured message",
-          model: "chosen-model",
-          params: { safe: true },
-        });
-      } finally {
-        unsubscribe?.();
-        await isolated.close();
-      }
+testWithApp(`the first extension message keeps its chosen parameters and model`, async (open) => {
+  const starts: HarnessStartInput[] = [];
+  const record = createTestHarnessRecord("configured", {
+    provider: {
+      params: { safe: { type: "boolean", required: true } },
+      listModels: () => [{ id: "chosen-model" }],
+      start: (_ctx, input) => {
+        starts.push(input);
+        return {
+          agentSessionId: "configured-first",
+          done: Promise.resolve({ status: "completed" }),
+          stop: () => {},
+        };
+      },
     },
-  );
-}
+  });
+  const isolated = await open({ harnessRegistry: createTestHarnessRegistry([record]) });
+  let unsubscribe: (() => void) | undefined;
+  try {
+    const project = await createProject(isolated.app, "Configured idle session");
+    const api = createSessionsApi(isolated.deps, {
+      projectId: project.id,
+      project: { id: project.id, name: "Configured idle session", shorthand: "CI" },
+    });
+    const session = await api.create({
+      title: "Connect with parameters",
+      harness: { harnessId: record.id, model: "chosen-model", params: { safe: true } },
+    });
+
+    // Selected-model writes can publish the idle completed row before this run starts.
+    const observed = observeSessionRun(isolated, session.id);
+    unsubscribe = observed.unsubscribe;
+    await api.followup({ sessionId: session.id, prompt: "First configured message" });
+
+    expect(await observed.completion).toBe("completed");
+    expect(await api.get(session.id)).toMatchObject({ status: "completed" });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toMatchObject({
+      prompt: "First configured message",
+      model: "chosen-model",
+      params: { safe: true },
+    });
+  } finally {
+    unsubscribe?.();
+    await isolated.close();
+  }
+});

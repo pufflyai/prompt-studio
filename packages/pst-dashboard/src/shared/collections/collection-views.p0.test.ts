@@ -188,7 +188,7 @@ test("a delayed reconciliation read cannot replace a newer local move", async ()
     response.resolve(Response.json({}));
     await reading.promise;
     await source.getSnapshot()!.onReorderViews!(["a", "c", "b"]);
-    read.resolve(Response.json({ views: ["b", "a", "c"].map((id) => ({ id })) }));
+    read.resolve(Response.json({ nextCursor: null, items: ["b", "a", "c"].map((id) => ({ id })) }));
     await first;
     expect(ids(source)).toEqual(["a", "c", "b"]);
   } finally {
@@ -226,7 +226,7 @@ test.each(["order", "title"])("a delayed reconciliation read respects newer sync
       writer.upsert(row("b", 1));
       writer.upsert(row("a", 2));
     } else writer.upsert({ ...row("a", 1), title: "Renamed" });
-    read.resolve(Response.json({ views: ["b", "a", "c"].map((id) => ({ id })) }));
+    read.resolve(Response.json({ nextCursor: null, items: ["b", "a", "c"].map((id) => ({ id })) }));
     await save;
     expect(ids(source)).toEqual(change === "order" ? ["c", "b", "a"] : ["b", "a", "c"]);
     if (change === "title") expect(source.getSnapshot()!.views[1]!.title).toBe("Renamed");
@@ -261,7 +261,7 @@ test("partial saved positions during reconciliation keep the intended order", as
     response.resolve(Response.json({}));
     await reading.promise;
     writer.upsert(row("c", 0));
-    read.resolve(Response.json({ views: ["c", "a", "b"].map((id) => ({ id })) }));
+    read.resolve(Response.json({ nextCursor: null, items: ["c", "a", "b"].map((id) => ({ id })) }));
     await save;
     expect(ids(source)).toEqual(["c", "a", "b"]);
     writer.upsert(row("a", 1));

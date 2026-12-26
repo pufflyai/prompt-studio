@@ -1,4 +1,4 @@
-import type { AccountSignInError, TeamAccount } from "pst-sync-contracts";
+import type { AccountSignInError, AccountSignInProvider, TeamAccount } from "pst-sync-contracts";
 
 export {
   type AccountSignInError,
@@ -30,6 +30,8 @@ export interface CloudDeploymentStatus {
   deploymentOrigin: string | null;
   managerOrigin: string;
   activeManagerOrigin: string | null;
+  /** Enabled choices in preference order. Omitted while signed in or on older hosts. Empty when discovery is unavailable. */
+  signInProviders?: AccountSignInProvider[];
 }
 
 export interface CloudDeploymentSelection {

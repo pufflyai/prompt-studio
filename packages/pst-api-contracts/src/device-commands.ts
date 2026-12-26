@@ -60,8 +60,6 @@ const commandSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("session.approve"), id, input: approvalInputSchema.strict() }),
   z.strictObject({ type: z.literal("session.interrupt"), id }),
-  /** @deprecated Device workspace limits retire in API 0.7. */
-  z.strictObject({ type: z.literal("workspace.capacity") }),
   z.strictObject({
     type: z.literal("workspace.create"),
     input: extensionWorkspaceCreateInputSchema.omit({ deviceId: true }).strict(),
@@ -96,13 +94,7 @@ const commandSchema = z.discriminatedUnion("type", [
     mode: z.enum(["current", "fork_point"]).optional(),
   }),
 ]);
-/** The workspace.capacity command is deprecated and will be removed in API 0.7. */
-export type DeviceCommand =
-  | Exclude<z.infer<typeof commandSchema>, { type: "workspace.capacity" }>
-  | {
-      /** @deprecated Device workspace limits retire in API 0.7. */
-      type: "workspace.capacity";
-    };
+export type DeviceCommand = z.infer<typeof commandSchema>;
 export const deviceCommandSchema: z.ZodType<DeviceCommand> = commandSchema;
 export const deviceCommandResultSchema = z.strictObject({
   status: z.number().int().min(200).max(599),

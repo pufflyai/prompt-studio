@@ -91,7 +91,11 @@ for (const last of [6, 7]) {
           }),
         );
       expect(await auth.jwks()).toEqual(signingKeys);
-      expect(await (await request("/v1/sign-in-providers")).json()).toEqual({ microsoft: true });
+      expect(await (await request("/v1/sign-in-providers")).json()).toEqual({
+        google: true,
+        microsoft: true,
+        github: false,
+      });
       expect(await (await request("/v1/workbenches")).json()).toEqual([{ workbenchId: "personal" }]);
       const personal = await request("/v1/workbenches/personal/keys");
       expect(personal.status).toBe(200);

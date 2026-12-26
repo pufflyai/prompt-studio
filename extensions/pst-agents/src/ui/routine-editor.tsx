@@ -1,9 +1,8 @@
-import { Box, Button, Card, Field, HStack, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Card, Field, HStack, Input } from "@chakra-ui/react";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { ErrorMessage, type Translate } from "./shared";
 
 interface RoutineFields {
-  revision?: string;
   name: string;
   prompt: string;
 }
@@ -30,11 +29,6 @@ export function RoutineEditor({ t, edit, busy, unavailable, error, onChange, onS
         </Field.Root>
         <Field.Root required>
           <Field.Label>{t("routines.editorPrompt", "Prompt")}</Field.Label>
-          {edit.revision && (
-            <Text textStyle="label/S/regular" color="fg.muted">
-              {t("routines.savedVersion", "Saved version")} · {edit.revision.slice(0, 8)}
-            </Text>
-          )}
           <Box
             w="full"
             minH="28"

@@ -5,8 +5,8 @@ import type { ManagerAuthConfig } from "./auth-config";
 import { account, user } from "./auth-schema";
 import type { ManagerDatabase } from "./database";
 import { microsoftIssuerSchema } from "./microsoft-provider";
-import { googleIssuer } from "./provider-identity";
-import { accounts, devices } from "./schema";
+import { githubIssuer, googleIssuer } from "./provider-identity";
+import { accounts, devices, githubProfiles } from "./schema";
 
 const pageSize = 50;
 
@@ -19,6 +19,7 @@ export function createDirectoryReader(db: ManagerDatabase, config: ManagerAuthCo
 }
 
 async function accountDirectory(db: ManagerDatabase, cursor: string, clientId?: string) {
+  const github = eq(accounts.ownerIssuer, githubIssuer);
   const google = eq(accounts.ownerIssuer, googleIssuer);
   const microsoft = sql`${accounts.ownerIssuer} like 'https://login.microsoftonline.com/%/v2.0'`;
   const rows = await db
@@ -29,6 +30,7 @@ async function accountDirectory(db: ManagerDatabase, cursor: string, clientId?: 
       subject: accounts.ownerSubject,
       createdAt: user.createdAt,
       email: user.email,
+      githubEmail: githubProfiles.email,
       image: user.image,
       verified: user.emailVerified,
       microsoftToken: sql<string | null>`case when ${microsoft} then ${account.idToken} end`,
@@ -38,6 +40,7 @@ async function accountDirectory(db: ManagerDatabase, cursor: string, clientId?: 
     .leftJoin(
       account,
       or(
+        and(github, eq(account.providerId, "github"), eq(account.accountId, accounts.ownerSubject)),
         and(google, eq(account.providerId, "google"), eq(account.accountId, accounts.ownerSubject)),
         and(
           microsoft,
@@ -46,17 +49,21 @@ async function accountDirectory(db: ManagerDatabase, cursor: string, clientId?: 
         ),
       ),
     )
+    .leftJoin(githubProfiles, and(github, eq(githubProfiles.subject, accounts.ownerSubject)))
     .leftJoin(user, eq(user.id, account.userId))
     .leftJoin(devices, and(eq(devices.accountId, accounts.id), isNull(devices.removedAt)))
     .where(and(isNotNull(accounts.ownerIssuer), gt(accounts.id, cursor)))
-    .groupBy(accounts.id, user.id, account.id)
+    .groupBy(accounts.id, user.id, account.id, githubProfiles.subject)
     .orderBy(asc(accounts.id))
     .limit(pageSize + 1);
   const items = rows.slice(0, pageSize).map((row) => {
     const { id, state, issuer, subject, createdAt, lastSeenAt } = row;
     let provider = "Other";
     let email: string | null = null;
-    if (issuer === googleIssuer) {
+    if (issuer === githubIssuer) {
+      provider = "GitHub";
+      email = row.githubEmail;
+    } else if (issuer === googleIssuer) {
       provider = "Google";
       if (row.verified && z.email().safeParse(row.email).success) email = row.email;
     } else if (issuer && microsoftIssuerSchema.safeParse(issuer).success) {

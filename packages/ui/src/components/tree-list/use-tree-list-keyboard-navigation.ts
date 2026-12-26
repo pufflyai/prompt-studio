@@ -91,7 +91,8 @@ export const useTreeListKeyboardNavigation = (input: {
       const neighbour = findRecoveryTarget(previousIds, ids, focusedRowId);
       if (neighbour) {
         setFocusedRowId(neighbour);
-        findRowElement(rootRef.current, neighbour)?.focus();
+        // The neighbor of a row dragged out of the list may be far from the part in view.
+        findRowElement(rootRef.current, neighbour)?.focus({ preventScroll: true });
       }
       return;
     }

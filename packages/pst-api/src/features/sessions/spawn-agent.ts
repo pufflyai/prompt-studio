@@ -82,12 +82,13 @@ const runAgentSession = async (input: SpawnInput, deps: SpawnDeps, resume?: Resu
   input.signal?.throwIfAborted();
 
   const sender = submittedMessageSender(input);
-  const session = await withSessionInvocation(input, deps, entry, (invocationToken) => {
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken, bindCli) => {
     // Shutdown can release a pending harness lookup or claim read. Leave the
     // durable request for recovery if the provider has not started yet.
     if (input.submittedQueuePosition !== undefined) deps.sessionQueueLifecycle?.hostShutdown.throwIfAborted();
     const request = {
       invocationToken,
+      bindCli,
       prompt: input.prompt,
       attachments: input.attachments,
       model: input.model,

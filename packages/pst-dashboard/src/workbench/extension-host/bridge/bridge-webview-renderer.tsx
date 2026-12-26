@@ -2,7 +2,6 @@ import type { NativeDocumentTarget } from "pst-api-contracts";
 import type { WebviewHostProps } from "pst-api-contracts/extension-kernel";
 import type { ThemePreference, WebviewSizing } from "pst-extensions/bridge/contract";
 import { createHostEventPublisher, type HostEventPublisher } from "pst-extensions/bridge/host";
-import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   WorkbenchCore,
   WorkbenchPanelInstance,
@@ -10,15 +9,10 @@ import type {
   WorkbenchRendererRegistration,
 } from "../../model";
 import { captureViewerHost } from "../../model/controllers/resource-viewers/viewer-host-continuity";
-import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
 import { BridgeWebviewFrame } from "./bridge-webview-frame";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
-import {
-  captureWebviewTerminalOwnerStop,
-  createExtensionWebviewHostCapabilities,
-  disposeWebviewTerminalOwner,
-} from "./extension-webview-host-capabilities";
+import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { createWorkbenchWebviewHostAdapters } from "./webview-host-capabilities";
 
 export interface BridgeWebviewRenderContext {
@@ -117,7 +111,6 @@ export const getBridgeWebviewHostEventPublisher = (
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    void runUserAction(workbench, workbenchText("closeTerminal"), () => disposeWebviewTerminalOwner(hostEvents));
     hostEvents.unbind();
     owners.delete(key);
     watch.dispose();
@@ -126,7 +119,6 @@ export const getBridgeWebviewHostEventPublisher = (
     get instanceId() {
       return host.widgetId;
     },
-    captureStop: () => captureWebviewTerminalOwnerStop(hostEvents),
     closePlacement(closedId) {
       if (closedId === host.widgetId) dispose();
     },
@@ -182,13 +174,6 @@ export const renderBridgeWebviewFrame = (input: {
       theme={createTheme(context)}
       capabilities={createExtensionWebviewHostCapabilities(
         createHostAdapters({ ...context, extensionId: ownerId ?? context.extensionId }),
-        JSON.stringify([
-          context.workbench.pages.store.getState().projectId,
-          ownerId ?? context.extensionId,
-          context.webviewId,
-          webview.runtimeUrl,
-          webview.moduleUrl,
-        ]),
       )}
       hostEvents={context.hostEvents}
     />

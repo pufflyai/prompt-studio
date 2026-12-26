@@ -18,15 +18,15 @@ test("the normal board route selects Records from the host mode and initializes 
       extensionRuntimeCatalog: f.catalog,
     };
     const app = new OpenAPIHono().route("/v1", createBoardViewsRoutes(deps));
-    const path = `/v1/projects/p/boards/${WORKSPACES_COLLECTION_ID}/views`;
+    const path = `/v1/projects/p/boards/${WORKSPACES_COLLECTION_ID}/views/query`;
     const response = await app.request(path);
     expect(response.status).toBe(200);
-    const { views } = await response.json();
+    const { items: views } = await response.json();
     const ref = parseRecordViewAddress("p", views[0].id);
     expect(ref).toMatchObject({ ownerId: "core", kind: "view" });
     const core = f.records.forOwner({ projectId: "p", ownerId: "core" });
     expect((await core.get(ref.id))?.value.boardId).toBe(WORKSPACES_COLLECTION_ID);
-    expect((await (await app.request(path)).json()).views).toEqual(views);
+    expect((await (await app.request(path)).json()).items).toEqual(views);
   } finally {
     await host.cleanup();
     await f.close();

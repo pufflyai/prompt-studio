@@ -4,7 +4,7 @@ type CreateStandaloneWorkspaceInput = {
   projectId: string;
   deviceId?: string;
   providerId: string;
-  params?: Record<string, unknown>;
+  params?: Record<string, import("@pstdio/sdk/extensions").JsonValue>;
 };
 
 type Deps = {

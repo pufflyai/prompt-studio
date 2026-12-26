@@ -69,6 +69,64 @@ describe("registerExtensionContributions", () => {
     disposeExtensionContributions(registration);
   });
 
+  test("a connection alone gives an enabled tool a project settings page that retires with it", () => {
+    const workbench = createWorkbench();
+    const extensionId = metadata.extensions[0]!.id;
+    const registration = registerExtensionContributions({
+      ctx: workbench,
+      executeCommand: async () => response,
+      projectId: "project-1",
+      metadata: {
+        ...metadata,
+        connections: [
+          {
+            id: `${extensionId}.connection.reports`,
+            extensionId,
+            localId: "reports",
+            label: "Reports",
+            authType: "bearer",
+            supportsCheck: false,
+          },
+        ],
+      },
+    });
+    const panels = workbench.settings.listPanels();
+    expect(panels).toMatchObject([
+      { kind: "view", section: "extensions", scope: "project", extension: { id: extensionId }, title: "Connections" },
+    ]);
+    disposeExtensionContributions(registration);
+    expect(workbench.settings.listPanels()).toHaveLength(0);
+  });
+
+  test("a tool with fields and a connection gets General and Connections pages under the same owner", () => {
+    const workbench = createWorkbench();
+    const extensionId = metadata.extensions[0]!.id;
+    const registration = registerExtensionContributions({
+      ctx: workbench,
+      executeCommand: async () => response,
+      projectId: "project-1",
+      metadata: {
+        ...metadata,
+        settingsDefinitions: [{ extensionId, key: "limit", type: "number", scope: "project" }],
+        connections: [
+          {
+            id: `${extensionId}.connection.crm`,
+            extensionId,
+            localId: "crm",
+            label: "CRM",
+            authType: "oauth",
+            supportsCheck: false,
+          },
+        ],
+      },
+    });
+    expect(workbench.settings.listPanels()).toMatchObject([
+      { extension: { id: extensionId }, title: "General" },
+      { extension: { id: extensionId }, title: "Connections" },
+    ]);
+    disposeExtensionContributions(registration);
+  });
+
   test("registers a settings placement against the extension View", () => {
     const workbench = createWorkbench();
     const extension = metadata.extensions[0]!;

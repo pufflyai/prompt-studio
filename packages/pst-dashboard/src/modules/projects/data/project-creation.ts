@@ -1,4 +1,4 @@
-import { createRequest } from "@pstdio/sdk/client";
+import { collectPages, createRequest } from "@pstdio/sdk/client";
 import type { CreateProjectInput } from "pst-api-contracts";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
@@ -129,7 +129,7 @@ export const getProjectCreation = createRuntimeState((owner) => {
         },
         async reconcile(project, signal) {
           if (project.setupPending) await waitForProjectSetup(project.id, signal);
-          const workspaces = await api.workspaces.list(project.id, { signal });
+          const workspaces = await collectPages((page) => api.workspaces.query(project.id, page, { signal }), signal);
           signal.throwIfAborted();
           const home = workspaces.find((workspace) => workspace.is_default);
           draft.setupFailed = Boolean(

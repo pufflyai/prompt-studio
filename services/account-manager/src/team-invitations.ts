@@ -8,8 +8,10 @@ import {
 import { account, user } from "./auth-schema";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
+import { githubIssuer } from "./provider-identity";
 import {
   accounts,
+  githubProfiles,
   googleIdentityClaims,
   microsoftIdentityClaims,
   teamInvitations,
@@ -71,11 +73,15 @@ export const listTeamMembers = (transaction: ManagerTransaction, accountId: stri
   transaction
     .select({
       userId: teamMembers.userId,
-      name: sql<string>`coalesce(max(${user.name}), ${teamMembers.userId})`,
+      name: sql<string>`coalesce(max(${githubProfiles.login}),max(${user.name}), ${teamMembers.userId})`,
       role: teamMembers.role,
     })
     .from(teamMembers)
     .innerJoin(accounts, eq(accounts.id, teamMembers.userId))
+    .leftJoin(
+      githubProfiles,
+      and(eq(accounts.ownerIssuer, githubIssuer), eq(githubProfiles.subject, accounts.ownerSubject)),
+    )
     .leftJoin(account, or(googleAccount, microsoftAccount))
     .leftJoin(user, rosterUser)
     .where(eq(teamMembers.accountId, accountId))

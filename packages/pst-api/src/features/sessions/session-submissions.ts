@@ -121,7 +121,7 @@ export const createSessionSubmissionsApi = (
       owner_id: login ? JSON.stringify([login.managerOrigin, login.accountId]) : "local",
       extension_id: scope.extensionId,
       key,
-      device_id: deps.workspaceCapacityService.deviceId,
+      device_id: deps.localDevice.deviceId,
     };
   };
   const receipt = async (

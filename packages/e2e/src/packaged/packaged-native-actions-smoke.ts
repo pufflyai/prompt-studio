@@ -246,11 +246,11 @@ export const expectPackagedNativeActions = async (input: {
   expect(await (await execute("run", { value: "explicit" })).json()).toMatchObject({
     outcome: { status: "success", value: { value: "explicit" } },
   });
-  const providers = await fetch(`${input.baseUrl}/v1/projects/${input.projectId}/workspace-providers`, {
+  const providers = await fetch(`${input.baseUrl}/v1/projects/${input.projectId}/workspace-providers/query`, {
     headers: input.headers,
   });
   expect(providers.status).toBe(200);
-  expect(await providers.json()).toContainEqual(
+  expect((await providers.json()).items).toContainEqual(
     expect.objectContaining({
       id: "test.native-actions.workspace-type.machine",
       params: {

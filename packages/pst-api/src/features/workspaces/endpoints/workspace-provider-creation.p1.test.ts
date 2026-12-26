@@ -121,9 +121,9 @@ describeProjectApp("workspace provider creation", (setup) => {
     const folder = join(root, "plain");
     await mkdir(folder);
     const project = await createProject(folder);
-    const response = await app.request(`/v1/projects/${project.id}/workspace-providers`);
+    const response = await app.request(`/v1/projects/${project.id}/workspace-providers/query`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([]);
+    expect((await response.json()).items).toEqual([]);
   });
 
   test("offers Git creation only after the project folder has a usable commit", async () => {
@@ -131,8 +131,8 @@ describeProjectApp("workspace provider creation", (setup) => {
     await mkdir(folder);
     execFileSync("git", ["init", "--quiet"], { cwd: folder });
     const project = await createProject(folder);
-    const url = `/v1/projects/${project.id}/workspace-providers`;
-    expect(await (await app.request(url)).json()).toEqual([]);
+    const url = `/v1/projects/${project.id}/workspace-providers/query`;
+    expect((await (await app.request(url)).json()).items).toEqual([]);
 
     await writeFile(join(folder, "README.md"), "Ready\n");
     execFileSync("git", ["add", "README.md"], { cwd: folder });
@@ -141,7 +141,7 @@ describeProjectApp("workspace provider creation", (setup) => {
       ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "Initial"],
       { cwd: folder },
     );
-    expect(await (await app.request(url)).json()).toEqual([
+    expect((await (await app.request(url)).json()).items).toEqual([
       expect.objectContaining({ id: "pstdio.worktree", params: { base: expect.objectContaining({ required: true }) } }),
     ]);
   });
@@ -149,7 +149,7 @@ describeProjectApp("workspace provider creation", (setup) => {
   test("offers extension cloud creation without a local folder or Git source", async () => {
     cloudAvailable = true;
     const project = await createProject();
-    const response = await app.request(`/v1/projects/${project.id}/workspace-providers`);
+    const response = await app.request(`/v1/projects/${project.id}/workspace-providers/query`);
     expect(await response.json()).toEqual([
       expect.objectContaining({ id: "example.cloud", label: "Cloud environment", params: cloudProvider.params }),
     ]);

@@ -73,7 +73,6 @@ export const layerStyles = defineLayerStyles({
       minWidth: "0",
       height: "full",
       "&[data-sortable]": { cursor: "grab" },
-      "&[data-dragging]": { opacity: 0.5 },
     },
   },
   dropIndicator: {
@@ -85,27 +84,25 @@ export const layerStyles = defineLayerStyles({
       pointerEvents: "none",
     },
   },
-  tabDropZone: {
-    value: {
-      _after: {
-        content: '""',
-        position: "absolute",
-        inset: "3xs",
-        borderWidth: "1px",
-        borderColor: "bg.drop",
-        borderRadius: "compact",
-        pointerEvents: "none",
-      },
-    },
-  },
-  // A targeted panel edge previews the docked panel's card.
+  // The area a dragged panel takes on release. The content below stays visible.
   panelDropPreview: {
     value: {
       borderRadius: "sm",
-      borderWidth: "1px",
+      borderWidth: "2px",
       borderColor: "bg.drop",
-      bg: "bg.drop/10",
+      bg: "bg.drop/15",
       overflow: "hidden",
+    },
+  },
+  panelDropLabel: {
+    value: {
+      maxWidth: "full",
+      paddingInline: "sm",
+      paddingBlock: "xs",
+      borderRadius: "sm",
+      bg: "bg",
+      color: "fg",
+      boxShadow: "sm",
     },
   },
   widgetDropIndicator: { value: dropDot },

@@ -112,7 +112,7 @@ testProjectHome(
       const { projectId, sourceFolder, git, post } = await prepareGit(handle, await realpath(root));
 
       const providers = async () =>
-        await (await handle.app.request(`/v1/projects/${projectId}/workspace-providers`)).json();
+        (await (await handle.app.request(`/v1/projects/${projectId}/workspace-providers/query`)).json()).items;
       expect(await providers()).toEqual([]);
       await enableGitWorkspaceProvider(handle, projectId);
       expect(await providers()).toMatchObject([{ id: "pstdio.worktree", params: { base: { defaultValue: "main" } } }]);

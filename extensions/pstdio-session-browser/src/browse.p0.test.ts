@@ -12,8 +12,13 @@ test("activity-ordered sessions keep date headings unique when older requests fi
   const earlier = new Date(yesterday);
   earlier.setDate(earlier.getDate() - 1);
   const items = [
-    { id: "finished", lastRequestStarted: yesterday.toISOString(), lastRequestEnded: today.toISOString() },
-    { id: "started", lastRequestStarted: today.toISOString(), lastRequestEnded: null },
+    {
+      id: "finished",
+      startedBy: "automation",
+      lastRequestStarted: yesterday.toISOString(),
+      lastRequestEnded: today.toISOString(),
+    },
+    { id: "started", startedBy: "agent", lastRequestStarted: today.toISOString(), lastRequestEnded: null },
     { id: "renamed", lastRequestStarted: yesterday.toISOString(), updatedAt: today.toISOString() },
     { id: "older", lastRequestStarted: yesterday.toISOString(), lastRequestEnded: null },
   ].map((session) => ({
@@ -31,6 +36,13 @@ test("activity-ordered sessions keep date headings unique when older requests fi
   });
   const sections = await browse(ctx, { renderer: { rendererId: "list" } });
   const nodes = sections.find((section) => section.id === "sessions")!.nodes;
+  expect(nodes.find((node) => node.id === "finished")?.tags).toMatchObject([
+    { icon: "clock", tooltip: expect.any(String) },
+  ]);
+  expect(nodes.find((node) => node.id === "started")?.tags).toMatchObject([
+    { icon: "bot", tooltip: expect.any(String) },
+  ]);
+  expect(nodes.find((node) => node.id === "renamed")?.tags).toBeUndefined();
   expect(new Set(nodes.map((node) => node.id)).size).toBe(nodes.length);
   expect(nodes.map((node) => node.resource?.id ?? node.label)).toEqual([
     { $l10n: "sessions.today", default: "Today" },

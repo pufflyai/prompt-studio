@@ -66,6 +66,7 @@ export const ErrorFallback = (props: ErrorFallbackProps) => {
       <AbsoluteCenter>
         <AlertMessage
           status="error"
+          dismissible={false}
           title={<Text textStyle="paragraph/M/medium">{label ?? "Something went wrong"}</Text>}
           endElement={onReset ? <Button onClick={onReset}>Try again</Button> : undefined}
         >

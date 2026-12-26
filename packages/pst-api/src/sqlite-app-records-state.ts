@@ -11,6 +11,7 @@ import {
 import { createFilesStorageService, createSessionLogStorage } from "pst-storage";
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
+import { apiLogger } from "./lib/logger";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
 import { createProjectWork } from "./services/project-work";
 import { createRecordProjectionStore } from "./services/record-storage/projections";
@@ -37,7 +38,12 @@ export const createSqliteAppRecordsState = (input: {
   cleanup: LocalResourceCleanupHandlers;
   projectWork?: ReturnType<typeof createProjectWork>;
 }) => {
-  deliverUpgradeNotifications(input.db);
+  deliverUpgradeNotifications(input.db, ({ projectId, count }) => {
+    apiLogger.warn(
+      { event: "automation.upgrade.interrupted", project_id: projectId, count },
+      "Automation runs did not resume after the upgrade. Check the archived runs before retrying.",
+    );
+  });
   const local = createSqliteCoreServices(input.db);
   const projectWork = input.projectWork ?? createProjectWork();
   const recordProjections = createRecordProjectionStore({
@@ -67,7 +73,7 @@ export const createSqliteAppRecordsState = (input: {
   const coreDeclarations = createCoreModelDeclarations({
     kindSignature: (owner, expected) => manager.records.kindSignature(owner, expected),
   });
-  const rollback = openRollbackJournal(input.home, input.db, local, input.eventBus);
+  const rollback = openRollbackJournal(input.home, local);
   const manager = createAppRecordsServices({
     projectWork,
     upgradeJournal: rollback?.journal,

@@ -24,23 +24,23 @@ afterEach(async () => {
 });
 
 describe("settings service", () => {
-  test("keeps notification opt-in and session capacity independent", async () => {
-    await expect(settingsService.get()).resolves.toMatchObject({ notifications_enabled: false });
-    await settingsService.update({ max_concurrent_sessions: 2 });
-    await settingsService.update({ notifications_enabled: true });
+  test("keeps team and policy visibility independent", async () => {
+    await expect(settingsService.get()).resolves.toMatchObject({ teams_enabled: false });
+    await settingsService.update({ managed_extensions_enabled: true });
+    await settingsService.update({ teams_enabled: true });
     await expect(settingsService.get()).resolves.toMatchObject({
-      notifications_enabled: true,
-      max_concurrent_sessions: 2,
+      teams_enabled: true,
+      managed_extensions_enabled: true,
     });
-    await settingsService.update({ max_concurrent_sessions: null });
+    await settingsService.update({ managed_extensions_enabled: false });
     await expect(settingsService.get()).resolves.toMatchObject({
-      notifications_enabled: true,
-      max_concurrent_sessions: null,
+      teams_enabled: true,
+      managed_extensions_enabled: false,
     });
-    await settingsService.update({ notifications_enabled: false });
-    await expect(settingsService.get()).resolves.toMatchObject({ notifications_enabled: false });
+    await settingsService.update({ teams_enabled: false });
+    await expect(settingsService.get()).resolves.toMatchObject({ teams_enabled: false });
   });
-  test("defaults max concurrent sessions to unlimited", async () => {
-    await expect(settingsService.get()).resolves.toMatchObject({ max_concurrent_sessions: null });
+  test("defaults policy visibility to off", async () => {
+    await expect(settingsService.get()).resolves.toMatchObject({ managed_extensions_enabled: false });
   });
 });

@@ -16,7 +16,7 @@ Choose **New conversation** on the project's **Home** page. The conversation ope
 
 - The workspace selector above the message field chooses where the agent works. **Project folder** uses your project's own files.
 - When an agent asks before running a tool or changing a file, approve or deny the request in the session.
-- When too many sessions run at once, new ones wait as `queued` and start in order. In **Settings → Workbench → Runtime**, turn on **Limit concurrent sessions** and set **Max concurrent sessions**; turn it off for no limit.
+Independent sessions can start together. A follow-up waits in its session’s queue while the agent is busy.
 
 From the terminal, run these inside the project folder:
 

@@ -23,8 +23,7 @@ testProjectHome(
             params: { path: root },
           },
         });
-        const created = await client.workspaces.create({
-          projectId: project.id,
+        const created = await client.workspaces.create(project.id, {
           providerId: "pstdio.root",
           params: { path: root },
         });
@@ -44,7 +43,7 @@ testProjectHome(
         expect(current).toEqual(legacy);
         expect(await commands.get(created.id)).toEqual(current);
         expect(await client.workspaces.getByShorthand(project.id, created.workspace_shorthand)).toMatchObject(current);
-        expect(await client.workspaces.list(project.id)).toContainEqual(expect.objectContaining(current));
+        expect((await client.workspaces.query(project.id)).items).toContainEqual(expect.objectContaining(current));
         for (const field of ["provider_ref_json", "provider_error_json", "deleted_at"])
           expect(current).not.toHaveProperty(field);
       } finally {

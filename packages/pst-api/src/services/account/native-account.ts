@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import type { AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
+import type { AccountSignInProvider, AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";
@@ -10,7 +10,7 @@ import { readAccountStatus } from "./account-status";
 import { createCloudDeploymentSettings } from "./cloud-deployment-settings";
 import { createDeviceIdentity } from "./device-identity";
 import { createManagedProjectCopies } from "./managed-project-copies";
-import { supportsMicrosoftSignIn } from "./manager-client";
+import { readSignInProviders } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
 import { createNativeCloudState } from "./native-cloud-state";
@@ -129,6 +129,14 @@ const nativeTeamActions = (
   prepareTeamProject: teams.prepareProject,
 });
 
+const resolveEnrollmentProvider = async (origin: string, provider: AccountSignInProvider) => {
+  // Pre-discovery managers reject additional enrollment fields. They only support Google.
+  const { providers, legacy } = await readSignInProviders(origin);
+  if (providers.includes(provider)) return legacy ? undefined : provider;
+  const name = { google: "Google", github: "GitHub", microsoft: "Microsoft" }[provider];
+  throw new AccountRequestError(`This Cloud service has not enabled ${name} sign-in.`);
+};
+
 const createLoginState = (
   input: NativeAccountInput,
   store: ReturnType<typeof createNativeStore>,
@@ -144,10 +152,7 @@ const createLoginState = (
   const logins = createNativeLoginRequests(
     (...args) => finalizeDeviceLogin({ store, environment: input.environment, refresh }, ...args),
     changes.notify,
-    async (origin) => {
-      if (!(await supportsMicrosoftSignIn(origin)))
-        throw new AccountRequestError("This Cloud service has not enabled Microsoft sign-in.");
-    },
+    resolveEnrollmentProvider,
   );
   return { presence, changes, logins };
 };

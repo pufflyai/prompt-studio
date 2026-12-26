@@ -61,6 +61,50 @@ const setupActivity = async (app: EndpointApp, root: string) => {
 const testActivity = testWithProjectFixture(setupActivity);
 type Fixture = Awaited<ReturnType<typeof setupActivity>>;
 testActivity(
+  "typing requires comment access and reaches the live resource without writing history",
+  async ({ app, project, ref }) => {
+    const resource = { ...ref, id: "typing" };
+    const signal = { participantId: crypto.randomUUID(), thread: null, active: true };
+    const send = (id: string) =>
+      app.app.request(`/v1/projects/${project.id}/activity/typing`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ resource: { ...resource, id }, signal }),
+      });
+    const ready = Promise.withResolvers<void>();
+    const received = Promise.withResolvers<unknown>();
+    let close = () => {};
+    const watching = streamResourceActivity(
+      app.deps,
+      { project_id: project.id, resource },
+      {
+        aborted: false,
+        sleep: async () => {},
+        onAbort: (callback) => {
+          close = callback;
+        },
+        write: async (event, data) => {
+          if (event === "activity_ready") ready.resolve();
+          if (event === "activity_typing") received.resolve(data);
+        },
+      },
+    );
+    try {
+      await ready.promise;
+      expect((await send("readonly")).status).toBe(400);
+      expect((await send(resource.id)).status).toBe(200);
+      expect(await received.promise).toMatchObject({ ...signal, name: expect.any(String) });
+      expect((await createResourceActivityApi(app.deps, { projectId: project.id }).query({ resource })).items).toEqual(
+        [],
+      );
+    } finally {
+      close();
+      await watching;
+    }
+  },
+);
+
+testActivity(
   "only an observed edition establishes a baseline and a newer edition remains changed",
   async ({ app, project, ref }) => {
     const api = createResourceChanges(app.deps, project.id);

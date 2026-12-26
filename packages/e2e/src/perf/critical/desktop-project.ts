@@ -97,7 +97,7 @@ export const seedProject = async (
   await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__memory_idle__");
   await page.getByRole("tab", { name: project.name, exact: true }).click();
   await page.getByRole("option", { name: "Workspaces", exact: true }).click();
-  const workspace = (await request(runtime, `/workspaces?project_id=${project.id}`))[0];
+  const workspace = (await request(runtime, `/projects/${project.id}/workspaces`)).items[0];
   await page
     .getByRole("region", { name: "Main", exact: true })
     .getByRole("option")

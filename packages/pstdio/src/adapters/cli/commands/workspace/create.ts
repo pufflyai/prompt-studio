@@ -36,7 +36,7 @@ const parseParams = (raw?: string) => {
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
-    return parsed as Record<string, unknown>;
+    return parsed as Record<string, import("@pstdio/sdk/extensions").JsonValue>;
   } catch {
     throw new Error(`Invalid --params JSON: ${raw}`);
   }

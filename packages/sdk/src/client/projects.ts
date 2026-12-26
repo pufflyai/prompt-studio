@@ -11,12 +11,8 @@ import type {
   ProjectCreateRequest,
   ProjectDetails,
   ProjectFolder,
-  ProjectFolderRecoveryStatus,
-  ProjectFolderSource,
-  ProjectFolderSourceRef,
   ProjectRecoveryPoint,
   ProjectUpdateRequest,
-  RestoreProjectFolderInput,
   RestoreProjectInput,
   RestoreProjectResult,
   UpdateProjectInput,
@@ -46,8 +42,6 @@ export type ProjectClient = {
   /** Restores the project, or one extension, to a listed recovery point. The restore syncs like any edit. */
   restore(projectId: string, input: RestoreProjectInput): Promise<RestoreProjectResult>;
   query(input?: PageQuery): Promise<Page<Project & ProjectDetails>>;
-  /** @deprecated Use query to read one bounded page. */
-  list(): Promise<Project[]>;
   get(projectId: string, options?: { signal?: AbortSignal }): Promise<Project & ProjectDetails>;
   create(
     input: ProjectCreateRequest | CreateProjectInput,
@@ -67,18 +61,6 @@ export type ProjectClient = {
   open(projectId: string): Promise<Workspace & ExtensionWorkspace>;
   /** Gives a project without a folder on this device its folder, by cloning its git remote or using a checkout. */
   chooseFolder(projectId: string, input: ChooseProjectFolderInput): Promise<Workspace & ExtensionWorkspace>;
-  /** @deprecated Folder copies were removed. Always rejects. */
-  folderSources(projectId: string): Promise<ProjectFolderSource[]>;
-  /** @deprecated Folder copies were removed. Always rejects. */
-  folderRecovery(projectId: string): Promise<ProjectFolderRecoveryStatus>;
-  /** @deprecated Folder copies were removed. Always rejects. */
-  captureFolder(projectId: string): Promise<ProjectFolderRecoveryStatus>;
-  /** @deprecated Folder copies were removed. Always rejects. */
-  downloadFolder(projectId: string, source: ProjectFolderSourceRef): Promise<ProjectFolderRecoveryStatus>;
-  /** @deprecated Folder copies were removed. Always rejects. */
-  restoreFolder(projectId: string, input: RestoreProjectFolderInput): Promise<ProjectFolderRecoveryStatus>;
-  /** @deprecated Folder copies were removed. Always rejects. */
-  cancelFolderRecovery(projectId: string): Promise<ProjectFolderRecoveryStatus>;
   retrySetup(projectId: string, options?: { signal?: AbortSignal }): Promise<Workspace & ExtensionWorkspace>;
   update(
     projectId: string,
@@ -86,10 +68,6 @@ export type ProjectClient = {
     options?: { signal?: AbortSignal },
   ): Promise<Project & ProjectDetails>;
   delete(projectId: string): Promise<void>;
-};
-
-const folderCopiesRemoved = async (): Promise<never> => {
-  throw new Error("Folder copies were removed from Prompt Studio Cloud.");
 };
 
 export const createProjectClient = (request: RequestFn): ProjectClient => ({
@@ -110,7 +88,6 @@ export const createProjectClient = (request: RequestFn): ProjectClient => ({
   restore: (projectId, input) =>
     request(`/v1/projects/${encodeURIComponent(projectId)}/restore`, { method: "POST", body: input }),
   query: (input) => request(`/v1/projects/query${pageQuery(input)}`),
-  list: () => request("/v1/projects"),
   get: (projectId, options) => request(`/v1/projects/${projectId}`, { signal: options?.signal }),
   create: (input, options) => request("/v1/projects", { method: "POST", body: input, signal: options?.signal }),
   bindEnvironment: (workbenchId, input) =>
@@ -121,12 +98,6 @@ export const createProjectClient = (request: RequestFn): ProjectClient => ({
   open: (projectId) => request(`/v1/projects/${encodeURIComponent(projectId)}/open`, { method: "POST" }),
   chooseFolder: (projectId, input) =>
     request(`/v1/projects/${encodeURIComponent(projectId)}/folder`, { method: "POST", body: input }),
-  folderSources: folderCopiesRemoved,
-  folderRecovery: folderCopiesRemoved,
-  captureFolder: folderCopiesRemoved,
-  downloadFolder: folderCopiesRemoved,
-  restoreFolder: folderCopiesRemoved,
-  cancelFolderRecovery: folderCopiesRemoved,
   retrySetup: (projectId, options) =>
     request(`/v1/projects/${projectId}/retry-setup`, { method: "POST", signal: options?.signal }),
   update: (projectId, input, options) =>

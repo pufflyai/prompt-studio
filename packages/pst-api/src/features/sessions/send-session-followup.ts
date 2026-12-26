@@ -87,7 +87,6 @@ export const sendSessionFollowUp = async (
       agentId: input.agent,
       model: input.model?.trim() || undefined,
       params,
-      respectCapacity: true,
       questionResponse: input.question_response,
       attachments,
       attachmentRefs: input.attachments,

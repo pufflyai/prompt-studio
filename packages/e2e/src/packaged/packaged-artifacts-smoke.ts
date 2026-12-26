@@ -75,10 +75,10 @@ export const expectPackagedArtifacts = async (input: {
       refreshEventIds: ["pstdio.pstdio-artifacts.artifacts.changed"],
     }),
   );
-  const skillsRes = await fetch(`${baseUrl}/v1/projects/${projectId}/skills`, {
+  const skillsRes = await fetch(`${baseUrl}/v1/projects/${projectId}/skills/query`, {
     headers,
   });
-  const skills = await skillsRes.json();
+  const skills = (await skillsRes.json()).items;
   expect(skills).toContainEqual(
     expect.objectContaining({
       name: "publish-artifact",

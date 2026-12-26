@@ -36,7 +36,6 @@ import { RuntimeAdmission } from "./features/runtime/runtime-admission";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
 import { EventBus } from "./features/sync/event-bus";
-import { startNotificationWakeTimer } from "./notification-wake-timer";
 import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
 import { nativeAccountFile } from "./services/account/native-account";
@@ -44,7 +43,6 @@ import { withPrivateWorkspaceRoot } from "./services/account/private-project-loc
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSessionLogFiles } from "./services/personal-history/log-files";
 import { createProjectWork } from "./services/project-work";
-import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import type { AppBindings } from "./types";
 
 // A runtime accepts its token and its own browser session secret as bearer credentials.
@@ -146,7 +144,7 @@ export const buildApp = async (
       eventBus,
       storageRoot,
     });
-    const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
+    const { fileService, projectService, workspaceService } = core;
     const personalOwners = createAppHistoryLifetime(account.accountService);
     historyLifetime = personalOwners;
     const identity = personalOwners.ownIdentity(
@@ -198,7 +196,6 @@ export const buildApp = async (
       automationDBService: dbs.automationDBService,
       getCommandDeps: () => deps,
       maxRunsPerMinute: input.config.automation.runsPerMinute,
-      projectWork: work,
     });
 
     const admission = new RuntimeAdmission();
@@ -212,15 +209,8 @@ export const buildApp = async (
     const settingsService = await createAppSettingsService({
       eventBus,
       settingsDb: dbs.settingsDBService,
-      onCapacityAvailable: () => sessions.drainSessionQueue(),
     });
 
-    const workspaceCapacityService = createWorkspaceCapacityService({
-      path: join(storageRoot, "device-workspace-capacity.json"),
-      deviceId: environmentId,
-      activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
-      onCapacityAvailable: () => sessions.drainSessionQueue(),
-    });
     const terminalSupervisor = createAppTerminalSupervisor(admission);
 
     const { nativeDocuments, textEditing } = createAppNativeDocuments(
@@ -263,7 +253,6 @@ export const buildApp = async (
       ),
       settingsService,
       localDevice: localDevice(environmentId),
-      workspaceCapacityService,
       skillService,
       boardViewsService: dbs.boardViewsDBService,
       nativeDocuments,
@@ -285,7 +274,6 @@ export const buildApp = async (
 
     const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot, admission);
     const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
-    const notificationWakeTimer = startNotificationWakeTimer(notificationService);
     let stopDeadRowCleanup = async () => {};
 
     try {
@@ -304,7 +292,6 @@ export const buildApp = async (
       const { close, startupSettled } = await startAppLifecycle({
         deps,
         closeSessionHooks: sessions.closeHooks,
-        notificationWakeTimer,
         stopDeadRowCleanup: () => stopDeadRowCleanup(),
         unsubscribeExtensionEvents,
         extensionRuntime,

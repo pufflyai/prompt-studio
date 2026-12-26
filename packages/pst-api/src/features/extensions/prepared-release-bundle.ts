@@ -141,10 +141,10 @@ export const importPreparedReleaseBundle = async (
   warmOnly = false,
   extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ): Promise<PreparedExtensionRevision> => {
-  if (!compatibleReleaseHost(bundle.descriptor.host, releaseBundleHost(extensionApiMode)))
-    throw new Error("Extension runtime bundle is for a different host.");
   const { manifest, diagnostics } = readPackageManifest(sourcePath, { extensionApiMode });
   if (!manifest) throw new Error("Extension manifest could not be read for its runtime bundle.");
+  if (!compatibleReleaseHost(bundle.descriptor.host, manifest.enginesPstdio, releaseBundleHost(extensionApiMode)))
+    throw new Error("Extension runtime bundle is for a different host.");
   const host = preparationHostIdentity();
   const id = warmOnly
     ? warmedRevisionId(bundle.descriptor, extensionApiMode)
@@ -158,7 +158,12 @@ export const importPreparedReleaseBundle = async (
     const metadata = await unpackExtensionReleaseBundle(
       await Bun.file(bundle.path).bytes(),
       bundle.descriptor,
-      { id: manifest.id, version: manifest.version, sha256: bundle.sourceSha256 },
+      {
+        id: manifest.id,
+        version: manifest.version,
+        sha256: bundle.sourceSha256,
+        enginesPstdio: manifest.enginesPstdio,
+      },
       stage,
       extensionApiMode,
     );

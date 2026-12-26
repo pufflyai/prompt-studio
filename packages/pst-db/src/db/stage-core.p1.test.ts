@@ -21,10 +21,6 @@ const fixture = async () => {
        VALUES ('f','1','log','text','/log',4294967297,now(),now());
       INSERT INTO workspaces(id,project_id,name,workspace_shorthand,startup_log_file_id,created_at,updated_at)
        VALUES ('w','1','Main','WS-1','f',now(),now());
-      INSERT INTO automation_tokens(id,name,created_by,token_prefix,token_digest,project_id,command_scopes_json,expires_at,created_at)
-       VALUES ('a','runner','test','example','digest','1','[]',now(),now());
-      INSERT INTO notifications(id,project_id,source,origin,title,kind,created_at,updated_at)
-       VALUES ('n','1','fixture','local','Test','info',now(),now());
       INSERT INTO sessions(id,title,project_id,workspace_id,archived,params_json,created_at,updated_at)
        VALUES ('s','saved','1','w',true,'{"int":9007199254740993}',now(),now());
       INSERT INTO session_queue_entries(queue_position,session_id,revision,prompt,created_at,updated_at)
@@ -70,9 +66,7 @@ test("core rows survive interruption and source changes without activating the s
       sessions: 1,
       session_queue_entries: 1,
       session_submissions: 1,
-      automation_tokens: 1,
       credentials: 1,
-      notifications: 1,
       device_preferences: 2,
     });
     const before = (await lstat(path)).mtimeMs;
