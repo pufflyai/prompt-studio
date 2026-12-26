@@ -30,13 +30,18 @@ const auth = createManagerAuthentication(
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
     googleClientId: process.env.GOOGLE_CLIENT_ID,
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    github: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GITHUB_ORGANIZATION", "GITHUB_USER_IDS"].some(
-      (key) => process.env[key] !== undefined,
-    )
+    github: [
+      "GITHUB_CLIENT_ID",
+      "GITHUB_CLIENT_SECRET",
+      "GITHUB_ORGANIZATION",
+      "GITHUB_ORGANIZATION_ID",
+      "GITHUB_USER_IDS",
+    ].some((key) => process.env[key] !== undefined)
       ? {
           clientId: process.env.GITHUB_CLIENT_ID ?? "",
           clientSecret: process.env.GITHUB_CLIENT_SECRET ?? "",
           organization: process.env.GITHUB_ORGANIZATION,
+          organizationId: process.env.GITHUB_ORGANIZATION_ID,
           userIds: process.env.GITHUB_USER_IDS?.split(",").map((id) => id.trim()),
         }
       : undefined,

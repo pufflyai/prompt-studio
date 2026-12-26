@@ -103,7 +103,8 @@ test("a slow provider capability check cannot replace a later sign-in", async ()
   const requests = createNativeLoginRequests(
     async () => {},
     () => {},
-    async () => {
+    async (_origin, provider) => {
+      if (provider === "google") return;
       started.resolve();
       await release.promise;
     },

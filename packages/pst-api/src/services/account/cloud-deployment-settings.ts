@@ -1,12 +1,11 @@
 import type { AccountSignInProvider, CloudDeploymentSelection, CloudDeploymentStatus } from "pst-api-contracts";
-import { z } from "zod";
+
 import { AccountRequestError } from "./account-errors";
-import { managerOriginSchema, managerRequest } from "./manager-client";
+import { managerOriginSchema, managerRequest, readSignInProviders } from "./manager-client";
 import type { createNativeLoginRequests } from "./native-login-requests";
 import type { createNativeStore, DeviceLogin } from "./native-store";
 
 const hostedManager = "https://base.prompt.studio/accounts";
-const signInProviders = z.object({ microsoft: z.boolean() });
 
 export const cloudDeploymentOriginSchema = managerOriginSchema.refine((value) => new URL(value).pathname === "/", {
   message: "Use the HTTPS origin of a Cloud deployment.",
@@ -32,12 +31,24 @@ interface DeploymentSettingsOptions {
 }
 
 export function createCloudDeploymentSettings({ store, logins, readLogin, refresh }: DeploymentSettingsOptions) {
-  const status = async (): Promise<CloudDeploymentStatus> => {
+  const status = async (verified?: {
+    manager: string;
+    providers: AccountSignInProvider[];
+  }): Promise<CloudDeploymentStatus> => {
     const { deploymentOrigin } = await store.readDeployment();
     const login = await readLogin();
+    const managerOrigin = readManagerOrigin(undefined, deploymentOrigin);
+    // Reading the active deployment must work offline. Signing out refreshes discovery.
+    let signInProviders: AccountSignInProvider[] | undefined;
+    if (!login)
+      signInProviders =
+        verified?.manager === managerOrigin
+          ? verified.providers
+          : await readSignInProviders(managerOrigin).catch(() => []);
     return {
       deploymentOrigin,
-      managerOrigin: readManagerOrigin(undefined, deploymentOrigin),
+      managerOrigin,
+      signInProviders,
       activeManagerOrigin: login?.managerOrigin ?? null,
     };
   };
@@ -65,14 +76,8 @@ export function createCloudDeploymentSettings({ store, logins, readLogin, refres
       if (next === before.deploymentOrigin && !switching) return status();
 
       // Verify the destination before cancelling sign-in or clearing the current account.
-      const probe = await managerRequest(
-        manager,
-        "/v1/sign-in-providers",
-        undefined,
-        undefined,
-        AbortSignal.any([AbortSignal.timeout(5000), ...(signal ? [signal] : [])]),
-      ).catch(() => undefined);
-      if (!signInProviders.safeParse(probe).success)
+      const providers = await readSignInProviders(manager, signal, false).catch(() => undefined);
+      if (!providers?.length)
         throw new AccountRequestError("Could not verify this Cloud deployment. Check its address and try again.");
 
       return logins.logout(async () => {
@@ -84,7 +89,7 @@ export function createCloudDeploymentSettings({ store, logins, readLogin, refres
           const path = `/v1/devices/${encodeURIComponent(login.deviceId)}/remove`;
           await managerRequest(login.managerOrigin, path, login.token, {}, AbortSignal.timeout(5000)).catch(() => {});
         }
-        return status();
+        return status({ manager, providers });
       });
     },
   };

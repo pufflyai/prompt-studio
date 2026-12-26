@@ -12,7 +12,8 @@ import { teamInvitationWeb } from "./team-invitation-web";
 type Authentication = ReturnType<typeof createManagerAuthentication>;
 const signInProviders = (auth: Authentication) => ({
   microsoft: auth.supportsSignIn("microsoft"),
-  ...(auth.supportsSignIn("github") && { github: true, google: auth.supportsSignIn("google") }),
+  github: auth.supportsSignIn("github"),
+  google: auth.supportsSignIn("google"),
 });
 const renewal = z.strictObject({
   workbenchId: identitySchema,

@@ -1,5 +1,9 @@
 import { serviceAddress, serviceUrl } from "pst-sync/relay";
-import { managedExtensionHostHeader, managedExtensionHostVersion } from "pst-sync-contracts";
+import {
+  accountSignInProviderSchema,
+  managedExtensionHostHeader,
+  managedExtensionHostVersion,
+} from "pst-sync-contracts";
 import { z } from "zod";
 
 // The manager may run under a path, such as https://base.prompt.studio/accounts.
@@ -39,18 +43,25 @@ export const managerRequest = async (
   return response.json() as Promise<unknown>;
 };
 
-export const supportsProviderSignIn = async (origin: string, provider: "microsoft" | "github") => {
+// The previous discovery response contained only the optional Microsoft capability.
+const capabilities = z.union([
+  z.object({ google: z.boolean(), microsoft: z.boolean(), github: z.boolean() }),
+  z.strictObject({ microsoft: z.boolean() }).transform(({ microsoft }) => ({ google: true, microsoft, github: false })),
+]);
+export async function readSignInProviders(origin: string, signal?: AbortSignal, allowLegacy = true) {
   try {
-    const providers = await managerRequest(
+    const result = await managerRequest(
       origin,
       "/v1/sign-in-providers",
       undefined,
       undefined,
-      AbortSignal.timeout(5000),
+      AbortSignal.any([AbortSignal.timeout(5000), ...(signal ? [signal] : [])]),
     );
-    return z.object({ [provider]: z.literal(true) }).safeParse(providers).success;
+    const supported = capabilities.parse(result);
+    return accountSignInProviderSchema.options.filter((key) => supported[key]);
   } catch (error) {
-    if (error instanceof ManagerRequestDenied && error.status === 404) return false;
+    // A 404 is a Google-only legacy manager only for a previously selected address.
+    if (allowLegacy && error instanceof ManagerRequestDenied && error.status === 404) return ["google" as const];
     throw error;
   }
-};
+}

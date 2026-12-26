@@ -13,13 +13,31 @@ test("GitHub-only sign-in requires active membership and binds device enrollment
     ...authenticationConfig(fixture.databaseUrl),
     googleClientId: undefined,
     googleClientSecret: undefined,
-    github: { clientId: "test-client", clientSecret: "test-secret", organization: "example", userIds: ["12345"] },
+    workspaceApiBaseUrl: "https://workspaces.fixture.test",
+    signInAllowlist: [{ email: "other@example.net" }],
+    github: {
+      clientId: "test-client",
+      clientSecret: "test-secret",
+      organization: "example",
+      organizationId: "54321",
+      userIds: ["12345"],
+    },
   };
   const auth = implementation.createManagerAuthentication(config);
   const handle = implementation.createManagerHandler(auth, config.origin);
   const original = globalThis.fetch;
   let membership = "pending";
   let checks = 0;
+  const membershipResponse = (init?: RequestInit) => {
+    checks++;
+    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-access");
+    if (membership === "unavailable") return new Response(null, { status: 503 });
+    return Response.json({
+      state: membership === "renamed" ? "active" : membership,
+      organization: { login: "Example", id: membership === "renamed" ? 67890 : 54321 },
+      user: { id: 12345 },
+    });
+  };
   globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url === "https://github.com/login/oauth/access_token")
@@ -33,12 +51,9 @@ test("GitHub-only sign-in requires active membership and binds device enrollment
       });
     }
     if (url === "https://api.github.com/user/emails")
-      return Response.json([{ email: "tester@example.net", verified: true, primary: true }]);
+      return Response.json([{ email: "tester@example.net", verified: membership !== "unverified", primary: true }]);
     if (url === "https://api.github.com/user/memberships/orgs/example") {
-      checks++;
-      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture-access");
-      if (membership === "unavailable") return new Response(null, { status: 503 });
-      return Response.json({ state: membership, organization: { login: "Example" }, user: { id: 12345 } });
+      return membershipResponse(init);
     }
     throw new Error("Unexpected OAuth request");
   }, original);
@@ -46,7 +61,7 @@ test("GitHub-only sign-in requires active membership and binds device enrollment
   const login = async () => {
     const url = new URL("/v1/native-login", config.origin);
     url.searchParams.set("callback", "http://127.0.0.1:54321/callback");
-    url.searchParams.set("provider", "github");
+    if (membership !== "active") url.searchParams.set("provider", "github");
     url.searchParams.set("state", crypto.randomUUID());
     const start = await get(url);
     const authorize = new URL(start.headers.get("location")!);
@@ -59,6 +74,14 @@ test("GitHub-only sign-in requires active membership and binds device enrollment
     return get(callback, oauthBrowserCookie(start));
   };
   try {
+    const page = await get(
+      new URL(`/v1/preview/${crypto.randomUUID()}/app/${Date.now() + 60000}/${"a".repeat(43)}`, config.origin),
+    );
+    const html = await page.text();
+    expect(page.status).toBe(200);
+    expect(html).toContain("Sign in with GitHub");
+    expect(html).not.toContain("Sign in with Google");
+    expect(html).not.toContain("Sign in with Microsoft");
     expect(auth.supportsSignIn("google")).toBe(false);
     expect(auth.supportsSignIn("github")).toBe(true);
     expect((await login()).headers.get("location")).not.toContain("/native-callback");
@@ -85,12 +108,37 @@ test("GitHub-only sign-in requires active membership and binds device enrollment
     const { session } = (await exchange.json()) as { session: { token: string } };
     const device = deviceProfile();
     expect((await post("/v1/device-login", { ...device, provider: "google" }, session.token)).status).toBe(401);
-    expect((await post("/v1/device-login", { ...device, provider: "github" }, session.token)).status).toBe(201);
-    for (membership of ["unavailable", "other", "offline"]) {
+    const enrollment = await post("/v1/device-login", { ...device, provider: "github" }, session.token);
+    expect(enrollment.status).toBe(201);
+    const { token, accountId } = (await enrollment.json()) as { token: string; accountId: string };
+    const request = (path: string) =>
+      handle(new Request(new URL(path, config.origin), { headers: { authorization: `Bearer ${token}` } }));
+    expect(await (await request("/v1/account")).json()).toMatchObject({ profile: { email: "tester@example.net" } });
+    expect((await post("/api/auth/one-time-token/verify", { token: code })).status).toBe(400);
+    const team = await auth.devices.createTeam(token, "GitHub");
+    const path = `/v1/teams/${team.accountId}`;
+    expect((await post(`${path}/invitations`, { email: "guest@example.net" }, token)).status).toBe(409);
+    expect(await auth.devices.members(token, team.accountId)).toMatchObject([{ userId: accountId, name: "tester" }]);
+    const manager = fixture.owner();
+    try {
+      const snapshot = await manager.snapshot();
+      await manager.restore(crypto.randomUUID(), snapshot);
+      expect((await request("/v1/account")).status).toBe(401);
+      await manager.reconcile({
+        accountId,
+        requestId: crypto.randomUUID(),
+        owner: { issuer: "https://github.com", subject: "12345" },
+        state: "active",
+      });
+      expect((await request("/v1/account")).status).toBe(401);
+    } finally {
+      await manager.close();
+    }
+    for (membership of ["unavailable", "other", "offline", "renamed", "unverified"]) {
       const denied = await login();
       expect(denied.headers.get("location")).toContain("/native-error");
     }
-    expect(checks).toBe(3);
+    expect(checks).toBe(4);
   } finally {
     globalThis.fetch = original;
     await auth.close();

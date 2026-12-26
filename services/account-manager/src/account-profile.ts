@@ -4,8 +4,8 @@ import { z } from "zod";
 import { account, user } from "./auth-schema";
 import type { ManagerDatabase } from "./database";
 import { microsoftIssuerSchema } from "./microsoft-provider";
-import { googleIssuer } from "./provider-identity";
-import { accounts } from "./schema";
+import { githubIssuer, googleIssuer } from "./provider-identity";
+import { accounts, githubProfiles } from "./schema";
 
 const readGoogleProfile = async (db: Pick<ManagerDatabase, "select">, subject: string) => {
   const [profile] = await db
@@ -22,6 +22,13 @@ export const createAccountProfileReader =
   (clientId: string | undefined) => async (db: Pick<ManagerDatabase, "select">, accountId: string) => {
     const [owner] = await db.select().from(accounts).where(eq(accounts.id, accountId));
     if (!owner?.ownerSubject) return undefined;
+    if (owner.ownerIssuer === githubIssuer) {
+      const [profile] = await db
+        .select({ email: githubProfiles.email })
+        .from(githubProfiles)
+        .where(eq(githubProfiles.subject, owner.ownerSubject));
+      return profile;
+    }
     if (owner.ownerIssuer === googleIssuer) return readGoogleProfile(db, owner.ownerSubject);
     if (!clientId || !microsoftIssuerSchema.safeParse(owner.ownerIssuer).success) return undefined;
     const tenant = new URL(owner.ownerIssuer!).pathname.split("/")[1];

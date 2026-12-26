@@ -1,6 +1,6 @@
 import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
-import { accountEvents } from "@pstdio/sdk/extensions";
+import { type AccountSignInProvider, accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import {
   AlertMessage,
@@ -105,6 +105,49 @@ const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatu
   );
 };
 
+function SignInOptions({
+  providers = ["google", "microsoft"],
+  busy,
+  onSelect,
+  retry,
+}: {
+  providers?: AccountSignInProvider[];
+  busy: boolean;
+  onSelect(provider: AccountSignInProvider): void;
+  retry(): void;
+}) {
+  const { t } = useTranslation("settings");
+  const providerLabels = {
+    google: t("cloud.signInGoogle", { defaultValue: "Sign in with Google" }),
+    microsoft: t("cloud.signInMicrosoft", { defaultValue: "Sign in with Microsoft" }),
+    github: t("cloud.signInGitHub", { defaultValue: "Sign in with GitHub" }),
+  };
+  return (
+    <>
+      {providers.map((provider) => (
+        <Button
+          key={provider}
+          data-cloud-provider={provider}
+          variant="outline"
+          disabled={busy}
+          onClick={() => onSelect(provider)}
+        >
+          {providerLabels[provider]}
+        </Button>
+      ))}
+      {providers.length === 0 && (
+        <ReadErrorRecovery
+          title={t("cloud.discoveryFailed", {
+            defaultValue: "Could not load sign-in options. Check the deployment URL or retry.",
+          })}
+          retry={retry}
+          retryLabel={t("runtimeSettings.retry")}
+        />
+      )}
+    </>
+  );
+}
+
 export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   const { t } = useTranslation("settings");
   const runtime = getRuntimeCollections();
@@ -127,7 +170,7 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   });
   const signIn = useMutation({
     ...feedback,
-    mutationFn: (provider: "google" | "microsoft" | "github") => actions.login(undefined, provider),
+    mutationFn: (provider: AccountSignInProvider) => actions.login(undefined, provider),
     onSuccess: ({ url }) => {
       window.open(url, "_blank", "noopener,noreferrer");
       deployment.invalidate();
@@ -177,17 +220,12 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
         {!pending && (
           <HStack flexWrap="wrap">
             {showProviders && (
-              <>
-                <Button variant="outline" disabled={busy} onClick={() => signIn.mutate("google")}>
-                  {t("cloud.signInGoogle", { defaultValue: "Sign in with Google" })}
-                </Button>
-                <Button variant="outline" disabled={busy} onClick={() => signIn.mutate("microsoft")}>
-                  {t("cloud.signInMicrosoft", { defaultValue: "Sign in with Microsoft" })}
-                </Button>
-                <Button variant="outline" disabled={busy} onClick={() => signIn.mutate("github")}>
-                  {t("cloud.signInGitHub", { defaultValue: "Sign in with GitHub" })}
-                </Button>
-              </>
+              <SignInOptions
+                providers={saved.signInProviders}
+                busy={busy}
+                onSelect={signIn.mutate}
+                retry={() => deployment.invalidate()}
+              />
             )}
             {login && (
               <Button variant="ghost" disabled={busy} onClick={() => signOut.mutate()}>

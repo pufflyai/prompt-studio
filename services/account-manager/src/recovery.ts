@@ -105,6 +105,8 @@ const validateTeamAccounts = (snapshot: Snapshot, accountIds: Set<string>, inval
   );
   for (const [index, row] of snapshot.accounts.entries()) {
     const ownsPersonalAccount = row.ownerIssuer !== null && row.ownerSubject !== null;
+    if (ownsPersonalAccount && !ownerSchema.safeParse({ issuer: row.ownerIssuer, subject: row.ownerSubject }).success)
+      invalid(["accounts", index], "Invalid owner");
     if ((row.ownerIssuer === null) !== (row.ownerSubject === null) || ownsPersonalAccount === teamIds.has(row.id))
       invalid(["accounts", index], "Invalid personal or team account identity");
   }

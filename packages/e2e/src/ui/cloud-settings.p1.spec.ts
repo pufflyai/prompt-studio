@@ -17,13 +17,16 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
     route.fulfill({ status: 500, json: { error: "Account status unavailable" } }),
   );
   await page.route("**/v1/account/deployment", (route) =>
-    route.fulfill({
-      json: {
-        deploymentOrigin: "https://saved.example.test",
-        managerOrigin: "https://saved.example.test/accounts",
-        activeManagerOrigin: "https://other.example.test/accounts",
-      },
-    }),
+    route.request().method() !== "GET"
+      ? route.continue()
+      : route.fulfill({
+          json: {
+            signInProviders: ["github"],
+            deploymentOrigin: "https://saved.example.test",
+            managerOrigin: "https://saved.example.test/accounts",
+            activeManagerOrigin: "https://other.example.test/accounts",
+          },
+        }),
   );
   await page.goto(`/projects/${project.id}/`);
   await expect(page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true })).toHaveCount(0);
@@ -37,7 +40,9 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
   await page.unroute("**/v1/account");
   await page.getByRole("button", { name: "Retry", exact: true }).first().click();
   await expect(page.getByRole("checkbox", { name: "Enable Cloud on this device" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign in with Microsoft" })).toHaveCount(0);
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
   const url = page.getByRole("textbox", { name: "Deployment URL" });
   await expect(url).toHaveValue("https://saved.example.test");
@@ -46,18 +51,20 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
   await save.click();
   const confirm = page.getByRole("button", { name: "Sign out and switch deployment", exact: true });
   await expect(confirm).toBeVisible();
-  await page.unroute("**/v1/account/deployment");
+
   await url.fill("http://invalid.example.test");
   await save.click();
   await confirm.click();
   await expect(page.getByRole("alert")).toBeVisible();
-  const microsoft = page.getByRole("button", { name: "Sign in with Microsoft" });
-  await expect(microsoft).toBeVisible();
+  const github = page.getByRole("button", { name: "Sign in with GitHub" });
+  await expect(github).toBeVisible();
   await page.route("**/v1/account/login", (route) =>
-    route.fulfill({ status: 400, json: { error: "Microsoft sign-in is unavailable." } }),
+    route.fulfill({ status: 400, json: { error: "GitHub sign-in is unavailable." } }),
   );
-  await microsoft.click();
-  await expect(page.getByRole("alert")).toContainText("Microsoft sign-in is unavailable.");
+  const started = page.waitForRequest("**/v1/account/login");
+  await github.click();
+  expect((await started).postDataJSON().provider).toBe("github");
+  await expect(page.getByRole("alert")).toContainText("GitHub sign-in is unavailable.");
 });
 
 test("a relay disconnect during first download shows Offline and offers retry", async ({ page, request }) => {

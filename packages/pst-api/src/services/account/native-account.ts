@@ -10,7 +10,7 @@ import { readAccountStatus } from "./account-status";
 import { createCloudDeploymentSettings } from "./cloud-deployment-settings";
 import { createDeviceIdentity } from "./device-identity";
 import { createManagedProjectCopies } from "./managed-project-copies";
-import { supportsProviderSignIn } from "./manager-client";
+import { readSignInProviders } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
 import { createNativeCloudState } from "./native-cloud-state";
@@ -149,8 +149,8 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     (...args) => finalizeDeviceLogin({ store, environment: input.environment, refresh }, ...args),
     changes.notify,
     async (origin, provider) => {
-      if (await supportsProviderSignIn(origin, provider)) return;
-      const name = provider === "github" ? "GitHub" : "Microsoft";
+      if ((await readSignInProviders(origin)).includes(provider)) return;
+      const name = { google: "Google", github: "GitHub", microsoft: "Microsoft" }[provider];
       throw new AccountRequestError(`This Cloud service has not enabled ${name} sign-in.`);
     },
   );

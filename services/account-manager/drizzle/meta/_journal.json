@@ -71,6 +71,13 @@
       "when": 1797550991414,
       "tag": "0009_preview_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798300757071,
+      "tag": "0010_bright_iron_patriot",
+      "breakpoints": true
     }
   ]
 }

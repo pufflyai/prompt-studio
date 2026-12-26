@@ -132,6 +132,17 @@ const teamInviteCodeRoute = async (devices: Authentication["devices"], request: 
   return json(await devices.inviteCode(token, id), 201);
 };
 
+const createInvitation = async (auth: Authentication, address: string, request: Request, id: string, token: string) => {
+  const { devices } = auth;
+  const recipient = teamInviteRecipientSchema.parse(await request.json());
+  if (recipient.email && !auth.supportsSignIn("google"))
+    return json({ error: "Email invitations require Google sign-in. Use a desktop invite code." }, 409);
+  if (recipient.microsoft && !auth.supportsSignIn("microsoft"))
+    return json({ error: "Microsoft sign-in is unavailable" }, 409);
+  const { secret, ...invitation } = await devices.invite(token, id, recipient);
+  return json({ ...invitation, url: `${address}/v1/team-invitation#${secret}` }, 201);
+};
+
 const teamMembershipRoute = async (auth: Authentication, address: string, request: Request, path: string) => {
   const { devices } = auth;
   const operation = /^\/v1\/teams\/([^/]+)\/(invitations|members|leave)(?:\/([^/]+)\/(cancel|remove))?$/.exec(path);
@@ -146,11 +157,7 @@ const teamMembershipRoute = async (auth: Authentication, address: string, reques
   }
   if (request.method !== "POST") return null;
   if (section === "invitations" && !target) {
-    const recipient = teamInviteRecipientSchema.parse(await request.json());
-    if (recipient.microsoft && !auth.supportsSignIn("microsoft"))
-      return json({ error: "Microsoft sign-in is unavailable" }, 409);
-    const { secret, ...invitation } = await devices.invite(token, id, recipient);
-    return json({ ...invitation, url: `${address}/v1/team-invitation#${secret}` }, 201);
+    return createInvitation(auth, address, request, id, token);
   }
   if (section === "invitations" && target && action === "cancel")
     return ok(devices.cancelInvitation(token, id, target));

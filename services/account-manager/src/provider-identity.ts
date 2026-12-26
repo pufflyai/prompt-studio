@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { account } from "./auth-schema";
 import type { ManagerDatabase } from "./database";
+import { githubId } from "./github-id";
 import { microsoftAccountIdentity } from "./microsoft-provider";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts } from "./schema";
@@ -16,7 +17,7 @@ export const readProviderIdentity = async (db: ManagerDatabase, userId: string) 
     .limit(2);
   if (providers.length !== 1) return null;
   const [provider] = providers;
-  if (provider.id === "github" && /^[1-9]\d*$/.test(provider.key))
+  if (provider.id === "github" && githubId.safeParse(provider.key).success)
     return { provider: "github", issuer: githubIssuer, subject: provider.key } as const;
   if (provider.id === "google") return { provider: "google", issuer: googleIssuer, subject: provider.key } as const;
   if (provider.id !== "microsoft") return null;

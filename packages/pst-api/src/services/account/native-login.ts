@@ -6,7 +6,7 @@ import { managerRequest } from "./manager-client";
 
 const sessionSchema = z.object({
   session: z.object({ token: z.string().min(1), expiresAt: z.coerce.date() }),
-  user: z.object({ id: z.string(), email: z.string() }),
+  user: z.object({ id: z.string(), email: z.string(), emailVerified: z.boolean().optional() }),
 });
 export const startNativeLogin = (
   origin: string,
@@ -67,11 +67,11 @@ export const startNativeLogin = (
         );
         if (session.session.expiresAt <= new Date()) throw new Error("Expired session");
         controller.signal.throwIfAborted();
-        saving = save(
-          session.session.token,
-          controller.signal,
-          provider && provider !== "google" ? { provider } : { email: session.user.email },
-        );
+        saving = save(session.session.token, controller.signal, {
+          ...(provider && { provider }),
+          ...((!provider || provider === "google") &&
+            session.user.emailVerified !== false && { email: session.user.email }),
+        });
         await saving;
         // The owner checks cancellation and rolls back before fulfilling its save.
         // Once it fulfills, the credential is committed even if cancellation arrived in this continuation gap.
