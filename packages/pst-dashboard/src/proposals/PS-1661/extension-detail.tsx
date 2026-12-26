@@ -92,7 +92,7 @@ const DetailFrame = (props: DetailProps) => {
                 onToggle={setEnabled}
               />
             </HStack>
-            <InstallationMenu onRemove={() => setState("available")} />
+            <InstallationMenu enabled={enabled} onRemove={() => setState("available")} />
           </HStack>
         )}
       </Stack>

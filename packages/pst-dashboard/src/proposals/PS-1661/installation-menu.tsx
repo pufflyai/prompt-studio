@@ -3,11 +3,15 @@ import { ResourceActionMenu } from "@pstdio/ui";
 import { Download, Ellipsis, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
-export const InstallationMenu = ({ onRemove }: { onRemove: () => void }) => {
+export const InstallationMenu = (props: { enabled: boolean; onRemove: () => void }) => {
+  const { enabled, onRemove } = props;
   const [dialog, setDialog] = useState({ open: false, deleting: false });
   const { open, deleting } = dialog;
   const cancel = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const projectHint = enabled
+    ? "To stop using it here, turn it off in this project instead."
+    : "Project Planner is already off in this project.";
   const close = () => setDialog({ ...dialog, open: false });
   return (
     <>
@@ -61,7 +65,7 @@ export const InstallationMenu = ({ onRemove }: { onRemove: () => void }) => {
               </Dialog.Header>
               <Dialog.Body>
                 {deleting
-                  ? "This deletes the extension files for every project on this device. To stop using it here, turn it off in this project instead."
+                  ? `This deletes the extension files for every project on this device. ${projectHint}`
                   : "Export simulated. No file was downloaded."}
               </Dialog.Body>
               <Dialog.Footer>
