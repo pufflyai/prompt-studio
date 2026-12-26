@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { registrySourceRef } from "pst-extensions/distribution";
 import { hashExtensionSource } from "../features/extensions/hash-extension-source";
 import { upgrade049Tools } from "./upgrade-0-49-tools";
 
-test("the 0.48 upgrade retries a managed incompatible source and preserves compatible, forked and edited tools", async () => {
+const verifyUpgrade = async (mode: ExtensionApiMode) => {
+  const compatible = { enginesPstdio: `^${mode.apiVersion}` };
   const root = await mkdtemp(join(tmpdir(), "pstdio-tool-upgrade-"));
   const oldHome = process.env.PSTDIO_HOME;
   process.env.PSTDIO_HOME = root;
@@ -28,7 +29,7 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
     const sources = new Map(
       [
         base,
-        { ...base, id: "compatible", manifest_json: { enginesPstdio: "^0.7.0" } },
+        { ...base, id: "compatible", manifest_json: compatible },
         { ...base, id: "adopted", source_kind: "local_path" },
         { ...base, id: "local", source_kind: "local_path", source_ref: null },
         { ...base, id: "other", extension_id: "acme.planner" },
@@ -56,21 +57,25 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
           failed = true;
           throw new Error("interrupted install");
         }
-        sources.set(source.id, { ...source, manifest_json: { enginesPstdio: "^0.7.0" } });
-        return { installedSource: { ...source, manifest_json: { enginesPstdio: "^0.7.0" } } } as never;
+        const installedSource = { ...source, manifest_json: compatible };
+        sources.set(source.id, installedSource);
+        return { installedSource } as never;
       },
     };
-    await expect(upgrade049Tools(prefs, lookup, service as never, legacyExtensionApi)).rejects.toThrow(
-      "interrupted install",
-    );
+    await expect(upgrade049Tools(prefs, lookup, service as never, mode)).rejects.toThrow("interrupted install");
     expect(pending).toBe(true);
-    await upgrade049Tools(prefs, lookup, service as never, legacyExtensionApi);
+    await upgrade049Tools(prefs, lookup, service as never, mode);
     expect(pending).toBe(false);
-    await upgrade049Tools(prefs, lookup, service as never, legacyExtensionApi);
+    await upgrade049Tools(prefs, lookup, service as never, mode);
     expect(updated.sort()).toEqual(["managed", "managed"]);
   } finally {
     if (oldHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = oldHome;
     await rm(root, { recursive: true, force: true });
   }
-});
+};
+
+for (const mode of [legacyExtensionApi, recordsExtensionApi]) {
+  test(`the 0.48 upgrade retries managed tools and preserves compatible, forked and edited tools on ${mode.storage}`, () =>
+    verifyUpgrade(mode));
+}

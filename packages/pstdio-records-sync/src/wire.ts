@@ -2,6 +2,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { PageRecord, Save } from "pstdio-records";
 import { z } from "zod";
 import { collectBatchAssetUses, collectPageAssetUses } from "./asset-wire";
+import { decodeBudget, RecordsDecodeBudgetError } from "./decoder/budget";
 import { InvalidRecordsPayloadError, validatePayload } from "./decoder/errors";
 import { decodeOwnedCore } from "./decoder/stream";
 import { batchCoreSchema, blobPointerSchema, pageCoreSchema, pageRecordsSchema } from "./wire-schema";
@@ -21,8 +22,20 @@ export const manifestSchema = z.strictObject({
 export const summarySchema = manifestSchema.omit({ pages: true, upToPos: true });
 export type Manifest = z.infer<typeof manifestSchema>;
 
-export const encode = (value: unknown) => gzipSync(Buffer.from(JSON.stringify(value)), { level: 1 });
-export const decode = (bytes: Uint8Array) => JSON.parse(gunzipSync(bytes).toString("utf8")) as unknown;
+// Reject an unreadable local frame before publishing its compressed bytes or advancing the head.
+export const encode = (value: unknown, maxBytes = decodeBudget("frame")) => {
+  const text = JSON.stringify(value);
+  if (Buffer.byteLength(text) > maxBytes) throw new RecordsDecodeBudgetError(maxBytes);
+  return gzipSync(Buffer.from(text), { level: 1 });
+};
+export const decode = (bytes: Uint8Array, maxBytes = decodeBudget("control")) => {
+  try {
+    return JSON.parse(gunzipSync(bytes, { maxOutputLength: maxBytes }).toString("utf8")) as unknown;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ERR_BUFFER_TOO_LARGE") throw new RecordsDecodeBudgetError(maxBytes);
+    throw error;
+  }
+};
 const batchFrom = async (frame: Awaited<ReturnType<typeof decodeOwnedCore>>, seq: number, signal: AbortSignal) => {
   const value = validatePayload(() => batchCoreSchema.parse(frame.value));
   validatePayload(() => {

@@ -11,6 +11,7 @@ import {
   retirePageAssets,
 } from "./asset-pages";
 import type { RecordsAssetTransport } from "./asset-types";
+import { decodeBudget } from "./decoder/budget";
 import { prepareNativeReset, recordNativeReset } from "./native-state";
 import { withObjectSlot } from "./object-requests";
 import { decode, encode, type Manifest, manifestSchema } from "./wire";
@@ -175,12 +176,13 @@ export const publishLatestState = async (
     pages,
   };
   const { pages: _pages, upToPos: _position, ...summary } = manifest;
-  const stateBytes = encode(manifest);
+  const controlBytes = decodeBudget("control");
+  const stateBytes = encode(manifest, controlBytes);
   const envelope = await sealState(space, documentId, {
     baseStateId,
     through: manifest.upToSeq,
     state: stateBytes,
-    summary: encode(summary),
+    summary: encode(summary, controlBytes),
     blobIds: await allPageRoots(input, pages),
   });
   await beforeReplace?.(envelope.stateId);
