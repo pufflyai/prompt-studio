@@ -49,6 +49,7 @@ export const workspaceReadsFixture = async (options: { withoutCatalog?: boolean 
   const eventBus = new EventBus();
   const native = new Set<() => void>();
   let accountId: string | null = "alice";
+  let deviceId = "receiver";
   let statusBarrier: Promise<void> | undefined;
   let statusStarted: (() => void) | undefined;
   const identity = createPersonalIdentity({
@@ -62,7 +63,7 @@ export const workspaceReadsFixture = async (options: { withoutCatalog?: boolean 
         await statusBarrier;
         return {
           login: accountId
-            ? { ...workspacePrincipal, accountId, deviceId: "receiver", relayOrigin: "https://relay.example" }
+            ? { ...workspacePrincipal, accountId, deviceId, relayOrigin: "https://relay.example" }
             : null,
           cloudProjects: [],
           cloudProjectsLoaded: true,
@@ -186,8 +187,9 @@ export const workspaceReadsFixture = async (options: { withoutCatalog?: boolean 
       await put();
       return { value, recordId, records, put };
     },
-    holdStatus(next = accountId) {
+    holdStatus(next = accountId, device = deviceId) {
       accountId = next;
+      deviceId = device;
       const entered = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
       statusStarted = entered.resolve;

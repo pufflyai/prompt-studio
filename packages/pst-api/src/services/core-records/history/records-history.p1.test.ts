@@ -332,6 +332,45 @@ test("a workspace listing reselects if a remote change arrives during projection
   }
 });
 
+test.each([
+  "unchanged",
+  "account",
+  "device",
+  "logout",
+  "repeated",
+])("a workspace projection interrupted by a membership refresh only reselects for the same principal (%s)", async (change) => {
+  const { base, service, close } = await setup();
+  const records = base.state.manager.records;
+  const original = records.forReadModels.bind(records);
+  let projections = 0;
+  const spy = spyOn(records, "forReadModels").mockImplementation((owner) => {
+    const models = original(owner);
+    return {
+      ...models,
+      async project(...args) {
+        const page = await models.project(...args);
+        if (++projections === 1 || change === "repeated") {
+          const account = change === "account" ? "bob" : "alice";
+          base
+            .holdStatus(change === "logout" ? null : account, change === "device" ? "replacement" : "receiver")
+            .release();
+        }
+        return page;
+      },
+    };
+  });
+  try {
+    await base.snapshot("remote");
+    const page = service.queryWorkspaces("p");
+    if (change === "unchanged") expect((await page).rows).toMatchObject([{ id: "remote" }]);
+    else await expect(page).rejects.toThrow("model_read_stale");
+    expect(projections).toBe(change === "unchanged" || change === "repeated" ? 2 : 1);
+  } finally {
+    spy.mockRestore();
+    await close();
+  }
+});
+
 test("an unpinned listing prepares again if an incoming edit invalidates its model before selection", async () => {
   const { f, base, service, close } = await setup();
   const records = base.state.manager.records;
