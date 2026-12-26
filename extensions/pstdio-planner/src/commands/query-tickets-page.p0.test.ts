@@ -87,6 +87,14 @@ test("Board milestone date controls select active tickets with that date", async
   });
 
   expect(result.rows.map(({ id }) => id)).toEqual(["active"]);
+  const all = await queryTickets(ctx, { page: { limit: 0, offset: 0, fields: ["id"], search: "" } });
+  expect(all.page.statistics?.milestoneState).toEqual({
+    type: "top-values",
+    values: [
+      { label: "open", count: 1, percentage: 50 },
+      { label: "unscheduled", count: 1, percentage: 50 },
+    ],
+  });
 });
 
 test("Board selects late matching tickets and global counts without loading ticket bodies or collections", async () => {
@@ -188,6 +196,12 @@ test("Board filter counts include unloaded tickets and count multi-select option
       updatedAt: "2026-01-01",
     });
   }
+  const summaryReads: string[][] = [];
+  const aggregate = storage.records.aggregate.bind(storage.records);
+  storage.records.aggregate = async (input) => {
+    if (Array.isArray(input.groupBy) && input.groupBy.includes("needsAttention")) summaryReads.push(input.groupBy);
+    return aggregate(input);
+  };
   const page = { limit: 1, offset: 0, fields: ["title"], searchFields: ["title"], search: "Matching" };
   const first = await queryTickets(ctx, { page });
   expect(first.rows.map(({ id }) => id)).toEqual(["a"]);
@@ -200,6 +214,10 @@ test("Board filter counts include unloaded tickets and count multi-select option
   expect(counts("status")).toEqual({ ready: 2, backlog: 1 });
   expect(counts("labels")).toEqual({ defect: 2, urgent: 2 });
   expect(counts("archived")).toEqual({ active: 3 });
+  expect(counts("reviewRequests")).toEqual({});
+  expect(counts("milestoneState")).toEqual({ unscheduled: 3 });
+  expect(counts("needsAttention")).toEqual({ no: 3 });
+  expect(summaryReads).toEqual([["archiveState", "milestoneState", "needsAttention", "reviewRequests"]]);
   const second = await queryTickets(ctx, {
     page: { ...page, offset: 1, cursor: first.page.cursor!, revision: first.page.revision },
   });

@@ -67,6 +67,39 @@ const optionCounts = async (
   return counts;
 };
 
+// These projections have closed domains, including the empty review state.
+// One pass produces at most 2 × 4 × 2 × 3 groups regardless of board size.
+const summaryFields = ["archiveState", "milestoneState", "needsAttention", "reviewRequests"];
+
+const readSummaryCounts = async (
+  count: Count,
+  computed: Computed,
+  all: StoragePredicate[],
+  formats: StorageAggregateQuery["formats"],
+  grouped?: string,
+) => {
+  const groupBy = summaryFields.filter((field) => field !== grouped && computed[field]);
+  const counts = new Map<string, Map<string, number>>();
+  if (!groupBy.length) return counts;
+  const selection = ticketViewComputedFields(computed, [
+    all,
+    ...groupBy.map((field) => ({ field })),
+    ...Object.values(formats ?? {}),
+  ]);
+  // Leave complex custom filters on the narrower single-field queries.
+  if (Object.keys(selection).length + Object.keys(formats ?? {}).length > 8) return counts;
+  const { groups } = await count({ where: { all }, computed: selection, groupBy, groupLimit: 500 });
+  for (const [index, field] of groupBy.entries()) {
+    const totals = new Map<string, number>();
+    for (const { value, count } of groups) {
+      const label = Array.isArray(value) ? value[index] : undefined;
+      if (typeof label === "string" && label) totals.set(label, (totals.get(label) ?? 0) + count);
+    }
+    counts.set(field, new Map([...totals.keys()].sort().map((key) => [key, totals.get(key)!])));
+  }
+  return counts;
+};
+
 export const readTicketFilterStatistics = async (storage: Storage, view: TicketView, page: CollectionPage) => {
   const descriptors = view.attributes.filter(
     (field) => field.filterable && (field.type.kind === "enum" || field.type.kind === "enum-multi"),
@@ -85,14 +118,17 @@ export const readTicketFilterStatistics = async (storage: Storage, view: TicketV
     ? page.groups.filter(({ parent }) => !parent).reduce((total, { count }) => total + count, 0)
     : page.filteredTotal;
   const result: Record<string, Statistic> = {};
+  const grouped = view.scope.groups.length === 1 ? view.scope.groups[0].field : undefined;
+  const summaries = await readSummaryCounts(count, computed, all, formats, grouped && fields[grouped]?.field);
   for (const { id, type } of descriptors) {
     if (type.kind !== "enum" && type.kind !== "enum-multi") continue;
     const options = type.options.map(({ value }) => value);
     const field = fields[id].field;
-    const isGrouped = view.scope.groups[0]?.field === id && view.scope.groups.length === 1;
+    const isGrouped = grouped === id;
     const counts = isGrouped
       ? page.groups.flatMap(({ value, count }) => (typeof value === "string" ? [[value, count] as const] : []))
-      : await optionCounts(
+      : (summaries.get(field) ??
+        (await optionCounts(
           count,
           field,
           type.kind === "enum-multi" ? tags.get(id) : undefined,
@@ -100,7 +136,7 @@ export const readTicketFilterStatistics = async (storage: Storage, view: TicketV
           all,
           ticketViewComputedFields(computed, [all, { field }, ...Object.values(formats ?? {})]),
           Object.keys(formats ?? {}).length,
-        );
+        )));
     result[id] = {
       type: "top-values",
       values: [...counts].map(([label, count]) => ({
