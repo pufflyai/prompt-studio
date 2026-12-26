@@ -20,6 +20,8 @@ interface DetailProps {
   narrow: boolean;
 }
 
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 const DetailFrame = (props: DetailProps) => {
   const { layout, scenario, narrow } = props;
   const [page, setPage] = useState<"closed" | "list" | "detail">("detail");
@@ -33,6 +35,7 @@ const DetailFrame = (props: DetailProps) => {
     canUpgrade: state === "update",
     enabled,
   };
+  const upgrade = () => setState("installed");
   const install = () => {
     setEnabled(true);
     setState("installed");
@@ -71,14 +74,14 @@ const DetailFrame = (props: DetailProps) => {
           </Stack>
         </HStack>
         {available ? (
-          <Button size="sm" variant="primary" onClick={install}>
+          <Button ref={focusOnMount} size="sm" variant="primary" onClick={install}>
             <Download />
             Install for all projects
           </Button>
         ) : (
           <HStack gap="md" justify="space-between" flexWrap="wrap">
             {extension.canUpgrade && (
-              <Button size="sm" variant="primary" w={narrow ? "full" : undefined} onClick={() => setState("installed")}>
+              <Button size="sm" variant="primary" w={narrow ? "full" : undefined} onClick={upgrade}>
                 Upgrade for all projects
               </Button>
             )}
@@ -99,12 +102,12 @@ const DetailFrame = (props: DetailProps) => {
       <Text textStyle="paragraph/M/regular" color="fg.muted">
         {extension.description}
       </Text>
-      {failed && enabled && (
+      {failed && (
         <AlertMessage
           status="error"
           title="Project Planner couldn’t load"
           dismissible={false}
-          endElement={<Button onClick={install}>Upgrade</Button>}
+          endElement={<Button onClick={upgrade}>Upgrade</Button>}
         >
           This version is incompatible with Prompt Studio. Upgrade to v{planner.version} for all projects on this
           device.
@@ -113,7 +116,12 @@ const DetailFrame = (props: DetailProps) => {
     </Stack>
   );
 
-  if (page === "closed") return <Button onClick={() => setPage("detail")}>Open extension details</Button>;
+  if (page === "closed")
+    return (
+      <Button ref={focusOnMount} onClick={() => setPage("detail")}>
+        Open extension details
+      </Button>
+    );
   return (
     <Box
       w="full"
@@ -132,6 +140,7 @@ const DetailFrame = (props: DetailProps) => {
           <ExtensionsDialogHeader>{null}</ExtensionsDialogHeader>
           <Box px="md">
             <ListRow
+              ref={focusOnMount}
               role="button"
               variant="full-width"
               label={planner.displayName}

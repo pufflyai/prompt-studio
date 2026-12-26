@@ -7,6 +7,7 @@ export const InstallationMenu = (props: { enabled: boolean; onRemove: () => void
   const { enabled, onRemove } = props;
   const [dialog, setDialog] = useState({ open: false, deleting: false });
   const { open, deleting } = dialog;
+  const removing = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const projectHint = enabled
@@ -52,6 +53,9 @@ export const InstallationMenu = (props: { enabled: boolean; onRemove: () => void
         }}
         initialFocusEl={() => cancel.current}
         finalFocusEl={() => trigger.current}
+        onExitComplete={() => {
+          if (removing.current) onRemove();
+        }}
         closeOnInteractOutside={!deleting}
       >
         <Portal>
@@ -73,7 +77,14 @@ export const InstallationMenu = (props: { enabled: boolean; onRemove: () => void
                   {deleting ? "Cancel" : "Done"}
                 </Button>
                 {deleting && (
-                  <Button size="sm" variant="destructive" onClick={onRemove}>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      removing.current = true;
+                      close();
+                    }}
+                  >
                     Delete extension
                   </Button>
                 )}

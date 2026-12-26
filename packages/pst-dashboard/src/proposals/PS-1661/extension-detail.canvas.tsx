@@ -26,7 +26,7 @@ type Frame = CanvasFrame<typeof ExtensionDetail>;
 
 export const Foldouts: Frame = {
   name: "A · Expand in place",
-  description: "Expand a category, then a command. Compare two open categories or inspect the installation below.",
+  description: "Open Commands to copy a command directly. Turn on Show IDs to see identifiers across categories.",
   args: { layout: "foldouts" },
 };
 
@@ -38,6 +38,6 @@ export const Preview: Frame = {
 
 export const Directory: Frame = {
   name: "C · Searchable directory",
-  description: "Choose a category or search across all categories. Open a result to inspect its ID and command.",
+  description: "Search across categories or choose one. Copy commands from the list and turn on Show IDs when needed.",
   args: { layout: "directory" },
 };

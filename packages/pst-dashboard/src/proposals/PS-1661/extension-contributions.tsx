@@ -11,11 +11,11 @@ import {
   Stack,
   Text,
 } from "@chakra-ui/react";
-import { EmptyState, ListRow, ScrollArea } from "@pstdio/ui";
+import { EmptyState, ListRow, ScrollArea, Switch } from "@pstdio/ui";
 import { ChevronDown, ChevronRight, type LucideIcon, Search, ShieldCheck } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import type { ContributionRecordRow } from "@/modules/extensions/components/extension-contributions";
-import { DetailValue } from "./extension-source";
+import { CopyValue } from "./extension-source";
 import { access, groups } from "./planner";
 
 export interface LayoutProps {
@@ -39,44 +39,63 @@ const Arrow = () => (
   </Collapsible.Context>
 );
 
-const RecordRow = (props: { record: ContributionRecordRow; narrow: boolean }) => {
-  const { record, narrow } = props;
+const IdSwitch = ({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) => (
+  <Switch size="sm" checked={checked} onCheckedChange={({ checked }) => onChange(checked)}>
+    Show IDs
+  </Switch>
+);
+
+interface RecordListProps {
+  records: ContributionRecordRow[];
+  showIds: boolean;
+  narrow: boolean;
+}
+
+const RecordList = (props: RecordListProps) => {
+  const { records, showIds, narrow } = props;
   return (
-    <Collapsible.Root>
-      <Collapsible.Trigger
-        display="flex"
-        alignItems="center"
-        w="full"
-        textAlign="start"
-        py="sm"
-        px="xs"
-        gap="sm"
-        cursor="pointer"
-        borderRadius="xs"
-        _hover={{ bg: "bg.hover" }}
-        focusVisibleRing="inside"
-      >
-        <Stack as="span" flex="1" gap="3xs">
-          <Text as="span" textStyle="label/S/medium">
-            {record.title}
-          </Text>
-          {record.meta && !record.keys && (
-            <Text as="span" textStyle="label/XS" color="fg.muted">
-              {record.meta}
-            </Text>
+    <Stack as="ul" gap="0" listStyleType="none">
+      {records.map((record) => (
+        <Stack
+          key={record.id}
+          as="li"
+          direction={narrow ? "column" : "row"}
+          align={narrow ? "start" : "center"}
+          px="xs"
+          py="sm"
+          gap={narrow ? "2xs" : "md"}
+          borderBottomWidth="1px"
+          borderColor="border.subtle"
+          _last={{ borderBottomWidth: "0" }}
+        >
+          <Stack gap="3xs" flex="1" minW="0" maxW="full">
+            <Text textStyle="label/S/medium">{record.title}</Text>
+            {record.meta && (
+              <Text textStyle="label/XS" color="fg.muted">
+                {record.meta}
+              </Text>
+            )}
+            {showIds && (
+              <HStack gap="2xs" color="fg.muted">
+                <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
+                  {record.id}
+                </Text>
+                <CopyValue label={`Copy ID for ${record.title}`} value={record.id} />
+              </HStack>
+            )}
+          </Stack>
+          {record.keys && <Keys keys={record.keys} />}
+          {record.cli && (
+            <HStack gap="xs" maxW="full">
+              <Text as="code" textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
+                {record.cli}
+              </Text>
+              <CopyValue label={`Copy command for ${record.title}`} value={record.cli} />
+            </HStack>
           )}
         </Stack>
-        {record.keys && <Keys keys={record.keys} />}
-        <Arrow />
-      </Collapsible.Trigger>
-      <Collapsible.Content>
-        <Stack bg="bg.subtle" gap="2xs" p={narrow ? "xs" : "sm"} borderRadius="xs">
-          {record.keys && <Text textStyle="label/S/regular">{record.meta}</Text>}
-          {record.cli && <DetailValue label="CLI command" value={record.cli} />}
-          <DetailValue label="ID" value={record.id} />
-        </Stack>
-      </Collapsible.Content>
-    </Collapsible.Root>
+      ))}
+    </Stack>
   );
 };
 
@@ -132,23 +151,23 @@ const Section = (props: SectionProps) => {
 
 export const ContributionFoldouts = (props: LayoutProps & { selected?: string }) => {
   const { source, narrow, selected } = props;
+  const [showIds, setShowIds] = useState(false);
   return (
     <ScrollArea flex="1" minH="0">
       <Stack gap="sm" px={narrow ? "md" : "xl"} py="md" pb="xl">
-        {!selected && (
+        <HStack justify="space-between">
           <Text as="h2" textStyle="label/L/medium">
             What’s included
           </Text>
-        )}
+          <IdSwitch checked={showIds} onChange={setShowIds} />
+        </HStack>
         <Stack gap="0">
           {groups.map((group) => (
             <Fragment key={group.label}>
               <Section {...group} narrow={narrow} count={group.rows.length} defaultOpen={selected === group.label}>
-                <Stack gap="0" ps={narrow ? "0" : "2xl"} pb="sm">
-                  {group.rows.map((record) => (
-                    <RecordRow key={record.id} record={record} narrow={narrow} />
-                  ))}
-                </Stack>
+                <Box ps={narrow ? "0" : "2xl"} pb="sm">
+                  <RecordList records={group.rows} narrow={narrow} showIds={showIds} />
+                </Box>
               </Section>
               <Separator borderColor="border.subtle" />
             </Fragment>
@@ -175,6 +194,7 @@ export const ContributionDirectory = (props: LayoutProps) => {
   const { narrow, source } = props;
   const [selected, setSelected] = useState("Commands");
   const [query, setQuery] = useState("");
+  const [showIds, setShowIds] = useState(false);
   const term = query.trim().toLowerCase();
   const results = groups
     .map((group) => ({
@@ -259,7 +279,7 @@ export const ContributionDirectory = (props: LayoutProps) => {
             icon={<Search />}
           />
         )}
-        {results.map((group) => (
+        {results.map((group, index) => (
           <Stack key={group.label} px={narrow ? "md" : "lg"} py="md" gap="xs">
             <HStack px="xs" gap="xs">
               <Text as="h2" textStyle="label/L/medium">
@@ -268,15 +288,13 @@ export const ContributionDirectory = (props: LayoutProps) => {
               <Badge variant="chip" size="sm">
                 {group.rows.length}
               </Badge>
+              {index === 0 && (
+                <Box ms="auto">
+                  <IdSwitch checked={showIds} onChange={setShowIds} />
+                </Box>
+              )}
             </HStack>
-            <Box>
-              {group.rows.map((record) => (
-                <Fragment key={record.id}>
-                  <RecordRow record={record} narrow={narrow} />
-                  <Separator borderColor="border.subtle" />
-                </Fragment>
-              ))}
-            </Box>
+            <RecordList records={group.rows} narrow={narrow} showIds={showIds} />
           </Stack>
         ))}
       </ScrollArea>
