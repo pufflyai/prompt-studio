@@ -70,7 +70,7 @@ const tryDispatchExtensionCommand = async (
     commandTracker.captureArgv({ _: rawArgs });
     const exitCode = await dispatchExtensionCliCommand({
       rawArgs,
-      proof: runtime ? cliProof(runtime.pid) : undefined,
+      requestProof: runtime ? () => cliProof(runtime.pid) : undefined,
       onCommandResolved: (command) => {
         commandTracker.setMutating(command.mutating === true);
         commandTracker.logStart();

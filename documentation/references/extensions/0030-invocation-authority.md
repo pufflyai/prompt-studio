@@ -58,7 +58,7 @@ OpenCode checks the owned server's running shells for a matching PID, native
 session and start time after request preparation. It omits the invocation
 credential and server password from tool environments.
 
-The local `pst` CLI asks for verification during extension command discovery.
+The local `pst` CLI asks for verification after discovery, just before command execution.
 The host issues a single-use proof valid for up to ten seconds on the same
 request and project. Only command execution receives it. Older hosts and
 Windows use the existing request environment transport. Direct SDK callers

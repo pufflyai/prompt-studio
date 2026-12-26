@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { connect } from "node:net";
 import { invocationSocket } from "pst-paths";
 
-// Start alongside command discovery. Only the command execution receives the single-use proof.
 export function cliProof(pid: number) {
   if (process.platform === "win32" || process.env.PSTDIO_INVOCATION_TOKEN) return;
   const path = invocationSocket(pid);
