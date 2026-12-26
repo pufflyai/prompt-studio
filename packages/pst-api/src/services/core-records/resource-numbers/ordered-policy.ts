@@ -184,6 +184,34 @@ export const resourceNumberPolicy: OrderedPolicy = (context) => {
   }
 };
 
+// A plain allocation includes the optimistic counter in the same save as
+// the new items. Only the canonical number policy can reassign that counter.
+// First claims also repeat the immutable prefix owner, which must still match.
+const ownerFields = ["prefix", "extensionId", "resourceKind"] as const;
+const prefixFields = new Set(["/next", ...ownerFields.map((key) => `/${key}`)]);
+resourceNumberPolicy.canReconcileDerivedRow = ({ row, save }) => {
+  if (row.kind !== "core/resource-prefix") return false;
+  const floors = save.changes.filter((change) => change.kind === row.kind);
+  const floor = floors[0];
+  if (floors.length !== 1 || !floor || floor.id !== row.id || floor.del || floor.unset || !floor.set) return false;
+  const patch = floor.set;
+  if (Object.keys(patch).some((path) => !prefixFields.has(path))) return false;
+  if (ownerFields.some((key) => `/${key}` in patch && patch[`/${key}`] !== row.val[key])) return false;
+  const next = patch["/next"];
+  if (typeof next !== "number" || !Number.isSafeInteger(next)) return false;
+  const claims = save.changes.filter((change) => change.kind === "core/resource-number");
+  return (
+    claims.length > 0 &&
+    claims.every(
+      ({ set }, index) =>
+        set &&
+        typeof set["/operationKey"] === "string" &&
+        set["/value"] === next - claims.length + index &&
+        ownerFields.every((key) => set[`/${key}`] === row.val[key]),
+    )
+  );
+};
+
 // A device can allocate its first number offline while another establishes the
 // same prefix. Only the derived counter may differ. The ordered rule above
 // assigns the next available value and retains the old shorthand as an alias.
