@@ -52,10 +52,36 @@ describe("local SQLite database", () => {
     mkdirSync(join(occupied, "logs.jsonl.lock"));
     writeFileSync(join(occupied, "logs.jsonl.lock", "other"), "unrelated");
     expect(() => open(occupied)).toThrow("empty home");
+    const linked = home();
+    symlinkSync(home(), join(linked, "logs.jsonl.lock"), "junction");
+    expect(() => open(linked)).toThrow("empty home");
     const legacy = home();
     writeFileSync(join(legacy, "logs.jsonl"), "startup");
     mkdirSync(join(legacy, "storage"));
     expect(() => open(legacy)).toThrow("empty home");
+  });
+
+  test("first open waits for a desktop log append and rechecks the home before admission", async () => {
+    for (const extra of [false, true]) {
+      const path = home();
+      const log = join(path, "logs.jsonl");
+      mkdirSync(`${log}.lock`);
+      const claim = join(`${log}.lock`, `${process.pid}-w0-${crypto.randomUUID()}.active`);
+      writeFileSync(claim, "writer");
+      const output = extra ? join(path, "unrelated") : log;
+      const script = `import { writeFileSync, unlinkSync } from "node:fs";
+        writeFileSync(${JSON.stringify(output)}, "startup");
+        unlinkSync(${JSON.stringify(claim)});`;
+      const writer = Bun.spawn([process.execPath, "--eval", script]);
+      try {
+        const firstOpen = () => openSqliteDatabase({ home: path }).close();
+        if (extra) expect(firstOpen).toThrow("empty home");
+        else firstOpen();
+        expect(readFileSync(output, "utf8")).toBe("startup");
+      } finally {
+        expect(await writer.exited).toBe(0);
+      }
+    }
   });
 
   test("a CLI browser install or local extension check may precede the first database open", () => {
