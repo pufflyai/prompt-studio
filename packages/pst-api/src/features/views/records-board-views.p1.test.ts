@@ -278,3 +278,30 @@ test("orphan pages bound reads and retain a cursor through pages of active views
     await f.close();
   }
 });
+
+test("orphan pages share a bounded limit across owners and resume inside the next owner", async () => {
+  const f = await fixture();
+  try {
+    const [active, removed] = f.boards;
+    await f.service.create(f.projectId, removed!.id, { title: "Another view" });
+    const orphans = (await f.service.list(f.projectId, removed!.id)).views;
+    expect(orphans).toHaveLength(2);
+    f.boards.splice(1, 1);
+    const emptyFirstOwner = await f.service.queryOrphaned(f.projectId, { limit: 2 });
+    expect(emptyFirstOwner.items).toHaveLength(1);
+    await f.service.list(f.projectId, active!.id);
+    const first = await f.service.queryOrphaned(f.projectId, { limit: 2 });
+    expect(first.items).toHaveLength(1);
+    expect(first.nextCursor).toBeString();
+    const last = await f.service.queryOrphaned(f.projectId, { limit: 2, cursor: first.nextCursor! });
+    expect([...first.items, ...last.items].map((row) => row.id).sort()).toEqual(orphans.map((row) => row.id).sort());
+    expect(last.nextCursor).toBeNull();
+    f.enabledOwners.splice(1, 1);
+    await expect(f.service.queryOrphaned(f.projectId, { cursor: first.nextCursor! })).rejects.toThrow(
+      "another catalog",
+    );
+    expect((await f.service.queryOrphaned(f.projectId)).items).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});

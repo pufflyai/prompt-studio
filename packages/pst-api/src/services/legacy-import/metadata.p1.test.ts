@@ -7,7 +7,7 @@ import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 import { stageSqliteRecords } from "./preferences";
 
-test("the first load after a restart skips completed extension migrations and hands the correct version to the next one", async () => {
+test("after restart an imported extension rejects downgrades, skips its current version and upgrades once", async () => {
   const home = await mkdtemp(join(tmpdir(), "upgrade-versions-"));
   try {
     const db = await createDb({ path: join(home, "pstdio.db") });
@@ -57,10 +57,14 @@ test("the first load after a restart skips completed extension migrations and ha
       expect(local.projects.get("p")?.name).toBe("Project");
       const storage = manager.records.forOwner({ projectId: "p", ownerId: "example.notes" });
       const previous: number[] = [];
-      for (const version of [2, 4, 5, 5])
-        await storage.migrate(version, async (before) => {
-          previous.push(before);
-        });
+      const upgrade = async (before: number) => {
+        previous.push(before);
+      };
+      await expect(storage.migrate(2, upgrade)).rejects.toThrow("Cannot downgrade");
+      await storage.migrate(4, upgrade);
+      expect(previous).toEqual([]);
+      await storage.migrate(5, upgrade);
+      await storage.migrate(5, upgrade);
       expect(previous).toEqual([4]);
     } finally {
       await manager.records.close();
