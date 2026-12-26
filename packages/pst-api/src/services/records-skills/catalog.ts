@@ -25,32 +25,22 @@ const find = async (
 const querySkills = async (input: RecordsSkillsInput, context: SkillContext, signal: AbortSignal, query: PageQuery) => {
   const units = [...context.units].sort(byId);
   const cursor = readSkillCursor(context, query.cursor);
-  const unit = units[cursor.unit];
-  if (!unit) return { items: [], nextCursor: null };
-  const limit = pageLimit(query);
-  if (unit.type === "static") {
-    // A package declares one unit per skill. Bound the number inspected,
-    // including unavailable or disabled entries, and stay within this installation.
-    const items: Skill[] = [];
-    let next = cursor.unit;
-    while (next - cursor.unit < limit) {
-      const candidate = units[next];
-      if (candidate?.type !== "static" || candidate.source.extensionInstanceId !== unit.source.extensionInstanceId)
-        break;
-      const page = await readSkillUnit(input, context, candidate, signal, { limit: 1 });
-      items.push(...page.items);
-      next++;
-    }
-    return { items, nextCursor: next < units.length ? skillCursor(context, next) : null };
+  const items: Skill[] = [];
+  let remaining = pageLimit(query);
+  let next = cursor.unit;
+  while (remaining > 0 && next < units.length) {
+    const page = await readSkillUnit(input, context, units[next]!, signal, {
+      limit: remaining,
+      after: next === cursor.unit ? cursor.after : undefined,
+    });
+    items.push(...page.items);
+    if (page.nextCursor) return { items, nextCursor: skillCursor(context, next, page.nextCursor) };
+    // A package boundary does not end a page. Count filtered candidates and
+    // charge empty sources one slot so a query never scans an unbounded catalog.
+    remaining -= Math.max(1, page.inspected);
+    next++;
   }
-  const page = await readSkillUnit(input, context, unit, signal, {
-    limit,
-    after: cursor.after,
-  });
-  let nextCursor: string | null = null;
-  if (page.nextCursor) nextCursor = skillCursor(context, cursor.unit, page.nextCursor);
-  else if (cursor.unit + 1 < units.length) nextCursor = skillCursor(context, cursor.unit + 1);
-  return { items: page.items, nextCursor };
+  return { items, nextCursor: next < units.length ? skillCursor(context, next) : null };
 };
 
 export const createRecordsSkillService = (input: RecordsSkillsInput) => {
