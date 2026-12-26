@@ -36,6 +36,16 @@ export function matchesText(state: string, value: string) {
   }
 }
 
+// Y.Text indexes UTF-16 code units. A split between the halves of a
+// supplementary character would turn both surviving halves into U+FFFD.
+const splitsPair = (s: string, offset: number) =>
+  offset > 0 &&
+  offset < s.length &&
+  s.charCodeAt(offset - 1) >= 0xd800 &&
+  s.charCodeAt(offset - 1) <= 0xdbff &&
+  s.charCodeAt(offset) >= 0xdc00 &&
+  s.charCodeAt(offset) <= 0xdfff;
+
 /**
  * Produce a Yjs update that turns the document at `state` into `next`, by a minimal
  * prefix/suffix splice. Authors call this; the update merges with concurrent typing.
@@ -51,11 +61,16 @@ export function textEdit(state: string | undefined, next: string, clientID?: num
     // A common keystroke appends to a long document. Compare the prefix in one pass.
     let start = next.startsWith(cur) ? cur.length : 0;
     while (start < cur.length && start < next.length && cur[start] === next[start]) start++;
+    if (splitsPair(cur, start) || splitsPair(next, start)) start--;
     let endCur = cur.length;
     let endNext = next.length;
     while (endCur > start && endNext > start && cur[endCur - 1] === next[endNext - 1]) {
       endCur--;
       endNext--;
+    }
+    if (splitsPair(cur, endCur) || splitsPair(next, endNext)) {
+      endCur++;
+      endNext++;
     }
     doc.transact(() => {
       if (endCur > start) t.delete(start, endCur - start);
