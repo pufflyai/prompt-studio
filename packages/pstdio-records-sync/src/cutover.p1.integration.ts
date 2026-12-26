@@ -415,3 +415,32 @@ test("a missing or invalid space identity never offers a continuation", async ()
     await cluster.close();
   }
 }, 60000);
+
+test("the founder resumes after a crash between adoption and cleanup even if a peer compacted", async () => {
+  const { cluster, replica, converted, owner } = await setup();
+  try {
+    const { space, server, context } = cluster;
+    const documentId = await space.documentId("records-v2");
+    const input = { origin: server.url.origin, space, documentId, signal: new AbortController().signal };
+    const token = async () => context.token;
+    const relay = createDocumentRelay({ ...input, token, protocolVersion: 2, documentFormat: 2 });
+    expect(await prepareConvertedSpace({ ...input, replica, relay }, token)).toBe(true);
+    // Recreate the durable boundary after adoption but before clearing the conversion marker.
+    const foundingStateId = replica.meta().manifest;
+    replica.store.commit({ meta: { joined: false, legacy: { ...converted, foundingStateId } } });
+    await replica.store.durable();
+    const peer = await cluster.add();
+    peer.replica.saveValue("base", "test/ticket", { title: "remote" });
+    await peer.link.synchronize();
+    expect(await peer.link.buildLatestState()).toBe(true);
+    expect(peer.replica.meta().manifest).not.toBe(foundingStateId);
+    await cluster.restart(0);
+    expect(owner.replica.meta().legacy).toBeNull();
+    await cluster.settle();
+    expect(owner.replica.store.get("base")?.val.title).toBe("remote");
+    expect(peer.replica.store.get("pending")?.val.title).toBe("only here");
+    expect(owner.replica.pendingCount()).toBe(0);
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);
