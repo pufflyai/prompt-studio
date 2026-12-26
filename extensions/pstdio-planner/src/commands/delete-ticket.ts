@@ -86,16 +86,19 @@ export const resumeTicketCleanupCommand = defineCommand({
   async run(ctx, { after, retry }) {
     const { deviceId } = await ctx.workspaces.getDevice();
     const page = await localCleanupPage(ctx, deviceId, after);
+    const warnings: string[] = [];
     for (const { ticketId, intentId } of page.jobs) {
       try {
         const warning = await queueTicketWrite(ticketId, () => finishDeletion(ctx, ticketId, intentId));
         if (warning === null) retry = true;
+        else if (warning) warnings.push(`${ticketId}: ${warning}`);
       } catch (error) {
         ctx.logger.warn("Ticket cleanup will retry.", { ticketId, error: String(error) });
         retry = true;
       }
     }
     if (page.next || retry) await queueSweep(ctx, page.next ?? undefined, retry);
+    if (warnings.length) throw new Error(warnings.join("\n"));
   },
 });
 
@@ -106,11 +109,9 @@ export const recoverTicketCleanupHook = defineHook({
     try {
       const { deviceId } = await ctx.workspaces.getDevice();
       if (!(await localCleanupPage(ctx, deviceId)).hasRows) return;
-      await ctx.automation.enqueue({
-        command: resumeTicketCleanupCommand.ref,
-        key: "recover-ticket-cleanup",
-        input: { params: {} },
-      });
+      // Admit the first page now but run it in the next admission window.
+      // Even at one run per minute it can then schedule its own continuation.
+      await queueSweep(ctx);
     } catch (error) {
       ctx.logger.warn("Ticket cleanup will retry when the host restarts.", { error: String(error) });
     }

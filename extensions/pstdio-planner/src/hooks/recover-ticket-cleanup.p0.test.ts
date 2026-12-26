@@ -29,7 +29,7 @@ test("a host restart sweeps 33 offline deletions within three admissions and ret
   ctx.automation.enqueue = async ({ command, input, notBefore }) => {
     if (jobs.length >= 3) throw new Error("Admission limit exceeded");
     expect(command).toEqual(resumeTicketCleanupCommand.ref);
-    if (jobs.length) expect(Date.parse(notBefore!)).toBeGreaterThan(Date.now() + 59_000);
+    expect(Date.parse(notBefore!)).toBeGreaterThan(Date.now() + 59_000);
     jobs.push(input.params!);
     return queuedRun();
   };

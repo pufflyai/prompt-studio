@@ -393,3 +393,24 @@ test("a cleanup queued before a refused delete leaves a live ticket untouched", 
   expect(await blobs.list()).toHaveLength(1);
   expect((await ticketsCollection(storage).get(ticket.id))?.title).toBe("Keep");
 });
+
+test("recovered deletions report a workspace cleanup failure without repeating the deletion", async () => {
+  const storage = plannerStorage();
+  const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Removed" } }));
+  const [ctx] = makeCommandArgs({
+    storage,
+    params: {},
+    overrides: { source: "dashboard", resource: { type: "ticket", id: ticket.id } },
+  });
+  ctx.automation.enqueue = async () => queuedRun();
+  await deleteTicketCommand.run(ctx, {});
+  await seedWorkspaceLinks(ctx, [{ id: "unused", anchors_json: [{ type: "ticket", id: ticket.id }] }]);
+  let attempts = 0;
+  ctx.workspaces.delete = async () => {
+    attempts++;
+    throw new Error("Provider unavailable");
+  };
+  await expect(resumeTicketCleanupCommand.run(ctx, {})).rejects.toThrow("Workspace cleanup failed");
+  await resumeTicketCleanupCommand.run(ctx, {});
+  expect(attempts).toBe(1);
+});
