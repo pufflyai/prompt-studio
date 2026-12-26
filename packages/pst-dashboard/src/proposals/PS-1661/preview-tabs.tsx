@@ -117,11 +117,11 @@ export const PreviewTabs = (props: LayoutProps) => {
       unmountOnExit
     >
       <Tabs.List>
-        {[overview, contributions, access].map((label) => (
-          <Tabs.Trigger ref={label === contributions ? contributionsTab : undefined} value={label} key={label}>
-            {label}
-          </Tabs.Trigger>
-        ))}
+        <Tabs.Trigger value={overview}>{overview}</Tabs.Trigger>
+        <Tabs.Trigger ref={contributionsTab} value={contributions}>
+          {contributions}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="access">{access}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value={overview} flex="1" minH="0" p="0">
         <ScrollArea h="full">
@@ -134,6 +134,7 @@ export const PreviewTabs = (props: LayoutProps) => {
                 </Text>
                 {groups.map((group) => (
                   <ListRow
+                    role="button"
                     key={group.label}
                     icon={<group.icon />}
                     label={group.label}
@@ -172,7 +173,7 @@ export const PreviewTabs = (props: LayoutProps) => {
           <ContributionFoldouts source={null} narrow={narrow} selected={selected} />
         </Stack>
       </Tabs.Content>
-      <Tabs.Content value={access} flex="1" minH="0" p="0">
+      <Tabs.Content value="access" flex="1" minH="0" p="0">
         <ScrollArea h="full">{source}</ScrollArea>
       </Tabs.Content>
     </Tabs.Root>

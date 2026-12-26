@@ -233,6 +233,8 @@ export const ContributionDirectory = (props: LayoutProps) => {
                   key={group.label}
                   label={group.label}
                   icon={<group.icon />}
+                  role="button"
+                  aria-pressed={!term && selected === group.label}
                   isSelected={!term && selected === group.label}
                   endContent={
                     group.rows.length ? (

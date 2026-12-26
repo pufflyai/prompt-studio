@@ -190,6 +190,7 @@ const DetailFrame = (props: DetailProps) => {
           <ExtensionsDialogHeader>{null}</ExtensionsDialogHeader>
           <Box px="md">
             <ListRow
+              role="button"
               variant="full-width"
               label={planner.displayName}
               icon={<ExtensionIcon name={planner.icon} />}
