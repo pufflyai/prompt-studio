@@ -62,10 +62,12 @@ test("detached extension work survives API shutdown", async () => {
   };
   try {
     // Bundle the workspace SDK before launching the app so the fixture works across volumes.
+    // A desktop login shell need not have the test runner's Bun on its PATH.
+    const executable = execFileSync("bun", ["-e", "console.log(process.execPath)"], { encoding: "utf8" }).trim();
     const source = join(packagedProfile(home), "detached-work-extension");
     mkdirSync(source, { recursive: true });
     execFileSync(
-      "bun",
+      executable,
       ["build", join(fixturePath, "extension.ts"), "--target=bun", "--outfile", join(source, "extension.js")],
       { timeout: 10_000 },
     );
@@ -94,7 +96,7 @@ test("detached extension work survives API shutdown", async () => {
         );
         return { status: response.status, body: await response.json() };
       },
-      { executable: "bun", heartbeatPath, projectId: project.id },
+      { executable, heartbeatPath, projectId: project.id },
     );
     expect(result).toMatchObject({ status: 200, body: { outcome: { status: "success" } } });
     probePid = result.body.outcome.value.pid;
