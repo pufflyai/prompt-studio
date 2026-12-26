@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -11,8 +11,7 @@ import { AlertMessage, ChakraProvider, psTheme, ScrollArea } from "@pstdio/ui";
 import { Activity, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
-import { HomePromptCarousel } from "./components/home-prompt-carousel";
-import { HomeWelcome } from "./components/home-welcome";
+import { HomeLayout } from "./components/home-layout";
 import { ProjectSetupStatus } from "./components/project-setup-status";
 import { StartRecentList } from "./components/start-recent-list";
 import { homeQueries } from "./home-queries";
@@ -60,17 +59,7 @@ export const HomeApp = (props: AppProps) => {
     }
   };
   return (
-    <Stack
-      w="full"
-      maxW="2xl"
-      mx="auto"
-      px={{ base: "md", md: "lg" }}
-      pt="4xl"
-      pb="3xl"
-      gap="2xl"
-      position="relative"
-      data-testid="start-page"
-    >
+    <Box position="relative" data-testid="start-page">
       {showLoadError && (
         <AlertMessage
           size="sm"
@@ -97,21 +86,22 @@ export const HomeApp = (props: AppProps) => {
           }}
         />
       )}
-      <HomeWelcome />
-      <StartRecentList
-        resources={recentProjectResources(recent.data ?? [])}
-        onOpen={(recent) => {
-          void context.host
-            .call("navigation.open", { target: recent.target })
-            .catch((error) => setNavigationError(String(error)));
-        }}
-      />
-      <HomePromptCarousel
+      <HomeLayout
+        recent={
+          <StartRecentList
+            resources={recentProjectResources(recent.data ?? [])}
+            onOpen={(recent) => {
+              void context.host
+                .call("navigation.open", { target: recent.target })
+                .catch((error) => setNavigationError(String(error)));
+            }}
+          />
+        }
         onBuild={async (idea) => {
           await client.commands["build-home"]({ idea });
         }}
       />
-    </Stack>
+    </Box>
   );
 };
 

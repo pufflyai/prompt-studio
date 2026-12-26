@@ -1,8 +1,7 @@
-import { Stack } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { recentProjectResources } from "../recent-resources";
-import { HomePromptCarousel } from "./home-prompt-carousel";
-import { HomeWelcome } from "./home-welcome";
+import { HomeLayout } from "./home-layout";
 import { ProjectSetupStatus } from "./project-setup-status";
 import { StartRecentList } from "./start-recent-list";
 
@@ -28,30 +27,31 @@ interface StartPagePreviewProps {
 const StartPagePreview = (props: StartPagePreviewProps) => {
   const { setupError, empty, buildFails } = props;
   return (
-    <Stack w="full" maxW="2xl" px="lg" pt="4xl" pb="3xl" gap="2xl" position="relative">
+    <Box position="relative" w="full">
       {setupError && <ProjectSetupStatus error={setupError} onRetry={() => undefined} />}
-      <HomeWelcome />
-      <StartRecentList
-        resources={recentProjectResources(
-          (empty ? [] : resources).map(({ id, title, icon, status }) => ({
-            resource: {
-              id,
-              type: status ? "session" : "example",
-              label: title,
-              icon,
-              ...(status ? { metadata: { status } } : {}),
-            },
-            target: { kind: "page", page: { kind: "page", extensionId: "example", id: "detail" } },
-          })),
-        )}
-        onOpen={() => undefined}
-      />
-      <HomePromptCarousel
+      <HomeLayout
+        recent={
+          <StartRecentList
+            resources={recentProjectResources(
+              (empty ? [] : resources).map(({ id, title, icon, status }) => ({
+                resource: {
+                  id,
+                  type: status ? "session" : "example",
+                  label: title,
+                  icon,
+                  ...(status ? { metadata: { status } } : {}),
+                },
+                target: { kind: "page", page: { kind: "page", extensionId: "example", id: "detail" } },
+              })),
+            )}
+            onOpen={() => undefined}
+          />
+        }
         onBuild={async () => {
           if (buildFails) throw new Error("Build temporarily unavailable. Try again.");
         }}
       />
-    </Stack>
+    </Box>
   );
 };
 const meta: CanvasMeta<typeof StartPagePreview> = {

@@ -18,8 +18,8 @@ Home pins published SDK and UI versions in `package.json` and includes a standal
 
 Choose **Release checklist** or **Virtual office** and select **Build this!** to start a project session and open its conversation in Side. Their example screenshots load from hosted assets and follow the workbench’s light or dark theme.
 
-Choose the question-mark card, **Something different**, and select **Get ideas** to ask an agent to inspect the project and suggest ways to transform Home. The agent proposes useful and imaginative directions and waits for your choice before making changes.
+Choose **Something different** and select **Get ideas** to ask an agent to inspect the project and suggest ways to transform Home. The agent proposes useful and imaginative directions and waits for your choice before making changes.
 
-Recently Used appears below the ideas when it has entries. Open a new conversation from **Sessions**. Open **Agent quotas** from the status bar to check provider usage.
+Recently Used appears above the ideas when it has entries. Open a new conversation from **Sessions**. Open **Agent quotas** from the status bar to check provider usage.
 
 *Updated at: 2026-11-26*
