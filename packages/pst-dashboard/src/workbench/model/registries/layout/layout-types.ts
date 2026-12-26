@@ -65,6 +65,7 @@ export type WorkbenchTabAction =
   | { kind: "navigation"; target: NavigationTarget };
 
 export interface WorkbenchTabMenuRow {
+  actionLayout?: import("@pstdio/sdk/extensions").ViewNode[];
   id: string;
   label: string;
   icon?: string;
@@ -86,6 +87,7 @@ export interface WorkbenchTabSnapshot {
   label?: string;
   icon?: string;
   indicator?: { icon: string; color?: string; label?: string };
+  content?: readonly WorkbenchTabMenuGroup[];
   menu?: readonly WorkbenchTabMenuGroup[];
 }
 

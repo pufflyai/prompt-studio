@@ -39,7 +39,7 @@ const setup = async (page: Page, request: APIRequestContext, prompts = ["Session
       await header.getByRole("button", { name: "Add panel", exact: true }).click();
       await page.getByRole("menuitem", { name: "New session", exact: true }).click();
     }
-    await draft.click({ button: "right" });
+    await draft.click();
     await switchSession(page, session.title);
   }
   return { header, sessions };

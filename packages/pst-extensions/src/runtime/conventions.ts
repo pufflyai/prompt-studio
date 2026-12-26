@@ -47,7 +47,7 @@ const iconSites = (runtime: ExtensionRuntime) => {
     sites.push({ record, icon: record.contribution.icon, kind: "activityItem" });
   }
   for (const record of runtime.commands) {
-    for (const menu of record.menus) sites.push({ record, icon: menu.icon, kind: "menu" });
+    for (const menu of runtime.actionBindings[record.id] ?? []) sites.push({ record, icon: menu.icon, kind: "menu" });
   }
   return sites;
 };

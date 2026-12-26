@@ -100,6 +100,7 @@ export const RowActionsCell = (props: CellContext<RowData, unknown>) => {
                   tone={action.destructive ? "danger" : "default"}
                   label={action.label}
                   icon={action.icon}
+                  actionLayout={action.actionLayout}
                   onClick={stopControlPropagation}
                   onActivate={() => action.onSelect(row.original)}
                 />

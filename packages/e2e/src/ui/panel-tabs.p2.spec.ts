@@ -1,6 +1,7 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
 import { createPlannerTicket } from "../helpers/planner-api";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { fixtureTest } from "../scripts/fixture-test";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
@@ -61,12 +62,16 @@ test("opens the Session tab context menu while normal clicks only select", async
 
   const sessionMenu = page.getByRole("menu", { name: "New session context menu" });
   await expect(sessionMenu).toBeVisible();
-  await expect(sessionMenu.getByRole("menuitem", { name: "New session" })).toBeVisible();
-  await expect(sessionMenu.getByRole("menuitem", { name: "Switch session" })).toBeVisible();
+  await expect(sessionMenu.getByRole("menuitem", { name: "Close tab", exact: true })).toBeVisible();
+  await expect(sessionMenu.getByRole("menuitem", { name: "New session" })).toHaveCount(0);
+  await expect(sessionMenu.getByRole("menuitem", { name: "Switch session" })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
   await expect(sessionMenu).toBeHidden();
   await expect(sessionTab).toBeFocused();
+  await openViewActions(page, "side");
+  await expect(viewAction(page, "New session", "side")).toBeVisible();
+  await expect(viewAction(page, "Switch session", "side")).toBeVisible();
 });
 
 const webviewTest = fixtureTest("webview", test);

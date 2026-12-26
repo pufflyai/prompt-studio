@@ -53,6 +53,11 @@ export interface WorkbenchViewContribution {
   title: string;
   icon?: string;
   header?: { viewId: string };
+  content?: {
+    live?: import("../layout/layout-types").WorkbenchPanelTab;
+    extensionId: string;
+    children: NonNullable<import("@pstdio/sdk/api").WorkbenchExtensionMetadata["views"][number]["content"]>;
+  };
   presentation?: import("@pstdio/sdk/extensions").ViewPresentation;
   body: WorkbenchViewBody;
 }

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { openViewActions, viewAction } from "./view-actions";
 
 export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) => {
   const main = page.locator('[data-workbench-panel="main"]');
@@ -10,7 +11,7 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
   const sideFirst = page
     .locator('[data-workbench-panel-header="side"]')
     .getByRole("tab", { name: "Isolation first", exact: true });
-  const resourceActions = () => header.getByRole("button", { name: /^Actions for / });
+  const locationActions = page.locator("[data-view-location]:visible");
   const editor = main.getByRole("textbox", { name: "", exact: true });
   const bodies = { first: "First note body", second: "Second note body" };
   const openNote = async (title: string) => {
@@ -35,8 +36,8 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
     await expect(editor).toContainText(body);
   };
   const renameSelected = async (title: string) => {
-    await resourceActions().click();
-    await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
+    await openViewActions(page);
+    await viewAction(page, "Rename note").click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox").fill(title);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -44,14 +45,14 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
   };
   await renameSelected("Isolation first");
   await editor.fill(bodies.first);
-  await resourceActions().click();
+  await locationActions.click();
   await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   await expect(sideFirst).toBeVisible();
   // With no Home installed, the dedicated note falls back to its Notes ancestor.
   await expect(page).toHaveURL(/\/extensions\/pstdio\.notes\/notes$/);
   await expect(breadcrumbs).toContainText("Notes");
-  await header.getByRole("button", { name: "Page actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New note", exact: true }).click();
+  await openViewActions(page);
+  await viewAction(page, "New note").click();
   const createDialog = page.getByRole("dialog", { name: "New note", exact: true });
   await createDialog.getByRole("textbox", { name: "Title", exact: true }).fill("Isolation second");
   const [secondOpening] = await Promise.all([
@@ -96,7 +97,7 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
   await expect(page).toHaveURL(/\/extensions\/pstdio\.notes\/notes\/note\?resource=/);
   const firstUrl = page.url();
   await expect(sideFirst).toHaveCount(0);
-  await resourceActions().click();
+  await locationActions.click();
   await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   await expect(sideFirst).toBeVisible();
   await page.goto(tabbedUrl);

@@ -63,7 +63,7 @@ const toCommandRecord = (command: ExtensionRuntime["commands"][number]) => ({
 
 const toMenuContributions = (runtime: ExtensionRuntime): ExtensionMenuContribution[] =>
   runtime.commands.flatMap((command) =>
-    command.menus.map((menu, index) => ({
+    (runtime.actionBindings[command.id] ?? []).map((menu, index) => ({
       id: `${command.id}.menu.${index}`,
       extensionId: command.extensionId,
       commandId: command.id,

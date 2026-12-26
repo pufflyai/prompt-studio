@@ -3,6 +3,7 @@ import { serializePageUrl } from "@pstdio/sdk/extensions";
 import { workspacePages } from "../helpers/installed-workspaces";
 import { isSessionChatAction } from "../helpers/session-chat-actions";
 import { showSideSession } from "../helpers/session-side-panel";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { verifyExtensionModeSessionRestore, verifyModePanelState } from "./packaged-mode-panel-state";
 import { navigatePackagedPage } from "./packaged-page-navigation";
 import { verifyPageSessionTab } from "./packaged-page-session-tab";
@@ -65,10 +66,9 @@ const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceNa
   await page.goBack();
   await expect(page).toHaveURL(workspaceUrl);
   await expect(preview).toBeVisible();
-  await preview.focus();
-  await page.keyboard.press("Shift+F10");
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("menuitem", { name: "New session", exact: true }).click();
+  await preview.click();
+  await openViewActions(page, "side");
+  await viewAction(page, "New session", "side").click();
 };
 
 const setTerminalNavigationState = async (page: Page, terminalInput: Locator) => {
@@ -213,11 +213,8 @@ export const verifyPackagedSessionMenus = async (
   }
   await page.keyboard.press("Escape");
   await verifyFloatingSidePanel(page);
-  await page
-    .locator('[data-workbench-panel-header="side"]')
-    .getByRole("tab", { selected: true })
-    .click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Switch session", exact: true }).click();
+  await openViewActions(page, "side");
+  await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   await picker.getByRole("textbox").fill("Packaged session actions");
   await expect(picker.getByRole("img", { name: "Session status: pending" })).toBeVisible();
@@ -243,25 +240,22 @@ export const verifyPackagedSessionMenus = async (
     .locator('[data-workbench-panel-header="side"]')
     .getByRole("tab", { name: /Packaged session actions/ })
     .click({ button: "right" });
-  await expect(page.getByRole("group", { name: "Session", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Sessions", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Tab", exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Session", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await openViewActions(page, "side");
+  await expect(viewAction(page, "Rename session", "side")).toBeVisible();
+  await expect(viewAction(page, "Switch session", "side")).toBeVisible();
   await page.keyboard.press("Escape");
   await openExistingSessionInMain(page, row, session.id);
-  await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-  await page
-    .locator('[role="menu"][data-state="open"]')
-    .getByRole("menuitem", { name: "Rename session", exact: true })
-    .click();
+  await openViewActions(page);
+  await viewAction(page, "Rename session").click();
   await page.getByRole("textbox", { name: "Session name" }).fill("Packaged renamed session");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(row).toBeHidden();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Packaged renamed session");
-  await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-  await page
-    .locator('[role="menu"][data-state="open"]')
-    .getByRole("menuitem", { name: "Delete session", exact: true })
-    .click();
+  await openViewActions(page);
+  await viewAction(page, "Delete session").click();
   await page.getByRole("button", { name: "Delete session", exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`/projects/${projectId}/extensions/pstdio.session-browser/conversations/compose$`),

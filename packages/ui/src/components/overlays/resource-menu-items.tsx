@@ -20,6 +20,7 @@ const ResourceMenuItem = (props: { action: ResourceContextAction; onSelect: Reso
             asChild
             variant="full-width"
             label={action.label}
+            actionLayout={action.actionLayout}
             icon={action.icon}
             endContent={<ChevronRight size={14} />}
           />
@@ -40,6 +41,7 @@ const ResourceMenuItem = (props: { action: ResourceContextAction; onSelect: Reso
         asChild
         variant="full-width"
         label={action.label}
+        actionLayout={action.actionLayout}
         icon={action.icon}
         endContent={
           action.isSelected ? (

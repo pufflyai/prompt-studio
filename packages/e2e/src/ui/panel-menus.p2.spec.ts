@@ -3,6 +3,7 @@ import { homePage } from "../helpers/home-loading";
 import { createPlannerTicket } from "../helpers/planner-api";
 import { switchSession } from "../helpers/session-side-panel";
 import { verifyNativePublicTextEditor } from "../helpers/verify-public-text-editor";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { openTicketInMain } from "./helpers/open-ticket-in-main";
@@ -78,31 +79,29 @@ test("preserves other Session tabs when selecting from New session", async ({ pa
 
   await openTabCustomMenu(sessionTabs.first());
   const menu = page.getByRole("menu", { name: "New session context menu" });
-  const newSession = menu.getByRole("menuitem", { name: "New session" });
-  await expect(newSession).toBeVisible();
-  await expect(menu.getByRole("menuitem").first()).toContainText("New session");
   await expect(menu.getByRole("menuitem", { name: "Unpin tab", exact: true })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Reset layout", exact: true })).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Sessions", exact: true })).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Tab", exact: true })).toBeVisible();
-
+  await expect(menu.getByRole("group", { name: "Sessions", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Switch session", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await sessionTabs.first().click();
   await switchSession(page, "First context session");
   await expect(sideHeader.getByRole("tab", { name: /First context session/ })).toBeVisible();
   await expect(sessionTabs).toHaveCount(2);
 
-  await openTabCustomMenu(sideHeader.getByRole("tab", { name: /First context session/ }));
+  await sideHeader.getByRole("tab", { name: /First context session/ }).click();
   await switchSession(page, "Second context session");
   await expect(sideHeader.getByRole("tab", { name: /Second context session/ })).toBeVisible();
   await expect(sessionTabs).toHaveCount(2);
 
-  await openTabCustomMenu(sideHeader.getByRole("tab", { name: /New session/ }));
+  await sideHeader.getByRole("tab", { name: /New session/ }).click();
   await switchSession(page, "First context session");
   await expect(sessionTabs).toHaveCount(2);
   await expect(sideHeader.getByRole("tab", { name: /Second context session/ })).toBeVisible();
   await expect(sideHeader.getByRole("tab", { name: /New session/ })).toHaveCount(0);
   await expect(sideHeader.getByRole("tab", { name: /First context session/ })).toBeVisible();
 
-  await openTabCustomMenu(sideHeader.getByRole("tab", { name: /First context session/ }));
+  await sideHeader.getByRole("tab", { name: /First context session/ }).click();
   await switchSession(page, "Second context session");
   await expect(sessionTabs).toHaveCount(2);
   await expect(sideHeader.getByRole("tab", { name: /Second context session/ })).toHaveAttribute(
@@ -111,11 +110,9 @@ test("preserves other Session tabs when selecting from New session", async ({ pa
   );
   const before = await sessionTabs.evaluateAll((tabs) => tabs.map((tab) => ({ id: tab.id, title: tab.textContent })));
   const origin = before.find((tab) => tab.title === "First context session")!;
-  await openTabCustomMenu(sideHeader.getByRole("tab", { name: /First context session/ }));
-  await page
-    .getByRole("menu", { name: "First context session context menu" })
-    .getByRole("menuitem", { name: "New session", exact: true })
-    .click();
+  await sideHeader.getByRole("tab", { name: /First context session/ }).click();
+  await openViewActions(page, "side");
+  await viewAction(page, "New session", "side").click();
   await expect(sessionTabs).toHaveCount(before.length);
   for (const [index, tab] of before.entries()) {
     await expect(sessionTabs.nth(index)).toHaveAttribute("id", tab.id);
@@ -125,7 +122,7 @@ test("preserves other Session tabs when selecting from New session", async ({ pa
   await expect(page.getByRole("region", { name: "Side Panel" })).toBeVisible();
 });
 
-test("switches a pinned Session tab in place from its menu", async ({ page, request }) => {
+test("switches a pinned Session tab in place from its view", async ({ page, request }) => {
   const response = await request.post(`${apiBase}/v1/projects`, {
     data: folderProjectInput({ name: "Pinned Session tab menu" }),
   });
@@ -142,10 +139,10 @@ test("switches a pinned Session tab in place from its menu", async ({ page, requ
   await expect(homePage(page)).toBeVisible();
   const { header: sideHeader, tabs: sessionTabs } = await openSideNewSession(page);
   const previewId = await sessionTabs.first().getAttribute("id");
-  // The + button opens a pinned tab; its menu must switch that tab and leave the preview alone.
+  // The + button opens a pinned tab; its view must switch that tab and leave the preview alone.
   const pinned = await addSideNewSession(page);
   for (const title of ["First context session", "Second context session"]) {
-    await openTabCustomMenu(pinned);
+    await pinned.click();
     await switchSession(page, title);
     await expect(sessionTabs).toHaveCount(2);
     await expect(pinned).toHaveText(title);
@@ -210,7 +207,7 @@ test("renames a moved session and restores its destination after reload", async 
   await expect(side.getByRole("button", { name: "Add panel", exact: true })).toHaveAttribute("aria-haspopup", "menu");
   await side.getByRole("button", { name: "Add panel", exact: true }).click();
   await page.getByRole("menuitem", { name: "New session", exact: true }).click();
-  await openTabCustomMenu(side.getByRole("tab", { name: "New session", exact: true, selected: true }));
+  await side.getByRole("tab", { name: "New session", exact: true, selected: true }).click();
   await switchSession(page, "Session to rename");
   await openTabCustomMenu(side.getByRole("tab", { name: "Session to rename", exact: true }));
   await expect(page.getByRole("menuitem", { name: "Move to Secondary" })).toHaveCount(0);
@@ -219,8 +216,9 @@ test("renames a moved session and restores its destination after reload", async 
   await expect(moved).toBeVisible();
   const instance = await moved.locator("..").getAttribute("data-workbench-tab");
   expect(instance).toBeTruthy();
-  await openTabCustomMenu(moved);
-  await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
+  await moved.click();
+  await openViewActions(page, "secondary");
+  await viewAction(page, "Rename session", "secondary").click();
   const dialog = page.getByRole("dialog", { name: "Rename session", exact: true });
   const title = "Renamed session";
   await dialog.getByRole("textbox").fill(title);

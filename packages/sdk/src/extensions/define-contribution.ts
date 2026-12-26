@@ -104,6 +104,7 @@ export const defineReactView = <const Definition extends ReactViewDefinition>(
 };
 
 type ViewMenuDefinition = Omit<ViewMenuContribution, "ref">;
+/** @deprecated Compose the controls inside renderView. */
 export const defineViewMenu = defineContribution("view-menu") as <const Definition extends ViewMenuDefinition>(
   definition: NoExtraFields<Definition, ViewMenuDefinition>,
 ) => Definition & ContributionDefinition<"view-menu">;
@@ -120,6 +121,7 @@ export const defineResourceKind = defineContribution("resource-kind") as <
   definition: NoExtraFields<Definition, ResourceKindDefinitionInput>,
 ) => Definition & ContributionDefinition<"resource-kind">;
 
+/** @deprecated Compose Action inside renderView with the resource as its subject. */
 export const resourceMenuSlotRef = (resourceKind: ResourceKindRef, id: string) =>
   defineSlot(
     resourceKind.extensionId

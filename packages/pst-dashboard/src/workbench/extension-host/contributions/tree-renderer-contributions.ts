@@ -1,5 +1,5 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
-import { commandRefId } from "@pstdio/sdk/extensions";
+import { commandRefId, isActionLayout } from "@pstdio/sdk/extensions";
 import { text } from "pst-extensions/workbench";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
@@ -17,7 +17,6 @@ import { rendererQueryKey } from "../../renderers/renderer-query-key";
 import { shareEqualValue } from "../../renderers/share-equal-value";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { InternalWorkbenchExtensionMetadata as WorkbenchExtensionMetadata } from "../host/internal-workbench-extension-metadata";
-
 import { localizeParamSchema } from "./param-schema-localization";
 import { createQueryParams, executeCallback, executeTreeActionCommand } from "./tree-renderer-callbacks";
 import type {
@@ -37,6 +36,7 @@ import {
 } from "./tree-renderer-host-defaults";
 import { treePageLoader } from "./tree-renderer-pages";
 import { extensionTreeStructure } from "./tree-renderer-structure";
+import { viewComposition } from "./view-content";
 export interface RegisterWorkbenchExtensionTreeRenderersInput {
   treeSources?: ReadonlyMap<string, (resource: ResourceRef | undefined, invalidate: () => void) => () => void>;
   executeCommand(commandId: string, body: CommandExecuteRequest, signal?: AbortSignal): Promise<unknown> | unknown;
@@ -68,10 +68,8 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
   const originalNode = Symbol("extensionTreeNode");
   const getOriginalNode = (node: TreeNode) => (node as TreeNode & { [originalNode]?: ExtensionTreeNode })[originalNode];
   const runnerCommandId = `workbench.extensionTreeRenderer.${record.id}.command`;
-  const resolveResource: (resource: ExtensionTreeResource) => ResourceRef = (resource) => {
-    const resolved = input.resolveNodeResource?.(resource);
-    return resolved ?? resource;
-  };
+  const resolveResource = (resource: ExtensionTreeResource): ResourceRef =>
+    input.resolveNodeResource?.(resource) ?? resource;
   const mapEmptyState = (section: ExtensionTreeSection): TreeViewSection["emptyState"] => {
     if (!section.emptyState) return undefined;
     return {
@@ -121,6 +119,7 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
     const command = input.metadata.commands.find((entry) => entry.id === commandId);
     return {
       id: action.id,
+      ...(isActionLayout(action.actionLayout) && { actionLayout: action.actionLayout }),
       resourceMutation: command?.resourceMutation,
       copyResultToClipboard: command?.copyResultToClipboard,
       label: text(action.label),
@@ -253,7 +252,7 @@ const registerTree = (input: RegisterWorkbenchExtensionTreeRenderersInput, recor
   );
   const treeDisposable = input.workbench.views.registerView({
     id: record.id,
-    presentation: record.presentation,
+    ...viewComposition(record),
     header: record.headerViewId ? { viewId: record.headerViewId } : undefined,
     title: text(record.title, record.id),
     icon: record.icon,

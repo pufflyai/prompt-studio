@@ -1,4 +1,5 @@
 import type { chakra, IconProps } from "@chakra-ui/react";
+import type { ViewNode } from "@pstdio/sdk/extensions";
 import type {
   ComponentPropsWithoutRef,
   ComponentType,
@@ -21,6 +22,7 @@ export interface ListRowActionContext {
 
 /** Menu item used by row overflow menus and context menus. */
 export interface ListRowActionMenuItem {
+  actionLayout?: ViewNode[];
   id: string;
   label: string;
   commandId?: string;
@@ -74,6 +76,7 @@ export type ListRowMenuPlacement =
 
 /** Data model for one reusable row, including labels, icons, menus, actions, and children. */
 export interface ListRowItem {
+  actionLayout?: ViewNode[];
   id?: string;
   label: ReactNode;
   description?: ReactNode;

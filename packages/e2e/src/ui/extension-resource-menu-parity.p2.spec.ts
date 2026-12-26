@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
+import { inlineActions, openViewActions, viewAction } from "../helpers/view-actions";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
@@ -75,8 +76,13 @@ test("Note actions share identity and rename the inactive subject across navigat
     await expect(page).toHaveURL(route);
     await renamed.click();
     await expect(breadcrumb.getByText("Renamed while inactive", { exact: true })).toBeVisible();
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-    expect(await menuValues(page, "Note")).toEqual(expected);
+    await openViewActions(page);
+    if (await inlineActions(page).count()) {
+      const actual = await inlineActions(page).evaluateAll((items) =>
+        items.map((item) => ({ id: item.getAttribute("data-view-action"), label: item.textContent })),
+      );
+      expect(actual.filter((item) => expected.some((old) => old.id === item.id))).toEqual(expected);
+    } else expect(await menuValues(page, "Note")).toEqual(expected);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -100,12 +106,16 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
         url.pathname.endsWith("/artifacts/view") && url.searchParams.get("resource")?.includes(b.artifactId) === true,
     );
     const route = page.url();
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
+    await openViewActions(page);
     const commandActions = async () =>
-      (await menuValues(page, "Artifact")).filter(({ id }) => id?.startsWith("pstdio.artifacts.command."));
+      (await inlineActions(page).count())
+        ? inlineActions(page).evaluateAll((items) =>
+            items.map((item) => ({ id: item.getAttribute("data-view-action"), label: item.textContent })),
+          )
+        : (await menuValues(page, "Artifact")).filter(({ id }) => id?.startsWith("pstdio.artifacts.command."));
     const expected = await commandActions();
     expect(expected).toHaveLength(2);
-    await page.getByRole("menuitem", { name: "Rename artifact…", exact: true }).click();
+    await viewAction(page, "Rename artifact…").click();
     const name = page.getByRole("textbox", { name: "Artifact name", exact: true });
     await expect(name).toHaveValue("Artifact B");
     await expect(name).toBeFocused();
@@ -119,7 +129,7 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Artifact B renamed");
     await expect(page).toHaveURL(route);
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
+    await openViewActions(page);
     expect(await commandActions()).toEqual(expected);
     await page.keyboard.press("Escape");
     await execute(request, project.id, "artifacts", "rename-resource", {

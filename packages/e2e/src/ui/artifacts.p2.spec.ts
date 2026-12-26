@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../helpers/folder-project";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 
@@ -110,7 +111,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     const libraryUrl = `/projects/${project.id}/extensions/${extensionId}/artifacts`;
     await page.goto(libraryUrl);
     const frame = page.frameLocator('iframe[title="Pages"]:visible').last();
-    const artifactMenu = page.locator("[data-workbench-breadcrumb-resource-actions]");
+    const artifactMenu = page.locator("[data-view-location]:visible");
     const versionMenu = frame.getByRole("button", { name: "Versions", exact: true });
     await expect(frame.getByText("Your first artifact starts with an idea", { exact: true })).toBeVisible();
     const mainTabs = page.locator('[data-workbench-panel="main"]').getByRole("tab");
@@ -227,8 +228,8 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     await expect(breadcrumbs.getByText("Second page", { exact: true })).toBeVisible();
     await expect(mainTabs).toHaveCount(0);
     expect(await execute("revisions", { url: first.url })).toHaveLength(2);
-    await artifactMenu.click();
-    await page.getByRole("menuitem", { name: "Rename artifact…", exact: true }).click();
+    await openViewActions(page);
+    await viewAction(page, "Rename artifact…").click();
     await page.getByRole("textbox", { name: "Artifact name" }).fill("Launch notes");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(breadcrumbs.getByText("Launch notes", { exact: true })).toBeVisible();
@@ -242,14 +243,14 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     await card.focus();
     await card.press("Enter");
     await expect(preview.getByRole("heading", { name: "First page" })).toBeVisible();
-    await artifactMenu.click();
-    await page.getByRole("menuitem", { name: "Delete artifact…", exact: true }).click();
+    await openViewActions(page);
+    await viewAction(page, "Delete artifact…").click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete artifact", exact: true }).click();
     await expect(frame.getByRole("button", { name: "Reference", exact: true })).toBeVisible();
     expect((await execute("list", {})).map((item: { url: string }) => item.url)).toEqual([reference.url]);
     await frame.getByRole("button", { name: "Reference", exact: true }).click();
-    await artifactMenu.click();
-    await page.getByRole("menuitem", { name: "Delete artifact…", exact: true }).click();
+    await openViewActions(page);
+    await viewAction(page, "Delete artifact…").click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete artifact", exact: true }).click();
     await expect(frame.getByText("Your first artifact starts with an idea", { exact: true })).toBeVisible();
     expect(await execute("list", {})).toEqual([]);

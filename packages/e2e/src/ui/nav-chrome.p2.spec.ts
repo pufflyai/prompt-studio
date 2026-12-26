@@ -64,7 +64,7 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   await expect(nav.getByRole("group", { name: "Panel controls" })).toHaveCount(0);
   await expect(back).toBeVisible();
   await expect(forward).toBeVisible();
-  await expect(nav.locator("[data-workbench-breadcrumb-action-slot]")).toBeVisible();
+  await expect(nav.locator("[data-workbench-breadcrumb-action-slot], [data-view-location]")).toHaveCount(0);
   await expect(controls.getByRole("button", { name: "Hide Sidenav", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",

@@ -15,6 +15,7 @@ import { WorkbenchControlsView } from "./controls/controls-view";
 import { WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
 import { getFileContentCache } from "./file/file-renderer-load-state";
 import { WorkbenchFileRendererView } from "./file/file-renderer-view";
+import { RichView } from "./rich-view";
 import { WorkbenchTreeView } from "./tree/tree-view";
 
 const Board = lazy(() => import("./kanban/kanban-view").then((m) => ({ default: m.WorkbenchKanbanView })));
@@ -107,12 +108,27 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
   }
 };
 
-export const ViewContent = (props: ViewProps) => {
+export const ViewContent = (props: ViewProps & { parents?: readonly string[] }): ReactNode => {
   const options = useContext(ViewContext);
-  const presentation = props.input.workbench.views.getView(props.binding.id)?.presentation;
-  return (
-    <ViewComposition value={presentation}>
-      <BoundView {...props} {...options} />
+  const renderBody = (binding: WorkbenchRendererRegistration, input: WorkbenchPanelRenderInput) => (
+    <ViewComposition value={input.workbench.views.getView(binding.id)?.presentation}>
+      <BoundView binding={binding} input={input} {...options} />
     </ViewComposition>
+  );
+  const parents = props.parents ?? [];
+  if (parents.includes(props.binding.id)) return null;
+  if (props.input.statusBar || (props.input.instance.viewId && props.input.instance.viewId !== props.binding.id))
+    return renderBody(props.binding, props.input);
+  return (
+    <RichView
+      input={props.input}
+      viewId={props.binding.id}
+      parents={parents}
+      renderChild={(binding, input) => (
+        <ViewContent binding={binding} input={input} parents={[...parents, props.binding.id]} />
+      )}
+    >
+      {renderBody(props.binding, props.input)}
+    </RichView>
   );
 };

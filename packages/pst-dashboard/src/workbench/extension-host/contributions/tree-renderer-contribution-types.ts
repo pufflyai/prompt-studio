@@ -18,6 +18,7 @@ export type ExtensionTreeResource = ResourceRef;
 export type ExtensionTreeTarget = NavigationTarget;
 
 export interface ExtensionTreeAction {
+  actionLayout?: import("@pstdio/sdk/extensions").ViewNode[];
   id: string;
   label?: Localizable<string>;
   icon?: string;

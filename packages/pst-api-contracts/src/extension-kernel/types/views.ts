@@ -60,11 +60,31 @@ export type ViewBody =
   | ResourceListViewBody
   | DataTableViewBody;
 
+export type ViewChild =
+  | { kind: "body" }
+  | {
+      kind: "live";
+      query?: RendererCallback<JsonObject, { content: PlacementTabMenuGroup[] }>;
+      refreshEvents?: readonly RendererEventReference[];
+    }
+  | { kind: "panel"; id: string; view: ViewRef; side: "left" | "right"; defaultOpen?: boolean }
+  | {
+      kind: "action";
+      command: CommandRef;
+      subject: ResourceKindRef | "selection" | "view";
+      icon?: string;
+      label?: Localizable<string>;
+      layout: import("../view-presentation").ViewNode[];
+      when?: { metadata: JsonObject };
+      disabledWhen?: { metadata: JsonObject };
+      disabledReason?: Localizable<string>;
+    };
 export interface ViewContribution extends ContributionDefinition<"view"> {
   readonly title: Localizable<string>;
   readonly icon?: string;
   /** Controls that follow this live view into its movable menu header. */
   readonly header?: { readonly view: ViewRef };
+  readonly content?: ViewChild[];
   readonly presentation?: ViewPresentation;
   readonly body: ViewBody;
 }
@@ -117,6 +137,7 @@ export type PlacementItem =
 export type PlacementMountStrategy = "active" | "keep-mounted";
 
 export interface PlacementTabMenuRow {
+  readonly actionLayout?: import("../view-presentation").ViewNode[];
   readonly id: string;
   readonly label: Localizable<string>;
   readonly icon?: string;
@@ -141,6 +162,7 @@ export interface PlacementTabSnapshot extends Struct {
     readonly color?: string;
     readonly label?: Localizable<string>;
   };
+  /** @deprecated Compose controls with the view body. */
   readonly menu?: readonly PlacementTabMenuGroup[];
 }
 

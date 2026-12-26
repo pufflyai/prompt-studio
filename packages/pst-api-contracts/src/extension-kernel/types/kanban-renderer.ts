@@ -25,6 +25,8 @@ export interface KanbanRendererEnumOption {
   canCreate?: boolean;
   /** Actions offered by the resource-list group header's context menu. */
   contextMenuActions?: Array<{
+    icon?: string;
+    actionLayout?: import("../view-presentation").ViewNode[];
     id: string;
     label: Localizable<string>;
     action: NavigationTarget;

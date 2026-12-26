@@ -17,9 +17,9 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   const mount = await editor.getAttribute("data-editor-mount");
   const properties = preview.getByText("Properties for A", { exact: true });
   if (!(await properties.isVisible()))
-    await header.getByRole("button", { name: "Open Main right menu", exact: true }).click();
+    await main.getByRole("button", { name: "Open Main right menu", exact: true }).click();
   await expect(properties).toBeVisible();
-  await header.getByRole("button", { name: /^(Open|Close) Main right menu$/ }).click();
+  await main.getByRole("button", { name: /^(Open|Close) Main right menu$/ }).click();
   await expect(properties).toBeHidden();
 
   const breadcrumb = header.locator("[data-workbench-page-drag-handle]");

@@ -12,11 +12,10 @@ Contributions are what an extension adds to Prompt Studio. This page lists every
 | `hooks`                                           | Event observers that run after a product event is emitted.                                        |
 | `schedules`                                       | Cron-driven command invocation.                                                                   |
 | `views`                                           | Reusable webview, tree, file, controls, chat, terminal, table, and Kanban bodies.                                  |
-| `viewMenus`                                       | View bodies attached as menus owned by another view.                                               |
 | `pages`                                           | Routed screens with resource constraints, Main presentation, and extra panel slots.                                 |
 | `placements`                                      | Mode-wide static views or resource bindings.                                                        |
 | `navigationItems`, `navigationTrees`              | Explicit actions and Sidenav trees owned by a mode or page.                                        |
-| `resourceKinds`                                   | Domain resource identity, labels, icons, menus, and hierarchy.                                     |
+| `resourceKinds`                                   | Domain resource identity, labels, icons and hierarchy.                                     |
 | `resourceHierarchyProviders`                      | Domain parent lookup for resources. Page targets supply breadcrumb destinations.                                   |
 | `statusBarItems`                                  | Views in the host status bar with device-local user order and alignment.                 |
 | `statuses`                                        | Deprecated workflow providers; use query-owned enums and an extension settings panel.                     |
@@ -243,7 +242,7 @@ Dashboard UI contributions have one ownership model:
 - a placement owns a shared mode panel with a static-view or resource-binding item
 - a navigation item uses a typed action instead of encoded route or command fields
 - a navigation tree adds a tree view to a mode or page in the shared Sidenav
-- a view menu references its owner view and menu view
+- a `Panel` inside a rendered view references its child view
 - status-bar and settings contributions reference views; they do not duplicate view bodies
 
 Local ids are explicit. The runtime normalizes them as
@@ -317,23 +316,38 @@ Tree rows use `resource` as their action subject and `target` as their normal-cl
 a row resolves the registered actions for its resource kind and adds its `contextMenuActions`. The command and
 any parameter dialog keep the clicked resource as their context, even when another resource is open.
 
-Declare resource operations once through a menu slot on the resource kind. The same contributions appear in navigation, tab, and breadcrumb resource menus. Owner-only slots keep their existing access rules; public slots accept other extensions' contributions. The host preserves the subject for visibility, parameters, confirmation, and execution. A command can have several distinct menu contributions with different parameters.
+### Compose actions and panels
 
-Use `disabledWhen` with the same subject conditions as `when` to keep an unavailable action visible. Supply a localized `disabledReason` for its explanation. For example, `disabledWhen: { metadata: { writable: false } }` disables a note mutation when its owner reports read-only access. The command must still check current permissions before writing.
+Write commands and queries without importing React. Compose their controls inside the view that owns the content. The extension exports the rendered view in `views`. There is no separate menu or panel list.
 
-### Custom menu sections
+```tsx
+import { Action, Panel, renderView } from "@pstdio/sdk/extensions/components";
 
-Use placement `tab` presentation for view-specific navigation or controls. It supplements resource actions and does not choose the action subject. A group has `id`, an optional localized `label`, and `rows`. Tab controls follow custom groups; breadcrumbs add location actions instead.
+const ticketEditor = renderView(editor, body => (
+  <>
+    <Action subject={ticket.ref} command={archive.ref} icon="archive"
+      when={{ metadata: { archived: false } }} />
+    {body}
+    <Panel id="ticket.properties" view={properties.ref} side="right" />
+  </>
+));
 
-```ts
-menu: [{
-  id: "documents",
-  label: l10n("menus.documents", "Documents"),
-  rows: [newDocumentRow, switchDocumentRow, viewAllDocumentsRow],
-}]
+export default defineExtension({
+  views: [ticketEditor, properties],
+  commands: [archive],
+  resourceKinds: [ticket],
+});
 ```
 
-Use custom rows for view-specific controls and navigation. Move resource operations to resource-owned slots rather than copying them into each menu.
+Include the body exactly once. Use `subject="view"` for a control scoped to this view, `subject="selection"` for selected text, and a resource kind for controls on that resource and its rows. Resource checks use the clicked row. Requests keep that resource through the parameter dialog. Use `disabledWhen={{ metadata: { writable: false } }}` and a localized `disabledReason` to explain read-only access. Commands must check current permissions before writing.
+
+An optional `Action` child function can arrange the icon and label with fragments, `Row` and `Column`. The host accepts a bounded, serializable layout. Put arbitrary DOM and hooks in an isolated React entry. Neither the command nor the data source needs to know how the action appears.
+
+### Live content
+
+Place `Live` inside `renderView` for data-dependent controls. Its async child receives the resource and may return `Section` and `NavigationAction` elements. The view owns this query wherever it mounts. Only the title and indicator belong in the tab. Render tree and collection row controls with `renderTreeRow` and `renderGroup` in the row presentation. The existing row wire format stays compatible. Keep query and storage helpers free of UI imports.
+
+Older installed packages can still supply `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` during deprecation. Remove these declarations as each view migrates. New code should never register controls separately.
 
 The host refreshes the tree after a section or row action runs. An action command calls
 `ctx.navigation.open(target)` to move the page, for example back to the ticket body after deleting an open
@@ -360,18 +374,6 @@ Missing local owners and missing pages/modes in a present foreign extension rema
 Missing local views, missing views in a present provider, and references to non-tree views also remain errors.
 Without the corresponding opt-in, missing owners and views retain their existing validation errors.
 
-
-Inside a command declaration, use a typed menu slot and limit visibility with `when`. Import `workspaceSlots` and `workbenchResourceKinds` from `@pstdio/sdk/extensions`:
-
-```ts
-menus: [
-  {
-    slot: workspaceSlots.headerOverflow,
-    label: "Run review",
-    when: { resourceType: [workbenchResourceKinds.workspace] },
-  },
-];
-```
 
 Workspace resources use the host project mode. Target workspace actions with
 `workbenchResourceKinds.workspace`; the SDK does not export a host workspace mode.
@@ -495,15 +497,7 @@ alongside its `body`. The toolbar is another declared view, using a native body 
 a bounded webview. Header references must name an available view and cannot form
 cycles.
 
-Pages place these controls and `viewMenus` openers in their existing page header.
-Tabs alone get a separate menu header, hidden when its effective contributions
-are empty. Users can dock a tab's menu header at any edge and reorder controls
-by dragging or using Alt + arrow keys. Menu icons are rightmost by default.
-Narrow panels keep their header; only menu content floats. Popovers align with
-the parent content's right edge (left for left-positioned menus), hug their
-contents, and scroll within the parent's height. Menus have no extra title or
-close button; each edge displays one selected menu. Tab strips retain their
-bottom separator and whole-panel controls.
+The header hosts a declared companion such as a search field. Put actions and panel toggles inside the owning view. Breadcrumbs and tabs present navigation and page identity.
 
 The companion header inherits its owning live instance’s resource, project,
 workspace and page context. Switching tabs shows the selected instance’s header;
@@ -520,17 +514,7 @@ Webview popovers and dialogs cannot escape their iframe. Header controls that
 need a larger surface should open a declared single-view page with
 `navigation.open({ kind: "dialog", page })`; the host owns the modal, and the
 content can close it with `placement.close`. A native `actionBar` body is also available for host-rendered buttons
-and menus. Menu sides are an initial layout preset, not a permission: menus on
-different edges can always remain open together. First-party tools group menus
-on the right by default, except Files in Files/Workspaces, which opens left. Extensions can declare different `viewMenus.side`
-arrangements, including several initially open edges. Menus sharing one edge
-use that edge's selected content pane. User placement and open-state choices
-win over the initial arrangement.
-
-Drag empty menu-header space to change its placement; drag a button to reorder
-it within the header. Narrow panels keep a real header with ordinary controls
-and shrinking search fields. Only menu content floats; the header and its
-actions never become a bubble tray.
+and menus inside a view. For an attached view, pass `side="left"` or `side="right"` on its `Panel` element.
 
 Resource pages with navigation expose only their own page navigation as a
 Resources menu when tabbed. Standalone pages continue to use the routed project
@@ -1069,7 +1053,7 @@ A level page without a declared parent, such as Notes, has nothing outside the l
 
 For example, Notes contributes one mode-owned navigation item opening its Notes page. Its note-list tree is owned by that page. Notes are top-level rows in a section with a New note action. A compound target opens the Notes page and pins the chosen note panel; the location remains in the Notes level. To add sections at the main level, own them with the mode instead of a page.
 
-Session commands contributed through `sessionSlots.headerPrimary` or `sessionSlots.headerOverflow` also appear in shared session resource menus. Session tree rows must set `resource` explicitly, even when `target.resource` already names the session. Visibility and execution use the clicked session; opening a different resource first is not required. Open session panel remains a host command for other callers; it is not contributed to session item menus. Session tab and current-page breadcrumb menus add the Sessions group with New session, Switch session, and View all sessions. Switch session opens a scoped resource search modal.
+The conversation view composes its session controls in JSX. Session rows set `resource` explicitly. Visibility and execution use the clicked session. New session and Switch session live inside the conversation. Switch session opens a scoped resource search.
 
 ## Queued conversation requests
 

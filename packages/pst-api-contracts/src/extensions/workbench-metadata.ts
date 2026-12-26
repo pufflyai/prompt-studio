@@ -33,7 +33,7 @@ import { extensionFileRendererRecordSchema, extensionTreeRendererRecordSchema } 
 import { placementItemSchema } from "./resource-binding-metadata";
 import { resourceHierarchyProviderMetadataSchema, resourcePresentationRecordSchema } from "./resource-presentation";
 import { extensionSettingDefinitionRecordSchema, extensionSettingsSectionRecordSchema } from "./settings";
-import { viewPresentationSchema } from "./view-presentation";
+import { viewContentSchema, viewPresentationSchema } from "./view-presentation";
 import { viewToolbarActionSchema } from "./view-toolbar-action";
 import { resourceChangeProviderMetadataSchema } from "./workbench-resource-changes";
 
@@ -167,6 +167,8 @@ export const workbenchExtensionViewRecordSchema = z
     extensionId: z.string(),
     title: localizableStringSchema,
     icon: z.string().optional(),
+    content: viewContentSchema.optional(),
+    live: z.strictObject({ queryHandlerId: z.string(), refreshEventIds: z.array(z.string()).optional() }).optional(),
     presentation: viewPresentationSchema.optional(),
     body: workbenchExtensionViewBodySchema,
   })

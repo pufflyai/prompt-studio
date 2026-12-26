@@ -30,3 +30,94 @@ test("the mounted view owns composition, including a companion header on another
     expect(workbench.views.getView(name)).toBeUndefined();
   }
 });
+
+import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
+
+test("the mounted composition preserves authored order, nested controls and both panel edges", () => {
+  const workbench = createWorkbench();
+  const command = { kind: "command" as const, id: "run" };
+  workbench.commands.registerCommand({ id: "owner.command.run", label: "Run" }, { execute() {} });
+  const action = (label: string) => ({
+    kind: "action" as const,
+    command,
+    subject: "view" as const,
+    label,
+    layout: ["icon", "label"],
+  });
+  const panel = (side: "left" | "right") => ({
+    kind: "panel" as const,
+    id: side,
+    view: { kind: "view" as const, id: side },
+    side,
+    defaultOpen: true,
+  });
+  for (const name of ["left", "right", "main"]) {
+    const children =
+      name === "main"
+        ? [action("First"), panel("left"), { kind: "body" as const }, action("Last"), panel("right")]
+        : [action(`Nested ${name}`), { kind: "body" as const }];
+    workbench.views.registerView({
+      id: `owner.view.${name}`,
+      title: name,
+      content: { extensionId: "owner", children },
+      body: { kind: "react", render: () => <span>{`${name} body`}</span> },
+    });
+  }
+  const id = "owner.view.main";
+  const input = {
+    workbench,
+    panel: { region: "main" },
+    instance: { viewId: id, instanceId: "instance" },
+  } as WorkbenchPanelRenderInput;
+  const binding = getWorkbenchRenderers(workbench).getRenderer(id)!;
+  const html = renderToStaticMarkup(
+    <WorkbenchThemeProvider>
+      <ViewContent binding={binding} input={input} />
+    </WorkbenchThemeProvider>,
+  );
+  expect(html).toContain("Nested left");
+  expect(html).toContain("Nested right");
+  expect(html).toContain("main body");
+  expect(html.indexOf("First")).toBeLessThan(html.indexOf("main body"));
+  expect(html.indexOf("Last")).toBeGreaterThan(html.indexOf("main body"));
+  expect(workbench.viewMenus.listViewMenus()).toEqual([]);
+});
+
+test("reused default-open descendants have a bounded number of mounted bodies", () => {
+  const workbench = createWorkbench();
+  let mounted = 0;
+  for (let level = 0; level < 9; level++) {
+    const panels = (["left", "left", "right"] as const).map((side, index) => ({
+      kind: "panel" as const,
+      id: String(index),
+      side,
+      defaultOpen: true,
+      view: { kind: "view" as const, id: String(level + 1) },
+    }));
+    workbench.views.registerView({
+      id: `owner.view.${level}`,
+      title: String(level),
+      content: { extensionId: "owner", children: [{ kind: "body" }, ...panels] },
+      body: {
+        kind: "react",
+        render: () => {
+          mounted++;
+          return null;
+        },
+      },
+    });
+  }
+  const id = "owner.view.0";
+  const input = {
+    workbench,
+    panel: { region: "main" },
+    instance: { viewId: id, instanceId: "instance" },
+  } as WorkbenchPanelRenderInput;
+  const binding = getWorkbenchRenderers(workbench).getRenderer(id)!;
+  renderToStaticMarkup(
+    <WorkbenchThemeProvider>
+      <ViewContent binding={binding} input={input} />
+    </WorkbenchThemeProvider>,
+  );
+  expect(mounted).toBe(31);
+});

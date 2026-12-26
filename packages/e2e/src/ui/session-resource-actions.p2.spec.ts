@@ -1,4 +1,5 @@
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import {
   createResourceActionsProject,
@@ -19,7 +20,7 @@ const row = (page: Page, title: string) =>
     .getByRole("option", { name: title, exact: true, includeHidden: true });
 const menuItem = (page: Page, name: string) =>
   page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name, exact: true });
-const breadcrumbMenu = async (page: Page) => page.locator("[data-workbench-breadcrumb-resource-actions]").click();
+const contentMenu = async (page: Page) => page.locator("[data-view-location]:visible").click();
 const commandRoute = (name: string) => `**/extensions/commands/pstdio.session-browser.command.${name}/execute`;
 const rejectCommand = (page: Page, name: string, sessionId: string, message: string) =>
   page.route(commandRoute(name), async (route) => {
@@ -41,7 +42,7 @@ test("drafts omit management actions and workspace session rows explain guarded 
   const project = await createResourceActionsProject(request);
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
-  await breadcrumbMenu(page);
+  await contentMenu(page);
   await expect(menuItem(page, "Copy session ID")).toHaveCount(0);
   await expect(menuItem(page, "Copy session nickname")).toHaveCount(0);
   await expect(menuItem(page, "Rename session")).toHaveCount(0);
@@ -118,8 +119,8 @@ test("copying a failed session reference uses the invoking row and preserves the
     })
     .toBe(failed.id);
   await expect(page).toHaveURL(openUrl);
-  await breadcrumbMenu(page);
-  await menuItem(page, "Copy session ID").click();
+  await openViewActions(page);
+  await viewAction(page, "Copy session ID").click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(open.id);
 });
 
@@ -134,8 +135,11 @@ test("a saved session tab shows the same nickname its menu copies", async ({ pag
     .locator('[data-workbench-panel-header="side"]')
     .getByRole("tab", { name: session.title, exact: true });
   await tab.click({ button: "right" });
-  await expect(menuItem(page, "Copy session ID")).toBeVisible();
-  await menuItem(page, "Copy session nickname").click();
+  await expect(menuItem(page, "Copy session ID")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await openViewActions(page, "side");
+  await expect(viewAction(page, "Copy session ID", "side")).toBeVisible();
+  await viewAction(page, "Copy session nickname", "side").click();
   const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await expect.poll(readClipboard).toMatch(/^[a-z]+-[a-z]+$/);
   const nickname = await readClipboard();
@@ -157,9 +161,9 @@ test("shared session actions rename another row without changing the selected se
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
   await row(page, a.title).click();
-  await breadcrumbMenu(page);
+  await contentMenu(page);
   for (const name of ["Rename session", "Archive session", "Delete session", "Copy link"])
-    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
+    await expect(viewAction(page, name)).toBeVisible();
   await page.keyboard.press("Escape");
   await row(page, "Other conversation").focus();
   await page.keyboard.press("Shift+F10");
@@ -221,8 +225,8 @@ test("archive keeps saved data, preserves a different page, and rolls back faile
   await expect(row(page, b.title)).toBeHidden();
   await expect(page).toHaveURL(new RegExp(a.id));
   expect(await (await request.get(`/v1/sessions/${b.id}`)).json()).toMatchObject({ archived: true });
-  await breadcrumbMenu(page);
-  await menuItem(page, "Archive session").click();
+  await openViewActions(page);
+  await viewAction(page, "Archive session").click();
   await page.getByRole("button", { name: "Archive session", exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`/projects/${project.id}/extensions/pstdio.session-browser/conversations/compose$`),
@@ -244,14 +248,14 @@ test("delete confirms, keeps a failed session usable, closes only its views, and
   await expect(kept).toBeVisible();
   await row(page, b.title).click();
   await expect(kept).toBeVisible();
-  await breadcrumbMenu(page);
-  await menuItem(page, "Delete session").click();
+  await openViewActions(page);
+  await viewAction(page, "Delete session").click();
   await expect(page.getByRole("dialog")).toContainText("Delete this");
   await expect(page.getByRole("dialog")).toContainText("external agent history are kept");
   await page.keyboard.press("Escape");
   await expect(row(page, b.title)).toBeVisible();
-  await breadcrumbMenu(page);
-  await menuItem(page, "Delete session").click();
+  await openViewActions(page);
+  await viewAction(page, "Delete session").click();
   await rejectCommand(page, "delete", b.id, "Delete unavailable. Try again.");
   await page.getByRole("button", { name: "Delete session", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Delete unavailable");

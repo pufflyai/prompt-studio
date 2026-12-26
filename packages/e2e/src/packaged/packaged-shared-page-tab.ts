@@ -6,8 +6,7 @@ export const verifySharedPageTab = async (page: Page, session: Locator, leaveWor
   await leaveWorkspace();
   await expect(page).toHaveURL(/\/extensions\/pstdio\.workspaces\/workspaces(?:\?|$)/);
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Workspaces");
-  const main = page.locator('[data-workbench-panel-header="main"]');
-  await main.getByRole("button", { name: "Page actions", exact: true }).click();
+  await page.locator("[data-view-location]:visible").click();
   await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   const workspace = page
     .locator('[data-workbench-panel-header="side"]')

@@ -6,6 +6,7 @@ import {
   listPlannerTickets,
 } from "../helpers/planner-api";
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { openSelectedTicketInMain, openTicketInMain } from "./helpers/open-ticket-in-main";
@@ -58,13 +59,13 @@ test("returns to a resource's parent after deleting the open resource", async ({
   await openTicketInMain(page, ticketCard.getByText("Delete open resource", { exact: true }));
   await expect(nativePublicTextEditor(page)).toContainText("Delete open resource");
 
-  await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
+  await openViewActions(page);
   const deleteResponse = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       new URL(response.url()).pathname.endsWith("/extensions/commands/pstdio.planner.command.delete-ticket/execute"),
   );
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await viewAction(page, "Delete").click();
   // Removing a resource asks for confirmation before the optimistic delete.
   await page
     .getByRole("dialog", { name: /^Delete ticket: .*Delete open resource\?$/ })
@@ -73,7 +74,7 @@ test("returns to a resource's parent after deleting the open resource", async ({
   expect((await deleteResponse).ok()).toBe(true);
 
   await expect(page.getByRole("button", { name: "Create row", exact: true })).toBeVisible();
-  await expect(page.locator("[data-workbench-breadcrumb-resource-actions]")).toHaveAccessibleName("Page actions");
+  await expect(page.locator("[data-view-location]:visible")).toHaveAccessibleName("Page actions");
   expect(new URL(page.url()).pathname).toBe(`/projects/${project.id}/extensions/pstdio.planner/tickets`);
   await expect(page.getByText("Delete open resource", { exact: true }).filter({ visible: true })).toHaveCount(0);
   await expect

@@ -4,7 +4,7 @@ import {
   matchesContextExpression,
   resourceContextMenuPath,
   workbenchCommandPaletteMenuPath,
-  workbenchTopHeaderTrailingMenuPath,
+  workbenchPageLocationMenuPath,
 } from "@/workbench/public/index";
 import {
   buildDashboardExtensionMenuRegistrations,
@@ -46,7 +46,7 @@ test("resource conditions match both the local kind and its publisher", () => {
 });
 
 describe("dashboard workbench extension menu contributions", () => {
-  test("maps extension view actions into the header with view context", () => {
+  test("routes legacy project actions into page content with view context", () => {
     const { registrations } = buildDashboardExtensionMenuRegistrations(metadata);
     const headerRegistrations = registrations.filter(
       (registration) =>
@@ -60,7 +60,7 @@ describe("dashboard workbench extension menu contributions", () => {
       expect.objectContaining({
         menuItems: [
           expect.objectContaining({
-            menuPath: workbenchTopHeaderTrailingMenuPath,
+            menuPath: workbenchPageLocationMenuPath,
             menuItem: expect.objectContaining({
               commandId: "dashboard.extension.menu.pstdio.extension-lab.command.say-hello.header",
               group: "primary",
@@ -72,7 +72,7 @@ describe("dashboard workbench extension menu contributions", () => {
       expect.objectContaining({
         menuItems: [
           expect.objectContaining({
-            menuPath: workbenchTopHeaderTrailingMenuPath,
+            menuPath: workbenchPageLocationMenuPath,
             menuItem: expect.objectContaining({
               commandId: "dashboard.extension.menu.pstdio.extension-lab.command.counter.bump.header",
               group: "overflow",
@@ -88,7 +88,7 @@ describe("dashboard workbench extension menu contributions", () => {
     ]);
   });
 
-  test("keeps resource-scoped modern targets beside their resource", () => {
+  test("routes legacy navigation actions into page content with view context", () => {
     const { registrations } = buildDashboardExtensionMenuRegistrations({
       ...metadata,
       menuContributions: [
@@ -122,7 +122,7 @@ describe("dashboard workbench extension menu contributions", () => {
       expect.objectContaining({
         menuItems: [
           expect.objectContaining({
-            menuPath: workbenchTopHeaderTrailingMenuPath,
+            menuPath: workbenchPageLocationMenuPath,
             menuItem: expect.objectContaining({
               group: "primary",
               label: "Lab: Say hello",
@@ -134,7 +134,7 @@ describe("dashboard workbench extension menu contributions", () => {
       expect.objectContaining({
         menuItems: [
           expect.objectContaining({
-            menuPath: workbenchTopHeaderTrailingMenuPath,
+            menuPath: workbenchPageLocationMenuPath,
             menuItem: expect.objectContaining({
               group: "overflow",
               label: "Bump lab counter",

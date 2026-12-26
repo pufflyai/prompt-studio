@@ -4,6 +4,7 @@ import { text } from "pst-extensions/workbench";
 import type { Disposable, ResourceRef } from "../../model";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { createExtensionSlot, executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
+import { viewComposition } from "./view-content";
 
 import { mapViewToolbarActions } from "./view-toolbar-actions";
 
@@ -50,7 +51,7 @@ const registerControlsRenderer = (
       : Promise.resolve(undefined);
   return context.workbench.views.registerView({
     id: record.id,
-    presentation: record.presentation,
+    ...viewComposition(record),
     header: record.headerViewId ? { viewId: record.headerViewId } : undefined,
     title: localize(record.title, record.id),
     icon: record.icon,

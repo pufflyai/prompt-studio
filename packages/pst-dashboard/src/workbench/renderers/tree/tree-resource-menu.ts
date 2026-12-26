@@ -29,7 +29,9 @@ export const mergeTreeResourceMenu = (input: TreeResourceMenuInput) => {
   const { workbench, resource, actions, treeItems, onCommandError, onRequestParams } = input;
   const menu = resolveResourceActionMenu(workbench, resource, onRequestParams);
   if (!menu) return treeItems;
-  const registered = new Map(workbench.layout.listMenuItems(menu.menuPath).map((item) => [item.id, item]));
+  const registered = new Map(
+    [...menu.inline, ...workbench.layout.listMenuItems(menu.menuPath)].map((item) => [item.id, item]),
+  );
   const visible = new Map(treeItems.map((item) => [item.id, item]));
   const inlineByMenuId = new Map<string, TreeAction>();
   const replaced = new Set<TreeListActionMenuItem>();

@@ -6,6 +6,7 @@ import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
 import { WorkbenchTerminalPanel } from "../../shell/terminal/workbench-terminal-panel";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
+import { viewComposition } from "./view-content";
 
 type TerminalRecord = WorkbenchExtensionMetadata["views"][number];
 const keyFor = (projectId: string, viewId: string) => JSON.stringify([projectId, viewId]);
@@ -54,7 +55,7 @@ const createOwner = (
           id: view.id,
           title: text(currentView.title, view.id),
           icon: currentView.icon,
-          presentation: currentView.presentation,
+          ...viewComposition(currentView),
           header: currentView.header ? { viewId: contributionRefId(currentView.header.view) } : undefined,
           body: {
             kind: "terminal",

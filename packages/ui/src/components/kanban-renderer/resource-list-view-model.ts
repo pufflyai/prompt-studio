@@ -172,6 +172,8 @@ const resourceListGroupItem = (input: ResourceListGroupItemInput): KanbanRendere
     onCreate: option?.canCreate ? input.onCreate : undefined,
     contextMenuActions: option?.contextMenuActions?.map((action) => ({
       key: action.id,
+      ...(action.icon && { icon: action.icon }),
+      ...(action.actionLayout && { actionLayout: action.actionLayout }),
       label: action.label,
       isDisabled: action.disabled,
       onClick: action.onAction,

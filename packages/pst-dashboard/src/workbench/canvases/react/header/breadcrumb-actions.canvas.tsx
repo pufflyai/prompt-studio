@@ -1,6 +1,6 @@
 import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench, resourceContextMenuPath, workbenchBreadcrumbLocationMenuPath } from "../../../model/index";
+import { createWorkbench, resourceContextMenuPath, workbenchPageLocationMenuPath } from "../../../model/index";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
@@ -107,7 +107,7 @@ const createBreadcrumbWorkbench = (target: {
     { id: "copy-link", label: "Copy link", icon: "link" },
     { execute: () => undefined },
   );
-  workbench.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, { commandId: "copy-link" });
+  workbench.layout.registerMenuItem(workbenchPageLocationMenuPath, { commandId: "copy-link" });
   workbench.commands.registerCommand(
     { id: "cleanup-board", label: "Cleanup board", icon: "sparkles" },
     { execute: () => undefined },

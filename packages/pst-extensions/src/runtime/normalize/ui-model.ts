@@ -27,8 +27,10 @@ import { validateDeclaration } from "./declaration-diagnostic";
 import { normalizeNavigationAction } from "./navigation-action";
 import { navigationItemDeclarationSchema } from "./navigation-declaration";
 import { registerPlacements } from "./placements";
+import { registerPrivateHandler } from "./private-handlers";
 import { normalizeContributionRef } from "./references";
 import { normalizeViewBody } from "./view-body";
+import { readContent } from "./view-content";
 import { viewDeclarationSchema } from "./view-declaration";
 
 const recordBase = contributionRecordBase;
@@ -53,10 +55,29 @@ const registerViews = (
     const base = recordBase(ext, source, "view", contribution.id);
     if (!validateDeclaration({ ext, source, runtime, kind: "view", contribution, schema: viewDeclarationSchema }))
       continue;
+    const content = readContent(source, runtime, contribution);
+    const live = content?.some((child) => child.kind === "live")
+      ? contribution.content?.find((child) => child.kind === "live")
+      : undefined;
+    const queryHandlerId =
+      live &&
+      registerPrivateHandler({
+        ext,
+        source,
+        runtime,
+        index,
+        rendererId: base.id,
+        rendererLocalId: contribution.id,
+        rendererKind: "tab",
+        operation: "content",
+        handler: live.query,
+      });
     const record: RuntimeViewRecord = {
+      live: queryHandlerId ? { queryHandlerId, refreshEvents: live?.refreshEvents } : undefined,
       ...base,
       contribution: {
         ...contribution,
+        content,
         // A live extension can retain and mutate the JSX template after registration.
         ...(contribution.presentation && { presentation: structuredClone(contribution.presentation) }),
         ref: normalizeRef(ext, contribution.ref),

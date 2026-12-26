@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { defineCommand, defineExtension, defineResourceKind, resourceMenuSlotRef } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  defineExtension,
+  defineResourceKind,
+  defineView,
+  resourceMenuSlotRef,
+} from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
@@ -43,7 +49,7 @@ describe("resource menu slot ownership", () => {
       source("intruder", defineExtension({ commands: [intruder] })),
     ]);
 
-    expect(runtime.commands.find((command) => command.localId === "intrude")?.menus).toEqual([
+    expect(runtime.actionBindings["pstdio.intruder.command.intrude"]).toEqual([
       expect.objectContaining({ slot: expect.objectContaining({ id: "pstdio.owner.resource-kind.ticket.public" }) }),
     ]);
     expect(runtime.diagnostics).toContainEqual(
@@ -98,14 +104,37 @@ test("same-kind owners retain their own private slots and resolve explicit publi
     source("owner", defineExtension({ resourceKinds: [kind], commands: [command] })),
     source("other", defineExtension({ resourceKinds: [kind], commands: [command, external] })),
   ]);
-  expect(runtime.commands.find((entry) => entry.extensionId === "pstdio.owner")?.menus[0]?.slot.id).toBe(
+  expect(runtime.actionBindings["pstdio.owner.command.action"][0]?.slot.id).toBe(
     "pstdio.owner.resource-kind.item.private",
   );
-  expect(
-    runtime.commands.find((entry) => entry.extensionId === "pstdio.other" && entry.localId === "action")?.menus[0]?.slot
-      .id,
-  ).toBe("pstdio.other.resource-kind.item.private");
-  expect(runtime.commands.find((entry) => entry.localId === "external")?.menus[0]?.slot.id).toBe(
+  expect(runtime.actionBindings["pstdio.other.command.action"][0]?.slot.id).toBe(
+    "pstdio.other.resource-kind.item.private",
+  );
+  expect(runtime.actionBindings["pstdio.other.command.external"][0]?.slot.id).toBe(
     "pstdio.owner.resource-kind.item.public",
   );
+});
+
+test("malformed rich children never turn into chrome or disable the underlying view", () => {
+  const view = defineView({ id: "test", title: "Test", body: { kind: "terminal", session: async () => ({}) } });
+  const command = defineCommand({ id: "start", title: "Start", async run() {} });
+  const action = { kind: "action", subject: "view", command: command.ref, layout: ["icon", "label"] };
+  const cyclic: Record<string, unknown> = {};
+  cyclic.meta = cyclic;
+  for (const child of [
+    { ...action, when: cyclic },
+    { ...action, layout: () => null },
+    { ...action, command: { ...command.ref, extensionId: "other" } },
+    { ...action, subject: { kind: "resource-kind", id: "ticket", extensionId: "other" } },
+    { ...action, slot: { id: "header" } },
+    { kind: "panel", id: "self", view: view.ref, side: "left" },
+  ]) {
+    const runtime = normalizeExtensionSources([
+      source("owner", { commands: [command], views: [{ ...view, content: [{ kind: "body" }, child] as never }] }),
+    ]);
+    expect(runtime.diagnostics.some((d) => d.code === "invalid_view_content")).toBe(true);
+    expect(runtime.views).toHaveLength(1);
+    expect(runtime.views[0].contribution.content).toBeUndefined();
+    expect(Object.keys(runtime.actionBindings)).toEqual([]);
+  }
 });

@@ -272,6 +272,19 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
         input.dataTableAdapter,
       ),
     );
+    for (const view of sourceInput.metadata.views) {
+      if (!view.live) continue;
+      const owner = input.workbench.views.getView(view.id)?.content;
+      if (!owner || owner.extensionId !== view.extensionId) continue;
+      const source = createWorkbenchExtensionTabPresentation(sourceInput, {
+        ...view.live,
+        liveContent: true,
+        extensionId: view.extensionId,
+        placementId: view.id,
+      });
+      owner.live = source;
+      disposables.push(source);
+    }
     disposables.push(...registerViewMenus(input));
     disposables.push(
       registerWorkbenchExtensionCommandPaletteResources(context, input.metadata.commandPaletteResources ?? []),

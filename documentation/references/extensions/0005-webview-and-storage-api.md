@@ -181,12 +181,9 @@ Use `resources.actions` with `{ operation: "list", resource }` to read the same 
 
 ### Live reader actions in native resource menus
 
-On `main`, API 0.5.0 adds `registerWebviewResourceAction(host, action, run)`.
-Declare `resources.actions.register` on the view. Pass its current resource,
-label and optional icon. The host adds the action to that reader's breadcrumb
-and tab resource menus, beside persistent resource commands such as Rename and
-Delete. It is scoped to the exact project, placement, extension and resource;
-it is omitted from other readers and unopened-resource menus.
+Render reader actions directly in your React view. The Pages reader places Export HTML beside Versions and calls `client.files.download` for the displayed revision. Marmalade calls `client.files.save` from its canvas. Cancel pending reads when the view changes resource or unmounts. Recheck cancellation before starting a file operation.
+
+**Compatibility for installed packages.** The host still accepts `registerWebviewResourceAction` with the `resources.actions.register` capability from API 0.5.0. These controls appear inside the reader content and remain scoped to its exact project, placement, extension and resource. When migrating a reader, remove the registration and its capability after moving the callback into the view.
 
 The returned `ready` promise reports registration errors. Await `dispose()` when
 the view unmounts or changes resource. The callback receives an `AbortSignal`;
@@ -194,23 +191,6 @@ check it after awaited work and before downloading or another external effect.
 The native action awaits completion and reports callback failures normally.
 Disconnect removes the action and rejects pending invocations. Invocations are
 never queued for a later frame. Declare `files.download` separately to export.
-
-```ts
-import { createWebviewClient, registerWebviewResourceAction } from "@pstdio/sdk/extensions";
-
-const action = registerWebviewResourceAction(host, {
-  resource,
-  label: "Export report",
-  icon: "download",
-}, async (signal) => {
-  const data = new TextEncoder().encode("Report contents");
-  signal.throwIfAborted();
-  await createWebviewClient(host).files.download({ name: "report.txt", data, mimeType: "text/plain" });
-});
-await action.ready;
-// Dispose when this reader's owner changes or unmounts.
-await action.dispose();
-```
 
 A reader can supply `choices: [{ id, label, selected?, disabled? }]` on the same
 registration to contribute a mutually exclusive group to that resource dropdown.

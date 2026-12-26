@@ -13,7 +13,14 @@ export interface EnumOption {
   note?: string;
   onNoteClick?: () => void;
   canCreate?: boolean;
-  contextMenuActions?: Array<{ id: string; label: string; disabled?: boolean; onAction: () => void }>;
+  contextMenuActions?: Array<{
+    icon?: ReactNode;
+    actionLayout?: import("@pstdio/sdk/extensions").ViewNode[];
+    id: string;
+    label: string;
+    disabled?: boolean;
+    onAction: () => void;
+  }>;
 }
 
 /**

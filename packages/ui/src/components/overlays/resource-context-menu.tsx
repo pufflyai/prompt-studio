@@ -1,4 +1,5 @@
 import { chakra, useMenuContext } from "@chakra-ui/react";
+import type { ViewNode } from "@pstdio/sdk/extensions";
 import {
   type ComponentProps,
   type ReactElement,
@@ -17,6 +18,7 @@ import { ResourceMenuItems } from "./resource-menu-items";
 type MenuRootProps = ComponentProps<typeof Menu.Root>;
 
 export interface ResourceContextAction {
+  actionLayout?: ViewNode[];
   key: string;
   label: string;
   commandId?: string;

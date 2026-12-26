@@ -71,12 +71,11 @@ test("opens an installed skill browser with native menus and preserves files acr
   await expect(page).toHaveURL(supportingFileUrl);
   await expect(document).toContainText("Pages and panels");
   await expect(menuContent.getByText("pages.md", { exact: true })).toBeVisible();
-  // Page menu controls live in the single Main header.
-  const fileHeader = page.locator('[data-workbench-panel-header="main"]');
-  await expect(fileHeader.getByRole("button", { name: "Close Main right menu", exact: true })).toBeVisible();
-  await fileHeader.getByRole("button", { name: "Close Main right menu", exact: true }).click();
+  const fileActions = page.locator('[data-view-companions="main"]');
+  await expect(fileActions.getByRole("button", { name: "Close Main right menu", exact: true })).toBeVisible();
+  await fileActions.getByRole("button", { name: "Close Main right menu", exact: true }).click();
   await expect(menu).toBeHidden();
-  await fileHeader.getByRole("button", { name: "Open Main right menu", exact: true }).click();
+  await fileActions.getByRole("button", { name: "Open Main right menu", exact: true }).click();
   await expect(menu).toBeVisible();
   const divider = page.getByRole("separator", { name: "Resize Skill details", exact: true });
   const original = Number(await divider.getAttribute("aria-valuenow"));

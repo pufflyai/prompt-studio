@@ -46,17 +46,17 @@ const mode = defineMode({
 
 During a tab drag, only the hovered valid panel shows a faint overlay across its whole container without shifting its content. The overlay covers padding and header controls in attached and floating panels. Tab insertion keeps the shared Sidenav placement indicator.
 
-Main shows history, page breadcrumbs and resource actions in its page header. Tabbed pages place the tab tray above the active view and its menu header. `main.presentation: "page"` selects the page presentation without a tab or close action. `main.tab` supplies its label, icon and actions. Its live content can move by the empty header or Move actions into another panel's tabs; the destination determines presentation. Whole tabbed panels never become tabs. Saved/legacy header choices cannot add a tab strip to a page; deprecated auxiliary header settings remain accepted until their coordinated removal.
+Main shows history and page breadcrumbs in the page header. Tabbed pages place the tab tray above the active view. Render resource actions inside the owning view. `main.presentation: "page"` selects the page presentation without a tab or close action. `main.tab` supplies its label and icon. Its live content can move by the empty header or Move actions into another panel's tabs; the destination determines presentation. Whole tabbed panels never become tabs. Saved/legacy header choices cannot add a tab strip to a page; deprecated auxiliary header settings remain accepted until their coordinated removal.
 
 ## User arrangement
 
 A declared region is the starting position. Users can move content tabs between Main, Side, and Secondary with drag and drop or the tab context menu. Every content tab can move to every available tab panel. A tool's Add choices do not restrict its open tab. Navigation chrome and the Sidenav do not become tabs.
 
-The + control follows the scrolling tab group. Its choices create or reopen tools allowed in that destination. An open singleton is omitted from every panel's choices. Resource bindings appear only when they declare an explicit `add` action; the current page resource never creates an individual-resource choice. Open existing resources through navigation or resource search. Panel menu openers stay at the far right.
+The + control follows the scrolling tab group. Its choices create or reopen tools allowed in that destination. An open singleton is omitted from every panel's choices. Resource bindings appear only when they declare an explicit `add` action; the current page resource never creates an individual-resource choice. Open existing resources through navigation or resource search.
 
 An empty Main, Side, or Bottom panel without a custom placeholder shows a card grid without a heading of the same available tabs as **Add panel**. The grid uses two columns in a wide panel and one in a narrow panel. Cards share hover, pressed, and keyboard focus states. Page-owned `slots`, including bindings with command-backed Add actions, contribute entries through that same contract. Choosing a card uses the same opening action and permissions. Page slots and mode placements can declare `addableIn` to restrict only the panels whose Add menu and default placeholder offer them. Tab movement, explicit navigation, and restored positions stay independent. The deprecated `movableTo` field is accepted as an alias for `addableIn` when the latter is omitted; it never restricts movement. Navigating to a page again reopens its declared Main content.
 
-Either kind of page can declare `main.empty: view.ref` instead of the host placeholder. To supply a breadcrumb label and menu while Main has no tabs, use the `PagePlaceholder` object form:
+Either kind of page can declare `main.empty: view.ref` instead of the host placeholder. Use the `PagePlaceholder` object form to supply a breadcrumb label while Main has no tabs. Compose any controls in the placeholder view.
 
 ```ts
 main: {
@@ -65,10 +65,6 @@ main: {
     view: createView.ref,
     breadcrumb: {
       label: "New item",
-      menu: [{
-        id: "items",
-        rows: [{ id: "browse", label: "Browse items", action: { kind: "page", page: itemsPage.ref } }],
-      }],
     },
   },
 },
@@ -92,13 +88,13 @@ A standalone resource page with `cardinality: "one"` can set `reuseViewForResour
 
 A resource-free panel collection and its tabbed detail pages share one Main tab tray. The page hierarchy defines the collection through `parentId`; resource-bearing parents and different modes keep separate trays. A detail page can use `main: { kind: "panels", landing: viewer.ref }` to open its routed resource through an independent viewer. That binding must accept the page's resource kinds, use `cardinality: "many"`, and start in Main. A landing placement must map each resource to one unambiguous page route. Returning to the collection restores its other tabs, tools, order and selection. Entries now owned by auxiliary viewers are retired from the saved Main tray. Header choices remain scoped to each page.
 
-Home uses a tabless Main view. Sessions also uses a tabless Main view. Its root opens the new-session composer, whose tab presentation supplies the current breadcrumb label and menu. A resource or draft replaces Main content. Its independent Session panel view offers new drafts and can switch its own resource. Creating from a routed Main draft opens `workbenchPages.session`; creating in a panel replaces that actual viewer. Late completion cannot reopen a source that has closed, switched, or left its project. Tickets uses a tabless board with an independent browser panel view. Ticket uses a page presentation with its Properties menu in the same header. Notes tree, search, creation and path links target the Note page; its independent viewer retains the old note-slot reference as a replacement. UI Canvas resource pages use page presentation and keep one live Main viewer across designs. Explicit panel opens use Canvas’s independent resource binding. The Workspaces list and project Files page are tabless. Diff-capable workspace details use Files and Changes tabs in Main; Changes is not a shared file-view menu. Timeline is tabless without a panel view. Pages uses a tabless library and dedicated pages for published artifacts.
+Home uses a tabless Main view. Sessions also uses a tabless Main view. Its root opens the new-session composer, whose tab presentation supplies the current breadcrumb label. A resource or draft replaces Main content. Its independent Session panel view offers new drafts and can switch its own resource. Creating from a routed Main draft opens `workbenchPages.session`; creating in a panel replaces that actual viewer. Late completion cannot reopen a source that has closed, switched, or left its project. Tickets uses a tabless board with an independent browser panel view. The ticket editor includes a Properties panel in the page content. Notes tree, search, creation and path links target the Note page; its independent viewer retains the old note-slot reference as a replacement. UI Canvas resource pages use page presentation and keep one live Main viewer across designs. Explicit panel opens use Canvas’s independent resource binding. The Workspaces list and project Files page are tabless. Diff-capable workspace details use Files and Changes tabs in Main; Changes is not a shared file-view menu. Timeline is tabless without a panel view. Pages uses a tabless library and dedicated pages for published artifacts.
 
 Normal resource opens activate the destination page and use its declared Main presentation. Standalone pages open directly in Main and tabbed pages open with their own tab tray. Moving a compatible resource view into an existing tab strip keeps the container’s route. That tab retains its resource page context, params, section and source position. Selecting it or reopening it through Recent resources preserves that semantic destination.
 
 Right-click, Shift+F10, the Context Menu key, and touch long-press open the same grouped tab menu. Normal clicks select. Preview and pinned tabs can appear in any order. Pin and Unpin change retention without changing position. Alt+Left and Alt+Right reorder the focused tab.
 
-Resource tabs begin with the same resource-owned action group as navigation and breadcrumbs. A placement's `tab` query adds independent custom groups, such as the Sessions controls. Each group has `rows` and can have a localized `label`. Session switching opens a separate resource search modal. Shared Tab controls follow these groups. Keep resource operations in resource menu slots so they are available on every surface.
+Tabs offer workbench controls such as Pin, Move and Close. Compose resource operations in the owning view. Place dynamic choices inside `Live` where they can follow the same view to a different placement. A row reuses the actions for its resource. Session switching opens a separate resource search modal.
 
 Placement identity and ownership stay the same when a tab moves. Mode arrangements persist within the project and mode; page arrangements persist within the page location. Reset layout restores the active page and shared mode defaults without deleting session or terminal data or clearing other page locations.
 
@@ -178,7 +174,7 @@ These optional booleans default to true. Unavailable panels reject opening and d
 
 `floatingPanels` is deprecated in favor of `regionSettings.side.floatable`. Panel `collapsible` is deprecated in favor of `canOpen`/`canClose`; it keeps its legacy drag-collapse behavior, including explicit Show/Hide, when new permissions are omitted. Panel menus still support `collapsible`. Publish this additive SDK and host release before adopting the new fields in separately released extensions.
 
-Main page headers present breadcrumbs and page actions. When Main contains a tabbed view, its tabs and view-menu controls appear below the page header. There is no Show/Hide header action. Auxiliary defaults still come from mode `regionSettings`; host and extension pages follow the same rules.
+Main page headers present breadcrumbs. When Main contains a tabbed view, the tabs appear below the page header. The view renders its controls in the content area. There is no Show/Hide header action. Auxiliary defaults still come from mode `regionSettings`; host and extension pages follow the same rules.
 
 Set `main.fixedTabs: true` on a `kind: "panels"` page to keep Main limited to the page’s declared open static slots. Users can switch between those tabs. Adding, moving, and closing tabs is disabled in that tray. Extensions that rely on fixed tabs require a host and SDK that support API 0.6.3.
 

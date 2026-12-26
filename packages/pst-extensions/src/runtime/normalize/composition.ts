@@ -67,7 +67,9 @@ const validateResourceMenuOwnership = (runtime: Accumulator) => {
   }
 
   for (const command of runtime.commands) {
-    command.menus = command.menus.flatMap((menu, index) => {
+    const actions = runtime.actionBindings[command.id];
+    if (!actions) continue;
+    runtime.actionBindings[command.id] = actions.flatMap((menu, index) => {
       const candidates = slots.get(menu.slot.id) ?? [];
       const owned = candidates.find((candidate) => candidate.kind.extensionId === command.extensionId);
       const target = owned ?? (candidates.length === 1 ? candidates[0] : undefined);

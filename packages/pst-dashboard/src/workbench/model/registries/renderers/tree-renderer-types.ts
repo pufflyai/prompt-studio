@@ -32,6 +32,7 @@ export interface TreeMoveContext extends TreeContext {
 }
 
 export interface TreeAction {
+  actionLayout?: import("@pstdio/sdk/extensions").ViewNode[];
   resourceMutation?: import("@pstdio/sdk/extensions").CommandDefinition["resourceMutation"];
   id: string;
   label?: string;

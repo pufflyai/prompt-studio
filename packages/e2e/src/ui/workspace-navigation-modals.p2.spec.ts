@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { hostname } from "node:os";
 import type { ListProjectExtensionsResponse } from "pst-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { getSidenavEntry } from "./helpers/sidenav-navigation";
@@ -68,8 +69,8 @@ test("Files opens without Home and workspace creation stays in a keyboard-access
     expect(page.url()).toBe(location);
     await expect(device.locator("xpath=ancestor::*[@role='option'][1]")).toBeFocused();
     await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-    await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
+    await openViewActions(page);
+    await viewAction(page, "Create workspace").click();
     await form.getByRole("button", { name: "Create workspace", exact: true }).click();
     await expect(page).toHaveURL(/extensions\/pstdio\.workspaces\/workspace\?/);
     await expect(page.getByRole("dialog")).toHaveCount(0);

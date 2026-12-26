@@ -16,6 +16,7 @@ import {
   resourceMenuSlotRef,
   workbenchModes,
   workbenchSlots,
+  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import type { LoadedExtensionSource } from "../../runtime/loader";
@@ -575,4 +576,79 @@ test("an extension navigation item can opt into activity for its own resource ki
   ]);
   expect(metadata.navigationItems[1].activityRefreshEvents).toBeUndefined();
   expect(metadata.navigationItems[2].activityRefreshEvents).toBeUndefined();
+});
+
+test("rich children stay on their view and contribute no workbench menus", () => {
+  const command = defineCommand({ id: "start", title: "Start", async run() {} });
+  const view = defineView({ id: "test", title: "Test", body: { kind: "terminal", session: async () => ({}) } });
+  const info = defineView({ id: "info", title: "Info", body: { kind: "terminal", session: async () => ({}) } });
+  const runtime = normalizeExtensionSources([
+    source(
+      defineExtension({
+        commands: [command],
+        views: [
+          {
+            ...view,
+            content: [
+              { kind: "body" },
+              { kind: "action", subject: "view", command: command.ref, layout: ["icon", "label"] },
+              { kind: "panel", id: "details", side: "right", view: info.ref },
+            ],
+          },
+          info,
+        ],
+      }),
+    ),
+  ]);
+  expect(runtime.diagnostics).toEqual([]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.views.find((v) => v.id.endsWith(".test"))?.content?.map((c) => c.kind)).toEqual([
+    "body",
+    "action",
+    "panel",
+  ]);
+  expect(metadata.menuContributions).toEqual([]);
+  expect(metadata.viewMenus).toEqual([]);
+  expect(Object.keys(runtime.actionBindings)).toEqual([]);
+});
+test("old declarations do not opt into a layout via unrelated fields", () => {
+  const legacy = { slot: workspaceSlots.headerOverflow, layout: "dense" };
+  const action = defineCommand({ id: "action", title: "Action", menus: [legacy], async run() {} });
+  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [action] }))]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.menuContributions[0]).not.toHaveProperty("layout");
+});
+
+test("older definitions retain inherited placement and disabled conditions", () => {
+  class LegacyAction {
+    get slot() {
+      return workspaceSlots.headerOverflow;
+    }
+    get disabledWhen() {
+      return { metadata: { locked: true } };
+    }
+  }
+  const action = defineCommand({ id: "lock", title: "Lock", menus: [new LegacyAction()], async run() {} });
+  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [action] }))]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.menuContributions[0]).toMatchObject({
+    slotId: workspaceSlots.headerOverflow.id,
+    disabledWhen: { metadata: { locked: true } },
+  });
+});
+test("live content keeps executable code in a private handler for its view", () => {
+  const view = defineView({ id: "test", title: "Test", body: { kind: "terminal", session: async () => ({}) } });
+  const query = async () => ({ content: [] });
+  const runtime = normalizeExtensionSources([
+    source(defineExtension({ views: [{ ...view, content: [{ kind: "live", query }, { kind: "body" }] }] })),
+  ]);
+  expect(runtime.diagnostics).toEqual([]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  const record = metadata.views[0];
+  expect(record.content).toEqual([{ kind: "live" }, { kind: "body" }]);
+  expect(record.live?.queryHandlerId).toBeTruthy();
+  expect(
+    runtime.privateHandlers.some((handler) => handler.id === record.live?.queryHandlerId && handler.handler === query),
+  ).toBe(true);
+  expect(metadata.menuContributions).toEqual([]);
 });

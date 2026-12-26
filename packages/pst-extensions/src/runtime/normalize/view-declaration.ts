@@ -140,6 +140,7 @@ export const viewDeclarationSchema = z
       .object({ view: localRefSchema("view") })
       .strict()
       .optional(),
+    content: z.unknown().optional(),
     presentation: z.custom<ViewPresentation>(isViewPresentation).optional(),
     body,
   })

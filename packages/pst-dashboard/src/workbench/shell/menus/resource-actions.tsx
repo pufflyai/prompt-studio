@@ -2,7 +2,7 @@ import { Icon } from "@chakra-ui/react";
 import type { ResourceContextAction, TreeListActionMenuItem } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { ResourceRef, WorkbenchCoreContributionContext } from "../../model";
-import { workbenchBreadcrumbLocationMenuPath } from "../../model";
+import { workbenchPageLocationMenuPath } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { type CreateMenuItemsInput, createMenuItems } from "./command-menu-items";
 import { resolveResourceActionMenu, subscribeResourceKinds } from "./resource-action-menu";
@@ -14,6 +14,7 @@ const toResourceContextAction = (item: TreeListActionMenuItem): ResourceContextA
   isSelected: item.selected,
   closeOnSelect: item.closeOnSelect,
   icon: typeof item.icon === "function" ? <Icon as={item.icon} boxSize="16px" /> : item.icon,
+  ...(item.actionLayout && { actionLayout: item.actionLayout }),
   endContent: item.endContent,
   isDisabled: item.disabled,
   separatorBefore: item.separatorBefore,
@@ -24,8 +25,9 @@ export const createWorkbenchResourceActions = (
   workbench: WorkbenchCoreContributionContext,
   subject: ResourceRef,
   options: Pick<CreateMenuItemsInput, "onRequestParams" | "onCommandError" | "context"> = {},
+  includeContent = false,
 ) => {
-  const menu = resolveResourceActionMenu(workbench, subject, options.onRequestParams);
+  const menu = resolveResourceActionMenu(workbench, subject, options.onRequestParams, includeContent);
   if (!menu) return [];
   return createMenuItems({
     ...menu,
@@ -41,7 +43,7 @@ export const createWorkbenchLocationActions = (
   resource: ResourceRef | undefined,
 ) =>
   createMenuItems({
-    menuPath: workbenchBreadcrumbLocationMenuPath,
+    menuPath: workbenchPageLocationMenuPath,
     workbench,
     context: resource ? { resource } : undefined,
     onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
@@ -54,5 +56,6 @@ export const useWorkbenchResourceActionResolver = (workbench: WorkbenchCoreContr
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);
   useWorkbenchStore(workbench.context.store, (state) => state.values);
   useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
-  return (resource: ResourceRef) => createWorkbenchResourceActions(workbench, resource);
+  useWorkbenchStore(workbench.views.store, (state) => state.views);
+  return (resource: ResourceRef) => createWorkbenchResourceActions(workbench, resource, {}, true);
 };
