@@ -1,8 +1,20 @@
-import { isUnder } from "./paths";
+import { ancestors, isUnder } from "./paths";
 import { mergeText } from "./text";
 import type { Change, Save } from "./types";
 
 const overlap = (left: string, right: string) => left === right || isUnder(left, right) || isUnder(right, left);
+
+// A later edit inside a replaced object must preserve the other keys. Keep
+// both writes so the replacement and the leaf retain their own conflict bases.
+const editsReplacedObject = (previous: Change, change: Change) => {
+  const paths = [...(change.unset ?? []), ...Object.keys(change.set ?? {})];
+  return paths.some((path) =>
+    ancestors(path).some((parent) => {
+      const value = previous.set?.[parent];
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    }),
+  );
+};
 
 const foldChange = (target: Change, source: Change, base: number) => {
   if (target.del) return;
@@ -77,7 +89,7 @@ export const fold = (saves: Save[], device: string, nextId: () => string) => {
     // A competing create can have assigned this id a different kind while
     // we were offline. Preserve the outcome of each kind independently.
     const previous = records.get(change.id);
-    if (previous && previous.change.kind !== change.kind) flush();
+    if (previous && (previous.change.kind !== change.kind || editsReplacedObject(previous.change, change))) flush();
     let target = records.get(change.id);
     if (!target) {
       target = {
