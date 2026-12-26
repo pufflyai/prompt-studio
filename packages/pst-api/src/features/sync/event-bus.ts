@@ -7,7 +7,9 @@ export interface SyncEvent {
   seq: number;
 }
 
-type Subscriber = (event: SyncEvent) => void;
+// Delivery context stays inside the host. Replay and wire consumers receive the original sync event.
+type EventOrigin = "resource_anchor_refresh";
+type Subscriber = (event: SyncEvent, origin?: EventOrigin) => void;
 
 const DEFAULT_BUFFER_SIZE = 1000;
 
@@ -29,7 +31,7 @@ export class EventBus {
     return this._seq;
   }
 
-  emit(table: string, op: "set" | "delete", data: unknown) {
+  emit(table: string, op: "set" | "delete", data: unknown, origin?: EventOrigin) {
     if (table === desktopSignalTable && this.#desktopKey) {
       const parsed = desktopSignalSchema.safeParse(data);
       if (!parsed.success) return;
@@ -47,7 +49,8 @@ export class EventBus {
     }
 
     for (const cb of this.subscribers) {
-      cb(event);
+      if (origin) cb(event, origin);
+      else cb(event);
     }
   }
 

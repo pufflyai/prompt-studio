@@ -9,8 +9,10 @@ type RefreshInput = {
 };
 
 export const subscribeProjectWorkspaceExtensionRefresh = (input: RefreshInput) =>
-  input.eventBus.subscribe((event) => {
-    if (event.table !== "workspaces") return;
+  input.eventBus.subscribe((event, origin) => {
+    // Re-reading a folder after a link change cannot change its extension sources. Reloading here
+    // would make a command starting a session wait for its own runtime generation to drain.
+    if (event.table !== "workspaces" || origin === "resource_anchor_refresh") return;
     const row = event.data as Record<string, unknown>;
     // Synced history shows other devices' folders; extensions load only from this device's folder.
     if (row.device) return;

@@ -63,7 +63,8 @@ export const refreshResourceAnchorEndpoints = async (
     if (!read) continue;
     try {
       const row = await read(source.id);
-      if (row && !("deleted_at" in row && row.deleted_at)) bus.emit(`${source.type}s`, "set", row);
+      if (row && !("deleted_at" in row && row.deleted_at))
+        bus.emit(`${source.type}s`, "set", row, "resource_anchor_refresh");
     } catch (err) {
       // Endpoint refreshes follow the committed edge write. Continue refreshing the remaining endpoints.
       apiLogger.warn(
