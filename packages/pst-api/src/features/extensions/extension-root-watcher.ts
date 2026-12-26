@@ -1,7 +1,6 @@
 import { watch as fsWatch, mkdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { isPreparationHost } from "pst-extensions";
-import { createRootWatcherClient } from "./extension-root-watcher-client";
+import { isPreparationHost } from "pst-extensions/preparation-client";
 import type { ExtensionWatchProcess } from "./extension-watch-process";
 
 type SourceWatcher = {
@@ -63,12 +62,12 @@ const defaultWatch: WatchSource = (path, listener, onError) => {
   return watcher;
 };
 
-export const createExtensionRootWatcher = (
+export const createExtensionRootWatcher = async (
   input: CreateExtensionRootWatcherInput,
   watchProcess?: ExtensionWatchProcess,
 ) =>
   isPreparationHost && !input.watch && !input.ensureRoot
-    ? createRootWatcherClient(input, watchProcess)
+    ? (await import("./extension-root-watcher-client")).createRootWatcherClient(input, watchProcess)
     : createLocalExtensionRootWatcher(input);
 
 export const createLocalExtensionRootWatcher = async (

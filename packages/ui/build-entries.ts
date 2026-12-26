@@ -16,6 +16,7 @@ export const entries = {
   "chat-ui": path.resolve(import.meta.dirname, "src/components/chat-ui/index.ts"),
   "chat-skeleton": path.resolve(import.meta.dirname, "src/components/chat-ui/components/chat-skeleton.tsx"),
   diff: path.resolve(import.meta.dirname, "src/components/diff-viewer/index.ts"),
+  "kanban-contributions": path.resolve(import.meta.dirname, "src/components/kanban-renderer/contributions.ts"),
   "kanban-renderer": path.resolve(import.meta.dirname, "src/components/kanban-renderer/index.ts"),
   "command-form": path.resolve(import.meta.dirname, "src/components/command-form/index.ts"),
   "param-editor": path.resolve(import.meta.dirname, "src/components/param-editor/index.ts"),

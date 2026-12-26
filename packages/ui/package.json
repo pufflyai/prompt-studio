@@ -65,6 +65,10 @@
       "import": "./dist/diff.js",
       "types": "./dist/diff.d.ts"
     },
+    "./kanban-contributions": {
+      "import": "./dist/kanban-contributions.js",
+      "types": "./dist/kanban-contributions.d.ts"
+    },
     "./kanban-renderer": {
       "import": "./dist/kanban-renderer.js",
       "types": "./dist/kanban-renderer.d.ts"

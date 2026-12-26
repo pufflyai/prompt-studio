@@ -2,7 +2,7 @@ import {
   isNavigationTarget,
   type KanbanRendererBoardColumnConfig as WireBoardColumnConfig,
 } from "@pstdio/sdk/extensions";
-import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
+import { renderBadgeListDisplay } from "@pstdio/ui/kanban-contributions";
 import { kanbanBuiltInViews, type WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
 import { text } from "pst-extensions/workbench";
 import { createElement } from "react";

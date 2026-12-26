@@ -4,19 +4,14 @@ import "@pstdio/ui/style.css";
 import { ErrorBoundary, HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { restoreDashboardLocalePreference } from "@/i18n/config";
+import { restoreInitialDashboardLocale } from "@/i18n/config";
 import { observeClientErrors, reportClientError } from "@/lib/client-errors";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
-import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
 import { connectDesktopUpdateNotices } from "@/lib/desktop-update-notices";
 import { connectDesktopWindows, type DesktopWindowTab, restoreDesktopWindowTab } from "@/lib/desktop-windows-bridge";
-import {
-  captureProjectWindowState,
-  createDesktopWorkbenchStorage,
-  scopeDesktopWorkbenchStorage,
-} from "@/lib/desktop-workbench-storage";
-import { connectDashboardSync } from "@/lib/sync/dashboard-sync";
+import { captureProjectWindowState, scopeDesktopWorkbenchStorage } from "@/lib/desktop-workbench-storage";
+import type { DashboardSession } from "@/lib/startup-session";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -24,7 +19,7 @@ import { DesktopStartupAppearance } from "@/modules/desktop/desktop-startup-appe
 import { createPerformanceMonitoring } from "@/modules/performance/module";
 import { BrowserAppHeader } from "@/modules/projects/components/browser-app-header";
 import { connectDesktopNotifications } from "@/modules/projects/desktop-notifications";
-import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
+import { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "@/modules/projects/desktop-resource-links";
 import { createProjectSetupHandoff } from "@/modules/projects/setup/project-setup-handoff";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "@/modules/updates/desktop-upgrade";
@@ -46,12 +41,15 @@ const showDashboardFailure = (error: unknown, componentStack?: string | null) =>
   reportWorkbenchError(error, undefined, componentStack);
 };
 
-const render = async (session: Promise<boolean>) => {
+export const renderDashboard = async (session: DashboardSession | undefined, signal: AbortSignal) => {
   observeClientErrors();
   const root = createRoot(document.getElementById("root")!, {
     onUncaughtError: (error, info) => showDashboardFailure(error, info.componentStack),
   });
-  if (!(await session)) {
+  signal.addEventListener("abort", () => root.unmount(), { once: true });
+  if (!session) {
+    await restoreInitialDashboardLocale(undefined, signal);
+    signal.throwIfAborted();
     root.render(
       <StrictMode>
         <WorkbenchThemeProvider>
@@ -62,27 +60,28 @@ const render = async (session: Promise<boolean>) => {
     return;
   }
 
-  const sync = connectDashboardSync();
-  try {
-    await mountWorkbench(root, sync);
-  } catch (error) {
-    await sync.dispose();
-    throw error;
-  }
+  await mountWorkbench(root, session, signal);
 };
 
-const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnType<typeof connectDashboardSync>) => {
-  const [windows, projectTabs, sharedStorage] = await Promise.all([
+const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: DashboardSession, signal: AbortSignal) => {
+  const { sync, sharedStorage, projectTabs: tabs } = session;
+  // Taking a window launch consumes its project state. Wait for the UI module before doing so.
+  const [windows] = await Promise.all([
     connectDesktopWindows(window.promptStudioDesktop),
-    createDesktopProjectTabs(window.promptStudioDesktop),
-    createDesktopWorkbenchStorage(window.promptStudioDesktop),
+    restoreInitialDashboardLocale(sharedStorage, signal),
   ]);
+  signal.throwIfAborted();
   const launch = windows?.launch;
   const storage =
     launch && sharedStorage
       ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
       : sharedStorage;
-  if (sharedStorage) await restoreDashboardLocalePreference(sharedStorage);
+  const projectTabs = tabs
+    ? {
+        platform: tabs.platform,
+        controller: new DesktopProjectTabsController(tabs.projectIds, tabs.persist),
+      }
+    : undefined;
   keepDashboardChatDraftsIn(storage);
   keepSubmittedLabelsIn(sharedStorage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
@@ -90,12 +89,14 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
     ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)
     : undefined;
   const workbenches = desktopWorkbenches ?? startBrowserWorkbench(storage);
+  signal.addEventListener("abort", () => workbenches.dispose(), { once: true });
   const stopDesktopCommands = launch?.tab
     ? undefined
     : connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
+  if (stopDesktopCommands) signal.addEventListener("abort", stopDesktopCommands, { once: true });
   if (projectTabs && !launch?.tab) {
     const stop = connectDesktopResourceLinks(window.promptStudioDesktop, projectTabs.controller);
-    if (stop) window.addEventListener("pagehide", stop, { once: true });
+    if (stop) signal.addEventListener("abort", stop, { once: true });
   }
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
@@ -104,21 +105,21 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
   );
+  if (stopDesktopUpdateNotices) signal.addEventListener("abort", stopDesktopUpdateNotices, { once: true });
   if (projectTabs && window.promptStudioDesktop?.notifications) {
     const stop = connectDesktopNotifications(projectTabs.controller, window.promptStudioDesktop.notifications);
-    window.addEventListener("pagehide", stop, { once: true });
+    signal.addEventListener("abort", stop, { once: true });
   }
-  if (stopDesktopCommands) window.addEventListener("pagehide", stopDesktopCommands, { once: true });
-  if (stopDesktopUpdateNotices) window.addEventListener("pagehide", stopDesktopUpdateNotices, { once: true });
   // E2E specs and the packaged launch benchmark drive the visible workbench.
   Object.defineProperty(window, "__pstdioDashboardWorkbench", { configurable: true, get: workbenches.getActive });
 
-  window.addEventListener("pagehide", (event) => {
-    if (event.persisted) return;
-    root.unmount();
-    workbenches.dispose();
-    void sync.dispose();
-  });
+  signal.addEventListener(
+    "abort",
+    () => {
+      Reflect.deleteProperty(window, "__pstdioDashboardWorkbench");
+    },
+    { once: true },
+  );
   const renderWindow = () => {
     if (projectTabs && launch?.tab)
       return (
@@ -248,5 +249,3 @@ const startDesktopProjectWorkbenches = (
     },
   };
 };
-
-export const renderDashboard = (session: Promise<boolean>) => render(session).catch(showDashboardFailure);

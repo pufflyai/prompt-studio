@@ -16,12 +16,12 @@ import {
 } from "@/workbench/public/index";
 import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { registerFeatureFlagCommands } from "./feature-flag-commands";
+import { SettingsCredentials, settingsContent } from "./lazy-settings-panels";
 import {
   dashboardSettingsDefaultPanel,
   machineTokensSettingsPanel,
   registerDashboardSettingsContributions,
 } from "./settings-contributions";
-import { SettingsCredentials } from "./settings-credentials";
 
 const SettingsExtensionIcon = (props: { projectId?: string; extensionId: string; size: "xs" | "sm" }) => {
   const { extension } = useEnabledProjectExtension(props.projectId, props.extensionId);
@@ -62,7 +62,7 @@ export const createSettingsModule = () =>
       registerDashboardSettingsContributions(ctx);
 
       const surface = createWorkbenchSettingsModule({
-        credentialFields: SettingsCredentials,
+        credentialFields: (props) => settingsContent(<SettingsCredentials {...props} />),
         renderExtensionIcon: (extensionId, size) => (
           <SettingsExtensionIcon projectId={getDashboardSelectedProjectId(ctx)} extensionId={extensionId} size={size} />
         ),

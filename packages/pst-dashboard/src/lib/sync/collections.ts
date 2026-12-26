@@ -2,8 +2,6 @@ import { type Collection, createCollection } from "@tanstack/react-db";
 import { apiClientOptions } from "@/lib/api";
 import { updateCollectionIndexes } from "./collection-indexes";
 
-export { eq, useLiveQuery } from "@tanstack/react-db";
-
 export const SYNCED_TABLES = [
   "board_views",
   "board_default_views",
@@ -262,7 +260,3 @@ export const isInitialCollectionsSyncComplete = () => getRuntimeCollections().is
 export const markInitialCollectionsSyncComplete = () => getRuntimeCollections().markInitialCollectionsSyncComplete();
 export const subscribeCollections = (listener: (change?: CollectionChange) => void) =>
   getRuntimeCollections().subscribeCollections(listener);
-
-// TanStack DB's proxy-based query builder loses our SyncedRow index signature,
-// returning `{ [x: string]: {} | undefined }` instead. Cast data with this helper.
-export const asSyncedRows = (data: unknown[] | undefined) => data as SyncedRow[] | undefined;

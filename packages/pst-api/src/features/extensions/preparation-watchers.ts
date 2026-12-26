@@ -1,8 +1,11 @@
 import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
-import { readAcceptedRevision } from "pst-extensions";
-import { createExtensionSourceWatcher, hashExtensionSource } from "pst-extensions/authoring";
 import type { PreparationEvent } from "pst-extensions/preparation-client";
-import { publishPreparationEvent } from "pst-extensions/preparation-server";
+import {
+  createExtensionSourceWatcher,
+  hashExtensionSource,
+  publishPreparationEvent,
+  readAcceptedRevision,
+} from "pst-extensions/preparation-sources";
 import { createLocalExtensionRootWatcher } from "./extension-root-watcher";
 
 interface WatchState {

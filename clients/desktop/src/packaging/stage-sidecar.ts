@@ -62,5 +62,14 @@ export const stageSidecar = (input: StageSidecarInput) => {
     )}\n`,
   );
 
+  if (input.platform === "linux") {
+    const manifestChecksum = createHash("sha256").update(readFileSync(manifestPath)).digest("hex");
+    const checksums = join(binDir, "pstdio.sha256");
+    writeFileSync(checksums, `${checksum}  pstdio\n${manifestChecksum}  pstdio.manifest.json\n`);
+    chmodSync(binDir, 0o755);
+    chmodSync(manifestPath, 0o644);
+    chmodSync(checksums, 0o644);
+  }
+
   return { binaryPath, manifestPath };
 };

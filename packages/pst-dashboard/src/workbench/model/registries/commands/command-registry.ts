@@ -204,9 +204,11 @@ export const createCommandRegistry = (input: CreateCommandRegistryInput = {}): C
 
     isCommandVisible(id, args, context) {
       const record = requireCommand(id);
-      const values = input.context?.snapshot() ?? {};
-      const scoped = context ? scopeWorkbenchResourceContextValues(values, context.resource) : values;
-      if (!matchesContextExpression(scoped, record.command.when)) return false;
+      if (record.command.when) {
+        const values = input.context?.store.getState().values ?? {};
+        const scoped = context ? scopeWorkbenchResourceContextValues(values, context.resource) : values;
+        if (!matchesContextExpression(scoped, record.command.when)) return false;
+      }
       return record.handler.isVisible?.(args, context) ?? true;
     },
 

@@ -16,7 +16,6 @@ import {
 } from "lexical";
 import type React from "react";
 import { type FocusEvent, type KeyboardEvent, type MouseEvent, useContext, useRef, useState } from "react";
-import { EditModeDataTable } from "@/components/data-table/edit-mode-data-table";
 import type { DataTableEditModeColumn, DataTableEditTarget, RowData } from "@/components/data-table/types";
 import { HostStorageProvider } from "@/utils/host-storage";
 import { LazyMarkdownEditor } from "../../lazy-markdown-editor";
@@ -26,6 +25,7 @@ import type { MarkdownTableValue } from "../markdown-table";
 import { createMarkdownTableDraft } from "../markdown-table-draft";
 import { MarkdownTableSettingsContext } from "../markdown-table-settings-context";
 import { markdownTableNodeKeys } from "../markdown-table-source-positions";
+import { LazyMarkdownTable } from "./lazy-markdown-table";
 
 interface MarkdownDataTableProps {
   editor: LexicalEditor;
@@ -149,7 +149,12 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
 
     if (isTextInput) return;
 
-    if (isSelected && (event.key === "Delete" || event.key === "Backspace")) {
+    if (
+      isSelected &&
+      editor.isEditable() &&
+      target === event.currentTarget &&
+      (event.key === "Delete" || event.key === "Backspace")
+    ) {
       event.preventDefault();
       event.stopPropagation();
       deleteTable();
@@ -174,7 +179,7 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
       onKeyDownCapture={handleKeyDown}
     >
       <HostStorageProvider storage={storage}>
-        <EditModeDataTable
+        <LazyMarkdownTable
           data={projectRows(table)}
           defaultSettings={defaultSettings}
           editMode={{

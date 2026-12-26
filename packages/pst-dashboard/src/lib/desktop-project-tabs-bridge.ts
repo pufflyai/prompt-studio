@@ -1,5 +1,3 @@
-import { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
-
 interface DesktopProjectTabsBridge {
   getAppInfo: () => Promise<{ platform: string }>;
   getProjectTabs: () => Promise<{ projectIds: string[] }>;
@@ -18,11 +16,12 @@ const hasProjectTabs = (value: unknown): value is DesktopProjectTabsBridge =>
       typeof value.getAppInfo === "function",
   );
 
-export const createDesktopProjectTabs = async (bridge: unknown) => {
+export const readDesktopProjectTabs = async (bridge: unknown) => {
   if (!hasProjectTabs(bridge)) return undefined;
   const [state, appInfo] = await Promise.all([bridge.getProjectTabs(), bridge.getAppInfo()]);
   return {
     platform: appInfo.platform,
-    controller: new DesktopProjectTabsController(state.projectIds, (value) => bridge.setProjectTabs(value)),
+    projectIds: state.projectIds,
+    persist: (value: { projectIds: string[] }) => bridge.setProjectTabs(value),
   };
 };

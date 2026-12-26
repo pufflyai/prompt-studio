@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { stageSidecar } from "../src/packaging/stage-sidecar";
 import { resolveDesktopSigning } from "../src/release/release-config";
-import { resolveSidecarTarget, validateSidecarArtifact } from "../src/runtime/sidecar-artifact";
+import { inspectSidecarArtifact, resolveSidecarTarget } from "../src/runtime/sidecar-artifact";
 
 const parseFlag = (args: string[], name: string) => {
   const index = args.indexOf(name);
@@ -58,10 +58,21 @@ const staged = stageSidecar({
   macosSignIdentity: signing.osxSign?.identity,
 });
 
-await validateSidecarArtifact({
+const { manifestChecksum } = await inspectSidecarArtifact({
   resourcesPath,
   platform,
   arch,
   appVersion: packageJson.version,
 });
 process.stdout.write(`Desktop sidecar staged at ${staged.binaryPath}\n`);
+
+if (args.includes("--bundle-main")) {
+  // Windows signing changes the executable and its manifest after main has been bundled.
+  const pin = signing.windowsSign ? null : manifestChecksum;
+  const main = spawnSync(
+    "bun",
+    ["run", "build:main", "--", "--define", `__PSTDIO_SIDECAR_MANIFEST_SHA256__=${JSON.stringify(pin)}`],
+    { cwd: desktopRoot, stdio: "inherit" },
+  );
+  if (main.status !== 0) process.exit(main.status ?? 1);
+}

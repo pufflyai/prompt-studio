@@ -1,7 +1,11 @@
-import { createElement } from "react";
+import { LoadingState } from "@pstdio/ui";
+import { createElement, lazy, Suspense } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore } from "../../model";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
-import { WorkbenchControlsView } from "./controls-view";
+
+const WorkbenchControlsView = lazy(() =>
+  import("./controls-view").then((module) => ({ default: module.WorkbenchControlsView })),
+);
 
 // Track per-core installation so repeated <Workbench> renders are idempotent.
 const installed = new WeakSet<WorkbenchCore>();
@@ -16,13 +20,17 @@ export const installWorkbenchControlsRenderer = (
     ({ workbench: scope, instance, controlsRendererId, visible }) => {
       const contribution = getWorkbenchRenderers(scope).getControlsRenderer(controlsRendererId);
       if (!contribution) return null;
-      return createElement(WorkbenchControlsView, {
-        workbench: scope,
-        contribution,
-        placement: instance,
-        visible,
-        renderParamField: options.renderParamField,
-      });
+      return createElement(
+        Suspense,
+        { fallback: createElement(LoadingState) },
+        createElement(WorkbenchControlsView, {
+          workbench: scope,
+          contribution,
+          placement: instance,
+          visible,
+          renderParamField: options.renderParamField,
+        }),
+      );
     },
   );
 };
