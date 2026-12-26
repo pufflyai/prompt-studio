@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
 import { reportRuntimeCleanupFailure } from "./project-runtime-publication";
 import type {
@@ -5,6 +6,7 @@ import type {
   RuntimeRecordService,
   RuntimeRecordSource,
 } from "./project-runtime-record-source";
+import type { RuntimeRecordStorage } from "./project-runtime-record-storage";
 import type { ProjectState } from "./project-runtime-state";
 
 export interface RuntimePublication {
@@ -47,6 +49,14 @@ const reconcilePublishedModels = async (
   }
 };
 
+// A backend reload changes the source fingerprint even when its Records schema is identical.
+// Only compare storage and ownership here. Read models still require their full source proof.
+const storageDefinition = ({
+  sourceRevision: _revision,
+  fingerprint: _fingerprint,
+  ...definition
+}: RuntimeRecordStorage) => definition;
+
 /** The catalog retains its execution gate and source authority across the actual Store durability barrier. */
 export const installRecordRuntimeCandidate = async (input: {
   state: ProjectState;
@@ -64,12 +74,11 @@ export const installRecordRuntimeCandidate = async (input: {
   const requiresDrain =
     state.indexesUntrusted ||
     !sources.previousCompatible(state) ||
-    state.current?.recordStorage?.some(
-      (previous) =>
-        previous.bundles.length > 0 ||
-        input.source.recordStorage?.find((next) => next.extensionId === previous.extensionId)?.fingerprint !==
-          previous.fingerprint,
-    );
+    state.current?.recordStorage?.some((previous) => {
+      if (previous.bundles.length) return true;
+      const next = input.source.recordStorage?.find((entry) => entry.extensionId === previous.extensionId);
+      return !next || !isDeepStrictEqual(storageDefinition(previous), storageDefinition(next));
+    });
   const resume = requiresDrain ? await state.executions.pauseInstallation() : undefined;
   const previousTrust = state.indexesUntrusted;
   state.indexesUntrusted = true;
