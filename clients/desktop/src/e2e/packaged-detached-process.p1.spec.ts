@@ -9,6 +9,7 @@ import {
   disposePackagedApp,
   launchPackagedApp,
   type PackagedApp,
+  packagedProfile,
   removePackagedHome,
   runPackagedCli,
   waitForExit,
@@ -61,8 +62,8 @@ test("detached extension work survives API shutdown", async () => {
   };
   try {
     // Bundle the workspace SDK before launching the app so the fixture works across volumes.
-    const source = join(home, "detached-work-extension");
-    mkdirSync(source);
+    const source = join(packagedProfile(home), "detached-work-extension");
+    mkdirSync(source, { recursive: true });
     execFileSync(
       "bun",
       ["build", join(fixturePath, "extension.ts"), "--target=bun", "--outfile", join(source, "extension.js")],
