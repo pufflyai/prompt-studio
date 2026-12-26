@@ -1,5 +1,24 @@
 # @pstdio/sdk
 
+## 0.54.0-nightly.20261226030231
+
+_2026-12-26_
+
+### Minor Changes
+
+- a0e012a: Show when another participant is typing a new Activity comment or a thread reply.
+- f1a22dd: Define an indexed data source once with `defineCollectionSource` and reuse it in commands, boards and tables.
+- 978b051: Extensions can now join a specific running request with `steerIfRequestId`. Messages queue separately if a different turn is active. Standalone extension validation also supports toolbar commands supplied by another installed extension.
+- f1f8f6e: Connect extensions to providers that use a browser and a device code for sign-in.
+- 2caf21a: Remove machine tokens, the notification inbox and concurrency limits. Migrate clients to paginated queries and extension API 0.7. Existing user extensions targeting 0.6.7 keep their manifests and data. Replace calls to removed APIs. The upgrade exports inbox history beside the database and discards machine credentials.
+
+### Patch Changes
+
+- bea2dd5: Allow extension views to request the project's default agent and model without restoring the last selection from a browser.
+- 3a7a1ad: Use `pst` in CLI help and examples, accept short runtime settings and extension manifest fields, and open existing `pstdio://` resource links alongside `pst://` links.
+- 99820c3: Show a session's status as a tooltip on its icon in the Sidenav and resource lists, and read the status in plain words. Show navigation tooltips beside the panel to keep its rows visible.
+- 2e9e7ee: Open status-bar popovers from keyboard shortcuts and links, add the Sessions widget flag, and remove the floating Side panel bubble. Status-bar items can show a label, an icon and a new-activity dot, and open a view in their popover. The Side panel shortcut now reopens the Side panel in Main fullscreen. Tree rows that save their own moves, such as pinned sessions, can be dragged out of their group and onto any panel, and those drops show at once. Date labels and empty-state rows are plain text instead of buttons.
+
 ## 0.53.0
 
 _2026-12-18_
