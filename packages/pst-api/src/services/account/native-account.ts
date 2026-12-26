@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import type { AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
+import type { AccountSignInProvider, AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";
@@ -135,6 +135,14 @@ const nativeTeamActions = (
   prepareTeamProject: teams.prepareProject,
 });
 
+const resolveProvider = async (origin: string, provider: AccountSignInProvider) => {
+  // Pre-discovery managers reject additional enrollment fields. They only support Google.
+  const { providers, legacy } = await readSignInProviders(origin);
+  if (providers.includes(provider)) return legacy ? undefined : provider;
+  const name = { google: "Google", github: "GitHub", microsoft: "Microsoft" }[provider];
+  throw new AccountRequestError(`This Cloud service has not enabled ${name} sign-in.`);
+};
+
 export const createNativeAccount = (input: NativeAccountInput) => {
   const store = createNativeStore(input.file);
   const copies = createProjectCopyStore(input.file);
@@ -148,11 +156,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   const logins = createNativeLoginRequests(
     (...args) => finalizeDeviceLogin({ store, environment: input.environment, refresh }, ...args),
     changes.notify,
-    async (origin, provider) => {
-      if ((await readSignInProviders(origin)).includes(provider)) return;
-      const name = { google: "Google", github: "GitHub", microsoft: "Microsoft" }[provider];
-      throw new AccountRequestError(`This Cloud service has not enabled ${name} sign-in.`);
-    },
+    resolveProvider,
   );
   const cloud = createNativeCloudState();
   const { projectsFor } = cloud;

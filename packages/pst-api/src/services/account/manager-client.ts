@@ -58,10 +58,11 @@ export async function readSignInProviders(origin: string, signal?: AbortSignal, 
       AbortSignal.any([AbortSignal.timeout(5000), ...(signal ? [signal] : [])]),
     );
     const supported = capabilities.parse(result);
-    return accountSignInProviderSchema.options.filter((key) => supported[key]);
+    return { providers: accountSignInProviderSchema.options.filter((key) => supported[key]), legacy: false };
   } catch (error) {
     // A 404 is a Google-only legacy manager only for a previously selected address.
-    if (allowLegacy && error instanceof ManagerRequestDenied && error.status === 404) return ["google" as const];
+    if (allowLegacy && error instanceof ManagerRequestDenied && error.status === 404)
+      return { providers: accountSignInProviderSchema.options.filter((key) => key === "google"), legacy: true };
     throw error;
   }
 }

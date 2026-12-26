@@ -6,7 +6,7 @@ type SaveLogin = Parameters<typeof startNativeLogin>[1];
 export const createNativeLoginRequests = (
   save: (origin: string, ...args: Parameters<SaveLogin>) => ReturnType<SaveLogin>,
   changed: () => void,
-  validateProvider?: (origin: string, provider: AccountSignInProvider) => Promise<void>,
+  resolveProvider?: (origin: string, provider: AccountSignInProvider) => Promise<AccountSignInProvider | undefined>,
 ) => {
   let current: { id: string; request: ReturnType<typeof startNativeLogin> } | undefined;
   let mutations = Promise.resolve();
@@ -33,12 +33,12 @@ export const createNativeLoginRequests = (
       const requested = ++requestOrder;
       const resolving = typeof target !== "string";
       const origin = typeof target === "string" ? target : await mutations.then(target);
-      const validate = provider && validateProvider;
+      const resolve = provider && resolveProvider;
       // Capability checks must not block cancellation or logout for the active callback.
-      if (provider && validate) await validate(origin, provider);
+      const selected = provider && resolve ? await resolve(origin, provider) : provider;
       const assertCurrent = () => {
         if (closed) throw new Error("Account is closed");
-        if ((resolving || validate) && requested < acceptedOrder)
+        if ((resolving || resolve) && requested < acceptedOrder)
           throw new Error("A newer account action superseded sign-in");
       };
       assertCurrent();
@@ -49,7 +49,7 @@ export const createNativeLoginRequests = (
         await clear();
         assertCurrent();
         const id = crypto.randomUUID();
-        const request = startNativeLogin(origin, (...args) => save(origin, ...args), changed, provider);
+        const request = startNativeLogin(origin, (...args) => save(origin, ...args), changed, selected);
         current = { id, request };
         changed();
         return { id, url: request.url };

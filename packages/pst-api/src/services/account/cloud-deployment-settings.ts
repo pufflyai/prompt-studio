@@ -44,7 +44,9 @@ export function createCloudDeploymentSettings({ store, logins, readLogin, refres
       signInProviders =
         verified?.manager === managerOrigin
           ? verified.providers
-          : await readSignInProviders(managerOrigin).catch(() => []);
+          : await readSignInProviders(managerOrigin)
+              .then((value) => value.providers)
+              .catch(() => []);
     return {
       deploymentOrigin,
       managerOrigin,
@@ -76,7 +78,9 @@ export function createCloudDeploymentSettings({ store, logins, readLogin, refres
       if (next === before.deploymentOrigin && !switching) return status();
 
       // Verify the destination before cancelling sign-in or clearing the current account.
-      const providers = await readSignInProviders(manager, signal, false).catch(() => undefined);
+      const providers = await readSignInProviders(manager, signal, false)
+        .then((value) => value.providers)
+        .catch(() => undefined);
       if (!providers?.length)
         throw new AccountRequestError("Could not verify this Cloud deployment. Check its address and try again.");
 

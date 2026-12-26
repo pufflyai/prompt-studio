@@ -7,18 +7,16 @@ import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { GoogleIcon, MicrosoftIcon } from "./sign-in-provider-icons";
 
-export type CloudProvider = AccountSignInProvider | "github";
 interface AccountSignInActionsProps {
-  providers?: readonly CloudProvider[];
   pending: boolean;
   busy?: boolean;
   disabled?: boolean;
-  signIn(provider: CloudProvider): void;
+  signIn(provider: AccountSignInProvider): void;
   cancel(): void;
 }
 
 export const AccountSignInActions = (props: AccountSignInActionsProps) => {
-  const { providers = ["google", "microsoft"], pending, busy, disabled: unavailable, signIn, cancel } = props;
+  const { pending, busy, disabled: unavailable, signIn, cancel } = props;
   const { t } = useCloudContext();
   const [open, setOpen] = useState(false);
   const disabled = unavailable || busy;
@@ -33,7 +31,7 @@ export const AccountSignInActions = (props: AccountSignInActionsProps) => {
     const active = target.ownerDocument.activeElement;
     if (!active || active === target.ownerDocument.body) target.focus();
   });
-  const choose = (provider: CloudProvider) => {
+  const choose = (provider: AccountSignInProvider) => {
     recoverFocus.current = true;
     setOpen(false);
     signIn(provider);
@@ -67,47 +65,19 @@ export const AccountSignInActions = (props: AccountSignInActionsProps) => {
               </Dialog.Header>
               <Dialog.Body>
                 <Stack gap="sm">
-                  {providers.includes("google") && (
-                    <Button
-                      variant="outline"
-                      disabled={disabled}
-                      justifyContent="start"
-                      onClick={() => choose("google")}
-                    >
-                      <GoogleIcon />
-                      {t("account.signInGoogle", "Sign in with Google")}
-                    </Button>
-                  )}
-                  {providers.includes("microsoft") && (
-                    <Button
-                      variant="outline"
-                      disabled={disabled}
-                      justifyContent="start"
-                      onClick={() => choose("microsoft")}
-                    >
-                      <MicrosoftIcon />
-                      {t("account.signInMicrosoft", "Sign in with Microsoft")}
-                    </Button>
-                  )}
-                  {providers.includes("github") && (
-                    <Button
-                      variant="outline"
-                      disabled={disabled}
-                      justifyContent="start"
-                      onClick={() => choose("github")}
-                    >
-                      {t("account.signInGitHub", "Sign in with GitHub")}
-                    </Button>
-                  )}
-                  {!providers.length && (
-                    <CloudError
-                      inline
-                      message={t(
-                        "account.noProviders",
-                        "Could not load sign-in options. Check the Cloud deployment and try again.",
-                      )}
-                    />
-                  )}
+                  <Button variant="outline" disabled={disabled} justifyContent="start" onClick={() => choose("google")}>
+                    <GoogleIcon />
+                    {t("account.signInGoogle", "Sign in with Google")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={disabled}
+                    justifyContent="start"
+                    onClick={() => choose("microsoft")}
+                  >
+                    <MicrosoftIcon />
+                    {t("account.signInMicrosoft", "Sign in with Microsoft")}
+                  </Button>
                 </Stack>
               </Dialog.Body>
             </Dialog.Content>

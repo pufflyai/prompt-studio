@@ -31,6 +31,7 @@ test("GitHub sign-in checks provider availability before opening a browser and b
     async (origin, provider) => {
       expect(origin).toBe(manager.url.origin);
       expect(provider).toBe("github");
+      return provider;
     },
   );
   try {
@@ -104,9 +105,10 @@ test("a slow provider capability check cannot replace a later sign-in", async ()
     async () => {},
     () => {},
     async (_origin, provider) => {
-      if (provider === "google") return;
+      if (provider === "google") return provider;
       started.resolve();
       await release.promise;
+      return provider;
     },
   );
   const origin = "https://manager.example";
@@ -137,9 +139,10 @@ test("a slow provider capability check does not hold up cancellation of the acti
       saved = true;
     },
     () => {},
-    async () => {
+    async (_origin, provider) => {
       started.resolve();
       await release.promise;
+      return provider;
     },
   );
   try {
@@ -169,7 +172,11 @@ test("an unsupported Microsoft manager leaves an earlier capability check pendin
   const requests = createNativeLoginRequests(
     async () => {},
     () => {},
-    (origin) => (origin === supported ? check.promise : Promise.reject(new Error("Microsoft unavailable"))),
+    async (origin, provider) => {
+      if (origin !== supported) throw new Error("Microsoft unavailable");
+      await check.promise;
+      return provider;
+    },
   );
   const earlier = requests.start(supported, "microsoft");
   try {
@@ -201,8 +208,9 @@ test("an unsupported Microsoft manager cannot interrupt a validated replacement"
       signal.throwIfAborted();
     },
     () => {},
-    async (origin) => {
+    async (origin, provider) => {
       if (origin === unsupported) throw new Error("Microsoft unavailable");
+      return provider;
     },
   );
   try {
@@ -233,7 +241,10 @@ test("a newer supported Microsoft request replaces the earlier one after validat
   const requests = createNativeLoginRequests(
     async () => {},
     () => {},
-    (origin) => (origin === earlierOrigin ? earlierCheck.promise : newerCheck.promise),
+    async (origin, provider) => {
+      await (origin === earlierOrigin ? earlierCheck.promise : newerCheck.promise);
+      return provider;
+    },
   );
   const earlier = requests.start(earlierOrigin, "microsoft");
   const newer = requests.start(newerOrigin, "microsoft");
@@ -264,9 +275,10 @@ test.each([
   const requests = createNativeLoginRequests(
     async () => {},
     () => {},
-    async () => {
+    async (_origin, provider) => {
       started.resolve();
       await release.promise;
+      return provider;
     },
   );
   try {

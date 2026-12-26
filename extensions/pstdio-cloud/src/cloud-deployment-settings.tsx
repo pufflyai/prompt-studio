@@ -2,7 +2,6 @@ import { HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { AlertMessage, SettingsList } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import type { CloudProvider } from "./account-sign-in-actions";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
@@ -21,11 +20,10 @@ function deploymentOrigin(value: string) {
 
 interface CloudDeploymentSettingsProps {
   onChange(): void;
-  onProviders(providers: CloudProvider[]): void;
   disabled?: boolean;
 }
 
-export function CloudDeploymentSettings({ onChange, disabled, onProviders }: CloudDeploymentSettingsProps) {
+export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentSettingsProps) {
   const { client, t } = useCloudContext();
   const [selection, setSelection] = useState<Awaited<ReturnType<typeof client.account.deployment>>>();
   const [edit, setDraft] = useState<string>();
@@ -56,21 +54,10 @@ export function CloudDeploymentSettings({ onChange, disabled, onProviders }: Clo
       const request = ++revision;
       void client.account.deployment().then(
         (current) => {
-          if (request !== revision) return;
-          setSelection(current);
-          if ("signInProviders" in current && Array.isArray(current.signInProviders)) {
-            onProviders(
-              current.signInProviders.filter(
-                (id): id is CloudProvider => id === "google" || id === "microsoft" || id === "github",
-              ),
-            );
-          } else onProviders(["google", "microsoft"]);
+          if (request === revision) setSelection(current);
         },
         (cause) => {
-          if (request === revision) {
-            onProviders([]);
-            setError(cause instanceof Error ? cause.message : String(cause));
-          }
+          if (request === revision) setError(cause instanceof Error ? cause.message : String(cause));
         },
       );
     };
@@ -85,7 +72,7 @@ export function CloudDeploymentSettings({ onChange, disabled, onProviders }: Clo
       window.removeEventListener("focus", refresh);
       stop();
     };
-  }, [client, supported, busy, onProviders]);
+  }, [client, supported, busy]);
 
   const save = async () => {
     if (!target || !selection) return;

@@ -16,10 +16,11 @@ try {
     host,
     process.env.OWNER_TEST_ORIGIN!,
     process.env.OWNER_TEST_SUBJECT!,
-    process.env.OWNER_TEST_PROVIDER==="github"?"github":"microsoft",
+    process.env.OWNER_TEST_PROVIDER === "github" ? "github" : "microsoft",
   );
   assert.equal(signedIn.accountId, process.env.OWNER_TEST_ACCOUNT);
-  if(process.env.OWNER_TEST_PROVIDER==="github") assert.equal(signedIn.email,process.env.OWNER_TEST_SUBJECT+"@fixture.test");
+  if (process.env.OWNER_TEST_PROVIDER === "github")
+    assert.equal(signedIn.email, `${process.env.OWNER_TEST_SUBJECT}@fixture.test`);
   assert.equal(signedIn.deviceId, (await host.deps.environmentService.get()).environmentId);
 
   await host.close();
