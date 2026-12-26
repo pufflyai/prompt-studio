@@ -438,3 +438,29 @@ describe("extension CLI router workspace context", () => {
     });
   });
 });
+
+test("requests a short-lived proof only after command discovery finishes", async () => {
+  const events: string[] = [];
+  const result = await dispatchExtensionCliCommand({
+    rawArgs: ["pstdio.lab", "counter", "bump"],
+    requestProof: async () => {
+      events.push("proof");
+      return undefined;
+    },
+    deps: {
+      resolveProjectId: () => ({ projectId: "project-1", root: "/repo" }),
+      listCommands: async () => {
+        await Promise.resolve();
+        events.push("discovered");
+        return { commands: labCommands, diagnostics: [] };
+      },
+      execute: async () => {
+        events.push("execute");
+        return successResponse;
+      },
+      log: mock(),
+    },
+  });
+  expect(result).toBe(0);
+  expect(events).toEqual(["discovered", "proof", "execute"]);
+});

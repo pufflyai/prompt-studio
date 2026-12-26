@@ -59,6 +59,10 @@ ordinary apply follows a successful credential save. Neither call receives the
 credentials. When the only change is removing credentials, the host handles it
 directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
+API 0.6.8 adds optional `HarnessStartInput.bindCli` and `HarnessSession.ownsCliShell`
+for [native shell verification](0030-invocation-authority.md#native-shell-verification).
+Check for the host callback before using this transport.
+
 API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
 
 API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports

@@ -4,6 +4,7 @@ import {
   type JsonObject,
   type QueryChangeEnvelope,
   type Struct,
+  workspaceEvents,
 } from "pst-api-contracts/extension-kernel";
 import { createCommandRunner } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
@@ -160,10 +161,14 @@ export const fireExtensionEvent = <TPayload extends Struct>(
   refresh?: Omit<QueryChangeEnvelope, "projectId">,
   options?: { broadcast?: boolean },
 ) => {
+  // A gateway can live through many harness upgrades. Each new workspace belongs
+  // to the current host configuration, even when a command owns an older lease.
+  const id = eventIdFor(event);
+  const lifecycle = id === workspaceEvents.provision.id || id === workspaceEvents.ready.id;
   const dispatch = () =>
     runWithRuntimeSnapshot(
-      () => deps.extensionRuntimeCatalog.get(projectId),
-      { commandId: eventIdFor(event) },
+      () => deps.extensionRuntimeCatalog.get(projectId, lifecycle ? "current" : "inherit"),
+      { commandId: id },
       (snapshot) =>
         dispatchExtensionEvent(deps, projectId, event, payload, snapshot, workspaceSnapshot, refresh, options),
     );

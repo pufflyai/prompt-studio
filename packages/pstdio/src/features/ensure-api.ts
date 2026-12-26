@@ -121,6 +121,7 @@ const publishConfiguredRuntimeToken = async (apiUrl: string, deps: EnsureApiDeps
   const discovery = await (deps.discoverRuntime ?? defaultDiscoverRuntime)(descriptorPath);
   if (discovery.state !== "healthy" || !matchesConfiguredRuntime(apiUrl, discovery.descriptor.origin)) return;
   process.env.PSTDIO_API_TOKEN = discovery.descriptor.token;
+  return discovery.descriptor;
 };
 
 export const ensureApi = async (apiUrl?: string, deps: EnsureApiDeps = defaultDeps) => {
@@ -129,8 +130,7 @@ export const ensureApi = async (apiUrl?: string, deps: EnsureApiDeps = defaultDe
   const healthUrl = `${apiUrl}/healthz`;
 
   if (await deps.isHealthy(healthUrl)) {
-    await publishConfiguredRuntimeToken(apiUrl, deps);
-    return;
+    return publishConfiguredRuntimeToken(apiUrl, deps);
   }
 
   // A local API cannot answer for another machine, so starting one would only hide the outage.
@@ -168,7 +168,7 @@ export const ensureApi = async (apiUrl?: string, deps: EnsureApiDeps = defaultDe
       childMonitor.promise,
     ]);
     childMonitor.dispose();
-    await publishConfiguredRuntimeToken(apiUrl, deps);
+    return await publishConfiguredRuntimeToken(apiUrl, deps);
   } catch (error) {
     controller.abort();
     childMonitor.dispose();

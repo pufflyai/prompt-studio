@@ -147,6 +147,8 @@ export type HarnessExit = {
 };
 
 export type HarnessSession = {
+  /** Verify a live native shell for this request against kernel-reported process ancestry. */
+  ownsCliShell?(pids: number[]): Promise<boolean>;
   /** Provider-side session id, used to resume/reattach later. */
   agentSessionId?: string;
   /** Settles exactly once; the host keys status transitions and persistence off it. */
@@ -165,6 +167,8 @@ export type HarnessSession = {
 export type HarnessStartInput = {
   /** Opaque host credential for this exact request. Forward only to this request’s tool environment. */
   invocationToken?: string;
+  /** Bind this request to an owned local provider. Return ownsCliShell on the live session. */
+  bindCli?: (providerPid: number) => Promise<void>;
   prompt: string;
   /** Host session id (correlation / env injection). */
   sessionId: string;
