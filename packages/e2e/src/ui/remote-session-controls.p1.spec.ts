@@ -78,11 +78,11 @@ test("remote primary controls keep commands, queues, questions and approvals on 
   await queued.click();
   await editor.fill("Edited from the browser");
   await main.getByRole("button", { name: "Update", exact: true }).click();
-  await expect(
-    main.getByRole("button", { name: "Edit queued message: Edited from the browser", exact: true }),
-  ).toBeVisible();
+  const edited = main.getByRole("button", { name: "Edit queued message: Edited from the browser", exact: true });
+  await expect(edited).toBeVisible();
   const state = async () => (await request.get(`${fixture.origin}/fixture/state`)).json();
   await expect.poll(async () => (await state()).queue[0]?.prompt).toBe("Edited from the browser");
+  await edited.hover();
   await main.getByRole("button", { name: "Remove queued follow-up", exact: true }).click();
   await expect.poll(async () => (await state()).queue).toEqual([]);
   await request.post(`${fixture.origin}/fixture/action`, { data: { action: "queue-unavailable" } });
