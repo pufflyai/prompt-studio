@@ -1,5 +1,15 @@
 # harness-open-code
 
+## 0.49.2
+
+_2026-12-26_
+
+### Patch Changes
+
+- 771a0d2: Verify OpenCode shells through the active native session on supporting hosts without exporting a task credential.
+- d9a2b61: Allow OpenCode Supervisor requests to post Activity updates and Slack messages with their current task permissions.
+- 7168aee: Allow more time for Claude Code and OpenCode quota checks and keep native OpenCode budgets when the Go lookup times out.
+
 ## 0.49.1
 
 _2026-12-22_
