@@ -146,6 +146,8 @@ export const workbenchCommands = {
   }),
   /** Open the project's configured ordinary default page. */
   openDefaultPage: commandRef<Record<string, never>, void>({ extensionId: "pstdio", id: "workbench.page.openDefault" }),
+  /** Leave an app mode: return to where the user was before it, or to the project. */
+  leaveMode: commandRef<Record<string, never>, void>({ extensionId: "pstdio", id: "workbench.mode.leave" }),
 
   /** Attach this project to a folder on the serving device through the host's folder picker. */
   chooseProjectFolder: commandRef<Record<string, never>, void>({

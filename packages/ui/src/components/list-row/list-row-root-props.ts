@@ -9,6 +9,15 @@ export const computePaddingLeft = (depth: number) => {
   return `calc(var(--chakra-spacing-1) + ${depth} * 12px)`;
 };
 
+// The chevron and the gap after it.
+const chevronColumn = "12px + var(--chakra-spacing-2)";
+
+/** Nested tree rows start right of their parent's icon, and rows with and without a chevron line up. */
+export const computeTreePaddingLeft = (depth: number, hasChevron: boolean) => {
+  if (depth <= 0) return undefined;
+  return `calc(var(--chakra-spacing-sm) + ${depth} * 12px${hasChevron ? "" : ` + ${chevronColumn}`})`;
+};
+
 export const resolveListRowControls = (
   item: ListRowItem,
   variant: ListRowProps["variant"],

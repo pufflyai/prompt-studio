@@ -117,7 +117,9 @@ export const ViewContent = (props: ViewProps & { parents?: readonly string[] }):
   );
   const parents = props.parents ?? [];
   if (parents.includes(props.binding.id)) return null;
-  if (props.input.statusBar || (props.input.instance.viewId && props.input.instance.viewId !== props.binding.id))
+  const { instance, panel } = props.input;
+  // Another view's header and a status bar item have room for the body only.
+  if ((instance.viewId && instance.viewId !== props.binding.id) || panel.region === "status")
     return renderBody(props.binding, props.input);
   return (
     <RichView

@@ -33,8 +33,6 @@ const formatStringValue = (value: unknown) => {
   return String(value);
 };
 
-const formatUserValue = (value: unknown) => formatStringValue(value);
-
 const isRenderableNode = (value: unknown) => value !== null && value !== undefined && value !== false;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -96,6 +94,33 @@ export const renderBadgeListDisplay = (
   );
 };
 
+const plainText = (descriptor: AttributeDescriptor, row: KanbanRendererRow) => {
+  const value = getAttributeValue(row, descriptor);
+  if (descriptor.type.kind === "date") return formatDateValue(value);
+  return descriptor.type.kind === "number" ? formatNumberValue(value) : formatStringValue(value);
+};
+
+export interface RowText {
+  lead?: { text: string; width?: number };
+  summary?: string;
+}
+
+/** Splits the properties a list places around the title from the ones at the end of the row. */
+export const collectRowText = (row: KanbanRendererRow, attributes: AttributeDescriptor[], properties: string[]) => {
+  const text: RowText = {};
+  const rest = properties.filter((id) => {
+    const descriptor = findAttribute(attributes, id);
+    const display = descriptor?.display;
+    if (!descriptor || display?.kind !== "text" || (display.position ?? "end") === "end") return true;
+    const value = plainText(descriptor, row) ?? "";
+    // A row without a value keeps the column, so titles stay aligned.
+    if (display.position === "lead") text.lead = { text: value, width: display.width };
+    else if (value) text.summary = value;
+    return false;
+  });
+  return { text, rest };
+};
+
 /**
  * Per-type default cell summary used by the card / list end-content. Returns
  * null when the attribute has no displayable value.
@@ -107,8 +132,7 @@ export const renderAttributeBadge = (
   const type = descriptor.type;
   const value = getAttributeValue(row, descriptor);
 
-  if (descriptor.render || descriptor.display) return null;
-
+  if (descriptor.render || descriptor.display?.kind === "badge-list") return null;
   if (type.kind === "enum") return renderEnumBadge(descriptor, type, value);
   if (type.kind === "enum-multi") return renderMultiEnumBadge(descriptor, type, value);
   if (type.kind === "boolean" && typeof value === "boolean") {
@@ -121,23 +145,10 @@ export const renderAttributeBadge = (
     };
   }
 
-  if (type.kind === "date") {
-    const formatted = formatDateValue(value);
-    return formatted ? { attributeId: descriptor.id, label: formatted } : null;
-  }
-
-  if (type.kind === "number") {
-    const formatted = formatNumberValue(value);
-    return formatted ? { attributeId: descriptor.id, label: formatted } : null;
-  }
-
-  if (type.kind === "user") {
-    const formatted = formatUserValue(value);
-    return formatted ? { attributeId: descriptor.id, label: formatted, color: "blue" } : null;
-  }
-
-  const formatted = formatStringValue(value);
-  return formatted ? { attributeId: descriptor.id, label: formatted } : null;
+  const label = plainText(descriptor, row);
+  if (!label) return null;
+  if (descriptor.display?.kind === "text") return { attributeId: descriptor.id, label, plain: true };
+  return { attributeId: descriptor.id, label, ...(type.kind === "user" && { color: "blue" }) };
 };
 
 export const collectDisplayBadges = (

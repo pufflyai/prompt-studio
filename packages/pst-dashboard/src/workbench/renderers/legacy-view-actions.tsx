@@ -10,6 +10,8 @@ import { useWorkbenchTranslation } from "../use-workbench-translation";
 // Previously published resource and placement contributions (including scoped webview actions).
 // Preserve the owning placement when running an existing resource command.
 export const LegacyViewActions = ({ input }: { input: WorkbenchPanelRenderInput }) => {
+  // The menu is built from registries that change without a new reference.
+  "use no memo";
   const { workbench, instance } = input;
   const { t } = useWorkbenchTranslation();
   useWorkbenchResourceActionResolver(workbench);

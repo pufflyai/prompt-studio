@@ -1,5 +1,6 @@
 import { actionParts, isActionLayout, type ViewNode, viewParts } from "pst-api-contracts/extension-kernel";
-import { Children, createElement, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement, Fragment, type ReactElement, type ReactNode } from "react";
+import { forEachElement, unsupported } from "./children";
 
 type GroupProps = { children: ReactNode };
 export const Row = ({ children }: GroupProps) =>
@@ -20,20 +21,20 @@ export const compose = <K extends PartKind>(kind: K, layout: Layout<K>) => {
   const parts = Object.fromEntries([...elements].map(([element, name]) => [name, element])) as Parameters<Layout<K>>[0];
   return visit(layout(parts), elements);
 };
+const expected = "a view part, fragment, Row or Column";
 const visit = (children: ReactNode, elements: Map<ReactElement, string>): ViewNode[] => {
   const result: ViewNode[] = [];
-  Children.forEach(children, (child) => {
-    if (child === null) return;
-    if (!isValidElement<GroupProps>(child)) throw new Error("Expected a view part, fragment, Row or Column");
+  forEachElement(children, expected, (child) => {
+    const props = child.props as GroupProps;
     const name = elements.get(child);
     if (name) result.push(name);
-    else if (child.type === Fragment) result.push(...visit(child.props.children, elements));
+    else if (child.type === Fragment) result.push(...visit(props.children, elements));
     else if (child.type === Row || child.type === Column)
       result.push({
         direction: child.type === Row ? "row" : "column",
-        children: visit(child.props.children, elements),
+        children: visit(props.children, elements),
       });
-    else throw new Error("Unsupported view component. Use an isolated React entry for custom DOM and hooks.");
+    else throw unsupported(child, expected);
   });
   return result;
 };

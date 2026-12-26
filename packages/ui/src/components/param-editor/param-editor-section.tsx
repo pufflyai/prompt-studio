@@ -1,7 +1,8 @@
-import { Badge, Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import type { HarnessControl } from "@pstdio/sdk/extensions";
 import { Check, ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
+import { AlertMessage } from "@/components/primitives/alert";
 import { SettingsGroup } from "../settings/settings-list";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
@@ -25,6 +26,8 @@ interface ParamEditorSectionProps {
   defaultCollapsed?: boolean;
   isFirst?: boolean;
   variant?: "default" | "small" | "settings";
+  errors?: Readonly<Record<string, string>>;
+  onDismissError?: (id: string) => void;
 }
 
 const ParamEditorSectionTitle = (props: { title: string; description?: string }) => {
@@ -97,23 +100,34 @@ const ParamEditorSectionBody = (props: Omit<ParamEditorSectionProps, "title" | "
 
   return (
     <Stack gap="0" py={variant === "settings" ? "0" : sectionPadding}>
-      {params.map((param) =>
-        param.type === "harness" && props.renderHarnessControl ? (
-          <Fragment key={param.id}>{props.renderHarnessControl(param)}</Fragment>
-        ) : (
-          <ParamEditorRow
-            key={param.id}
-            param={param}
-            values={defaultValues}
-            onChange={onChange}
-            onOpenResource={onOpenResource}
-            changeDelay={props.changeDelay}
-            readOnly={readOnly}
-            fullWidth={fullWidth}
-            variant={variant}
-          />
-        ),
-      )}
+      {params.map((param) => (
+        <Fragment key={param.id}>
+          {param.type === "harness" && props.renderHarnessControl ? (
+            props.renderHarnessControl(param)
+          ) : (
+            <ParamEditorRow
+              param={param}
+              values={defaultValues}
+              onChange={onChange}
+              onOpenResource={onOpenResource}
+              changeDelay={props.changeDelay}
+              readOnly={readOnly}
+              fullWidth={fullWidth}
+              variant={variant}
+            />
+          )}
+          {props.errors?.[param.id] && (
+            <Box px={variant === "settings" ? "0" : "sm"} pb="xs">
+              <AlertMessage
+                compact
+                status="error"
+                title={props.errors[param.id]}
+                onClose={props.onDismissError && (() => props.onDismissError?.(param.id))}
+              />
+            </Box>
+          )}
+        </Fragment>
+      ))}
     </Stack>
   );
 };
@@ -214,6 +228,8 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             defaultCollapsed={defaultCollapsed}
             isFirst={isFirst}
             variant={variant}
+            errors={props.errors}
+            onDismissError={props.onDismissError}
           />
           {props.footer}
         </Collapsible.Content>

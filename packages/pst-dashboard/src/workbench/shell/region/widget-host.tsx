@@ -73,6 +73,12 @@ const WorkbenchRenderedWidgetFrame = (props: WorkbenchRenderedWidgetFrameProps) 
   );
 };
 
+// A tree owns its scrollbar. Its virtual spacer must not size the region to the full file list
+// and turn every row into a visible row. A view with side panels divides the region's height,
+// so a long panel scrolls alone and does not push the body and the action strip out of view.
+const scrollsItself = (view: RegisteredWorkbenchView | undefined) =>
+  view?.body.kind === "tree" || view?.content?.children.some((child) => child.kind === "panel");
+
 const noopRefresh = () => undefined;
 
 const toHostedPanel = (input: {
@@ -106,7 +112,7 @@ const widgetFrameSizing = (props: WorkbenchWidgetHostProps, view?: RegisteredWor
   return {
     contentHeight,
     boundedTree,
-    contain: tree && !contentHeight ? ("size" as const) : undefined,
+    contain: scrollsItself(view) && !contentHeight ? ("size" as const) : undefined,
     // Other widgets can grow past their region and use its ScrollArea.
     flex: boundedTree ? "1 1 auto" : "1 0 auto",
   };

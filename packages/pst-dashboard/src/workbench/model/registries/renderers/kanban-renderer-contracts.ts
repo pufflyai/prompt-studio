@@ -73,6 +73,8 @@ export interface AttributesSource<TNode = unknown> {
 
 export interface KanbanRendererRow {
   icon?: string;
+  /** Lists make the row stand out, such as an unread message. */
+  emphasized?: boolean;
   children?: KanbanRendererRow[];
   id: string;
   title: string;

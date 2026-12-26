@@ -1,8 +1,9 @@
 import { Box, Flex, Input, Textarea } from "@chakra-ui/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { SettingsControlProps } from "../../settings/settings-list";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
+import { useFieldDraft } from "./field-draft";
 
 interface TextInputProps {
   id: string;
@@ -13,6 +14,7 @@ interface TextInputProps {
   changeDelay?: number;
   readOnly?: boolean;
   singleLine?: boolean;
+  rows?: number;
   hideLabel?: boolean;
   controlProps?: SettingsControlProps;
   fullWidth?: boolean;
@@ -28,13 +30,14 @@ export const TextInput = (props: TextInputProps) => {
     description,
     readOnly,
     singleLine = true,
-    hideLabel = false,
+    rows = 3,
     fullWidth = false,
     size = "sm",
   } = props;
-  const placeholder = hideLabel ? name : undefined;
+  const placeholder = props.hideLabel ? name : undefined;
+  const hideLabel = props.hideLabel || Boolean(props.controlProps);
   const inputLabel = props.controlProps ?? { "aria-label": name };
-  const [value, setValue] = useState(defaultValue);
+  const { draft: value, setDraft: setValue, focus, blur } = useFieldDraft(defaultValue);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleChange = (nextValue: string) => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -42,10 +45,6 @@ export const TextInput = (props: TextInputProps) => {
     if (props.changeDelay === 0) onChange(id, nextValue);
     else timeoutRef.current = setTimeout(() => onChange(id, nextValue), props.changeDelay ?? 540);
   };
-
-  useEffect(() => {
-    setValue(defaultValue);
-  }, [defaultValue]);
 
   useEffect(
     () => () => {
@@ -62,8 +61,10 @@ export const TextInput = (props: TextInputProps) => {
   // Leaving the field is a commit: a form submitted inside the debounce window
   // would otherwise send the value as it was before the last keystrokes.
   const handleBlur = () => {
-    if (!timeoutRef.current) return;
-    clearTimeout(timeoutRef.current);
+    const pending = timeoutRef.current;
+    blur(Boolean(pending));
+    if (!pending) return;
+    clearTimeout(pending);
     timeoutRef.current = null;
     onChange(id, value);
   };
@@ -74,7 +75,7 @@ export const TextInput = (props: TextInputProps) => {
     if (singleLine && !fullWidth) {
       return (
         <Box>
-          <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+          <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
             {!hideLabel && <ParamEditorLabel name={name} description={description} />}
             {valueElement}
           </Flex>
@@ -97,7 +98,7 @@ export const TextInput = (props: TextInputProps) => {
   return (
     <Box width="full" minW="0">
       {singleLine && !fullWidth ? (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <Input
             {...inputLabel}
@@ -110,6 +111,7 @@ export const TextInput = (props: TextInputProps) => {
             placeholder={placeholder}
             value={value}
             onChange={(e) => handleChange(e.target.value)}
+            onFocus={focus}
             onBlur={handleBlur}
             onKeyUp={(e) => {
               if (e.key === "Enter") {
@@ -136,6 +138,7 @@ export const TextInput = (props: TextInputProps) => {
               placeholder={placeholder}
               value={value}
               onChange={(e) => handleChange(e.target.value)}
+              onFocus={focus}
               onBlur={handleBlur}
               onKeyUp={(e) => {
                 if (e.key === "Enter") {
@@ -153,8 +156,9 @@ export const TextInput = (props: TextInputProps) => {
               placeholder={placeholder}
               value={value}
               onChange={(e) => handleChange(e.target.value)}
+              onFocus={focus}
               onBlur={handleBlur}
-              rows={3}
+              rows={rows}
               resize="vertical"
             />
           )}

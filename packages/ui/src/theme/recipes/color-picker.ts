@@ -90,9 +90,11 @@ export const colorPickerSlotRecipe = defineSlotRecipe({
       borderWidth: "0",
       borderRadius: "xs",
     },
+    // The outline keeps a colour close to the background visible.
     swatch: {
       borderRadius: "2xs",
-      borderWidth: "0",
+      borderWidth: "1px",
+      borderColor: "fg.subtle",
     },
     swatchTrigger: {
       borderRadius: "2xs",

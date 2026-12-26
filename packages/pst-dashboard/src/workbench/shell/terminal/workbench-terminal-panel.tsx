@@ -1,9 +1,10 @@
-import { Box, Center, Text } from "@chakra-ui/react";
+import { Box, Center, Flex, Text } from "@chakra-ui/react";
 import type { TerminalViewBinding } from "@pstdio/sdk/api";
 import { useThemePreference, ViewLayout } from "@pstdio/ui";
 import { createTerminalThemeFromPreference, Terminal, type TerminalBridge } from "@pstdio/ui/terminal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ResourceRef, WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "../../model";
+import { resolveInstanceWidgetId } from "../../model/registries/layout/layout-operations";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 
 interface ControllerTerminalBridgeOptions {
@@ -61,6 +62,8 @@ export interface NativeTerminalViewOwner {
   projectId: string;
   viewId: string;
   isCurrent(): boolean;
+  /** Stop the terminal of a view's Panel when the tab that shows the view closes. */
+  watchPanel(workbench: WorkbenchCore, panel: { instanceId: string; menuOwnerWidgetId: string }): void;
 }
 
 interface WorkbenchTerminalPanelProps {
@@ -109,13 +112,19 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
   );
   const keyboardActive = useWorkbenchStore(workbench.keyboard.store, (state) => state.active);
   const active = useWorkbenchStore(workbench.layout.store, (state) => {
+    const widgetId = resolveInstanceWidgetId(state.layout, placement);
     const region = Object.values(state.layout.regions).find((region) =>
-      region.widgets.some((candidate) => candidate.widgetId === placement.instanceId),
+      region.widgets.some((candidate) => candidate.widgetId === widgetId),
     );
     if (!region) return false;
-    return (region.activeWidgetId ?? region.widgets[0]?.widgetId) === placement.instanceId;
+    return (region.activeWidgetId ?? region.widgets[0]?.widgetId) === widgetId;
   });
   const updateShellPlacement = workbench.shellPlacements.updatePlacement;
+
+  const { instanceId, menuOwnerWidgetId } = placement;
+  useEffect(() => {
+    if (menuOwnerWidgetId) nativeView?.watchPanel(workbench, { instanceId, menuOwnerWidgetId });
+  }, [nativeView, workbench, instanceId, menuOwnerWidgetId]);
 
   useEffect(() => {
     if (!sessionId || !processTitle) return;
@@ -131,28 +140,31 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
 
   const available = workbench.terminal.isAvailable();
   return (
-    <ViewLayout
-      name="terminal"
-      parts={{
-        unavailable: available ? null : (
-          <Center h="full" px="md">
-            <Text textStyle="paragraph/S/regular" color="fg.muted">
-              Terminal sessions are not available in this workbench host.
-            </Text>
-          </Center>
-        ),
-        session: available ? (
-          <Box h="full" minH="0" minW="0" w="full">
-            <Terminal
-              bridge={bridge}
-              theme={createTerminalThemeFromPreference(preference)}
-              autoFocus={active && !keyboardActive}
-              killOnUnmount={false}
-              onSessionOpen={setSessionId}
-            />
-          </Box>
-        ) : null,
-      }}
-    />
+    // A grouped layout resolves its height against this flex column.
+    <Flex direction="column" h="full" w="full" minH="0" minW="0">
+      <ViewLayout
+        name="terminal"
+        parts={{
+          unavailable: available ? null : (
+            <Center h="full" w="full" px="md">
+              <Text textStyle="paragraph/S/regular" color="fg.muted">
+                Terminal sessions are not available in this workbench host.
+              </Text>
+            </Center>
+          ),
+          session: available ? (
+            <Box h="full" minH="0" minW="0" w="full">
+              <Terminal
+                bridge={bridge}
+                theme={createTerminalThemeFromPreference(preference)}
+                autoFocus={active && !keyboardActive}
+                killOnUnmount={false}
+                onSessionOpen={setSessionId}
+              />
+            </Box>
+          ) : null,
+        }}
+      />
+    </Flex>
   );
 };

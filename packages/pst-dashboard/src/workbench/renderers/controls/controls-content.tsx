@@ -18,19 +18,21 @@ interface ControlsContentProps {
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
   onChange(id: string, value: ParamValue): void;
+  onDismissError(id: string): void;
   renderParamField?: CommandParamFieldRenderer;
 }
 export const ControlsContent = (props: ControlsContentProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
+  const editorVariant = contribution.density === "compact" ? "small" : "default";
   if (state.loading) return <SettingsContentSkeleton />;
   if (state.params.length || state.groups.length)
     return (
       <>
         <ParamEditor
           changeDelay={contribution.apply ? 0 : undefined}
-          variant={settingsPage ? "settings" : "default"}
+          variant={settingsPage ? "settings" : editorVariant}
           fullWidth={!settingsPage}
           params={state.params}
           groups={state.groups}
@@ -40,6 +42,8 @@ export const ControlsContent = (props: ControlsContentProps) => {
           defaultValues={state.values}
           readOnly={readOnly}
           onChange={onChange}
+          errors={state.fieldErrors}
+          onDismissError={props.onDismissError}
           renderHarnessControl={(param) => (
             <HarnessControl
               presentation={settingsPage ? "settings" : undefined}

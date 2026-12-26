@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { defineCommand, defineExtension, defineView, workbenchResourceKinds } from "../index";
 import {
   Action,
@@ -90,4 +91,85 @@ test("row controls keep their own command context and group controls require a t
   const group = renderGroup(<NavigationAction id="open" label="Open" disabled action={action} />);
   expect(group.contextMenuActions).toEqual([{ id: "open", label: "Open", disabled: true, action }]);
   expect(() => renderGroup(<NavigationAction id="empty" label="No target" />)).toThrow("navigation target");
+});
+
+test("group controls reject a color or selection that the group menu cannot show", () => {
+  const props = { id: "open", label: "Open", action: { kind: "command", target: { command: open.ref } } } as const;
+  expect(() => renderGroup(<NavigationAction {...props} iconColor="red" />)).toThrow("iconColor");
+  expect(() => renderGroup(<NavigationAction {...props} selected />)).toThrow("selected");
+  expect(renderGroup(<NavigationAction {...props} selected={false} />).contextMenuActions).toHaveLength(1);
+});
+
+test("spaces and failed conditions between controls are ignored, other text is named", async () => {
+  const none: string[] = [];
+  const missing = none.join();
+  const view = renderView(editor, (body) => (
+    <>
+      {body}{" "}
+      <Action subject="view" command={open.ref}>
+        {({ icon, label }) => (
+          <>
+            {icon} {label}
+          </>
+        )}
+      </Action>
+      {none.length && <Panel id="details" view={info.ref} side="right" />}
+      {missing && <Panel id="details" view={info.ref} side="right" />}
+      <Live>
+        {() => (
+          <>
+            <Section id="links">
+              <NavigationAction id="a" label="A" /> <NavigationAction id="b" label="B" />
+            </Section>{" "}
+          </>
+        )}
+      </Live>
+    </>
+  ));
+  expect(view.content.map((child) => child.kind)).toEqual(["body", "action", "live"]);
+  expect(view.content[1]).toMatchObject({ layout: ["icon", "label"] });
+  const live = view.content.find((child) => child.kind === "live");
+  const snapshot = await live?.query?.({} as never, { renderer: { rendererId: "editor" } });
+  expect(snapshot?.content[0].rows.map((row) => row.id)).toEqual(["a", "b"]);
+
+  expect(() => renderView(editor, (body) => <>{body} Open</>)).toThrow('" Open"');
+  expect(() => renderView(editor, (body) => <>{[body, 3]}</>)).toThrow('"3"');
+  expect(() => renderTreeRow("Open")).toThrow('"Open"');
+});
+
+test("composition errors name the mistake and the element that caused it", async () => {
+  const withLive = (body: ReactNode) => (
+    <>
+      {body}
+      <Live>{() => <NavigationAction id="open" label="Open" />}</Live>
+    </>
+  );
+  const view = renderView(editor, withLive);
+  expect(() => renderView(view, withLive)).toThrow("one Live");
+  const panels = Array.from({ length: 64 }, (_, index) => (
+    <Panel key={index} id={`panel-${index}`} view={info.ref} side="right" />
+  ));
+  expect(() =>
+    renderView(editor, (body) => (
+      <>
+        {body}
+        {panels}
+      </>
+    )),
+  ).toThrow("at most 64");
+  expect(() => renderView(editor, () => null)).toThrow("found 0");
+  const ArchiveAction = () => <Action subject="view" command={open.ref} />;
+  expect(() =>
+    renderView(editor, (body) => (
+      <>
+        {body}
+        <ArchiveAction />
+      </>
+    )),
+  ).toThrow(/ArchiveAction.*function/);
+  expect(() => renderView(editor, (body) => <main>{body}</main>)).toThrow("<main>");
+  const live = view.content.find((child) => child.kind === "live");
+  await expect(live?.query?.({} as never, { renderer: { rendererId: "editor" } })).rejects.toThrow(
+    /NavigationAction.*Section/,
+  );
 });

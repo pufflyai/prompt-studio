@@ -11,7 +11,7 @@ import { createPersistedPageResourceRemover } from "./persisted-resource-removal
 export const createPageResourceRemover = <Value>(input: {
   getState(): WorkbenchPageRegistryStoreState<Value>;
   resources: WorkbenchPageResourceCodec;
-  forgetRootLevel(resource: ResourceRef): boolean;
+  forgetModeTrail(resource: ResourceRef): boolean;
   forgetMemory(resource: ResourceRef): boolean;
   persistence: WorkbenchPageLocationPersistence;
   start(): ResolvedPageLocation;
@@ -25,10 +25,10 @@ export const createPageResourceRemover = <Value>(input: {
       return;
     }
     const memoryChanged = input.forgetMemory(resource);
-    const rootChanged = input.forgetRootLevel(resource);
+    const trailChanged = input.forgetModeTrail(resource);
     if (!current.projectId || !current.location) return;
     const next = removePageResource(current, resource, input.resources, retained);
-    if (!next.location || !(next.referenced || placementsChanged || rootChanged || memoryChanged)) return;
+    if (!next.location || !(next.referenced || placementsChanged || trailChanged || memoryChanged)) return;
     const changed = !workbenchPageLocationsEqual(
       current.location,
       next.location,

@@ -1,5 +1,5 @@
 import { Input, InputGroup } from "@chakra-ui/react";
-import { Header } from "@pstdio/ui";
+import { Header, useBarBorder } from "@pstdio/ui";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
@@ -13,10 +13,11 @@ interface TreeViewSearchProps {
 export const TreeViewSearch = (props: TreeViewSearchProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { visible, placeholder = translate("searchFiles"), value, onChange } = props;
+  const border = useBarBorder();
   if (!visible) return null;
 
   return (
-    <Header variant="narrow" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" bg="bg">
+    <Header variant="narrow" flexShrink={0} bg="bg" {...border}>
       <InputGroup startElement={<WorkbenchIcon name="search" size={14} />} width="full">
         <Input
           size="sm"

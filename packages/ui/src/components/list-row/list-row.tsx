@@ -65,6 +65,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     onDrop,
     onClick,
     onKeyDown,
+    pl,
     ...rootProps
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -141,7 +142,6 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   };
 
   const hasDescription = item.description !== undefined;
-  const paddingLeft = computePaddingLeft(depth);
   const verticalPadding = variant === "default" || hasDescription ? "xs" : "2xs";
   const activationProps = { onClick: handleClick };
   const { rowHeight, minHeight } = resolveListRowSizing(variant, hasDescription);
@@ -160,7 +160,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     rowHeight,
     minHeight,
     verticalPadding,
-    paddingLeft,
+    paddingLeft: pl ?? computePaddingLeft(depth),
     selectedBg,
     hoverBg,
     tone,

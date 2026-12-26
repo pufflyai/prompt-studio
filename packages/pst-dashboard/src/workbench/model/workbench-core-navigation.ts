@@ -17,7 +17,7 @@ export const revealPanelRegion = (core: WorkbenchCore, region: WorkbenchRegion) 
   if (region === "secondary" && !core.shell.getPanelPolicy("secondary").open) {
     core.shell.setRegionOpen("secondary", true);
   }
-  if (region === "side" && core.sidePanel.getMode() === "closed") core.sidePanel.setMode("attached");
+  if (region === "side") core.sidePanel.open();
 };
 
 const sidePreviewSource = (core: WorkbenchCore, context?: NavigationInvocationContext) => {

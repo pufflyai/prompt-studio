@@ -58,6 +58,7 @@ const body = z.discriminatedUnion("kind", [
       onApply: callbackSchema.optional(),
       onReset: callbackSchema.optional(),
       defaultValues: controlValuesSchema.optional(),
+      density: z.enum(["compact"]).optional(),
     })
     .strict(),
   z

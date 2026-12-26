@@ -27,7 +27,13 @@ export const ParamEditorRow = (props: ParamEditorRowProps) => {
   const small = variant === "small";
 
   return (
-    <Box minW="0" maxW="full" px="sm" py={small ? "2xs" : "xs"}>
+    <Box
+      minW="0"
+      maxW="full"
+      px="sm"
+      py={small ? "2xs" : "xs"}
+      css={small ? { "--param-row-height": "1.5rem" } : undefined}
+    >
       <ParamEditorField
         param={param}
         defaultValues={values}

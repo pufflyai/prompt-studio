@@ -87,6 +87,8 @@ export interface ModeRegionSettings {
   readonly movable?: boolean;
   /** Side only. Overrides the mode floatingPanels setting. */
   readonly floatable?: boolean;
+  /** Side only. How the panel opens in this mode. The user can still dock or float it. Defaults to attached. */
+  readonly presentation?: "attached" | "floating";
   readonly size?: RegionSize;
   /** Allow dragging this region closed. Explicit hide/show is always available.
    * @deprecated For panel visibility use canOpen/canClose. Retained for menu collapse.
@@ -104,6 +106,9 @@ export interface ModeContribution extends ContributionDefinition<"mode"> {
   defaultTheme?: ThemeRef;
   /** Allow Main fullscreen while this mode is active. Defaults to true. */
   canFullscreen?: boolean;
+  /** Show the project, the page location, and a single-view page's controls in one row.
+   * Tabbed pages keep their own header. Defaults to false. */
+  singleHeader?: boolean;
   /** Whether side panels may float while this mode is active. Defaults to visible.
    * @deprecated Use regionSettings.side.floatable.
    */

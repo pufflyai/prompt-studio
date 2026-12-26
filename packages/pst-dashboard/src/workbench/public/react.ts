@@ -40,7 +40,9 @@ export type {
 } from "../shell/command-palette/command-params-dialog";
 export { useCommandOptions } from "../shell/command-palette/use-command-options";
 export { WorkbenchFocusRegion } from "../shell/focus/focus-region";
+export { WorkbenchAppHeaderSlot } from "../shell/header/app-header-slot";
 export { WorkbenchHeaderActions } from "../shell/header/header-actions";
+export { useSingleHeader } from "../shell/header/use-single-header";
 export { WorkbenchKeyboardShortcutsPanel } from "../shell/keybindings/keyboard-shortcuts-panel";
 export { WorkbenchShortcutKeys } from "../shell/keybindings/shortcut-keys";
 export { useShortcutCatalog } from "../shell/keybindings/use-shortcut-catalog";

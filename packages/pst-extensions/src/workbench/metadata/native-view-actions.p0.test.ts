@@ -202,3 +202,14 @@ test("settings controls keep the owning command and dialog fields for toolbar ac
     toolbarActions: [{ ...action, command: { ...change.ref, extensionId: "pstdio.lab" } }],
   });
 });
+
+test("a controls view keeps its compact density through registration", () => {
+  const view = defineView({
+    id: "inspector",
+    title: "Inspector",
+    body: { kind: "controls", density: "compact", query: () => ({}) },
+  });
+  const runtime = normalizeExtensionSources([source(defineExtension({ views: [view] }))]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.views[0]?.body).toMatchObject({ kind: "controls", density: "compact" });
+});

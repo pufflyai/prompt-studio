@@ -20,12 +20,14 @@ test("public mode metadata enforces the same floating and region policy as core 
           regions: ["main", "side", "secondary"],
           floatingPanels: "hidden",
           canFullscreen: false,
+          singleHeader: true,
           regionSettings: { side: { collapsible: false }, secondary: { collapsible: false, alwaysShowTabs: true } },
         },
       ],
     },
   });
   workbench.modes.setActiveMode("example.lab.mode.kiln");
+  expect(workbench.modes.store.getState().modes["example.lab.mode.kiln"]?.singleHeader).toBe(true);
   expect(() => workbench.fullscreen.enter()).toThrow("Fullscreen is not available in this mode");
   expect(workbench.sidePanel.canFloat()).toBe(false);
   expect(workbench.shell.getSidePanelPresentation()).toBe("attached");

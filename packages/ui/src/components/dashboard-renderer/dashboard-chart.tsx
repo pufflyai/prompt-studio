@@ -79,7 +79,10 @@ export function DashboardChart(props: { widget: DashboardWidget; source: Dashboa
             marks,
             guides: !sparkline,
             ...(sparkline ? { margin: 0 } : {}),
-            scales: { x: { scale: scaleBand }, y: { scale: scaleLinear, grid: !sparkline } },
+            scales: {
+              x: { scale: () => scaleBand<string>().paddingInner(widget.kind === "bar" ? 0.3 : 0) },
+              y: { scale: scaleLinear, grid: !sparkline },
+            },
             ...(stacked
               ? {
                   color: {

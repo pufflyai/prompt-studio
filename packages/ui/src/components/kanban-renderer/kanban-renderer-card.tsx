@@ -118,7 +118,14 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
       data-testid="renderer-card"
       data-board-pan-ignore
     >
-      {props.renderContent ? props.renderContent(content, parts) : content}
+      {props.renderContent
+        ? props.renderContent(
+            <Stack gap="xs" minW="0">
+              {content}
+            </Stack>,
+            parts,
+          )
+        : content}
     </Stack>
   );
 };

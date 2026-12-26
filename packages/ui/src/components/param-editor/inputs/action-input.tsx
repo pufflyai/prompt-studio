@@ -12,6 +12,7 @@ interface ActionInputProps {
   options: ActionOption[];
   onChange: (id: string, value: string) => void;
   readOnly?: boolean;
+  hideLabel?: boolean;
   fullWidth?: boolean;
   presentation?: "stacked" | "horizontal";
 }
@@ -51,10 +52,14 @@ export const ActionInput = (props: ActionInputProps) => {
         <Button
           key={option.id}
           size="xs"
-          variant={active === option.id ? "subtle" : "outline"}
+          {...(option.primary
+            ? { variant: "primary" as const }
+            : {
+                variant: active === option.id ? ("subtle" as const) : ("outline" as const),
+                _hover: { bg: "bg.hover", borderColor: "border.accent-light" },
+                _active: { bg: "bg.active", borderColor: "border.accent-light" },
+              })}
           disabled={option.disabled || readOnly}
-          _hover={{ bg: "bg.hover", borderColor: "border.accent-light" }}
-          _active={{ bg: "bg.active", borderColor: "border.accent-light" }}
           _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
           onClick={() => run(option.id)}
         >
@@ -65,7 +70,7 @@ export const ActionInput = (props: ActionInputProps) => {
   );
 
   return (
-    <ParamEditorControlItem name={name} description={description} orientation="stacked">
+    <ParamEditorControlItem name={name} description={description} hideLabel={props.hideLabel} orientation="stacked">
       {row}
     </ParamEditorControlItem>
   );

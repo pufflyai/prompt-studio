@@ -28,7 +28,7 @@ export const viewActions = (
 ): ActionItem[] => {
   const matches = (condition: { metadata: object }) =>
     Object.entries(condition.metadata).every(([key, value]) => resource?.metadata?.[key] === value);
-  return workbench.views.listViews().flatMap((view) => {
+  const actions = workbench.views.listViews().flatMap((view) => {
     const content = view.content;
     if (!content || (ownerOnly && view.id !== viewId)) return [];
     const { extensionId, children } = content;
@@ -36,17 +36,27 @@ export const viewActions = (
       if (child.kind !== "action") return [];
       if (!applies(child.subject, view.id, extensionId, { viewId, resource, selection })) return [];
       if (child.when && !matches(child.when)) return [];
-      return [
-        {
-          id: `${view.id}:${index}`,
-          commandId: commandRefId({ ...child.command, extensionId }),
-          label: child.label ? text(child.label) : undefined,
-          icon: child.icon,
-          actionLayout: child.layout,
-          readOnly: !!child.disabledWhen && matches(child.disabledWhen),
-          disabledReason: child.disabledReason ? text(child.disabledReason) : undefined,
-        },
-      ];
+      const commandId = commandRefId({ ...child.command, extensionId });
+      // Every subject that applies here names the same resource, selection, or view.
+      const subject = typeof child.subject === "string" ? child.subject : "resource";
+      const own = view.id === viewId;
+      const item = {
+        id: `${view.id}:${index}`,
+        commandId,
+        label: child.label ? text(child.label) : undefined,
+        icon: child.icon,
+        actionLayout: child.layout,
+        readOnly: !!child.disabledWhen && matches(child.disabledWhen),
+        disabledReason: child.disabledReason ? text(child.disabledReason) : undefined,
+      };
+      return [{ item, own, key: JSON.stringify([commandId, subject]) }];
     });
+  });
+  // Views that share a wrapper declare the same action. List it once, and prefer the current view's own.
+  const listed = new Set(actions.filter(({ own }) => own).map(({ key }) => key));
+  return actions.flatMap(({ item, own, key }) => {
+    if (!own && listed.has(key)) return [];
+    listed.add(key);
+    return [item];
   });
 };

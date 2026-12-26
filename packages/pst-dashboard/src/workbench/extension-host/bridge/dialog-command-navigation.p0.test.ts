@@ -18,6 +18,7 @@ const setup = async () => {
       replace: () => {},
       back: () => {},
       forward: () => {},
+      go: () => false,
       onPopState: () => ({ dispose() {} }),
     },
   });

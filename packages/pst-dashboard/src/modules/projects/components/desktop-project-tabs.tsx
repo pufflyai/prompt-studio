@@ -84,9 +84,9 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
       },
     ],
   }));
-  // Clicking the tab of the project the user is already in leaves the open Sidenav level instead.
+  // Clicking the tab of the project the user is already in leaves the open app or Sidenav level instead.
   const selectTab = (id: string) => {
-    if (id === selected) workbench.pages.setNavigationLocation(null);
+    if (id === selected) workbench.pageLocations.navigateToProject();
     else controller.select(id);
   };
   if (typeof selected !== "string") return <WindowTitleBar platform={platform} />;

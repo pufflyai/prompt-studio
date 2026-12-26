@@ -1,14 +1,27 @@
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { ActionLayout } from "@pstdio/ui";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../model";
-import { createMenuItems } from "../shell/menus/command-menu-items";
-import { placementRowAction } from "../shell/shared/placement-menu-actions";
-import { usePlacementTab } from "../shell/shared/use-placement-tab";
+import { Header, PANEL_HEADER_HEIGHT, ViewToolbarHost } from "@pstdio/ui";
+import { sizesToContentHeight } from "pst-extensions/bridge/contract";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import {
+  getWorkbenchRenderers,
+  type RegisteredWorkbenchView,
+  type WorkbenchCore,
+  type WorkbenchPanelRenderInput,
+  type WorkbenchRendererRegistration,
+  workbenchPanelRegions,
+} from "../model";
+import { workbenchSingleTabContextKey } from "../model/workbench-built-ins";
+import { ControlSlot, useControlSlot } from "../shell/header/control-slot";
+import { useSingleHeader } from "../shell/header/use-single-header";
+import { WorkbenchIcon } from "../shell/shared/icon";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
-
-import { viewActions } from "./view-actions";
+import { LegacyViewActions } from "./legacy-view-actions";
+import { LiveContent } from "./live-content";
+import { useViewActions, useViewResource } from "./use-view-actions";
+import { useViewPanels } from "./use-view-panels";
+import { type ResolvedViewPanel, ViewPanels } from "./view-panel";
 
 interface Props {
   input: WorkbenchPanelRenderInput;
@@ -18,275 +31,174 @@ interface Props {
   renderChild: (binding: WorkbenchRendererRegistration, input: WorkbenchPanelRenderInput) => ReactNode;
 }
 
-import { LegacyViewActions } from "./legacy-view-actions";
+// A bar without controls, or with nothing but an empty companion slot.
+const emptyBar = "&:empty, &:has(> [data-control-slot]:empty:only-child)";
 
-type Edge = "left" | "right";
+/** A bar of controls above or below the view. It grows when its controls wrap, and disappears without any. */
+type ControlEdge = "header" | "footer";
 
-const useNarrowContent = () => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(false);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width <= 580));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, narrow };
-};
-
-const Strip = ({ children }: { children: ReactNode }) => (
-  <Flex
-    css={{ "&:empty": { display: "none" } }}
-    gap="1"
-    px="2"
-    py="1"
-    shrink="0"
-    wrap="wrap"
+const ControlBar = ({ edge, children }: { edge: ControlEdge; children: ReactNode }) => (
+  <Header
+    as={edge}
+    css={{ [emptyBar]: { display: "none" } }}
+    h="auto"
+    minH={PANEL_HEADER_HEIGHT}
     maxH="30%"
+    py="2xs"
+    gap="2xs"
+    flexShrink={0}
+    flexWrap="wrap"
     overflow="auto"
-    align="center"
+    bg="bg"
+    borderColor="border.subtle"
+    {...(edge === "header" ? { borderBottomWidth: "1px" } : { borderTopWidth: "1px" })}
   >
     {children}
-  </Flex>
+  </Header>
 );
 
-const LiveContent = ({ input, viewId }: Pick<Props, "input" | "viewId">) => {
-  const { workbench, instance } = input;
-  const live = workbench.views.getView(viewId)?.content?.live;
-  const placement = useMemo(() => (live ? { ...instance, tab: live } : undefined), [instance, live]);
-  const snapshot = usePlacementTab(placement, workbench);
-  const context = { placement: instance.placementIdentity, projectId: workbench.pages.store.getState().projectId };
-  const invocation = workbench.viewers.captureContext(instance.placementIdentity);
-  return snapshot.content?.map((group) =>
-    group.rows.map((row) => {
-      const item = placementRowAction(workbench, row, instance.resource, context, invocation);
-      return (
-        <Button
-          key={JSON.stringify([group.id, row.id])}
-          size="xs"
-          variant="ghost"
-          aria-label={item.label}
-          title={group.label}
-          aria-pressed={item.isSelected}
-          disabled={item.isDisabled || !row.action}
-          onClick={item.onClick}
-        >
-          <ActionLayout layout={item.actionLayout} icon={item.icon} label={item.label} />
-        </Button>
-      );
-    }),
-  );
-};
-
-const PanelBody = ({
-  input,
-  binding,
-  side,
-  id,
-  label,
-  renderChild,
-  narrow,
-}: Pick<Props, "input" | "renderChild"> & {
-  binding: WorkbenchRendererRegistration;
-  side: Edge;
-  id: string;
-  label: string;
-  narrow: boolean;
-}) => {
-  const { instance } = input;
-  const viewId = binding.id;
-  return (
-    <Box
-      data-view-panel={id}
-      role="region"
-      aria-label={label}
-      order={side === "left" ? -1 : 1}
-      w={narrow ? "full" : "320px"}
-      maxW={narrow ? "full" : "55%"}
-      minW="120px"
-      overflow="hidden"
-      borderInline="1px solid"
-      borderColor="border"
-      css={{ resize: narrow ? "none" : "horizontal", direction: side === "right" ? "rtl" : "ltr" }}
+// A Panel opens beside the body, so its toggle sits at that end of the row.
+const PanelToggles = (props: {
+  panels: ResolvedViewPanel[];
+  open: ResolvedViewPanel["child"][];
+  onToggle(child: ResolvedViewPanel["child"]): void;
+}) =>
+  props.panels.map(({ child, label, icon }, index) => (
+    <Button
+      key={child.id}
+      size="xs"
+      variant={props.open.includes(child) ? "subtle" : "ghost"}
+      aria-expanded={props.open.includes(child)}
+      ms={child.side === "right" && index === 0 ? "auto" : undefined}
+      onClick={() => props.onToggle(child)}
     >
-      <Box h="full" dir="ltr">
-        {renderChild(binding, {
-          ...input,
-          viewId,
-          statusBar: false,
-          instance: {
-            ...instance,
-            instanceId: `${instance.instanceId}:${id}`,
-            panelId: viewId,
-            viewId,
-            menuOwnerWidgetId: instance.instanceId,
-            tab: undefined,
-          },
-          panel: { ...input.panel, id: viewId, rendererId: viewId },
-        })}
-      </Box>
-    </Box>
-  );
-};
-
-const useFileSelection = (
-  workbench: WorkbenchPanelRenderInput["workbench"],
-  fileMode: boolean,
-  file: unknown,
-  resourceId: string | undefined,
-  reset: (state: Record<string, never>) => void,
-) => {
-  useEffect(() => {
-    if (!fileMode) return;
-    reset({});
-    if (!file) return;
-    const subscription = workbench.navigation.onDidOpenTarget((target) => {
-      if (target.kind !== "viewer" && target.kind !== "page") return;
-      if (target.resource?.id === resourceId && target.resource?.metadata?.workspaceFilePath === file) reset({});
-    });
-    return () => subscription.dispose();
-  }, [workbench, fileMode, file, resourceId, reset]);
-};
+      <WorkbenchIcon name={icon} />
+      {label}
+    </Button>
+  ));
 
 // One child per edge and at most four generations cap a fully expanded tree at 31 bodies.
 const maxPanelDepth = 4;
-const useControls = (input: WorkbenchPanelRenderInput, viewId: string, narrow: boolean, ownerOnly: boolean) => {
-  const { workbench, instance } = input;
-  const [chosen, setChosen] = useState<Partial<Record<Edge, string | null>>>({});
-  useWorkbenchStore(workbench.commands.store, (s) => s.commands);
-  useWorkbenchStore(workbench.context.store, (s) => s.values);
-  useWorkbenchStore(workbench.resources.preview.store, (s) => s.changes);
-  const subject = instance.resource;
-  const kind = subject && workbench.resources.getKind(subject.type, subject.extensionId);
-  const current = kind?.resolve && subject ? kind.resolve(subject) : subject;
-  const resource = current && workbench.resources.preview.resolve(current);
-  const file = resource?.metadata?.workspaceFilePath;
-  const fileMode =
-    narrow &&
-    resource?.type === "workspace" &&
-    Boolean(getWorkbenchRenderers(workbench).getFileRenderer(viewId)?.documentKey);
-  useFileSelection(workbench, fileMode, file, resource?.id, setChosen);
-  const buttons = createMenuItems({
-    workbench,
-    menuPath: [],
-    items: viewActions(workbench, { viewId, resource, ownerOnly }),
-    context: { resource, placement: instance.placementIdentity, projectId: workbench.pages.store.getState().projectId },
-    onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
+
+const resolvePanels = (
+  workbench: WorkbenchCore,
+  content: RegisteredWorkbenchView["content"],
+  parents: readonly string[],
+) =>
+  (content?.children ?? []).flatMap((child) => {
+    if (!content || child.kind !== "panel") return [];
+    const id = contributionRefId(child.view, content.extensionId);
+    const binding = getWorkbenchRenderers(workbench).getRenderer(id);
+    if (!binding || parents.includes(id) || parents.length >= maxPanelDepth) return [];
+    const view = workbench.views.getView(id);
+    return [{ child, binding, label: view?.title ?? child.id, icon: view?.icon }];
   });
-  const actions = new Map(
-    buttons.map((item) => [
-      item.id,
-      <Button
-        key={item.id}
-        data-view-action={item.id}
-        size="xs"
-        variant="ghost"
-        aria-label={item.label}
-        title={item.description}
-        disabled={item.disabled}
-        onClick={() => item.onAction?.()}
-      >
-        <ActionLayout
-          layout={item.actionLayout}
-          icon={typeof item.icon === "function" ? null : item.icon}
-          label={item.label}
-        />
-      </Button>,
-    ]),
-  );
-  return { chosen, setChosen, resource, fileMode, file, actions };
+
+// Companions, popovers and dialogs show only their own controls. The page beside them shows its resource's.
+const showsResource = ({ statusBar, panel }: WorkbenchPanelRenderInput) =>
+  !statusBar && workbenchPanelRegions.some((region) => region === panel.region);
+
+const Companions = ({ input, trailing }: { input: WorkbenchPanelRenderInput; trailing: boolean }) => {
+  const panel = workbenchPanelRegions.find((region) => region === input.panel.region);
+  if (!panel || input.visible === false) return null;
+  return <ControlSlot name={`companions:${panel}`} data-view-companions={panel} ms={trailing ? "auto" : undefined} />;
 };
-export const RichView = ({ input, viewId, children, renderChild, parents }: Props) => {
-  const { workbench, instance } = input;
-  useWorkbenchStore(workbench.views.store, (s) => s.views);
-  const views = workbench.views.store.getState().views;
-  const content = views[viewId]?.content;
-  const { ref, narrow } = useNarrowContent();
-  const { chosen, setChosen, resource, fileMode, file, actions } = useControls(
+
+/** The view's own bar, or the row that already names the page. */
+const HeaderControls = ({ host, children }: { host: HTMLElement | undefined; children: ReactNode }) =>
+  host ? createPortal(children, host) : <ControlBar edge="header">{children}</ControlBar>;
+
+/** Where the page's header controls go when the mode shows them beside the page's location. */
+const usePageControlSlots = ({ workbench, panel, visible }: WorkbenchPanelRenderInput, primary: boolean) => {
+  const singleHeader = useSingleHeader(workbench);
+  const controls = useControlSlot("page-controls");
+  const toolbar = useControlSlot("page-toolbar");
+  return singleHeader && primary && panel.region === "main" && visible !== false ? { controls, toolbar } : {};
+};
+
+export const RichView = (props: Props) => {
+  // Renderers and context keys are read from registries that change without a new reference.
+  "use no memo";
+  const { input, viewId, children, renderChild, parents } = props;
+  const { workbench, instance, panel } = input;
+  useWorkbenchStore(workbench.views.store, (state) => state.views);
+  const content = workbench.views.getView(viewId)?.content;
+  const nested = parents.length > 0;
+  const primary = !nested && showsResource(input);
+  const resource = useViewResource(input);
+  const actions = useViewActions(input, viewId, resource, !primary);
+  const panels = resolvePanels(workbench, content, parents);
+  const { ref, narrow, open, toggle } = useViewPanels(
     input,
     viewId,
-    narrow,
-    parents.length > 0,
+    panels.map((entry) => entry.child),
+    resource,
   );
-  const before: ReactNode[] = [];
-  const after: ReactNode[] = [];
-  const panels: ReactNode[] = [];
-  let strip = before;
-  const occupied = new Set<Edge>();
-  const appendPanel = (
-    child: Extract<
-      NonNullable<import("@pstdio/sdk/extensions").ViewContribution["content"]>[number],
-      { kind: "panel" }
-    >,
-    key: string,
-    extensionId: string,
-  ) => {
-    const id = contributionRefId(child.view, extensionId);
-    const binding = getWorkbenchRenderers(workbench).getRenderer(id);
-    if (!binding || parents.includes(id) || parents.length >= maxPanelDepth) return;
-    const { side } = child;
-    const label = views[id]?.title ?? child.id;
-    const selected = chosen[side];
-    const visible = selected === undefined ? child.defaultOpen && !(fileMode && file) : selected === child.id;
-    const open = visible && !occupied.has(side) && (!narrow || occupied.size === 0);
-    if (open) occupied.add(side);
-    strip.push(
-      <Button
-        key={key}
-        size="xs"
-        variant="subtle"
-        aria-expanded={!!open}
-        onClick={() =>
-          setChosen((prev) => ({ ...(narrow ? { left: null, right: null } : prev), [side]: open ? null : child.id }))
-        }
-      >
-        {label}
-      </Button>,
-    );
-    if (open)
-      panels.push(
-        <PanelBody
-          key={child.id}
-          id={child.id}
-          label={label}
-          input={input}
-          binding={binding}
-          side={side}
-          narrow={narrow}
-          renderChild={renderChild}
-        />,
-      );
-  };
+
+  const strips = { header: [] as ReactNode[], footer: [] as ReactNode[] };
+  const toggles = { header: [] as ResolvedViewPanel[], footer: [] as ResolvedViewPanel[] };
+  let edge: ControlEdge = "header";
   for (const [index, child] of (content?.children ?? []).entries()) {
-    if (child.kind === "body") {
-      strip = after;
-      continue;
-    }
     const key = `${viewId}:${index}`;
+    const panel = panels.find((entry) => entry.child === child);
+    if (child.kind === "body") edge = "footer";
+    if (child.kind === "live") strips[edge].push(<LiveContent key={key} input={input} viewId={viewId} />);
     if (child.kind === "action") {
-      strip.push(actions.get(key));
+      strips[edge].push(actions.get(key));
       actions.delete(key);
-    } else if (child.kind === "live") strip.push(<LiveContent key={key} input={input} viewId={viewId} />);
-    else if (content) {
-      appendPanel(child, key, content.extensionId);
     }
+    if (panel) toggles[edge].push(panel);
   }
-  if (!content && !instance.tab && !resource) return children;
+  const panelToggles = (edge: ControlEdge, side: "left" | "right") => (
+    <PanelToggles panels={toggles[edge].filter(({ child }) => child.side === side)} open={open} onToggle={toggle} />
+  );
+  const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
+  const pageSlots = usePageControlSlots(input, primary);
+  // Main shows these actions in its page location, which a detached window does not have.
+  const legacy = primary && (panel.region !== "main" || workbench.context.snapshot()[workbenchSingleTabContextKey]);
+  // The wrappers always render, so a view that gains controls keeps its body. Without controls they take no space.
+  const plain = !content && !(primary && (instance.tab || instance.resource));
+  const layout = plain ? { display: "contents" } : undefined;
   return (
-    <Flex ref={ref} data-view-content={viewId} direction="column" h="full" w="full" minH="0" minW="0">
-      <Strip>
-        {before}
+    <Flex
+      ref={ref}
+      data-view-content={viewId}
+      direction="column"
+      h={sizesToContentHeight(input.sizing) ? "auto" : "full"}
+      w="full"
+      minH="0"
+      minW="0"
+      {...layout}
+    >
+      <HeaderControls host={pageSlots.controls}>
+        {panelToggles("header", "left")}
+        {strips.header}
         {Array.from(actions.values())}
-        {!parents.length && input.panel.region !== "main" && <LegacyViewActions input={input} />}
-      </Strip>
-      <Flex flex="1" minH="0" minW="0" overflow="hidden">
-        <Box flex="1" minH="0" minW="0" overflow="hidden" hidden={narrow && panels.length > 0}>
-          {children}
-        </Box>
-        {panels}
+        {legacy && <LegacyViewActions input={input} />}
+        {panelToggles("header", "right")}
+        {content && primary && <Companions input={input} trailing={!endsWithToggles} />}
+      </HeaderControls>
+      <Flex flex="1" minH="0" minW="0" overflow="hidden" {...layout}>
+        <ViewPanels
+          input={input}
+          viewId={viewId}
+          panels={panels}
+          open={open}
+          narrow={narrow}
+          nested={nested}
+          onClose={toggle}
+          renderChild={renderChild}
+        >
+          <Box flex="1" minH="0" minW="0" overflow="hidden" {...layout}>
+            <ViewToolbarHost value={pageSlots.toolbar}>{children}</ViewToolbarHost>
+          </Box>
+        </ViewPanels>
       </Flex>
-      <Strip>{after}</Strip>
+      <ControlBar edge="footer">
+        {panelToggles("footer", "left")}
+        {strips.footer}
+        {panelToggles("footer", "right")}
+      </ControlBar>
     </Flex>
   );
 };

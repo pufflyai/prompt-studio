@@ -72,6 +72,14 @@ export const createActivePageLocationBrowser = (
     else if (direction < 0) browser.back();
     else browser.forward();
   };
+  const go = (delta: number) => {
+    if (disposed || !activation.isActive()) return false;
+    if (!window.isShared()) return browser.go(delta);
+    // Shared native history also holds other owners' entries, so only this owner's ledger can be counted.
+    if (!entries[index + delta]) return false;
+    step(delta);
+    return true;
+  };
   return {
     browser: {
       current: () =>
@@ -80,6 +88,7 @@ export const createActivePageLocationBrowser = (
       replace: (entry) => write(entry, "replace"),
       back: () => traverse(-1),
       forward: () => traverse(1),
+      go,
       onPopState(listener) {
         if (!disposed) listeners.add(listener);
         return {

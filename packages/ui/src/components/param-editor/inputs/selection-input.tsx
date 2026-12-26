@@ -144,7 +144,7 @@ export const SelectionInput = (props: SelectionInputProps) => {
 
     return (
       <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {label}
           {valueElement}
         </Flex>
@@ -193,7 +193,7 @@ export const SelectionInput = (props: SelectionInputProps) => {
 
   return (
     <Box>
-      <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+      <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
         {/* A long value truncates in its button instead of squeezing out the label. */}
         {label ? <Box flexShrink={0}>{label}</Box> : null}
         {menu}

@@ -5,4 +5,5 @@ export const rendererReadKey = (placement: WorkbenchPanelInstance, lane = "view"
   JSON.stringify([
     lane,
     placement.placementIdentity ? placementIdentityKey(placement.placementIdentity) : placement.instanceId,
+    ...(placement.viewPanelPath ?? []),
   ]);

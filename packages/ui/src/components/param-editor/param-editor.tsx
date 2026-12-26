@@ -24,6 +24,9 @@ export interface ParamEditorProps {
   readOnly?: boolean;
   fullWidth?: boolean;
   variant?: "default" | "small" | "settings";
+  /** Problems with saved changes, by parameter id. Each shows below its own control. */
+  errors?: Readonly<Record<string, string>>;
+  onDismissError?: (id: string) => void;
 }
 
 export const ParamEditor = (props: ParamEditorProps) => {
@@ -68,6 +71,8 @@ export const ParamEditor = (props: ParamEditorProps) => {
           onOpenResource={onOpenResource}
           renderHarnessControl={props.renderHarnessControl}
           changeDelay={props.changeDelay}
+          errors={props.errors}
+          onDismissError={props.onDismissError}
           readOnly={readOnly}
           fullWidth={fullWidth}
           variant={variant}
@@ -88,6 +93,8 @@ export const ParamEditor = (props: ParamEditorProps) => {
               onOpenResource={onOpenResource}
               renderHarnessControl={props.renderHarnessControl}
               changeDelay={props.changeDelay}
+              errors={props.errors}
+              onDismissError={props.onDismissError}
               readOnly={readOnly}
               fullWidth={fullWidth}
               variant={variant}

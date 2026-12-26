@@ -61,6 +61,13 @@ A missing, disabled, or resource-bound default leaves the existing empty workben
 Extension management and other available navigation remain usable. The public
 `workbenchCommands.openDefaultPage` command opens the configured default explicitly.
 
+A mode that hides the project Sidenav needs its own way out. Give it a control that
+runs `workbenchCommands.leaveMode`. The command returns to where the user was before
+the mode: the last location in the previous app mode, or the last page in the project
+mode. Without one it opens the default page, or the empty project when no default is
+available. Users can also click the project name in the header. Both ways out work after
+a reload and when the mode was opened by its URL.
+
 Each `resourceOpeners` entry binds a fully qualified resource kind to an ordinary
 page or command. An opener command reads `ctx.resource` and returns a normal page,
 panel, compound target, or HTTP(S) `href`. It can belong to another extension than the
@@ -302,7 +309,7 @@ documents within one ticket. The declaration stays on the node when trees are co
 and their IDs are scoped. While its resource or page is active, it takes precedence
 over saved row selection and automatic page or resource matching. A contextual parent
 tree's declared document selection does not override the open workspace.
-Rows without a resource or navigation target keep their declared selection.
+Rows without a resource or a page or panel target, such as rows that run a command, keep their declared selection.
 
 Set `tooltip` to show text while the pointer rests on a row or the row has keyboard focus, such as the full path of a file whose row shows only its name. `iconTooltip` shows text only over the row icon. Use one of the two on a row, not both.
 
@@ -339,15 +346,21 @@ export default defineExtension({
 });
 ```
 
+A panel opens at 320 pixels. Give it a `size`, such as `size={{ defaultPx: 220, minPx: 160, maxPx: 400 }}`, when its content needs another width. A width that the user sets is kept. `defaultOpen` opens a panel only while the view keeps at least 320 pixels for its body, in the order you declare the panels. Users can still open the others.
+
 Include the body exactly once. Use `subject="view"` for a control scoped to this view, `subject="selection"` for selected text, and a resource kind for controls on that resource and its rows. Resource checks use the clicked row. Requests keep that resource through the parameter dialog. Use `disabledWhen={{ metadata: { writable: false } }}` and a localized `disabledReason` to explain read-only access. Commands must check current permissions before writing.
+
+`Action` accepts resource kinds of its own extension, plus `workbenchResourceKinds.session` and `workbenchResourceKinds.workspace`. It does not accept `workbenchResourceKinds.project` or another extension's resource kind. Keep `menus` for commands on those resources, including public menu slots of other extensions.
+
+The template is read once, when the extension loads. Use elements, fragments and conditions. Your own wrapper components are not rendered, so call them as functions. Text outside an element fails the import. If a composed action, panel or `Live` fails validation when the extension registers, the host drops only that element. It reports `invalid_view_content` with the field path and the command, panel or resource kind.
 
 An optional `Action` child function can arrange the icon and label with fragments, `Row` and `Column`. The host accepts a bounded, serializable layout. Put arbitrary DOM and hooks in an isolated React entry. Neither the command nor the data source needs to know how the action appears.
 
 ### Live content
 
-Place `Live` inside `renderView` for data-dependent controls. Its async child receives the resource and may return `Section` and `NavigationAction` elements. The view owns this query wherever it mounts. Only the title and indicator belong in the tab. Render tree and collection row controls with `renderTreeRow` and `renderGroup` in the row presentation. The existing row wire format stays compatible. Keep query and storage helpers free of UI imports.
+Place `Live` inside `renderView` for data-dependent controls. Its async child receives the resource and may return `Section` and `NavigationAction` elements. The view owns this query wherever it mounts. Only the title and indicator belong in the tab. Render tree and collection row controls with `renderTreeRow` and `renderGroup` in the row presentation. `renderGroup` rejects `iconColor` and `selected` because group menus cannot show them. The existing row wire format stays compatible. Keep query and storage helpers free of UI imports.
 
-Older installed packages can still supply `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` during deprecation. Remove these declarations as each view migrates. New code should never register controls separately.
+Older installed packages can still supply `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` during deprecation. Remove these declarations as each view migrates. New code should register controls separately only for resources that `Action` does not accept.
 
 The host refreshes the tree after a section or row action runs. An action command calls
 `ctx.navigation.open(target)` to move the page, for example back to the ticket body after deleting an open
@@ -934,7 +947,17 @@ Groups without source resources are absent, so their Add actions are also absent
 
 Rows reuse kanban shorthand (`attributes.id`), property chips, badges, dates and resource menus. Each row can declare an optional icon and navigation target. The Display menu offers Grouping, then Sub-grouping, Sub-grouping 2 and so on (added with **Add sub-grouping**), Child rows (Show or Hide), ordering and visible properties. `defaultViews` uses `ResourceListRendererSettings`: `columnGrouping`, `displayProperties` and optional `subGroupings` and `showChildren`. The host persists these alongside the filter and sorts using the existing collection-view store. Its wire settings also contain the fixed `viewMode: "list"` and `rowGrouping: "none"` fields.
 
+Give an attribute `display: { kind: "text", position, width }` to show plain text instead of a badge. In a list, `position: "lead"` makes a column before the title, `"title"` puts muted text after the title, and `"end"`, the default, puts it at the end of the row. `width` sets the column width in pixels. A board shows the text with the card's other properties. Set `emphasized: true` on a row or card that should stand out, such as an unread message.
+
 See the [example extension](../../../packages/pst-dashboard/src/workbench/canvases/examples/onboarding/extensions/resource-list-extension.ts) and the **ResourceList** onboarding Canvas preview. The shared list skeleton and empty state cover first load and empty queries. `queryMode: "paged"`, refresh events, toolbar actions, row actions and activation callbacks follow the kanban contracts.
+
+## Controls layout
+
+A native controls view stacks its fields for reading and filling in. Add `density: "compact"` to the source for a tool's properties beside a canvas: fields are lower, sliders sit beside their number, and read-only values sit beside their name.
+
+- `rows` on a text field with several lines sets its starting height.
+- `hideLabel` on a text field shows the name as the placeholder instead. On an actions field it removes the label.
+- `primary` on an action option fills its button. Use it once, for the action people come for.
 
 ## Sidenav levels
 
@@ -1249,4 +1272,4 @@ The old `workbenchPages.sessions`, `session`, `newSession`, `sessionComposer`, `
 
 Resource mutation commands can act on another provider's canonical resource. When the invoking resource matches the declared mutation type and resolved ID in the selected project, native optimistic previews and write serialization preserve that resource's identity. Without a matching subject, the command's own extension identity remains the default. This changes presentation ownership only; the command service still enforces its normal permissions and scope.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-26*

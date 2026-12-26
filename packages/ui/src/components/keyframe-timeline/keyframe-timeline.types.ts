@@ -28,12 +28,15 @@ export interface KeyframeLoopRange {
   start: number;
   end: number;
 }
+export type TimelineTimeUnit = "timecode" | "frames";
 export interface KeyframeTimelineProps {
   tracks: KeyframeTrack[];
   /** Positive duration in seconds. */
   duration: number;
   currentTime: number;
   framesPerSecond?: number;
+  /** How times read on the ruler and in labels. Defaults to minutes, seconds and frames. */
+  timeUnit?: TimelineTimeUnit;
   onTimeChange: (time: number) => void;
   /** Omit to review tracks without editing authored data. */
   onTracksChange?: (tracks: KeyframeTrack[]) => void;

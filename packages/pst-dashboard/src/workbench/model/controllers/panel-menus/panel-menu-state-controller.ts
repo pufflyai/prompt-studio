@@ -8,6 +8,9 @@ export interface WorkbenchPanelMenuState {
 
 export const isPanelMenuOpen = (state: WorkbenchPanelMenuState, menuId: string) => state.openByMenuId[menuId] === true;
 
+/** The panels a view declares share this store with its menus, under the placement that shows the view. */
+export const viewPanelStatePrefix = (instanceId: string) => `view-panel:${instanceId}:`;
+
 export interface PersistedWorkbenchPanelMenuState {
   openByMenuId: Record<string, boolean>;
 }

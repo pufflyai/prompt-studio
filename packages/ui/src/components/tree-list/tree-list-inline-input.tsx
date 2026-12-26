@@ -1,6 +1,7 @@
 import { Box, CloseButton, Flex, Input, Popover, Text } from "@chakra-ui/react";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Portal } from "../../utils/ui-scope";
+import { computeTreePaddingLeft } from "../list-row/list-row-root-props";
 import type { TreeListInlineInput } from "./tree-list.types";
 import { findRowElement } from "./use-tree-list-keyboard-navigation";
 
@@ -11,11 +12,6 @@ interface TreeListInlineInputRowProps {
   onEscape?: () => void;
   onCommitStart?: () => void;
 }
-
-const paddingLeft = (level: number) => {
-  if (level <= 0) return "sm";
-  return `calc(var(--chakra-spacing-1) + ${level} * 12px)`;
-};
 
 export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
   const { input, icon, level, onEscape, onCommitStart } = props;
@@ -77,7 +73,7 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
       alignItems="center"
       gap="1"
       pr="sm"
-      pl={paddingLeft(level)}
+      pl={computeTreePaddingLeft(level, false) ?? "sm"}
       onMouseDown={(event) => event.stopPropagation()}
     >
       {icon ? (

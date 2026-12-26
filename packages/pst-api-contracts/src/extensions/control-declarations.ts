@@ -56,7 +56,14 @@ export const controlParamSchema = z.discriminatedUnion("type", [
     enabledBy: z.string().optional(),
   }),
   z.strictObject({ ...base, type: z.literal("boolean"), defaultValue: z.boolean() }),
-  z.strictObject({ ...base, type: z.literal("text"), defaultValue: z.string(), singleLine: z.boolean().optional() }),
+  z.strictObject({
+    ...base,
+    type: z.literal("text"),
+    defaultValue: z.string(),
+    singleLine: z.boolean().optional(),
+    rows: z.number().int().positive().optional(),
+    hideLabel: z.boolean().optional(),
+  }),
   z.strictObject({
     ...base,
     type: z.literal("markdown"),
@@ -139,6 +146,7 @@ export const controlParamSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...base,
     type: z.literal("actions"),
+    hideLabel: z.boolean().optional(),
     defaultValue: z.string().optional(),
     options: z.array(
       z.strictObject({
@@ -146,6 +154,7 @@ export const controlParamSchema = z.discriminatedUnion("type", [
         name: z.string(),
         icon: z.string().optional(),
         disabled: z.boolean().optional(),
+        primary: z.boolean().optional(),
       }),
     ),
   }),

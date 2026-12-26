@@ -5,7 +5,7 @@ import {
   type ViewContribution,
   type ViewPresentation,
 } from "pst-api-contracts/extension-kernel";
-import { createView } from "../define-contribution";
+import { createView, type NoExtraFields } from "../define-contribution";
 
 import { compose, type Layout } from "./layout";
 
@@ -27,7 +27,7 @@ export const composeView = <K extends NativeViewKind>(
 type Source<K extends NativeViewKind> = Omit<Extract<ViewBody, { kind: K }>, "kind">;
 type ComponentView<K extends NativeViewKind, S> = Omit<ViewContribution, "ref" | "body" | "presentation"> & {
   presentation: ViewPresentation & { kind: K };
-  source: S & Source<K>;
+  source: NoExtraFields<S, Source<K>>;
 };
 
 type DeclaredView<K extends NativeViewKind, S> = Omit<ViewContribution, "body" | "presentation"> & {

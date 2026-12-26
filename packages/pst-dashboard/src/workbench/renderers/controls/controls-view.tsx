@@ -2,8 +2,8 @@ import { Stack } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, ViewLayout } from "@pstdio/ui";
-import { type ParamValue, resolveParamEditorValues } from "@pstdio/ui/param-editor";
-import { controlValueSchema, controlValuesSchema } from "pst-api-contracts";
+import { resolveParamEditorValues } from "@pstdio/ui/param-editor";
+import { controlValuesSchema } from "pst-api-contracts";
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
@@ -13,7 +13,6 @@ import {
   type WorkbenchPanelInstance,
 } from "../../model";
 import { workbenchText } from "../../model/shared/localization";
-import { runUserAction } from "../../model/shared/run-user-action";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 import { SettingsPageContext, useSettingsChanges } from "../../shell/settings/settings-page-context";
@@ -27,6 +26,7 @@ import { ControlsContent } from "./controls-content";
 import { controlsExtras } from "./controls-extras";
 import { ControlsFooter } from "./controls-footer";
 import { SettingsControlsReset } from "./settings-controls-reset";
+import { useControlWrites, writeOptions } from "./use-control-writes";
 import { useSettingsCredentials } from "./use-settings-credentials";
 
 export interface WorkbenchControlsViewProps {
@@ -42,7 +42,6 @@ const controlsValues = (defaults: ControlValueMap | undefined, result: ControlsQ
   );
 const isReadOnly = (state: ControlsViewState, contribution: RegisteredControlsRendererContribution) =>
   state.readOnly || (!contribution.updateValue && !contribution.apply);
-const writeOptions = { refreshAfterHandlerFailure: true };
 const initialState: ControlsViewState = {
   params: [],
   groups: [],
@@ -93,7 +92,6 @@ const useControlsForm = (props: WorkbenchControlsViewProps) => {
   const pageParams = usePageParams(workbench, placement);
   const [state, setState] = useState<ControlsViewState>(initialState);
   const [pending, setPending] = useState(false);
-  const changes = useRef(0);
   const supportsCredentials = canShowCredentials(contribution, Boolean(settingsPage?.credentialFields));
   const { i18n } = useWorkbenchTranslation();
   const locale = settingsPage ? i18n.resolvedLanguage : undefined;
@@ -169,33 +167,17 @@ const useControlsForm = (props: WorkbenchControlsViewProps) => {
   ]);
   const readOnly = isReadOnly(state, contribution);
   const showFooter = showControlsFooter(state, contribution, Boolean(read.value));
-  const handleChange = (id: string, input: ParamValue) => {
-    const value = controlValueSchema.parse(input);
-    // The command runs outside the setState updater: React may invoke updaters
-    // twice (StrictMode), which would double-execute the update command.
-    const values = { ...state.values, [id]: value };
-    const revision = ++changes.current;
-    if (contribution.updateValue)
-      void runUserAction(workbench, "Update value", async () => {
-        await mutations.submit(
-          { rowId, attributes: { [id]: value } },
-          () => contribution.updateValue!({ controlId: id, value, values, resource }),
-          writeOptions,
-        );
-        setState((previous) => {
-          if (previous.changed[id] !== revision) return previous;
-          const changed = { ...previous.changed };
-          delete changed[id];
-          return { ...previous, changed };
-        });
-      });
-    setState((prev) => ({
-      ...prev,
-      values: { ...prev.values, [id]: value },
-      changed: { ...prev.changed, [id]: revision },
-      error: undefined,
-    }));
-  };
+  const { change, dismissError } = useControlWrites({
+    workbench,
+    contribution,
+    resource,
+    query,
+    rowId,
+    mutations,
+    state,
+    setState,
+    savedValues: (result) => controlsValues(contribution.defaultValues, result ?? accepted),
+  });
   const submit = async (reset: boolean) => {
     setPending(true);
     setState((previous) => ({ ...previous, error: undefined }));
@@ -263,7 +245,8 @@ const useControlsForm = (props: WorkbenchControlsViewProps) => {
       state={read.value ? state : initialState}
       contribution={contribution}
       readOnly={readOnly || (Boolean(settingsPage) && pending)}
-      onChange={handleChange}
+      onChange={change}
+      onDismissError={dismissError}
       renderParamField={renderParamField}
     />
   );

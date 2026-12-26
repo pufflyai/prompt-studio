@@ -183,6 +183,7 @@ export const createWorkbenchExtensionMetadata = (
     regionSettings: mode.contribution.regionSettings,
     floatingPanels: mode.contribution.floatingPanels,
     canFullscreen: mode.contribution.canFullscreen,
+    singleHeader: mode.contribution.singleHeader,
     defaultTheme: mode.contribution.defaultTheme
       ? normalizedRef(mode.contribution.defaultTheme, mode.extensionId)
       : undefined,

@@ -90,7 +90,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerStateProps) => {
   const submitDisabled = composerProps.submitDisabled || !queuedComposer.canSubmit;
   if (hidden) return null;
   return (
-    <Box layerStyle="chatContent" flexShrink="0">
+    <Box layerStyle="chatContent">
       {approvalPrompt}
       <ChatPanelComposerContent {...composerProps} queuedComposer={queuedComposer} submitDisabled={submitDisabled} />
     </Box>

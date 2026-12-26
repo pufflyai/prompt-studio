@@ -36,6 +36,7 @@ const browserAt = (url: string): WorkbenchPageLocationBrowser => {
     },
     back: () => undefined,
     forward: () => undefined,
+    go: () => false,
     onPopState: () => ({ dispose: () => undefined }),
   };
 };

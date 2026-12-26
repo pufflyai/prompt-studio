@@ -139,7 +139,10 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
   const resource = props.placement?.resource;
   const instanceId = props.placement?.instanceId;
   const openPlacements = useOpenPlacementIds(workbench);
-  const open = !props.placement?.placementIdentity || openPlacements.has(props.placement.instanceId);
+  // A file in another view's Panel is open while the tab that shows them is open.
+  const open =
+    !props.placement?.placementIdentity ||
+    [instanceId, props.placement.menuOwnerWidgetId].some((id) => id !== undefined && openPlacements.has(id));
   const position = props.placement?.position;
   const sectionNavigation = getFileSectionNavigation(resource);
   const requestedSection = props.placement?.section;

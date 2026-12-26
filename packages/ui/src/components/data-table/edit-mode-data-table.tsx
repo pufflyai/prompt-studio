@@ -145,7 +145,7 @@ export const EditModeDataTable = (props: DataTableProps) => {
       <DataTableHeader view={view} viewsSource={props.viewsSource} displayControl={rowDisplayControl} />
     ) : null;
   const content = (
-    <Box position="relative" width="100%">
+    <Box position="relative" width="100%" minWidth="0">
       <ScrollArea
         data-table-scroll-area
         maxWidth="100%"

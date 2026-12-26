@@ -103,4 +103,46 @@ describe("WorkbenchWidgetHost", () => {
     expect(markup).toContain("Workspace changes");
     expect(markup).not.toContain("Workspace list");
   });
+  test.each([
+    { panel: true, contained: true },
+    { panel: false, contained: false },
+  ])("a view with side panels keeps the region's height: $panel", ({ panel, contained }) => {
+    const workbench = createWorkbench();
+    workbench.views.registerView({
+      id: "inspector",
+      title: "Inspector",
+      body: { kind: "react", render: () => <span>Long form</span> },
+    });
+    workbench.views.registerView({
+      id: "canvas",
+      title: "Canvas",
+      body: { kind: "react", render: () => <span>Canvas</span> },
+      content: {
+        extensionId: "example.drawing",
+        children: [
+          ...(panel
+            ? [
+                {
+                  kind: "panel" as const,
+                  id: "inspector",
+                  view: { kind: "view" as const, extensionId: "example.drawing", id: "inspector" },
+                  side: "right" as const,
+                },
+              ]
+            : []),
+          { kind: "body" },
+        ],
+      },
+    });
+    const markup = renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <WorkbenchWidgetHost
+          workbench={workbench}
+          region="main"
+          placement={{ widgetId: "canvas", contributionId: "canvas", viewId: "canvas" }}
+        />
+      </WorkbenchThemeProvider>,
+    );
+    expect(markup.includes("contain:size")).toBe(contained);
+  });
 });

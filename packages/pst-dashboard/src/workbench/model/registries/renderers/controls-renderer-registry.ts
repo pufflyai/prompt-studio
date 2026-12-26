@@ -49,6 +49,7 @@ export interface ControlsRendererContribution {
   layout?: ControlsRendererLayout;
   toolbarActions?: ViewToolbarAction[];
   defaultValues?: ControlValueMap;
+  density?: "compact";
 
   /** Load the control declarations + current values for the active resource. */
   executeQuery(

@@ -129,6 +129,7 @@ export const radii = {
   md: { value: sp[150] },
   lg: { value: sp[200] },
   xl: { value: sp[400] },
-  full: { value: "100%" },
+  // A length, not a percentage: 100% draws an ellipse on anything that is not square.
+  full: { value: "9999px" },
   pill: { value: "9999px" },
 };

@@ -32,6 +32,12 @@ export const createMemoryWorkbenchPageLocationBrowser = (): WorkbenchPageLocatio
       index += 1;
       notify();
     },
+    go: (delta) => {
+      if (delta === 0 || !entries[index + delta]) return false;
+      index += delta;
+      notify();
+      return true;
+    },
     onPopState: (listener) => {
       listeners.add(listener);
       return { dispose: () => listeners.delete(listener) };

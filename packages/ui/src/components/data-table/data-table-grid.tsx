@@ -79,7 +79,7 @@ export const DataTableGrid = (props: DataTableGridProps) => {
   });
 
   return (
-    <Box position="relative" flex="1" minHeight="0">
+    <Box position="relative" flex="1" minHeight="0" minWidth="0">
       <ScrollArea height="100%" maxWidth="unset" showHorizontalScrollbar>
         <DataTableColumnDrag columnIds={columnIds} onMove={onMoveColumn}>
           <Table.Root css={styles.root} className="data-table" tableLayout="fixed" style={{ width: layout.width }}>

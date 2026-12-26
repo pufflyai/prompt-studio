@@ -20,6 +20,7 @@ interface ParamEditorAdvancedFieldProps {
   fullWidth?: boolean;
   hideLabel?: boolean;
   presentation: "stacked" | "horizontal";
+  size?: "xs" | "sm";
 }
 
 export const ParamEditorAdvancedField = (props: ParamEditorAdvancedFieldProps) => {
@@ -67,6 +68,7 @@ export const ParamEditorAdvancedField = (props: ParamEditorAdvancedFieldProps) =
           description={param.description}
           defaultValue={resolveParamValue(defaultValues, param.id, param.defaultValue)}
           options={param.options}
+          hideLabel={param.hideLabel}
           presentation={presentation}
         />
       );
@@ -94,6 +96,7 @@ export const ParamEditorAdvancedField = (props: ParamEditorAdvancedFieldProps) =
           min={param.min}
           max={param.max}
           step={param.step}
+          size={props.size}
         />
       );
     case "fileUpload":

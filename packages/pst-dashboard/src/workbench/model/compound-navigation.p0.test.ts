@@ -35,6 +35,7 @@ const createHarness = () => {
         for (const listener of listeners) listener(entries[index]!);
       }
     },
+    go: () => false,
     onPopState: (listener) => {
       listeners.add(listener);
       return { dispose: () => listeners.delete(listener) };

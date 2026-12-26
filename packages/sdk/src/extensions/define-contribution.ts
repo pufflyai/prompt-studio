@@ -68,7 +68,7 @@ type ExactOptions<Definition, Contract> = unknown extends Contract
                 : Definition
         : never
       : never;
-type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition, Contract>;
+export type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition, Contract>;
 
 type ViewDefinition = Omit<ViewContribution, "ref">;
 
@@ -121,7 +121,10 @@ export const defineResourceKind = defineContribution("resource-kind") as <
   definition: NoExtraFields<Definition, ResourceKindDefinitionInput>,
 ) => Definition & ContributionDefinition<"resource-kind">;
 
-/** @deprecated Compose Action inside renderView with the resource as its subject. */
+/**
+ * @deprecated For a resource kind of this extension, a session or a workspace, compose Action inside renderView
+ * with the resource as its subject. Projects and public slots of other extensions still need this reference.
+ */
 export const resourceMenuSlotRef = (resourceKind: ResourceKindRef, id: string) =>
   defineSlot(
     resourceKind.extensionId

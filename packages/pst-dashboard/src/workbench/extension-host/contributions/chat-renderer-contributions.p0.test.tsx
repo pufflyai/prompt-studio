@@ -85,6 +85,20 @@ test("native chat renders before commands and binds callbacks to their project, 
   expect(converted.props.session).toBe(element.props.session);
   await converted.props.action({ type: "stop" });
   expect(calls.at(-1)?.body).toMatchObject({ params: { renderer: { pageParams: { filter: "recent" } } } });
+  // A conversation in another view's Panel opens links beside the tab that shows that view.
+  workbench.views.registerView({ id: "page", title: "Page", body: { kind: "react", render: () => null } });
+  workbench.shellPlacements.registerPlacement({
+    id: "page",
+    item: { kind: "view", view: { kind: "view", id: "page" }, presence: "closed" },
+    region: "side",
+  });
+  workbench.shellPlacements.openPlacement({ placementId: "page", region: "side" });
+  const owner = workbench.layout.listPanelInstances("side")[0]!.instanceId;
+  const nested = render({
+    ...renderInput,
+    instance: { ...renderInput.instance, instanceId: `${owner}:chat`, menuOwnerWidgetId: owner },
+  }) as ReactElement<{ sourceRegion(): string | undefined }>;
+  expect(nested.props.sourceRegion()).toBe("side");
   release();
   registered.dispose();
   expect(workbench.views.getView(viewId)).toBeUndefined();

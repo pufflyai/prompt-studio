@@ -1,15 +1,17 @@
 import { IconButton } from "@chakra-ui/react";
 import { ResourceActionMenu } from "@pstdio/ui";
-import type { WorkbenchCore } from "../model";
-import { resolveResourcePreview } from "../model/registries/resources/resource-preview";
-import { useBreadcrumbPlacement } from "../shell/breadcrumb/use-breadcrumb-placement";
-import { createWorkbenchLocationActions, useWorkbenchResourceActionResolver } from "../shell/menus/resource-actions";
-import { createWorkbenchResourceMenu } from "../shell/menus/resource-menu";
-import { usePanelPositionActions } from "../shell/region/panel-position-controls";
-import { WorkbenchIcon } from "../shell/shared/icon";
-import { placementMenuActions } from "../shell/shared/placement-menu-actions";
-import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
-import { useWorkbenchTranslation } from "../use-workbench-translation";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
+import type { WorkbenchCore } from "../../model";
+import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
+import { useBreadcrumbPlacement } from "../breadcrumb/use-breadcrumb-placement";
+import { createWorkbenchLocationActions, useWorkbenchResourceActionResolver } from "../menus/resource-actions";
+import { createWorkbenchResourceMenu } from "../menus/resource-menu";
+import { usePanelPositionActions } from "../region/panel-position-controls";
+import { WorkbenchIcon } from "../shared/icon";
+import { placementMenuActions } from "../shared/placement-menu-actions";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
+
+/** The page and its resource own this menu, so it follows the breadcrumb and not the view below. */
 export const PageLocation = (props: { workbench: WorkbenchCore }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
