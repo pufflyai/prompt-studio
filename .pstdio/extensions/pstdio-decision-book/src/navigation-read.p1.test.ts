@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ViewContribution } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { amendmentCommands } from "./amendments";
@@ -98,7 +99,9 @@ test("book review retains current labels and stored history without separate rev
       panel: { kind: "placement", id: "decision" },
       resource: { type: "decision", id: ref },
     });
-    const decisionPanel = extension.views[0].content?.find((c) => c.kind === "live");
+    const views: readonly ViewContribution[] = extension.views;
+    const decisionPanel = views.find((v) => v.id === "book-panel")?.content?.find((c) => c.kind === "live");
+    expect(views.find((v) => v.id === "book")).not.toHaveProperty("content");
     if (!decisionPanel?.query) throw new Error("Missing book content");
     const panelTab = await decisionPanel.query!(ctx, {
       renderer: { resource: { type: "decision", id: ref }, pageParams: {} },

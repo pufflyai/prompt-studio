@@ -1,51 +1,66 @@
-import { defineExtension } from "@pstdio/sdk/extensions";
+import { defineExtension, defineNavigationItem, definePage, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { marmaladeActionBar } from "../apps/marmalade/marmalade-action-bar";
+import { resolveMarmaladeDocument } from "../apps/marmalade/marmalade-document-commands";
+import { marmaladeDocumentsView } from "../apps/marmalade/marmalade-documents-view";
+import { marmaladeEditor } from "../apps/marmalade/marmalade-editor-view";
+import { marmaladeLayersView } from "../apps/marmalade/marmalade-layers-view";
+import { marmaladeProperties } from "../apps/marmalade/marmalade-properties-view";
+import { marmaladeDocumentPage, marmaladeDocumentsPage } from "../apps/marmalade/marmalade-refs";
 import { marmaladeShortcuts } from "../apps/marmalade/marmalade-shortcuts";
-import { defineExample, webview } from "../definition";
+import { defineExampleEnvironment, webview } from "../definition";
+import { exampleResources } from "../state-defaults";
 
-const views = [
-  webview("marmalade-canvas", "Great Wave", ["files.save"]),
-  webview("marmalade-inspector", "Properties and layers", ["preferences.get", "preferences.set"]),
-  marmaladeActionBar,
-  webview("marmalade-nav", "Marmalade"),
-  webview("marmalade-status", "Document status"),
-];
-const example = defineExample({
+const status = webview("marmalade-status", "Document status");
+const { theme, mode, resourceKind } = defineExampleEnvironment({
   name: "marmalade",
   label: "Marmalade",
   icon: "Image",
-  primary: views[0].ref,
-  initialResource: true,
+  regions: ["main"],
   floatingPanels: "hidden",
-  chrome: { nav: views[3].ref, sidenav: false, activity: views[2].ref, status: views[4].ref },
-  regionSettings: {
-    side: { size: { defaultPx: 320, minPx: 260, maxPx: 480 }, collapsible: false, alwaysShowTabs: false },
-  },
-  slots: [
-    {
-      id: "inspector",
-      region: "side",
-      openOn: "page-resource",
-      item: {
-        kind: "binding",
-        binding: {
-          kinds: [{ kind: "resource-kind", id: "marmalade.document" }],
-          view: views[1].ref,
-          cardinality: "one",
-        },
-      },
-    },
-  ],
+  chrome: { sidenav: false, activity: marmaladeActionBar.ref, status: status.ref },
+});
+const homePage = definePage({
+  id: marmaladeDocumentsPage.id,
+  title: l10n("pages.marmalade", "Marmalade"),
+  icon: "Image",
+  path: "marmalade",
+  mode: mode.ref,
+  main: { kind: "view", view: marmaladeDocumentsView.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+const page = definePage({
+  id: marmaladeDocumentPage.id,
+  title: l10n("pages.marmaladeDocument", "Document"),
+  icon: "Image",
+  path: "marmalade/resource",
+  mode: mode.ref,
+  parent: homePage.ref,
+  resource: { kinds: [resourceKind.ref] },
+  main: { kind: "view", view: marmaladeEditor.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+const navigation = defineNavigationItem({
+  id: "marmalade",
+  label: l10n("navigation.marmalade", "Marmalade"),
+  icon: "Image",
+  owner: workbenchModes.project,
+  group: "Examples",
+  slot: "content",
+  action: { kind: "page", page: page.ref, resource: exampleResources.marmalade[0] },
 });
 export default defineExtension({
-  modes: [example.mode],
-  themes: [example.theme],
-  resourceKinds: [example.resourceKind],
-  pages: [example.homePage, example.page],
-  views,
-  keybindings: marmaladeShortcuts(
-    views.map((view) => view.ref),
-    views[0].ref,
-  ),
-  navigationItems: [example.navigation],
+  modes: [mode],
+  themes: [theme],
+  resourceKinds: [{ ...resourceKind, resolve: resolveMarmaladeDocument.ref }],
+  pages: [homePage, page],
+  views: [
+    marmaladeEditor,
+    marmaladeLayersView,
+    marmaladeProperties,
+    marmaladeDocumentsView,
+    marmaladeActionBar,
+    status,
+  ],
+  keybindings: marmaladeShortcuts(marmaladeEditor.ref),
+  navigationItems: [navigation],
 });

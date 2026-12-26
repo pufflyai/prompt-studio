@@ -20,57 +20,65 @@ export const renderBoard = <V extends ViewContribution>(source: V) =>
       {body}
     </>
   ));
+type Subject = Parameters<typeof Action>[0]["subject"];
+const ticketActions = (subject: Subject) => (
+  <>
+    <Action subject={subject} command={startWorkCommand.ref} label={startWorkCommand.title} icon="play" />
+    <Action
+      subject={subject}
+      command={refineTicketCommand.ref}
+      label={l10n("kanbanRenderers.tickets.rowActions.refineTicket", "Refine ticket")}
+      icon="sparkles"
+    />
+    <Action subject={subject} command={approveProposalCommand.ref} icon="check" />
+    <Action
+      subject={subject}
+      command={breakIntoSubTicketsCommand.ref}
+      label={l10n("kanbanRenderers.tickets.rowActions.breakIntoSubTickets", "Break into sub-tickets")}
+      icon="list-tree"
+    />
+    <Action
+      subject={subject}
+      command={archiveTicketCommand.ref}
+      label={l10n("kanbanRenderers.tickets.rowActions.archive", "Archive")}
+      icon="archive"
+      when={{ metadata: { archived: false } }}
+    >
+      {({ icon, label }) => (
+        <>
+          {icon}
+          {label}
+        </>
+      )}
+    </Action>
+    <Action
+      subject={subject}
+      command={unarchiveTicketCommand.ref}
+      label={l10n("kanbanRenderers.tickets.rowActions.unarchive", "Unarchive")}
+      icon="archive-restore"
+      when={{ metadata: { archived: true } }}
+    />
+    <Action
+      subject={subject}
+      command={deleteTicketCommand.ref}
+      label={l10n("kanbanRenderers.tickets.rowActions.delete", "Delete")}
+      icon="trash"
+    />
+  </>
+);
 export const renderTicket = <V extends ViewContribution>(source: V, view: ViewRef) =>
   renderView(source, (body) => (
     <>
-      <Action
-        subject={ticketResourceKind.ref}
-        command={startWorkCommand.ref}
-        label={startWorkCommand.title}
-        icon="play"
-      />
-      <Action
-        subject={ticketResourceKind.ref}
-        command={refineTicketCommand.ref}
-        label={l10n("kanbanRenderers.tickets.rowActions.refineTicket", "Refine ticket")}
-        icon="sparkles"
-      />
-      <Action subject={ticketResourceKind.ref} command={approveProposalCommand.ref} icon="check" />
-      <Action
-        subject={ticketResourceKind.ref}
-        command={breakIntoSubTicketsCommand.ref}
-        label={l10n("kanbanRenderers.tickets.rowActions.breakIntoSubTickets", "Break into sub-tickets")}
-        icon="list-tree"
-      />
-      <Action
-        subject={ticketResourceKind.ref}
-        command={archiveTicketCommand.ref}
-        label={l10n("kanbanRenderers.tickets.rowActions.archive", "Archive")}
-        icon="archive"
-        when={{ metadata: { archived: false } }}
-      >
-        {({ icon, label }) => (
-          <>
-            {icon}
-            {label}
-          </>
-        )}
-      </Action>
-      <Action
-        subject={ticketResourceKind.ref}
-        command={unarchiveTicketCommand.ref}
-        label={l10n("kanbanRenderers.tickets.rowActions.unarchive", "Unarchive")}
-        icon="archive-restore"
-        when={{ metadata: { archived: true } }}
-      />
-      <Action
-        subject={ticketResourceKind.ref}
-        command={deleteTicketCommand.ref}
-        label={l10n("kanbanRenderers.tickets.rowActions.delete", "Delete")}
-        icon="trash"
-      />
-
+      {ticketActions(ticketResourceKind.ref)}
       <Panel id="ticket.properties" view={view} side="right" />
+      {body}
+    </>
+  ));
+// Rows already take the editor's ticket actions, so this view offers them only for its own ticket.
+export const renderTicketRequests = <V extends ViewContribution>(source: V) =>
+  renderView(source, (body) => (
+    <>
+      {ticketActions("view")}
       {body}
     </>
   ));

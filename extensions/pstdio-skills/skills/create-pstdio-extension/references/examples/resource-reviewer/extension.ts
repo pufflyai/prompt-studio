@@ -3,6 +3,7 @@ import {
   defineExtension,
   defineNavigationItem,
   definePage,
+  defineReactView,
   defineResourceKind,
   defineView,
   l10n,
@@ -16,14 +17,11 @@ import { renderPreview } from "./content";
 import { inspector } from "./inspector";
 
 const itemKind = defineResourceKind({ id: "review-item", label: l10n("item.label", "Review item"), icon: "file" });
-const preview = defineView({
+const preview = defineReactView({
   id: "preview",
   title: l10n("preview.title", "Preview"),
-  body: {
-    kind: "webview",
-    entry: packageAsset("./preview-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute"],
-  },
+  entry: packageAsset("./preview-entry.tsx", import.meta.url),
+  capabilities: ["commands.execute"],
 });
 const rootPage = definePage({
   id: "root",

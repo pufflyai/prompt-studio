@@ -1,5 +1,6 @@
 import { diffEditingState, type JsonObject, type StorageSaveOutcome } from "@pstdio/sdk/extensions";
 import type { MarmaladeState } from "./marmalade.types";
+import { marmaladeSampleId } from "./marmalade-data";
 import {
   type MarmaladeLayerIndex,
   type MarmaladePresentation,
@@ -8,13 +9,22 @@ import {
   reconcileMarmaladePresentation,
 } from "./marmalade-presentation";
 
-export const marmaladeKeys = {
-  document: "marmalade:document:great-wave",
-  history: "marmalade:history",
-  presentation: "marmalade:presentation",
+/** The sample predates separate documents, so its history and presentation keep their first keys. */
+export const marmaladeKeys = (documentId: string) => {
+  const suffix = documentId === marmaladeSampleId ? "" : `:${documentId}`;
+  return {
+    document: `marmalade:document:${documentId}`,
+    history: `marmalade:history${suffix}`,
+    presentation: `marmalade:presentation${suffix}`,
+  };
 };
+export const marmaladeDocumentRecordKind = "marmalade.document";
 export interface MarmaladeDocumentRecord {
   version: 2;
+  /** Marks created documents in the shared record list. */
+  kind?: typeof marmaladeDocumentRecordKind;
+  createdAt?: string;
+  editedAt?: string;
   document: MarmaladeState["document"];
 }
 export interface MarmaladePresentationRecord {

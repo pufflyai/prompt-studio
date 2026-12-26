@@ -9,7 +9,7 @@ export const BackToProject = () => {
       aria-label="Back to project"
       size="xs"
       variant="ghost"
-      onClick={() => host.navigate({ kind: "command", target: { command: workbenchCommands.openDefaultPage } })}
+      onClick={() => host.navigate({ kind: "command", target: { command: workbenchCommands.leaveMode } })}
     >
       <ExampleIcon name="ArrowLeft" />
     </IconButton>

@@ -1,7 +1,6 @@
 import {
   createWebviewClient,
   type GuestHost,
-  type PropsStore,
   type WebviewCommandEditingSession,
   type WebviewEditingChange,
 } from "@pstdio/sdk/extensions";
@@ -17,15 +16,25 @@ import { isMarmaladePresentationAction } from "./marmalade-presentation";
 
 const initial = (): MarmaladeViewState => ({ ...createMarmaladeState(), history: { undo: 0, redo: 0, boundary: "" } });
 const supportsPreview = (action: MarmaladeAction) =>
-  !["undo", "redo", "create", "duplicate", "delete", "group", "ungroup", "reorder", "empty", "reset"].includes(
-    action.type,
-  );
+  ![
+    "undo",
+    "redo",
+    "document",
+    "create",
+    "duplicate",
+    "delete",
+    "group",
+    "ungroup",
+    "reorder",
+    "empty",
+    "reset",
+  ].includes(action.type);
 const optimistic = (state: MarmaladeViewState, action: MarmaladeAction) => {
   if (!supportsPreview(action)) return [];
   return marmaladeEditingChanges(state, { ...state, ...applyMarmaladeAction(state, action) });
 };
-const identity = (props: ExampleProps) =>
-  `${props.projectId ?? ""}:${props.resource?.id ?? props.pageLocation?.resource?.id ?? "great-wave"}`;
+const documentOf = (props: ExampleProps) => props.resource?.id ?? props.pageLocation?.resource?.id;
+const identity = (props: ExampleProps) => `${props.projectId ?? ""}:${documentOf(props) ?? ""}`;
 
 /** UI projection only. The host command session owns the document, drafts and required writes. */
 export const createMarmaladeStore = () => {
@@ -144,13 +153,10 @@ export const createMarmaladeStore = () => {
         if (session === current) failure(error);
       }
     },
-    connect(
-      host: GuestHost,
-      props: PropsStore<ExampleProps>,
-      onError: (error: unknown) => void,
-      onReady?: (ready?: boolean) => void,
-    ) {
+    connect(host: GuestHost, onError: (error: unknown) => void, onReady?: (ready?: boolean) => void) {
       const client = createWebviewClient(host);
+      // The session belongs to one document, so the store follows the host's current resource itself.
+      const props = host.propsStore!;
       let active = true;
       let generation = 0;
       let scope = "";
@@ -172,11 +178,13 @@ export const createMarmaladeStore = () => {
             .catch((error) => {
               if (active && generation === ownGeneration && previousScope === scope) onError(error);
             });
-          const documentId = props.get().resource?.id ?? props.get().pageLocation?.resource?.id ?? "great-wave";
+          const documentId = documentOf(props.get());
+          // The Documents page shares this chrome but has no document open.
+          if (!documentId) return;
           const opened = await client.editing.openCommand<MarmaladeEditingState>({
             key: `marmalade:${documentId}`,
-            read: { commandId: `${host.extensionId}.command.marmalade.session.read` },
-            command: { commandId: `${host.extensionId}.command.marmalade.session.execute` },
+            read: { commandId: `${host.extensionId}.command.marmalade.session.read`, params: { documentId } },
+            command: { commandId: `${host.extensionId}.command.marmalade.session.execute`, params: { documentId } },
             dependsOn: [marmaladeChanged],
           });
           if (!active || generation !== ownGeneration) return opened.close();

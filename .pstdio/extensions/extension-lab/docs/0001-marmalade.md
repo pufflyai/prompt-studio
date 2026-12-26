@@ -1,37 +1,34 @@
 # Marmalade
 
-Marmalade is a small layered editor that uses a native action bar beside isolated views of one document.
+Marmalade is a small layered editor. Its canvas is a React view. Documents, Layers, Properties and the tool rail are native views, composed with the SDK's JSX components.
 
-## Edit the sample
+## Documents
 
-Open **Examples → Marmalade**. The Great Wave document opens with canvas, properties and layers, navigation, and status webviews. The host renders the tool rail, so labels and menus remain visible beside its narrow edge.
+Open **Examples → Marmalade** to start on the Great Wave sample. **New document** above the canvas creates a separate blank document and opens it with the brush ready. New documents are called "Untitled 1", "Untitled 2" and so on until you rename them.
 
-Use **Document actions** at the end of the tool rail for Undo, Redo, Duplicate selection, New document and Restore sample. Unavailable actions stay disabled. Arrow keys, Home, and End move through the rail. Escape or clicking the trigger again closes its menu. Tooltips and menu rows use shared shortcut hints.
+Each document has its own layers, selection, tool, zoom and undo history. Select **Marmalade** in the location bar to list every document with a preview, then select one to open it. Its row menu offers **Rename document** and **Delete document**. Prompt Studio asks before deleting and says what you lose. The sample cannot be deleted; it has **Restore sample** instead, which you can undo.
 
-- Select a layer on the canvas or in Layers. Use Ctrl/Cmd-click to toggle several rows, or Shift-click and Shift+Up/Down to select a range of visible enabled rows.
-- Use Move to drag selected layers. Arrow keys move focused layers by one document pixel; Shift moves ten. Edit name, X/Y, dimensions, rotation, and opacity in Properties.
-- Click with Text to create editable type, or select existing type. Change text, typeface, size, weight, alignment, and color in Properties.
-- Drag with Rectangle or Ellipse to add a shape. Draw with Brush to add a stroke, then change its color and width in Properties. Each shape or stroke becomes an editable layer.
-- Use the Layers toolbar to duplicate, delete, group, or ungroup a selection. Groups carry their descendants. Grouping requires sibling layers; ungrouping preserves inherited visibility and opacity.
-- Select an image to change brightness, contrast, saturation, and blur. Adjustments stay editable and leave the bundled original image unchanged. Reset adjustments restores neutral values.
-- Use the eye and lock buttons without changing selection. A group's visibility, opacity, and lock affect its children. Locked layers stay selectable and readable.
-- Expand a group with its chevron or Left/Right keys. Clicking the row selects the group.
-- Drag near a row's top or bottom edge to move before or after it. Drag to the center of a group to move inside it. Alt+Up/Down moves selected sibling layers together. Groups carry their descendants, once each. A move rejects locked or unavailable layers and cycles.
-- Use Hand to pan, Zoom to enlarge, Alt-click with Zoom to reduce, and Fit to restore the view.
-- Undo and Redo restore document edits across all views, including after reopening. The last 20 edits are retained. Selecting layers, changing tools, expanding groups, and panning or zooming do not consume history.
-- New clears the sample document. Restore sample brings it back. Document edits survive reopening.
+## Edit a document
 
-The sample matches the UI Core showcase: a locked Great Wave image, a caption card, and the title and credit text. Image layers saved with a mask show a paired mask preview; this example does not edit masks. Brush strokes are vector paths. PSD files, raster retouching, and advanced masks are outside this example.
+- Select a layer on the canvas or in Layers. Ctrl/Cmd-click on the canvas selects several; a plain click on one of them selects only that one. In Layers, use **Add to selection** in a row's menu. Click an empty part of the canvas or press Escape to clear the selection.
+- Use Move to drag selected layers. Arrow keys move focused layers by one document pixel; Shift moves ten.
+- Click with Text to create a text layer and start typing. Click existing text with Text, or double-click it with Move, to edit it in place. Enter starts a new line; Escape or a click elsewhere saves it. Drag with Rectangle or Ellipse to add a shape. Draw with Brush to add a stroke. Each becomes a layer.
+- Use Hand to pan, Zoom to enlarge, Alt-click with Zoom to reduce, and **Fit to content** to restore the view. The percentage beside the zoom buttons is the real scale: at 100%, one document pixel is one pixel on screen.
+- Undo and Redo restore document edits, including after reopening. The last 20 edits are kept. Selecting layers, changing tools, panning and zooming do not use history.
+
+**Properties** follows the selection. One layer shows its name, position, size, rotation, opacity, blend mode and color, plus type settings for text and adjustments for images. Several layers share opacity, blend mode and color. A locked layer shows its values with an **Unlock** button. With nothing selected, Properties shows the document's title, size and background. Leaving a field, pressing Enter or releasing a slider applies the change. Changes to one field in quick succession are one undo step.
+
+**Layers** lists groups and layers from front to back. Drag a row to reorder it, or drop it between a group's layers to move it inside. Groups stay open, because a click on a row selects it. Point at a row to hide or lock it, and open its menu to rename, duplicate, group, ungroup or delete. A row that is part of a selection acts for the whole selection. A group's visibility, opacity and lock affect its children. Grouping needs layers from the same group; ungrouping keeps inherited visibility and opacity.
+
+The sample matches the UI Core showcase: a locked Great Wave image, a caption card, and the title and credit text. Layers saved with a mask show a **Mask** tag; this example does not edit masks. Brush strokes are vector paths. PSD files, raster retouching, and advanced masks are outside this example.
 
 Use the shared shortcut mode (Alt+Shift+Space), then **Current view** (A), followed by V, T, R, E, B, H, or Z to select tools. Ctrl/Cmd+Z undoes; Ctrl/Cmd+Shift+Z redoes; Ctrl/Cmd+D duplicates; Ctrl/Cmd+G groups; Ctrl/Cmd+Shift+G ungroups; Delete removes selected layers. Text fields and IME keep their normal editing shortcuts. Menus and modals keep keyboard ownership.
 
-Properties and Layers have fixed headers and separate scroll areas. Drag their separator or focus it and use the arrow keys to resize. The host saves the completed size as a project view preference, separate from the document and undo history. The surrounding Side panel still resizes independently.
-
-Numeric properties preview immediately in all views. Enter or leaving the input completes one edit; Escape cancels. The opacity slider previews during a drag and completes one edit on release; Escape or pointer cancellation discards its preview. Leaving the editor cancels unfinished pointer gestures even when the host retains its views. Valid typed properties complete on defocus. Invalid and empty numbers remain visible for correction without writing a document edit. A mixed selection shows **Mixed** for differing opacity or blend modes. Each edit applies to the selection in one undo step. Opacity works on both groups and individual layers. Blend mode is read-only whenever the selection includes a group. Locked selections remain readable.
+Drag the edge of Layers or Properties to resize it, or close it with its button above the canvas. Prompt Studio remembers the width.
 
 ## Export SVG
 
-Choose **Export SVG** beside Undo and Redo above the canvas. The Great Wave sample exports as
+Choose **Export SVG** beside Undo and Redo in the corner of the canvas. The Great Wave sample exports as
 `great-wave.svg` with media type `image/svg+xml`. The file embeds its original
 image and preserves visible layers, text, shapes, strokes, transforms, opacity,
 blend modes, and image adjustments. Hidden or unavailable layers, selection
@@ -62,13 +59,17 @@ for the platform's delivery semantics.
 
 ## Use the same commands from an agent
 
-Read the current document:
+Commands act on the Great Wave sample unless you pass `--document-id`. Use `marmalade documents list` to find an ID:
 
 ```sh
+pst extension-lab marmalade documents list
 pst extension-lab marmalade read
+pst extension-lab marmalade read --document-id <id>
 ```
 
-Edit a layer through the same command that the webviews call:
+`marmalade documents` also has `create`, `rename`, `delete` and `restore`.
+
+Edit a layer through the same mutation that the views use:
 
 ```sh
 pst extension-lab marmalade edit --action '{"type":"text","id":"title","text":"Ocean study"}'
@@ -79,23 +80,22 @@ pst extension-lab marmalade edit --action '{"type":"create","kind":"ellipse","x"
 pst extension-lab marmalade edit --action '{"type":"properties","id":"title","changes":{"fontSize":64,"rotation":10,"color":"#ffffff"}}'
 pst extension-lab marmalade edit --action '{"type":"adjustments","id":"artwork","changes":{"saturation":0,"contrast":120}}'
 pst extension-lab marmalade edit --action '{"type":"selection-properties","ids":["title","credit"],"changes":{"opacity":0.8,"blendMode":"multiply"}}'
+pst extension-lab marmalade edit --action '{"type":"document","changes":{"width":1600,"background":"#ffffff"}}'
 pst extension-lab marmalade edit --action '{"type":"undo"}'
 ```
 
-The action union in [marmalade.types.ts](../src/apps/marmalade/marmalade.types.ts) also defines duplicate, delete, group, ungroup, redo, transforms, opacity, locks, expansion, tools, viewport changes, empty, and reset. A read returns layer IDs and the available undo and redo counts.
+The action union in [marmalade.types.ts](../src/apps/marmalade/marmalade.types.ts) also defines duplicate, delete, group, ungroup, redo, transforms, opacity, locks, tools, viewport changes, empty, and reset. Reset applies to the sample only. A read returns layer IDs and the available undo and redo counts.
 
 ## State ownership
 
-The extension owns its document, selected IDs, order, groups, expansion, visibility, locks, tools, and viewport. It saves these in a project-scoped storage record. History lives in a second record, updated atomically with the document. Reads return history counts rather than duplicating the snapshots in each webview. The edit command serializes changes on the host and validates each action against the latest saved document, so separate views do not save stale copies over each other. A rejected action leaves the document and history intact.
+Each document has three project-scoped storage records: its content, its undo history, and its presentation (selection, tool, zoom and pan). The sample keeps the record keys it had when Marmalade held a single document, so earlier work still opens. New documents add their ID to each key. One command writes content and history together, so a rejected action changes neither. Every command, view and shortcut names the document it acts on.
 
-The public command editing session owns the shared document, previews and pending commands. It subscribes to `marmalade.changed` and refreshes after external changes. Older acknowledgements cannot clear newer edits. Failed commands retain intent and show inline **Retry** in the canvas and inspector. Retry uses the same accepted operation identity. Normal saving stays silent. Closing a view leaves accepted commands with their host owner; changing projects binds a separate owner. There is no polling or browser-storage copy.
+The canvas opens a command editing session keyed by document. The session owns previews and pending commands, subscribes to `marmalade.changed`, and refreshes after changes from Layers, Properties, the CLI or another person. Failed commands keep their intent and show **Retry** in the canvas. Layers and Properties are native views, so they read storage through their queries and run the same mutation on the host. Prompt Studio owns their expansion, scrolling and width.
 
-For this inspector composition, use `ResizableSplitLayout` with a bottom panel, sensible minimum sizes and `collapsible={false}`. Put each group's header outside its own shrinking `ScrollArea`. Save completed `onSizeChange` values through `client.preferences`; do not dispatch a document action. See [numeric editing callbacks](../../../../documentation/guides/extensions/0012-numeric-property-editing.md) for the shared control contract (RB 4.A.7 and RB 6.A.13).
-
-`TreeList` owns generic focus, range-selection gestures, explicit insertion feedback, and keyboard move intent. `ListRow` supplies preview slots, persistent toggle actions, and separate expansion controls. The example supplies image rendering and lock/group rules. See the **Tree List / Outliner** Canvas stories for a domain-free composition.
+Properties declares each field once, with its value and the edit it makes; see [marmalade-controls.ts](../src/apps/marmalade/marmalade-controls.ts). A field's ID names the layers it was shown for. An edit that arrives after the selection moved still reaches the right layers.
 
 ## Sample image
 
 The bundled [Great Wave image](../assets/great-wave.jpg) is Katsushika Hokusai's *Under the Wave off Kanagawa*, ca. 1830–32, Metropolitan Museum of Art, accession JP1847, [collection object 45434](https://www.metmuseum.org/art/collection/search/45434). The museum marks it public domain. Its Open Access image is bundled so editing does not require network access.
 
-*Updated at: 2026-12-12*
+*Updated at: 2026-12-25*

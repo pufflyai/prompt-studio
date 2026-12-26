@@ -65,6 +65,8 @@ const webview = (id: string, title: string, path: string, actions?: ViewRef) =>
     },
   });
 export const view = webview("book", "Decision Book", "./view.tsx");
+// Side shows the same book content with a way to its page. The page itself uses the view above.
+export const panelView = webview("book-panel", "Decision Book", "./view.tsx");
 export const tabs = [
   webview("decisions", "Decisions", "./decisions-view.ts", header.ref),
   webview("ideas", "Ideas", "./ideas-view.ts", header.ref),

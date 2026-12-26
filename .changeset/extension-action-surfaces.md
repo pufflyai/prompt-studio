@@ -1,7 +1,6 @@
 ---
 "artifacts": patch
 "skills": patch
-"cloud-control": patch
 "notes": patch
 "planner": patch
 "pstdio-skill-browser": patch

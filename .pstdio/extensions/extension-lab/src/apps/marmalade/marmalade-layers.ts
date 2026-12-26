@@ -1,16 +1,18 @@
 import type { MarmaladeLayer, MarmaladeState } from "./marmalade.types";
 
+type WithDocument = Pick<MarmaladeState, "document">;
+
 export const setMarmaladeParent = (layer: MarmaladeLayer, parentId: string | undefined) => {
   if (parentId === undefined) delete layer.parentId;
   else layer.parentId = parentId;
 };
 
-export const findLayer = (state: MarmaladeState, id: string) => {
+export const findLayer = (state: WithDocument, id: string) => {
   const layer = state.document.layers.find((item) => item.id === id);
   if (!layer) throw new Error(`Unknown layer: ${id}`);
   return layer;
 };
-export const marmaladeAncestors = (state: MarmaladeState, layer: MarmaladeLayer) => {
+export const marmaladeAncestors = (state: WithDocument, layer: MarmaladeLayer) => {
   const ancestors: MarmaladeLayer[] = [];
   let parentId = layer.parentId;
   while (parentId) {
@@ -46,7 +48,7 @@ export const selectedBlock = (state: MarmaladeState) => {
   );
 };
 /** Paint bottom to top; hidden groups suppress descendants and opacity multiplies through groups. */
-export const marmaladeLayers = (state: MarmaladeState) =>
+export const marmaladeLayers = (state: WithDocument) =>
   [...state.document.layers].reverse().flatMap((layer) => {
     const parents = marmaladeAncestors(state, layer);
     if (layer.kind === "group" || [layer, ...parents].some((item) => !item.visible || item.disabled)) return [];

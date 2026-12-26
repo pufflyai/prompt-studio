@@ -1,41 +1,52 @@
-import { defineCommand, type JsonObject, l10n, params } from "@pstdio/sdk/extensions";
-import { emptyScribbleDraft } from "./scribble-draft";
-import { readScribblePageEntries, saveScribblePage, updateScribblePageFields } from "./scribble-pages-storage";
-import { scribbleDraftPage, scribbleDraftResource, scribbleResource } from "./scribble-refs";
-import { applyStateChanges, type StateChange } from "./state-changes";
+import { type CommandContext, defineCommand, type JsonObject, l10n, params } from "@pstdio/sdk/extensions";
+import { scribbleIconOptions } from "./scribble-icons";
+import {
+  deleteScribblePageRecord,
+  readScribblePageEntries,
+  saveScribblePage,
+  updateScribblePageFields,
+} from "./scribble-pages-storage";
+import { isScribbleSample, scribbleDocumentKind, scribbleDocumentPage, scribbleResource } from "./scribble-refs";
 import { examplesChanged } from "./state-events";
+
+// The host fills this from the open page or the chosen row: the resource type followed by "Id".
+const target = { scribbleDocumentId: params.text({ required: true, resolvedFrom: "resource" }) };
+export const scribbleTitleInput = params.text({ required: true, label: l10n("scribble.pageName", "Note name") });
+
+const findPage = async (ctx: Pick<CommandContext, "storage">, id: string | undefined) =>
+  (await readScribblePageEntries(ctx.storage)).find((entry) => entry.document.id === id);
+
+/** Each edit writes only its own fields, so a rename and a text save never undo each other. */
+export const editScribblePage = async (
+  ctx: Pick<CommandContext, "storage" | "events">,
+  id: string,
+  fields: JsonObject,
+) => {
+  if (!(await findPage(ctx, id))) throw new Error("Page not found");
+  await updateScribblePageFields(ctx.storage, id, fields);
+  await ctx.events.emit(examplesChanged, { name: "scribble" });
+  return { id };
+};
 
 export const createScribblePage = defineCommand({
   id: "scribble.pages.create",
   title: l10n("commands.scribbleCreatePage", "New page"),
   cli: { path: ["scribble", "pages", "create"] },
+  mutating: true,
+  // Any parameter would make the host ask for it first; a new page opens in one click.
   params: {},
   async run(ctx) {
-    const id = crypto.randomUUID();
+    const id = ctx.storage.ids.create();
+    // The cursor starts in the empty title line, which also names the note.
+    const title = "";
+    await saveScribblePage(ctx.storage, id, title, "file-text", "");
+    await ctx.events.emit(examplesChanged, { name: "scribble" });
     ctx.navigation.open({
       kind: "page",
-      page: scribbleDraftPage,
-      resource: scribbleDraftResource(id, ctx),
-      open: "preview",
+      page: scribbleDocumentPage,
+      resource: scribbleResource(id, title, false, ctx),
     });
-    return { id };
-  },
-});
-
-export const saveScribblePageCommand = defineCommand({
-  id: "scribble.pages.save",
-  title: l10n("commands.scribbleSavePage", "Save page"),
-  cli: { path: ["scribble", "pages", "save"] },
-  params: {
-    id: params.text({ required: true }),
-    changes: params.json<StateChange[], { required: true }>({ required: true }),
-  },
-  async run(ctx, input) {
-    const draft = applyStateChanges(emptyScribbleDraft, input.changes);
-    const title = draft.title.trim() || emptyScribbleDraft.title;
-    await saveScribblePage(ctx.storage, input.id, title, draft.icon, draft.content);
-    await ctx.events.emit(examplesChanged, { name: "scribble" });
-    return scribbleResource(input.id, title, ctx);
+    return { id, title };
   },
 });
 
@@ -43,29 +54,100 @@ export const updateScribblePageCommand = defineCommand({
   id: "scribble.pages.update",
   title: l10n("commands.scribbleUpdatePage", "Edit page"),
   cli: { path: ["scribble", "pages", "update"] },
+  mutating: true,
   params: {
     id: params.text({ required: true }),
     title: params.text({ required: false }),
     icon: params.text({ required: false }),
+    content: params.markdown({ required: false }),
   },
-  async run(ctx, input) {
-    const entries = await readScribblePageEntries(ctx.storage);
-    if (!entries.some((entry) => entry.document.id === input.id)) throw new Error("Page not found");
-    const fields: JsonObject = {};
-    if (input.title !== undefined) {
-      const title = input.title.trim();
-      if (!title) throw new Error("Enter a page name");
-      fields.title = title;
-    }
-    if (input.icon !== undefined) fields.icon = input.icon;
-    await updateScribblePageFields(ctx.storage, input.id, fields);
-    await ctx.events.emit(examplesChanged, { name: "scribble" });
-    return { id: input.id };
+  run: (ctx, { id, title, icon, content }) =>
+    editScribblePage(ctx, id, {
+      ...(title === undefined ? {} : { title: title.trim() }),
+      ...(icon === undefined ? {} : { icon }),
+      ...(content === undefined ? {} : { content }),
+    }),
+});
+
+export const renameScribblePage = defineCommand({
+  id: "scribble.pages.rename",
+  title: l10n("commands.scribbleRenamePage", "Rename note"),
+  mutating: true,
+  params: { ...target, title: scribbleTitleInput },
+  resourceMutation: {
+    kind: "rename",
+    resourceType: scribbleDocumentKind.id,
+    idParam: "scribbleDocumentId",
+    labelParam: "title",
+  },
+  run: (ctx, { scribbleDocumentId, title }) => {
+    if (!title.trim()) throw new Error("Enter a page name");
+    return editScribblePage(ctx, scribbleDocumentId, { title: title.trim() });
   },
 });
 
-export const scribbleCommands = {
-  "scribble.pages.create": createScribblePage,
-  "scribble.pages.save": saveScribblePageCommand,
-  "scribble.pages.update": updateScribblePageCommand,
-};
+export const changeScribbleIcon = defineCommand({
+  id: "scribble.pages.icon",
+  title: l10n("commands.scribbleChangeIcon", "Change icon"),
+  mutating: true,
+  params: {
+    ...target,
+    icon: params.select({
+      required: true,
+      label: l10n("scribble.pageIcon", "Icon"),
+      options: scribbleIconOptions,
+      allowCustomValues: true,
+    }),
+  },
+  run: (ctx, { scribbleDocumentId, icon }) => editScribblePage(ctx, scribbleDocumentId, { icon }),
+});
+
+export const toggleScribbleFavorite = defineCommand({
+  id: "scribble.pages.favorite",
+  title: l10n("commands.scribbleFavorite", "Add or remove favorite"),
+  mutating: true,
+  params: target,
+  async run(ctx, { scribbleDocumentId }) {
+    const page = await findPage(ctx, scribbleDocumentId);
+    return editScribblePage(ctx, scribbleDocumentId, { favorite: !page?.favorite });
+  },
+});
+
+export const deleteScribblePage = defineCommand({
+  id: "scribble.pages.delete",
+  title: l10n("commands.scribbleDeletePage", "Delete note"),
+  cli: { path: ["scribble", "pages", "delete"] },
+  mutating: true,
+  params: target,
+  resourceMutation: { kind: "remove", resourceType: scribbleDocumentKind.id, idParam: "scribbleDocumentId" },
+  async run(ctx, { scribbleDocumentId: id }) {
+    if (isScribbleSample(id)) throw new Error("The sample notes stay in the notebook.");
+    if (!(await findPage(ctx, id))) throw new Error("Page not found");
+    await deleteScribblePageRecord(ctx.storage, id);
+    await ctx.resources.removed({ type: scribbleDocumentKind.id, id });
+    await ctx.events.emit(examplesChanged, { name: "scribble" });
+    return { id };
+  },
+});
+
+/** Keeps the title, icon and Actions of an open page current. */
+export const resolveScribblePage = defineCommand({
+  id: "scribble.pages.resolve",
+  title: l10n("commands.scribbleResolvePage", "Resolve page"),
+  async run(ctx) {
+    const page = await findPage(ctx, ctx.resource?.id);
+    if (!page) return null;
+    const { id, title, icon } = page.document;
+    return { ...scribbleResource(id, title, page.favorite, ctx), icon };
+  },
+});
+
+export const scribbleCommands = [
+  createScribblePage,
+  updateScribblePageCommand,
+  renameScribblePage,
+  changeScribbleIcon,
+  toggleScribbleFavorite,
+  deleteScribblePage,
+  resolveScribblePage,
+];

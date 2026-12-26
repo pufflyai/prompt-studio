@@ -2,14 +2,12 @@ import {
   createWebviewClient,
   diffEditingState,
   type GuestHost,
-  type PropsStore,
   type WebviewEditingSession,
 } from "@pstdio/sdk/extensions";
 import { useSyncExternalStore } from "react";
 import type { commands } from "./state-commands";
 import type { ExampleName } from "./state-defaults";
 import { examplesChanged } from "./state-events";
-import type { ExampleProps } from "./view-context";
 
 export const createExampleStore = <State extends object>(name: ExampleName, initial: State) => {
   let session: WebviewEditingSession<State> | undefined;
@@ -47,12 +45,7 @@ export const createExampleStore = <State extends object>(name: ExampleName, init
         listeners.delete(listener);
       };
     },
-    connect(
-      host: GuestHost,
-      _props: PropsStore<ExampleProps>,
-      reportError: (error: unknown) => void,
-      onReady?: () => void,
-    ) {
+    connect(host: GuestHost, reportError: (error: unknown) => void, onReady?: () => void) {
       const client = createWebviewClient<typeof commands>(host);
       onError = reportError;
       let active = true;

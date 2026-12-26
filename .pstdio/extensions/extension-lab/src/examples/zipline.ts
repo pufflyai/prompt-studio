@@ -1,38 +1,58 @@
-import { defineExtension, definePage, l10n } from "@pstdio/sdk/extensions";
+import { defineExtension, definePage, l10n, type ViewRef } from "@pstdio/sdk/extensions";
+import { ziplineBacklogView } from "../apps/zipline-backlog-view";
+import { ziplineBoardView } from "../apps/zipline-board-view";
+import { openIssuePage, ziplineIssueView } from "../apps/zipline-issue-view";
+import { renderZiplinePage } from "../apps/zipline-pages";
 import { definePageExample, webview } from "../definition";
-import { ziplineInspector } from "../zipline-refs";
+import { resolveIssue, resolveIssues } from "../remix/commands";
+import { issueKind, ziplineIssueSlot, ziplinePages } from "../zipline-refs";
 
-const board = webview("zipline-board", "Release board");
-const inspector = webview("zipline-inspector", "Issue");
-const params = { selection: { type: "string" } } as const;
+const insights = renderZiplinePage(webview("zipline-insights", "Insights", ["commands.query"]), "insights");
+const issueSlot = {
+  id: ziplineIssueSlot,
+  region: "side",
+  item: { kind: "binding", binding: { kinds: [issueKind], view: ziplineIssueView.ref, cardinality: "one" } },
+} as const;
 const example = definePageExample({
   name: "zipline",
   label: "Zipline",
   icon: "Columns3",
-  primary: board.ref,
-  params,
+  primary: ziplineBoardView.ref,
   regions: ["main", "side"],
-  chrome: { sidenav: false, activity: false },
-  regionSettings: { side: { size: { defaultPx: 320, minPx: 220, maxPx: 440 } } },
-  // The showcase keeps the inspector hidden until an issue is opened.
-  slots: [{ id: ziplineInspector.id, region: "side", item: { kind: "view", view: inspector.ref, presence: "closed" } }],
+  chrome: { sidenav: false, activity: false, status: false },
+  regionSettings: { side: { size: { defaultPx: 360, minPx: 280, maxPx: 520 } } },
+  slots: [issueSlot],
 });
-const issuePage = definePage({
-  id: "zipline-resource",
-  title: l10n("pages.zipline", "Zipline"),
-  path: "zipline/resource",
-  mode: example.mode.ref,
-  parent: example.page.ref,
-  resource: { kinds: [example.resourceKind.ref] },
-  params,
-  main: { kind: "view", view: board.ref, cardinality: "one", presentation: "page" },
-  slots: [{ id: ziplineInspector.id, region: "side", item: { kind: "view", view: inspector.ref, presence: "open" } }],
-});
+const page = (id: "backlog" | "insights", title: string, icon: string, view: ViewRef) =>
+  definePage({
+    id: ziplinePages[id].id,
+    title: l10n(`pages.zipline-${id}`, title),
+    icon,
+    parent: example.page.ref,
+    path: `zipline/${id}`,
+    mode: example.mode.ref,
+    main: { kind: "view", view, cardinality: "one", presentation: "page" },
+    slots: [issueSlot],
+  });
+
 export default defineExtension({
+  commands: [openIssuePage],
   modes: [example.mode],
   themes: [example.theme],
-  resourceKinds: [example.resourceKind],
-  pages: [example.page, issuePage],
-  views: [board, inspector],
+  resourceKinds: [
+    {
+      ...example.resourceKind,
+      // Comments and changes on an issue live in the platform's own Activity, which Remix shows.
+      activity: { comments: true, changes: true, outcomes: true },
+      resolve: resolveIssue.ref,
+      resolveMany: resolveIssues.ref,
+    },
+  ],
+  pages: [
+    example.page,
+    page("backlog", "Backlog", "list", ziplineBacklogView.ref),
+    page("insights", "Insights", "chart-no-axes-column", insights.ref),
+  ],
+  views: [ziplineBoardView, ziplineBacklogView, insights, ziplineIssueView],
   navigationItems: [example.navigation],
 });

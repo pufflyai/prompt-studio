@@ -139,12 +139,17 @@ test("Sessions navigation uses the provider's project list and scopes linked res
   ).toEqual(["Existing session"]);
   const readKey = () => treeViewBody(workbench, dashboardWidgetIds.dashboardSidenav).getReadKey?.({});
   openSessionsPage(workbench, { type: "session", extensionId: "pstdio", id: "first" });
-  const menu = workbench.viewMenus.getViewMenu(
-    contributionRefId({ kind: "view-menu", extensionId: sessionBrowserId, id: "session.resources" }),
-  )!;
-  expect(menu).toMatchObject({ ownerViewId: contributionRefId(sessionBrowser.views.conversation), side: "right" });
+  const panel = workbench.views
+    .getView(contributionRefId(sessionBrowser.views.conversation))
+    ?.content?.children.find((child) => child.kind === "panel" && child.id === "session.resources");
+  if (panel?.kind !== "panel") throw new Error("The conversation has no Resources panel.");
+  expect(panel.side).toBe("right");
   const linkedTickets = async (id: string) =>
-    (await treeViewSections(workbench, menu.viewId, { resource: { type: "session", extensionId: "pstdio", id } }))
+    (
+      await treeViewSections(workbench, contributionRefId({ ...panel.view, extensionId: sessionBrowserId }), {
+        resource: { type: "session", extensionId: "pstdio", id },
+      })
+    )
       .flatMap((section) => section.nodes)
       .filter((node) => node.resource?.type === "ticket")
       .map((node) => node.resource?.id);

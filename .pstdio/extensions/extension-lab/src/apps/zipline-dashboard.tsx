@@ -36,7 +36,7 @@ export const ZiplineDashboard = (props: ZiplineDashboardProps) => {
     .sort((a, b) => b.count - a.count || a.owner.localeCompare(b.owner));
   const priority = open.filter((issue) => issue.priority === "High");
   return (
-    <SimpleGrid columns={{ base: 1, md: 2 }} gap="md" pt="md">
+    <SimpleGrid columns={{ base: 1, md: 2 }} gap="md" p="md">
       <Stack {...sectionProps} aria-label="Release progress" bg="bg.accent-subtle">
         <Text as="h2" fontSize="lg" fontWeight="semibold">
           Release progress

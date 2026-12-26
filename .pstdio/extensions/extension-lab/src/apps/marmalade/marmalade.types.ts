@@ -61,10 +61,17 @@ export interface MarmaladeLayer {
   points?: [number, number][];
   adjustments?: MarmaladeAdjustments;
 }
+/** Document fields a person can change, separate from its identity and layers. */
+export interface MarmaladeDocumentSettings {
+  title: string;
+  width: number;
+  height: number;
+  /** An empty string keeps the artboard transparent. The bundled sample has no value. */
+  background?: string;
+}
 export interface MarmaladeState {
-  document: { id: string; title: string; width: number; height: number; layers: MarmaladeLayer[] };
+  document: MarmaladeDocumentSettings & { id: string; layers: MarmaladeLayer[] };
   selectedIds: string[];
-  expandedIds: string[];
   tool: MarmaladeTool;
   zoom: number;
   pan: { x: number; y: number };
@@ -73,9 +80,13 @@ export interface MarmaladeViewState extends MarmaladeState {
   history: { undo: number; redo: number; boundary: string };
 }
 export type MarmaladeAction =
-  | { type: "selection-properties"; ids: string[]; changes: { opacity?: number; blendMode?: MarmaladeBlendMode } }
+  | { type: "document"; changes: Partial<MarmaladeDocumentSettings> }
+  | {
+      type: "selection-properties";
+      ids: string[];
+      changes: { opacity?: number; blendMode?: MarmaladeBlendMode; color?: string };
+    }
   | { type: "select"; ids: string[] }
-  | { type: "expand"; id: string }
   | { type: "tool"; tool: MarmaladeTool }
   | { type: "viewport"; zoom?: number; pan?: { x: number; y: number } }
   | { type: "visibility"; id: string; visible: boolean }
@@ -99,6 +110,8 @@ export type MarmaladeAction =
     }
   | { type: "properties"; id: string; changes: Partial<MarmaladeProperties> }
   | { type: "adjustments"; id: string; changes: Partial<MarmaladeAdjustments> }
-  | { type: "duplicate" | "delete" | "group" | "ungroup" | "undo" | "redo" }
+  /** Acts on the named layers, or on the selection. */
+  | { type: "duplicate" | "delete" | "group" | "ungroup"; ids?: string[] }
+  | { type: "undo" | "redo" }
   | { type: "reset" }
   | { type: "empty" };

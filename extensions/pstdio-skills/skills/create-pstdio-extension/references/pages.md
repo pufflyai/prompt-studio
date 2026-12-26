@@ -71,7 +71,7 @@ Tab labels use explicit tab presentation, resource label, then view title. Close
 
 Export `qualifyRef(owner, ref)` from provider contract modules. It supports nested page-panel refs and preserves command parameter/result types. Providers continue to register local definitions.
 
-Use explicit ordinary page references for declared destinations. Use `ctx.resources.resolveOpenings` for bare resource links and `workbenchCommands.openDefaultPage` to return to the project’s configured default. Page names and paths belong to the tool.
+Use explicit ordinary page references for declared destinations. Use `ctx.resources.resolveOpenings` for bare resource links and `workbenchCommands.openDefaultPage` to return to the project’s configured default. In a mode that hides the project Sidenav, add a back control that runs `workbenchCommands.leaveMode`; it returns to where the user was before the mode. Page names and paths belong to the tool.
 
 ## Sidenav levels
 

@@ -57,11 +57,12 @@ Ask an agent to use `create-cloud-preview-template` to configure the project.
 Review the preview command and source before running it. The working copy
 includes tracked edits, non-ignored new files and Git history.
 
-Open a ready local Git workspace and choose **Run preview** from its header
-menu. Cloud Control uploads that workspace, starts a separate Cloud machine
-for up to 60 minutes and opens its details. Choose **Open app preview** in
-the tab menu when the app is listening. If it is still starting, retry opening
-the same machine. Use **Shut down workspace** on the Cloud machine to end it early.
+Open a ready local Git workspace and choose **Run preview** at the top of its
+view. Cloud Control uploads that workspace, starts a separate Cloud machine
+for up to 60 minutes and opens its details. Choose **Open app preview** at the
+top of the machine's view when the app is listening. If it is still starting,
+retry opening the same machine. Use **Shut down workspace** beside it to end the
+machine early.
 
 Authorized viewers can reopen the same Cloud URL across browsers and devices.
 Sign-in returns them to the app. Access ends when revoked or when the workspace

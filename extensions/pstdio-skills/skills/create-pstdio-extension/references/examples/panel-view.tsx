@@ -5,8 +5,8 @@ import {
   defineNavigationItem,
   definePage,
   definePlacement,
+  defineReactView,
   defineResourceKind,
-  defineView,
   type PlacementTabPresentation,
   packageAsset,
   params,
@@ -77,14 +77,11 @@ const readNotes = async (ctx: Pick<CommandContext, "storage">) => {
   });
 };
 
-const reader = defineView({
+const reader = defineReactView({
   id: "editor",
   title: "Note",
-  body: {
-    kind: "webview",
-    entry: packageAsset("./panel-view-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute", "navigation.open"],
-  },
+  entry: packageAsset("./panel-view-entry.tsx", import.meta.url),
+  capabilities: ["commands.execute", "navigation.open"],
 });
 const editor = renderView(reader, (body) => (
   <>

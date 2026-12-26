@@ -1,14 +1,16 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { ViewHelper } from "three/addons/helpers/ViewHelper.js";
 import { type ExampleHost, pageSelection } from "../view-context";
 import { createFrameRenderer } from "./frame-renderer";
-import { kilnObjects } from "./kiln-data";
+import type { KilnVector } from "./kiln-data";
+import { keyKilnPosition, kilnObjectState, selectedKilnObject, withKilnObject } from "./kiln-edits";
 import { kilnPositionAt } from "./kiln-position";
-import { kilnObjectState, kilnStore } from "./kiln-state";
+import { createKilnStage } from "./kiln-stage";
+import { kilnStore } from "./kiln-state";
 
-// The stage is image content: its clay, floor and lighting colours come from the UI Core showcase scene.
-const stage = { background: "#363c43", floor: "#414852", gridMajor: "#7b8490", gridMinor: "#5a626b" };
+export type KilnTool = "select" | "translate" | "rotate" | "scale";
 
 export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) => {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -17,10 +19,8 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(stage.background);
-  scene.fog = new THREE.FogExp2(stage.background, 0.039);
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  camera.position.set(6.5, 5.1, 8.5);
+  const camera = new THREE.PerspectiveCamera(38, 1, 1, 100);
+  camera.position.set(5.6, 4.1, 7.4);
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 1.1, 0);
   controls.minDistance = 5;
@@ -30,56 +30,36 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
   controls.saveState();
   controls.listenToKeyEvents(canvas);
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(90, 90),
-    new THREE.MeshStandardMaterial({ color: stage.floor, roughness: 0.88 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.015;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  const grid = new THREE.GridHelper(60, 60, stage.gridMajor, stage.gridMinor);
-  grid.material.transparent = true;
-  grid.material.opacity = 0.52;
-  scene.add(grid);
-  scene.add(new THREE.HemisphereLight("#ffeddb", "#9dabca", 2));
-  const sun = new THREE.DirectionalLight("#fff1da", 3.1);
-  sun.position.set(-4, 8, 5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.normalBias = 0.025;
-  scene.add(sun);
-  const rim = new THREE.DirectionalLight("#adcfff", 2);
-  rim.position.set(4, 3, -4);
-  scene.add(rim);
-
-  const geometries: Record<string, THREE.BufferGeometry> = {
-    cube: new RoundedBoxGeometry(1.9, 2, 1.85, 4, 0.12),
-    sphere: new THREE.SphereGeometry(0.93, 48, 32),
-    ring: new THREE.TorusGeometry(1.15, 0.35, 32, 72),
-  };
-  const meshes = kilnObjects.map((object, index) => {
-    const mesh = new THREE.Mesh(
-      geometries[object.id],
-      new THREE.MeshStandardMaterial({ color: object.color, roughness: 0.39, metalness: 0.1 }),
-    );
-    mesh.userData.objectId = object.id;
-    mesh.rotation.y = index === 0 ? -0.3 : 0.25;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    return mesh;
-  });
-  const outline = new THREE.BoxHelper(meshes[0], "#ffc895");
-  scene.add(outline);
+  const { meshes, outlines, dispose: disposeStage } = createKilnStage(scene);
 
   // Editing snapshots, selection and resize can arrive together. Draw their latest state once per paint.
-  const frameRenderer = createFrameRenderer(() => renderer.render(scene, camera));
+  const transform = new TransformControls(camera, canvas);
+  transform.size = 0.9;
+  const handles = transform.getHelper();
+  scene.add(handles);
+  const axes = new ViewHelper(camera, canvas);
+  axes.setLabels("X", "Y", "Z");
+  axes.location = { ...axes.location, top: 0, right: 0 };
+  const clock = new THREE.Timer();
+  const frameRenderer = createFrameRenderer(() => {
+    clock.update();
+    if (axes.animating) {
+      axes.update(Math.min(clock.getDelta(), 0.05));
+      controls.update();
+      render();
+    }
+    renderer.autoClear = true;
+    renderer.render(scene, camera);
+    renderer.autoClear = false;
+    axes.render(renderer);
+  });
   const render = frameRenderer.render;
   let visualState: string | undefined;
   const sync = () => {
     const state = kilnStore.getState();
-    const selectedId = pageSelection(host) ?? kilnObjects[0].id;
+    // The pointer owns the object until it lets go.
+    if (transform.dragging) return;
+    const selectedId = selectedKilnObject(pageSelection(host)).id;
     const nextVisualState = JSON.stringify([state.frame, state.objects, selectedId]);
     // Editing snapshots and page notifications also report changes that do not affect the scene.
     if (nextVisualState === visualState) return;
@@ -87,11 +67,42 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
     for (const mesh of meshes) {
       const object = kilnObjectState(state, mesh.userData.objectId);
       mesh.position.fromArray(kilnPositionAt(object, state.frame));
+      mesh.rotation.set(...(object.rotation.map(THREE.MathUtils.degToRad) as KilnVector));
+      mesh.scale.fromArray(object.scale);
       mesh.material.color.set(object.color);
+      mesh.material.roughness = object.roughness;
+      mesh.material.metalness = object.metalness;
     }
-    outline.setFromObject(meshes.find((mesh) => mesh.userData.objectId === selectedId) ?? meshes[0]);
+    const chosen = meshes.find((mesh) => mesh.userData.objectId === selectedId) ?? meshes[0];
+    for (const outline of outlines) outline.visible = outline.parent === chosen;
+    transform.attach(chosen);
     render();
   };
+  const round = (value: number) => Number(value.toFixed(3));
+  /** A finished drag is one edit. Moving keys the current frame, like the Location fields do. */
+  const commit = () => {
+    const mesh = transform.object;
+    if (!mesh) return;
+    const id: string = mesh.userData.objectId;
+    const rotation = mesh.rotation.toArray().slice(0, 3) as KilnVector;
+    kilnStore.setState((state) => {
+      if (transform.mode === "translate")
+        return keyKilnPosition(state, id, kilnStore.getState().frame, mesh.position.toArray().map(round) as KilnVector);
+      if (transform.mode === "scale")
+        return withKilnObject(state, id, { scale: mesh.scale.toArray().map(round) as KilnVector });
+      return withKilnObject(state, id, {
+        rotation: rotation.map((angle) => round(THREE.MathUtils.radToDeg(angle))) as KilnVector,
+      });
+    });
+    visualState = undefined;
+    sync();
+  };
+  const holdCamera = ({ value }: { value: unknown }) => {
+    controls.enabled = !value;
+  };
+  transform.addEventListener("change", render);
+  transform.addEventListener("dragging-changed", holdCamera);
+  transform.addEventListener("mouseUp", commit);
   const resize = () => {
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
@@ -109,6 +120,9 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
   const pointerStart = new THREE.Vector2();
   const pointerDown = (event: PointerEvent) => pointerStart.set(event.clientX, event.clientY);
   const select = (event: PointerEvent) => {
+    if (axes.handleClick(event)) return render();
+    // A handle under the pointer was used, not the object behind it.
+    if (transform.axis && handles.visible) return;
     if (event.button !== 0 || pointerStart.distanceTo(new THREE.Vector2(event.clientX, event.clientY)) > 4) return;
     const rect = canvas.getBoundingClientRect();
     const raycaster = new THREE.Raycaster();
@@ -129,6 +143,12 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
 
   return {
     resetView: () => controls.reset(),
+    setTool(tool: KilnTool) {
+      transform.enabled = tool !== "select";
+      handles.visible = transform.enabled;
+      if (tool !== "select") transform.setMode(tool);
+      render();
+    },
     setWireframe: (wireframe: boolean) => {
       for (const mesh of meshes) mesh.material.wireframe = wireframe;
       render();
@@ -141,13 +161,9 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
       canvas.removeEventListener("pointerdown", pointerDown);
       canvas.removeEventListener("pointerup", select);
       controls.dispose();
-      outline.dispose();
-      grid.dispose();
-      sun.shadow.dispose();
-      for (const mesh of [floor, ...meshes]) {
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-      }
+      transform.dispose();
+      axes.dispose();
+      disposeStage();
       renderer.dispose();
     },
   };

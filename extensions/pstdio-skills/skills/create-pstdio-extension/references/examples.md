@@ -4,11 +4,15 @@ Use these TypeScript and TSX files as the source for authoring snippets. They ar
 
 - [Resource reviewer](examples/resource-reviewer/extension.ts) combines a searchable catalog, native tree, custom preview, attached native inspector, and event-driven refresh. Start here for a review or editing tool.
 - [Commands and resource actions](examples/commands.ts) shows typed parameters and commands independent of rendering.
-- [Scribble documents](examples/scribble.ts) shows an editable native file view, note bodies stored as files in an artifact mount, routed resources, pinned tabs, and a navigation tree.
-- [Zipline inspector](examples/zipline.ts) shows a native board and a Side resource binding.
-- [Pigeon reader](examples/pigeon.ts) shows a table, explicit row activation, and a resource-bound reader.
+- [Scribble documents](examples/scribble.tsx) shows an editable native file view, note bodies stored as files in an artifact mount, routed resources, pinned tabs, and a navigation tree.
+- [Zipline inspector](examples/zipline.tsx) shows a native board, the layout of its cards, and a Side resource binding.
+- [Pigeon reader](examples/pigeon.tsx) shows a table, explicit row activation, and a resource-bound reader.
 
 These are the existing instruction examples updated to the current contracts. The full Extension Lab package supplies complete applications, state commands, webviews, custom modes, and themes. Copy that whole directory when trying its examples; its modules import shared files.
+
+These single-file examples declare native views with `defineComponentView` and arrange their parts with `composeView`. Use each part exactly once. The layout is read once, when the extension loads, so keep hooks and event handlers out of it. Webviews use `defineReactView`. For controls and attached panels inside a view, wrap it with `renderView` and place `Action`, `Live`, or `Panel` beside the body. [Commands and resource actions](examples/commands.ts) shows the command side. The [panel view](examples/panel-view.tsx) shows `Live`, and the resource reviewer's [content](examples/resource-reviewer/content.tsx) shows `Panel`. `defineView` still works and keeps the default layout.
+
+The helpers come from `@pstdio/sdk/extensions/components`. Declare `react` 19 as a dependency, set `jsx: "react-jsx"`, and [check the versions](extension-api.md#apis-that-depend-on-the-version) first.
 
 A page declares `resource` independently from `main`. Its extra `slots` and a mode's placements share the same `item` union. Use `main.kind: "panels"` with an `empty` view for peer Main editors. This preserves the routed workspace while files open as panels.
 
@@ -24,11 +28,11 @@ With the published 0.44 SDK, a webview declares `placement.close` and calls `cli
 
 See [pages](pages.md) for ownership and [validation](validation.md) for the installation loop.
 
-Native [controls.ts](./examples/controls.ts) shows typed text and read-only fields, storage, refresh events, and command outcomes. [table-navigation.ts](./examples/table-navigation.ts) shows a typed callback that refers to a page defined later. These files compile with the skill package.
+Native [controls.tsx](./examples/controls.tsx) shows typed text and read-only fields, storage, refresh events, and command outcomes. [table-navigation.tsx](./examples/table-navigation.tsx) shows a typed callback that refers to a page defined later. These files compile with the skill package.
 
 ## Resource reviewer
 
-Copy the complete `examples/resource-reviewer` folder into an extension package. Set `main` to its `extension.ts`, and keep its `preview-entry.tsx` package asset inside that package. For the example, use package name `resource-reviewer`, publisher `examples`, display name `Resource reviewer`, `type: "module"`, and an `engines.pstdio` range chosen with the [version check](extension-api.md#check-versions-before-choosing-an-api). When adapting its identity, update the qualified event owner in `catalog.ts` to match the resulting extension ID. Choose [scope](scope.md) for the actual user request; the example does not require a custom mode or host chrome overrides.
+Copy the complete `examples/resource-reviewer` folder into an extension package. Set `main` to its `extension.ts`, and keep its `preview-entry.tsx` package asset inside that package. For the example, use package name `resource-reviewer`, publisher `examples`, display name `Resource reviewer`, `type: "module"`, and `engines.pstdio` at `^0.6.8`, which its composed panels need. See the [version check](extension-api.md#check-versions-before-choosing-an-api). When adapting its identity, update the qualified event owner in `catalog.ts` to match the resulting extension ID. Choose [scope](scope.md) for the actual user request; the example does not require a custom mode or host chrome overrides.
 
 | File | Responsibility |
 | --- | --- |
@@ -41,7 +45,7 @@ Copy the complete `examples/resource-reviewer` folder into an extension package.
 | [preview.tsx](examples/resource-reviewer/preview.tsx) | Scrollable preview with a fixed local toolbar and resource rebinding |
 | [use-review-settings.ts](examples/resource-reviewer/use-review-settings.ts) | Typed reads, event subscriptions, and stale-read protection |
 
-Declare these runtime dependencies in the consuming extension: `@pstdio/sdk` and `@pstdio/ui` at `^0.35.0`, `@chakra-ui/react` at `3.32.0`, `@emotion/react` at `^11.0.0`, and `react` plus `react-dom` at `19.2.4`. For typechecking, use TypeScript with `jsx: "react-jsx"` and `@types/react` plus `@types/react-dom` at `^19.2.0`. These are the example's current baseline, not a rule to downgrade other extensions. Include both `.ts` and `.tsx` in the consuming package's typecheck.
+Declare these runtime dependencies in the consuming extension: `@pstdio/sdk` and `@pstdio/ui` at the first release that exports `@pstdio/sdk/extensions/components` or a newer one, `@chakra-ui/react` at `3.32.0`, `@emotion/react` at `^11.0.0`, and `react` plus `react-dom` at `19.2.4`. For typechecking, use TypeScript with `jsx: "react-jsx"` and `@types/react` plus `@types/react-dom` at `^19.2.0`. These are the example's current baseline, not a rule to downgrade other extensions. Include both `.ts` and `.tsx` in the consuming package's typecheck.
 
 Open **Resource reviewer** under Tools, or search for **Release checklist** or **Design handoff** in the command palette. Change fields in Properties and press Apply. Reset settings in the preview to see the inspector refresh in the other direction. Each item retains its own saved settings; loading, save status, and scroll position remain local UI state.
 

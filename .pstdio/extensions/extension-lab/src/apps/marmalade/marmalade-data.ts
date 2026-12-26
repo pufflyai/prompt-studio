@@ -11,10 +11,13 @@ const layer = (input: Pick<MarmaladeLayer, "id" | "name" | "kind"> & Partial<Mar
   ...input,
 });
 
+export const marmaladeSampleId = "great-wave";
+
+/** The bundled sample. Its saved records hold only the fields people changed. */
 export const createMarmaladeState = () => {
   const state: MarmaladeState = {
     document: {
-      id: "great-wave",
+      id: marmaladeSampleId,
       title: "Great Wave",
       width: 1200,
       height: 810,
@@ -59,8 +62,19 @@ export const createMarmaladeState = () => {
       ],
     },
     selectedIds: ["title"],
-    expandedIds: ["caption"],
     tool: "move",
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+  };
+  return state;
+};
+
+/** A new document starts on a filled artboard with the brush in hand. */
+export const createBlankMarmaladeState = (id: string, title: string) => {
+  const state: MarmaladeState = {
+    document: { id, title, width: 1200, height: 800, background: "#ffffff", layers: [] },
+    selectedIds: [],
+    tool: "brush",
     zoom: 1,
     pan: { x: 0, y: 0 },
   };

@@ -11,7 +11,7 @@ pst pstdio.decision-book open
 
 An idea becomes a decision when accepted. **Decisions** groups accepted rules and workspace decisions by chapter or domain. **Ideas** includes proposed rules and unaccepted workspace ideas. Every versioned entry keeps its RB or RBE reference. The extension derives these entries from the current book on each read.
 
-Search globally by reference, title or text. Selecting an entry opens its detail in the side panel. Right-click a panel tab and choose **Open as page** to see its breadcrumb and copy its link. **References** collects links to rules, related entries, pull requests and definitions in the **Glossary**. History shows local event times. For versioned entries, **Recorded in Git** shows when Git recorded the current status line. The original review time may differ. Uncommitted status changes have no Git timestamp.
+Search globally by reference, title or text. Selecting an entry opens its detail in the side panel. Choose **Open as page** above the entry to see its breadcrumb and copy its link. **References** collects links to rules, related entries, pull requests and definitions in the **Glossary**. History shows local event times. For versioned entries, **Recorded in Git** shows when Git recorded the current status line. The original review time may differ. Uncommitted status changes have no Git timestamp.
 
 Choose **Suggest an idea** at the right of the tabs or **Discuss in chat** on an entry. Both open an unsent draft. Ask in chat to create, amend, move or remove rules. Use the [decision writing guide](../../../documentation/requirement-book/README.md#writing-decisions-for-a-first-time-reader) to describe context, choice and outcome. Include tradeoffs and alternatives when known.
 

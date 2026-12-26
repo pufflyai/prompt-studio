@@ -2,14 +2,14 @@
   "name": "marmalade",
   "type": "dark",
   "colors": {
-    "editor.background": "#1a2228",
-    "editor.foreground": "#e8eeed",
-    "sideBar.background": "#252f36",
-    "panel.background": "#252f36",
-    "editorWidget.background": "#252f36",
-    "focusBorder": "#81cbbf",
-    "button.background": "#81cbbf",
-    "button.foreground": "#1a2228"
+    "editor.background": "#282828",
+    "editor.foreground": "#e4e4e4",
+    "sideBar.background": "#323232",
+    "panel.background": "#323232",
+    "editorWidget.background": "#383838",
+    "focusBorder": "#4b9cf5",
+    "button.background": "#3b82d6",
+    "button.foreground": "#ffffff"
   },
   "pstdio": {
     "uiCore": {

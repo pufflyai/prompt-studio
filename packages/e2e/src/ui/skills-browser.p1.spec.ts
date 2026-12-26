@@ -38,10 +38,10 @@ test("opens an installed skill browser with native menus and preserves files acr
   const previousUrl = page.url();
   await page.getByRole("option", { name: "Skills", exact: true }).click();
   await expect(page).toHaveURL(/extensions\/pstdio.pstdio-skill-browser\/skill\?/);
-  const menu = page.getByRole("region", { name: "Main right menu", exact: true });
+  const menu = page.getByRole("region", { name: "Skill details", exact: true });
   const menuContent = menu.frameLocator("iframe");
-  const openDetails = page.getByRole("button", { name: "Open Main right menu", exact: true });
-  await openDetails.click();
+  const details = page.getByRole("button", { name: "Skill details", exact: true });
+  await details.click();
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
   // Critical: Back must leave Skills rather than trigger automatic selection again.
   const initialSkillUrl = page.url();
@@ -52,7 +52,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
   await expect(page.getByText("Prompt Studio Skills", { exact: true })).toBeVisible();
   await page.getByRole("option", { name: skill.title, exact: true }).click();
-  if (skill.name !== first.name) await openDetails.click();
+  if (skill.name !== first.name) await details.click();
   await expect(menuContent.getByText(skill.name, { exact: true })).toBeVisible();
   await menuContent.getByText("references", { exact: true }).click();
   await menuContent.getByText("pages.md", { exact: true }).click();
@@ -66,12 +66,9 @@ test("opens an installed skill browser with native menus and preserves files acr
   await expect(page).toHaveURL(supportingFileUrl);
   await expect(document).toContainText("Pages and panels");
   await expect(menuContent.getByText("pages.md", { exact: true })).toBeVisible();
-  // Page menu controls live in the single Main header.
-  const fileHeader = page.locator('[data-workbench-panel-header="main"]');
-  await expect(fileHeader.getByRole("button", { name: "Close Main right menu", exact: true })).toBeVisible();
-  await fileHeader.getByRole("button", { name: "Close Main right menu", exact: true }).click();
+  await details.click();
   await expect(menu).toBeHidden();
-  await fileHeader.getByRole("button", { name: "Open Main right menu", exact: true }).click();
+  await details.click();
   await expect(menu).toBeVisible();
   const divider = page.getByRole("separator", { name: "Resize Skill details", exact: true });
   const original = Number(await divider.getAttribute("aria-valuenow"));
@@ -81,7 +78,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   await divider.press("Home");
   await expect(menu).toBeHidden();
   await expect(document).toContainText("Pages and panels");
-  await openDetails.click();
+  await details.click();
   await expect(menu).toBeVisible();
   await expect(document).toContainText("Pages and panels");
   await menuContent.getByRole("button", { name: "Info", exact: true }).click();

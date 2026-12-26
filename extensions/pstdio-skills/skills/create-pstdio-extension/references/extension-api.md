@@ -31,6 +31,7 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 | `statuses` contributions (`defineStatuses`) | Deprecated from API 0.1.3. Removed on `main`, so the release after 0.43.x no longer has it. | Do not add new ones. Return enum attributes from the query instead. |
 | Setting `options` loaded from a command | API 0.1.2 and newer. | Use fixed `enum` choices. |
 | `boardLanes` | API `^0.6.7` with a host and SDK that both support board lanes. | Keep the ordinary board. |
+| `composeView`, `defineComponentView`, `renderView`, `Action`, `Panel`, and `Live` from `@pstdio/sdk/extensions/components` | API `^0.6.8` with the first SDK and host release that exports this module, or a newer one. | Use `defineView`, `defineViewMenu`, and command `menus`. |
 | `CollectionBadgeItem.action` | Planned for API 0.3.0 (Prompt Studio 0.46). | Use the page-only `target`, deprecated when `action` becomes available. |
 
 [API versioning](https://prompt.studio/docs/references/extensions/api-versioning/) explains ranges and breaking changes. [Scoped checks and versions](https://prompt.studio/docs/references/extensions/manifest-and-installation/#scoped-checks-and-versions) explains what each check compares.

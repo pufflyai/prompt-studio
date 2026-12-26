@@ -20,7 +20,7 @@ Cloud Control uses the extension ID `pstdio.cloud-control`. Previous installatio
 
 ## Browse cloud workspaces
 
-Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. On **Machines**, use **Filter** to combine State, Reason and Template rules. You can also launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
+Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, **Templates**, **PSX extensions**, and **Users** tabs. On **Machines**, use **Filter** to combine State, Reason and Template rules. You can also launch or shut down a workspace. **Shut down workspace** is also available at the top of a machine's **Test output**, **Workspace logs** and **Monitoring** views.
 
 ## Deployment directories
 
@@ -69,7 +69,7 @@ pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-i
 
 ## Tests and demos
 
-Sign in to a deployment with workspace jobs enabled. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. Use the bundled `create-cloud-preview-template` skill to configure a web project, then choose **Run preview** in the workspace header menu. Agents can use `launch-cloud-demo` to verify the app and `run-cloud-tests` for automated checks.
+Sign in to a deployment with workspace jobs enabled. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. Use the bundled `create-cloud-preview-template` skill to configure a web project, then choose **Run preview** at the top of the workspace view. Agents can use `launch-cloud-demo` to verify the app and `run-cloud-tests` for automated checks.
 
 ```sh
 pst pstdio.cloud-control status
