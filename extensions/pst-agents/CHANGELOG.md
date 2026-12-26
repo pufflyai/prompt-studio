@@ -1,5 +1,16 @@
 # agents
 
+## 0.7.1
+
+_2026-12-26_
+
+### Patch Changes
+
+- 0720fbb: Resume pending Slack conversations after an extension reload, restart or connection loss without repeating accepted Supervisor requests.
+- f62b372: See and cancel upcoming one-time wakes alongside routines in Supervisor Activity. Remove revision labels from the prompt editor.
+  Ask Supervisor to write Activity updates directly in Markdown and name each session after its task with the `supervisor: ` prefix.
+- 771a0d2: Keep Slack mentions queued when a harness reload interrupts Supervisor workspace setup. Recheck a busy provider before restarting the Slack connection.
+
 ## 0.7.0
 
 _2026-12-23_

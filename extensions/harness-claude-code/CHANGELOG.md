@@ -1,5 +1,13 @@
 # harness-claude-code
 
+## 0.49.2
+
+_2026-12-26_
+
+### Patch Changes
+
+- 7168aee: Allow more time for Claude Code and OpenCode quota checks and keep native OpenCode budgets when the Go lookup times out.
+
 ## 0.49.1
 
 _2026-12-22_
