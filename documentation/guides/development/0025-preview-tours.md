@@ -61,3 +61,9 @@ Before sharing either demo, open it in a fresh browser session. Click each highl
 An agent usually cannot open the signed-in Cloud preview, so it checks the tour in a local demo of the same revision before every Cloud launch. Click through every tip with browser automation and record a screenshot of each one. Launch Cloud only after each tip highlighted the intended control and each click produced the expected result. When relaunching the same revision, reuse the checked tour unchanged.
 
 Keep Cloud URLs private. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.
+
+## Check an extension in Cloud
+
+A fresh preview uses the checkout and its starter tools. Extensions installed only on your computer stay there. For example, to check Marmalade, open **Extensions** and find **Extension Lab** from `.pstdio/extensions/extension-lab`. Enable it if needed. Open **Marmalade** under **Examples** and check that the Great Wave picture and the layer thumbnails appear.
+
+Cloud loads each sandboxed view from a temporary browser URL. The preview build embeds images imported by the view in its JavaScript module. A relative path written as a string still has no server URL to resolve against. See [ADR 0178](../../adrs/0178-temporary-preview-webview-assets.md).
