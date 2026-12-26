@@ -4,13 +4,13 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createDb, createExtensionStorageDBService } from "pst-db";
+import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pst-db";
 import { openSqliteDatabase } from "pst-db/sqlite";
 import { createAssetBytesStorage } from "pst-storage";
 import { storageRecordId } from "pst-sync/records";
 import { EventBus } from "../../features/sync/event-bus";
 import { openSqliteAppDomain } from "../../open-sqlite-app-domain";
-import { stageSqliteRecords } from "./preferences";
+import { convertSqliteHome, stageSqliteRecords } from "./preferences";
 
 const body = Buffer.alloc(1_500_001, 23);
 const asset = {
@@ -20,7 +20,7 @@ const asset = {
 };
 const owner = { workbenchId: "p", extensionId: "example.notes" };
 const stamp = "2026-10-19T13:00:00.000Z";
-const seed = async (home: string) => {
+const seedLegacy = async (home: string, removeProject = false) => {
   const db = await createDb({ path: join(home, "pstdio.db") });
   const storageRoot = join(home, "storage");
   const bytes = createAssetBytesStorage(storageRoot);
@@ -60,10 +60,16 @@ const seed = async (home: string) => {
         },
       ],
     });
+    if (removeProject) expect(await createProjectsDBService(db.db).remove(owner.workbenchId)).toBe(true);
   } finally {
     await db.close();
   }
   const input = { home, deviceId: "device", projects: [], release: "0.53.0", startedAt: 110 };
+  return { input, storageRoot, bytes };
+};
+
+const seed = async (home: string) => {
+  const { input, storageRoot, bytes } = await seedLegacy(home);
   await stageSqliteRecords(input);
   expect((await stageSqliteRecords(input)).writes).toBe(0);
   const open = () =>
@@ -90,6 +96,25 @@ const seed = async (home: string) => {
   );
   return { open, path, bytes, input };
 };
+
+test("a live blob in a soft-deleted project stops conversion before the switch", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ps-blob-inactive-"));
+  try {
+    const { input, bytes } = await seedLegacy(home, true);
+    await expect(convertSqliteHome(input)).rejects.toThrow("inactive project");
+    expect(existsSync(join(home, "pstdio.db.lock/sqlite-upgrade.json"))).toBe(false);
+    expect(existsSync(join(home, ".pstdio-engine.json"))).toBe(false);
+    const original = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      expect(await createProjectsDBService(original.db).get(owner.workbenchId)).toBeNull();
+      await bytes.verify(owner, asset);
+    } finally {
+      await original.close();
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
 
 test("a promoted legacy blob becomes a local file once, with its stable ID and original scope", async () => {
   const home = await mkdtemp(join(tmpdir(), "ps-blob-"));

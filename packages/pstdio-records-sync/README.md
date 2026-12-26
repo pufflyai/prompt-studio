@@ -19,7 +19,8 @@ or rebuild a relay. Adoption of a complete state repairs covered sequences.
 
 The relay accepts protocol 2 while preserving protocol 1 capability responses,
 manifest routes and descendant retention through project cutover and the promised
-read window. No project cutover or API removal is implemented here.
+read window. Converted replicas request project cutover before founding or joining
+the records stream. The host controls when to connect them.
 
 Real-relay integration tests run through the repository's isolated PostgreSQL and
 object-store runner. See [ADR 0184](../../documentation/adrs/0184-records-on-items-per-space.md).

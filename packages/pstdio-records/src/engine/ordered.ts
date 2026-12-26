@@ -51,7 +51,11 @@ const refusalFor = (save: Save, canon: Map<string, RecordState | undefined>) => 
     const refused: SaveOutcome = { status: "refused", code: "kind_conflict", conflicts: kinds };
     return refused;
   }
-  if (save.conditional) {
+  // ADR 0139 keeps a plain multi-record save atomic. Text must still converge across peers.
+  const plainGroup =
+    save.changes.some((change) => change.id !== save.changes[0].id) &&
+    !save.changes.some((change) => change.text && Object.keys(change.text).length);
+  if (save.conditional || plainGroup) {
     const hits = save.changes.flatMap((change) =>
       conflicts(canon.get(change.id), change, save).map((path) => ({ id: change.id, path })),
     );

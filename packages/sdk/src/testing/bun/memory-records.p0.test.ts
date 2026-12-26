@@ -134,6 +134,7 @@ test("fixture observations and bytes cannot cross instances, and migrations retr
       throw new Error("Must not rerun");
     });
     expect(calls).toEqual([0, 0]);
+    await expect(a.records.migrate(0, async () => {})).rejects.toThrow("downgrade");
     expect(ids[0]).toBe(ids[1]);
     const bytes = new Uint8Array([1, 2]);
     const file = await a.storage.files.put({ name: "file", data: bytes });

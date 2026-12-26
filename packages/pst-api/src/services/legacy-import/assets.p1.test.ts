@@ -3,14 +3,17 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb } from "pst-db";
+import { resourceActivityOwnerId } from "pst-api-contracts";
+import { createAssetTransfersDBService, createDb } from "pst-db";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createAssetBytesStorage } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
 import { prepareOrderedOperation } from "pst-sync/records";
+import { publishedExtensionsId } from "pst-sync-contracts";
 import { openStore } from "pstdio-records";
+import { createAssetTransferService } from "../asset-transfer-service";
 import { createAppRecordsServices } from "../records/service";
-import { stageSqliteRecords } from "./preferences";
+import { convertSqliteHome, stageSqliteRecords } from "./preferences";
 
 const oldOwner = { workbenchId: "p", extensionId: "pstdio.pstdio-notes" };
 const owner = { projectId: "p", ownerId: "pstdio.notes" };
@@ -155,6 +158,53 @@ test("an unsent attachment removal keeps the original file in the confirmed base
       store.close();
     }
     await expect(stageSqliteRecords(input)).rejects.toThrow("Staged transfer verification");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("core uploads resume after conversion without modifying legacy transfer bytes", async () => {
+  const home = await mkdtemp(join(tmpdir(), "upgrade-core-transfers-"));
+  const storageRoot = join(home, "storage");
+  const bytes = createAssetBytesStorage(storageRoot);
+  const publication = { workbenchId: "p", extensionId: publishedExtensionsId };
+  const activity = { workbenchId: "p", extensionId: resourceActivityOwnerId };
+  try {
+    const db = await createDb({ path: join(home, "pstdio.db") });
+    try {
+      await db.pglite.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','PS',now(),now())",
+      );
+      const legacy = createAssetTransferService({ transfers: createAssetTransfersDBService(db.db), bytes });
+      await legacy.begin(publication, "package", next);
+      await legacy.append(publication, "package", 0, new Blob(["abc"]).stream());
+      await legacy.begin(activity, "attachment", asset);
+    } finally {
+      await db.close();
+    }
+
+    const input = { home, startedAt: 130, release: "0.53.0", deviceId: "device", projects: [] };
+    await stageSqliteRecords(input);
+    await convertSqliteHome(input);
+    const connection = openSqliteDatabase({ home, experimental: true });
+    const manager = createAppRecordsServices({
+      home,
+      storageRoot,
+      local: createSqliteCoreServices(connection.db),
+      deviceId: input.deviceId,
+    });
+    try {
+      const uploads = manager.records.forAssetTransfers({ projectId: "p", ownerId: "core" });
+      expect(await uploads.get("attachment")).toMatchObject({ status: "staging", uploadedByteLength: 0 });
+      expect(await uploads.get("package")).toMatchObject({ status: "staging", uploadedByteLength: 3 });
+      await uploads.append("package", 3, new Blob(["def"]).stream());
+      expect(await uploads.complete("package")).toMatchObject({ status: "complete", asset: next });
+      expect(await new Response(await uploads.read(next)).text()).toBe("abcdef");
+      expect(await bytes.progress(publication, "package")).toBe(3);
+    } finally {
+      await manager.records.close();
+      connection.close();
+    }
   } finally {
     await rm(home, { recursive: true, force: true });
   }
