@@ -84,7 +84,7 @@ export const ProjectAccess = ({ narrow }: { narrow: boolean }) => (
     <Stack as="ul" listStyleType="none" gap="xs">
       {permissions.map(({ title, icon, description }) => (
         <SimpleCard as="li" key={title}>
-          <SimpleCardBody px="xs" py="sm">
+          <SimpleCardBody px="xs" py="compact">
             <HStack gap="md" align={narrow ? "start" : "center"}>
               <Icon as={icon} boxSize="5" color="fg.muted" flexShrink="0" />
               <Stack

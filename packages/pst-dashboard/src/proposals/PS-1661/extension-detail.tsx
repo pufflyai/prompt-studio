@@ -149,7 +149,7 @@ const DetailFrame = (props: DetailProps) => {
           <Stack gap="0" h="full" minH="0">
             {header}
             <ScrollArea flex="1" minH="0">
-              <Stack px={narrow ? "md" : "xl"} pb="md" gap="md">
+              <Stack px={narrow ? "md" : "xl"} pb="md" gap="xl">
                 <ProjectAccess narrow={narrow} />
                 <ContributionFoldouts narrow={narrow} />
                 <SourceDetails extension={extension} available={available} narrow={narrow} />

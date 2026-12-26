@@ -85,7 +85,7 @@ const Section = (props: SectionProps) => {
         w="full"
         gap="md"
         px="xs"
-        py="sm"
+        py="compact"
         textAlign="start"
         cursor="pointer"
         borderRadius="xs"
@@ -114,7 +114,7 @@ const Section = (props: SectionProps) => {
 };
 
 export const ContributionFoldouts = ({ narrow }: { narrow: boolean }) => (
-  <Stack as="section" gap="sm">
+  <Stack as="section" gap="xs">
     <Text as="h2" textStyle="label/L/medium">
       What’s included
     </Text>
