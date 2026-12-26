@@ -34,7 +34,7 @@ Set `manager.image`, `relay.image`, and `workspaces.image` to digest-pinned imag
 The `workspaces.image` uses the Account Manager image from the same release and
 runs its workspace API entry point as a separate Deployment.
 Set `pocketcoder.image.repository` and `pocketcoder.image.digest` to the
-controller image built from `90ca8368d98b892627705dbb5106a5fdd36469c8`. This revision
+controller image built from `cda9baf17d9f0a08437fceb132013112f1390980`. This revision
 supports scoped sandbox frames and grants that last until the workspace deadline.
 Deploy it before running previews from this revision. Older controllers cannot
 serve extension frames. Roll back the preview checkout first if needed. Deploy this
