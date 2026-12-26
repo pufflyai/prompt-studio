@@ -50,17 +50,38 @@ const isStartupCache = (path: string) =>
       entry.isDirectory() && (entry.name === "extension-browser-install" || entry.name === "extension-revisions"),
   );
 
-// The CLI and desktop open their logs before the database starts. A failed launch
-// can also leave its empty lock directory behind.
 const startupEntry = (home: string, name: string) => {
   if (name === "cache") return isStartupCache(join(home, name));
   if (name === lockName || name.startsWith(`${lockName}-`)) return true;
-  if (name !== "logs.jsonl" && name !== "desktop-runtime.log" && name !== "logs.jsonl.lock") return false;
-  const path = join(home, name);
-  const entry = lstatSync(path);
-  return name !== "logs.jsonl.lock"
-    ? entry.isFile() && entry.nlink === 1
-    : entry.isDirectory() && readdirSync(path).length === 0;
+  if (name !== "logs.jsonl" && name !== "desktop-runtime.log") return false;
+  const entry = lstatSync(join(home, name));
+  return entry.isFile() && entry.nlink === 1;
+};
+
+// Desktop can still be writing a startup line while its API opens the database.
+// Acquiring the pst-paths lock can remove stale files in an unverified home.
+// Wait for writers to clear their own claims before accepting the empty directory.
+const logClaim = /^\d+-w\d+-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:choosing|waiting|active)$/;
+const isEmptyStartupHome = (home: string, initial: string[]) => {
+  const lock = "logs.jsonl.lock";
+  const valid = (names: string[]) => names.every((name) => name === lock || startupEntry(home, name));
+  if (!valid(initial)) return false;
+  if (!initial.includes(lock)) return true;
+  const path = join(home, lock);
+  const deadline = performance.now() + 2_000;
+  let delay = 1;
+  let waited = false;
+  while (lstatSync(path).isDirectory()) {
+    const claims = readdirSync(path, { withFileTypes: true });
+    // The writer can create a log or another entry immediately before releasing.
+    if (!claims.length) return !waited || valid(readdirSync(home));
+    const remaining = deadline - performance.now();
+    if (remaining <= 0 || claims.some((claim) => !claim.isFile() || !logClaim.test(claim.name))) return false;
+    Bun.sleepSync(Math.min(delay, Math.ceil(remaining)));
+    delay = Math.min(delay * 2, 32);
+    waited = true;
+  }
+  return false;
 };
 
 export const inspectSqliteHome = (home: string) => {
@@ -97,7 +118,7 @@ export const inspectSqliteHome = (home: string) => {
       throw new Error("Unrecognized SQLite home marker");
     return;
   }
-  if (entries.some((name) => !startupEntry(home, name)))
+  if (!isEmptyStartupHome(home, entries))
     throw new Error("SQLite requires an empty home on first use. No existing data was converted.");
 };
 
