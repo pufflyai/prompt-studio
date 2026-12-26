@@ -34,11 +34,18 @@ const ticketFiles = (storage: ReturnType<typeof plannerStorage>, ticketId: strin
 import { seedTicketIdentity, ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
 import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
-import { queuedRun } from "./archive-context.fixture";
+import { queuedRun, seedWorkspaceLinks } from "./archive-context.fixture";
 import { archiveTicketCommand } from "./archive-ticket";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
-import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
+import {
+  cleanupDeletedTicketCommand,
+  deleteTicketCommand,
+  recoverTicketCleanupHook,
+  resumeTicketCleanupCommand,
+} from "./delete-ticket";
+
+type CleanupJob = Parameters<typeof cleanupDeletedTicketCommand.run>[1];
 
 describe("archiveTicketCommand", () => {
   test("archives a ticket so it drops off the board", async () => {
@@ -106,7 +113,7 @@ describe("deleteTicketCommand", () => {
       expect(input.command).toEqual(cleanupDeletedTicketCommand.ref);
       expect(reads).toEqual([ticketAddresses(storage, ticket.id)]);
       jobs.push(String(input.input.params?.ticketId));
-      cleanup = Promise.resolve(cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id }));
+      cleanup = Promise.resolve(cleanupDeletedTicketCommand.run(ctx, input.input.params as CleanupJob));
       return queuedRun();
     };
     ctx.events.emit = async (event, payload) => {
@@ -281,19 +288,27 @@ describe("direct legacy ticket deletion", () => {
   });
 });
 
-test("an offline delete keeps blobs, links and hooks until the ordered deletion", async () => {
+test.each([
+  "dashboard",
+  "cli",
+] as const)("%s offline deletion recovers only on the originating device after restart", async (source) => {
   const storage = plannerStorage();
   const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Offline" } }));
   const blobs = ticketFiles(storage, ticket.id);
   await blobs.put({ name: "notes.md", data: new Uint8Array([5]) });
-  const [ctx] = makeCommandArgs({
+  const [first] = makeCommandArgs({
     storage,
     params: {},
-    overrides: { source: "cli", resource: { type: "ticket", id: ticket.id } },
+    overrides: { source, resource: { type: "ticket", id: ticket.id } },
   });
   const deletion = storage.records.deletion.bind(storage.records);
   let pending = true;
   storage.records.deletion = async (id) => (pending && id === ticket.id ? "pending" : deletion(id));
+  // Discard every in-memory job, as a stopped host does.
+  first.automation.enqueue = async () => queuedRun();
+  await deleteTicketCommand.run(first, {});
+  const [ctx] = makeCommandArgs({ storage, params: {} });
+  await seedWorkspaceLinks(ctx, [{ id: "unused", anchors_json: [{ type: "ticket", id: ticket.id }] }]);
   const actions: string[] = [];
   ctx.events.emit = async () => {
     actions.push("event");
@@ -302,26 +317,44 @@ test("an offline delete keeps blobs, links and hooks until the ordered deletion"
   ctx.resources.removed = async () => {
     actions.push("removed");
   };
-  ctx.workspaces.query = async () => {
-    actions.push("workspaces");
-    return { items: [], nextCursor: null };
+  ctx.workspaces.delete = async (id) => {
+    actions.push(id);
   };
-  const jobs: string[] = [];
+  const jobs: Parameters<typeof resumeTicketCleanupCommand.run>[1][] = [];
   ctx.automation.enqueue = async (input) => {
-    expect(input.command).toEqual(cleanupDeletedTicketCommand.ref);
-    expect(input.input.params?.ticketId).toBe(ticket.id);
-    expect(Date.parse(input.notBefore!)).toBeGreaterThan(Date.now());
-    jobs.push(input.key);
+    expect(input.command).toEqual(resumeTicketCleanupCommand.ref);
+    if (jobs.length) expect(Date.parse(input.notBefore!)).toBeGreaterThan(Date.now());
+    jobs.push(input.input.params!);
     return queuedRun();
   };
-  await deleteTicketCommand.run(ctx, {});
-  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id });
+  const opened = () =>
+    recoverTicketCleanupHook.run(
+      { ...ctx, eventId: recoverTicketCleanupHook.event.id, deliveryId: "reopen" },
+      { projectId: ctx.projectId },
+    );
+  const local = ctx.workspaces.getDevice;
+  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
+  await opened();
+  expect(jobs).toHaveLength(0);
+  ctx.workspaces.getDevice = local;
+  await opened();
+  expect(jobs).toHaveLength(1);
+  await resumeTicketCleanupCommand.run(ctx, jobs[0]!);
   expect(jobs).toHaveLength(2);
   expect(actions).toEqual([]);
   expect(await blobs.list()).toHaveLength(1);
+
   pending = false;
-  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id });
-  expect(actions).toEqual(["event", "workspaces", "removed"]);
+  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
+  await resumeTicketCleanupCommand.run(ctx, jobs[1]!);
+  ctx.workspaces.getDevice = local;
+  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id, intentId: "stale" });
+  expect(actions).toEqual([]);
+  await resumeTicketCleanupCommand.run(ctx, jobs[1]!);
+  await resumeTicketCleanupCommand.run(ctx, jobs[1]!);
+  await opened();
+  expect(jobs).toHaveLength(2);
+  expect(actions).toEqual(["event", "unused", "removed"]);
   expect(await blobs.list()).toHaveLength(0);
 });
 
@@ -336,7 +369,9 @@ test("a cleanup queued before a refused delete leaves a live ticket untouched", 
     overrides: { source: "dashboard", resource: { type: "ticket", id: ticket.id } },
   });
   const actions: string[] = [];
-  ctx.automation.enqueue = async () => {
+  let job: CleanupJob | undefined;
+  ctx.automation.enqueue = async ({ input }) => {
+    job = input.params as CleanupJob;
     actions.push("queued");
     return queuedRun();
   };
@@ -353,8 +388,29 @@ test("a cleanup queued before a refused delete leaves a live ticket untouched", 
       ? { operationId: input.operationId, state: "refused", conflicts: [] }
       : commit(input);
   await expect(deleteTicketCommand.run(ctx, {})).rejects.toThrow("kept changing");
-  await cleanupDeletedTicketCommand.run(ctx, { ticketId: ticket.id });
+  await cleanupDeletedTicketCommand.run(ctx, job!);
   expect(actions).toEqual(["queued"]);
   expect(await blobs.list()).toHaveLength(1);
   expect((await ticketsCollection(storage).get(ticket.id))?.title).toBe("Keep");
+});
+
+test("recovered deletions report a workspace cleanup failure without repeating the deletion", async () => {
+  const storage = plannerStorage();
+  const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Removed" } }));
+  const [ctx] = makeCommandArgs({
+    storage,
+    params: {},
+    overrides: { source: "dashboard", resource: { type: "ticket", id: ticket.id } },
+  });
+  ctx.automation.enqueue = async () => queuedRun();
+  await deleteTicketCommand.run(ctx, {});
+  await seedWorkspaceLinks(ctx, [{ id: "unused", anchors_json: [{ type: "ticket", id: ticket.id }] }]);
+  let attempts = 0;
+  ctx.workspaces.delete = async () => {
+    attempts++;
+    throw new Error("Provider unavailable");
+  };
+  await expect(resumeTicketCleanupCommand.run(ctx, {})).rejects.toThrow("Workspace cleanup failed");
+  await resumeTicketCleanupCommand.run(ctx, {});
+  expect(attempts).toBe(1);
 });

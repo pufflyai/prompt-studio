@@ -10,6 +10,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
 import { plannerCommands } from "./src/commands";
+import { recoverTicketCleanupHook } from "./src/commands/delete-ticket";
 import {
   discloseParent,
   parentLane,
@@ -206,6 +207,7 @@ export default defineExtension({
     reviewRequestCleanupHook,
     requestActivityHook,
     recoverRequestActivityHook,
+    recoverTicketCleanupHook,
   ],
 
   commandPaletteResources: [

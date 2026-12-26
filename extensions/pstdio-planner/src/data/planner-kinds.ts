@@ -15,7 +15,7 @@ export const plannerKinds = {
   "planner-review-request-outcomes": {},
   "timeline.write-claims": {},
   "timeline.placements": { indexes: [{ equality: ["/value/deadlineId"] }] },
-  "ticket-cleanup": { indexes: [{ equality: ["/reference"] }] },
+  "ticket-cleanup": { indexes: [{ equality: ["/reference"] }, { equality: ["/deviceId"] }] },
   templates: {},
   "template-preferences": {},
   "ticket-statuses": {},
