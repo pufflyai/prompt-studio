@@ -64,6 +64,12 @@ Keep Cloud URLs private. Give authorized reviewers the workspace ID so they can 
 
 ## Check an extension in Cloud
 
-A fresh preview uses the checkout and its starter tools. Extensions installed only on your computer stay there. For example, to check Marmalade, open **Extensions** and find **Extension Lab** from `.pstdio/extensions/extension-lab`. Enable it if needed. Open **Marmalade** under **Examples** and check that the Great Wave picture and the layer thumbnails appear.
+Open **Extensions** and find **Extension Lab** in the project. Open
+**Marmalade** and check the artwork in both the canvas and inspector.
+In the browser network panel, the frame request should return 201, followed
+by a runtime document, JavaScript modules, styles and an image. Relative
+files load under the same private frame path. Redact that path in reports.
 
-Cloud loads each sandboxed view from a temporary browser URL. The preview build embeds images imported by the view in its JavaScript module. A relative path written as a string still has no server URL to resolve against. See [ADR 0178](../../adrs/0178-temporary-preview-webview-assets.md).
+If the frame request fails, check the [controller revision](../../../infra/helm/README.md)
+and whether the preview is still active. The sandbox needs the controller's
+read-only frame route. Keep the extension's normal asset imports.

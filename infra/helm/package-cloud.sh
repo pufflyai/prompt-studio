@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The Cloud controller needs the upstream account-scoped activity routes.
+# The Cloud controller supplies read-only sandbox frames and account-scoped activity.
 # Bundle the chart from the exact source revision used for the controller image.
-pocketcoder_revision=b02c0cd0af7314b6c8df0afdcde1f56016303747
-pocketcoder_version=0.15.5-post.b02c0cd0
+pocketcoder_revision=5f65b6174e39ad65c95d7375975766daa16de061
+pocketcoder_version=0.15.5-post.5f65b617
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 destination="${1:-$PWD}"
 mkdir -p "$destination"
