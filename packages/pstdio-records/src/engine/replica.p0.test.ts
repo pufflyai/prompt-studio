@@ -241,6 +241,39 @@ describe("ordered merge and durable outcomes", () => {
 });
 
 describe("joining an existing stream without losing local edits", () => {
+  test("joining replays only the text graphs that still match their canonical fields", async () => {
+    const replica = open();
+    const retained = textEdit(undefined, "current", 1);
+    // A previous schema stored these two plain fields as collaborative text.
+    replica.applyBatches([
+      batch(1, "B", [
+        {
+          id: "r",
+          kind: "test/item",
+          text: {
+            "/body": retained,
+            "/title": textEdit(undefined, "old", 2),
+            "/removed": textEdit(undefined, "gone", 3),
+          },
+        },
+      ]),
+    ]);
+    replica.applyBatches([batch(2, "B", [{ ...edit("r", { "/title": "replacement" }), unset: ["/removed"] }])]);
+    const expected = { body: "current", title: "replacement" };
+    expect(replica.store.get("r")?.val).toEqual(expected);
+    replica.prepareJoin();
+    await replica.store.durable();
+    expect(replica.store.get("r")?.val).toEqual(expected);
+    const dir = replica.store.opts.dir!;
+    replica.store.close();
+    const restored = open(dir);
+    const saves = restored.store.pending().map((entry) => entry.save);
+    expect(saves[0]?.changes[0].set).toEqual({ "/title": "replacement" });
+    expect(saves[0]?.changes[0].text).toEqual({ "/body": retained });
+    restored.applyBatches([{ seq: 1, device: "A", counter: 1, saves }]);
+    expect(restored.store.get("r")?.val).toEqual(expected);
+  });
+
   test("pending changes survive preparation, restart, adoption and final ordered conflict", async () => {
     const r = open(undefined, "A");
     r.orderer = new LocalOrderer();
