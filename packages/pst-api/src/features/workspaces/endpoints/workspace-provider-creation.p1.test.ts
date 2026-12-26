@@ -150,7 +150,8 @@ describeProjectApp("workspace provider creation", (setup) => {
     cloudAvailable = true;
     const project = await createProject();
     const response = await app.request(`/v1/projects/${project.id}/workspace-providers/query`);
-    expect(await response.json()).toEqual([
+    expect(response.status).toBe(200);
+    expect((await response.json()).items).toEqual([
       expect.objectContaining({ id: "example.cloud", label: "Cloud environment", params: cloudProvider.params }),
     ]);
   });

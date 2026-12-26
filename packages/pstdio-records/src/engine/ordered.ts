@@ -121,21 +121,32 @@ const loadRecords = (context: OrderedContext, changes: Change[]) => {
   }
 };
 
+// Only a single policy-owned row may be recomputed. Mixed conflicts, explicit
+// conditions and structural refusals must stop the original atomic group.
+const canReconcile = (context: OrderedContext, save: Save, refusal: SaveOutcome) => {
+  const { conflicts, code } = refusal;
+  if (save.conditional || code || !conflicts?.length || !context.policy?.canReconcileDerivedRow) return false;
+  const row = context.canon.get(conflicts[0]!.id);
+  if (!row || row.deleted || conflicts.some(({ id }) => id !== row.id)) return false;
+  return context.policy.canReconcileDerivedRow({ row: structuredClone(row), save });
+};
+
 const applyOrderedSave = (context: OrderedContext, save: Save, position: number) => {
   validateUpdate(() => validateChanges(save.changes, context.store.schema, false));
   loadRecords(context, save.changes);
   // Store reads and local policy failures remain outside invalid-wire classification.
   const originalRefusal = context.policy && validateUpdate(() => refusalFor(save, context.canon));
-  const planned = originalRefusal
-    ? { refused: originalRefusal }
-    : context.policy?.({
-        save,
-        get(id) {
-          if (!context.canon.has(id)) context.canon.set(id, canonicalOf(context.store.get(id)));
-          const row = context.canon.get(id);
-          return row ? structuredClone(row) : undefined;
-        },
-      });
+  const planned =
+    originalRefusal && !canReconcile(context, save, originalRefusal)
+      ? { refused: originalRefusal }
+      : context.policy?.({
+          save,
+          get(id) {
+            if (!context.canon.has(id)) context.canon.set(id, canonicalOf(context.store.get(id)));
+            const row = context.canon.get(id);
+            return row ? structuredClone(row) : undefined;
+          },
+        });
   let outcome: SaveOutcome;
   let effective = save;
   if (planned && "refused" in planned) outcome = planned.refused;
