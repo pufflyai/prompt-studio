@@ -128,6 +128,8 @@ interface KanbanRendererListRowProps {
   selectedItemId: string | null;
   activeDropTargetId: string | null;
   draggedItemId: string | null;
+  /** False when dropping the dragged row here would change nothing. */
+  acceptsDrop?: boolean;
   offset?: number;
   groupDrop?: { first: boolean; last: boolean };
   onDraggedItemChange: (item: { id: string; height: number } | null) => void;
@@ -150,7 +152,7 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
   } = props;
   const { item, isGroup, canExpand } = row;
   const isSelected = item.id === selectedItemId;
-  const canDropHere = Boolean(item.onDropRow) && item.id !== draggedItemId;
+  const canDropHere = Boolean(item.onDropRow) && item.id !== draggedItemId && props.acceptsDrop !== false;
   const isDropTarget = canDropHere && item.id === activeDropTargetId;
   const rowItem = buildListRowItem(item, canExpand);
   const toggleExpanded = () => onExpandedChange(row.id, !isExpanded);

@@ -10,6 +10,24 @@ export const boardDropTarget = (event: DragEvent<HTMLDivElement>) => {
 
 export type BoardDropTarget = { cell: string } & ReturnType<typeof boardDropTarget>;
 
+/**
+ * The target a drag may highlight, or undefined when releasing there changes nothing. A sorted view owns the order
+ * inside a column: it only accepts drops that change the card's column, lane or group, and ignores where the card
+ * would be inserted.
+ */
+export const acceptedDropTarget = (
+  next: BoardDropTarget,
+  dragged: { id: string; cell: string; groupKey?: string },
+  manualOrder: boolean,
+): BoardDropTarget | undefined => {
+  if (next.beforeItemId === dragged.id) return;
+  if (manualOrder) return next;
+  // Without a group key a drop keeps the card's group, so only another group changes it within the same column.
+  const keepsGroup = next.targetGroupKey === undefined || next.targetGroupKey === dragged.groupKey;
+  if (next.cell === dragged.cell && keepsGroup) return;
+  return { ...next, beforeItemId: undefined };
+};
+
 export const columnDropFeedback = (target: BoardDropTarget | undefined, cell: string) => {
   const active = target?.cell === cell ? target : undefined;
   const kind = active && (active.targetGroupKey === undefined ? "column" : "group");

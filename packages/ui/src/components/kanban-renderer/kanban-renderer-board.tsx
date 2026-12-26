@@ -4,7 +4,7 @@ import { type ComponentProps, type ComponentType, type DragEvent, type ReactNode
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { boardContentProps } from "./board-content-props";
-import { type BoardDropTarget, boardDropTarget, columnDropFeedback } from "./board-drop";
+import { acceptedDropTarget, type BoardDropTarget, boardDropTarget, columnDropFeedback } from "./board-drop";
 import { BoardColumnCards } from "./kanban-renderer-board-column";
 import { ColumnHeader } from "./kanban-renderer-board-column-header";
 import { KanbanRendererCard } from "./kanban-renderer-card";
@@ -77,6 +77,7 @@ interface KanbanRendererBoardProps {
 
 export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   const { columns, selectedItemId = null, onMoveItem, onMoveToGroup, onCreateStart, onColumnAction } = props;
+  const manualOrder = props.manualOrder !== false;
   // A page can append cards to a different column while this column's boundary stays visible.
   const loadedPage = props.pageCursor ?? columns.reduce((count, column) => count + column.items.length, 0);
   const columnRecipe = useSlotRecipe({ key: "kanbanBoardColumn" });
@@ -85,20 +86,27 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
 
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [target, setTarget] = useState<BoardDropTarget>();
-  const [dragged, setDragged] = useState<{ id: string; key: string | null; height: number }>();
+  const [dragged, setDragged] = useState<{
+    id: string;
+    key: string | null;
+    height: number;
+    cell: string;
+    groupKey?: string;
+  }>();
   const [revealedItemId, setRevealedItemId] = useState<string | null>(null);
   const panViewportProps = useBoardPan();
   const dragScroll = useBoardDragScroll();
 
-  const handleDragStart = (itemId: string) => (event: DragEvent<HTMLDivElement>) => {
+  const handleDragStart = (cell: string) => (itemId: string) => (event: DragEvent<HTMLDivElement>) => {
     event.dataTransfer.setData("text/plain", itemId);
     event.dataTransfer.effectAllowed = "move";
+    const entry = event.currentTarget.closest<HTMLElement>("[data-board-entry]");
     setDragged({
       id: itemId,
-      height:
-        event.currentTarget.closest<HTMLElement>("[data-board-entry]")?.offsetHeight ??
-        event.currentTarget.offsetHeight,
+      height: entry?.offsetHeight ?? event.currentTarget.offsetHeight,
       key: event.currentTarget.closest<HTMLElement>("[data-board-key]")?.dataset.boardKey ?? null,
+      cell,
+      groupKey: entry?.dataset.groupKey,
     });
     dragScroll.startDrag(event, itemId);
   };
@@ -111,8 +119,8 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   const handleDragOver = (cell: string) => (event: DragEvent<HTMLDivElement>) => {
     if (!dragged) return;
     event.preventDefault();
-    const next = boardDropTarget(event);
-    if (next.beforeItemId === dragged.id) {
+    const next = acceptedDropTarget({ cell, ...boardDropTarget(event) }, dragged, manualOrder);
+    if (!next) {
       event.dataTransfer.dropEffect = "none";
       setTarget(undefined);
       return;
@@ -123,7 +131,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
       target.targetGroupKey !== next.targetGroupKey ||
       target.beforeItemId !== next.beforeItemId
     )
-      setTarget({ cell, ...next });
+      setTarget(next);
   };
 
   const handleDragLeave = (cell: string) => (event: DragEvent<HTMLDivElement>) => {
@@ -134,13 +142,15 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   const lanes = props.swimlanes;
   const rows = lanes ?? [undefined];
   const paging = useSwimlanePaging(lanes && !dragged && !props.loadingMore ? props.onLoadMore : undefined);
-  const drop = (event: DragEvent<HTMLDivElement>, columnId: string, lane?: Swimlane) => {
-    const { beforeItemId, targetGroupKey } = boardDropTarget(event);
+  const drop = (event: DragEvent<HTMLDivElement>, cell: string, columnId: string, lane?: Swimlane) => {
     event.preventDefault();
     event.stopPropagation();
     handleDragEnd();
     const itemId = event.dataTransfer.getData("text/plain");
-    if (!itemId || itemId === beforeItemId || itemId !== dragged?.id || !canDropInLane(lane, itemId)) return;
+    if (!itemId || itemId !== dragged?.id || !canDropInLane(lane, itemId)) return;
+    const accepted = acceptedDropTarget({ cell, ...boardDropTarget(event) }, dragged, manualOrder);
+    if (!accepted) return;
+    const { beforeItemId, targetGroupKey } = accepted;
     setRevealedItemId(itemId);
     if (onMoveItem) onMoveItem(itemId, columnId, { beforeItemId, targetGroupKey, targetLane: lane?.value });
     else if (targetGroupKey) onMoveToGroup?.(itemId, targetGroupKey, { beforeItemId });
@@ -246,7 +256,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
                     flex="1 0 260px"
                     onDragOver={handleDragOver(cell)}
                     onDragLeave={handleDragLeave(cell)}
-                    onDrop={(event) => drop(event, column.id, lane)}
+                    onDrop={(event) => drop(event, cell, column.id, lane)}
                   >
                     {!lane && (
                       <>
@@ -262,9 +272,10 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
                       column={column}
                       selectedItemId={selectedItemId}
                       draggedKey={dragged?.key ?? null}
-                      draggedHeight={target && props.manualOrder !== false ? dragged?.height : undefined}
+                      manualOrder={manualOrder}
+                      draggedHeight={target && manualOrder ? dragged?.height : undefined}
                       revealedItemId={revealedItemId}
-                      onDragStart={handleDragStart}
+                      onDragStart={handleDragStart(cell)}
                       onDragEnd={handleDragEnd}
                       target={feedback.active}
                       onLeaveColumn={(direction) =>
