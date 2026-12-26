@@ -1277,3 +1277,32 @@ test("a deferred delivery absent from a complete scan no longer stalls the gatew
     jest.useRealTimers();
   }
 });
+
+test("an unrelated extension reload pauses checks without replacing the Slack worker", async () => {
+  const running = { ...baseConnection, health: "verified" as const };
+  const { ctx } = await setup(running);
+  mockWorker(ctx, async () => "verified");
+  const execute = ctx.commands.execute;
+  let calls = 0;
+  ctx.commands.execute = (async (...args) => {
+    if (++calls === 1)
+      return {
+        ok: false,
+        status: "rejected",
+        code: "extension_runtime_generation_stale",
+        reason: "reloading",
+      } as never;
+    return execute(...args);
+  }) as typeof execute;
+  const monitor = monitorGateway(ctx, running, "gateway", JSON.stringify([null, "now"]));
+  try {
+    expect(await monitor.active()).toBe(true);
+    expect(calls).toBe(2);
+    expect(monitor.signal.aborted).toBe(false);
+    ctx.extensions!.list = async () => ({ extensions: [] }) as never;
+    expect(await monitor.active()).toBe(false);
+    expect(monitor.signal.aborted).toBe(true);
+  } finally {
+    monitor.close();
+  }
+});

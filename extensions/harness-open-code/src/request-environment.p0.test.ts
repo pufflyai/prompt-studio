@@ -327,3 +327,75 @@ test.each([
     await harness.dispose!(ctx);
   }
 });
+
+test("a new CLI peer cannot inherit a shell list captured before its shell started", async () => {
+  const { createRequestEnvironment } = await import("./request-environment");
+  const first = Promise.withResolvers<Response>();
+  const finished = Promise.withResolvers<{ status: "completed" }>();
+  let calls = 0;
+  const row = (pid: number) => ({
+    status: "running",
+    pid,
+    metadata: { sessionID: "session" },
+    time: { started: Date.now() + 1 },
+  });
+  const env = createRequestEnvironment(
+    async (_url, init) => {
+      if (init?.method === "PUT") return new Response(null, { status: 204 });
+      if (++calls === 1) return first.promise;
+      return Response.json({ data: [row(2)] });
+    },
+    async (run) => run("http://localhost", { pid: 3, running: true, url: "http://localhost", dispose: async () => {} }),
+  );
+  const input = { ...request("host"), bindCli: async () => {} };
+  const session = await env.withRequest(input, async (prepare) => {
+    await prepare("session");
+    return { done: finished.promise, stop: () => {} };
+  });
+  const a = session.ownsCliShell!([1]);
+  const b = session.ownsCliShell!([2]);
+  first.resolve(Response.json({ data: [row(1)] }));
+  const results = await Promise.all([a, b]);
+  finished.resolve({ status: "completed" });
+  await session.done;
+  expect(results).toEqual([true, true]);
+});
+
+test("a slow resume reserves its session but only binds the CLI after history loads", async () => {
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  let registered = false;
+  const harness = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    isPortOpen: async () => false,
+    startServer: async () => ({ pid: 42, running: true, url: "http://localhost:4096", dispose: async () => {} }),
+    fetcher: async (url) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith("/message")) {
+        entered.resolve();
+        await resume.promise;
+        return emptyMessages();
+      }
+      if (path.endsWith("/prompt")) return acceptedPrompt();
+      return new Response(null, { status: 204 });
+    },
+  });
+  const input = {
+    ...request("host", "unused"),
+    agentSessionId: "native",
+    bindCli: async () => {
+      registered = true;
+    },
+  };
+  const running = harness.resume(ctx, input);
+  try {
+    await entered.promise;
+    expect(registered).toBe(false);
+    await expect(harness.resume(ctx, input)).rejects.toThrow("already has an active request");
+  } finally {
+    resume.resolve();
+    await (await running).done;
+    await harness.dispose!(ctx);
+  }
+  expect(registered).toBe(true);
+});

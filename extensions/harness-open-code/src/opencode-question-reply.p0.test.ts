@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { HarnessContext } from "@pstdio/sdk/extensions";
 import { createOpencodeHarness } from "./harness";
+import { ctx as harnessFixture } from "./harness.test-helpers";
 import { acceptedPrompt, nativeMessagesResponse } from "./native-api.test-helpers";
 import { recordingSink } from "./opencode-session-poller.test-helpers";
 import type { OpencodeSessionMessage } from "./opencode-types";
@@ -8,14 +9,7 @@ import type { OpencodeSessionMessage } from "./opencode-types";
 const ctx: HarnessContext = {
   extensionId: "pstdio.harness-open-code",
   name: "harness-open-code",
-  connections: {
-    request: async () => {
-      throw new Error("No connections are configured in this test");
-    },
-    stream: async function* () {
-      yield { type: "end" } as const;
-    },
-  },
+  connections: harnessFixture.connections,
   process: {
     ...{
       spawn: () => {

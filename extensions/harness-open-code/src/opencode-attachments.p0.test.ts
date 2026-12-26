@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessAttachment, HarnessContext, SessionMessage } from "@pstdio/sdk/extensions";
 import { createOpencodeHarness } from "./harness";
+import { ctx as harnessFixture } from "./harness.test-helpers";
 import { acceptedPrompt, nativeMessagesResponse } from "./native-api.test-helpers";
 import { messagesFromPatches, recordingSink } from "./opencode-session-poller.test-helpers";
 
@@ -14,14 +15,7 @@ const notesDataUrl = `data:text/plain;base64,${Buffer.from("hello notes").toStri
 const ctx: HarnessContext = {
   extensionId: "pstdio.harness-open-code",
   name: "harness-open-code",
-  connections: {
-    request: async () => {
-      throw new Error("No connections are configured in this test");
-    },
-    stream: async function* () {
-      yield { type: "end" } as const;
-    },
-  },
+  connections: harnessFixture.connections,
   process: {
     ...{
       spawn: () => {

@@ -24,6 +24,18 @@ type Snapshot = { agentId: string; identityRevision: string; memoryRevision: str
 const workspaceUnavailable = () =>
   Object.assign(new Error("The Slack thread workspace is unavailable."), { code: "target_unavailable" });
 
+const setupFailure = (projectId: string, diagnostic?: string | null) => {
+  // Workspace setup exposes only the hook diagnostic text. Preserve a reload as a
+  // transient refusal so Channels rechecks the receipt and audience on its next pass.
+  const failed = `Extension runtime load failed for project ${projectId}`;
+  if (diagnostic === failed || diagnostic?.endsWith(` threw: ${failed}`))
+    return Object.assign(new Error(failed), { code: "extension_runtime_load_failed" });
+  const reload = `Extension runtime load for project ${projectId} was invalidated before it could publish`;
+  if (diagnostic === reload || diagnostic?.endsWith(` threw: ${reload}`))
+    return Object.assign(new Error(reload), { code: "extension_runtime_generation_stale" });
+  return workspaceUnavailable();
+};
+
 const pending = (workspace: ExtensionWorkspace) => workspace.initializing || workspace.providerState === "provisioning";
 
 const ready = (workspace: ExtensionWorkspace) =>
@@ -150,7 +162,7 @@ export async function externalWorkspace(
     const { workspace } = made;
     if (!pending(workspace) && !ready(workspace)) {
       await cleanUnadmittedFolder(ctx, key, workspace.id);
-      throw workspaceUnavailable();
+      throw setupFailure(ctx.projectId, workspace.setupError);
     }
     try {
       // A folder still being prepared is bound too, so a later edit can find and remove it.
