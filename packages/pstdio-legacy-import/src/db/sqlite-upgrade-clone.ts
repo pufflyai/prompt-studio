@@ -2,12 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants, createReadStream } from "node:fs";
 import { copyFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, statfs } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { artifactProjectionArchive } from "./artifact-projection-admission";
 import { flushDirectory, hasCurrentIdentity } from "./pglite-home-recovery";
 import { acquirePgliteLock } from "./pglite-lock";
 import { hasUpgradeSnapshots } from "./upgrade-snapshot";
 
 type Upgrade = { home: string; startedAt?: number; release: string };
-type Clone = { startedAt: number; work: string; path: string; backup: string };
+type Clone = { original: string; startedAt: number; work: string; path: string; backup: string };
 const database = "pstdio.db";
 // The released engine stores index nodes and recovery payloads outside the PostgreSQL directory.
 export const roots = [database, `${database}-documents`, `${database}-index-nodes`, `${database}-recovery`];
@@ -49,6 +50,25 @@ export const sha256 = async (path: string) => {
   return hash.digest("hex");
 };
 
+// The archive stays in the home alongside other exports. Bind just these two
+// files to the source manifest so retries cannot lose or replace an admission.
+export const mirrorEvidence = async (home: string) => {
+  const archive = artifactProjectionArchive(join(home, database));
+  const folder = await info(dirname(archive));
+  if (!folder) return;
+  if (!folder.isDirectory()) throw new Error("Invalid file mirror archive directory");
+  const digest = async (path: string) => {
+    const file = await info(path);
+    if (!file) return;
+    if (!file.isFile() || file.nlink !== 1) throw new Error("Invalid file mirror evidence");
+    return sha256(path);
+  };
+  const roots = await digest(archive);
+  const proof = await digest(`${archive}.admission.json`);
+  if (roots) return { roots, proof };
+  if (proof) throw new Error("Missing file mirror archive for admission evidence");
+};
+
 export const durable = async (path: string, value: string) => {
   const file = await open(path, "wx", 0o600);
   try {
@@ -81,11 +101,12 @@ export const manifest = async (
   source: string,
   release: string,
   tree: Awaited<ReturnType<typeof inventory>>,
+  mirrors?: Awaited<ReturnType<typeof mirrorEvidence>>,
 ) => {
   const files = [];
   for (const entry of tree.files) files.push({ ...entry, sha256: await sha256(join(root, entry.path)) });
   const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
-  return JSON.stringify({ source, release, bytes, folders: tree.folders, files });
+  return JSON.stringify({ source, release, bytes, folders: tree.folders, files, mirrors });
 };
 
 // The writer lock covers selecting the attempt, cloning, and eventual publication.
@@ -149,11 +170,12 @@ const prepare = async (home: string, input: Upgrade) => {
   );
   if (!(await hasCurrentIdentity(join(home, database))))
     throw new Error("Unsupported legacy database for SQLite upgrade");
+  const mirrors = await mirrorEvidence(home);
   const startedAt = await upgradeStart(home, input);
   const backup = join(home, "backups", `sqlite-upgrade-${startedAt}`);
   const { release } = input;
   const work = join(backup, "work");
-  const clone = { startedAt, work, path: join(work, database), backup };
+  const clone = { original: join(home, database), startedAt, work, path: join(work, database), backup };
   const existing = await info(backup);
   if (existing) {
     if (!existing.isDirectory() || !(await lstat(work)).isDirectory()) throw new Error("Invalid SQLite upgrade backup");
@@ -161,7 +183,7 @@ const prepare = async (home: string, input: Upgrade) => {
     const done = await readFile(join(backup, "done"), "utf8");
     if (
       done !== createHash("sha256").update(saved).digest("hex") ||
-      saved !== (await manifest(home, home, release, tree))
+      saved !== (await manifest(home, home, release, tree, mirrors))
     )
       throw new Error("SQLite upgrade source or backup changed. Start a new upgrade.");
     // The engine mutates the clone. Never overwrite that progress or follow links on reopen.
@@ -188,8 +210,8 @@ const prepare = async (home: string, input: Upgrade) => {
   await mkdir(staging, { mode: 0o700 });
   const target = join(staging, "work");
   await cloneFiles(home, target, tree);
-  const saved = await manifest(home, home, release, tree);
-  if (saved !== (await manifest(target, home, release, tree)))
+  const saved = await manifest(home, home, release, tree, mirrors);
+  if (saved !== (await manifest(target, home, release, tree, mirrors)))
     throw new Error("SQLite upgrade copy verification failed");
   await durable(join(staging, "backup.json"), saved);
   await durable(join(staging, "done"), createHash("sha256").update(saved).digest("hex"));

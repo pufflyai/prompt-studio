@@ -12,10 +12,10 @@ import { convertSqliteHome } from "./preferences";
 import { address, fixture } from "./records.fixture";
 import { interruptLocalUpgrade, switchInput } from "./switch.fixture";
 
-const temporary = async (run: (home: string) => Promise<void>) => {
+const temporary = async (run: (home: string) => Promise<void>, size?: number) => {
   const home = await mkdtemp(join(tmpdir(), "ps-switch-"));
   try {
-    await fixture(home, false);
+    await fixture(home, false, false, size);
     await run(home);
   } finally {
     await rm(home, { recursive: true, force: true });
@@ -195,5 +195,61 @@ test(
       await convertSqliteHome(input);
       expect(await files.get(ref)).toBe(secret);
     }),
+  30000,
+);
+
+test(
+  "an unresolved archived mirror owner blocks SQLite publication without changing the original evidence",
+  () =>
+    temporary(async (home) => {
+      const legacy = join(home, "pstdio.db");
+      const exports = `${legacy}-migration-exports`;
+      const archive = join(exports, "artifact_file_projection_roots.jsonl");
+      await mkdir(exports, { recursive: true });
+      const roots = `${JSON.stringify({ projection_key: "a".repeat(64) })}\n`;
+      await writeFile(archive, roots);
+      const db = await createDb({ path: legacy });
+      await db.close();
+      const proof = await readFile(`${archive}.admission.json`, "utf8");
+      expect(JSON.parse(proof)).toMatchObject({ admitted: [] });
+      const original = await digest(join(legacy, "global/pg_control"));
+
+      await expect(convertSqliteHome(switchInput(home))).rejects.toThrow("owner needs repair");
+      expect(existsSync(join(home, "pstdio.db.lock/sqlite-upgrade.json"))).toBe(false);
+      expect(existsSync(join(home, "app.db"))).toBe(false);
+      expect(await digest(join(legacy, "global/pg_control"))).toBe(original);
+      expect(await readFile(archive, "utf8")).toBe(roots);
+      expect(await readFile(`${archive}.admission.json`, "utf8")).toBe(proof);
+    }, 1),
+  30000,
+);
+
+test(
+  "an admitted mirror survives purge, but changed admission evidence blocks a switch restart",
+  () =>
+    temporary(async (home) => {
+      const input = switchInput(home);
+      const folder = join(home, "pstdio.db-migration-exports");
+      await mkdir(folder, { recursive: true });
+      const archive = join(folder, "artifact_file_projection_roots.jsonl");
+      const key = "c".repeat(64);
+      await writeFile(archive, `${JSON.stringify({ projection_key: key })}\n`);
+      const roots = createHash("sha256")
+        .update(JSON.stringify([key]))
+        .digest("hex");
+      const proof = JSON.stringify({ format: 1, roots, admitted: [key] });
+      await writeFile(`${archive}.admission.json`, proof);
+      await expect(
+        convertSqliteHome(input, (phase) => {
+          if (phase === "committed") throw new Error("interrupted");
+        }),
+      ).rejects.toThrow("interrupted");
+      await writeFile(`${archive}.admission.json`, JSON.stringify({ format: 1, roots, admitted: [] }));
+      await expect(convertSqliteHome(input)).rejects.toThrow("changed");
+      expect(existsSync(join(home, "app.db"))).toBe(false);
+      await writeFile(`${archive}.admission.json`, proof);
+      await convertSqliteHome(input);
+      expect(existsSync(join(home, "app.db"))).toBe(true);
+    }, 1),
   30000,
 );

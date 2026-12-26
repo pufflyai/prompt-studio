@@ -1,5 +1,5 @@
 import { cutoverProject, serviceAddress } from "pst-sync/relay";
-import { type CutoverResult, sequenceSchema, syncIdSchema } from "pst-sync-contracts";
+import { type CutoverResult, type StateInfo, sequenceSchema, syncIdSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { adoptLatestState, publishLatestState, type StateInput } from "./latest-state";
 
@@ -35,6 +35,17 @@ const completeness = (legacy: ConvertedSpace, heads: CutoverResult) => {
   return JSON.stringify([legacy, Array.from(frozen).sort(([a], [b]) => (a < b ? -1 : 1))]);
 };
 
+const resumeFoundation = async (input: StateInput, legacy: ConvertedSpace, state: StateInfo) => {
+  const meta = input.replica.meta();
+  // A crash can leave the founder's durable adoption ahead of marker cleanup.
+  // Normal catch-up will read any newer peer compaction once the marker is cleared.
+  if (meta.epoch === 1 && legacy.foundingStateId && meta.manifest === legacy.foundingStateId) return true;
+  // A previous attempt can have won the CAS but lost its reply. A different
+  // foundation must pass the full converted-peer check before adopting its pages.
+  if (state.stateId !== legacy.foundingStateId) return adoptLatestState(input, state, "converted-peer");
+  return adoptLatestState(input, state, true);
+};
+
 // An explicit decision applies once to this connection, cursor and frozen head set.
 // It cannot authorize publication into a different space or replace a competing founder.
 export const prepareConvertedSpace = async (
@@ -58,13 +69,7 @@ export const prepareConvertedSpace = async (
   const remote = await input.relay.read(0);
   signal.throwIfAborted();
   if (remote.state) {
-    // The replica checks the full first-epoch pages against the converted canonical
-    // values and histories. Compaction retains stamps needed to protect newer writes.
-    if (remote.state.stateId !== legacy.foundingStateId) {
-      return adoptLatestState(input, remote.state, "converted-peer");
-    }
-    // A previous attempt can have won the CAS but lost its reply.
-    if (meta.manifest !== remote.state.stateId) await adoptLatestState(input, remote.state, true);
+    if (!(await resumeFoundation(input, legacy, remote.state))) return false;
   } else {
     if (remote.lastSequence !== 0 || meta.epoch !== 0 || meta.joined) return false;
     const state = completeness(legacy, heads);
