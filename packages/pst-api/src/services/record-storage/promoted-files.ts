@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { assetReferenceSchema } from "pst-api-contracts";
 import { historicalExtensionId } from "pst-api-contracts/extension-host";
-import { files, meta, type SqliteDbClient } from "pst-db/sqlite";
+import { createSqliteCoreServices, files, meta, type SqliteDbClient } from "pst-db/sqlite";
 import { adoptExtensionAsset, createAssetBytesStorage } from "pst-storage";
 import { storageRecordId } from "pst-sync/records";
 import { z } from "zod";
@@ -43,6 +43,16 @@ const readProgress = (db: SqliteDbClient) => {
   return status;
 };
 
+const fileId = (db: SqliteDbClient, itemId: string) => {
+  const [, id] = z.tuple([z.literal("blob-file"), z.string().min(1)]).parse(JSON.parse(itemId));
+  if (
+    storageRecordId(["blob-file"], id) !== itemId ||
+    db.select({ id: files.id }).from(files).where(eq(files.id, id)).get()
+  )
+    throw new Error("Conflicting legacy extension file identity");
+  return id;
+};
+
 // A changed source invalidates the entire work list. Otherwise check the
 // existing receipts against every visible row without rewriting a verified copy.
 export const createPromotedFileStage = (db: SqliteDbClient, owners: unknown) => {
@@ -55,16 +65,15 @@ export const createPromotedFileStage = (db: SqliteDbClient, owners: unknown) => 
     });
     status = undefined;
   }
+  const { projects } = createSqliteCoreServices(db);
   let count = 0;
   const plan = (root: string, projectId: string) => {
     const bytes = createAssetBytesStorage(root, historicalExtensionId);
+    const active = projects.get(projectId) !== null;
     return async (ownerId: string, itemId: string, value: unknown) => {
-      const [, id] = z.tuple([z.literal("blob-file"), z.string().min(1)]).parse(JSON.parse(itemId));
-      if (
-        storageRecordId(["blob-file"], id) !== itemId ||
-        db.select({ id: files.id }).from(files).where(eq(files.id, id)).get()
-      )
-        throw new Error("Conflicting legacy extension file identity");
+      // Recovery reads each receipt through the live Records owner after the switch.
+      if (!active) throw new Error("Cannot promote a legacy extension file for an inactive project");
+      const id = fileId(db, itemId);
       const file = payload.parse(value);
       await bytes.verify({ workbenchId: projectId, extensionId: ownerId }, file.$asset);
       const receipt = { projectId, ownerId, id, digest: requestHash([projectId, ownerId, id, file]) };

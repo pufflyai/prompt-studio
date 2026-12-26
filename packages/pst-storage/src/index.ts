@@ -3,7 +3,7 @@ export { AssetIntegrityError, createAssetBytesStorage } from "./services/asset-b
 export { removeOwnedDirectory } from "./services/asset-directories";
 export { importFileRanges } from "./services/asset-ranges";
 export { createFilesStorageService } from "./services/files";
-export { importAssetVersion } from "./services/import-asset-version";
+export { importAssetTransfer, importAssetVersion } from "./services/import-asset-version";
 export { importAssetChunk, importTextFileAsset } from "./services/import-file-asset";
 export { checkLocalFile, openLocalFile } from "./services/local-version";
 export { createSessionLogStorage } from "./services/session-log";

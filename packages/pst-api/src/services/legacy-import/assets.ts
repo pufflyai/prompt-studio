@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { assetReferenceSchema, resourceActivityOwnerId } from "pst-api-contracts";
 import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
 import type { LegacyRecordRow } from "pst-db";
-import { createAssetBytesStorage, importAssetVersion } from "pst-storage";
+import { createAssetBytesStorage, importAssetTransfer, importAssetVersion } from "pst-storage";
 import { orderedBody } from "pst-sync/records";
 import { publishedExtensionsId } from "pst-sync-contracts";
 import type { Json, JsonObject, Store } from "pstdio-records";
@@ -56,7 +56,7 @@ const transferPage = async (plan: RecordPlan, owners: Map<number, string>, page:
       throw new Error("Invalid legacy transfer");
     const asset = assetReferenceSchema.parse(expected);
     if (coreAssetOwner(owner) && cancelled === null)
-      await importAssetVersion(plan.storageRoot, plan.projectId, owner, "core", asset);
+      await importAssetTransfer(plan.storageRoot, plan.projectId, owner, "core", asset, operation);
     stagedAdd.push({
       owner: coreAssetOwner(owner) ? "core" : owner,
       operation,

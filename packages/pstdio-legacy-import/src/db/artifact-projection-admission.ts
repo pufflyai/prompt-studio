@@ -25,12 +25,16 @@ export const attachArtifactProjectionRefusals = (db: object, refusals: ArtifactP
 };
 
 const root = (key: string) => JSON.stringify(["artifact", key]);
+export const artifactProjectionArchive = (path: string) =>
+  join(`${path}-migration-exports`, "artifact_file_projection_roots.jsonl");
+const ownerNeedsRepair = (archive: string) =>
+  new Error(
+    `This file mirror's saved state is retained in ${archive}. Its owner needs repair before the mirror can be used.`,
+  );
+
 export const assertArtifactProjectionAdmitted = (db: object, key: string) => {
   const retained = unavailable.get(db);
-  if (retained?.keys.has(key))
-    throw new Error(
-      `This file mirror's saved state is retained in ${retained.archive}. Its owner needs repair before the mirror can be used.`,
-    );
+  if (retained?.keys.has(key)) throw ownerNeedsRepair(retained.archive);
 };
 
 const readArchivedRoots = async (archive: string) => {
@@ -71,8 +75,6 @@ const readAdmission = async (path: string, roots: string, keys: Set<string>) => 
     proof.admitted.some((key) => typeof key !== "string" || !keys.has(key))
   )
     throw new Error(`Invalid file mirror admission evidence: ${path}`);
-  // Finish a rename whose directory flush was interrupted on the previous open.
-  await flushDirectory(dirname(path));
   return new Set(proof.admitted);
 };
 const writeAdmission = async (path: string, roots: string, admitted: Set<string>) => {
@@ -92,9 +94,9 @@ const writeAdmission = async (path: string, roots: string, admitted: Set<string>
   }
 };
 
-export const restoreArtifactProjectionAdmission = async (db: DbClient, path: string) => {
+const resolveArtifactProjectionAdmission = async (db: DbClient, path: string) => {
   if (path === ":memory:") return;
-  const archive = join(`${path}-migration-exports`, "artifact_file_projection_roots.jsonl");
+  const archive = artifactProjectionArchive(path);
   const keys = await readArchivedRoots(archive);
   if (!keys) return;
   const roots = createHash("sha256")
@@ -130,7 +132,23 @@ export const restoreArtifactProjectionAdmission = async (db: DbClient, path: str
     }
     after = initialized.at(-1)!;
   }
+  return { archive, keys, proofPath, roots, admitted, previous };
+};
+
+// Check the original home's independent archive against the privately upgraded database.
+// Only an ordinary legacy open may record new admissions in the original home.
+export const requireArchivedMirrorOwners = async (clone: DbClient, original: string) => {
+  const resolved = await resolveArtifactProjectionAdmission(clone, original);
+  if (resolved?.keys.size) throw ownerNeedsRepair(resolved.archive);
+};
+
+export const restoreArtifactProjectionAdmission = async (db: DbClient, path: string) => {
+  const resolved = await resolveArtifactProjectionAdmission(db, path);
+  if (!resolved) return;
+  const { archive, keys, proofPath, roots, admitted, previous } = resolved;
   if (!previous || previous.size !== admitted.size) await writeAdmission(proofPath, roots, admitted);
+  // Finish a rename whose directory flush was interrupted on the previous open.
+  else await flushDirectory(dirname(proofPath));
   unavailable.set(db, { archive, keys });
   if (keys.size)
     console.warn("File mirror upgrade retained roots without an initialized owner", {

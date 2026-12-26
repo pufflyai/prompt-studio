@@ -141,3 +141,24 @@ test("a restart refuses changed upgrade identities and never switches to another
   expect(await resume()).toBe("keep");
   expect(await readdir(join(home, "backups"))).toEqual([`sqlite-upgrade-${first}`]);
 });
+
+test("the upgrade refuses orphaned or linked mirror evidence before opening a clone", async () => {
+  await mkdir(source());
+  await writeFile(join(source(), "PG_VERSION"), "17");
+  await markCurrentBaseline(source());
+  const folder = `${source()}-migration-exports`;
+  await mkdir(folder);
+  const archive = join(folder, "artifact_file_projection_roots.jsonl");
+  const proof = `${archive}.admission.json`;
+  const clone = () => withSqliteUpgradeClone(options(), async () => {});
+  await writeFile(proof, "{}");
+  await expect(clone()).rejects.toThrow("mirror");
+  await symlink(proof, archive);
+  await expect(clone()).rejects.toThrow("mirror");
+  await rm(archive);
+  await writeFile(archive, "");
+  await rm(proof);
+  await symlink(archive, proof);
+  await expect(clone()).rejects.toThrow("mirror");
+  expect(await readdir(home)).not.toContain("upgrade");
+});

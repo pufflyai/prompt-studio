@@ -576,7 +576,9 @@ testCatalog(
     try {
       writeFileSync(
         join(sourcePath, "extension.ts"),
-        `export default { hooks: ["workspace.provision","workspace.ready"].map((id,i)=>({
+        `export default {
+      ${usesRecords() ? "storage:{kinds:{item:{}}}," : ""}
+      hooks: ["workspace.provision","workspace.ready"].map((id,i)=>({
       id:"hook"+i, ref:{kind:"hook",id:"hook"+i},event:{extensionId:"pstdio",kind:"event",id},
       run(){throw new Error("updated "+id)}
     })) };`,

@@ -196,7 +196,8 @@ const openMemoryRecords = (options: MemoryRecordsOptions, joined: boolean) => {
         if (!Number.isSafeInteger(version) || version < 0) throw new Error("Invalid migration version");
         const id = `core:migration:${owner}`,
           previous = Number(store.get(id)?.val.version ?? 0);
-        if (previous >= version) return;
+        if (previous > version) throw new Error("Cannot downgrade extension data to an older migration version");
+        if (previous === version) return;
         await run(previous, createStorageMigration([namespace, owner, version]));
         await ready();
         replica.saveValue(id, "core/migration", { owner, version });
