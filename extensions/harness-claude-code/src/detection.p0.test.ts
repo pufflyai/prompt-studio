@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { HarnessContext } from "@pstdio/sdk/extensions";
-import { fixtureConnections } from "./connections.test-helpers";
+import { fixtureConnections } from "./connections.fixture";
 import { detectClaude } from "./detection";
 
 const probe = async (stdout: string, stderr = "", exitCode = 0) => {
