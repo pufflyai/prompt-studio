@@ -143,7 +143,15 @@ export const prepareFileRendererSave =
           retainDraft: (update) => input.retainDraft?.(value, update),
           filePath: baseline?.filePath,
           write: (signal) =>
-            saveLoadedFile(contribution, resource, value, origin, baseline, AbortSignal.any([signal, lease.signal])),
+            saveLoadedFile(
+              contribution,
+              resource,
+              value,
+              origin,
+              baseline,
+              AbortSignal.any([signal, lease.signal]),
+              input.pageParams,
+            ),
           async read(signal) {
             const content = await contribution.load(resource, signal, input.pageParams);
             return { content, result: content.revision ? { revision: content.revision } : undefined };

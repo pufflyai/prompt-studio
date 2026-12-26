@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { createScopedQueryClient } from "@pstdio/sdk/extensions";
+import { CommandOutcomeError, createScopedQueryClient } from "@pstdio/sdk/extensions";
+import {
+  attachFileStorageVersions,
+  fileStorageVersions,
+} from "../../extension-host/contributions/file-storage-versions";
+import type { RegisteredFileRendererContribution } from "../../model";
+import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import { createFileEditController } from "./file-renderer-edit-state";
 import {
   acceptFileRendererLoad,
   createFileContentCache,
   getFileContentCache,
   type LoadedFile,
+  saveLoadedFile,
 } from "./file-renderer-load-state";
 
 let documents = 0;
@@ -174,5 +181,48 @@ describe("file content cache", () => {
 
     expect(cache.read("cache-evict:0")).toBeUndefined();
     expect(cache.read("cache-evict:30")).toEqual({ content: "30" });
+  });
+});
+
+describe("saveLoadedFile", () => {
+  const changed = new CommandOutcomeError({
+    ok: false,
+    status: "error",
+    reason: "The file changed since it was loaded.",
+    error: { name: "StorageRevisionChangedError", message: "The file changed since it was loaded." },
+  });
+  const versions = (revision: string) => ({ outcome: { data: { fileStorageVersions: { note: revision } } } });
+  const note = (content: string, revision: string) => attachFileStorageVersions({ content }, versions(revision));
+  /** A stored note at its second revision. A save based on any other revision is refused. */
+  const save = (current: string) => {
+    const writes: unknown[] = [];
+    const contribution = {
+      load: async () => note(current, "2"),
+      async save(_resource: unknown, content: string, _origin: unknown, loaded: unknown) {
+        writes.push([content, fileStorageVersions(loaded)]);
+        if (fileStorageVersions(loaded).note !== "2") throw changed;
+        return attachFileStorageVersions({}, versions("3"));
+      },
+    } as unknown as RegisteredFileRendererContribution;
+    const origin = { rendererId: "note", instanceId: "editor", operationId: "save" };
+    return { writes, saved: saveLoadedFile(contribution, undefined, "New text", origin, note("Text", "1")) };
+  };
+
+  test("saves onto the current record when only its other fields changed", async () => {
+    const { writes, saved } = save("Text");
+    const { content } = await saved;
+    expect(writes).toEqual([
+      ["New text", { note: "1" }],
+      ["New text", { note: "2" }],
+    ]);
+    expect(content?.content).toBe("New text");
+    expect(fileStorageVersions(content)).toEqual({ note: "3" });
+  });
+
+  test("keeps the conflict when the text itself changed", async () => {
+    const { writes, saved } = save("Text from someone else");
+    expect(await saved.catch((error) => error)).toBe(changed);
+    expect(writes).toHaveLength(1);
+    expect(classifyApiWrite(changed)).toBe("rejected");
   });
 });

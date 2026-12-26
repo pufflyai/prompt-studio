@@ -293,7 +293,7 @@
         "rolldown.*.config.ts",
         "src/{api,client,extensions,extensions/keyboard,extensions/react,prompts,hooks,resources,testing,data}/index.ts",
         "src/**/*.test.{ts,tsx}",
-        "src/**/*.typecheck.ts"
+        "src/**/*.typecheck.{ts,tsx}"
       ],
       "project": ["src/**/*.{ts,tsx}"],
       "ignore": ["dist/**"],

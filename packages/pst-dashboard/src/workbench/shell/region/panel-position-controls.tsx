@@ -50,8 +50,9 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
   return [...transfers, ...moves];
 };
 
+/** Tree rows and section headings start their own drag, so a press on one must not move the panel too. */
 const interactive =
-  'button,a,input,textarea,select,iframe,[role="tab"],[role="treeitem"],[role="button"],[role="menuitem"],[contenteditable="true"],[data-workbench-tab],[data-tree-list-focus-id],[data-action-bar-item]';
+  'button,a,input,textarea,select,iframe,[role="tab"],[role="treeitem"],[role="button"],[role="menuitem"],[contenteditable="true"],[data-workbench-tab],[data-tree-list-focus-id],[data-tree-list-sortable-id],[data-action-bar-item]';
 
 /** Only unused header space starts a whole-panel drag. Tab and control gestures keep their owners. */
 export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {

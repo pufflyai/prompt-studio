@@ -51,20 +51,20 @@ test("reopens the Main right menu from a single-resource page", async ({ page, r
   const ticketLink = page.getByRole("link", { name: `${ticket.shorthand} Reopen ticket details` });
   await expect(ticketLink).toBeVisible();
 
-  const pageControls = page.getByRole("group", { name: "Page controls", exact: true });
+  // Critical: the ticket opened in Side first. Its own row of controls must take in Main's Activity control.
+  const pageControls = page.locator('[data-view-content] > header [data-view-companions="main"]');
   const rightMenu = page.getByRole("region", { name: "Main right menu", exact: true });
-  const opener = pageControls.getByRole("button", { name: "Open Main right menu: Activity", exact: true });
-  const closer = pageControls.getByRole("button", { name: "Close Main right menu: Activity", exact: true });
-  await opener.click();
+  const activity = pageControls.getByRole("button", { name: "Activity", exact: true });
+  await activity.click();
   await expect(rightMenu).toBeVisible();
-  await expect(closer).toHaveAttribute("aria-expanded", "true");
+  await expect(activity).toHaveAttribute("aria-expanded", "true");
 
   await page.getByRole("separator", { name: "Resize Activity", exact: true }).press("Home");
   await expect(rightMenu).toBeHidden();
-  await opener.click();
+  await activity.click();
 
   await expect(rightMenu).toBeVisible();
   await expect(page.getByRole("menu", { name: "Main right menu controls" })).toHaveCount(0);
-  await expect(closer).toHaveAttribute("aria-expanded", "true");
+  await expect(activity).toHaveAttribute("aria-expanded", "true");
   await expect(ticketLink).toBeVisible();
 });

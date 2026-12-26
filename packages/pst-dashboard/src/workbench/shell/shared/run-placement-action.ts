@@ -3,7 +3,6 @@ import type { WorkbenchCommandParamsRequest } from "../../model/controllers/comm
 import type { WorkbenchCommandExecutionContext } from "../../model/registries/commands/command-registry";
 import type { NavigationInvocationContext } from "../../model/registries/navigation/navigation-registry";
 import { runUserAction } from "../../model/shared/run-user-action";
-import { hasCommandParameters } from "../command-palette/command-palette-params";
 
 export const runPlacementAction = (
   workbench: WorkbenchCore,
@@ -31,7 +30,9 @@ export const runPlacementAction = (
     return;
   }
   const command = workbench.commands.getCommand(target.commandId)?.command;
-  if (command && hasCommandParameters(command.params)) {
+  // A control that supplies every input runs at once, like any other button.
+  const supplied = Object.assign({}, target.args);
+  if (command && Object.keys(command.params ?? {}).some((key) => !Object.hasOwn(supplied, key))) {
     requestParams({
       record: { command },
       label: command.label,

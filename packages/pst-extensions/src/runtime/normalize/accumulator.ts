@@ -31,6 +31,7 @@ export type RegistryIndex = {
 export const createAccumulator = (initialDiagnostics: ExtensionDiagnostic[]): Accumulator => ({
   extensions: [],
   commands: [],
+  actionBindings: {},
   connections: [],
   privateHandlers: [],
   middlewares: [],

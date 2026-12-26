@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { editorSelectionMenuPath } from "../../model";
+import { viewActions } from "../../renderers/view-actions";
 import { resolveMenuEntries } from "../menus/menu-entries";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -37,9 +38,11 @@ export const ResourceMarkdownSelectionActions = (props: {
   const returnFocus = useRef(false);
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => activity?.registerReveal(editor.reveal), [activity?.registerReveal, editor.reveal]);
+  useWorkbenchStore(workbench.views.store, (state) => state.views);
   const actions = resolveMenuEntries({
     workbench,
     menuPath: editorSelectionMenuPath,
+    items: [...viewActions(workbench, { selection: true }), ...workbench.layout.listMenuItems(editorSelectionMenuPath)],
     context: { resource: placement?.resource, placement: placement?.placementIdentity },
   });
   const close = () => {
@@ -69,6 +72,10 @@ export const ResourceMarkdownSelectionActions = (props: {
               const captured = resolveMenuEntries({
                 workbench,
                 menuPath: editorSelectionMenuPath,
+                items: [
+                  ...viewActions(workbench, { selection: true }),
+                  ...workbench.layout.listMenuItems(editorSelectionMenuPath),
+                ],
                 onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
                 context: {
                   resource: placement?.resource,

@@ -30,6 +30,7 @@ export const regionSettingsSchema = z.object({
   resizable: z.boolean().optional(),
   movable: z.boolean().optional(),
   floatable: z.boolean().optional(),
+  presentation: z.enum(["attached", "floating"]).optional(),
   size: regionSizeSchema.optional(),
   collapsible: z.boolean().optional(),
   alwaysShowTabs: z.boolean().optional(),

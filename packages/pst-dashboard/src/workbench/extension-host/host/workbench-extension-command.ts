@@ -159,6 +159,24 @@ const commandPlacement = (
   return { region, trayAction, trayRegion: input.region };
 };
 
+/** A command can finish after someone closed the Side Panel. What it opens there then waits in the closed panel. */
+const captureSidePanel = ({
+  pages,
+  sidePanel,
+}: Pick<WorkbenchModuleContext, "pages"> & Partial<Pick<WorkbenchModuleContext, "sidePanel">>) => {
+  const location = pages.store.getState().location;
+  const closeCount = sidePanel?.getCloseCount();
+  return {
+    async keepClosed<T>(open: () => Promise<T>) {
+      const closed = sidePanel?.getMode() === "closed" && sidePanel.getCloseCount() !== closeCount;
+      const opened = await open();
+      if (closed && sidePanel.getMode() !== "closed" && pages.store.getState().location === location)
+        sidePanel.setMode("closed");
+      return opened;
+    },
+  };
+};
+
 const recordReplacement = (input: ExecuteWorkbenchExtensionCommandInput, target: NavigationTarget) => {
   if (
     target.kind === "viewer" &&
@@ -171,7 +189,7 @@ const recordReplacement = (input: ExecuteWorkbenchExtensionCommandInput, target:
 export const executeWorkbenchExtensionCommandResponse = async (
   context: Pick<WorkbenchExtensionCommandContext, "executeCommand" | "projectId" | "metadata"> & {
     workbench: Pick<WorkbenchModuleContext, "navigation" | "notifications" | "resources" | "viewers" | "pages"> &
-      Partial<Pick<WorkbenchModuleContext, "commands" | "commandPalette">>;
+      Partial<Pick<WorkbenchModuleContext, "commands" | "commandPalette" | "sidePanel">>;
   },
   commandId: string,
   input: ExecuteWorkbenchExtensionCommandInput = {},
@@ -189,6 +207,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
     body.ownerConfirmed = true;
   }
   const captured = context.workbench.viewers.captureContext(input.placement);
+  const side = captureSidePanel(context.workbench);
   const invocation = {
     ...captured,
     mainAdd: addTray,
@@ -216,15 +235,17 @@ export const executeWorkbenchExtensionCommandResponse = async (
       try {
         const navigationTarget = commandViewerTarget(target, captured.viewer, pages);
         const placement = commandPlacement(navigationTarget, input, addTray);
-        const [opened] = await context.workbench.navigation.openTarget(
-          toWorkbenchNavigationTarget(navigationTarget, { region: placement.region }),
-          {
-            ...invocation,
-            trayAction: placement.trayAction,
-            trayRegion: placement.trayRegion,
-            onViewerReplace: (resource) => input.onViewerReplace?.(resource, outcome.value),
-            projectId: context.projectId,
-          },
+        const [opened] = await side.keepClosed(() =>
+          context.workbench.navigation.openTarget(
+            toWorkbenchNavigationTarget(navigationTarget, { region: placement.region }),
+            {
+              ...invocation,
+              trayAction: placement.trayAction,
+              trayRegion: placement.trayRegion,
+              onViewerReplace: (resource) => input.onViewerReplace?.(resource, outcome.value),
+              projectId: context.projectId,
+            },
+          ),
         );
         addTray?.accept(opened);
       } catch (error) {

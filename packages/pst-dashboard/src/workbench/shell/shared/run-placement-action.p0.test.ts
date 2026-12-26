@@ -6,6 +6,7 @@ import {
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { createWorkbenchResourceMenu } from "../menus/resource-menu";
+import { runPlacementAction } from "./run-placement-action";
 
 test("a page content menu can switch its invoking viewer", async () => {
   const { w, other } = createResourceViewerFixture();
@@ -94,4 +95,23 @@ test("resource-kind menu commands receive their invoking viewer context", async 
     placement: content.placementIdentity,
     projectId: "project",
   });
+});
+
+test("a control asks for command inputs only when it leaves one out", async () => {
+  const { w } = createResourceViewerFixture();
+  const ran: unknown[] = [];
+  const asked: unknown[] = [];
+  w.commands.registerCommand(
+    { id: "playback", label: "Playback", params: { action: { type: "text", required: true } } },
+    { execute: (args) => void ran.push(args) },
+  );
+  const run = (args?: Record<string, unknown>) =>
+    runPlacementAction(w, { kind: "navigation", target: { kind: "command", commandId: "playback", args } }, (request) =>
+      asked.push(request.args),
+    );
+  run({ action: "play" });
+  run();
+  await Promise.resolve();
+  expect(ran).toEqual([{ action: "play" }]);
+  expect(asked).toEqual([undefined]);
 });
