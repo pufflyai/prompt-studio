@@ -12,6 +12,7 @@ const nothing: ControlValueMap = {};
 
 const createChannel = (view: string) => {
   const guests = new Map<HostEventPublisher, ControlValueMap>();
+  const editors = new Map<object, ControlValueMap>();
   const listeners = new Set<() => void>();
   let shown = nothing;
   let edits = nothing;
@@ -33,9 +34,12 @@ const createChannel = (view: string) => {
       });
       if (Object.keys(edits).length) send(events);
     },
-    edit(next: ControlValueMap) {
-      if (!Object.keys(edits).length && !Object.keys(next).length) return;
-      edits = next;
+    /** The same controls view can be open twice. Each one replaces only its own edits. */
+    edit(editor: object, next: ControlValueMap) {
+      if (!editors.has(editor) && !Object.keys(next).length) return;
+      if (Object.keys(next).length) editors.set(editor, next);
+      else editors.delete(editor);
+      edits = editors.size ? Object.assign({}, ...editors.values()) : nothing;
       for (const events of guests.keys()) send(events);
       for (const listener of listeners) listener();
     },

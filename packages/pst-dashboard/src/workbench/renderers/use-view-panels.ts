@@ -28,6 +28,7 @@ const fittingDefaults = (panels: ViewPanelChild[], width: number) => {
 /** A narrow view has room for one panel at a time. That choice ends when the view widens. */
 const useNarrowChoice = (panels: ViewPanelChild[]) => {
   const ref = useRef<HTMLDivElement>(null);
+  const measured = useRef(0);
   const [narrow, setNarrow] = useState(false);
   // Counting them, rather than keeping the width, renders only when a panel starts or stops fitting.
   const [fitting, setFitting] = useState(Number.POSITIVE_INFINITY);
@@ -43,11 +44,19 @@ const useNarrowChoice = (panels: ViewPanelChild[]) => {
     const observer = new ResizeObserver(([entry]) => {
       const { width } = entry.contentRect;
       // A hidden tab reports no width. It keeps the panels it had.
-      if (width > 0) measure(width);
+      if (width <= 0) return;
+      measured.current = width;
+      measure(width);
     });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  // A panel's view can register after the first measurement.
+  const declared = panels.map(({ id }) => id).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: New panels need the count again.
+  useLayoutEffect(() => {
+    if (measured.current) measure(measured.current);
+  }, [declared]);
   return { ref, narrow, fitting, choice, setChoice };
 };
 

@@ -95,7 +95,8 @@ export const acceptFileRendererLoad = (
   });
 };
 
-const changedSinceLoad = (error: unknown) =>
+/** A file save writes one document, so the server refused it before anything was saved. */
+export const changedSinceLoad = (error: unknown) =>
   error instanceof CommandOutcomeError && error.outcome.error?.name === "StorageRevisionChangedError";
 
 /**

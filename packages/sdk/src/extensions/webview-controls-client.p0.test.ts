@@ -39,3 +39,31 @@ test("live values skip to the newest while the host is busy, and close clears th
   await Bun.sleep(0);
   expect(calls.at(-1)).toEqual({});
 });
+
+test("live values go on after a failed call, and a view that only listens joins", async () => {
+  const calls: unknown[] = [];
+  const failures = [true, false, true, false];
+  const host = {
+    call: async (_method: string, params: { values: unknown }) => {
+      calls.push(params.values);
+      await Bun.sleep(0);
+      if (failures.shift()) throw new Error("Connection lost");
+    },
+    onEvent: () => () => {},
+  } as unknown as GuestHost;
+  const live = createWebviewControlsClient(host, "owner").live({ kind: "view", id: "properties" }, () => {});
+  live.show({ x: 1 });
+  live.show({ x: 2 });
+  await Bun.sleep(5);
+  expect(calls).toEqual([{ x: 1 }, { x: 2 }]);
+  live.show({ x: 3 });
+  await Bun.sleep(5);
+  live.show({ x: 3 });
+  await Bun.sleep(5);
+  expect(calls.slice(2)).toEqual([{ x: 3 }, { x: 3 }]);
+
+  calls.length = 0;
+  createWebviewControlsClient(host, "owner").live({ kind: "view", id: "properties" }, () => {});
+  await Bun.sleep(0);
+  expect(calls).toEqual([{}]);
+});

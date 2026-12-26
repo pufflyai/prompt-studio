@@ -28,7 +28,7 @@ const PanelContentProbe = ({ input, panel, onChange }: ProbeProps) => {
   return null;
 };
 
-/** The panels with something to show. A panel that opens by default is part of the layout, so it stays without content. */
+/** The panels a user can open now. A panel that opens by default is part of the layout, so it stays without content. */
 export const useFilledPanels = (input: WorkbenchPanelRenderInput, declared: ResolvedViewPanel[]) => {
   const [filled, setFilled] = useState<Record<string, boolean>>({});
   // State setters keep their identity, so the probes report only when their answer changes.

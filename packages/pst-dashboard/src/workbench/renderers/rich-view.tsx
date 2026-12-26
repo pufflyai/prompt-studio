@@ -207,7 +207,8 @@ export const RichView = (props: Props) => {
     ownerOnly: !primary,
   });
   const bar = useCollectionBarParts(content);
-  const { panels, probes } = useFilledPanels(input, resolvePanels(workbench, content, parents));
+  const declared = resolvePanels(workbench, content, parents);
+  const { panels, probes } = useFilledPanels(input, declared);
   const { ref, narrow, overlaid, open, toggle } = useViewPanels(
     input,
     viewId,
@@ -257,7 +258,8 @@ export const RichView = (props: Props) => {
         <ViewPanels
           input={input}
           viewId={viewId}
-          panels={panels}
+          // An empty panel keeps its place, so the body stays mounted when the panel gets content.
+          panels={declared}
           open={open}
           narrow={narrow}
           overlaid={overlaid}

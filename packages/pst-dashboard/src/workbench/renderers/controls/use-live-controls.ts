@@ -21,7 +21,7 @@ export const useLiveControls = (
   useEffect(
     () => () => {
       edits.current = {};
-      channel.edit({});
+      channel.edit(edits, {});
     },
     [channel],
   );
@@ -35,12 +35,12 @@ export const useLiveControls = (
     }),
     edit(id: string, value: ControlValue) {
       edits.current = { ...edits.current, [id]: value };
-      channel.edit(edits.current);
+      channel.edit(edits, edits.current);
     },
     finish(id: string) {
       if (!(id in edits.current)) return;
       edits.current = withoutKey(edits.current, id);
-      channel.edit(edits.current);
+      channel.edit(edits, edits.current);
     },
   };
 };

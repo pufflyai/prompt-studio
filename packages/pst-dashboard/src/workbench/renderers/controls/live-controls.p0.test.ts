@@ -25,10 +25,15 @@ test("a controls view and a webview exchange unsaved values only for the resourc
   live.show({ ...address, resource: { type: "drawing", id: "two" } }, other.events, { x: 9 });
   expect(live.channel(address).getShown()).toEqual({ x: 1 });
 
-  live.channel(address).edit({ x: 2 });
-  live.channel(address).edit({});
-  live.channel(address).edit({});
+  const [form, second] = [{}, {}];
+  live.channel(address).edit(form, { x: 2 });
+  live.channel(address).edit(second, { y: 3 });
+  live.channel(address).edit(second, {});
+  live.channel(address).edit(form, {});
+  live.channel(address).edit(form, {});
   expect(canvas.received).toEqual([
+    { view: "owner.view.properties", edits: { x: 2 } },
+    { view: "owner.view.properties", edits: { x: 2, y: 3 } },
     { view: "owner.view.properties", edits: { x: 2 } },
     { view: "owner.view.properties", edits: {} },
   ]);
@@ -38,7 +43,7 @@ test("a controls view and a webview exchange unsaved values only for the resourc
 test("a webview that opens during an edit joins it, and one that closes takes its values along", () => {
   const live = liveControls(createWorkbench());
   const address = { view: "owner.view.properties" };
-  live.channel(address).edit({ x: 2 });
+  live.channel(address).edit({}, { x: 2 });
   const canvas = guest();
   live.show(address, canvas.events, { x: 1 });
   expect(canvas.received).toEqual([{ view: "owner.view.properties", edits: { x: 2 } }]);

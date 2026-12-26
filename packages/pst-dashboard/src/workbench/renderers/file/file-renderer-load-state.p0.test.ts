@@ -5,10 +5,10 @@ import {
   fileStorageVersions,
 } from "../../extension-host/contributions/file-storage-versions";
 import type { RegisteredFileRendererContribution } from "../../model";
-import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import { createFileEditController } from "./file-renderer-edit-state";
 import {
   acceptFileRendererLoad,
+  changedSinceLoad,
   createFileContentCache,
   getFileContentCache,
   type LoadedFile,
@@ -223,6 +223,6 @@ describe("saveLoadedFile", () => {
     const { writes, saved } = save("Text from someone else");
     expect(await saved.catch((error) => error)).toBe(changed);
     expect(writes).toHaveLength(1);
-    expect(classifyApiWrite(changed)).toBe("rejected");
+    expect(changedSinceLoad(changed)).toBe(true);
   });
 });

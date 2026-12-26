@@ -305,7 +305,7 @@ test("a panel's button appears only while its tree has content, unless the panel
     defaultOpen,
     view: { kind: "view", id: name },
   });
-  const { workbench } = setup([panel("links"), panel("files", true), { kind: "body" }]);
+  const { workbench, counts } = setup([panel("links"), panel("files", true), { kind: "body" }]);
   for (const name of ["links", "files"])
     workbench.views.registerView({
       id: `owner.view.${name}`,
@@ -327,4 +327,5 @@ test("a panel's button appears only while its tree has content, unless the panel
   expect(switches()).toEqual(["links", "files"]);
   await render(workbench, { resource: workspace });
   expect(switches()).toEqual(["files"]);
+  expect(counts).toEqual({ mounted: 1, unmounted: 0 });
 });

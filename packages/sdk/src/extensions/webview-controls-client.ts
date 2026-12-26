@@ -31,17 +31,17 @@ export const createWebviewControlsClient = (host: GuestHost, extensionId: string
     // One call at a time: a slow host skips to the newest values and never falls behind.
     const send = async () => {
       sending = true;
-      try {
-        while (next) {
-          const values = next;
-          next = undefined;
+      while (next) {
+        const values = next;
+        next = undefined;
+        try {
           await host.call("controls.live", { view, values });
+        } catch {
+          // The controls view still shows what is saved. The same values can be sent again.
+          if (!next) shown = undefined;
         }
-      } catch {
-        // The controls view still shows what is saved.
-      } finally {
-        sending = false;
       }
+      sending = false;
     };
     const show = (values: ControlValueMap) => {
       const key = JSON.stringify(values);
@@ -50,6 +50,8 @@ export const createWebviewControlsClient = (host: GuestHost, extensionId: string
       next = values;
       if (!sending) void send();
     };
+    // The host sends edits to the views that joined. One that only listens joins without values.
+    queueMicrotask(() => shown === undefined && show({}));
     return {
       show,
       close() {

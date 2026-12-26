@@ -103,6 +103,7 @@ export const useFileRendererBinding = (input: {
     const cached = cache.read(cacheKey);
     let baseline = cached;
     let savedAt = 0;
+    let rereadFor = 0;
     setLoaded(cached ? { ...cached, editorRevision: 1, loadKey } : null);
     const load = (reason: "refresh" | "retry" = "refresh") => {
       read.request(
@@ -116,7 +117,9 @@ export const useFileRendererBinding = (input: {
             if (cancelled || removed || retired) return;
             setError(null);
             // This read can predate the text that was just saved. Showing it would undo what someone typed.
-            if ((readStart.get(next) ?? savedAt) < savedAt) {
+            // One new read is enough: equal content keeps its first object, which looks older than the save.
+            if ((readStart.get(next) ?? savedAt) < savedAt && rereadFor !== savedAt) {
+              rereadFor = savedAt;
               queueMicrotask(() => !cancelled && load());
               return;
             }
