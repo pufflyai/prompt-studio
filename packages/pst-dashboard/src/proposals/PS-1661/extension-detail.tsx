@@ -1,4 +1,4 @@
-import { Box, Button, Center, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Center, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, ListRow } from "@pstdio/ui";
 import { ChevronRight, Download, X } from "lucide-react";
 import { useState } from "react";
@@ -8,14 +8,12 @@ import {
   ExtensionsDetailLayout,
   ExtensionsDialogHeader,
 } from "@/modules/extensions/components/extensions-dialog-header";
-import { ContributionDirectory, ContributionFoldouts } from "./extension-contributions";
+import { ContributionFoldouts } from "./extension-contributions";
 import { CopyValue, SourceDetails } from "./extension-source";
 import { InstallationMenu } from "./installation-menu";
 import { planner } from "./planner";
-import { PreviewTabs } from "./preview-tabs";
 
 interface DetailProps {
-  layout: "foldouts" | "directory" | "preview";
   scenario: "installed" | "available" | "update" | "failed";
   narrow: boolean;
 }
@@ -23,7 +21,7 @@ interface DetailProps {
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 const DetailFrame = (props: DetailProps) => {
-  const { layout, scenario, narrow } = props;
+  const { scenario, narrow } = props;
   const [page, setPage] = useState<"closed" | "list" | "detail">("detail");
   const [state, setState] = useState(scenario);
   const [enabled, setEnabled] = useState(true);
@@ -42,6 +40,9 @@ const DetailFrame = (props: DetailProps) => {
   };
   const source = <SourceDetails extension={extension} available={available} />;
 
+  const copyLink = (
+    <CopyValue link label="Copy link" value="https://example.com/projects/example/extensions/pstdio.planner" />
+  );
   const header = (
     <Stack gap="md" px={narrow ? "md" : "xl"} py="lg">
       <Stack direction={narrow ? "column" : "row"} gap="md" align={narrow ? "stretch" : "center"}>
@@ -60,16 +61,13 @@ const DetailFrame = (props: DetailProps) => {
               <Text as="h1" textStyle="heading/M">
                 {extension.displayName}
               </Text>
-              <CopyValue
-                link
-                label="Copy link"
-                value="https://example.com/projects/example/extensions/pstdio.planner"
-              />
+              <Badge size="sm" variant="chip">
+                v{extension.version}
+              </Badge>
             </HStack>
             <HStack gap="sm" textStyle="label/S/regular" color="fg.muted">
               <Text>By Prompt Studio</Text>
-              <Text aria-hidden>·</Text>
-              <Text>v{extension.version}</Text>
+              {(!narrow || available) && copyLink}
             </HStack>
           </Stack>
         </HStack>
@@ -79,22 +77,18 @@ const DetailFrame = (props: DetailProps) => {
             Install for all projects
           </Button>
         ) : (
-          <HStack gap="md" justify="space-between" flexWrap="wrap">
+          <HStack gap="md" justify="end" flexWrap="wrap">
             {extension.canUpgrade && (
               <Button size="sm" variant="primary" w={narrow ? "full" : undefined} onClick={upgrade}>
                 Upgrade for all projects
               </Button>
             )}
-            <HStack gap="sm">
-              <Text textStyle="label/S/regular">
-                {enabled ? "Enabled in this project" : "Disabled in this project"}
-              </Text>
-              <ExtensionToggle
-                name={`${extension.displayName} in this project`}
-                enabled={enabled}
-                onToggle={setEnabled}
-              />
-            </HStack>
+            {narrow && <Box me="auto">{copyLink}</Box>}
+            <ExtensionToggle
+              name={`${extension.displayName} in this project`}
+              enabled={enabled}
+              onToggle={setEnabled}
+            />
             <InstallationMenu enabled={enabled} onRemove={() => setState("available")} />
           </HStack>
         )}
@@ -155,9 +149,7 @@ const DetailFrame = (props: DetailProps) => {
         <ExtensionsDetailLayout onBack={() => setPage("list")}>
           <Stack gap="0" h="full" minH="0">
             {header}
-            {layout === "foldouts" && <ContributionFoldouts source={source} narrow={narrow} />}
-            {layout === "preview" && <PreviewTabs source={source} narrow={narrow} />}
-            {layout === "directory" && <ContributionDirectory source={source} narrow={narrow} />}
+            <ContributionFoldouts source={source} narrow={narrow} />
           </Stack>
         </ExtensionsDetailLayout>
       )}

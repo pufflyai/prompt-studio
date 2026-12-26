@@ -3,7 +3,7 @@ import { ExtensionDetail } from "./extension-detail";
 
 export default {
   title: "Proposals/PS-1661 Extension details",
-  description: "Compare three ways to explore the same extension. All changes stay in this frame.",
+  description: "Explore extension details without leaving the dialog. Changes stay in this preview.",
   component: ExtensionDetail,
   fullscreen: true,
   args: { scenario: "installed", narrow: false },
@@ -22,22 +22,8 @@ export default {
   },
 } satisfies CanvasMeta<typeof ExtensionDetail>;
 
-type Frame = CanvasFrame<typeof ExtensionDetail>;
-
-export const Foldouts: Frame = {
-  name: "A · Expand in place",
-  description: "Open Commands to copy a command directly. Turn on Show IDs to see identifiers across categories.",
-  args: { layout: "foldouts" },
-};
-
-export const Preview: Frame = {
-  name: "B · Preview first",
-  description: "Switch between the board and list, then follow a category into Contributions or review access.",
-  args: { layout: "preview" },
-};
-
-export const Directory: Frame = {
-  name: "C · Searchable directory",
-  description: "Search across categories or choose one. Copy commands from the list and turn on Show IDs when needed.",
-  args: { layout: "directory" },
+export const Foldouts: CanvasFrame<typeof ExtensionDetail> = {
+  name: "Expand in place",
+  description: "Review project access, then open Commands to copy a command directly.",
+  render: ExtensionDetail,
 };

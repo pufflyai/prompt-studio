@@ -1,5 +1,5 @@
-import { Button, Dialog, Icon, IconButton, Portal } from "@chakra-ui/react";
-import { ResourceActionMenu } from "@pstdio/ui";
+import { Button, IconButton } from "@chakra-ui/react";
+import { ScopedDialog as Dialog, ListRow, ScopedMenu as Menu, Portal } from "@pstdio/ui";
 import { Download, Ellipsis, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -7,6 +7,7 @@ export const InstallationMenu = (props: { enabled: boolean; onRemove: () => void
   const { enabled, onRemove } = props;
   const [dialog, setDialog] = useState({ open: false, deleting: false });
   const { open, deleting } = dialog;
+  const pending = useRef<string | null>(null);
   const removing = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -16,34 +17,43 @@ export const InstallationMenu = (props: { enabled: boolean; onRemove: () => void
   const close = () => setDialog({ ...dialog, open: false });
   return (
     <>
-      <ResourceActionMenu
+      <Menu.Root
         positioning={{ placement: "bottom-end" }}
-        actions={[
-          {
-            key: "export",
-            label: "Export as ZIP",
-            icon: <Download />,
-            onClick: () => setDialog({ open: true, deleting: false }),
-          },
-          {
-            key: "delete",
-            label: "Delete extension…",
-            icon: <Icon as={Trash2} color="fg.error" />,
-            separatorBefore: true,
-            onClick: () => setDialog({ open: true, deleting: true }),
-          },
-        ]}
+        onSelect={({ value }) => {
+          pending.current = value;
+        }}
+        onExitComplete={() => {
+          // Wait for the menu to release focus before opening the dialog.
+          if (!pending.current) return;
+          setDialog({ open: true, deleting: pending.current === "delete" });
+          pending.current = null;
+        }}
       >
-        <IconButton
-          ref={trigger}
-          aria-label="Manage installation"
-          title="Manage installation"
-          variant="outline"
-          size="sm"
-        >
-          <Ellipsis />
-        </IconButton>
-      </ResourceActionMenu>
+        <Menu.Trigger asChild>
+          <IconButton
+            ref={trigger}
+            aria-label="Manage installation"
+            title="Manage installation"
+            variant="outline"
+            size="sm"
+          >
+            <Ellipsis />
+          </IconButton>
+        </Menu.Trigger>
+        <Portal>
+          <Menu.Positioner>
+            <Menu.Content>
+              <Menu.Item value="export" asChild>
+                <ListRow asChild variant="full-width" label="Export as ZIP" icon={<Download />} />
+              </Menu.Item>
+              <Menu.Separator />
+              <Menu.Item value="delete" asChild>
+                <ListRow asChild variant="full-width" tone="danger" label="Delete extension…" icon={<Trash2 />} />
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Positioner>
+        </Portal>
+      </Menu.Root>
       <Dialog.Root
         placement="center"
         size="sm"

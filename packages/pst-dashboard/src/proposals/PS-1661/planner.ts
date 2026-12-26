@@ -31,7 +31,7 @@ const records = (kind: string, rows: string[][]) =>
     cli: kind === "command" ? `pst pstdio.planner ${name}` : undefined,
   }));
 
-export const shortcuts = records("keybinding", [
+const shortcuts = records("keybinding", [
   ["create-ticket", "Create ticket", "Project", "Create+T"],
   ["go-tickets", "Open tickets", "Project", "Go+K"],
   ["current-status", "Change status", "Selected ticket", "Current+S"],
@@ -89,5 +89,3 @@ export const groups = [
     ]),
   },
 ];
-
-export const access = "Access & source";

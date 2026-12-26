@@ -81,6 +81,24 @@ export const DetailValue = ({ label, value }: { label: string; value: string }) 
   </HStack>
 );
 
+export const ProjectAccess = ({ narrow }: { narrow: boolean }) => (
+  <Stack as="section" gap="sm" px={narrow ? "md" : "xl"} pb="lg">
+    <Text as="h2" textStyle="label/L/medium">
+      Project access
+    </Text>
+    <Stack direction={narrow ? "column" : "row"} gap={narrow ? "xs" : "xl"}>
+      <HStack gap="xs">
+        <Icon as={Database} boxSize="4" color="fg.muted" flexShrink="0" />
+        <Text textStyle="label/S/regular">Read and save tickets in this project.</Text>
+      </HStack>
+      <HStack gap="xs">
+        <Icon as={Workflow} boxSize="4" color="fg.muted" flexShrink="0" />
+        <Text textStyle="label/S/regular">Link workspaces and start agent sessions for tickets.</Text>
+      </HStack>
+    </Stack>
+  </Stack>
+);
+
 interface SourceProps {
   extension: ProjectExtensionInstance;
   available: boolean;
@@ -89,29 +107,16 @@ interface SourceProps {
 export const SourceDetails = (props: SourceProps) => {
   const { extension, available } = props;
   return (
-    <Stack gap="lg" py="md">
-      <Stack gap="sm" px="lg">
-        <Text textStyle="label/M/medium">Project access</Text>
-        <HStack gap="sm">
-          <Icon as={Database} boxSize="4" color="fg.muted" />
-          <Text textStyle="label/S/regular">Read and save tickets in this project.</Text>
-        </HStack>
-        <HStack gap="sm">
-          <Icon as={Workflow} boxSize="4" color="fg.muted" />
-          <Text textStyle="label/S/regular">Link workspaces and start agent sessions for tickets.</Text>
-        </HStack>
-      </Stack>
-      <Stack gap="xs" px="lg">
-        <Text textStyle="label/M/medium">{available ? "Source" : "Installation"}</Text>
-        <Text textStyle="label/S/regular" color="fg.muted" mb="xs">
-          {available
-            ? "Installing makes Project Planner available to all projects on this device."
-            : "All projects on this device share this installation. Each project can turn it on or off separately."}
-        </Text>
-        <DetailValue label="Extension ID" value={extension.extensionId} />
-        <DetailValue label="Registry" value="https://base.prompt.studio/psx/pstdio.planner" />
-        {!available && <DetailValue label="Folder" value={extension.sourcePath} />}
-      </Stack>
+    <Stack gap="xs" px="lg" py="md">
+      <Text textStyle="label/M/medium">{available ? "Source" : "Installation"}</Text>
+      <Text textStyle="label/S/regular" color="fg.muted" mb="xs">
+        {available
+          ? "Installing makes Project Planner available to all projects on this device."
+          : "All projects on this device share this installation. Each project can turn it on or off separately."}
+      </Text>
+      <DetailValue label="Extension ID" value={extension.extensionId} />
+      <DetailValue label="Registry" value="https://base.prompt.studio/psx/pstdio.planner" />
+      {!available && <DetailValue label="Folder" value={extension.sourcePath} />}
     </Stack>
   );
 };
