@@ -110,10 +110,10 @@ test("built-in Cloud settings respect early access and manage devices and projec
   await expect(status).toBeHidden();
   await openSettings();
   const signIn = settings.getByRole("button", { name: "Sign in with Google", exact: true });
-  const chooseProvider = (provider: "Google" | "Microsoft") =>
+  const chooseProvider = (provider: "Google" | "Microsoft" | "GitHub") =>
     settings.getByRole("button", { name: `Sign in with ${provider}`, exact: true }).click();
   await expect(signIn).toBeVisible();
-  const startSignIn = async (provider: "Google" | "Microsoft" = "Google") => {
+  const startSignIn = async (provider: "Google" | "Microsoft" | "GitHub" = "Google") => {
     const viewport = page.viewportSize()!;
     const opened = context.waitForEvent("page");
     const destination = context.waitForEvent(
@@ -124,7 +124,7 @@ test("built-in Cloud settings respect early access and manage devices and projec
     const popup = await opened;
     const login = new URL((await destination).url());
     expect(login.origin).toBe(fixture.peer.origin);
-    if (provider === "Microsoft") expect(login.searchParams.get("provider")).toBe("microsoft");
+    expect(login.searchParams.get("provider")).toBe(provider.toLowerCase());
     await expect.poll(() => new URL(popup.url()).pathname).toBe("/v1/native-login");
     await popup.close();
     await restorePackagedBrowserViewport(page, viewport);
@@ -177,6 +177,12 @@ test("built-in Cloud settings respect early access and manage devices and projec
   await expect(status).toBeHidden();
   // Critical: retiring the account popover must keep the independently owned settings surface open.
   await expect(settings).toBeVisible();
+  await expect(signIn).toBeVisible();
+  const github = await startSignIn("GitHub");
+  github.searchParams.set("code", packagedAccountCode("github-owner"));
+  expect((await fetch(github)).status).toBe(200);
+  expect((await first.client.account.status()).login?.accountId).toBe("github-owner");
+  await settings.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(signIn).toBeVisible();
   await fixture.peer.setEarlyAccess(true);
   expect((await fetch(await startSignIn())).status).toBe(200);

@@ -19,6 +19,7 @@ let teamAccountId: string;
 let certificate: string;
 const googleSubject = `native-a-${crypto.randomUUID()}`;
 const microsoftSubject = `native-ms-${crypto.randomUUID()}`;
+const githubAccount = crypto.randomUUID();
 const microsoftAccount = crypto.randomUUID();
 beforeAll(() => fixture.initialize());
 beforeAll(async () => {
@@ -35,8 +36,19 @@ beforeAll(async () => {
   const auth = implementation.createManagerAuthentication({
     ...authenticationConfig(fixture.databaseUrl, { origin, audience: "https://relay.fixture.test" }),
     microsoft: fixtureMicrosoftClient,
+    github: { clientId: "github-client", clientSecret: "github-secret" },
   });
   const oauth = await createOAuthCodeFixture();
+  const upstream = globalThis.fetch;
+  globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url === "https://github.com/login/oauth/access_token")
+      return Response.json({ access_token: "fixture-access", token_type: "bearer", scope: "user:email" });
+    if (url === "https://api.github.com/user") return Response.json({ id: 45678, login: "tester", email: null });
+    if (url === "https://api.github.com/user/emails")
+      return Response.json([{ email: `${googleSubject}@fixture.test`, verified: true, primary: true }]);
+    return upstream(input, init);
+  }, upstream);
   let server: ReturnType<typeof Bun.serve> | undefined;
   cleanup = async () => {
     await server?.stop(true);
@@ -56,6 +68,15 @@ beforeAll(async () => {
       const url = new URL(request.url);
       if (url.pathname !== "/v1/native-login" || !subject || response.status !== 302) return response;
 
+      if (url.searchParams.get("provider") === "github") {
+        const authorize = new URL(response.headers.get("location")!);
+        expect(authorize.origin).toBe("https://github.com");
+        expect(authorize.searchParams.get("scope")).not.toContain("read:org");
+        const callback = new URL(authorize.searchParams.get("redirect_uri")!);
+        callback.searchParams.set("code", "fixture-code");
+        callback.searchParams.set("state", authorize.searchParams.get("state")!);
+        return handler(new Request(callback, { headers: { cookie: oauthBrowserCookie(response) } }));
+      }
       const provider = url.searchParams.get("provider") === "microsoft" ? "microsoft" : "google";
       const callback = await oauth.complete(provider, new URL(response.headers.get("location")!), {
         claims: { sub: subject, email: `${subject}@fixture.test` },
@@ -76,6 +97,11 @@ beforeAll(async () => {
       requestId: "native-microsoft-account",
       accountId: microsoftAccount,
       owner: { issuer: `https://login.microsoftonline.com/${fixtureMicrosoftTenant}/v2.0`, subject: microsoftSubject },
+    });
+    await manager.provision({
+      requestId: "native-github-account",
+      accountId: githubAccount,
+      owner: { issuer: "https://github.com", subject: "45678" },
     });
     const seed = await manager.registerDevice({ accountId, ...deviceProfile() });
     const team = await auth.devices.createTeam(seed.token, "Cloud test team");
@@ -159,16 +185,18 @@ describe("Google native sign-in", () => {
     native!.run());
 });
 
-describe("Microsoft native sign-in", () => {
-  let native: ReturnType<typeof nativeFixture> | undefined;
-  beforeAll(async () => {
-    native = nativeFixture("native-microsoft-login.integration.fixture.ts", {
-      OWNER_TEST_MICROSOFT_SUBJECT: microsoftSubject,
-      OWNER_TEST_MICROSOFT_ACCOUNT: microsoftAccount,
-    });
-    await native.ready();
-  }, nativeStartupTimeoutMs);
-  afterAll(() => native?.close());
+for (const provider of ["microsoft", "github"])
+  describe(`${provider} native sign-in`, () => {
+    let native: ReturnType<typeof nativeFixture> | undefined;
+    beforeAll(async () => {
+      native = nativeFixture("native-provider-login.integration.fixture.ts", {
+        OWNER_TEST_PROVIDER: provider,
+        OWNER_TEST_SUBJECT: provider === "github" ? googleSubject : microsoftSubject,
+        OWNER_TEST_ACCOUNT: provider === "github" ? githubAccount : microsoftAccount,
+      });
+      await native.ready();
+    }, nativeStartupTimeoutMs);
+    afterAll(() => native?.close());
 
-  test("the native host saves its Microsoft device login across a restart", () => native!.run());
-});
+    test(`the native host saves its ${provider} device login across a restart`, () => native!.run());
+  });
