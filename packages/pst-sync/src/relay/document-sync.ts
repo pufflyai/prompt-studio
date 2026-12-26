@@ -69,14 +69,25 @@ const readOnlyContentAvailable = async (
 const canWrite = async (input: DocumentSyncInput, upgraded: boolean) =>
   !upgraded && ((await input.canWrite?.()) ?? true);
 
+const hasMissingDependencies = (remote: Y.Doc) => !!(remote.store.pendingDs || remote.store.pendingStructs);
+
 const liveCheckpoint = ({ checkpoint }: DocumentSyncInput) => {
   let previous: { stateId: string | null; after: number } | undefined;
   return async (remote: Y.Doc, stateId: string | null, after: number, downloaded: boolean) => {
-    if (!checkpoint || !downloaded || (!stateId && !after) || remote.store.pendingDs || remote.store.pendingStructs)
-      return;
+    if (!checkpoint || !downloaded || (!stateId && !after)) return;
     if (previous?.stateId === stateId && previous.after === after) return;
     await checkpoint(after, Y.encodeStateAsUpdate(remote));
     previous = { stateId, after };
+  };
+};
+
+const quarantineOnce = (input: DocumentSyncInput, markIncomplete: () => void) => {
+  const rejected = new Set<string>();
+  return async (failure: SyncFailure) => {
+    markIncomplete();
+    if (rejected.has(failure.id)) return;
+    await input.quarantine(failure);
+    rejected.add(failure.id);
   };
 };
 
@@ -90,16 +101,13 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
   let bytes = 0;
   let updates = 0;
   let incomplete = false;
+  const historyComplete = () => !incomplete && !hasMissingDependencies(remote);
   let downloaded = false;
   let writable = true;
   let acknowledgedRevision = 0;
-  const rejected = new Set<string>();
-  const quarantine = async (failure: SyncFailure) => {
+  const quarantine = quarantineOnce(input, () => {
     incomplete = true;
-    if (rejected.has(failure.id)) return;
-    await input.quarantine(failure);
-    rejected.add(failure.id);
-  };
+  });
   const loadState = async (state: StateInfo) => {
     downloaded = false;
     let next = new Y.Doc();
@@ -223,7 +231,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     }
   };
   const compact = async () => {
-    if (incomplete || after <= through || (bytes <= limits.bytes && updates <= limits.updates)) return true;
+    if (!historyComplete() || after <= through || (bytes <= limits.bytes && updates <= limits.updates)) return true;
     const blobIds = await uploadDocumentBlobs(input, remote);
     return replace(remote, blobIds);
   };
@@ -267,8 +275,8 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
         return false;
       }
       if (!(await compact())) return false;
-      downloaded = !incomplete;
-      await acknowledge();
+      downloaded = historyComplete();
+      if (downloaded) await acknowledge();
       return true;
     } finally {
       local.destroy();
@@ -279,8 +287,8 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     writable = await canWrite(input, upgraded);
     if (!writable) {
       const head = await read();
-      downloaded = (await readOnlyContentAvailable(input, remote, mergeLocal)) && !incomplete;
-      if (input.trackReadOnlyChanges === true) await acknowledge();
+      downloaded = (await readOnlyContentAvailable(input, remote, mergeLocal)) && historyComplete();
+      if (input.trackReadOnlyChanges === true && historyComplete()) await acknowledge();
       if (!downloaded || head !== after) return;
       if (upgraded) return relay.bridge?.complete(head);
       return checkpoint(remote, stateId, after, downloaded);
@@ -297,7 +305,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     /** Format upgrades read the old stream without publishing into it. */
     async download() {
       await read(true);
-      if (incomplete) throw new Error("Cannot import an incomplete relay document");
+      if (!historyComplete()) throw new Error("Cannot import an incomplete relay document");
       return cloneDocument(remote);
     },
     synchronize: () => withSourceRecovery(bridge.synchronize, () => retainNativeSource(input, remote, quarantine)),
@@ -307,7 +315,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       const pending = bridge.upgraded()
         ? await store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote))
         : await pendingChanges(input, remote, acknowledgedRevision, writable);
-      return { downloaded, pending, needsAttention: incomplete || bridge.upgraded() };
+      return { downloaded, pending, needsAttention: !historyComplete() || bridge.upgraded() };
     },
     close: () => remote.destroy(),
   };

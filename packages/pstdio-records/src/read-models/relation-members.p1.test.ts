@@ -129,3 +129,40 @@ test("a related change reaches links beyond the first invalidation page", async 
     await f.close();
   }
 });
+
+test("relation scopes preserve a projected field named data in both models", async () => {
+  const fields = { data: { type: "string", role: "key", path: ["id"] } } as const;
+  const f = await reviewFixture({
+    id: "graph",
+    version: 1,
+    models: {
+      nodes: { kinds: ["planner/ticket"], fields },
+      tickets: {
+        kinds: ["planner/ticket"],
+        fields,
+        relations: { node: { model: "nodes", on: [{ sourceField: "data", targetField: "data" }] } },
+      },
+    },
+    plans: {
+      list: {
+        model: "tickets",
+        fields: ["data"],
+        where: { relation: "node", where: { field: "data", op: "eq", value: "a" } },
+        orderBy: [{ field: "data", direction: "asc" }],
+      },
+    },
+  });
+  try {
+    await f.commit(["a", "b"].map((id) => ({ id, kind: "planner/ticket", value: { id } })));
+    const ready = await f.prepare();
+    try {
+      const { selection } = await f.engine.select({ binding: ready.binding, plan: "list" });
+      const { rows } = await f.engine.project({ selection });
+      expect(rows.map(({ fields }) => fields.data)).toEqual(["a"]);
+    } finally {
+      await ready.close();
+    }
+  } finally {
+    await f.close();
+  }
+});

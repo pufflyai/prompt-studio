@@ -1028,3 +1028,36 @@ test("live document receipts retry failed persistence and never certify skipped 
     sync.close();
   }
 });
+
+test("frozen history with an unresolved Yjs dependency cannot certify or import the head", async () => {
+  const { relay } = relayFixture();
+  const heads: number[] = [];
+  const frozen = {
+    ...relay,
+    bridge: {
+      upgraded: () => true,
+      freeze: async () => {},
+      complete: async (head: number) => {
+        heads.push(head);
+      },
+    },
+  };
+  const reader = device(frozen);
+  const doc = new Y.Doc();
+  try {
+    doc.getText().insert(0, "a");
+    const vector = Y.encodeStateVector(doc);
+    doc.getText().insert(1, "b");
+    await relay.update(await sealUpdate(space, documentId, Y.encodeStateAsUpdate(doc, vector), []));
+    await reader.sync.synchronize();
+    expect(heads).toEqual([]);
+    expect((await reader.sync.status()).downloaded).toBe(false);
+    await expect(reader.sync.download()).rejects.toThrow("incomplete relay document");
+    await relay.update(await sealUpdate(space, documentId, Y.encodeStateAsUpdate(doc), []));
+    await reader.sync.synchronize();
+    expect(heads).toEqual([2]);
+  } finally {
+    doc.destroy();
+    reader.sync.close();
+  }
+});

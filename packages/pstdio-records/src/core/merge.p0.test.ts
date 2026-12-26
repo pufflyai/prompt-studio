@@ -295,3 +295,21 @@ test("real existing Planner positions remain sortable neighbours", () => {
   expect(between(null, positions[0], "new-device", 2) < positions[0]).toBe(true);
   expect(between(positions[1], null, "new-device", 3) > positions[1]).toBe(true);
 });
+
+test("text edits keep shared surrogate halves inside the replaced range", () => {
+  for (const [before, after] of [
+    ["a😀z", "a😁z"],
+    ["a😀z", "a🨀z"],
+  ]) {
+    const initial = textEdit(undefined, before, 1);
+    expect(mergeText([initial, textEdit(initial, after, 2)]).text).toBe(after);
+  }
+});
+
+test("folding keeps edits of a new kind separate from an earlier conflicting create", () => {
+  const prior = mk("a", 0, [{ id: "x", kind: "test/item", set: { value: "old" } }]);
+  const edit = mk("a", 1, [{ id: "x", kind: "test/other", set: { value: "current" } }]);
+  const saves = fold([prior, edit], "a", () => crypto.randomUUID());
+  expect(saves.map((save) => save.changes[0].kind)).toEqual(["test/item", "test/other"]);
+  expect(saves.map((save) => save.supersedes)).toEqual([[prior.id], [edit.id]]);
+});
