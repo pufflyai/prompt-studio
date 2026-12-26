@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessContext } from "@pstdio/sdk/extensions";
+import { fixtureConnections } from "./connections.test-helpers";
 import { buildTranscriptPath, createClaudeCodeHarness } from "./harness";
 
 test("finds native user transcripts when HOME is absent", () => {
@@ -31,14 +32,7 @@ test.each([
 const ctx: HarnessContext = {
   extensionId: "pstdio.harness-claude-code",
   name: "harness-claude-code",
-  connections: {
-    request: async () => {
-      throw new Error("No connections are configured in this test");
-    },
-    stream: async function* () {
-      yield { type: "end" } as const;
-    },
-  },
+  connections: fixtureConnections,
   process: {
     ...{
       spawn: () => {
