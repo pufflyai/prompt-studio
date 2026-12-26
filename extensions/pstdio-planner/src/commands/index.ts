@@ -5,7 +5,7 @@ import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticke
 import { automationPolicyCommand } from "./automation-policy";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
-import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
+import { cleanupDeletedTicketCommand, deleteTicketCommand, resumeTicketCleanupCommand } from "./delete-ticket";
 import { detachTicketFileCliCommand } from "./detach-ticket-file";
 import { documentLinkCommand } from "./document-link";
 import { getTicketCommand } from "./get-ticket";
@@ -158,6 +158,7 @@ export const plannerCommands = [
   cleanupTicketWorkspacesCommand,
   deleteTicketCommand,
   cleanupDeletedTicketCommand,
+  resumeTicketCleanupCommand,
   writeTicketCommand,
   saveTicketCommand,
   pullTicketCommand,

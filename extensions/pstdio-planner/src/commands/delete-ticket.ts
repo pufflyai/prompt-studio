@@ -1,8 +1,15 @@
-import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import {
+  type CommandContext,
+  defineCommand,
+  defineHook,
+  type ExtensionContextBase,
+  l10n,
+  params,
+  projectEvents,
+} from "@pstdio/sdk/extensions";
 import { findStoredTicket } from "../data/resolve";
-import { cleanupEdit, clearCleanup, findCleanup, readCleanup } from "../data/ticket-deletion";
+import { cleanupEdit, clearCleanup, findCleanup, localCleanupPage, readCleanup } from "../data/ticket-deletion";
 import { deleteTicketBlobs } from "../data/ticket-file-content";
-import { isLegacyTicketAddress } from "../data/ticket-record-address";
 import { ticketDeletionState, ticketRecords } from "../data/ticket-records";
 import { queueTicketWrite } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged } from "../events";
@@ -11,29 +18,26 @@ import { ticketRefFromCommandContext } from "./ticket-command-ref";
 
 import { deleteUnusedLinkedWorkspaces } from "./ticket-workspace-cleanup";
 
-const finishDeletion = async (ctx: CommandContext, ticketId: string, legacyRecordId?: string, attempt = 0) => {
-  const state = await ticketDeletionState(ctx.storage, ticketId);
-  if (state === "pending") {
-    // A local delete can still be refused by relay ordering. Keep all linked data and
-    // schedule another check without holding the command queue or a worker open.
-    const delay = Math.min(900, 15 * 2 ** Math.max(0, attempt));
-    await ctx.automation.enqueue({
-      command: cleanupDeletedTicketCommand.ref,
-      key: `delete-cleanup:${ctx.storage.records.ids.create()}`,
-      notBefore: new Date(Date.now() + delay * 1000).toISOString(),
-      input: { params: { ticketId, attempt: attempt + 1, ...(legacyRecordId ? { legacyRecordId } : {}) } },
-    });
-    return;
-  }
-  if (state !== "deleted") return;
+const finishDeletion = async (ctx: CommandContext, ticketId: string, intentId?: string) => {
   const cleanup = await readCleanup(ctx, ticketId);
-  const legacy = cleanup?.legacyRecordId ?? legacyRecordId;
+  if (!cleanup || (intentId !== undefined && cleanup.intentId !== intentId)) return;
+  // Old markers support explicit CLI repair only. A shared record never authorizes
+  // a different device to remove its local files or workspaces.
+  if (intentId !== undefined || cleanup.deviceId !== undefined) {
+    if (cleanup.deviceId !== (await ctx.workspaces.getDevice()).deviceId) return;
+  }
+  if (!(await ctx.storage.records.deletion(cleanup.recordId))) return;
+  const state = await ticketDeletionState(ctx.storage, ticketId);
+  // Keep the marker until relay ordering accepts the tombstone.
+  if (state === "pending" && cleanup.intentId) return null;
+  if (state !== "deleted") return;
+  const legacy = cleanup.legacyRecordId;
   await emitPlannerTicketsChanged(ctx, { ticketId, deleted: true, ...(legacy ? { legacyRecordId: legacy } : {}) });
   await deleteTicketBlobs(ctx.storage, ticketId);
   // Discover linked workspaces before removing the ticket's anchor links.
   const warning = await deleteUnusedLinkedWorkspaces(ctx, [{ id: ticketId }], true);
   await ctx.resources.removed({ type: "ticket", id: ticketId });
-  if (cleanup) await clearCleanup(ctx, cleanup.record);
+  await clearCleanup(ctx, cleanup.record);
   return warning;
 };
 
@@ -42,10 +46,74 @@ export const cleanupDeletedTicketCommand = defineCommand({
   title: "Clean up deleted ticket",
   mutating: true,
   automation: true,
-  params: { ticketId: params.text({ required: true }), legacyRecordId: params.text(), attempt: params.number() },
-  async run(ctx, { ticketId, legacyRecordId, attempt }) {
-    const warning = await queueTicketWrite(ticketId, () => finishDeletion(ctx, ticketId, legacyRecordId, attempt));
+  params: {
+    ticketId: params.text({ required: true }),
+    intentId: params.text({ required: true }),
+  },
+  async run(ctx, { ticketId, intentId }) {
+    if (!intentId) return;
+    const warning = await queueTicketWrite(ticketId, () => finishDeletion(ctx, ticketId, intentId));
+    if (warning === null) await queueSweep(ctx);
     if (warning) throw new Error(warning);
+  },
+});
+
+const enqueueCleanup = (ctx: ExtensionContextBase, job: { ticketId: string; intentId: string }) =>
+  ctx.automation.enqueue({
+    command: cleanupDeletedTicketCommand.ref,
+    key: `delete-cleanup:${job.intentId}`,
+    input: { params: job },
+  });
+
+// Delayed retries share a project-scoped admission and deadline. Pace pages
+// beyond the host's one-minute admission window, even while every ticket is offline.
+const queueSweep = async (ctx: ExtensionContextBase, after?: string, retry = false): Promise<void> => {
+  const deadline = (Math.floor(Date.now() / 60_000) + 2) * 60_000;
+  await ctx.automation.enqueue({
+    command: resumeTicketCleanupCommand.ref,
+    key: after ? `delete-cleanup-page:${ctx.storage.records.ids.create()}` : `delete-cleanup-retry:${deadline}`,
+    notBefore: new Date(deadline).toISOString(),
+    input: { params: after ? { after, retry } : {} },
+  });
+};
+
+export const resumeTicketCleanupCommand = defineCommand({
+  id: "resume-ticket-cleanup",
+  title: "Resume ticket cleanup",
+  mutating: true,
+  automation: true,
+  params: { after: params.text(), retry: params.boolean() },
+  async run(ctx, { after, retry }) {
+    const { deviceId } = await ctx.workspaces.getDevice();
+    const page = await localCleanupPage(ctx, deviceId, after);
+    for (const { ticketId, intentId } of page.jobs) {
+      try {
+        const warning = await queueTicketWrite(ticketId, () => finishDeletion(ctx, ticketId, intentId));
+        if (warning === null) retry = true;
+      } catch (error) {
+        ctx.logger.warn("Ticket cleanup will retry.", { ticketId, error: String(error) });
+        retry = true;
+      }
+    }
+    if (page.next || retry) await queueSweep(ctx, page.next ?? undefined, retry);
+  },
+});
+
+export const recoverTicketCleanupHook = defineHook({
+  id: "recover-ticket-cleanup",
+  event: projectEvents.opened,
+  async run(ctx) {
+    try {
+      const { deviceId } = await ctx.workspaces.getDevice();
+      if (!(await localCleanupPage(ctx, deviceId)).hasRows) return;
+      await ctx.automation.enqueue({
+        command: resumeTicketCleanupCommand.ref,
+        key: "recover-ticket-cleanup",
+        input: { params: {} },
+      });
+    } catch (error) {
+      ctx.logger.warn("Ticket cleanup will retry when the host restarts.", { error: String(error) });
+    }
   },
 });
 
@@ -69,18 +137,11 @@ export const deleteTicketCommand = defineCommand({
       if (!ref) throw new Error("A ticket ID is required to delete a ticket.");
       const found = await queueTicketWrite(ref, () =>
         ticketRecords(ctx.storage).delete(ref, async (recordId) => {
-          // Admit the durable job before committing. The job waits on this ticket's queue
-          // and checks the tombstone, so a failed commit never removes a live ticket's data.
-          await ctx.automation.enqueue({
-            command: cleanupDeletedTicketCommand.ref,
-            input: {
-              params: {
-                ticketId: ref,
-                ...(isLegacyTicketAddress(ctx.storage, ref, recordId) ? { legacyRecordId: recordId } : {}),
-              },
-            },
-            key: `delete-cleanup:${ctx.storage.records.ids.create()}`,
-          });
+          const edit = await cleanupEdit(ctx, ref, ref, recordId);
+          // Reserve the first attempt before committing. The ticket queue keeps
+          // this worker behind the atomic tombstone and cleanup marker.
+          await enqueueCleanup(ctx, { ticketId: ref, intentId: edit.replace.intentId });
+          return edit;
         }),
       );
       if (!found) throw new Error(`Unknown ticket "${ref}"`);
@@ -94,12 +155,13 @@ export const deleteTicketCommand = defineCommand({
     const id = ticket?.id ?? cleanup?.ticketId ?? ref;
     const warning = await queueTicketWrite(id, async () => {
       if (ticket || (!cleanup && (await ticketRecords(ctx.storage).get(id)))) {
-        await ticketRecords(ctx.storage).delete(id, async (recordId) => cleanupEdit(ctx, id, ref, recordId));
+        await ticketRecords(ctx.storage).delete(id, (recordId) => cleanupEdit(ctx, id, ref, recordId));
       } else if (!cleanup && !(await ticketDeletionState(ctx.storage, id))) {
         throw new Error(`Unknown ticket "${ref}"`);
       }
       return finishDeletion(ctx, id);
     });
+    if (warning === null) await queueSweep(ctx);
     if (warning) await ctx.notify.toast({ type: "warning", message: warning });
     return { id, ...(warning ? { warning } : {}) };
   },

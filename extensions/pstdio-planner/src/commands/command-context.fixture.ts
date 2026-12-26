@@ -48,6 +48,7 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
         workspaces: {
           ...makeContext(input).workspaces,
           list: async () => [],
+          getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
           get: async (id) => ({
             id,
             root_path: defaultProjectRoot,
