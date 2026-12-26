@@ -26,7 +26,7 @@ import { importBatchOwners, importBatchRows, stageBatchReimport } from "./batch-
 import { batchBackup, batchPayload, recoverBatchHome } from "./batch-reimport-home";
 import { prepareBoardDefaultsUpgrade } from "./board-defaults-upgrade";
 import { prepareBoardOwnersUpgrade } from "./board-owners-upgrade";
-import { collectUnreferencedFiles } from "./collect-unreferenced-files";
+import { createIdleFileCollector } from "./collect-unreferenced-files";
 import { prepareConnectionCredentialsUpgrade } from "./connection-credentials-upgrade";
 import { attachDatabaseAuthority } from "./database-authority";
 import { prepareDocumentOwnerUpgrade } from "./document-owner-upgrade";
@@ -63,6 +63,7 @@ import { resolveSourceEngineModule, sourceStartupOptions } from "./source-startu
 import { openAdmissionProof } from "./startup-admission-proof";
 import { type DatabaseMaintenancePhase, maintainDatabase } from "./startup-maintenance";
 import { admitStorageFiles } from "./storage-file-admission";
+import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
 
 export { resolveMigrationsFolder } from "./migration-assets";
 
@@ -140,6 +141,15 @@ const finishLegacyRecords = async (
   )
     await retireLegacyRecordTables(openedPglite, migrationsFolder);
 };
+
+// Preserve inbox history outside the retired schema. Never export machine credentials.
+const prepareInboxArchive = (db: DbClient, path: string) =>
+  prepareUpgradeSnapshot(
+    db,
+    path,
+    { table: "notifications", keys: ["id"], name: "notifications", copyJson: true, archive: "notifications" },
+    async () => {},
+  );
 
 export { createDb } from "./open-database";
 export const openLockedDatabase = async (
@@ -261,6 +271,7 @@ export const openLockedDatabase = async (
       const finishConnectionCredentialsUpgrade = await prepareConnectionCredentialsUpgrade(db, dbPath);
       const finishBoardOwnersUpgrade = await prepareBoardOwnersUpgrade(db, dbPath);
       const finishBoardDefaultsUpgrade = await prepareBoardDefaultsUpgrade(db, dbPath);
+      const inbox = await prepareInboxArchive(db, dbPath);
       const finishAutomationOwnersUpgrade = await prepareAutomationOwnersUpgrade(db, dbPath);
       const retireInstructions = await prepareInstructionRetirement(db, dbPath, storageRoot);
       const finishSessionWorkspaceUpgrade = await prepareSessionWorkspaceUpgrade(db, dbPath);
@@ -270,6 +281,7 @@ export const openLockedDatabase = async (
         // Every supported source crossing the 0.49 schema can have tools built against an older API.
         await captureToolUpgradeSources(tx);
       });
+      await inbox?.complete();
       await retireInstructions?.();
       await finishProjectExtensionsUpgrade?.();
       await finishLogOwnerUpgrade?.();
@@ -310,19 +322,8 @@ export const openLockedDatabase = async (
       current: current && !releasedJournal && proof?.matched === true,
     });
     const admissionEvidence = storage.complete ? await proof?.evidence() : undefined;
-    let cleanupFiles = collectUnreferencedFiles(db, indexNodes);
-    const collectWhileIdle = async (stopped: () => boolean) => {
-      while (!stopped()) {
-        try {
-          if ((await cleanupFiles.next()).done) return;
-        } catch (error) {
-          cleanupFiles = collectUnreferencedFiles(db, indexNodes);
-          throw error;
-        }
-        await Bun.sleep(0);
-      }
-    };
-    const cleanup = createStorageCleanup(db, dbPath, storage.deferredOwners, deferCleanup, collectWhileIdle);
+    const idle = createIdleFileCollector(db, indexNodes);
+    const cleanup = createStorageCleanup(db, dbPath, storage.deferredOwners, deferCleanup, idle.collectWhileIdle);
     await cleanup.prepare();
     // Foreground writes still collect their own superseded files after commit.
     attachDocumentCollector(db, (projectId, ids) => pruneDocumentFiles(db, projectId, ids));
@@ -337,7 +338,7 @@ export const openLockedDatabase = async (
       closed = true;
       try {
         try {
-          await cleanup.close().finally(() => cleanupFiles.return());
+          await cleanup.close().finally(idle.close);
         } finally {
           await openedPglite.close();
         }

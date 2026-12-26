@@ -30,9 +30,49 @@ export type SavedViewsApi = ExtensionViewsApi & {
   query: (
     board: ViewRef,
     input?: { limit?: number; after?: string },
-  ) => Promise<{ items: BoardView[]; next: string | null; at: string }>;
+  ) => Promise<{ items: BoardView[]; next: string | null; at: string; defaultViewId: string }>;
   /** The host uses this after the board declaration disappears; its owner must remain enabled. */
   removeOrphaned: (board: ViewRef, id: string) => Promise<{ deleted: boolean }>;
+};
+
+const readSettings = async (records: Records, kind: string, stateId: string, board: SavedViewBoard) => {
+  const state = await records.get(stateId);
+  if (!state || state.kind !== kind || state.value.type !== "settings" || state.value.boardId !== board.id)
+    throw new SavedViewError("The board's saved-view settings are unavailable.", 409);
+  return state;
+};
+
+const pageDefault = async (
+  records: Records,
+  kind: string,
+  board: SavedViewBoard,
+  selected: unknown,
+  items: BoardView[],
+  after?: string,
+) => {
+  if (typeof selected === "string") {
+    if (items.some((item) => item.id === selected)) return selected;
+    const row = await records.get(selected);
+    if (
+      row?.kind === kind &&
+      row.value.type === "view" &&
+      row.value.boardId === board.id &&
+      row.value.purpose === savedViewPurpose
+    )
+      return selected;
+  }
+  const first = after
+    ? (
+        await records.query({
+          kind,
+          where: { boardId: board.id, type: "view" },
+          orderBy: "position",
+          limit: 1,
+        })
+      ).rows[0]
+    : items[0];
+  if (!first) throw new SavedViewError("The board has no saved views.", 409);
+  return first.id;
 };
 
 /** Saved views belong to the board's extension and use its ordinary Records capability. */
@@ -103,9 +143,7 @@ export const views = (records: Records, options: SavedViewsOptions) => {
       rows.push(...page.rows);
       after = page.next ?? undefined;
     } while (after);
-    const state = await records.get(stateId);
-    if (!state || state.kind !== options.kind || state.value.type !== "settings" || state.value.boardId !== board.id)
-      throw new SavedViewError("The board's saved-view settings are unavailable.", 409);
+    const state = await readSettings(records, options.kind, stateId, board);
     const entries = rows.map((row) => ({ record: row, view: savedView(row, board.id) }));
     if (!entries.length) throw new SavedViewError("The board has no saved views.", 409);
     const selected = state.value.defaultViewId;
@@ -132,7 +170,7 @@ export const views = (records: Records, options: SavedViewsOptions) => {
     },
     query: async (ref, input = {}) => {
       const board = await options.resolve(ref);
-      await initialize(board);
+      const stateId = await initialize(board);
       const page = await records.query({
         kind: options.kind,
         where: { boardId: board.id, type: "view" },
@@ -140,7 +178,17 @@ export const views = (records: Records, options: SavedViewsOptions) => {
         limit: input.limit ?? 100,
         after: input.after,
       });
-      return { items: page.rows.map((row) => savedView(row, board.id)), next: page.next, at: page.at };
+      const items = page.rows.map((row) => savedView(row, board.id));
+      const state = await readSettings(records, options.kind, stateId, board);
+      const defaultViewId = await pageDefault(
+        records,
+        options.kind,
+        board,
+        state.value.defaultViewId,
+        items,
+        input.after,
+      );
+      return { items, next: page.next, at: page.at, defaultViewId };
     },
     list: async (board) => result(await snapshot(board)),
     create: async (board, input) => {

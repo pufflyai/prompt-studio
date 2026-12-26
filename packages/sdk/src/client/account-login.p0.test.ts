@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 import { createClient } from "./client";
 
-test("Microsoft sign-in cancels a Google-default attempt from a previous host", async () => {
+test.each([
+  "microsoft",
+  "github",
+] as const)("%s sign-in cancels a Google-default attempt from a previous host", async (provider) => {
   const requests: Array<{ path: string; method: string }> = [];
   const client = createClient({
     baseUrl: "http://127.0.0.1:19840",
@@ -14,7 +17,7 @@ test("Microsoft sign-in cancels a Google-default attempt from a previous host", 
       { preconnect: () => {} },
     ),
   });
-  await expect(client.account.login(undefined, "microsoft")).rejects.toThrow("Update Prompt Studio");
+  await expect(client.account.login(undefined, provider)).rejects.toThrow("Update Prompt Studio");
   expect(requests).toEqual([
     { path: "/v1/account/login", method: "POST" },
     { path: "/v1/account/login/previous-host", method: "DELETE" },

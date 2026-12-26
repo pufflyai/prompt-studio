@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { sessions, workspaces } from "../db/schemas.sqlite";
 import { markHistoryChange } from "../sqlite-services/history-changes";
@@ -117,11 +117,4 @@ export const createSqliteWorkspaceSessionsAppService = (db: SqliteDbClient, link
       .where(and(eq(sessions.id, id), isNotNull(sessions.workspace_id)))
       .all()
       .map((row) => ({ ...row, workspace_id: row.workspace_id! })),
-  activeWorkspaceIds: async () =>
-    db
-      .selectDistinct({ id: sessions.workspace_id })
-      .from(sessions)
-      .where(and(isNotNull(sessions.workspace_id), inArray(sessions.status, ["in_progress", "awaiting_input"])))
-      .all()
-      .map(({ id }) => id!),
 });

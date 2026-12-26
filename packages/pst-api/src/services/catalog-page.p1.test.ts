@@ -6,7 +6,7 @@ import { testWithProjectFixture } from "../test-utils/test-project-home";
 
 const testCatalog = testWithProjectFixture(({ app, deps }, temp) => ({ app, deps, root: join(temp, "catalog") }));
 testCatalog(
-  "resolved provider, board and skill catalogs page beyond fifty without truncating legacy lists",
+  "resolved provider, board and skill catalogs page beyond fifty and retire unpaged lists",
   async ({ app, deps, root }) => {
     const records = deps.extensionApiMode.storage === "records";
     mkdirSync(root);
@@ -80,11 +80,8 @@ export default {
       ["skills/query", "skills", 53],
     ] as const) {
       const base = `/v1/projects/${project.id}/`;
-      const pageItems = await readPages(base + query, minimum);
-      const ids = pageItems.map((item) => item.id);
-      const full = await (await app.request(base + legacy)).json();
-      expect(full).toHaveLength(minimum);
-      expect(new Set(full.map((row: { id: string }) => row.id))).toEqual(new Set(ids));
+      await readPages(base + query, minimum);
+      expect((await app.request(base + legacy)).status).toBe(404);
     }
     if (records) {
       // Disabled entries use a position in the bounded window but return no file content.
@@ -106,9 +103,11 @@ export default {
     };
     await createView("000", "Still declared");
     for (let i = 0; i < 51; i++) await createView("052", `Orphan ${i}`);
-    const { views } = await (
-      await app.request(`/v1/projects/${project.id}/boards/test.catalog-pages.view.052/views`)
-    ).json();
+    const views = await readPages(
+      `/v1/projects/${project.id}/boards/test.catalog-pages.view.052/views/query`,
+      52,
+      records,
+    );
     expect(views).toHaveLength(52);
     const { instanceId } = await enabled.json();
     writeCatalog(52);
@@ -117,6 +116,6 @@ export default {
     const path = `/v1/projects/${project.id}/board-views/query?orphaned=true`;
     const orphans = await readPages(path, 52, records);
     const titles = orphans.map((item) => item.title);
-    expect(new Set(titles)).toEqual(new Set(views.map((view: { title: string }) => view.title)));
+    expect(new Set(titles)).toEqual(new Set(views.map((view) => view.title)));
   },
 );

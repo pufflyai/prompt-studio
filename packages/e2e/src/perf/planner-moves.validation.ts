@@ -12,7 +12,7 @@ const api = await request.newContext({
   baseURL: `http://127.0.0.1:${connection.apiPort}`,
   extraHTTPHeaders: { authorization: `Bearer ${connection.apiToken}` },
 });
-const project = (await (await api.get("/v1/projects")).json()).find(
+const project = (await (await api.get("/v1/projects/query")).json()).items.find(
   (item: { name: string }) => item.name === "project",
 );
 assert(project);
@@ -220,7 +220,7 @@ try {
   assert.equal(saved.value.statusId, destination.id);
   // Validate flattened group headers and pinned drag/focus entries in the built app.
   const viewPath = `/v1/projects/${project.id}/boards/pstdio.planner.view.tickets/views`;
-  const { views } = await (await api.get(viewPath)).json();
+  const { items: views } = await (await api.get(viewPath + "/query")).json();
   const activeView = views[0];
   const settingsPath = `/v1/projects/${project.id}/board-views/${activeView.id}`;
   assert(

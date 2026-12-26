@@ -2,7 +2,6 @@ export const PHYSICAL_SYNCED_TABLES = [
   "board_views",
   "projects",
   "installed_extension_sources",
-  "notifications",
   "sessions",
   "workspaces",
   "files",

@@ -3,7 +3,7 @@ import { testWithApp } from "../../test-utils/test-with-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { createSessionScheduler } from "./session-scheduler";
 
-for (const trigger of ["capacity", "settings", "scheduler"]) {
+for (const trigger of ["session completion", "scheduler"]) {
   testWithApp(`shutdown waits for a drain started by ${trigger}`, async (open) => {
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
@@ -22,7 +22,7 @@ for (const trigger of ["capacity", "settings", "scheduler"]) {
     let draining: Promise<unknown> | undefined;
     let closing: Promise<void> | undefined;
     try {
-      const project = await app.deps.projectService.create({ name: "Capacity shutdown" });
+      const project = await app.deps.projectService.create({ name: "Queue shutdown" });
       const active = await app.deps.sessionService.create({
         project_id: project.id,
         title: "Active",
@@ -38,8 +38,7 @@ for (const trigger of ["capacity", "settings", "scheduler"]) {
         },
         { emitStartedHook: false },
       );
-      if (trigger === "capacity") draining = app.deps.sessionService.transitionStatus(active.id, "completed");
-      if (trigger === "settings") draining = app.deps.settingsService.update({ max_concurrent_sessions: 3 });
+      if (trigger === "session completion") draining = app.deps.sessionService.transitionStatus(active.id, "completed");
       if (trigger === "scheduler") draining = createSessionScheduler(app.deps).drainQueue();
       await entered.promise;
       let closed = false;

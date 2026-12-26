@@ -99,6 +99,8 @@ const contributionSnapshot = (state: ProjectState | undefined) => {
     : null;
 };
 
+type EnsureReady = (projectId: string, selection?: "inherit" | "current") => Promise<ProjectExtensionRuntimeSnapshot>;
+
 export const createProjectExtensionRuntimeCatalog = (deps: {
   extensionApiMode?: ExtensionApiMode;
   extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
@@ -266,12 +268,13 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  const ensureReady: (projectId: string) => Promise<ProjectExtensionRuntimeSnapshot> = lifecycle.own((projectId) =>
+  const ensureReady: EnsureReady = lifecycle.own((projectId, selection) =>
     ensureProjectRuntimeReady(
       projectId,
       stateFor(projectId),
       startLoad,
       deps.extensionService.listEnabledSourcesForProject,
+      selection,
     ),
   );
 

@@ -25,8 +25,6 @@ const tables = [
   "session_queue_entries",
   "session_submissions",
   "credentials",
-  "automation_tokens",
-  "notifications",
   "device_preferences",
 ] as const;
 type Table = (typeof tables)[number];

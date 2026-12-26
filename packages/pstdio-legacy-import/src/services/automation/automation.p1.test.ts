@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { createDb } from "../../db/connection.pglite";
-import { automation_runs, automation_tokens } from "../../db/schemas.pg";
+import { automation_runs } from "../../db/schemas.pg";
 import { createProjectsDBService } from "../projects/projects";
 import { createAutomationDBService } from "./automation";
 
@@ -11,7 +11,6 @@ let db: DbClient;
 let projectId: string;
 let service: ReturnType<typeof createAutomationDBService>;
 let principalId: string;
-let tokenId: string;
 
 beforeEach(async () => {
   const created = await createDb({ path: ":memory:" });
@@ -19,18 +18,7 @@ beforeEach(async () => {
   db = created.db;
   projectId = (await createProjectsDBService(db).create({ name: "automation-retention" })).id;
   service = createAutomationDBService(db);
-  tokenId = crypto.randomUUID();
-  const token = await service.createToken({
-    name: "retention-test",
-    createdBy: "test",
-    tokenId,
-    tokenPrefix: `pst_at_${tokenId}`,
-    tokenDigest: "test-digest",
-    projectId,
-    commandScopes: ["pstdio.test.command.run"],
-    expiresAt: "2099-01-01T00:00:00.000Z",
-  });
-  principalId = token.principal.id;
+  principalId = "extension:pstdio.test";
 });
 
 afterEach(async () => {
@@ -48,7 +36,6 @@ const createRun = (idempotencyKey: string) =>
   service.createRun({
     projectId,
     principalId,
-    tokenId,
     commandId: "pstdio.test.command.run",
     idempotencyKey,
     inputHash: idempotencyKey,
@@ -65,7 +52,6 @@ describe("automation run persistence", () => {
       const result = await service.createRun({
         projectId,
         principalId: principal.id,
-        tokenId: null,
         commandId,
         idempotencyKey: String(i),
         inputHash: String(i),
@@ -85,88 +71,6 @@ describe("automation run persistence", () => {
     expect(page.map(({ id }) => id)).toEqual([ids[2]]);
     expect(await service.listExtensionRuns({ ...owner, extensionId: "peer" }, { limit: 1 } as never)).toEqual([]);
   });
-  test("keeps retry identity per token when two credentials use the same command and key", async () => {
-    const first = await createRun("rotation-safe");
-    const rotatedTokenId = crypto.randomUUID();
-    const rotated = await service.createToken({
-      name: "retention-test rotated",
-      createdBy: "test",
-      tokenId: rotatedTokenId,
-      tokenPrefix: `pst_at_${rotatedTokenId}`,
-      tokenDigest: "rotated-digest",
-      projectId,
-      commandScopes: ["pstdio.test.command.run"],
-      expiresAt: "2099-01-01T00:00:00.000Z",
-    });
-
-    const retry = await service.createRun({
-      projectId,
-      principalId: rotated.principal.id,
-      tokenId: rotated.token.id,
-      commandId: "pstdio.test.command.run",
-      idempotencyKey: "rotation-safe",
-      inputHash: "rotation-safe",
-      inputJson: { commandId: "pstdio.test.command.run", input: {} },
-    });
-
-    expect(principalId).toBe(`token:${tokenId}`);
-    expect(rotated.principal.id).toBe(`token:${rotatedTokenId}`);
-    expect(retry.created).toBe(true);
-    expect(retry.run.id).not.toBe(first.run.id);
-  });
-
-  test("rejects runs whose project, principal, and token do not share ownership", async () => {
-    const peerTokenId = crypto.randomUUID();
-    const peer = await service.createToken({
-      name: "peer principal",
-      createdBy: "test",
-      tokenId: peerTokenId,
-      tokenPrefix: `pst_at_${peerTokenId}`,
-      tokenDigest: "peer-digest",
-      projectId,
-      commandScopes: ["pstdio.test.command.run"],
-      expiresAt: "2099-01-01T00:00:00.000Z",
-    });
-    const foreignProjectId = (await createProjectsDBService(db).create({ name: "other-project" })).id;
-    const foreignTokenId = crypto.randomUUID();
-    const foreign = await service.createToken({
-      name: "foreign principal",
-      createdBy: "test",
-      tokenId: foreignTokenId,
-      tokenPrefix: `pst_at_${foreignTokenId}`,
-      tokenDigest: "foreign-digest",
-      projectId: foreignProjectId,
-      commandScopes: ["pstdio.test.command.run"],
-      expiresAt: "2099-01-01T00:00:00.000Z",
-    });
-    const input = {
-      projectId,
-      principalId,
-      tokenId: peer.token.id,
-      commandId: "pstdio.test.command.run",
-      idempotencyKey: "mismatched-owner",
-      inputHash: "mismatched-owner",
-      inputJson: { commandId: "pstdio.test.command.run", input: {} },
-    };
-
-    await expect(service.createRun(input)).rejects.toThrow("ownership");
-    await expect(
-      service.createRun({
-        ...input,
-        principalId: foreign.principal.id,
-        tokenId: foreign.token.id,
-        idempotencyKey: "foreign-project",
-      }),
-    ).rejects.toThrow("ownership");
-    expect(await db.select().from(automation_runs)).toEqual([]);
-  });
-
-  test("deletes project-scoped automation credentials with their project", async () => {
-    await createProjectsDBService(db).hardDelete(projectId);
-
-    expect(await db.select().from(automation_tokens)).toEqual([]);
-  });
-
   test("lets only one worker claim a queued run", async () => {
     const queued = (await createRun("claimed-once")).run;
 
@@ -249,17 +153,6 @@ describe("automation run persistence", () => {
   });
 });
 
-test("machine tokens retain inherited owner metadata and retried run identity", async () => {
-  const { automation_tokens } = await import("../../db/schemas.pg");
-  const [stored] = await db.select().from(automation_tokens).where(eq(automation_tokens.id, tokenId));
-  expect(stored).toMatchObject({ name: "retention-test", created_by: "test" });
-  const first = await createRun("inherited-owner");
-  const second = await createRun("inherited-owner");
-  expect(second.created).toBe(false);
-  expect(second.run.id).toBe(first.run.id);
-  expect((await service.getToken(tokenId))?.principal.id).toBe(principalId);
-});
-
 test("clearing extension user data retains automation ownership and historical run access", async () => {
   const {
     createExtensionInstancesDBService,
@@ -283,7 +176,6 @@ test("clearing extension user data retains automation ownership and historical r
   const queued = await service.createRun({
     projectId,
     principalId: originalId,
-    tokenId: null,
     commandId: "example.automation-owner.command.run",
     idempotencyKey: "retained-history",
     inputHash: "history",

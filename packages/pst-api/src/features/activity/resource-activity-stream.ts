@@ -1,4 +1,6 @@
+import type { ActivityTypingEvent } from "pst-api-contracts";
 import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kernel";
+import type { RouteDeps } from "../deps";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { legacyStorage } from "../legacy-storage";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
@@ -7,7 +9,7 @@ import { activityStorageOwner } from "./resource-activity-store";
 
 /** Activity observations are logical subscriptions; storage changes include remote-device commits. */
 export const streamResourceActivity = async (
-  deps: ExtensionsRouteDeps,
+  deps: ExtensionsRouteDeps & Pick<RouteDeps, "nativeDocuments">,
   input: { project_id: string; resource: ResourceRef },
   sink: SessionEventSink,
 ) => {
@@ -40,9 +42,40 @@ export const streamResourceActivity = async (
         if (event.workbenchId !== owner.workbenchId || event.extensionId !== owner.extensionId) return;
         changed(event.recordIds?.filter((id) => id.startsWith("entry/")));
       });
+  // Keep only the latest pulse per participant and thread during slow permission checks.
+  const typing = new Map<string, ActivityTypingEvent>();
+  let forwarding = false;
+  const forwardTyping = async () => {
+    if (forwarding) return;
+    forwarding = true;
+    try {
+      while (typing.size && !ended && !sink.aborted) {
+        const current = await resourceActivityAccess(deps, { projectId: input.project_id }, input.resource, "read");
+        if (!current?.capabilities.comments || ended || sink.aborted) break;
+        const batch = [...typing.values()];
+        typing.clear();
+        for (const event of batch) {
+          if (ended || sink.aborted) break;
+          await sink.write("activity_typing", event);
+        }
+      }
+    } catch {
+      // Presence failures must not interrupt history.
+    } finally {
+      typing.clear();
+      forwarding = false;
+    }
+  };
+  const stopTyping = access.capabilities.comments
+    ? deps.nativeDocuments.typing.watch(input.project_id, resourceKey(access.resource), (event) => {
+        typing.set(JSON.stringify([event.deviceId, event.participantId, event.thread]), event);
+        void forwardTyping();
+      })
+    : undefined;
   const end = () => {
     ended = true;
     stop();
+    stopTyping?.();
     stopped.resolve();
   };
   const includesResource = async (changedIds: string[]) => {

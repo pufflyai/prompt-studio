@@ -68,13 +68,11 @@ describe("local SQLite database", () => {
       .map(({ name }) => name)
       .sort();
     expect(tables).toEqual([
-      "automation_tokens",
       "credentials",
       "device_preferences",
       "extensions",
       "files",
       "meta",
-      "notifications",
       "project_extensions",
       "projections",
       "projects",

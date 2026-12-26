@@ -8,12 +8,13 @@ import { type ExtensionApiProvider, readPackageManifest, unavailableManifestLoad
 import { PreparedEntryUnavailableError, retainPreparedRevision } from "./prepared-cache";
 import {
   acceptedRevisionPath,
+  canRebuildAdoptedSource,
   type PreparedExtensionRevision,
   preparationHostIdentity,
   preparedCacheRoot,
   preparedRevisionState,
-  revisionId,
   runsOnThisHost,
+  sourceRevisionId,
 } from "./prepared-revision";
 import { copyRevisionCompilerInputs, revisionCompilerPaths } from "./revision-compiler-inputs";
 import {
@@ -46,7 +47,7 @@ const identifyRevisionInputs = (
 ) => {
   const sourceHash = hashExtensionSource(sourcePath, read.dependencies.readSource);
   const contentKey = `${hashRevisionSource(sourcePath, undefined, read.dependencies.readSource)}:${dependencyHash}`;
-  const id = revisionId(`${contentKey}:${preparationHostIdentity()}:${read.extensionApiMode.apiVersion}`);
+  const id = sourceRevisionId(contentKey, read.extensionApiMode);
   // Every input that can change the accepted runtime also changes its live load identity.
   const loadKey = id;
   return { ...read, sourceHash, loadKey, id, contentKey };
@@ -183,7 +184,10 @@ export const acceptRevision = (
   expectedId?: string | null,
   expectedState?: string | null,
 ) => {
-  if (!runsOnThisHost(revision) || !existsSync(revision.entryPath))
+  // A failed reload may need to restore a still-unbuilt inherited pointer.
+  const mode = revision.extensionApiMode ?? recordsExtensionApi;
+  const restoring = typeof expectedState === "string" && canRebuildAdoptedSource(revision, mode);
+  if (!restoring && (!runsOnThisHost(revision) || !existsSync(revision.entryPath)))
     throw new Error("Prepared extension revision is unavailable or incompatible.");
   const path = acceptedRevisionPath(sourcePath);
   mkdirSync(dirname(path), { recursive: true });
@@ -197,13 +201,9 @@ export const acceptRevision = (
     const verifiedInstall =
       revision.verifiedInstall ??
       (revision.contentKey && current?.contentKey === revision.contentKey ? current.verifiedInstall : undefined);
-    // Reads treat a revision this executable cannot run as absent: an earlier host/format, or a
-    // prebuilt release for another bundle host. An inherited release that still runs here stays
-    // current. Its replacement uses that same guard; a compatible revision accepted in the
-    // meantime still participates in the CAS below.
-    // A single executable can serve both APIs. Use the incoming provider,
-    // just as readAcceptedRevision did when the caller observed the marker.
-    if (!runsOnThisHost(current, revision.extensionApiMode ?? recordsExtensionApi)) current = null;
+    // Match readAcceptedRevision for this provider. A concurrently adopted
+    // snapshot still participates even when it needs to be rebuilt first.
+    if (!runsOnThisHost(current, mode) && !canRebuildAdoptedSource(current, mode)) current = null;
     if (
       expectedState !== undefined &&
       preparedRevisionState(current) !== expectedState &&

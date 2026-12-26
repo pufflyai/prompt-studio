@@ -1,20 +1,21 @@
 {
-  "setup": "Try the notifications inbox in an isolated project. Restarting keeps your settings.",
+  "setup": "Try the two feature flags in an isolated English-language preview. Restarting the tour keeps your settings.",
   "steps": [
     {
       "target": "[data-status-bar-item='pstdio.dev.status-bar-item.feature-flags']",
-      "action": "Open Dev tools to try the notifications inbox."
+      "action": "Open Dev tools to try the team policy flags."
     },
     {
       "view": "pstdio.dev.view.feature-flag-controls",
-      "target": "label:has(input[aria-label='Notifications'])",
-      "action": "Make sure Notifications is on so the inbox appears below Home.",
-      "recovery": "Reopen Dev tools in the status bar to find the Notifications switch."
+      "target": "label:has(input[aria-label='Teams'])",
+      "action": "Toggle Teams.",
+      "recovery": "Reopen Dev tools in the status bar to find Teams."
     },
     {
-      "target": "[data-tree-list-node-id='dashboard.notifications.sidenav']",
-      "action": "Select Notifications to see your alerts.",
-      "recovery": "Turn on Notifications in Dev tools to show the inbox below Home."
+      "view": "pstdio.dev.view.feature-flag-controls",
+      "target": "label:has(input[aria-label='Managed Extensions'])",
+      "action": "Toggle Managed Extensions.",
+      "recovery": "Reopen Dev tools in the status bar to find Managed Extensions."
     }
   ]
 }

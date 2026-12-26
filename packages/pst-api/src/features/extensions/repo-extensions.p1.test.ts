@@ -1,9 +1,10 @@
 import { describe, expect } from "bun:test";
-import { chmodSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createExtensionService } from "../../services/extension-service";
 import { type ExtensionFixtureDeps, testExtensionServices } from "../../services/extension-services.test-fixture";
 import { writeExtension as writeSource } from "./default-extensions-test-fixtures";
+import { toProjectExtensionInstance } from "./project-extension-instance";
 import { syncRepoExtensionsForProject, syncRepoExtensionsForProjectFolder } from "./repo-extensions";
 
 const repoFixture = (deps: ExtensionFixtureDeps, tempRoot: string) => {
@@ -420,3 +421,44 @@ if (process.platform !== "win32" && process.getuid?.() !== 0) {
       },
     );
 }
+
+testRepo(
+  "rediscovers a user extension with its original manifest, settings and files",
+  async ({ tempRoot, projectService, extensionService, extensionInstancesService, writeExtension, discovery }) => {
+    const project = await projectService.create({ name: "Existing extension" });
+    const repoPath = join(tempRoot, "repo");
+    const dir = join(repoPath, ".pstdio", "extensions", "my-tool");
+    writeExtension(dir, "my-tool");
+    const path = join(dir, "package.json");
+    const manifest = JSON.stringify({
+      ...JSON.parse(readFileSync(path, "utf8")),
+      publisher: "user",
+      engines: { pstdio: discovery.extensionApiMode.storage === "legacy" ? "^0.6.6" : "^0.7.0" },
+    });
+    writeFileSync(path, manifest);
+    const storage = join(repoPath, ".pstdio", "extension-storage", "user.my-tool");
+    mkdirSync(storage, { recursive: true });
+    writeFileSync(join(storage, "draft.md"), "work in progress");
+    const input = { ...discovery, projectId: project.id, repoPath };
+    await syncRepoExtensionsForProject(input);
+    const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
+    expect(instance?.enabled).toBe(true);
+    await extensionInstancesService.update(instance!.id, { config_json: { layout: "compact" } });
+
+    await syncRepoExtensionsForProject(input);
+    const [restored] = await extensionService.listProjectExtensionInstances(project.id);
+    expect(restored!.instance.id).toBe(instance!.id);
+    expect(
+      toProjectExtensionInstance(restored!.instance, restored!.installedSource, undefined, {
+        extensionApiMode: discovery.extensionApiMode,
+      }),
+    ).toMatchObject({
+      status: "loaded",
+      extensionId: "user.my-tool",
+      enabled: true,
+      config: { layout: "compact" },
+    });
+    expect(readFileSync(path, "utf8")).toBe(manifest);
+    expect(readFileSync(join(storage, "draft.md"), "utf8")).toBe("work in progress");
+  },
+);

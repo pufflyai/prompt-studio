@@ -4,7 +4,7 @@ const providerOf = (url: string) => {
   try {
     return new URL(url).searchParams.get("provider");
   } catch {
-    return null;
+    return "invalid";
   }
 };
 
@@ -14,9 +14,9 @@ export const verifyAccountLogin = async (
   cancel: (id: string) => Promise<unknown>,
 ) => {
   // Old hosts omit the provider and use Google.
-  if (provider === "microsoft" && providerOf(attempt.url) !== provider) {
+  if (provider && (providerOf(attempt.url) ?? "google") !== provider) {
     await cancel(attempt.id).catch(() => {});
-    throw new Error("Update Prompt Studio to sign in with Microsoft.");
+    throw new Error("Update Prompt Studio to sign in with the selected provider.");
   }
   return attempt;
 };

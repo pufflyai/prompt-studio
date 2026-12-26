@@ -1,15 +1,5 @@
 import type { AgentClient } from "@pstdio/sdk/client";
-import type { AgentDetails } from "pst-api-contracts";
+import { collectPages } from "@pstdio/sdk/client";
 
-export const loadAgents = async (agents: Pick<AgentClient, "query">, projectId?: string, signal?: AbortSignal) => {
-  const items: AgentDetails[] = [];
-  let cursor: string | undefined;
-  do {
-    signal?.throwIfAborted();
-    const page = await agents.query(projectId, { cursor });
-    signal?.throwIfAborted();
-    items.push(...page.items);
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-  return items;
-};
+export const loadAgents = async (agents: Pick<AgentClient, "query">, projectId?: string, signal?: AbortSignal) =>
+  collectPages((page) => agents.query(projectId, page), signal);

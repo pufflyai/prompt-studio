@@ -2,6 +2,8 @@
 
 `pstdio.session-browser` installs once in the host user scope and can be enabled per project. It owns session browsing and composition. Native chat renders in the workbench document in a full page or shared Side panel. Core owns session identity, execution, transcript, queue, attachments, permissions, workspace links and sync.
 
+In the session list, a clock marks sessions started by automation and a bot marks sessions started by another agent. Hover over the icon for its meaning. Manual sessions and older sessions without a recorded origin have no extra icon.
+
 New conversations show **Pending** until their first turn starts. Empty saved conversations use the same indicator; completed turns keep their completed status.
 
 The **Sessions** entry in project navigation shows a **New activity** dot when a conversation has new activity since you last viewed it. The dot clears when the last unseen change is viewed or its session leaves the list.

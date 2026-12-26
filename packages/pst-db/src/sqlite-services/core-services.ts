@@ -1,5 +1,4 @@
 import type { SqliteDbClient } from "../db/connection.sqlite";
-import { createSqliteAutomationTokensService } from "./automation-tokens";
 import { createSqliteCredentialsService } from "./credentials";
 import { createSqliteExtensionsService } from "./extensions";
 import { createSqliteFilesService } from "./files";
@@ -11,7 +10,6 @@ import {
   createSqliteProjectionsService,
   createSqliteScheduleCursorsService,
 } from "./local-state";
-import { createSqliteNotificationsService } from "./notifications";
 import { createSqliteProjectsService } from "./projects";
 import { createSqliteQueueService } from "./queue";
 import { createSqliteResourceRemovals } from "./resource-removals";
@@ -26,8 +24,6 @@ export const createSqliteCoreServices = (db: SqliteDbClient) => ({
   credentials: createSqliteCredentialsService(db),
   extensions: createSqliteExtensionsService(db),
   files: withHistoryJournal(db, "file", createSqliteFilesService(db)),
-  notifications: createSqliteNotificationsService(db),
-  tokens: createSqliteAutomationTokensService(db),
   preferences: createSqlitePreferencesService(db),
   projections: createSqliteProjectionsService(db),
   schedules: createSqliteScheduleCursorsService(db),

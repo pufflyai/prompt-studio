@@ -21,6 +21,7 @@ interface SortableHostProps {
   id: string;
   disabled?: boolean;
   preview: TreeListPreview;
+  section?: boolean;
   // Rows are their own drag handle; a section is dragged by its header only.
   handle: "self" | "child";
   // A group the dragged row drops into.
@@ -60,9 +61,11 @@ export const SortableHost = (props: SortableHostProps) => {
       }
     >
       <Box
-        transform={offset ? `translateY(${offset}px)` : undefined}
-        pointerEvents={preview || drag.isDragging ? "none" : undefined}
-        transition={preview ? "transform {durations.fast} {easings.enter}" : undefined}
+        position="relative"
+        data-reorder-item={props.section ? undefined : id}
+        transform={!props.section && offset ? `translateY(${offset}px)` : undefined}
+        pointerEvents={(!props.section && preview) || drag.isDragging ? "none" : undefined}
+        transition={preview ? "transform {durations.moderate} {easings.enter}" : undefined}
         _motionReduce={{ transition: "none" }}
       >
         {children(drag.listeners)}

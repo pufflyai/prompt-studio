@@ -11,9 +11,12 @@ export const seedReleasedCore = async (home: string, journal: (typeof journals)[
     await source.pglite.exec(`
    INSERT INTO projects(id,name,shorthand,created_at,updated_at)
    VALUES ('p','Records','PS',now(),now())`);
+    await source.pglite.exec(`
+   INSERT INTO notifications(id,project_id,source,origin,title,kind,created_at,updated_at)
+   VALUES ('n','p','fixture','local','Released inbox','info','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`);
     await source.pglite.query(
-      `INSERT INTO notifications(id,project_id,source,origin,title,kind,created_at,updated_at)
-   SELECT n::text,'p','fixture','local','Test '||n,'info','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'
+      `INSERT INTO sessions(id,project_id,title,created_at,updated_at)
+   SELECT n::text,'p','Test '||n,'2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'
    FROM generate_series(1,$1::integer) n`,
       [count],
     );
@@ -30,7 +33,7 @@ if (import.meta.main) {
   const boundary = Number(stop);
   let expected = boundary - 25000;
   await stageSqliteCore({ home, release: "0.53.0" }, ({ table, copied }) => {
-    if (table !== "notifications") return;
+    if (table !== "sessions") return;
     expected += 1000;
     if (copied !== expected) throw new Error(`Expected page through ${expected}, got ${copied}`);
     if (copied === boundary) process.kill(process.pid, "SIGKILL");

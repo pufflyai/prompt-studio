@@ -44,11 +44,11 @@ test("Notes creates dedicated pages and reclaims Side views into the current tab
     });
     expect(response.status).toBe(201);
     const project = (await response.json()) as { id: string };
-    const workspaceResponse = await fetch(`${started.baseUrl}/v1/workspaces?project_id=${project.id}`, {
+    const workspaceResponse = await fetch(`${started.baseUrl}/v1/projects/${project.id}/workspaces`, {
       headers: runtimeAuthorization(started.descriptor),
     });
     expect(workspaceResponse.status).toBe(200);
-    const workspaces = (await workspaceResponse.json()) as { id: string; is_default: boolean }[];
+    const workspaces = (await workspaceResponse.json()).items as { id: string; is_default: boolean }[];
     const workspace = workspaces.find((workspace) => workspace.is_default)!;
     expect(workspace).toBeDefined();
     const resource = `pst://extension-resource/workspace/${workspace.id}?extensionId=pstdio&projectId=${project.id}`;

@@ -86,6 +86,7 @@ const registerHomes =
   };
 
 export const testProjectHome = registerHomes(modes);
+export const testLegacyProjectHome = registerHomes([legacyExtensionApi]);
 export const testSqliteProjectHome = registerHomes([recordsExtensionApi]);
 
 type App = Awaited<ReturnType<TestHome["open"]>>;

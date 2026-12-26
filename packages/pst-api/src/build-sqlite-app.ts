@@ -23,7 +23,6 @@ import { createInvocationAuthority } from "./features/invocation-authority/autho
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
 import { createSessionImportService } from "./features/sessions/imports/service";
 import { logSqliteSwitchPhase, logStartupPhase } from "./lib/startup-phase";
-import { startNotificationWakeTimer } from "./notification-wake-timer";
 import { openSqliteAppHost } from "./open-sqlite-app-host";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 
@@ -147,8 +146,6 @@ export const buildSqliteApp = async (
     stops.push(() => extensionScheduler.dispose());
     const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
     stops.push(() => artifactMountWatch.dispose());
-    const notificationWakeTimer = startNotificationWakeTimer(domain.notificationService);
-    stops.push(() => clearInterval(notificationWakeTimer));
     registerAppRuntime(app, deps, input, {
       admission: host.admission,
       extensionScheduler,
@@ -161,8 +158,6 @@ export const buildSqliteApp = async (
     const { close, startupSettled } = await startAppLifecycle({
       deps,
       closeSessionHooks: sessions.closeHooks,
-      notificationWakeTimer,
-
       unsubscribeExtensionEvents,
       extensionRuntime,
       extensionStartup,

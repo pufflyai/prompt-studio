@@ -30,14 +30,7 @@ const environment: CommandRunnerEnvironment = {
   sessions: stubEnvironment(storage).sessions,
   workspaces: stubEnvironment(storage).workspaces,
   activity: stubEnvironment(storage).activity,
-  notify: {
-    setStatus: async () => null,
-    setStatusByKey: async () => [],
-    toast: async () => {},
-    action: async () => ({}) as never,
-    resolve: async () => [],
-    dismiss: async () => [],
-  },
+  notify: { toast: async () => {} },
   process: {
     run: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
     runOrThrow: async () => ({ exitCode: 0, stdout: "", stderr: "" }),

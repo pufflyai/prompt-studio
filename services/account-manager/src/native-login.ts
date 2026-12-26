@@ -37,6 +37,11 @@ export const nativeLogin = async (
   if (request.method !== "GET") return new Response(null, { status: 405 });
   try {
     const incoming = new URL(request.url);
+    // A caller without a preference gets the first enabled provider, Google first.
+    if (incoming.pathname === "/v1/native-login" && !incoming.searchParams.has("provider")) {
+      const selected = accountSignInProviderSchema.options.find(auth.supportsSignIn);
+      if (selected) incoming.searchParams.set("provider", selected);
+    }
     const attempt = readNativeCallback(incoming.searchParams);
     const { url, state, provider } = attempt;
     const fail = (error: AccountSignInError) => {

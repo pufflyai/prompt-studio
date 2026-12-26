@@ -22,8 +22,7 @@ export type AutomationRunStorage = {
     ...args: Parameters<DurableAutomationStorage[K]>
   ) => PromiseLike<Awaited<ReturnType<DurableAutomationStorage[K]>>>;
 };
-export type AutomationStorage = Omit<DurableAutomationStorage, RunMethod | "markTokenUsed"> &
-  AutomationRunStorage & { markTokenUsed(id: string): PromiseLike<unknown> };
+export type AutomationStorage = Omit<DurableAutomationStorage, RunMethod> & AutomationRunStorage;
 export type AutomationRunRow = NonNullable<Awaited<ReturnType<AutomationStorage["getRunById"]>>>;
 
-export type AutomationTokenStorage = Omit<AutomationStorage, RunMethod>;
+export type AutomationOwnerStorage = Omit<AutomationStorage, RunMethod>;

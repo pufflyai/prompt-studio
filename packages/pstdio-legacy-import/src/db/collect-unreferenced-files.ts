@@ -63,3 +63,19 @@ export async function* collectUnreferencedFiles(db: DbClient, nodes: IndexNodeFi
     }
   }
 }
+
+export const createIdleFileCollector = (db: DbClient, indexNodes: IndexNodeFiles) => {
+  let cleanupFiles = collectUnreferencedFiles(db, indexNodes);
+  const collectWhileIdle = async (stopped: () => boolean) => {
+    while (!stopped()) {
+      try {
+        if ((await cleanupFiles.next()).done) return;
+      } catch (error) {
+        cleanupFiles = collectUnreferencedFiles(db, indexNodes);
+        throw error;
+      }
+      await Bun.sleep(0);
+    }
+  };
+  return { collectWhileIdle, close: () => cleanupFiles.return() };
+};

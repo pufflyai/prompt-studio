@@ -253,19 +253,12 @@ export class RelayTransport implements Orderer {
       if (!ready) return;
     }
     await this.pull();
-    this.replica.online = true;
-    this.replica.flush();
     let uploaded = false;
-    await this.replica.store.durable();
-    for (;;) {
-      const pending = this.replica.store.pending().filter((entry) => entry.batch !== null);
-      if (!pending.length) break;
-      const counter = Math.min(...pending.map((entry) => entry.batch!));
-      const saves = pending.filter((entry) => entry.batch === counter).map((entry) => entry.save);
+    await drainPending(this.replica, async (counter, saves) => {
       await this.upload(counter, saves);
       uploaded = true;
       await this.pull();
-    }
+    });
     this.maybeCompact(uploaded);
   }
 
@@ -317,3 +310,22 @@ export class RelayTransport implements Orderer {
     this.relay = undefined;
   }
 }
+
+export const drainPending = async (
+  replica: Replica,
+  sendAndPull: (counter: number, saves: Save[]) => Promise<void>,
+) => {
+  replica.online = true;
+  replica.flush();
+  await replica.store.durable();
+  for (;;) {
+    const pending = replica.store.pending().filter((entry) => entry.batch !== null);
+    if (!pending.length) break;
+    const counter = Math.min(...pending.map((entry) => entry.batch!));
+    const saves = pending.filter((entry) => entry.batch === counter).map((entry) => entry.save);
+    await sendAndPull(counter, saves);
+    // A duplicate receipt cannot repair a quarantined or missing canonical batch.
+    if (replica.store.pending().some((entry) => entry.batch === counter))
+      throw new Error("Records upload is unconfirmed after reading the relay head");
+  }
+};

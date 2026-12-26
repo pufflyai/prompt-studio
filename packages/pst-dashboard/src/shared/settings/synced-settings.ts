@@ -44,10 +44,6 @@ export const getInstallationSettings = createRuntimeState((owner) => {
 
 export const readSettings = () => getInstallationSettings().read();
 
-export const notificationsEnabled = () =>
-  (getInstallationSettings().pending().notifications_enabled ?? readConfirmedSettings()?.notifications_enabled) ===
-  true;
-
 export const useTeamsEnabled = () =>
   useCollectionSelection({ tables: ["settings"], rowIds: ["global"], fields: ["teams_enabled"] })[0]?.teams_enabled ===
   true;

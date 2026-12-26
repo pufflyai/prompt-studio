@@ -84,9 +84,9 @@ testProjectHome("lists core extension templates and skills as extension-backed r
         },
       });
     }
-    const skillsRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
+    const skillsRes = await handle.app.request(`/v1/projects/${project.id}/skills/query`);
     expect(skillsRes.status).toBe(200);
-    const skills = await skillsRes.json();
+    const skills = (await skillsRes.json()).items;
     expect(
       skills.some(
         (skill: { install_name?: string; name: string; source_kind: string }) =>

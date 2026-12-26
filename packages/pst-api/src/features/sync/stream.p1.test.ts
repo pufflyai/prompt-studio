@@ -144,7 +144,7 @@ testProjectHome(
       const { projectService, eventBus } = reopened.deps;
       await projectService.update(projectId, { name: "After restart" });
       // Ensure the two hosts overlap, so a sequence check alone could miss the rename.
-      while (eventBus.seq <= previous.seq) eventBus.emit("notifications", "set", { id: "filler" });
+      while (eventBus.seq <= previous.seq) eventBus.emit("projects", "set", { id: "filler" });
       const reader = createSSEReader(
         await reopened.app.request(`/v1/sync/stream?since=${previous.seq}&streamId=${previous.streamId}`),
       );

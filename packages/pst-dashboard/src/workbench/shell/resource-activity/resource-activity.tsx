@@ -11,6 +11,7 @@ import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
 import { isPendingActivity } from "./resource-activity-outbox";
 import { FindingResolutionButton, ReviewFindingRows } from "./review-finding-rows";
+import { typingIndicator } from "./typing-indicator";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
 
@@ -203,6 +204,7 @@ const ActivityEntries = (props: {
               actor={activityActor(entry)}
               timestamp={activityTime(entry.createdAt)}
               tone={entry.author.type === "user" ? "sent" : "default"}
+              composer={typingIndicator(controller.typing.get(entry.id))}
               replies={replies.get(entry.id)?.map((reply) => (
                 <Activity.Reply
                   key={reply.id}
@@ -321,6 +323,7 @@ export const WorkbenchResourceActivity = (props: {
           workbench={workbench}
           ownerInstanceId={props.ownerInstanceId}
         />
+        {typingIndicator(controller.typing.get(null))}
         {controller.capabilities.comments && <ResourceActivityComposer controller={controller.composer} />}
       </Activity.Root>
     </Box>

@@ -42,6 +42,17 @@ export const activityModel = {
   id: "supervisor-activity",
   version: 1,
   models: {
+    wakes: {
+      kinds: ["scheduled-wakes"],
+      fields: {
+        id: key("id"),
+        agentId: key("agentId"),
+        deviceId: key("deviceId"),
+        profileGeneration: key("profileGeneration"),
+        cancelled: flag("cancelled"),
+        jobId: { type: "string", role: "key", path: ["job", "id"] },
+      },
+    },
     runs: {
       kinds: ["agent-runs"],
       fields: {
@@ -71,6 +82,21 @@ export const activityModel = {
     },
   },
   plans: {
+    "queued-wakes": {
+      model: "wakes",
+      fields: ["id", "jobId"],
+      orderBy: [{ field: "id", direction: "asc" }],
+      parameters: { ...agent, deviceId: parameter, profileGeneration: parameter, jobs: { type: "strings" } },
+      where: {
+        all: [
+          byAgent,
+          onDevice,
+          matches("profileGeneration"),
+          { field: "cancelled", op: "missing" },
+          { field: "jobId", op: "in", value: { parameter: "jobs" } },
+        ],
+      },
+    },
     recent: { ...runPage, parameters: agent, where: byAgent },
     selected: { ...runPage, parameters: { ...agent, ...ids }, where: { all: [byAgent, requested] } },
     session: { ...runPage, parameters: { ...agent, sessionId: parameter }, where: { all: [byAgent, bySession] } },

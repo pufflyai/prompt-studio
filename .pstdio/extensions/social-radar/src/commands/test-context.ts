@@ -5,7 +5,6 @@ import { radarKinds } from "../radar-records";
 
 export const setup = () => {
   const { storage, close } = createMemoryRecords({ kinds: radarKinds, projectId: "proj-1" });
-  const notifications: { title: string }[] = [];
   const events: unknown[] = [];
   const sessions: NonNullable<Awaited<ReturnType<ExtensionSessionsApi["get"]>>>[] = [];
   const settings = new Map<string, unknown>();
@@ -65,12 +64,6 @@ export const setup = () => {
           settings.set(key, value);
         },
       },
-      notify: {
-        action: async (input) => {
-          notifications.push(input);
-          return { ...input, id: "notice" } as never;
-        },
-      },
       events: {
         emit: async (_event, payload) => {
           events.push(payload);
@@ -85,7 +78,6 @@ export const setup = () => {
     ctx,
     close,
     storage,
-    notifications,
     events,
     sessions,
     settings,

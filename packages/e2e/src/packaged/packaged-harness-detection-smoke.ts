@@ -49,11 +49,11 @@ export const registerHarnessDetectionSmokeTests = () => {
           }),
         });
         child = started.child;
-        const response = await fetch(`${started.baseUrl}/v1/agents/info`, {
+        const response = await fetch(`${started.baseUrl}/v1/agents/query`, {
           headers: runtimeAuthorization(started.descriptor),
         });
         expect(response.status).toBe(200);
-        const agents = (await response.json()) as Array<{ name: string; availability: { type: string } }>;
+        const agents = (await response.json()).items as Array<{ name: string; availability: { type: string } }>;
         expect(agents).toEqual(
           expect.arrayContaining([
             expect.objectContaining({ name: "healthy", availability: { type: "INSTALLED" } }),

@@ -98,7 +98,7 @@ testProjectHome(
         })
       ).json()) as { id: string };
 
-      const listing = app.request("/v1/agents/info");
+      const listing = app.request("/v1/agents/query");
       await detectEntered;
 
       const installed = await app.request(`/v1/projects/${project.id}/extensions/install`, {
@@ -107,11 +107,11 @@ testProjectHome(
       });
       expect(installed.status, JSON.stringify(await installed.clone().json())).toBe(201);
       // A listing that starts after the install sees the new extension set.
-      expect((await app.request("/v1/agents/info")).status).toBe(200);
+      expect((await app.request("/v1/agents/query")).status).toBe(200);
       releaseGate();
 
       const response = await listing;
-      expect(await response.json()).toEqual([
+      expect((await response.json()).items).toEqual([
         expect.objectContaining({ id: "pstdio.listed-harness.harness.listed", availability: { type: "INSTALLED" } }),
       ]);
       expect(response.status).toBe(200);

@@ -238,10 +238,10 @@ export const withCloudProject = async (
     await waitForCloud(async () => (await b.projects.query()).items.some((item) => item.id === project.id));
     await waitForCloud(async () => (await b.account.projectSyncStatus(project.id)).offlineReady);
     await waitForCloud(async () => {
-      const response = await fetch(`${second!.baseUrl}/v1/workspaces?project_id=${project.id}`, {
+      const response = await fetch(`${second!.baseUrl}/v1/projects/${project.id}/workspaces`, {
         headers: runtimeAuthorization(second!.descriptor),
       });
-      const workspaces = (await response.json()) as Array<{
+      const workspaces = (await response.json()).items as Array<{
         is_default: boolean;
         device?: unknown;
         root_path: string | null;

@@ -4,7 +4,7 @@ Use `ctx.automation` for work that lasts longer than the request that starts it.
 
 Use `ctx.process` for work the caller awaits. A detached process has no durable run record.
 
-Declare the worker command with `automation: true`. A command can enqueue only a worker owned by the same extension. This uses the same flag as machine-token automation; machine tokens still need an explicit command scope.
+Declare the worker command with `automation: true`. A command can enqueue only a worker owned by the same extension.
 
 ```ts
 const run = await ctx.automation.enqueue({
@@ -63,6 +63,5 @@ Cancellation aborts `ctx.signal` and waits for command cleanup. A cancelled work
 - Admission: 60 new runs per minute per extension and project by default. The `PSTDIO_AUTOMATION_RUNS_PER_MINUTE` environment variable changes the limit.
 - Terminal runs: pruned after 30 days. Keys can be reused after their run is pruned.
 
-Use `AutomationRun` and `AutomationRunStatus` from `@pstdio/sdk/extensions` for stored run handles. The host owns run supervision. Extensions own retry policies, checkpoints, progress, and their run tables. [Remote automation](../cli/0007-automation.md) describes machine tokens, which start runs from outside Prompt Studio. [Lifecycle automation](0006-lifecycle-automation.md) describes hooks and schedules, which are separate features.
 
 *Updated at: 2026-11-17*

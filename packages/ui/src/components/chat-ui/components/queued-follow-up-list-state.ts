@@ -2,6 +2,16 @@ import type { QueuedFollowUp } from "./message-types";
 
 export type QueuedFollowUpMoveDirection = "up" | "down";
 
+// Only saved, movable requests count toward the distance for both preview and release.
+export const queueMoveDistance = (items: QueuedFollowUp[], sourceId: string, targetId: string, edge: string) => {
+  const eligible = items.filter((item) => !item.sending && !item.steeringDelivery);
+  const start = eligible.findIndex((item) => item.id === sourceId);
+  const end = eligible.findIndex((item) => item.id === targetId);
+  if (start < 0 || end < 0 || start === end) return 0;
+  const insertion = end + Number(edge === "after");
+  return insertion - Number(start < insertion) - start;
+};
+
 export const moveQueuedFollowUp = (
   items: QueuedFollowUp[],
   itemId: string,
