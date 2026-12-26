@@ -45,8 +45,8 @@ class PredicateCompiler {
     private readonly scope?: string,
     private readonly budget = { nodes: 0 },
   ) {}
-  private column(sql: string) {
-    return this.scope ? sql.replaceAll(/\bdata\b/g, `${this.scope}.data`) : sql;
+  private get column() {
+    return this.scope ? `${this.scope}.data` : "data";
   }
   private relation(node: Extract<ModelPredicate, { relation: string }>, depth: number) {
     const edge = this.model.relations?.[node.relation];
@@ -73,16 +73,11 @@ class PredicateCompiler {
     const child = new PredicateCompiler(target, args, this.options, alias, this.budget);
     const predicate = where ? child.visit(where, depth + 1) : "1";
     this.bindings.push(...child.bindings);
-    const source = this.column(modelValueSql("h", edge.sourceField)).replaceAll(
-      /(?<![.\w])data\b/g,
-      `${this.scope ?? modelTable(this.model.id)}.data`,
-    );
-    const targetExpression = modelValueSql("h", edge.targetField).replaceAll(/\bdata\b/g, `${alias}.data`);
-    const sourceType = modelValueTypeSql(edge.sourceField).replaceAll(
-      /\bdata\b/g,
-      `${this.scope ?? modelTable(this.model.id)}.data`,
-    );
-    const targetType = modelValueTypeSql(edge.targetField).replaceAll(/\bdata\b/g, `${alias}.data`);
+    const sourceColumn = `${this.scope ?? modelTable(this.model.id)}.data`;
+    const source = modelValueSql("h", edge.sourceField, sourceColumn);
+    const targetExpression = modelValueSql("h", edge.targetField, child.column);
+    const sourceType = modelValueTypeSql(edge.sourceField, sourceColumn);
+    const targetType = modelValueTypeSql(edge.targetField, child.column);
     return `(${sourceType}='text' AND EXISTS(SELECT 1 FROM ${modelTable(target.id)} ${alias} WHERE ${targetExpression}=${source} AND ${targetType}='text' AND (${predicate})))`;
   }
 
@@ -115,11 +110,9 @@ class PredicateCompiler {
 
   private local(node: Extract<ModelPredicate, { field: string }>) {
     const field = node.field;
-    if (node.op === "missing") return `${this.column(modelValueTypeSql(field))} IS NULL`;
+    if (node.op === "missing") return `${modelValueTypeSql(field, this.column)} IS NULL`;
     if (node.op === "empty" || node.op === "notEmpty") {
-      const empty = this.column(
-        `(${modelValueTypeSql(field)} IS NULL OR ${modelValueTypeSql(field)}='null' OR ${modelValueSql("h", field)}=?)`,
-      );
+      const empty = `(${modelValueTypeSql(field, this.column)} IS NULL OR ${modelValueTypeSql(field, this.column)}='null' OR ${modelValueSql("h", field, this.column)}=?)`;
       this.bindings.push(modelHash(""));
       return node.op === "empty" ? empty : `(NOT ${empty})`;
     }
@@ -157,20 +150,20 @@ class PredicateCompiler {
     if (!Array.isArray(value)) throw new ReadModelError("model_input_invalid", "Membership input must be an array");
     if (!value.length) return operation === "in" ? "0" : "1";
     for (const entry of value) this.bindings.push(modelHash(scalar(this.model, field, entry)));
-    return `${this.column(modelValueSql("h", field))} ${operation === "in" ? "IN" : "NOT IN"} (${value.map(() => "?").join(",")})`;
+    return `${modelValueSql("h", field, this.column)} ${operation === "in" ? "IN" : "NOT IN"} (${value.map(() => "?").join(",")})`;
   }
 
   private compare(field: string, operation: string, value: Json) {
     if (operation === "eq" || operation === "ne") {
       this.bindings.push(modelHash(value));
-      return `${this.column(modelValueSql("h", field))} ${operation === "eq" ? "=" : "<>"} ?`;
+      return `${modelValueSql("h", field, this.column)} ${operation === "eq" ? "=" : "<>"} ?`;
     }
     const comparison = { gt: ">", gte: ">=", lt: "<", lte: "<=" }[operation];
     if (!comparison) throw new ReadModelError("model_shape_unsupported");
     if (value === null) return "0";
     const string = this.model.definition.fields[field].type === "string";
     this.bindings.push(string ? modelStringKey(String(value)) : (value as SQLQueryBindings));
-    return this.column(`(${modelNullRankSql(field)}=0 AND ${modelOrderValueSql(this.model, field)} ${comparison} ?)`);
+    return `(${modelNullRankSql(field, this.column)}=0 AND ${modelOrderValueSql(this.model, field, this.column)} ${comparison} ?)`;
   }
 }
 
