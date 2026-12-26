@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: pufflyai/pocketcoder
-          ref: eb952b9f6ba500ee36ee23bbc0f62e0acccbc949
+          ref: 90ca8368d98b892627705dbb5106a5fdd36469c8
           path: pocketcoder
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2

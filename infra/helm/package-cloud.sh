@@ -3,8 +3,8 @@ set -euo pipefail
 
 # The Cloud controller supplies read-only sandbox frames and account-scoped activity.
 # Bundle the chart from the exact source revision used for the controller image.
-pocketcoder_revision=eb952b9f6ba500ee36ee23bbc0f62e0acccbc949
-pocketcoder_version=0.15.5-post.eb952b9f
+pocketcoder_revision=90ca8368d98b892627705dbb5106a5fdd36469c8
+pocketcoder_version=0.15.5-post.90ca8368
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 destination="${1:-$PWD}"
 mkdir -p "$destination"
