@@ -17,6 +17,7 @@ export const LazyRichMessage = (props: RichMessageProps) => (
     fallback={
       <AlertMessage
         status="error"
+        dismissible={false}
         title="Could not load the message"
         endElement={<Button onClick={() => window.location.reload()}>Reload</Button>}
       />

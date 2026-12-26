@@ -148,25 +148,6 @@
   },
   {
     "runner": "playwright-ui",
-    "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
-    "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1472",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/48002806829/job/147271600768",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/47978245166/job/147188523620"
-    ],
-    "removalCriteria": "Diagnose and repair the intermittent initial inbox-opening failure in PS-1472, then restore this unchanged case to stable execution with first-attempt Linux x64 Chromium evidence. Passing candidate c35c2c36adfe597778cc74869a73740e0bfa1f24 and failing candidate dd8eb7d7146783443687df6165679475c072b57f differ only in another case's quarantine registration and diagnostic message; this test, fixture and all covered product code are unchanged. Preserve optimistic dismissal, rejection recovery, persistence, every assertion, workload and original allowances. Remove the initial assertion diagnostic message when restoring stable execution. Execute the complete case once in quarantine; later assertions, setup, cleanup, differently failing cases, retries and missing or incomplete execution remain blocking.",
-    "failureMessageIncludes": [
-      "Initial notification inbox must display the pending notification",
-      "getByRole('dialog').filter({ has: getByRole('textbox', { name: 'Search notifications' }) }).getByText('Review pending work', { exact: true })",
-      "Timeout: 15000ms",
-      "element(s) not found"
-    ]
-  },
-  {
-    "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/remote-session-controls.p1.spec.ts",
     "name": "remote primary controls keep commands, queues, questions and approvals on their online owner",
     "platforms": ["linux"],
@@ -367,7 +348,7 @@
   {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/extension-webviews.p2.spec.ts",
-    "name": "opens host terminal tabs from the Secondary Panel",
+    "name": "opens host terminal tabs from the Side Panel",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1270",
@@ -416,20 +397,6 @@
     ]
   },
   {
-    "runner": "bun",
-    "file": "packages/pst-api/src/features/automation/automation-runs.p1.test.ts",
-    "name": "automation run cancellation and credentials > cancels remote provisioning before a session is created and cleans up an accepted workspace",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1371",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46151364158/job/140998988601",
-      "https://github.com/pufflyai/prompt-studio/pull/2616"
-    ],
-    "removalCriteria": "Merge #2616, which makes a cancelled command wait for the accepted-workspace cleanup it started before the run reports cancelled (reproduced 3/3 with a 100 ms provider cancel delay before the fix). Then restore this unchanged case to the stable lane with first-attempt evidence. Keep every assertion.",
-    "failureMessageIncludes": ["providerCancelCount"]
-  },
-  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/desktop-upgrade.p1.spec.ts",
     "name": "shows a downloaded update as a movable status widget and asks before restarting",
@@ -456,26 +423,6 @@
       "locator.fill: Test timeout of 120000ms exceeded.",
       "First waiting message",
       "element is not visible"
-    ]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pst-dashboard/src/shared/extensions/webview-service-adapters.p0.test.ts",
-    "name": "exact expiry retires an unknown resolve and settles a queued dismissal",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1408",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46205725780/job/141169008095",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46189607167/job/141123544971",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46181534119/job/141097800215"
-    ],
-    "removalCriteria": "Diagnose why the notification collection subscription intermittently opens through lib/api.ts with an invalid URL at the expiry/recovery fixture's queued dismissal. The unchanged test and covered notification, runtime-collection and SDK-client code passed dry-run candidates 60e70b35d95ce50f32eafcd289ad6ad7c59eb400 and b7a060eb8f900e698721f9dc6edb27265cc6b5fa in 3.58 ms and 3.12 ms; the first local owning-file attempt on the failed PR head also passed all four cases. Repair the cause and restore this case to the stable lane after first-attempt Linux x64 evidence through the full owning Dashboard runner, preserving the expiry, queued-dismissal, exactly-one write and drained-pending assertions. Missing, skipped, retried, incomplete, setup, unhandled non-case or differently failing execution remains blocking.",
-    "failureMessageIncludes": [
-      "TypeError: fetch() URL is invalid",
-      "src/lib/api.ts:59:78",
-      "at connect (../sdk/dist/client/index.js:",
-      "src/shared/extensions/webview-service-adapters.p0.test.ts:151:62"
     ]
   },
   {
@@ -543,7 +490,7 @@
       "https://github.com/pufflyai/prompt-studio/actions/runs/46245551605",
       "https://github.com/pufflyai/prompt-studio/actions/runs/46210598424"
     ],
-    "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep model discovery, first reply and same-session follow-up blocking. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
+    "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep Codex model discovery, first reply and same-session follow-up blocking. ADR 0101 records the separate Claude Code conversation gap. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
     "failureMessageIncludes": ["harness-codex did not upgrade"]
   },
   {
@@ -556,7 +503,7 @@
       "https://github.com/pufflyai/prompt-studio/actions/runs/46245551605",
       "https://github.com/pufflyai/prompt-studio/actions/runs/46210598424"
     ],
-    "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep model discovery, first reply and same-session follow-up blocking. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
+    "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep Codex model discovery, first reply and same-session follow-up blocking. ADR 0101 records the separate Claude Code conversation gap. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
     "failureMessageIncludes": ["harness-claude-code did not upgrade"]
   },
   {
@@ -692,7 +639,7 @@
       ".tmp' -> '",
       "extension-storage/index-node-files.ts:154:26",
       "extension-storage/ordered-receipts-blobs.ts:62:21",
-      "pstdio-sync/src/logs/log-transfer.ts:80:23"
+      "pst-sync/src/logs/log-transfer.ts:80:23"
     ]
   },
   {

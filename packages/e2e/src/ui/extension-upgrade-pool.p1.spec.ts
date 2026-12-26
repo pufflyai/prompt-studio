@@ -25,15 +25,19 @@ const reviewChange = async (page: Page, alert: Locator) => {
   return page.getByRole("dialog", { name: "Recover changes" });
 };
 
+const askAgent = async (page: Page, review: Locator, instructions: string) => {
+  await review.getByRole("textbox", { name: "Additional instructions (optional)" }).fill(instructions);
+  await review.getByRole("button", { name: "Ask agent" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.locator('[contenteditable="true"]').filter({ hasText: instructions })).toBeVisible();
+};
+
 const askForCorrection = async (page: Page, review: Locator) => {
   await review.getByRole("button", { name: "Apply upgrade" }).click();
   await expect(review).toContainText("Set the manifest version to 2.0.0");
   await expect(review.getByRole("button", { name: "Ask agent" })).toBeEnabled();
   const instructions = "Correct the manifest version and preserve our local export.";
-  await review.getByRole("textbox", { name: "Additional instructions (optional)" }).fill(instructions);
-  await review.getByRole("button", { name: "Ask agent" }).click();
-  await expect(review).toHaveCount(0);
-  await expect(page.locator('[contenteditable="true"]').filter({ hasText: instructions })).toBeVisible();
+  await askAgent(page, review, instructions);
 };
 
 // Critical risks: real queue ownership and directly reachable recovery must survive list/detail navigation.
@@ -101,7 +105,7 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
   await expect(page.getByTestId("extension-detail")).toBeVisible();
   await expect(page.getByTestId("extension-upgrade")).toBeDisabled();
   await expect(page.getByTestId("extension-upgrade").getByRole("progressbar")).toHaveCount(0);
-  await page.goBack();
+  await page.getByRole("button", { name: "Back to Extensions", exact: true }).click();
   await expect(page.getByTestId("extensions-panel")).toBeVisible();
   expect(waiting).toHaveLength(2);
   const succeed = async (entry: (typeof waiting)[number]) =>
@@ -181,7 +185,7 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
         },
       });
     });
-    await page.goBack();
+    await page.getByRole("button", { name: "Back to Extensions", exact: true }).click();
     await openConflictReview(page, row(local.id));
     const review = page.getByRole("dialog", { name: `Review ${local.displayName} upgrade` });
     await expect(review).toBeVisible();
@@ -192,6 +196,7 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
     releaseComparison.resolve();
     await expect(review).toContainText("The extension source changed during this review");
     await review.getByRole("button", { name: "Close review" }).click();
+    await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
     await page.getByRole("button", { name: "System activity", exact: true }).click();
     const conflictAlert = page.getByRole("alert").filter({ hasText: confirmedConflict.error });
     const conflictDetails = await reviewChange(page, conflictAlert);
@@ -211,17 +216,16 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
     await expect(review.getByRole("button", { name: "Apply upgrade" })).toHaveCount(0);
     await expect(review.getByRole("button", { name: "Import agent proposal" })).toHaveCount(0);
     const instructions = "Keep the local export for our integration.";
-    await review.getByRole("textbox", { name: "Additional instructions (optional)" }).fill(instructions);
-    await review.getByRole("button", { name: "Ask agent" }).click();
-    await expect(review).toHaveCount(0);
-    await expect(page.locator('[contenteditable="true"]').filter({ hasText: instructions })).toBeVisible();
+    await askAgent(page, review, instructions);
     expect(refreshed).toBe(true);
     reply = completedProposal(reviewId, "local");
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
     await openConflictReview(page, row(local.id));
     await expect(review).toContainText("The agent prepared a resolution.");
     await expect(review.getByRole("button", { name: "Apply upgrade" })).toBeEnabled();
     await askForCorrection(page, review);
     reply = completedProposal(reviewId, "incoming");
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
     await openConflictReview(page, row(local.id));
     await expect(review).toContainText("The agent prepared a resolution.");
     await expect(review.getByRole("button", { name: "Apply upgrade" })).toBeEnabled();
@@ -229,7 +233,8 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
     await expect(review).toHaveCount(0);
     await expect(row(local.id)).toContainText(`v${local.version}`);
     await expect(row(local.id).getByRole("button", { name: "Upgrade conflict", exact: true })).toHaveCount(0);
-    await page.goBack();
+    await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
     await expect(page.getByTestId("extensions-panel").filter({ visible: true })).toBeVisible();
     await expect(review).toHaveCount(0);
     expect(waiting).toHaveLength(4);
@@ -348,7 +353,7 @@ test("keeps install retries and toggle progress attached to their controls acros
   await installs[2]!.fulfill({ json: { extension: instance } });
   await expect(detail).toBeVisible();
   await expect(detail.getByTestId("extension-upgrade")).toHaveCount(0);
-  await page.goBack();
+  await page.getByRole("button", { name: "Back to Extensions", exact: true }).click();
   const installedRow = page.getByTestId("extension-entry").filter({ hasText: catalog.displayName });
   await expect(installedRow).toBeVisible();
   await expect(installedRow).toBeFocused();
@@ -376,7 +381,7 @@ test("keeps install retries and toggle progress attached to their controls acros
   await expect(detailToggle).toHaveAttribute("aria-busy", "true");
   await expect(detailToggle).toHaveJSProperty("checked", enabled);
   await expect(detail.locator('[data-part="thumb"] [data-testid="extension-toggle-spinner"]')).toBeVisible();
-  await page.goBack();
+  await page.getByRole("button", { name: "Back to Extensions", exact: true }).click();
   await expect(rowToggle).toBeDisabled();
   await expect(rowToggle).toHaveAttribute("aria-busy", "true");
   await expect(rowToggle).toHaveJSProperty("checked", enabled);
@@ -394,7 +399,7 @@ test("keeps install retries and toggle progress attached to their controls acros
   await detail.getByTestId("extension-reload").click();
   const pendingReload = await reload.promise;
   const rowRetry = toggleError.getByRole("button", { name: "Retry" });
-  await page.goBack();
+  await page.getByRole("button", { name: "Back to Extensions", exact: true }).click();
   await expect(rowToggle).toBeDisabled();
   await expect(rowRetry).toBeDisabled();
   instance.updateAvailable = false;
@@ -427,9 +432,10 @@ test("keeps install retries and toggle progress attached to their controls acros
   await expect(deleteButton).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(confirmDelete).toBeHidden();
-  await page.goBack();
+  await page.getByRole("button", { name: "Back to Extensions", exact: true }).click();
   await expect(installedRow).toBeVisible();
   await expect(rowToggle).toBeDisabled();
+  await page.getByRole("button", { name: "Close Extensions", exact: true }).click();
   await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
   const deletionRecovery = page
     .getByRole("alert")
@@ -438,6 +444,7 @@ test("keeps install retries and toggle progress attached to their controls acros
   await expect(recoveryDetails.getByRole("button", { name: "Copy draft" })).toBeEnabled();
   await expect(recoveryDetails.getByRole("button", { name: "Return to source" })).toBeEnabled();
   await recoveryDetails.getByRole("button", { name: "Discard draft" }).click();
+  await page.getByRole("option", { name: "Extensions", exact: true }).click();
   await expect(rowToggle).toBeDisabled();
   await expect(deletions).toHaveLength(1);
   await page.unrouteAll({ behavior: "ignoreErrors" });

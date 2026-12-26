@@ -20,9 +20,6 @@ test("project queries page past fifty and preserve legacy field aliases", async 
     expect(last.items).toHaveLength(2);
     expect(last.nextCursor).toBeNull();
     expect(new Set([...first.items, ...last.items].map((item) => item.id)).size).toBe(52);
-    const legacy = await (await app.request("/v1/projects")).json();
-    expect(legacy).toHaveLength(52);
-    expect(legacy[0].createdAt).toBe(legacy[0].created_at);
   } finally {
     await close();
   }

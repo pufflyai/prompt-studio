@@ -10,7 +10,7 @@ const openPicker = async (page: import("@playwright/test").Page) => {
   return page.getByRole("dialog").filter({ hasText: "Open project folder" });
 };
 const openPickerFromStart = async (page: import("@playwright/test").Page, request: APIRequestContext) => {
-  const projects = (await (await request.get(`${uiOrigin}/v1/projects`)).json()) as { id: string }[];
+  const projects = (await (await request.get(`${uiOrigin}/v1/projects/query`)).json()).items as { id: string }[];
   // Initial sync selects a sole project and closes the chooser. Wait for that
   // navigation before opening it, so it cannot disappear during the next click.
   if (projects.length === 1) {
@@ -61,7 +61,7 @@ test("opens a created Unicode folder, reuses it, and preserves files after delet
     expect(config.project_id).toBe(projectId);
     const project = await (await request.get(`${uiOrigin}/v1/projects/${projectId}`)).json();
     expect(project.name).toBe("123 笔记");
-    const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+    const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
     expect(workspaces).toEqual([
       expect.objectContaining({ root_path: child, is_default: true, provider_id: "pstdio.root" }),
     ]);
@@ -93,8 +93,8 @@ test("keeps setup blocked by a file open and retries the same project after repa
     projectId = (await openFolder(page, picker)).id;
     await expect(picker.getByRole("alert")).toBeVisible();
     expect(readFileSync(configPath, "utf8")).toBe(content);
-    const workspaceUrl = `${uiOrigin}/v1/workspaces?project_id=${projectId}`;
-    const [failed] = await (await request.get(workspaceUrl)).json();
+    const workspaceUrl = `${uiOrigin}/v1/projects/${projectId}/workspaces`;
+    const [failed] = (await (await request.get(workspaceUrl)).json()).items;
     expect(failed.setup_error).toBeTruthy();
     rmSync(configPath, { recursive: true });
     const retry = page.waitForResponse(
@@ -107,7 +107,7 @@ test("keeps setup blocked by a file open and retries the same project after repa
     expect(retried.ok()).toBe(true);
     expect(await retried.json()).toMatchObject({ id: failed.id, project_id: projectId });
     await expect(picker).toBeHidden();
-    const [ready] = await (await request.get(workspaceUrl)).json();
+    const [ready] = (await (await request.get(workspaceUrl)).json()).items;
     expect(ready).toMatchObject({ id: failed.id, project_id: projectId, setup_error: null, initializing: false });
     expect(JSON.parse(readFileSync(join(configPath, "config.json"), "utf8")).project_id).toBe(projectId);
   } finally {

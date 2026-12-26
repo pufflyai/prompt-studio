@@ -11,7 +11,7 @@ const LOCAL_EXTENSION_COMMANDS = new Set([
   "publisher",
 ]);
 
-/** `groupPaths` lists command groups, such as `auth tokens`, which only print help. */
+/** `groupPaths` lists command groups, such as `projects`, which only print help. */
 export const shouldEnsureApiForCommand = (argv: { _: unknown[] }, groupPaths: ReadonlySet<string>) => {
   const [topLevel, subcommand] = argv._;
   if (typeof topLevel !== "string") return true;

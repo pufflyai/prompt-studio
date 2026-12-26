@@ -113,8 +113,8 @@ test("concurrent projects open with complete defaults after a held installation"
     await entered.promise;
     requests.push(open("second"));
     await secondPreparation.promise;
-    const listed = await handle.app.request("/v1/projects");
-    expect(await listed.json()).toHaveLength(0);
+    const listed = await handle.app.request("/v1/projects/query");
+    expect((await listed.json()).items).toHaveLength(0);
     release.resolve();
 
     for (const response of await Promise.all(requests)) {

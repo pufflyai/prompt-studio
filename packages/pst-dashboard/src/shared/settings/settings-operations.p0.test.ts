@@ -6,11 +6,8 @@ import { getWorkbenchOperations } from "@/workbench/public/index";
 import { createSettingsOperations } from "./settings-operations";
 
 const initial: Settings = {
-  notifications_enabled: false,
-  machine_tokens_enabled: false,
   teams_enabled: false,
   managed_extensions_enabled: false,
-  max_concurrent_sessions: null,
 };
 
 test("shares settings intent, keeps capabilities confirmed, and reconciles before applying a second write", async () => {
@@ -19,8 +16,8 @@ test("shares settings intent, keeps capabilities confirmed, and reconciles befor
   const sent: UpdateSettingsInput[] = [];
   const firstWrite = Promise.withResolvers<Settings>();
   const firstRead = Promise.withResolvers<Settings>();
-  const firstResult = { ...initial, notifications_enabled: true };
-  const secondResult = { ...firstResult, machine_tokens_enabled: true };
+  const firstResult = { ...initial, teams_enabled: true };
+  const secondResult = { ...firstResult, managed_extensions_enabled: true };
   const owner = createSettingsOperations({
     operations: getWorkbenchOperations(queries),
     read: () => settings,
@@ -34,13 +31,13 @@ test("shares settings intent, keeps capabilities confirmed, and reconciles befor
     reload: () => (sent.length === 1 ? firstRead.promise : Promise.resolve(secondResult)),
   });
 
-  const first = owner.submit({ notifications_enabled: true });
-  const second = owner.submit({ machine_tokens_enabled: true });
+  const first = owner.submit({ teams_enabled: true });
+  const second = owner.submit({ managed_extensions_enabled: true });
   expect(owner.read()).toEqual(secondResult);
-  expect(owner.pending()).toEqual({ notifications_enabled: true, machine_tokens_enabled: true });
+  expect(owner.pending()).toEqual({ teams_enabled: true, managed_extensions_enabled: true });
   expect(settings).toEqual(initial);
   await Promise.resolve();
-  expect(sent).toEqual([{ notifications_enabled: true }]);
+  expect(sent).toEqual([{ teams_enabled: true }]);
   firstWrite.resolve(firstResult);
   await Promise.resolve();
   expect(sent).toHaveLength(1);
@@ -65,19 +62,19 @@ test("a rejected settings write preserves the draft across consumers and project
     accept: (value) => {
       settings = value;
     },
-    update: (input) => ("notifications_enabled" in input ? first.promise : second.promise),
-    reload: async () => ({ ...initial, machine_tokens_enabled: true }),
+    update: (input) => ("teams_enabled" in input ? first.promise : second.promise),
+    reload: async () => ({ ...initial, managed_extensions_enabled: true }),
   });
 
-  const failed = owner.submit({ notifications_enabled: true });
-  const later = owner.submit({ machine_tokens_enabled: true });
+  const failed = owner.submit({ teams_enabled: true });
+  const later = owner.submit({ managed_extensions_enabled: true });
   first.reject(new Error("Notifications could not be enabled"));
   await expect(failed.result).rejects.toThrow("Notifications could not be enabled");
-  expect(owner.read()).toEqual({ ...initial, machine_tokens_enabled: true });
-  expect(operations.getSnapshot().recovery[0]?.draft).toEqual({ notifications_enabled: true });
-  second.resolve({ ...initial, machine_tokens_enabled: true });
+  expect(owner.read()).toEqual({ ...initial, managed_extensions_enabled: true });
+  expect(operations.getSnapshot().recovery[0]?.draft).toEqual({ teams_enabled: true });
+  second.resolve({ ...initial, managed_extensions_enabled: true });
   await later.result;
-  expect(operations.getSnapshot().recovery[0]?.draft).toEqual({ notifications_enabled: true });
+  expect(operations.getSnapshot().recovery[0]?.draft).toEqual({ teams_enabled: true });
 });
 
 test("a point read can confirm unknown settings before releasing later work", async () => {
@@ -98,16 +95,16 @@ test("a point read can confirm unknown settings before releasing later work", as
     },
     reload: async () => confirmed,
   });
-  const first = owner.submit({ notifications_enabled: true });
-  const later = owner.submit({ max_concurrent_sessions: 5 });
+  const first = owner.submit({ teams_enabled: true });
+  const later = owner.submit({ managed_extensions_enabled: true });
   await expect(first.result).rejects.toThrow();
   await owner.check(first.id);
   expect(writes).toBe(1);
-  confirmed = { ...initial, notifications_enabled: true };
+  confirmed = { ...initial, teams_enabled: true };
   await owner.check(first.id);
   await later.result;
   expect(writes).toBe(2);
-  expect(cache).toEqual({ ...initial, notifications_enabled: true, max_concurrent_sessions: 5 });
+  expect(cache).toEqual({ ...initial, teams_enabled: true, managed_extensions_enabled: true });
 });
 
 test("abandoning an unconfirmed settings request releases independently queued changes", async () => {
@@ -123,23 +120,23 @@ test("abandoning an unconfirmed settings request releases independently queued c
     },
     async update(patch) {
       writes.push(patch);
-      if ("notifications_enabled" in patch) throw new PstdioConnectionError(new Error("Response lost"));
+      if ("teams_enabled" in patch) throw new PstdioConnectionError(new Error("Response lost"));
       saved = { ...saved, ...patch };
       return saved;
     },
     reload: async () => saved,
   });
   try {
-    const first = owner.submit({ notifications_enabled: true });
-    const later = owner.submit({ max_concurrent_sessions: 4 });
+    const first = owner.submit({ teams_enabled: true });
+    const later = owner.submit({ managed_extensions_enabled: true });
     await expect(first.result).rejects.toThrow();
-    await expect(owner.saveFlags({ notifications_enabled: true })).rejects.toThrow("Check or discard");
+    await expect(owner.saveFlags({ teams_enabled: true })).rejects.toThrow("Check or discard");
     owner.dismiss(first.id);
-    expect(writes).toEqual([{ notifications_enabled: true }]);
+    expect(writes).toEqual([{ teams_enabled: true }]);
     operations.discard(first.id);
     await later.result;
-    expect(writes).toEqual([{ notifications_enabled: true }, { max_concurrent_sessions: 4 }]);
-    expect(owner.read()).toEqual({ ...initial, max_concurrent_sessions: 4 });
+    expect(writes).toEqual([{ teams_enabled: true }, { managed_extensions_enabled: true }]);
+    expect(owner.read()).toEqual({ ...initial, managed_extensions_enabled: true });
   } finally {
     queries.dispose();
   }
@@ -167,16 +164,16 @@ test("retrying a flag replaces its rejected draft and verifies an uncertain save
     reload: async () => saved,
   });
   const teams = { teams_enabled: true };
-  const tokens = { machine_tokens_enabled: true };
+  const policies = { managed_extensions_enabled: true };
   try {
-    await expect(owner.saveFlags(tokens)).rejects.toThrow("Save failed");
+    await expect(owner.saveFlags(policies)).rejects.toThrow("Save failed");
     await expect(owner.saveFlags(teams)).rejects.toThrow("Save failed");
     await owner.saveFlags(teams);
-    expect(operations.getSnapshot().recovery.map((entry) => entry.draft)).toEqual([tokens]);
-    await expect(owner.saveFlags(tokens)).rejects.toThrow();
-    await owner.saveFlags(tokens);
-    expect(writes).toEqual([tokens, teams, teams, tokens]);
-    expect(cache).toEqual({ ...initial, ...teams, ...tokens });
+    expect(operations.getSnapshot().recovery.map((entry) => entry.draft)).toEqual([policies]);
+    await expect(owner.saveFlags(policies)).rejects.toThrow();
+    await owner.saveFlags(policies);
+    expect(writes).toEqual([policies, teams, teams, policies]);
+    expect(cache).toEqual({ ...initial, ...teams, ...policies });
     expect(operations.getSnapshot().recovery).toEqual([]);
   } finally {
     queries.dispose();
@@ -204,9 +201,9 @@ test("checking a lost response keeps the original unconfirmed and preserves the 
     },
     reload: async () => (checking ? check.promise : saved),
   });
-  const enable = { notifications_enabled: true };
-  const on = { machine_tokens_enabled: true };
-  const off = { machine_tokens_enabled: false };
+  const enable = { teams_enabled: true };
+  const on = { managed_extensions_enabled: true };
+  const off = { managed_extensions_enabled: false };
   try {
     const lost = owner.saveFlags(enable);
     const first = owner.saveFlags(on);

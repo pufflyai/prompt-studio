@@ -1,3 +1,4 @@
+import { collectPages } from "@pstdio/sdk/client";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { getApiClient } from "@/lib/api";
 
@@ -17,7 +18,7 @@ export const workspaceProvidersQueryOptions = (projectId: string | undefined) =>
     queryKey: workspaceProvidersQueryKey(projectId),
     queryFn: async ({ signal }) => {
       if (!projectId) return [];
-      return client.workspaces.listProviders(projectId, { signal });
+      return collectPages((page) => client.workspaces.queryProviders(projectId, page, { signal }), signal);
     },
     enabled: Boolean(projectId),
     staleTime: 0,

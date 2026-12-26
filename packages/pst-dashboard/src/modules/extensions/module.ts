@@ -60,7 +60,7 @@ import { createExtensionContributionReplacement } from "./extension-contribution
 import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "./extension-module-catalog";
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
-import { registerExtensionsPage } from "./extensions-page";
+import { closeExtensionsDialog, registerExtensionsDialog } from "./extensions-dialog";
 import { replaceLegacyCloudContributions } from "./legacy-cloud-contributions";
 
 const resolveMetadata = (
@@ -131,7 +131,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
   ({
     id: "dashboard.extensions",
     activate(ctx: WorkbenchModuleContext) {
-      registerExtensionsPage(ctx);
+      registerExtensionsDialog(ctx);
       const owner = getRuntimeCollections();
       const executeCommand = input.executeCommand ?? executeExtensionCommand;
       const sharedQueries = getDashboardScopedQueries(owner);
@@ -285,6 +285,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         // until fresh metadata arrives — applyMetadata swaps contributions
         // synchronously, so the sidenav never renders entries whose presenters are gone.
         if (projectId !== previousProjectId || !projectId) {
+          closeExtensionsDialog(ctx);
           retiredSettings?.dispose();
           retiredSettings = undefined;
           metadataRefresh.clear();
@@ -292,8 +293,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           metadata = undefined;
           registeredLocale = undefined;
           displacedPageLocation = undefined;
-          clearCachedDashboardExtensionMetadata(previousProjectId, owner);
-          clearCachedDashboardExtensionMetadata(projectId, owner);
+          for (const id of [previousProjectId, projectId]) clearCachedDashboardExtensionMetadata(id, owner);
           ctx.context.delete(dashboardEditableTemplatesContextKey);
           clearDashboardExtensionsReadyProject(ctx);
           clearDashboardExtensionsRegisteredProject(ctx);

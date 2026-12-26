@@ -136,9 +136,9 @@ describe("extension-backed skill catalog", () => {
     await enableSource(handle.deps.extensionService, project.id, sourcePath, "catalog");
     await enableProvisionHarness(handle.deps.extensionService, project.id, tempRoot);
 
-    const listRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
+    const listRes = await handle.app.request(`/v1/projects/${project.id}/skills/query`);
     expect(listRes.status).toBe(200);
-    const skills = await listRes.json();
+    const skills = (await listRes.json()).items;
     expect(skills.find((skill: { name: string }) => skill.name === "catalog-skill")).toMatchObject({
       source_kind: "extension",
       extension_id: "pstdio.test-catalog",
@@ -159,8 +159,8 @@ describe("extension-backed skill catalog", () => {
     });
     expect(disableRes.status).toBe(200);
 
-    const disabledListRes = await handle.app.request(`/v1/projects/${project.id}/skills`);
-    const disabledSkills = await disabledListRes.json();
+    const disabledListRes = await handle.app.request(`/v1/projects/${project.id}/skills/query`);
+    const disabledSkills = (await disabledListRes.json()).items;
     expect(disabledSkills.some((entry: { name: string }) => entry.name === "catalog-skill")).toBe(false);
 
     const enableRes = await handle.app.request(`/v1/projects/${project.id}/skills/catalog-skill`, {
@@ -208,9 +208,9 @@ describe("extension-backed skill catalog", () => {
     writeFileSync(join(installedSkill, "notes/example.md"), "My edited copy\n");
     rmSync(skillDirectory, { recursive: true });
 
-    const list = await handle.app.request(`/v1/projects/${project.id}/skills`);
+    const list = await handle.app.request(`/v1/projects/${project.id}/skills/query`);
     expect(list.status).toBe(200);
-    expect((await list.json()).map((skill: { name: string }) => skill.name)).toEqual(["healthy"]);
+    expect((await list.json()).items.map((skill: { name: string }) => skill.name)).toEqual(["healthy"]);
     expect((await handle.deps.skillService.query(project.id)).items.map((skill) => skill.name)).toEqual(["healthy"]);
     const pagedNames: string[] = [];
     let cursor: string | undefined;

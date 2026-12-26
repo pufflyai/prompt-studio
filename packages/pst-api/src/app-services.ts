@@ -15,7 +15,6 @@ import {
   startAppDeadRowCleanup,
   startAppExtensionScheduler,
   startAppLifecycle,
-  startNotificationWakeTimer,
 } from "./app-runtime";
 import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createAppSessions } from "./app-sessions";
@@ -46,7 +45,6 @@ import { createProjectWork } from "./services/project-work";
 import { createSessionQueueService } from "./services/session-queue-service";
 import { createSkillService } from "./services/skill-service";
 import { createTextEditingService } from "./services/text-editing/service";
-import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import type { AppBindings } from "./types";
 
 // A runtime accepts its token and its own browser session secret as bearer credentials.
@@ -181,7 +179,7 @@ export const buildApp = async (
     eventBus,
     storageRoot,
   });
-  const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
+  const { fileService, projectService, workspaceService } = core;
   await fileService.recoverRemovals();
   const account = await createAccountWithRemovalBarrier(
     input.config,
@@ -226,7 +224,6 @@ export const buildApp = async (
     automationDBService,
     getCommandDeps: () => deps,
     maxRunsPerMinute: input.config.automation.runsPerMinute,
-    projectWork: work,
   });
 
   const admission = new RuntimeAdmission();
@@ -235,15 +232,8 @@ export const buildApp = async (
   const settingsService = await createAppSettingsService({
     eventBus,
     settingsDb: settingsDBService,
-    onCapacityAvailable: () => sessions.drainSessionQueue(),
   });
 
-  const workspaceCapacityService = createWorkspaceCapacityService({
-    path: join(storageRoot, "device-workspace-capacity.json"),
-    deviceId: environmentId,
-    activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
-    onCapacityAvailable: () => sessions.drainSessionQueue(),
-  });
   const terminalSupervisor = createAppTerminalSupervisor(admission);
 
   const { nativeDocuments, textEditing } = createAppNativeDocuments(
@@ -289,7 +279,6 @@ export const buildApp = async (
         return hostname();
       },
     },
-    workspaceCapacityService,
     skillService,
     boardViewsService: boardViewsDBService,
     nativeDocuments,
@@ -311,7 +300,6 @@ export const buildApp = async (
 
   const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot, admission);
   const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
-  const notificationWakeTimer = startNotificationWakeTimer(notificationService);
   let stopDeadRowCleanup = async () => {};
 
   try {
@@ -330,7 +318,6 @@ export const buildApp = async (
     const { close, startupSettled } = await startAppLifecycle({
       deps,
       closeSessionHooks: sessions.closeHooks,
-      notificationWakeTimer,
       stopDeadRowCleanup: () => stopDeadRowCleanup(),
       unsubscribeExtensionEvents,
       extensionRuntime,

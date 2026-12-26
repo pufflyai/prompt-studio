@@ -102,7 +102,11 @@ test("Supervisor starts a session with the selected harness in its own folder", 
   const { ctx, agent, submitted, workspaces } = await fixture(harness);
   await wakeAgent(ctx, { agentId: agent.id, key: "first", prompt: "Review this change" });
   expect(submitted).toHaveLength(1);
-  expect(submitted[0]).toMatchObject({ harness, workspaceId: workspaces[0]!.id });
+  expect(submitted[0]).toMatchObject({
+    harness,
+    workspaceId: workspaces[0]!.id,
+    title: expect.stringMatching(/^supervisor: .+/),
+  });
 });
 
 describe("approved project knowledge", () => {

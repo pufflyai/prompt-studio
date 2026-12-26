@@ -33,7 +33,8 @@ interface SelectedTextEditorProps {
 export const SelectedTextEditor = (props: SelectedTextEditorProps) => {
   const { t: translate } = useWorkbenchTranslation();
   if (!props.open) return null;
-  if (!props.presentationInput) return <AlertMessage status="error" title={translate("textSourceNotOpen")} />;
+  if (!props.presentationInput)
+    return <AlertMessage status="error" dismissible={false} title={translate("textSourceNotOpen")} />;
   const input = selectedTextEditorInput(
     props.presentationInput,
     props.contribution.id,
@@ -43,6 +44,6 @@ export const SelectedTextEditor = (props: SelectedTextEditorProps) => {
   );
   const view = input.workbench.views.getView(input.instance.viewId);
   if (view?.body.kind !== "react" && view?.body.kind !== "webview")
-    return <AlertMessage status="error" title={translate("selectedEditorUnavailable")} />;
+    return <AlertMessage status="error" dismissible={false} title={translate("selectedEditorUnavailable")} />;
   return view.body.render(input) as ReactNode;
 };

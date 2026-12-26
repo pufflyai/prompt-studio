@@ -1,11 +1,9 @@
 import { createSlotRecipeContext, type HTMLChakraProps, useLocaleContext } from "@chakra-ui/react";
 import {
-  closestCenter,
+  type CollisionDetection,
   DndContext,
-  type DragOverEvent,
   KeyboardSensor,
   PointerSensor,
-  pointerWithin,
   useDndContext,
   useSensor,
   useSensors,
@@ -14,6 +12,8 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-
 import { X } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
+import { ReorderSettle, ReorderTarget } from "@/components/primitives/drag-image";
+import { nearestInLane, slideWithin } from "@/components/primitives/drag-motion";
 import { reorderMotion, reorderPreview } from "@/components/primitives/reorder-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -130,13 +130,18 @@ const WindowTabItem = (props: WindowTabItemProps) => {
   );
 };
 
+interface WindowTabDrop {
+  id: string;
+  targetId: string;
+  edge: "before" | "after";
+}
+
 export const WindowTabs = (props: WindowTabsProps) => {
   const { tabs, selectedId, onSelect, onClose, onReorder, "aria-label": label } = props;
   const listRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const pointerX = useRef<number | undefined>(undefined);
   const [activeId, setActiveId] = useState<string>();
-  const [drop, setDrop] = useState<{ id: string; targetId: string; edge: "before" | "after" }>();
+  const [drop, setDrop] = useState<WindowTabDrop>();
   const { dir } = useLocaleContext();
   const roving = useRovingFocus<HTMLButtonElement>({
     ids: tabs.map((tab) => tab.id),
@@ -148,31 +153,32 @@ export const WindowTabs = (props: WindowTabsProps) => {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const resolveDrop = (event: DragOverEvent) => {
-    if (!event.over || event.active.id === event.over.id) return;
-    const id = String(event.active.id);
-    const targetId = String(event.over.id);
+  const resolveDrop = (id: string, targetId: string, rect: { left: number; width: number }, pointerX?: number) => {
+    if (id === targetId) return;
     const from = tabs.findIndex((tab) => tab.id === id);
     const remaining = tabs.filter((tab) => tab.id !== id);
     let before = tabs.findIndex((tab) => tab.id === targetId) < from;
-    if (pointerX.current !== undefined && event.activatorEvent.type !== "keydown") {
-      const pointer = Math.round(pointerX.current);
-      const targetCenter = Math.round(event.over.rect.left + event.over.rect.width / 2);
+    if (pointerX !== undefined) {
+      const pointer = Math.round(pointerX);
+      const targetCenter = Math.round(rect.left + rect.width / 2);
       // Controls change the dragged tab's center. Compare pointer pixels; scaled surfaces can round a center drop.
       if (pointer !== targetCenter) before = pointer < targetCenter;
     }
     const index = remaining.findIndex((tab) => tab.id === targetId) + (before ? 0 : 1);
     if (index === from) return;
     // The public callback moves to the target's original index.
-    return {
-      id: String(event.over.id),
-      targetId: tabs[index].id,
-      edge: before ? ("before" as const) : ("after" as const),
-    };
+    return { id: targetId, targetId: tabs[index].id, edge: before ? "before" : "after" } satisfies WindowTabDrop;
+  };
+  const collisionDetection: CollisionDetection = (args) => {
+    const [nearest] = nearestInLane("x", viewportRef)(args);
+    const rect = nearest && args.droppableRects.get(nearest.id);
+    if (!rect) return [];
+    // A keyboard drag has no pointer.
+    const drop = resolveDrop(String(args.active.id), String(nearest.id), rect, args.pointerCoordinates?.x);
+    return [{ ...nearest, data: { ...nearest.data, drop } }];
   };
   const shift = reorderPreview(tabs, activeId, drop);
   const finishDrag = () => {
-    pointerX.current = undefined;
     setActiveId(undefined);
     setDrop(undefined);
   };
@@ -210,42 +216,18 @@ export const WindowTabs = (props: WindowTabsProps) => {
   return (
     <DndContext
       sensors={sensors}
-      modifiers={[
-        ({ transform, activeNodeRect }) => {
-          const viewport = viewportRef.current?.getBoundingClientRect();
-          if (!viewport || !activeNodeRect) return transform;
-          const x = Math.max(
-            viewport.left - activeNodeRect.left,
-            Math.min(transform.x, viewport.right - activeNodeRect.right),
-          );
-          return { ...transform, x, y: 0 };
-        },
-      ]}
-      collisionDetection={(args) => {
-        const pointer = args.pointerCoordinates;
-        pointerX.current = pointer?.x;
-        if (!pointer) return closestCenter(args);
-        const viewport = viewportRef.current?.getBoundingClientRect();
-        if (
-          !viewport ||
-          pointer.x < viewport.left ||
-          pointer.x > viewport.right ||
-          pointer.y < viewport.top ||
-          pointer.y > viewport.bottom
-        )
-          return [];
-        return pointerWithin(args);
-      }}
+      modifiers={[slideWithin(viewportRef)]}
+      collisionDetection={collisionDetection}
       onDragStart={({ active }) => setActiveId(String(active.id))}
-      onDragOver={(event) => setDrop(resolveDrop(event))}
-      onDragMove={(event) => setDrop(resolveDrop(event))}
       onDragCancel={finishDrag}
       onDragEnd={(event) => {
-        const target = resolveDrop(event);
+        const target = event.collisions?.[0]?.data?.drop as WindowTabDrop | undefined;
         finishDrag();
         if (target) onReorder?.(String(event.active.id), target.targetId);
       }}
     >
+      <ReorderSettle />
+      <ReorderTarget onChange={setDrop} />
       <SortableContext items={tabs.map((tab) => tab.id)} strategy={() => null}>
         {/* Match panel tabs' scroll content sizing; see ADR 0049. */}
         <ScrollArea

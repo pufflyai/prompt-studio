@@ -27,7 +27,7 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
     const sources = new Map(
       [
         base,
-        { ...base, id: "compatible", manifest_json: { enginesPstdio: "^0.6.0" } },
+        { ...base, id: "compatible", manifest_json: { enginesPstdio: "^0.7.0" } },
         { ...base, id: "adopted", source_kind: "local_path" },
         { ...base, id: "local", source_kind: "local_path", source_ref: null },
         { ...base, id: "other", extension_id: "acme.planner" },
@@ -55,8 +55,8 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
           failed = true;
           throw new Error("interrupted install");
         }
-        sources.set(source.id, { ...source, manifest_json: { enginesPstdio: "^0.6.0" } });
-        return { installedSource: { ...source, manifest_json: { enginesPstdio: "^0.6.0" } } } as never;
+        sources.set(source.id, { ...source, manifest_json: { enginesPstdio: "^0.7.0" } });
+        return { installedSource: { ...source, manifest_json: { enginesPstdio: "^0.7.0" } } } as never;
       },
     };
     await expect(upgrade049Tools(prefs, lookup, service as never)).rejects.toThrow("interrupted install");

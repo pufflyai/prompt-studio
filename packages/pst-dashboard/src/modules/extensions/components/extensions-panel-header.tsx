@@ -6,20 +6,13 @@ import type { ExtensionFilters } from "./extension-filters";
 import { wideExtensionPanel } from "./extension-layout";
 
 interface ExtensionsPanelHeaderProps {
-  searchId?: string;
   searchRef?: (node: HTMLInputElement | null) => void;
   filters: ExtensionFilters;
   onFiltersChange: (filters: ExtensionFilters) => void;
   upgrade: ReactNode;
 }
 
-export const ExtensionsPanelHeader = ({
-  searchId,
-  searchRef,
-  filters,
-  onFiltersChange,
-  upgrade,
-}: ExtensionsPanelHeaderProps) => {
+export const ExtensionsPanelHeader = ({ searchRef, filters, onFiltersChange, upgrade }: ExtensionsPanelHeaderProps) => {
   const { t } = useTranslation("projects");
   const key = "projectSettings.extensionsPanel";
   return (
@@ -27,7 +20,6 @@ export const ExtensionsPanelHeader = ({
       {upgrade}
       <InputGroup startElement={<Icon as={Search} boxSize="3.5" />} w="64" minW="16" maxW="full">
         <Input
-          id={searchId}
           ref={searchRef}
           size="xs"
           value={filters.search}

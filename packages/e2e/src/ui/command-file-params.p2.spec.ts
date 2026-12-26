@@ -9,9 +9,9 @@ import { uiOrigin as apiBase } from "../ui-server";
 const commandId = "pstdio.ps-256-files.command.inspect";
 
 const deleteAllProjects = async (request: APIRequestContext) => {
-  const response = await request.get(`${apiBase}/v1/projects`);
+  const response = await request.get(`${apiBase}/v1/projects/query`);
   expect(response.ok()).toBe(true);
-  for (const project of (await response.json()) as Array<{ id: string }>) {
+  for (const project of (await response.json()).items as Array<{ id: string }>) {
     expect((await request.delete(`${apiBase}/v1/projects/${project.id}`)).ok()).toBe(true);
   }
 };

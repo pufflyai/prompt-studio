@@ -22,16 +22,6 @@ export const requestWithToken = (app: OpenAPIHono<AppBindings>, token: string, p
     headers: { authorization: `Bearer ${token}`, ...Object.fromEntries(new Headers(init.headers).entries()) },
   });
 
-export const issueAutomationToken = async (request: AppRequest, projectId: string, commandScopes = [COMMAND_ID]) => {
-  const response = await request("/v1/auth/tokens", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "notion-launcher", projectId, commandScopes, expiresInSeconds: 3600 }),
-  });
-  if (response.status !== 201) throw new Error(`Machine token issue failed with HTTP ${response.status}.`);
-  return response.json() as Promise<{ token: string }>;
-};
-
 const writeAutomationExtension = (root: string) => {
   const extensionRoot = join(root, "extensions", "automation-test");
   mkdirSync(extensionRoot, { recursive: true });

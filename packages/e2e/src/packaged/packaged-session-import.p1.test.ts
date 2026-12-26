@@ -76,9 +76,8 @@ test(
       expect(run("sessions", "imports", "errors", "--id", job.id)).toEqual({ errors: [], nextOffset: null });
       const again = run(...args) as SessionImportJob;
       expect(await wait(again.id)).toMatchObject({ imported: 0, skipped: 1 });
-      const sessions = (await (
-        await fetch(`${host.baseUrl}/v1/sessions?projectId=${project.id}`, { headers })
-      ).json()) as { id: string; created_at: string }[];
+      const sessions = (await (await fetch(`${host.baseUrl}/v1/projects/${project.id}/sessions`, { headers })).json())
+        .items as { id: string; created_at: string }[];
       expect(sessions).toHaveLength(1);
       expect(sessions[0]!.created_at).toBe(session.created_at);
       const conversation = (await (

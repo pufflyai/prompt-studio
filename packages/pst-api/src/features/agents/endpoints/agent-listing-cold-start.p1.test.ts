@@ -43,10 +43,8 @@ const readListing = (url: string) =>
     }).on("error", reject);
   });
 
-test.each([
-  "info",
-  "query",
-])("serves agent %s after cold extension preparation exceeds the HTTP idle limit", async (endpoint) => {
+test("serves agent queries after cold extension preparation exceeds the HTTP idle limit", async () => {
+  const endpoint = "query";
   process.env.PSTDIO_HOME = join(root, endpoint, "home");
   const source = join(root, endpoint, "source");
   mkdirSync(source, { recursive: true });
@@ -93,7 +91,7 @@ export default { harnesses: [{
   try {
     const response = await readListing(`http://127.0.0.1:${server.port}/v1/agents/${endpoint}`);
     expect(response.status).toBe(200);
-    const agents = endpoint === "info" ? response.body : (response.body as { items: unknown }).items;
+    const agents = (response.body as { items: unknown }).items;
     expect(agents).toEqual([
       expect.objectContaining({
         id: "pstdio.cold-listed-harness.harness.cold",

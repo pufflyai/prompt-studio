@@ -1216,7 +1216,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
           ref: ${{ inputs.source_sha || github.sha }}
       - *test_plan_transport
       - *test_plan_action

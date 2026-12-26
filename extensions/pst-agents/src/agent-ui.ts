@@ -1,5 +1,5 @@
 import { type CommandContext, defineCommand, params, type StoragePredicate } from "@pstdio/sdk/extensions";
-import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
+import { activityAttach, activityCancel, activityImage, upcomingActions } from "./activity-actions";
 import { activityAnswers, activityIds } from "./activity-answers";
 import {
   activityActions,
@@ -28,6 +28,7 @@ import { type AgentRun, taskFiles } from "./run-schema";
 import { submitInOrder } from "./run-thread";
 import { getRunSession } from "./run-workspace";
 import { loadRun, refreshRun, runKind, wakeAgent } from "./runs";
+import { cancelScheduledWake } from "./scheduled-wakes";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
@@ -94,7 +95,10 @@ export const activityList = defineCommand({
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     const actionsFor = activityActions(ctx);
-    const upcoming = state.enabled && !input.cursor && !input.ids ? upcomingRoutines(ctx, agent) : Promise.resolve([]);
+    const upcoming =
+      state.enabled && !input.cursor && !input.ids && !input.threadId
+        ? upcomingActions(ctx, agent)
+        : Promise.resolve([]);
     const items = await Promise.all(
       page.records.map(async ({ fields }) => {
         const saved = await loadRun(ctx.storage, String(fields.id));
@@ -280,6 +284,7 @@ export const uiCommands = [
   activityOpen,
 ];
 export const uiCommandMap = {
+  "wakes.cancel": cancelScheduledWake,
   "ui.activity.ensure": ensureSupervisor,
   "ui.activity.attach": activityAttach,
   "ui.activity.image": activityImage,

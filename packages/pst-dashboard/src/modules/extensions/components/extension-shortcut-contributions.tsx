@@ -25,6 +25,7 @@ const EffectiveShortcuts = (props: { workbench: WorkbenchCore; extensionId: stri
         />
       ))}
       <Button
+        data-extension-action="shortcuts"
         alignSelf="start"
         size="sm"
         variant="ghost"

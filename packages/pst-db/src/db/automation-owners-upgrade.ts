@@ -1,8 +1,7 @@
 import { sql } from "drizzle-orm";
-import { releasedAutomationOwner, releasedTokenOwnerPreference } from "../services/automation/automation-owners";
 import { restoreAutomationRun } from "./automation-run-upgrade";
 import type { DbClient } from "./connection.pglite";
-import { automation_runs, automation_tokens } from "./schemas/automation";
+import { automation_runs } from "./schemas/automation";
 import { preferences } from "./schemas/preferences";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
 
@@ -52,33 +51,12 @@ export const prepareAutomationOwnersUpgrade = async (db: DbClient, path: string)
   } = await db.execute<{ present: string | null }>(
     sql`SELECT to_regclass('public.automation_principals')::text AS present`,
   );
+  // Finish any interrupted snapshot without restoring retired credentials.
   const tokens = await prepareUpgradeSnapshot(
     db,
     path,
-    { table: "automation_tokens", keys: ["id"], name: "automation-tokens", capture: Boolean(legacy.present) },
-    async (row) => {
-      const { released_principal_id, ...values } = row;
-      const token = values as typeof automation_tokens.$inferInsert;
-      await db.transaction(async (tx) => {
-        await tx.insert(automation_tokens).values(token).onConflictDoNothing();
-        if (typeof released_principal_id === "string")
-          await tx
-            .insert(preferences)
-            .values(releasedTokenOwnerPreference(token, released_principal_id))
-            .onConflictDoNothing();
-      });
-    },
-    async (row) => {
-      const owner = await releasedPrincipal(db, row.principal_id, row.project_id);
-      const { principal_id, ...token } = row;
-      return {
-        ...token,
-        name: owner.name,
-        created_by: owner.created_by,
-        revoked_at: row.revoked_at ?? owner.disabled_at,
-        released_principal_id: owner.id,
-      };
-    },
+    { table: "automation_tokens", keys: ["id"], name: "automation-tokens", capture: false },
+    async () => {},
   );
   const runs = await prepareUpgradeSnapshot(
     db,
@@ -87,21 +65,13 @@ export const prepareAutomationOwnersUpgrade = async (db: DbClient, path: string)
     (row) => restoreAutomationRun(db, path, row),
     async (row) => {
       const owner = await releasedPrincipal(db, row.principal_id, row.project_id);
-      if (row.token_id !== null) {
-        const {
-          rows: [token],
-        } = await db.execute<{ principal_id: string; project_id: string }>(
-          sql`SELECT principal_id, project_id FROM automation_tokens WHERE id = ${row.token_id}`,
-        );
-        if (!token || token.principal_id !== row.principal_id || token.project_id !== row.project_id)
-          throw new Error(`Released automation run ownership does not match for ${row.id}`);
-      } else if (owner.created_by !== "extension") {
+      if (row.token_id === null && owner.created_by !== "extension") {
         throw new Error(`Released automation run ownership does not match for ${row.id}`);
       }
       const { principal_id, ...run } = row;
       return {
         ...run,
-        principal: row.token_id !== null ? releasedAutomationOwner(owner.id) : `extension:${owner.name}`,
+        principal: row.token_id !== null ? "retired" : `extension:${owner.name}`,
         released_principal_id: owner.id,
       };
     },
@@ -112,7 +82,7 @@ export const prepareAutomationOwnersUpgrade = async (db: DbClient, path: string)
       // New required owner columns can be added only after the complete source has
       // been fsynced. Keep all three snapshots until every restored row commits.
       await tx.delete(automation_runs);
-      await tx.delete(automation_tokens);
+      await tx.execute(sql`DELETE FROM automation_tokens`);
     });
   return async () => {
     await owners?.(true);

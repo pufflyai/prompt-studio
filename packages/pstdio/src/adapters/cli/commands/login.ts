@@ -1,3 +1,4 @@
+import { type AccountSignInProvider, accountSignInProviderSchema } from "pst-api-contracts";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { openBrowser } from "../dashboard/open-browser";
@@ -10,10 +11,13 @@ export const builder = (yargs: Argv) =>
       type: "string",
       describe: "Override the host's account manager address (HTTPS, may include a path)",
     })
-    .option("provider", { choices: ["google", "microsoft"] as const, describe: "Sign-in provider (default: Google)" })
+    .option("provider", {
+      choices: accountSignInProviderSchema.options,
+      describe: "Sign-in provider (defaults to the first enabled provider, Google first)",
+    })
     .option("open-browser", { type: "boolean", default: true, describe: "Open the sign-in URL in the system browser" });
 export const handler = async (
-  args: Arguments<{ manager?: string; provider?: "google" | "microsoft"; openBrowser: boolean }>,
+  args: Arguments<{ manager?: string; provider?: AccountSignInProvider; openBrowser: boolean }>,
 ) => {
   const client = apiClient().account;
   const login = await client.login(args.manager, args.provider);
@@ -22,7 +26,7 @@ export const handler = async (
   while (true) {
     const { status, error } = await client.loginStatus(login.id);
     if (status === "complete") {
-      console.log("Logged in. This device now syncs your cloud projects.");
+      console.log("Logged in. This device is connected to your Cloud account.");
       return;
     }
     if (status === "failed") {

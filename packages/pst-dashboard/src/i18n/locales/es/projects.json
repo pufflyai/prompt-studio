@@ -128,7 +128,7 @@
         "apiToken": "Token de API",
         "credentialUnchanged": "Déjalo vacío para conservar la credencial actual",
         "credentialRequired": "Introduce una credencial",
-        "connected": "Autenticada",
+        "connected": "Conectada",
         "notConnected": "Sin conexión",
         "oauthSetup": "Configurar acceso",
         "oauthEnterCode": "Introduce este código en el sitio del proveedor",
@@ -139,17 +139,23 @@
         "oauthDisconnect": "Desconectar",
         "oauthCancel": "Cancelar inicio de sesión",
         "oauthStatusFailed": "No se pudo cargar el estado de la conexión.",
-        "lastCheckOk": "Última comprobación correcta ({{status}})",
-        "lastCheckFailed": "Última comprobación fallida ({{status}})",
         "connect": "Conectar",
         "reconnect": "Reconectar",
-        "check": "Comprobar",
+        "check": "Comprobar conexión",
         "disconnectProject": "Desconectar proyecto",
-        "revokeSignIn": "Revocar el inicio de sesión",
-        "revokeSharedSignIn": "Revocar el inicio de sesión compartido",
-        "saved": "Conexión guardada",
         "actionFailed": "Falló la acción de conexión",
-        "oauthAuthorizationFailed": "No se completó el inicio de sesión. Vuelve a intentar la conexión."
+        "oauthAuthorizationFailed": "No se completó el inicio de sesión. Vuelve a intentar la conexión.",
+        "connecting": "Conectando…",
+        "savedUnchecked": "Guardada",
+        "rejected": "Requiere atención: el servicio rechazó esta credencial ({{status}}).",
+        "unreachable": "Guardada, pero no se pudo acceder al servicio.",
+        "requestFailed": "Guardada, pero la última solicitud falló ({{status}}).",
+        "options": "Opciones de {{name}}",
+        "removeSignIn": "Eliminar el inicio de sesión guardado de {{origin}}",
+        "removeSignInTitle": "¿Eliminar el inicio de sesión guardado?",
+        "removeSignInWarning": "Se desconectarán todos los proyectos de este dispositivo que usen este inicio de sesión para {{name}}.",
+        "removeSignInConfirm": "Eliminar inicio de sesión",
+        "cancel": "Cancelar"
       },
       "credentials": {
         "title": "Credenciales",
@@ -167,7 +173,6 @@
         "sourcePath": "Carpeta de origen",
         "configure": "Configurar",
         "tabs": {
-          "management": "Gestión",
           "contributions": "Contribuciones"
         },
         "noContributions": "Esta extensión no declara ninguna contribución.",
@@ -245,24 +250,6 @@
         "source": "Un proyecto del equipo requiere este origen. Su propietario gestiona las actualizaciones y la eliminación.",
         "unavailable": "Conéctate a Cloud para verificar los controles de extensiones."
       }
-    },
-    "machineTokens": {
-      "title": "Tokens de máquina",
-      "description": "Emite credenciales con caducidad para comandos de automatización exactos de este proyecto.",
-      "issuedTitle": "Copia este token ahora",
-      "issuedDescription": "El token completo solo se muestra una vez y no se puede recuperar.",
-      "copy": "Copiar",
-      "issueTitle": "Emitir token",
-      "name": "Responsable y propósito",
-      "scopes": "IDs de comandos permitidos",
-      "scopesHint": "Introduce un ID de comando habilitado para automatización por línea.",
-      "expiry": "Caduca en días",
-      "issue": "Emitir token",
-      "issueFailed": "No se pudo emitir el token de máquina",
-      "activeTitle": "Tokens activos",
-      "empty": "No hay tokens de máquina activos.",
-      "expires": "Caduca el {{date}}",
-      "revoke": "Revocar"
     }
   },
   "list": {

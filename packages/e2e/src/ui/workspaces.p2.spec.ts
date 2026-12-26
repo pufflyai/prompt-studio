@@ -20,8 +20,8 @@ const createGitRepo = () => {
 };
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
-  const projects = (await res.json()) as { id: string }[];
+  const res = await request.get(`${apiBase}/v1/projects/query`);
+  const projects = (await res.json()).items as { id: string }[];
   for (const p of projects) {
     await request.delete(`${apiBase}/v1/projects/${p.id}`);
   }
@@ -195,9 +195,9 @@ test.describe("Grouped Workspaces", () => {
       page.getByRole("region", { name: "Main", exact: true }).getByRole("option").filter({ hasText: nextName }).first(),
     ).toBeVisible();
 
-    const listRes = await request.get(`${apiBase}/v1/workspaces?project_id=${encodeURIComponent(projectId)}`);
+    const listRes = await request.get(`${apiBase}/v1/projects/${encodeURIComponent(projectId)}/workspaces`);
     expect(listRes.ok()).toBe(true);
-    const workspaces = (await listRes.json()) as Array<Workspace & { name: string }>;
+    const workspaces = (await listRes.json()).items as Array<Workspace & { name: string }>;
     expect(workspaces.find((item) => item.id === workspace.id)?.name).toBe(nextName);
   });
 });

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { findDemoProject } from "./isolated-project-startup";
 import { stressTicketCount, stressTicketInput, stressTicketsInOrder, trackNames } from "./planner-stress-data";
 
 interface Connection {
@@ -55,10 +56,7 @@ async function main() {
   const connection = JSON.parse(readFileSync(connectionPath, "utf8")) as Connection;
   const baseUrl = `http://127.0.0.1:${connection.apiPort}`;
   const headers = { authorization: `Bearer ${connection.apiToken}`, "content-type": "application/json" };
-  const projectsReply = await fetch(`${baseUrl}/v1/projects`, { headers });
-  if (!projectsReply.ok) throw new Error(`Reading isolated projects failed: HTTP ${projectsReply.status}`);
-  const projects = (await projectsReply.json()) as { id: string; name: string }[];
-  const project = projects.find((entry) => entry.name === "project");
+  const project = await findDemoProject(baseUrl, connection.apiToken);
   if (!project) throw new Error("The isolated demo project is missing.");
   const execute: Execute = async <T>(command: string, params: Record<string, unknown> = {}) => {
     const response = await fetch(

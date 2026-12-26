@@ -1,6 +1,5 @@
 import { type NavigationTargetPage, type PageLocation, type PageRef, sessionBrowser } from "@pstdio/sdk/extensions";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
-import { dashboardExtensionsPage } from "@/shared/app/resources";
 import { canonicalDashboardPageTarget } from "@/shared/extensions/resource-identity";
 import type { ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
 export const pageTargetFromLocation = (location: PageLocation): NavigationTargetPage => ({
@@ -44,6 +43,3 @@ export const openSessionsPage = (ctx: WorkbenchModuleContext, resource?: Resourc
     ...(resource ? { resource } : {}),
   });
 };
-
-export const openExtensionsPage = (ctx: WorkbenchModuleContext) =>
-  navigateDashboardPage(ctx, { page: dashboardExtensionsPage });

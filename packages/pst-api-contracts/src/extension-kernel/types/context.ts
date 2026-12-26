@@ -1,6 +1,5 @@
 import type { ListProjectExtensionsResponse } from "../../extensions/install";
 import type { TerminalSessionHandle, TerminalSessionRequest } from "../../extensions.terminal";
-import type { CreateNotificationInput, Notification, NotificationStatus } from "../../notifications/types";
 import type { Skill } from "../../skills";
 import type { ExtensionAccountApi } from "./account";
 import type { ExtensionAutomationApi } from "./automation";
@@ -147,21 +146,6 @@ export interface ExtensionActivityApi extends ResourceActivityApi {
 
 export interface ExtensionNotifyApi {
   toast(notice: CommandNotice): Promise<void>;
-  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
-  action(input: Omit<CreateNotificationInput, "projectId">): Promise<Notification>;
-  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
-  setStatus(id: string, status: "done" | "dismissed"): Promise<Notification | null>;
-  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
-  setStatusByKey(key: string, status: "done" | "dismissed"): Promise<Notification[]>;
-  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
-  resolve(input: {
-    id?: string;
-    dedupeKey?: string;
-    /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
-    status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
-  }): Promise<Notification[]>;
-  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
-  dismiss(input: { id?: string; dedupeKey?: string }): Promise<Notification[]>;
 }
 
 export interface ProcessRunResult {

@@ -71,7 +71,16 @@ export const createBoardViewReader = (deps: BoardViewsDeps, emitView: (row: View
     await initializeResolved(board);
     const page = await db.query(board.scope, input);
     const rows = await cleanResolvedRows(board, page.rows);
-    return { items: rows.map((row) => savedView(board, row)), nextCursor: page.nextCursor };
+    const chosen = (await db.getDefault(board.scope))?.default_view_id;
+    let selected = rows.find((row) => row.id === chosen);
+    // Historical built-in selections may no longer exist. A saved default can be on any page.
+    if (chosen && !selected) {
+      const row = await db.get(board.scope.project_id, chosen);
+      if (row && row.board_id === board.scope.board_id && row.extension_id === board.scope.extension_id) selected = row;
+    }
+    const defaultViewId =
+      selected?.id ?? (input.cursor ? (await db.query(board.scope, { limit: 1 })).rows[0]?.id : rows[0]?.id);
+    return { items: rows.map((row) => savedView(board, row)), nextCursor: page.nextCursor, defaultViewId };
   };
 
   return { savedView, summary, listResolved, queryResolved };

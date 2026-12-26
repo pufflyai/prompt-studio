@@ -18,7 +18,7 @@ const api = await request.newContext({
   baseURL: `http://127.0.0.1:${connection.apiPort}`,
   extraHTTPHeaders: { authorization: `Bearer ${connection.apiToken}` },
 });
-const projects = await (await api.get("/v1/projects")).json();
+const projects = (await (await api.get("/v1/projects/query")).json()).items;
 const project = projects.find((item: { name: string }) => item.name === "project");
 assert(project, "The isolated demo project must exist");
 const browser = await chromium.launch();
