@@ -77,3 +77,42 @@ test("local uninstall retires the owner's number only after unrelated links are 
     await f.close();
   }
 });
+
+test("an older extension cannot silently accept a newer migration checkpoint", async () => {
+  const f = createSqliteRecordsFixture();
+  try {
+    await f.records.forOwner(owner).migrate(2, async () => {});
+    await f.restart();
+    await expect(f.records.forOwner(owner).migrate(1, async () => {})).rejects.toThrow("downgrade");
+    await f.records.forOwner(owner).migrate(2, async () => {
+      throw new Error("Unexpected rerun");
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+test("clearing an owner retires every migration receipt without affecting another owner", async () => {
+  const f = createSqliteRecordsFixture();
+  const other = { ...owner, ownerId: "example.other" };
+  try {
+    for (const target of [owner, other]) {
+      await f.records.forOwner(target).migrate(1, async () => {});
+      await f.records.forOwner(target).migrate(2, async () => {});
+    }
+    await f.extensionData.clear(owner, () => {});
+    await f.restart();
+    const seen: number[] = [];
+    for (const version of [1, 1, 2]) {
+      await f.records.forOwner(owner).migrate(version, async (previous) => {
+        seen.push(previous);
+      });
+    }
+    expect(seen).toEqual([0, 1]);
+    await f.records.forOwner(other).migrate(2, async () => {
+      throw new Error("Other owner lost its checkpoint");
+    });
+  } finally {
+    await f.close();
+  }
+});

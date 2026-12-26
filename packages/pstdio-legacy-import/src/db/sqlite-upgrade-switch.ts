@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, realpath, rename, rm } from "node:fs/promises
 import { dirname, join } from "node:path";
 import { engineFile, flushDirectory } from "./pglite-home-recovery";
 import { acquirePgliteLock } from "./pglite-lock";
-import { durable, info, inventory, manifest, roots, sha256 } from "./sqlite-upgrade-clone";
+import { durable, info, inventory, manifest, mirrorEvidence, roots, sha256 } from "./sqlite-upgrade-clone";
 
 const engine = JSON.stringify({ format: 1, engine: "sqlite", baseline: "0.50" });
 const marker = ".pstdio-sqlite-home-v1";
@@ -126,7 +126,8 @@ const verifyOriginal = async (home: string, backup: string, commit: Commit) => {
     if (base === home) moves.push(root);
   }
   const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
-  if (JSON.stringify({ source: home, release: commit.release, bytes, folders, files }) !== saved)
+  const mirrors = await mirrorEvidence(home);
+  if (JSON.stringify({ source: home, release: commit.release, bytes, folders, files, mirrors }) !== saved)
     throw new Error("Original SQLite upgrade input changed");
   return moves;
 };

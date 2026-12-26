@@ -3,6 +3,7 @@ import { lstat, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { documentFilesFor } from "../services/extension-storage/document-files";
 import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
+import { requireArchivedMirrorOwners } from "./artifact-projection-admission";
 import { openUpgradeClone } from "./open-database";
 import { flushDirectory } from "./pglite-home-recovery";
 import { withSqliteUpgradeClone } from "./sqlite-upgrade-clone";
@@ -59,12 +60,13 @@ export const withPlannedClone = <T>(
   ) => Promise<T>,
   afterClose?: (startedAt: number) => Promise<void>,
 ) =>
-  withSqliteUpgradeClone(input, async ({ path, backup, startedAt }) => {
+  withSqliteUpgradeClone(input, async ({ path, backup, startedAt, original: originalPath }) => {
     const folder = join(input.home, "upgrade");
     const source = `${startedAt}:${await readFile(join(backup, "done"), "utf8")}`;
     const clone = await openUpgradeClone(path);
     let result: T;
     try {
+      await requireArchivedMirrorOwners(clone.db, originalPath);
       const inventory = await readSqliteUpgradeInventory(clone.pglite);
       const original = await baseline(join(folder, "plan.json"), source, inventory);
       result = await use(

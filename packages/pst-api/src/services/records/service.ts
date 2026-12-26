@@ -68,6 +68,26 @@ const recordWriter = (
     work.run(owner.projectId, () => serial(key, action), owner.signal);
 };
 
+const migrateOwner = async (
+  owner: RecordsOwner,
+  core: Records,
+  version: number,
+  callback: Parameters<Records["migrate"]>[1],
+) => {
+  if (!Number.isSafeInteger(version) || version < 0) throw new Error("Invalid migration version");
+  const id = `migration:${owner.ownerId}`;
+  const current = await core.get(id);
+  const previous = Number(current?.value.version ?? 0);
+  if (previous > version) throw new Error("Cannot downgrade extension data to an older migration version");
+  if (previous === version) return;
+  await callback(previous, createStorageMigration([ownerKey(owner), owner.ownerId, version]));
+  owner.signal?.throwIfAborted();
+  await core.commit({
+    operationId: `migration:${owner.ownerId}:${version}`,
+    edits: [{ id, kind: "migration", replace: { owner: owner.ownerId, version } }],
+  });
+};
+
 /** Local project/private manager; relay attachment is a separate lifecycle operation. */
 export const createAppRecordsServices = (input: AppRecordsInput) => {
   const nativeFiles = new NativeEvidenceFiles(input.storageRoot);
@@ -174,26 +194,22 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   });
   const admission = createRecordAdmission();
   const forReadModels = (owner: RecordsOwner) => admission(owner).models(readModels.forOwner(owner));
-  const forOwner: RecordsService["forOwner"] = (owner, authorizeCommit) => {
+  const forOwner = (
+    owner: RecordsOwner,
+    authorizeCommit?: () => Promise<void>,
+    receiptOwnerId = owner.ownerId,
+  ): Records => {
     const scoped = assetInput(owner);
     const run = recordWriter(owner, scoped.serial, input.projectWork);
     const migrate: Records["migrate"] = (version, callback) =>
       run("migration", async () => {
-        if (!Number.isSafeInteger(version) || version < 0) throw new Error("Invalid migration version");
-        const core = forOwner({ ...owner, ownerId: "core" });
-        const id = `migration:${owner.ownerId}`;
-        const current = await core.get(id);
-        const previous = Number(current?.value.version ?? 0);
-        if (previous >= version) return;
-        await callback(previous, createStorageMigration([ownerKey(owner), owner.ownerId, version]));
-        owner.signal?.throwIfAborted();
-        await core.commit({
-          operationId: `migration:${owner.ownerId}:${version}`,
-          edits: [{ id, kind: "migration", replace: { owner: owner.ownerId, version } }],
-        });
+        // Core owns the checkpoint. Local uninstall must retire every receipt with the extension.
+        const core = forOwner({ ...owner, ownerId: "core" }, undefined, owner.ownerId);
+        await migrateOwner(owner, core, version, callback);
       });
     return createOwnerRecords({
       admission: admission(owner),
+      receiptOwnerId,
       authorizeCommit,
       owner,
       deviceId: input.deviceId,
@@ -232,7 +248,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       return projectObservers.subscribeSpace(projectId, listener);
     },
     ...createRecordKindService({ open: spaceFor, peek: peekFor, assertOwner: assertProject }),
-    forOwner,
+    forOwner: (owner, authorizeCommit) => forOwner(owner, authorizeCommit),
     forReadModels,
     prepareDeclaredReadModel: readModels.prepareDeclared,
     assertPreparedReadModel: readModels.assertPrepared,

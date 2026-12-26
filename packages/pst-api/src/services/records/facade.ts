@@ -52,6 +52,7 @@ const replayOperation = (space: SpaceHandle, id: string, hash: string, read: () 
 
 export const createOwnerRecords = (input: {
   admission: RecordAdmission;
+  receiptOwnerId: string;
   authorizeCommit?: () => Promise<void>;
   owner: RecordsOwner;
   deviceId: string;
@@ -154,7 +155,11 @@ export const createOwnerRecords = (input: {
       const { changes } = plan;
       if (input.owner.linksReadOnly) assertUnchangedRecordReferences(space.store, changes);
       const base = observedBase(owned.observed, key, space.store.meta());
-      const admission = { ownerId, fingerprint: hash, result: { localOnly: !!space.replica.orderer?.immediate } };
+      const admission = {
+        ownerId: input.receiptOwnerId,
+        fingerprint: hash,
+        result: { localOnly: !!space.replica.orderer?.immediate },
+      };
       const conflicts =
         owned.conditional && owned.observed ? space.local.conflicts(localObservation(owned.observed), changes) : [];
       conflicts.push(...localGuardConflicts(space, ownerId, key, owned.localGuards));
