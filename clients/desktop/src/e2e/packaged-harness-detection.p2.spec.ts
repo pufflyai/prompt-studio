@@ -9,6 +9,7 @@ import {
   disposePackagedApp,
   launchPackagedApp,
   type PackagedApp,
+  packagedProfile,
   runPackagedCli,
   waitForExit,
 } from "./packaged-app-helpers";
@@ -27,25 +28,26 @@ for (const shell of environments) {
   test(`selects installed harnesses after a desktop launch with ${shell}`, async () => {
     test.skip(process.platform !== "win32" && !existsSync(shell), `${shell} is not available on this platform.`);
     const home = createPackagedHome();
-    const toolsPath = join(home, "agent tools");
-    mkdirSync(toolsPath);
+    const profile = packagedProfile(home);
+    const toolsPath = join(profile, "agent tools");
+    mkdirSync(toolsPath, { recursive: true });
     // A compiled executable stands in for each CLI, so Windows PATH lookup finds a real .exe too.
-    const source = join(home, "fake-harness.ts");
+    const source = join(profile, "fake-harness.ts");
     writeFileSync(
       source,
       `console.log(${JSON.stringify(versions)}[require("node:path").parse(process.execPath).name]);\n`,
     );
-    const compiled = join(home, `fake-harness${executableSuffix}`);
+    const compiled = join(profile, `fake-harness${executableSuffix}`);
     execFileSync("bun", ["build", "--compile", "--outfile", compiled, source]);
     for (const executable of Object.keys(versions)) {
       // Each probe still launches a real executable. Share its bytes instead of copying
       // the bundled runtime three times immediately before Windows starts the probes.
       linkSync(compiled, join(toolsPath, `${executable}${executableSuffix}`));
     }
-    writeFileSync(join(home, ".bash_profile"), 'source "$HOME/.bashrc"\n');
-    writeFileSync(join(home, ".bashrc"), 'export PATH="$HOME/agent tools:$PATH"\n');
-    writeFileSync(join(home, ".zshrc"), 'export PATH="$HOME/agent tools:$PATH"\n');
-    writeFileSync(join(home, ".cshrc"), 'setenv PATH "$HOME/agent tools:$PATH"\n');
+    writeFileSync(join(profile, ".bash_profile"), 'source "$HOME/.bashrc"\n');
+    writeFileSync(join(profile, ".bashrc"), 'export PATH="$HOME/agent tools:$PATH"\n');
+    writeFileSync(join(profile, ".zshrc"), 'export PATH="$HOME/agent tools:$PATH"\n');
+    writeFileSync(join(profile, ".cshrc"), 'setenv PATH "$HOME/agent tools:$PATH"\n');
     const harnessPackages = ["harness-codex", "harness-claude-code", "harness-open-code"];
     let app: PackagedApp | null = null;
     try {
@@ -56,7 +58,7 @@ for (const shell of environments) {
             ? `${toolsPath}${delimiter}${process.env.PATH}`
             : "/usr/bin:/bin:/usr/sbin:/sbin",
         SHELL: shell,
-        ZDOTDIR: home,
+        ZDOTDIR: profile,
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({
           defaultExtensions: [
             ...harnessPackages.map((installName) => ({
