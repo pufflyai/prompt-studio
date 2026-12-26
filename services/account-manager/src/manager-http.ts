@@ -10,6 +10,10 @@ import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-err
 import { teamInvitationWeb } from "./team-invitation-web";
 
 type Authentication = ReturnType<typeof createManagerAuthentication>;
+const signInProviders = (auth: Authentication) => ({
+  microsoft: auth.supportsSignIn("microsoft"),
+  ...(auth.supportsSignIn("github") && { github: true, google: auth.supportsSignIn("google") }),
+});
 const renewal = z.strictObject({
   workbenchId: identitySchema,
   accountId: identitySchema.optional(),
@@ -88,8 +92,7 @@ export const createManagerHandler = (
     if (projectDeletionResponse) return projectDeletionResponse;
     const deviceResponse = await deviceHttp(auth, managerAddress, request);
     if (deviceResponse) return deviceResponse;
-    if (path === "/v1/sign-in-providers" && request.method === "GET")
-      return json({ microsoft: auth.supportsSignIn("microsoft") });
+    if (path === "/v1/sign-in-providers" && request.method === "GET") return json(signInProviders(auth));
     if (path === "/health") return json({ ok: true });
     if (path === "/v1/environment-access") return renewAccess(auth, request, log, report);
     return json({ error: "Not found" }, 404);

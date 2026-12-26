@@ -10,10 +10,13 @@ export const builder = (yargs: Argv) =>
       type: "string",
       describe: "Override the host's account manager address (HTTPS, may include a path)",
     })
-    .option("provider", { choices: ["google", "microsoft"] as const, describe: "Sign-in provider (default: Google)" })
+    .option("provider", {
+      choices: ["google", "microsoft", "github"] as const,
+      describe: "Sign-in provider (default: Google)",
+    })
     .option("open-browser", { type: "boolean", default: true, describe: "Open the sign-in URL in the system browser" });
 export const handler = async (
-  args: Arguments<{ manager?: string; provider?: "google" | "microsoft"; openBrowser: boolean }>,
+  args: Arguments<{ manager?: string; provider?: "google" | "microsoft" | "github"; openBrowser: boolean }>,
 ) => {
   const client = apiClient().account;
   const login = await client.login(args.manager, args.provider);

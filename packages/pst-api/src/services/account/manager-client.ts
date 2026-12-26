@@ -39,7 +39,7 @@ export const managerRequest = async (
   return response.json() as Promise<unknown>;
 };
 
-export const supportsMicrosoftSignIn = async (origin: string) => {
+export const supportsProviderSignIn = async (origin: string, provider: "microsoft" | "github") => {
   try {
     const providers = await managerRequest(
       origin,
@@ -48,7 +48,7 @@ export const supportsMicrosoftSignIn = async (origin: string) => {
       undefined,
       AbortSignal.timeout(5000),
     );
-    return z.object({ microsoft: z.literal(true) }).safeParse(providers).success;
+    return z.object({ [provider]: z.literal(true) }).safeParse(providers).success;
   } catch (error) {
     if (error instanceof ManagerRequestDenied && error.status === 404) return false;
     throw error;

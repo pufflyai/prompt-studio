@@ -70,7 +70,7 @@ export const startNativeLogin = (
         saving = save(
           session.session.token,
           controller.signal,
-          provider === "microsoft" ? { provider } : { email: session.user.email },
+          provider && provider !== "google" ? { provider } : { email: session.user.email },
         );
         await saving;
         // The owner checks cancellation and rolls back before fulfilling its save.

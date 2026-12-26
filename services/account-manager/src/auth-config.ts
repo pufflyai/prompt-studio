@@ -29,8 +29,22 @@ const schema = z
     directoryAccounts: z.array(z.string().min(1)).optional(),
     secret: z.string().min(32),
     projectDeletionRelayToken: serviceToken.optional(),
-    googleClientId: z.string().min(1),
-    googleClientSecret: z.string().min(1),
+    googleClientId: z.string().min(1).optional(),
+    googleClientSecret: z.string().min(1).optional(),
+    github: z
+      .strictObject({
+        clientId: z.string().trim().min(1),
+        clientSecret: z.string().trim().min(1),
+        organization: z
+          .string()
+          .regex(/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i)
+          .optional(),
+        userIds: z
+          .array(z.string().regex(/^[1-9]\d*$/))
+          .min(1)
+          .optional(),
+      })
+      .optional(),
     signInAllowlist: z.array(teamInviteRecipientSchema).min(1).optional(),
     microsoft: z
       .strictObject({
@@ -42,6 +56,11 @@ const schema = z
     sessionUpdateAgeSeconds: seconds,
     accessLifetimeSeconds: seconds,
   })
+  .refine(
+    ({ googleClientId, googleClientSecret, github }) =>
+      Boolean(googleClientId) === Boolean(googleClientSecret) && Boolean(googleClientId || github),
+  )
+  .refine(({ github, signInAllowlist }) => !github || !signInAllowlist || !!github.userIds)
   .refine((value) => value.sessionUpdateAgeSeconds < value.sessionLifetimeSeconds)
   .refine(
     ({ workspaceApiBaseUrl, origin, audience }) =>

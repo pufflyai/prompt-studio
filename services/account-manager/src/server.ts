@@ -28,8 +28,18 @@ const auth = createManagerAuthentication(
     workspaceApiBaseUrl: process.env.WORKSPACES_API_BASE_URL || undefined,
     secret: process.env.BETTER_AUTH_SECRET ?? "",
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
-    googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
-    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    googleClientId: process.env.GOOGLE_CLIENT_ID,
+    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    github: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "GITHUB_ORGANIZATION", "GITHUB_USER_IDS"].some(
+      (key) => process.env[key] !== undefined,
+    )
+      ? {
+          clientId: process.env.GITHUB_CLIENT_ID ?? "",
+          clientSecret: process.env.GITHUB_CLIENT_SECRET ?? "",
+          organization: process.env.GITHUB_ORGANIZATION,
+          userIds: process.env.GITHUB_USER_IDS?.split(",").map((id) => id.trim()),
+        }
+      : undefined,
     signInAllowlist: readSignInAllowlist(),
     microsoft:
       process.env.MICROSOFT_CLIENT_ID || process.env.MICROSOFT_CLIENT_SECRET

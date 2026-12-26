@@ -81,11 +81,20 @@ Better Auth owns `/api/auth/*`, including Google and Microsoft sign-in/callback,
 
 The provider session is needed only to log in. Login uses the account that provider identity already owns. New accounts derive their ID from the verified issuer and subject. Continue using the same provider and, for Microsoft, the same account and application registration to return to that account. Devices of one account manage each other. A device can never see or change the devices or cloud projects of another account. Operator lifecycle and recovery remain private. See [device login development](0011-device-login.md) for the supported browser and CLI flow. Errors discard sensitive causes and responses use no-store.
 
-The Bun listener requires DATABASE_URL, MANAGER_ORIGIN, RELAY_AUDIENCE, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_LIFETIME_SECONDS, SESSION_UPDATE_AGE_SECONDS and ACCESS_LIFETIME_SECONDS. Lifetimes are positive explicit policy, with update age below session lifetime. Origins use HTTPS. MANAGER_HOST/PORT select the listener; optional paired MANAGER_TLS_CERT/KEY paths supply TLS when it terminates in this process. A trusted HTTPS ingress can terminate TLS instead. Configure Google's callback as MANAGER_ORIGIN followed by /api/auth/callback/google.
+The Bun listener requires DATABASE_URL, MANAGER_ORIGIN, RELAY_AUDIENCE, BETTER_AUTH_SECRET, SESSION_LIFETIME_SECONDS, SESSION_UPDATE_AGE_SECONDS and ACCESS_LIFETIME_SECONDS. Configure Google, GitHub or both. Google requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Lifetimes are positive explicit policy, with update age below session lifetime. Origins use HTTPS. MANAGER_HOST/PORT select the listener; optional paired MANAGER_TLS_CERT/KEY paths supply TLS when it terminates in this process. A trusted HTTPS ingress can terminate TLS instead. Configure Google's callback as MANAGER_ORIGIN followed by /api/auth/callback/google.
+
+### GitHub sign-in
+
+1. [Register a GitHub OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Use the deployment URL as the homepage. Append `/api/auth/callback/github` to MANAGER_ORIGIN for the callback, for example `https://cloud.example.org/accounts/api/auth/callback/github`. Leave device flow off.
+2. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on Account Manager only. For GitHub-only use, omit both Google variables. The standalone Compose example also needs its required Google environment entries removed and the GitHub variables passed to the manager.
+3. Optionally set `GITHUB_ORGANIZATION` to one login. This adds the [read:org scope](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps). The organization may require approval. Pending invitations and failed membership checks deny sign-in. Optionally restrict access further with `GITHUB_USER_IDS`, a comma-separated list of numeric GitHub IDs. Both restrictions apply when configured. Without either restriction, any GitHub user with a verified profile email can sign in.
+4. Choose **Sign in with GitHub** in Cloud settings or run `pst login --provider github`. The provider and stable numeric ID determine ownership. An email already registered through another provider blocks GitHub registration because account linking is disabled. Grant relay access by account ID using `--account`.
+
+These settings restrict **new GitHub logins**. They do not import teams or revoke existing sessions or enrolled devices. Revoke devices separately when removing access. Other enabled providers keep their own policies.
 
 ### Restrict sign-in
 
-Set `SIGN_IN_ALLOWLIST` in the Account Manager runtime Secret to a nonempty JSON array. One list controls new sign-ins across both providers. Each entry identifies either a verified Google email address or a Microsoft Entra user by tenant ID and user object ID.
+Set `SIGN_IN_ALLOWLIST` in the Account Manager runtime Secret to a nonempty JSON array. This list controls Google and Microsoft sign-ins. Each entry identifies either a verified Google email address or a Microsoft Entra user by tenant ID and user object ID. If GitHub is enabled alongside this list, explicitly configure `GITHUB_USER_IDS` as well.
 
 ```json
 [
@@ -96,7 +105,7 @@ Set `SIGN_IN_ALLOWLIST` in the Account Manager runtime Secret to a nonempty JSON
 
 Microsoft email addresses can change. Use the directory IDs from the user's Entra record. An entry for a Google email grants no Microsoft access. An unlisted identity cannot start a new session. Existing sessions and enrolled devices retain their current access.
 
-For Helm deployments, set `manager.restrictSignIn` to `true` so Kubernetes requires the key. To migrate, replace `manager.restrictGoogleSignIn` and `ALLOWED_GOOGLE_SIGN_IN_EMAILS` together with the new setting and a versioned Secret. Include each previously approved Google address and any approved Microsoft identities. Roll out the new manager image and chart with the new Secret. Restart the manager after editing the list. Leaving the list unset allows all configured providers.
+For Helm deployments, set `manager.restrictSignIn` to `true` so Kubernetes requires the key. To migrate, replace `manager.restrictGoogleSignIn` and `ALLOWED_GOOGLE_SIGN_IN_EMAILS` together with the new setting and a versioned Secret. Include each previously approved Google address and any approved Microsoft identities. Roll out the new manager image and chart with the new Secret. Restart the manager after editing the list. Leaving the list unset allows unrestricted Google and Microsoft sign-in when enabled. GitHub restrictions still apply independently.
 
 Keep the previous image, chart and Secret together for rollback. Older images ignore `SIGN_IN_ALLOWLIST`, so rolling back the image alone can open sign-in to everyone.
 

@@ -6,7 +6,7 @@ type SaveLogin = Parameters<typeof startNativeLogin>[1];
 export const createNativeLoginRequests = (
   save: (origin: string, ...args: Parameters<SaveLogin>) => ReturnType<SaveLogin>,
   changed: () => void,
-  validateMicrosoft?: (origin: string) => Promise<void>,
+  validateProvider?: (origin: string, provider: "microsoft" | "github") => Promise<void>,
 ) => {
   let current: { id: string; request: ReturnType<typeof startNativeLogin> } | undefined;
   let mutations = Promise.resolve();
@@ -33,9 +33,9 @@ export const createNativeLoginRequests = (
       const requested = ++requestOrder;
       const resolving = typeof target !== "string";
       const origin = typeof target === "string" ? target : await mutations.then(target);
-      const validate = provider === "microsoft" ? validateMicrosoft : undefined;
+      const validate = provider && provider !== "google" && validateProvider;
       // Capability checks must not block cancellation or logout for the active callback.
-      if (validate) await validate(origin);
+      if (validate) await validate(origin, provider);
       const assertCurrent = () => {
         if (closed) throw new Error("Account is closed");
         if ((resolving || validate) && requested < acceptedOrder)

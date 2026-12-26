@@ -10,7 +10,7 @@ import { readAccountStatus } from "./account-status";
 import { createCloudDeploymentSettings } from "./cloud-deployment-settings";
 import { createDeviceIdentity } from "./device-identity";
 import { createManagedProjectCopies } from "./managed-project-copies";
-import { supportsMicrosoftSignIn } from "./manager-client";
+import { supportsProviderSignIn } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
 import { createNativeCloudState } from "./native-cloud-state";
@@ -148,9 +148,10 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   const logins = createNativeLoginRequests(
     (...args) => finalizeDeviceLogin({ store, environment: input.environment, refresh }, ...args),
     changes.notify,
-    async (origin) => {
-      if (!(await supportsMicrosoftSignIn(origin)))
-        throw new AccountRequestError("This Cloud service has not enabled Microsoft sign-in.");
+    async (origin, provider) => {
+      if (await supportsProviderSignIn(origin, provider)) return;
+      const name = provider === "github" ? "GitHub" : "Microsoft";
+      throw new AccountRequestError(`This Cloud service has not enabled ${name} sign-in.`);
     },
   );
   const cloud = createNativeCloudState();
