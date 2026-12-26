@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { resource_links, sessions, workspaces } from "../../db/schemas.pg";
 import { ensureStorageOwner } from "../extension-storage/storage-owner-key";
@@ -96,13 +96,6 @@ export const createWorkspaceSessionsDBService = (db: DbClient) => {
       .select(workspaceSessionColumns)
       .from(sessions)
       .where(and(eq(sessions.id, sessionId), isNotNull(sessions.workspace_id)));
-  const activeWorkspaceIds = async () =>
-    (
-      await db
-        .selectDistinct({ id: sessions.workspace_id })
-        .from(sessions)
-        .where(and(isNotNull(sessions.workspace_id), inArray(sessions.status, ["in_progress", "awaiting_input"])))
-    ).map((row) => row.id!);
   return {
     link,
     getWorkspaceBySessionId,
@@ -110,6 +103,5 @@ export const createWorkspaceSessionsDBService = (db: DbClient) => {
     listLinks,
     listAllLinks,
     listSessionLinks,
-    activeWorkspaceIds,
   };
 };

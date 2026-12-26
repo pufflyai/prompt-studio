@@ -19,8 +19,8 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
     const created = await request.post(`${uiOrigin}/v1/projects`, { data: folderProjectInput({}, path) });
     expect(created.ok()).toBe(true);
     projectId = (await created.json()).id;
-    const workspacesUrl = `${uiOrigin}/v1/workspaces?project_id=${projectId}`;
-    const [homeWorkspace] = await (await request.get(workspacesUrl)).json();
+    const workspacesUrl = `${uiOrigin}/v1/projects/${projectId}/workspaces`;
+    const [homeWorkspace] = (await (await request.get(workspacesUrl)).json()).items;
     await page.addInitScript((id) => localStorage.setItem("dashboard-wb2:selected-project:global", id), projectId!);
     await page.goto(`/projects/${projectId}`);
     const workspaceNavigation = await showSidenavEntry(page, "Workspaces");
@@ -33,7 +33,9 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
       workspaceId: homeWorkspace.id,
       rootPath: path,
     });
-    const providers = await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspace-providers`)).json();
+    const providers = (
+      await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspace-providers/query`)).json()
+    ).items;
     expect(providers).toEqual([expect.objectContaining({ id: providerId })]);
     // Creation reads providers installed after the initial project page was opened.
     const ticket = await createPlannerTicket(request, uiOrigin, projectId!, { content: "# Cloud workspace ticket" });
@@ -58,7 +60,7 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
     await dialog.getByRole("textbox", { name: "Environment profile" }).fill(params.provider_id);
     await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
     const cloudWorkspace = async () =>
-      ((await (await request.get(workspacesUrl)).json()) as { id: string; provider_state: string }[]).find(
+      ((await (await request.get(workspacesUrl)).json()).items as { id: string; provider_state: string }[]).find(
         (row) => row.id !== homeWorkspace.id,
       );
     // The row appears while its provider still provisions it.
@@ -97,7 +99,7 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
         .getByRole("option")
         .filter({ hasText: workspace.workspace_shorthand }),
     ).toBeVisible();
-    expect(await (await request.get(workspacesUrl)).json()).toEqual(
+    expect((await (await request.get(workspacesUrl)).json()).items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: workspace.id, root_path: null, anchors_json: anchors }),
         expect.objectContaining({ id: homeWorkspace.id, root_path: path, is_default: true }),

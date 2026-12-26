@@ -51,7 +51,7 @@ test("requires a fresh review before retrying a corrected folder upload", async 
         (entry) => entry.request().method() === "POST" && entry.url().endsWith(`/v1/projects/${id}/extensions/install`),
         { timeout: 20_000 },
       );
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog").last();
     const approve = dialog.getByRole("button", { name: "Trust and install" });
     let uploads = 0;
     page.on("request", (request) => {
@@ -159,7 +159,7 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   await expect(page.getByRole("menuitem")).toHaveText(["Install from folder…", "Install from GitHub…"]);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog").last();
   const repository = dialog.getByRole("textbox", { name: "Repository URL (required)", exact: true });
   const revision = dialog.getByRole("textbox", { name: "Branch, tag or commit (optional)", exact: true });
   const folder = dialog.getByRole("textbox", { name: "Extension folder (optional)", exact: true });

@@ -76,6 +76,10 @@ test("a global connection has one pending request and recovery retains no creden
     release.resolve();
     await expect(request).rejects.toThrow("Response lost");
     const recovery = operations.getSnapshot().recovery[0]!;
+    expect(recovery.sourceCommand).toEqual({
+      id: "workbench.settings.open",
+      args: { panelId: "fixture.connection-settings" },
+    });
     expect(recovery.draft).toEqual({
       extensionId: "fixture",
       connectionId: "remote",

@@ -201,7 +201,6 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0008 — Command line](features/0008-command-line.md)
 - [0009 — Workspaces](features/0009-workspaces.md)
 - [0010 — Search](features/0010-search.md)
-- [0011 — Notifications](features/0011-notifications.md)
 - [0012 — Navigation](features/0012-navigation.md)
 - [0013 — Links between tools](features/0013-links.md)
 - [0014 — Privacy and safety](features/0014-privacy-and-safety.md)
@@ -285,8 +284,6 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0004 — Projects](../references/cli/0004-projects.md)
 - [0005 — Workspaces](../references/cli/0005-workspaces.md)
 - [0006 — Sessions](../references/cli/0006-sessions.md)
-- [0007 — Remote automation](../references/cli/0007-automation.md)
-- [0008 — Notifications](../references/cli/0008-notifications.md)
 - [0009 — Board views](../references/cli/0009-board-views.md)
 
 ### Extension API
@@ -301,7 +298,6 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0008 — Workbench composition](../references/extensions/0008-contextual-workbench-composition.md)
 - [0009 — Modes and layout](../references/extensions/0009-modes-and-layout.md)
 - [0010 — Navigation and layout state](../references/extensions/0010-navigation-and-layout-state.md)
-- [0011 — Notifications](../references/extensions/0011-notifications.md)
 - [0012 — Renderer edit and refresh](../references/extensions/0012-renderer-edit-refresh-lifecycle.md)
 - [0014 — API versioning](../references/extensions/0014-api-versioning.md)
 - [0018 — Data migrations](../references/extensions/0018-data-migrations.md)

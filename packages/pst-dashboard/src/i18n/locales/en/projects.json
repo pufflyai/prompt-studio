@@ -125,7 +125,7 @@
         "apiToken": "API token",
         "credentialUnchanged": "Leave blank to keep the current credential",
         "credentialRequired": "Enter a credential",
-        "connected": "Authenticated",
+        "connected": "Connected",
         "notConnected": "Not connected",
         "oauthSetup": "Configure access",
         "oauthEnterCode": "Enter this code on the provider’s site",
@@ -137,16 +137,22 @@
         "oauthCancel": "Cancel sign-in",
         "oauthStatusFailed": "Could not load connection status.",
         "oauthAuthorizationFailed": "Sign-in didn’t complete. Try connecting again.",
-        "lastCheckOk": "Last check passed ({{status}})",
-        "lastCheckFailed": "Last check failed ({{status}})",
         "connect": "Connect",
         "reconnect": "Reconnect",
-        "check": "Check",
+        "check": "Check connection",
         "disconnectProject": "Disconnect project",
-        "revokeSignIn": "Revoke sign-in",
-        "revokeSharedSignIn": "Revoke shared sign-in",
-        "saved": "Connection saved",
-        "actionFailed": "Connection action failed"
+        "actionFailed": "Connection action failed",
+        "connecting": "Connecting…",
+        "savedUnchecked": "Saved",
+        "rejected": "Needs attention: the service refused this credential ({{status}}).",
+        "unreachable": "Saved, but the service couldn’t be reached.",
+        "requestFailed": "Saved, but the last request failed ({{status}}).",
+        "options": "{{name}} options",
+        "removeSignIn": "Remove saved sign-in for {{origin}}",
+        "removeSignInTitle": "Remove saved sign-in?",
+        "removeSignInWarning": "Every project on this device that uses this sign-in for {{name}} will be disconnected.",
+        "removeSignInConfirm": "Remove sign-in",
+        "cancel": "Cancel"
       },
       "credentials": {
         "title": "Credentials",
@@ -164,7 +170,6 @@
         "sourcePath": "Source folder",
         "configure": "Configure",
         "tabs": {
-          "management": "Management",
           "contributions": "Contributions"
         },
         "noContributions": "This extension declares no contributions.",
@@ -242,24 +247,6 @@
         "source": "This source is required by a team project. Its owner manages updates and removal.",
         "unavailable": "Connect to Cloud to verify extension controls."
       }
-    },
-    "machineTokens": {
-      "title": "Machine tokens",
-      "description": "Issue expiring credentials for exact automation commands in this project.",
-      "issuedTitle": "Copy this token now",
-      "issuedDescription": "The raw token is shown once and cannot be recovered later.",
-      "copy": "Copy",
-      "issueTitle": "Issue token",
-      "name": "Owner and purpose",
-      "scopes": "Allowed command IDs",
-      "scopesHint": "Enter one exact automation-enabled command ID per line.",
-      "expiry": "Expires in days",
-      "issue": "Issue token",
-      "issueFailed": "Failed to issue machine token",
-      "activeTitle": "Active tokens",
-      "empty": "No active machine tokens.",
-      "expires": "Expires {{date}}",
-      "revoke": "Revoke"
     }
   },
   "list": {

@@ -114,9 +114,7 @@ for (const [source, prompt] of [
   ["project check", projectStatusCheck.prompt],
   ["Supervisor", supervisorInstructions],
 ] as const) {
-  const guidance = prompt
-    .split("\n\n")
-    .find((section) => /"activity"/i.test(section) && /Slack.*"channel"/i.test(section));
+  const guidance = prompt.split("\n\n").find((section) => /Activity.*Slack/i.test(section));
 
   test(`${source} requires descriptive links for every resource in Activity and Slack updates`, () => {
     expect(guidance).toMatch(/verified clickable Markdown link/i);

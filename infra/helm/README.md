@@ -23,7 +23,7 @@ because PocketCoder uses fixed Service names within its namespace. For deploymen
   Gateway’s data plane and configure egress rules for your storage and OAuth
   endpoints. On GKE Gateway, set `gateway.gkeHealthChecks` and include the
   load balancer health probes in the ingress peer policy.
-- Register the required Google OAuth callback and any optional Microsoft callback
+- Register the OAuth callback for each configured provider (Google, Microsoft or GitHub)
   under the exact Accounts path
   the client uses. For example, register
   `https://cloud.example.org/accounts/api/auth/callback/google`.

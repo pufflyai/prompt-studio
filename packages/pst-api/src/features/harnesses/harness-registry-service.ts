@@ -49,7 +49,7 @@ type BuildRegistryInput = {
 };
 
 // `detect()` shells out to `<cli> --version`; reuse a probe across a burst of
-// `/agents/info` polls instead of spawning one process per request.
+// `/agents/query` polls instead of spawning one process per request.
 const DETECT_CACHE_TTL_MS = 5_000;
 
 const sourceForHarness = (snapshot: ProjectExtensionRuntimeSnapshot, record: Parameters<HarnessContextFactory>[0]) =>
@@ -239,7 +239,7 @@ export const createHarnessRegistryService = (input: {
     for (;;) {
       ensureActive();
       const generation = resolutionGeneration;
-      const snapshot = await input.extensionRuntimeCatalog.get(projectId).catch(async (error: unknown) => {
+      const snapshot = await input.extensionRuntimeCatalog.get(projectId, "current").catch(async (error: unknown) => {
         if (error instanceof ExtensionRuntimeProjectMissingError) {
           projectRegistries.delete(projectId);
           await lifecycle.remove(projectId);

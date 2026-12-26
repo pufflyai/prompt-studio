@@ -83,7 +83,6 @@ Missing required flags should fail with a clear error. Check the returned outcom
 
 An agent running `pst` in your project uses the local CLI command path. CLI exposure does not grant a separate identity or bypass command validation and middleware.
 
-Scoped machine tokens are a different path. A command must declare `automation: true` before it can be granted to such a token; the grant names the allowed command. See [Remote automation](../../references/cli/0007-automation.md). `cli: true` and `automation: true` have separate jobs.
 
 ## Ask for this when building a tool
 

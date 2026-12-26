@@ -33,6 +33,17 @@ test("quota history survives later reads, keeps the latest hourly reading, and s
   expect((await storage.records.list()).length).toBe(2);
 });
 
+test("a long outage preserves the last chart and resumes normal cleanup after recovery", async () => {
+  const storage = createMemoryStorage();
+  await save(storage, [report("2026-11-10T00:10:00Z", 90)]);
+  const latest = report("2026-11-10T02:10:00Z", 75);
+  const [before] = await save(storage, [latest]);
+  const [during] = await saveQuotaHistory(storage, [latest], Date.parse("2026-12-10T02:10:00Z"));
+  expect(during).toEqual(before);
+  await save(storage, [report("2026-12-10T02:15:00Z", 95, "2026-12-14T00:00:00Z")]);
+  expect(await storage.records.list()).toHaveLength(1);
+});
+
 test("weekly charts use native period bounds, connect a first reading from zero, and forecast past the limit", () => {
   const current = report("2026-11-10T18:00:00Z", 50);
   const series = quotaSeries(current.limits[0]!, current.checkedAt);

@@ -234,10 +234,13 @@ export const createOpencodeHarness = (
       services.run(ctx, async (scope) => {
         const signal = requestSignal(scope, input.signal);
         const opencode = await serviceFor(ctx);
-        const session = await opencode.withRequest(input, async (prepare) => {
-          await prepare(input.agentSessionId);
+        const session = await opencode.withRequest(input, async (prepare, bind) => {
+          // Keep the connection and session reserved while reading history. Register
+          // only when ready to submit so a long read cannot block sibling shells.
+          await prepare(input.agentSessionId, true);
           if (input.questionResponse) {
             return resumeOpencodeQuestion({
+              bind,
               opencode,
               input,
               questionResponse: input.questionResponse,
@@ -248,6 +251,7 @@ export const createOpencodeHarness = (
           }
 
           const baselineCount = await fetchBaselineCount(ctx, input.agentSessionId, input.cwd);
+          await bind();
 
           const abortController = new AbortController();
           const { messageAccepted, messageComplete } = opencode.sendSessionMessage({

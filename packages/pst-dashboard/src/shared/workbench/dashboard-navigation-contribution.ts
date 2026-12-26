@@ -7,12 +7,7 @@ import type {
 
 const declarations: Record<NavigationTreeSlot, readonly string[]> = {
   header: ["dashboard.sidenav.search"],
-  content: [
-    "dashboard.notifications.sidenav-nav",
-    "dashboard.start.project-nav",
-    "dashboard.sessions.project-nav",
-    "dashboard.workspaces.project-nav",
-  ],
+  content: ["dashboard.start.project-nav", "dashboard.sessions.project-nav", "dashboard.workspaces.project-nav"],
   footer: ["dashboard.help.footer", "dashboard.extensions.footer", "dashboard.settings.footer"],
 };
 

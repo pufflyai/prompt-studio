@@ -142,8 +142,8 @@ describe("DELETE /v1/projects/:id", () => {
 
     await app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
 
-    const listRes = await app.request("/v1/projects");
-    const projects = (await listRes.json()) as { id: string }[];
+    const listRes = await app.request("/v1/projects/query");
+    const projects = (await listRes.json()).items as { id: string }[];
     const ids = projects.map((p) => p.id);
     expect(ids).not.toContain(project.id);
   });

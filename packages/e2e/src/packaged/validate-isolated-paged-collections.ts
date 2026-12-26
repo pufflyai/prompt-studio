@@ -12,9 +12,9 @@ const connection = JSON.parse(
 ) as { apiPort: number; apiToken: string; dashboardUrl: string };
 const api = `http://127.0.0.1:${connection.apiPort}`;
 const headers = { authorization: `Bearer ${connection.apiToken}`, "content-type": "application/json" };
-const response = await fetch(`${api}/v1/projects`, { headers });
+const response = await fetch(`${api}/v1/projects/query`, { headers });
 if (!response.ok) throw new Error(`Could not read isolated projects: ${response.status}`);
-const projects = await response.json();
+const projects = (await response.json()).items;
 const project = (Array.isArray(projects) ? projects : projects.items)[0] as { id: string };
 for (let owner = 0; owner < 10; owner++) {
   const response = await fetch(

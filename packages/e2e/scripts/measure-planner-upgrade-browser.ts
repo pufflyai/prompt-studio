@@ -19,7 +19,8 @@ export const measurePlannerBrowserUpgrade = async (input: {
       localStorage.setItem("onboarding-complete", "true");
       localStorage.setItem("dashboard-wb2:selected-project:global", id);
     }, projectId);
-    await signInBrowser(page, runtime, `/projects/${projectId}/extensions`);
+    await signInBrowser(page, runtime, `/projects/${projectId}`);
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
     const row = page.getByTestId("extension-entry").filter({ has: page.getByText(input.displayName, { exact: true }) });
     await expect(row).toContainText(`v${previousVersion}`, { timeout: 30_000 });
     const button = row.getByTestId("extension-row-upgrade");

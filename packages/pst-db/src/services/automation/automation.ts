@@ -1,18 +1,7 @@
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
-import {
-  type AutomationRunError,
-  type AutomationRunStatus,
-  automation_runs,
-  automation_tokens,
-} from "../../db/schemas.pg";
-import {
-  type AutomationRunRecord,
-  automationRunRecord,
-  automationTokenOwner,
-  selectAutomationTokenOwners,
-} from "./automation-owners";
-import { createAutomationTokenDBService } from "./automation-tokens";
+import { type AutomationRunError, type AutomationRunStatus, automation_runs } from "../../db/schemas.pg";
+import { type AutomationRunRecord, automationRunRecord } from "./automation-owners";
 import { createExtensionAutomationDBService } from "./extension-automation";
 
 const nowTimestamp = () => new Date().toISOString();
@@ -107,30 +96,20 @@ const createAutomationRunDBService = (db: DbClient) => {
   const createRun = async (input: {
     projectId: string;
     principalId: string;
-    tokenId: string | null;
     commandId: string;
     idempotencyKey: string;
     inputHash: string;
     inputJson: Record<string, unknown>;
   }) => {
-    if (input.tokenId === null && !input.principalId.startsWith("extension:"))
-      throw new Error("Automation run ownership does not match.");
+    if (!input.principalId.startsWith("extension:")) throw new Error("Automation run ownership does not match.");
     return db.transaction(async (tx) => {
       const createdAt = nowTimestamp();
-      if (input.tokenId !== null) {
-        const [row] = await selectAutomationTokenOwners(tx).where(
-          and(eq(automation_tokens.id, input.tokenId), eq(automation_tokens.project_id, input.projectId)),
-        );
-        if (!row || automationTokenOwner(row.token, row.releasedOwner).id !== input.principalId)
-          throw new Error("Automation run ownership does not match.");
-      }
       const [created] = await tx
         .insert(automation_runs)
         .values({
           id: crypto.randomUUID(),
           project_id: input.projectId,
           principal: input.principalId,
-          token_id: input.tokenId,
           command_id: input.commandId,
           idempotency_key: input.idempotencyKey,
           input_hash: input.inputHash,
@@ -258,7 +237,6 @@ const createAutomationRunDBService = (db: DbClient) => {
 };
 
 export const createAutomationDBService = (db: DbClient) => ({
-  ...createAutomationTokenDBService(db),
   ...createExtensionAutomationDBService(db),
   ...createAutomationRunDBService(db),
 });

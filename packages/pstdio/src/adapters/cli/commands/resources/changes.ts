@@ -1,8 +1,8 @@
 import { createClient } from "@pstdio/sdk/client";
 import { resolveApiUrl } from "@/features/api-url";
 import { defineCommandGroup } from "../../command-group";
-import { resolveProjectId } from "../notifications/project";
 import { parseResource } from "./index";
+import { resolveProjectId } from "./project";
 
 const api = () => createClient({ baseUrl: resolveApiUrl() }).resourceChanges;
 export const { command, describe, builder, handler, subcommands } = defineCommandGroup(

@@ -25,7 +25,8 @@ const exportCollision = async (path: string, row: Record<string, unknown>) => {
   await flushDirectory(dirname(dirname(folder)));
 };
 export const restoreAutomationRun = async (db: DbClient, path: string, input: Record<string, unknown>) => {
-  const { released_principal_id, ...values } = input;
+  if (input.token_id != null || !String(input.principal).startsWith("extension:")) return;
+  const { released_principal_id, token_id: _retired, ...values } = input;
   const row = values as typeof automation_runs.$inferInsert;
   const [existing] = await db
     .select({ id: automation_runs.id })

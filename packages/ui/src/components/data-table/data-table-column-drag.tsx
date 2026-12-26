@@ -1,21 +1,16 @@
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
-  pointerWithin,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { type ReactNode, useId } from "react";
+import { lockToAxis, nearestInLane } from "@/components/primitives/drag-motion";
 
 interface DataTableColumnDragProps {
   columnIds: string[];
   onMove: (active: string, over: string) => void;
   children: ReactNode;
 }
+
+const dragAxis = [lockToAxis("x")];
+const nearestOnAxis = nearestInLane("x");
 
 export const DataTableColumnDrag = (props: DataTableColumnDragProps) => {
   const { columnIds, onMove, children } = props;
@@ -35,7 +30,8 @@ export const DataTableColumnDrag = (props: DataTableColumnDragProps) => {
     <DndContext
       id={id}
       sensors={sensors}
-      collisionDetection={(args) => (args.pointerCoordinates ? pointerWithin(args) : closestCenter(args))}
+      modifiers={dragAxis}
+      collisionDetection={nearestOnAxis}
       onDragEnd={handleDragEnd}
     >
       <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>

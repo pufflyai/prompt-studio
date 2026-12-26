@@ -1,4 +1,10 @@
 import { expect, test } from "bun:test";
+import {
+  arrangeColumns,
+  defaultArrangement,
+  resolveArrangement,
+  resolveColumns,
+} from "../../registries/layout/panel-positions";
 import { createWorkbench } from "../../workbench-core";
 import { harness, navigate, openFile } from "../composition/placement-lifecycle-test-support";
 
@@ -33,7 +39,13 @@ test("placement commands preserve tabs and restore the mode arrangement after re
   ] as const)
     await w.commands.executeCommand("workbench.repositionPanel", { region, position });
   await w.commands.executeCommand("workbench.setActionBarPosition", { position: "top" });
-  expect(w.shell.getArrangement()).toEqual({ side: "left", sidenav: "right", secondary: "top", activity: "top" });
+  expect(w.shell.getArrangement()).toEqual({
+    side: "left",
+    sidenav: "right",
+    outer: "sidenav",
+    secondary: "top",
+    activity: "top",
+  });
   expect(w.layout.getLayout().regions.main).toEqual(original);
   await w.navigation.openTarget(navigate("beta"));
   expect(w.shell.getArrangement().side).toBe("left");
@@ -97,7 +109,7 @@ test("each supported command position preserves visibility, selection and resour
     }
   }
   w.resetLayout();
-  expect(w.shell.getArrangement()).toEqual({ side: "right", sidenav: "left", secondary: "bottom", activity: "left" });
+  expect(w.shell.getArrangement()).toEqual(defaultArrangement);
 });
 
 test("Main cannot change order when the mode does not provide Bottom", () => {
@@ -106,4 +118,56 @@ test("Main cannot change order when the mode does not provide Bottom", () => {
   w.modes.setActiveMode("main-only");
   expect(w.shell.getPanelPolicy("main").movable).toBe(true);
   expect(w.shell.getPanelPositions("main")).toEqual([]);
+});
+
+test("every order of Navigation, Main and Side survives saving", () => {
+  for (const order of [
+    ["sidenav", "main", "side"],
+    ["sidenav", "side", "main"],
+    ["side", "sidenav", "main"],
+    ["side", "main", "sidenav"],
+    ["main", "side", "sidenav"],
+    ["main", "sidenav", "side"],
+  ] as const) {
+    const saved = JSON.parse(JSON.stringify(arrangeColumns([...order])));
+    expect(resolveColumns(resolveArrangement(saved))).toEqual([...order]);
+  }
+});
+
+const openColumns = () => {
+  const w = createWorkbench({ initialSidePanelMode: "attached" });
+  w.layout.registerPanel({ id: "nav", title: "Navigation", rendererId: "nav", region: "sidenav" });
+  w.layout.openPanel("nav", { pinned: true });
+  return w;
+};
+
+test("panels move past one neighbor at a time to reach any order", () => {
+  const w = openColumns();
+  const order = () => resolveColumns(w.shell.getArrangement());
+  expect(w.shell.getPanelMoves("sidenav")).toEqual(["right"]);
+  w.shell.movePanelToward("sidenav", "right");
+  expect(order()).toEqual(["main", "sidenav", "side"]);
+  expect(w.shell.getPanelMoves("sidenav")).toEqual(["left", "right"]);
+  w.shell.movePanelPast("side", "main");
+  expect(order()).toEqual(["side", "main", "sidenav"]);
+  w.shell.movePanelToward("main", "left");
+  expect(order()).toEqual(["main", "side", "sidenav"]);
+  expect(() => w.shell.movePanelPast("main", "main")).toThrow("cannot move");
+});
+
+test("a move to the edge goes beyond a closed panel", () => {
+  const w = openColumns();
+  w.shell.setRegionOpen("side", false);
+  w.shell.movePanelToward("sidenav", "right");
+  expect(resolveColumns(w.shell.getArrangement())).toEqual(["main", "side", "sidenav"]);
+});
+
+test("a panel fixed by the mode is not passed", () => {
+  const w = openColumns();
+  w.modes.registerMode({ id: "fixed-nav", regionSettings: { sidenav: { movable: false } }, activate() {} });
+  w.modes.setActiveMode("fixed-nav");
+  w.shell.setSidePanelPresentation("attached");
+  w.shell.setRegionOpen("side", true);
+  expect(w.shell.getPanelMoves("sidenav")).toEqual([]);
+  expect(w.shell.getColumnReach("side")).toEqual({ left: ["main"], right: [] });
 });

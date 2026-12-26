@@ -39,6 +39,8 @@ test("Activity shows the next three enabled routines in order", async () => {
   await pauseRoutine(ctx, paused.id, paused.revision, false);
   const result = await activityList.run(ctx, { agentId: agent.id });
   expect(result.upcoming).toEqual(
-    routines.slice(0, 3).map(({ id, name, nextDueAt }) => ({ id, title: name, dueAt: nextDueAt })),
+    routines
+      .slice(0, 3)
+      .map(({ id, name, nextDueAt }) => ({ kind: "routine" as const, id, title: name, dueAt: nextDueAt })),
   );
 });

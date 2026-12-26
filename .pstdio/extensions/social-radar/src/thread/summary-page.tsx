@@ -19,7 +19,8 @@ const Summary = (props: { id: string }) => {
   const openThread = useOpenThread();
   useRadarRefresh();
   const data = useCommandQuery({ queryKey: ["thread", id], command: () => client.commands["get-thread"]({ id }) });
-  if (!data.data) return data.error ? <AlertMessage status="error" title={data.error.message} /> : null;
+  if (!data.data)
+    return data.error ? <AlertMessage status="error" dismissible={false} title={data.error.message} /> : null;
   const { thread, sourceTitles } = data.data;
   return (
     <ScrollArea h="full">

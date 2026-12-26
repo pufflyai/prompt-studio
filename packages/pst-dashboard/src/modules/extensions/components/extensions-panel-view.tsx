@@ -8,7 +8,7 @@ import type {
 import { EmptyState } from "@pstdio/ui";
 import type { AgentInfo } from "pst-api-contracts";
 import { selectExtensionUpgradeCandidates } from "pst-api-contracts/extension-host";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
 import type { ExtensionActionState } from "./extension-action-feedback";
@@ -24,11 +24,11 @@ import { ExtensionFolderDropZone, type ExtensionFolderDropZoneProps } from "./ex
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 import { ExtensionListRow } from "./extension-list-row";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
+import { ExtensionsDialogHeader } from "./extensions-dialog-header";
 import { ExtensionsColumnHeader, ExtensionsPanelHeader } from "./extensions-panel-header";
 import { MarketplaceExtensionRow } from "./marketplace-extension-row";
 
 export interface ExtensionsPanelViewProps {
-  header?: ReactNode;
   filters?: ExtensionFilters;
   onFiltersChange?: (filters: ExtensionFilters) => void;
   rowRef?: (id: string, node: HTMLDivElement | null) => void;
@@ -133,7 +133,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
         testId="extensions-panel"
         header={
           <Stack gap="0">
-            {props.header === undefined ? (
+            <ExtensionsDialogHeader>
               <ExtensionsPanelHeader
                 searchRef={props.searchRef}
                 filters={filters}
@@ -141,6 +141,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
                 upgrade={
                   (upgradable.length > 0 || batch) && (
                     <ExtensionUpgradeProgress
+                      compact
                       batch={batch}
                       onUpgrade={() => onUpgradeAll?.(upgradable)}
                       onDismiss={onDismissBatch}
@@ -149,9 +150,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
                   )
                 }
               />
-            ) : (
-              props.header
-            )}
+            </ExtensionsDialogHeader>
             <ExtensionsColumnHeader />
           </Stack>
         }

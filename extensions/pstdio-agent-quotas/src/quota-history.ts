@@ -17,6 +17,45 @@ interface SampleRecord {
   value: SavedSample;
 }
 
+const savedSamples = async (storage: CommandContext["storage"]) =>
+  (await storage.records.list()).flatMap((record) => {
+    const value = record.value as unknown as SavedSample | null;
+    return value?.kind === "quota-sample" ? [{ recordId: record.recordId, value, revision: record.revision }] : [];
+  });
+
+// Older failed checks could leave only hourly samples. Rebuild one observation, never a mix of reset periods.
+const restoreReading = (report: ProviderQuotas, samples: SavedSample[]): ProviderQuotas => {
+  if (report.limits.length) return report;
+  let latest: string | undefined;
+  const limits = new Map<string, QuotaLimit>();
+  for (const sample of samples) {
+    if (sample.providerId !== report.id || typeof sample.limitId !== "string") continue;
+    if (!Number.isFinite(sample.usedPercent) || sample.usedPercent < 0 || sample.usedPercent > 100) continue;
+    const time = Date.parse(sample.at);
+    const previous = latest ? Date.parse(latest) : -Infinity;
+    if (!Number.isFinite(time) || time < previous) continue;
+    if (time > previous) limits.clear();
+    latest = sample.at;
+    limits.set(sample.limitId, {
+      id: sample.limitId,
+      label: sample.limitId.replace(/[._]/g, " "),
+      remainingPercent: 100 - sample.usedPercent,
+      resetsAt: sample.resetsAt ?? undefined,
+    });
+  }
+  if (!latest) return report;
+  const { id, label, short, icon } = report;
+  return { id, label, short, icon, status: "available", checkedAt: latest, limits: [...limits.values()] };
+};
+
+export const restoreMeterReading = async (storage: CommandContext["storage"], report: ProviderQuotas) => {
+  if (report.limits.length) return report;
+  return restoreReading(
+    report,
+    (await savedSamples(storage)).map(({ value }) => value),
+  );
+};
+
 const saveSample = async (storage: CommandContext["storage"], sample: SampleRecord, signal?: AbortSignal) => {
   for (;;) {
     signal?.throwIfAborted();
@@ -37,19 +76,18 @@ const saveSample = async (storage: CommandContext["storage"], sample: SampleReco
 // Each hourly observation is an independent record; concurrent checks never replace a whole history.
 export const saveQuotaHistory = async (
   storage: CommandContext["storage"],
-  reports: ProviderQuotas[],
+  readings: ProviderQuotas[],
   now = Date.now(),
   signal?: AbortSignal,
   legacy: SavedSample[] = [],
 ) => {
   const records = storage.records;
-  const saved = (await records.list()).flatMap((record) => {
-    const value = record.value as unknown as SavedSample | null;
-    return value?.kind === "quota-sample" ? [{ recordId: record.recordId, value, revision: record.revision }] : [];
-  });
+  const saved = await savedSamples(storage);
+  const observations = [...legacy, ...saved.map(({ value }) => value)];
+  const reports = readings.map((report) => restoreReading(report, observations));
   const sampleId = (providerId: string, limitId: string, resetsAt: string | null, at: string) =>
     records.id(`quota:${providerId}:${limitId}:${resetsAt ?? "unknown"}:${Math.floor(Date.parse(at) / hour)}`);
-  const current = reports.flatMap((report) =>
+  const current = readings.flatMap((report) =>
     report.status === "available"
       ? report.limits.map((limit) => ({
           recordId: sampleId(report.id, limit.id, limit.resetsAt ?? null, report.checkedAt),
@@ -64,10 +102,11 @@ export const saveQuotaHistory = async (
         }))
       : [],
   );
+  // Age the chart from the observation, so an outage cannot erase its history.
+  const cutoffs = new Map(reports.map(({ id, checkedAt }) => [id, Math.min(now, Date.parse(checkedAt)) - retention]));
+  const retain = (sample: SavedSample) => Date.parse(sample.at) >= (cutoffs.get(sample.providerId) ?? now - retention);
   const previous = legacy.flatMap((value) =>
-    Date.parse(value.at) >= now - retention
-      ? [{ recordId: sampleId(value.providerId, value.limitId, value.resetsAt, value.at), value }]
-      : [],
+    retain(value) ? [{ recordId: sampleId(value.providerId, value.limitId, value.resetsAt, value.at), value }] : [],
   );
   const combined = new Map<string, SampleRecord>();
   for (const sample of [...previous, ...current]) {
@@ -75,7 +114,7 @@ export const saveQuotaHistory = async (
     if (!old || Date.parse(sample.value.at) > Date.parse(old.value.at)) combined.set(sample.recordId, sample);
   }
   const written = await Promise.all([...combined.values()].map((sample) => saveSample(storage, sample, signal)));
-  const expired = saved.filter((sample) => Date.parse(sample.value.at) < now - retention);
+  const expired = saved.filter((sample) => !retain(sample.value));
   if (expired.length) {
     await records.commit({
       operationId: crypto.randomUUID(),
@@ -83,9 +122,7 @@ export const saveQuotaHistory = async (
     });
   }
   const samples = new Map(
-    saved
-      .filter((sample) => Date.parse(sample.value.at) >= now - retention)
-      .map((sample) => [sample.recordId, sample.value]),
+    saved.filter((sample) => retain(sample.value)).map((sample) => [sample.recordId, sample.value]),
   );
   for (const sample of written) samples.set(sample.recordId, sample.value);
   return reports.map((report) => ({

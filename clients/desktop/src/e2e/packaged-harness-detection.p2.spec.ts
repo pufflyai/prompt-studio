@@ -69,10 +69,10 @@ for (const shell of environments) {
         }),
       });
       const agents = await app.page.evaluate(async () => {
-        const response = await fetch("/v1/agents/info", {
+        const response = await fetch("/v1/agents/query", {
           headers: { authorization: `Bearer ${localStorage.getItem("pstdio.browserSession")}` },
         });
-        return { status: response.status, body: await response.json() };
+        return { status: response.status, body: (await response.json()).items };
       });
       expect(agents.status).toBe(200);
       expect(agents.body).toHaveLength(3);

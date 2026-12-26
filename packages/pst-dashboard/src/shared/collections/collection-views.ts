@@ -1,4 +1,5 @@
 import type { BoardView } from "@pstdio/sdk/api";
+import { collectPages } from "@pstdio/sdk/client";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import {
@@ -98,9 +99,9 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
       if (order.snapshotDuringSave && pendingOrder === order) {
         // A snapshot may follow the server commit but precede its HTTP response.
         // Read after acknowledgement instead of guessing which order is newer.
-        const current = await views.list(projectId, record.id).catch(() => undefined);
+        const current = await collectPages((page) => views.query(projectId, record.id, page)).catch(() => undefined);
         if (current && pendingOrder === order) {
-          order.ids = current.views.map((view) => view.id);
+          order.ids = current.map((view) => view.id);
           notify();
         }
       }
@@ -115,7 +116,7 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
         dependsOn: [...refreshEventIds],
         read: async (signal) => {
           // Sync owns the rows. This request only cleans obsolete schema/filter options.
-          await views.list(projectId, record.id, { signal });
+          await collectPages((page) => views.query(projectId, record.id, page, { signal }), signal);
           return null;
         },
       });

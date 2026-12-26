@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../test-utils/create-test-app";
 
-test("resolved provider, board and skill catalogs page beyond fifty without truncating legacy lists", async () => {
+test("resolved provider, board and skill catalogs page beyond fifty and retire unpaged lists", async () => {
   const root = mkdtempSync(join(tmpdir(), "catalog-pages-"));
   const { app, deps, close } = await createTestApp();
   try {
@@ -57,7 +57,7 @@ export default {
       expect(last.items).toHaveLength(minimum - 50);
       expect(last.nextCursor).toBeNull();
       expect(new Set([...first.items, ...last.items].map((item: { id: string }) => item.id)).size).toBe(minimum);
-      expect(await (await app.request(base + legacy)).json()).toHaveLength(minimum);
+      expect((await app.request(base + legacy)).status).toBe(404);
     }
     const baseRow = {
       project_id: project.id,

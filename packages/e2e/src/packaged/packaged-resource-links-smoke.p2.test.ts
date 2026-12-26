@@ -79,7 +79,9 @@ test("independent extension resources share durable links and resource Activity 
       request(`/v1/projects/${project.id}/extensions/commands/test.${owner}.command.${command}/execute`, {
         source: "api",
       });
-    const [workspace] = await fetch(`${runtime.baseUrl}/v1/workspaces?project_id=${project.id}`, {
+    const {
+      items: [workspace],
+    } = await fetch(`${runtime.baseUrl}/v1/projects/${project.id}/workspaces`, {
       headers: runtimeAuthorization(runtime.descriptor),
     }).then((response) => response.json());
     const linkHost = (id: string, legacy = false) =>

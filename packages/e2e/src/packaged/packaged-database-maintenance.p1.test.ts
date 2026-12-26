@@ -52,11 +52,13 @@ test(
       }
       const log = join(root, "startup.jsonl");
       host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log });
-      const projects = await fetch(`${host.baseUrl}/v1/projects`, {
+      const projects = await fetch(`${host.baseUrl}/v1/projects/query`, {
         headers: { authorization: `Bearer ${host.descriptor.token}` },
       });
       expect(projects.ok).toBe(true);
-      expect(await projects.json()).toEqual([expect.objectContaining({ id: "offline", name: "Offline project" })]);
+      expect((await projects.json()).items).toEqual([
+        expect.objectContaining({ id: "offline", name: "Offline project" }),
+      ]);
       await stopProcess(host.child);
       host = undefined;
       const phases = (await Bun.file(log).text())
@@ -127,10 +129,10 @@ test.each([
       let expected: unknown[] = [];
       for (let open = 0; open < 2; open++) {
         host = await startPackagedServe(root, { PSTDIO_DB_PATH: previous.path });
-        const response = await fetch(`${host.baseUrl}/v1/projects`, {
+        const response = await fetch(`${host.baseUrl}/v1/projects/query`, {
           headers: { authorization: `Bearer ${host.descriptor.token}` },
         });
-        expect(await response.json()).toContainEqual(
+        expect((await response.json()).items).toContainEqual(
           expect.objectContaining({ id: "legacy", name: "Released project" }),
         );
         await stopProcess(host.child);
