@@ -42,17 +42,15 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   await prepareDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/tickets`);
 
-  const nav = page
-    .locator('[data-workbench-region="nav"]')
-    .filter({ has: page.getByRole("button", { name: "Navigate back" }) })
-    .first();
+  const appHeader = page.getByRole("banner", { name: "App header", exact: true });
+  // Main's location shares the app header with the project and the history buttons.
+  const nav = appHeader.locator('[data-workbench-region="nav"]');
   await expect(nav).toBeVisible();
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
   await expect(page.getByText("Own navigation chrome", { exact: true })).toBeVisible();
 
-  const back = nav.getByRole("button", { name: "Navigate back" });
-  const forward = nav.getByRole("button", { name: "Navigate forward" });
-  const appHeader = page.getByRole("banner", { name: "App header", exact: true });
+  const back = appHeader.getByRole("button", { name: "Navigate back" });
+  const forward = appHeader.getByRole("button", { name: "Navigate forward" });
   const controls = appHeader.getByRole("group", { name: "Panel controls" });
   const bottomToggle = controls.getByRole("button", { name: /Bottom Panel/ });
 

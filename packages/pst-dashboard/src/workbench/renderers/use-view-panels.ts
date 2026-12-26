@@ -99,10 +99,13 @@ export const useViewPanels = (
   useFileSelection(workbench, fileMode, file, resource?.id, setChoice);
 
   const savedId = (panel: ViewPanelChild) => `${viewPanelStatePrefix(instance.instanceId)}${viewId}:${panel.id}`;
+  // Going from one resource to the next in a view keeps the panel people just opened or closed.
+  const latestId = (panel: ViewPanelChild) => `${viewPanelStatePrefix("latest")}${viewId}:${panel.id}`;
   const chosenId = (panel: ViewPanelChild) => JSON.stringify([savedId(panel), resourceKey(instance.resource)]);
   const defaults = fittingDefaults(panels, Number.POSITIVE_INFINITY).slice(0, fitting);
   const requested = (panel: ViewPanelChild) => {
-    if (!narrow) return chosen[chosenId(panel)] ?? saved[savedId(panel)] ?? defaults.includes(panel);
+    if (!narrow)
+      return chosen[chosenId(panel)] ?? saved[savedId(panel)] ?? saved[latestId(panel)] ?? defaults.includes(panel);
     if (choice !== undefined) return choice === panel.id;
     // Without a file, a workspace file view has only its tree to offer.
     return fileMode && !file && panel.defaultOpen;
@@ -122,7 +125,7 @@ export const useViewPanels = (
       ...previous,
       ...Object.fromEntries(peers.map((peer) => [chosenId(peer), peer === next])),
     }));
-    workbench.panelMenuState.setSelection(peers.map(savedId), next && savedId(next));
+    for (const id of [savedId, latestId]) workbench.panelMenuState.setSelection(peers.map(id), next && id(next));
   };
   // A workspace's file tree chooses the document, so it takes the whole view. Other panels float over the body.
   return { ref, narrow, overlaid: narrow && !fileMode, open, toggle };

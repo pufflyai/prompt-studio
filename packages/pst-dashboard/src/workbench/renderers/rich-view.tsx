@@ -287,11 +287,13 @@ export const RichView = (props: Props) => {
           </Box>
         </ViewPanels>
       </Flex>
-      <ControlBar edge="footer">
-        <SidedSwitches panels={toggles.footer} open={open} onToggle={toggle}>
-          {strips.footer}
-        </SidedSwitches>
-      </ControlBar>
+      {strips.footer.length || toggles.footer.length ? (
+        <ControlBar edge="footer">
+          <SidedSwitches panels={toggles.footer} open={open} onToggle={toggle}>
+            {strips.footer}
+          </SidedSwitches>
+        </ControlBar>
+      ) : null}
     </Flex>
   );
 };

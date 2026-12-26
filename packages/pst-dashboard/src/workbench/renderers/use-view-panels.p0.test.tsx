@@ -45,10 +45,15 @@ const panel = (id: string, side: "left" | "right", defaultOpen?: boolean): ViewP
   defaultOpen,
   view: { kind: "view", id },
 });
-const Probe = (props: { workbench: ReturnType<typeof createWorkbench>; panels: ViewPanelChild[]; file?: string }) => {
-  const { workbench, panels, file } = props;
+const Probe = (props: {
+  workbench: ReturnType<typeof createWorkbench>;
+  panels: ViewPanelChild[];
+  file?: string;
+  instanceId?: string;
+}) => {
+  const { workbench, panels, file, instanceId = "tab" } = props;
   const resource: ResourceRef = { type: "workspace", id: "one", metadata: file ? { workspaceFilePath: file } : {} };
-  const input = { workbench, instance: { instanceId: "tab", resource } } as WorkbenchPanelRenderInput;
+  const input = { workbench, instance: { instanceId, resource } } as WorkbenchPanelRenderInput;
   current = useViewPanels(input, "files", panels, resource);
   return <div ref={current.ref} />;
 };
@@ -135,4 +140,18 @@ test("panel choices survive a reload and a change of page scope, while narrow ch
   await unmount();
   await start();
   expect(open()).toEqual(["right"]);
+});
+
+test("the next resource starts with the panel people just opened, and each keeps its own later choice", async () => {
+  const workbench = createWorkbench();
+  const panels = [panel("properties", "right")];
+  const show = (instanceId: string) => render({ workbench, panels, instanceId });
+  await show("ticket");
+  await act(async () => current.toggle(panels[0]!));
+  await show("file");
+  expect(open()).toEqual(["properties"]);
+  await act(async () => current.toggle(panels[0]!));
+  expect(open()).toEqual([]);
+  await show("ticket");
+  expect(open()).toEqual(["properties"]);
 });

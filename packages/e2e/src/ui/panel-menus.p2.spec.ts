@@ -81,8 +81,8 @@ test("preserves other Session tabs when selecting from New session", async ({ pa
   const menu = page.getByRole("menu", { name: "New session context menu" });
   await expect(menu.getByRole("menuitem", { name: "Unpin tab", exact: true })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Reset layout", exact: true })).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Sessions", exact: true })).toHaveCount(0);
-  await expect(menu.getByRole("menuitem", { name: "Switch session", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "New session", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Switch session", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await sessionTabs.first().click();
   await switchSession(page, "First context session");
@@ -217,8 +217,8 @@ test("renames a moved session and restores its destination after reload", async 
   const instance = await moved.locator("..").getAttribute("data-workbench-tab");
   expect(instance).toBeTruthy();
   await moved.click();
-  await openViewActions(page, "secondary");
-  await viewAction(page, "Rename session", "secondary").click();
+  await openViewActions(page, "side");
+  await viewAction(page, "Rename session", "side").click();
   const dialog = page.getByRole("dialog", { name: "Rename session", exact: true });
   const title = "Renamed session";
   await dialog.getByRole("textbox").fill(title);

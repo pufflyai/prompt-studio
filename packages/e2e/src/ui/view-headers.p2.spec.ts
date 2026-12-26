@@ -62,7 +62,7 @@ headers("keeps a public header view and menus with their live tab across destina
     await expect(panel(page, "main").locator('[data-workbench-content-header="main"]:visible')).toHaveCount(0);
     await expect(
       panel(page, "main")
-        .locator('[data-workbench-panel-header="main"]')
+        .locator("[data-workbench-main-controls]")
         .frameLocator('iframe[title="Letter toolbar"]:visible')
         .getByRole("textbox", { name: "Letter search" }),
     ).toBeVisible();
@@ -158,7 +158,7 @@ headers("keeps a public header view and menus with their live tab across destina
     await page.mouse.up();
     await expect(
       panel(page, "main")
-        .locator('[data-workbench-panel-header="main"]')
+        .locator("[data-workbench-main-controls]")
         .frameLocator('iframe[title="Letter toolbar"]:visible')
         .getByRole("textbox", { name: "Letter search" }),
     ).toHaveValue("A query");
@@ -217,7 +217,7 @@ headers(
     try {
       await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
       const main = panel(page, "main");
-      const pageHeader = main.locator('[data-workbench-panel-header="main"]');
+      const pageHeader = page.locator('[data-workbench-panel-header="main"]');
       const tabTray = main.locator('[data-workbench-tab-tray="main"]');
       await expect(pageHeader.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
       await expect(pageHeader.getByRole("tab")).toHaveCount(0);

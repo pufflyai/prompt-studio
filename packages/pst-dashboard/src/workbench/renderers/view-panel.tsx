@@ -60,7 +60,8 @@ const ViewPanel = (
   return (
     <Box
       data-view-panel={child.id}
-      role="region"
+      // The view inside can be a region with the same name.
+      role="group"
       aria-label={label}
       display="flex"
       flexDirection="column"

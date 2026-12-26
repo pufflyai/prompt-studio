@@ -128,11 +128,7 @@ test("shows the same ticket and workspace actions on rows and in open views", as
       (url) => defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id === attempt.workspace.id,
     );
     await workspaceTab.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Open terminal", exact: true })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await openViewActions(page);
-    for (const name of ["Open terminal", "Rename workspace", "Delete workspace"])
-      await expect(viewAction(page, name)).toBeVisible();
+    await expectMenuItems(page, ["Open terminal", "Rename workspace", "Delete workspace"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Open terminal", exact: true })).toBeHidden();
   } finally {

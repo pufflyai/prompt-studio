@@ -102,7 +102,12 @@ test("a control asks for command inputs only when it leaves one out", async () =
   const ran: unknown[] = [];
   const asked: unknown[] = [];
   w.commands.registerCommand(
-    { id: "playback", label: "Playback", params: { action: { type: "text", required: true } } },
+    {
+      id: "playback",
+      label: "Playback",
+      // People cannot fill in what the resource supplies.
+      params: { action: { type: "text", required: true }, track: { type: "text", resolvedFrom: "resource" } },
+    },
     { execute: (args) => void ran.push(args) },
   );
   const run = (args?: Record<string, unknown>) =>

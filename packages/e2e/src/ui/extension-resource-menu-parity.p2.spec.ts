@@ -31,9 +31,12 @@ const createProject = async (request: APIRequestContext, root: string) => {
   expect(response.ok()).toBe(true);
   return (await response.json()) as { id: string };
 };
-const menuValues = (page: Page, name: string) =>
+// A menu lists what its resource can do first, before its Panel and Location groups.
+const menuValues = (page: Page) =>
   page
-    .getByRole("group", { name, exact: true })
+    .locator('[role="menu"][data-state="open"]')
+    .getByRole("group")
+    .first()
     .getByRole("menuitem")
     .evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute("data-value"), label: node.textContent })));
 
@@ -56,7 +59,7 @@ test("Note actions share identity and rename the inactive subject across navigat
     await firstRow.click();
     const route = page.url();
     await secondRow.click({ button: "right" });
-    const expected = await menuValues(page, "Note");
+    const expected = await menuValues(page);
     expect(expected).toHaveLength(2);
     // Notes open as single pages, so the inactive note is renamed from its navigation row.
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
@@ -82,7 +85,7 @@ test("Note actions share identity and rename the inactive subject across navigat
         items.map((item) => ({ id: item.getAttribute("data-view-action"), label: item.textContent })),
       );
       expect(actual.filter((item) => expected.some((old) => old.id === item.id))).toEqual(expected);
-    } else expect(await menuValues(page, "Note")).toEqual(expected);
+    } else expect(await menuValues(page)).toEqual(expected);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -112,7 +115,7 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
         ? inlineActions(page).evaluateAll((items) =>
             items.map((item) => ({ id: item.getAttribute("data-view-action"), label: item.textContent })),
           )
-        : (await menuValues(page, "Artifact")).filter(({ id }) => id?.startsWith("pstdio.artifacts.command."));
+        : (await menuValues(page)).filter(({ id }) => id?.startsWith("pstdio.artifacts.command."));
     const expected = await commandActions();
     expect(expected).toHaveLength(2);
     await viewAction(page, "Rename artifact…").click();
