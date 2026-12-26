@@ -87,7 +87,7 @@ test(
         legacyFixture,
       );
       expect(await startupPhases(firstLog)).toEqual(["database_retiring", "database_retired"]);
-      expect(await request("GET", "/v1/projects")).toEqual([]);
+      expect((await request("GET", "/v1/projects/query")).items).toEqual([]);
 
       const [backup] = await readdir(join(host.home, "backups"));
       const exported = join(host.home, "backups", backup, "export");

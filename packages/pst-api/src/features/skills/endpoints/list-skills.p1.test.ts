@@ -101,12 +101,12 @@ export default {
       ]),
     }),
   );
-  describe("GET /v1/projects/:id/skills", () => {
+  describe("GET /v1/projects/:id/skills/query", () => {
     test("lists extension-backed skills for a project", async () => {
-      const res = await handle.app.request(`/v1/projects/${projectId}/skills`);
+      const res = await handle.app.request(`/v1/projects/${projectId}/skills/query`);
       expect(res.status).toBe(200);
 
-      const body = await res.json();
+      const body = (await res.json()).items;
       expect(body).toContainEqual(
         expect.objectContaining({
           name: "catalog-skill",

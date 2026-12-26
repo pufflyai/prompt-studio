@@ -30,12 +30,10 @@ import { useExecuteExtensionCommand, useProjectExtensions } from "../use-project
 import { useDashboardQueryScope } from "../use-query-scope";
 import { useWebviewPageProps } from "../use-webview-page-props";
 import { createDashboardWebviewCommandQueries } from "../webview-command-queries";
+import { createDashboardWebviewNotices } from "../webview-notices";
 import { createDashboardOwnedPreferences } from "../webview-owned-preferences";
 import { authorizedWebviewQuerySeeds } from "../webview-query-seeds";
-import {
-  createDashboardWebviewNotificationsAdapter,
-  createDashboardWebviewSettingsAdapter,
-} from "../webview-service-adapters";
+import { createDashboardWebviewSettingsAdapter } from "../webview-service-adapters";
 import { createDashboardWebviewServiceQueries } from "../webview-service-queries";
 import { getCachedDashboardExtensionMetadata } from "../workbench-extension-contributions";
 import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webview-command";
@@ -66,17 +64,6 @@ interface ExtensionWebviewFrameProps {
   slotKind?: "panel" | "settings";
   workbench?: WorkbenchCore;
 }
-
-const webviewOwnerKey = (props: ExtensionWebviewFrameProps, installedExtensionId?: string) =>
-  JSON.stringify([
-    props.projectId,
-    props.extensionId,
-    props.extensionInstanceId,
-    installedExtensionId,
-    props.webviewId,
-    props.webview?.runtimeUrl,
-    props.webview?.moduleUrl,
-  ]);
 
 const currentLocale = () => i18n.resolvedLanguage ?? i18n.language ?? "en";
 const useWebviewLocale = () => {
@@ -168,8 +155,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
   const visibility = useWebviewVisibility(props.visible);
-  const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
-    props;
+  const { extensionId, extensionInstanceId, installName, projectId, resource, title, webview, webviewId } = props;
   const { themePreference, themePreferences } = useThemePreference();
   const projectExtensions = useProjectExtensions(projectId, "webview");
   const { showError, showNotice, feedback, clearError, requireReload, surfaceRef } = useWebviewFeedback(
@@ -236,7 +222,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
       accountQueries: serviceQueries.account,
       performanceQueries: serviceQueries.performance,
       hostEvents,
-      terminal,
       ...createFrameCommandAdapters({
         workbench: props.workbench,
         projectId,
@@ -262,11 +247,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         installedExtensionId,
         serviceQueries.requireCurrent,
       ),
-      notifications: createDashboardWebviewNotificationsAdapter({
-        runtime: owner,
-        assertCurrent: serviceQueries.requireCurrent,
-        projectId,
-        extensionId,
+      notifications: createDashboardWebviewNotices({
         showError,
         showNotice,
       }),
@@ -288,7 +269,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
       installName,
     }),
   });
-  const capabilities = createExtensionWebviewHostCapabilities(adapters, webviewOwnerKey(props, installedExtensionId));
+  const capabilities = createExtensionWebviewHostCapabilities(adapters);
 
   if (!webview.runtimeUrl || !webview.moduleUrl) {
     if (!webview.assetUrl) {

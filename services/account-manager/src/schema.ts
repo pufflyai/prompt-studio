@@ -282,3 +282,10 @@ export const previewResets = pgTable(
   },
   (table) => [index("manager_preview_resets_due").on(table.nextAttempt)],
 );
+
+// Display-only. Never use a GitHub email for ownership, invitation matching or grants.
+export const githubProfiles = pgTable("manager_github_profiles", {
+  subject: text().primaryKey(),
+  email: text().notNull(),
+  login: text().notNull(),
+});

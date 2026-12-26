@@ -86,7 +86,6 @@ export const createMemoryAutomationRuns = (
         id,
         project_id: input.projectId,
         principal_id: input.principalId,
-        token_id: input.tokenId,
         command_id: input.commandId,
         idempotency_key: input.idempotencyKey,
         input_hash: input.inputHash,

@@ -153,6 +153,7 @@ export const createNativeDocumentService = (
       },
     },
     live: presence.live,
+    typing: presence.typing,
     presence: {
       join(input: RoomRequest & { seedId: string }) {
         return run(input, (room) => presence.join(room, input));

@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -12,6 +12,7 @@ import {
 } from "../../model/registries/layout/panel-positions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ATTACHED_PANEL_DEFAULT_SIZE_PX, SECONDARY_PANEL_SIZE } from "../workbench/panel-default-sizes";
+import { DockingPanel } from "./docking-panel";
 import { useTabDrag } from "./tab-drag-context";
 
 interface PanelInsertionTargetProps {
@@ -33,76 +34,75 @@ const closedPanelSizes: Partial<Record<WorkbenchPositionedRegion, number>> = {
   secondary: SECONDARY_PANEL_SIZE.defaultPx,
 };
 
-// The preview keeps the panel gap on the side that faces the remaining content.
-const previewGap = {
-  left: { pr: "panel-gap" },
-  right: { pl: "panel-gap" },
-  top: { pb: "panel-gap" },
-  bottom: { pt: "panel-gap" },
-} as const;
+const isVertical = (edge: WorkbenchPanelPosition) => edge === "left" || edge === "right";
 
-const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string }) => {
-  const { workbench, edge, region, targetId } = props;
-  const { activeTitle } = useTabDrag();
-  // A moved panel keeps its current footprint; a closed panel opens at its saved size.
+/** How much of the frame the panel takes at this edge. */
+const landingSize = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion, edge: WorkbenchPanelPosition) => {
   const handle = document.querySelector(`[data-workbench-panel-drag="${region}"]`);
   const rect = (handle?.closest("[data-workbench-panel]") ?? handle)?.getBoundingClientRect();
-  const size =
-    (rect && (edge === "left" || edge === "right" ? rect.width : rect.height)) ||
-    (workbench.layout.getRegionSize(region)?.defaultPx ?? closedPanelSizes[region]);
+  if (rect && region === "activity") return Math.min(rect.width, rect.height);
+  const current = resolvePanelPosition(workbench.shell.getArrangement(), region);
+  // An open panel keeps its footprint. Bottom moved beside Main becomes Side and takes its width.
+  if (rect && isVertical(current) === isVertical(edge)) {
+    const size = isVertical(edge) ? rect.width : rect.height;
+    if (size) return size;
+  }
+  const owner = region === "secondary" && isVertical(edge) ? "side" : region;
+  const saved =
+    owner === "side" || owner === "secondary" ? workbench.layout.getLayout().regions[owner].size : undefined;
+  return saved ?? workbench.layout.getRegionSize(owner)?.defaultPx ?? closedPanelSizes[owner];
+};
+
+const slideOut = { left: "-100% 0", right: "100% 0", top: "0 -100%", bottom: "0 100%" } as const;
+
+const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string; open: boolean }) => {
+  const { workbench, edge, region, targetId, open } = props;
+  const { activeTitle } = useTabDrag();
+  const size = landingSize(workbench, region, edge);
+  const extent = size ? `min(${size}px, 75%)` : "25%";
   return (
-    <Flex
-      data-workbench-edge-drop={targetId}
-      data-workbench-edge-position={edge}
-      data-drop-active
-      aria-hidden
-      flex={`0 0 ${size ? `min(${size}px, 50%)` : "25%"}`}
-      overflow="hidden"
-      // Grow from the docked edge the way the panel opens.
-      animation="panel-drop-preview {durations.panel-open} {easings.enter}"
-      _motionReduce={{ animation: "none" }}
-      {...previewGap[edge]}
-    >
-      <Flex layerStyle="panelDropPreview" direction="column" flex="1" minW="0" minH="0">
-        <Flex
-          flexShrink={0}
-          h="10"
-          px="sm"
-          align="center"
-          borderBottomWidth="1px"
-          borderColor="bg.drop/40"
-          color="fg.muted"
-        >
-          <Text textStyle="label/XS/medium" truncate>
-            {activeTitle}
-          </Text>
-        </Flex>
-      </Flex>
-    </Flex>
+    <Box aria-hidden position="absolute" inset="0" overflow="clip" zIndex="overlay" pointerEvents="none">
+      <Box
+        data-workbench-edge-drop={open ? targetId : undefined}
+        data-workbench-edge-position={edge}
+        data-drop-active={open || undefined}
+        position="absolute"
+        {...tabEdgeAnchors[edge]}
+        translate={open ? "0 0" : slideOut[edge]}
+        transitionProperty="translate"
+        transitionDuration={open ? "panel-open" : "panel-close"}
+        transitionTimingFunction={open ? "enter" : "exit"}
+        _motionReduce={{ transition: "none" }}
+        style={isVertical(edge) ? { width: extent } : { height: extent }}
+      >
+        <DockingPanel title={activeTitle} />
+      </Box>
+    </Box>
   );
 };
 
 const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
   const { edge, region, panel } = props;
-  const { drop } = useTabDrag();
+  const { drop, panelDrop } = useTabDrag();
   const { setNodeRef } = useDroppable({
     id: `edge:${panel ? "panel" : "tab"}:${region}:${edge}`,
     data: panel ? { panelRegion: region, position: edge } : { region, panelPosition: edge },
   });
-  const highlighted = !panel && drop?.region === region && drop.panelPosition === edge;
+  const highlighted = panel ? panelDrop === edge : drop?.region === region && drop.panelPosition === edge;
   const targetId = panel ? `panel-${edge}` : region;
   return (
     <>
       <Box
         ref={setNodeRef}
+        aria-hidden
         data-workbench-edge-hit={targetId}
         data-workbench-edge-position={edge}
         position="absolute"
         {...tabEdgeAnchors[edge]}
-        {...(edge === "left" || edge === "right" ? { w: "3", h: "full" } : { w: "full", h: "3" })}
+        {...(isVertical(edge) ? { w: "3", h: "full" } : { w: "full", h: "3" })}
         zIndex="overlay"
       />
-      {highlighted ? <PanelDropPreview {...props} targetId={targetId} /> : null}
+      <PanelDropPreview {...props} targetId={targetId} open={highlighted} />
     </>
   );
 };
@@ -113,7 +113,7 @@ interface WorkbenchPanelDropFrameProps {
   children: ReactNode;
 }
 
-/** Edge hit strips overlay the layout; only the targeted edge reserves space, previewing the docked panel. */
+/** Invisible edge hit strips overlay the layout; a panel slides in at the targeted edge. */
 export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => {
   const { workbench, region, children } = props;
   const { activeId, destinations, activePanel } = useTabDrag();
@@ -125,7 +125,9 @@ export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => 
     useShallow((state) => {
       const arrangement = resolveArrangement(state.layout.arrangement);
       const current = resolvePanelPosition(arrangement, moving);
-      if (activePanel === moving) return workbench.shell.getPanelPositions(moving).filter((edge) => edge !== current);
+      // The live panels show moves along their own lane. An edge only turns a panel the other way.
+      if (activePanel === moving)
+        return workbench.shell.getPanelPositions(moving).filter((edge) => isVertical(edge) !== isVertical(current));
       if (!activePanel && activeId && (region === "side" || region === "secondary") && destinations?.includes(region)) {
         const open = workbench.shell.getPanelPolicy(region).open;
         const widgets = state.layout.regions[region].widgets;

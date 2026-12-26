@@ -1,57 +1,27 @@
-import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pst-api-contracts";
+import type { CreateAutomationRunInput } from "pst-api-contracts";
 import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
-import type { createProjectWork } from "../../services/project-work";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";
 import { SessionCancellationCleanupError } from "../sessions/session-request-cancellation";
-import { admitAutomationRun } from "./automation-admission";
 import { createAutomationRunExecutor } from "./automation-execution";
 import {
   type AutomationPolicyDeps,
   AutomationRequestError,
-  authorizeAutomationToken,
-  automationTextEncoder,
-  canonicalJson,
   DEFAULT_RUNS_PER_MINUTE,
   DEFAULT_SHUTDOWN_GRACE_MS,
-  MAX_IDEMPOTENCY_KEY_LENGTH,
-  MAX_INPUT_BYTES,
   recordRunActivity,
   toRunRecord,
 } from "./automation-policy";
-import type { AutomationStorage, AutomationTokenStorage } from "./automation-run-store";
-import { createAutomationTokenService } from "./automation-token-service";
+import type { AutomationOwnerStorage, AutomationStorage } from "./automation-run-store";
 import { createDelayedExecution } from "./delayed-execution";
 import { createExtensionAutomationService } from "./extension-automation-service";
 import { createMemoryAutomationRuns } from "./memory-automation-runs";
 
 type AutomationServiceDeps = Omit<AutomationPolicyDeps, "automationDBService"> & {
-  automationDBService: AutomationStorage | AutomationTokenStorage;
+  automationDBService: AutomationStorage | AutomationOwnerStorage;
   maxRunsPerMinute?: number;
-  maxAuthAttemptsPerMinute?: number;
   executeCommand?: typeof executeProjectExtensionCommand;
   shutdownGraceMs?: number;
-  projectWork?: ReturnType<typeof createProjectWork>;
-};
-
-const createAuthAttemptConsumer = (maxAttemptsPerMinute: number) => {
-  const attempts = new Map<string, { count: number; windowStartedAt: number }>();
-  return (tokenId: string) => {
-    const now = Date.now();
-    const current = attempts.get(tokenId);
-    if (!current || now - current.windowStartedAt >= 60_000) {
-      attempts.set(tokenId, { count: 1, windowStartedAt: now });
-      return;
-    }
-    if (current.count >= maxAttemptsPerMinute) {
-      throw new AutomationRequestError(
-        "automation_auth_rate_limited",
-        "Machine token authentication rate limit exceeded.",
-        429,
-      );
-    }
-    current.count += 1;
-  };
 };
 
 const canonicalRun = async (deps: AutomationServiceDeps, row: Parameters<typeof toRunRecord>[0]) => {
@@ -83,7 +53,7 @@ const waitForExecutions = async (executions: Promise<void>[], shutdownGraceMs: n
   }
 };
 
-const hasRunStorage = (storage: AutomationStorage | AutomationTokenStorage): storage is AutomationStorage =>
+const hasRunStorage = (storage: AutomationStorage | AutomationOwnerStorage): storage is AutomationStorage =>
   "createRun" in storage && typeof storage.createRun === "function";
 
 export const createAutomationService = (input: AutomationServiceDeps) => {
@@ -106,12 +76,7 @@ export const createAutomationService = (input: AutomationServiceDeps) => {
   const maxRunsPerMinute = deps.maxRunsPerMinute ?? DEFAULT_RUNS_PER_MINUTE;
   const executeCommand = deps.executeCommand ?? executeProjectExtensionCommand;
   const shutdownGraceMs = deps.shutdownGraceMs ?? DEFAULT_SHUTDOWN_GRACE_MS;
-  const consumeAuthAttempt = createAuthAttemptConsumer(deps.maxAuthAttemptsPerMinute ?? 120);
-  const policyDeps = { ...deps, consumeAuthAttempt };
-  const runExecutor = createAutomationRunExecutor({ ...policyDeps, executeCommand });
-  const admitProjectWork = <T>(projectId: string, task: () => Promise<T>) =>
-    deps.projectWork ? deps.projectWork.run(projectId, task) : task();
-
+  const runExecutor = createAutomationRunExecutor({ ...deps, executeCommand });
   const withAdmissionLock = async <T>(key: string, task: () => Promise<T>) => {
     const previous = admissionLocks.get(key) ?? Promise.resolve();
     let release!: () => void;
@@ -127,8 +92,6 @@ export const createAutomationService = (input: AutomationServiceDeps) => {
       if (admissionLocks.get(key) === current) admissionLocks.delete(key);
     }
   };
-
-  const tokenService = createAutomationTokenService(policyDeps);
 
   const executeNow = (runId: string) => {
     if (activeRuns.has(runId)) return;
@@ -151,73 +114,6 @@ export const createAutomationService = (input: AutomationServiceDeps) => {
   };
 
   const startExecution = delayed.start;
-
-  const createRun = async (input: {
-    rawToken: string | null;
-    projectId: string;
-    idempotencyKey: string | null;
-    body: CreateAutomationRunInput;
-  }) => {
-    assertOpen();
-    if (!input.idempotencyKey || input.idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
-      throw new AutomationRequestError("invalid_idempotency_key", "A valid Idempotency-Key header is required.", 400);
-    }
-    if (automationTextEncoder.encode(canonicalJson(input.body)).byteLength > MAX_INPUT_BYTES) {
-      throw new AutomationRequestError("invalid_automation_input", "Automation input is too large.", 400);
-    }
-    const auth = await authorizeAutomationToken(policyDeps, input.rawToken, input.projectId, input.body.commandId);
-    const admissionKey = `${auth.principal.id}:${input.projectId}`;
-    return withAdmissionLock(admissionKey, () =>
-      admitAutomationRun({
-        deps: policyDeps,
-        auth,
-        projectId: input.projectId,
-        idempotencyKey: input.idempotencyKey!,
-        body: input.body,
-        maxRunsPerMinute,
-        startExecution,
-      }),
-    );
-  };
-
-  const getAuthorizedRun = async (rawToken: string | null, projectId: string, runId: string) => {
-    const auth = await authorizeAutomationToken(policyDeps, rawToken, projectId);
-    const run = await deps.automationDBService.getRun(projectId, runId);
-    const { runtime } = await deps.getCommandDeps().extensionRuntimeCatalog.get(projectId);
-    if (
-      !run ||
-      run.principal_id !== auth.principal.id ||
-      !auth.token.command_scopes_json.some(
-        (id) => canonicalRuntimeId(runtime, id) === canonicalRuntimeId(runtime, run.command_id),
-      )
-    ) {
-      throw new AutomationRequestError(
-        experimental ? "run_unknown" : "automation_run_not_found",
-        "Automation run not found.",
-        404,
-      );
-    }
-    return run;
-  };
-
-  const getRun = async (rawToken: string | null, projectId: string, runId: string) =>
-    canonicalRun(deps, await getAuthorizedRun(rawToken, projectId, runId));
-
-  const listRunEvents = async (rawToken: string | null, projectId: string, runId: string, after: number) => {
-    await getAuthorizedRun(rawToken, projectId, runId);
-    return (await deps.automationDBService.listRunEvents(runId, after)).map((event) => ({
-      cursor: event.cursor,
-      runId: event.run_id,
-      type: event.type,
-      payload: event.payload_json,
-      createdAt: event.created_at,
-    }));
-  };
-
-  const cancelRun = async (rawToken: string | null, projectId: string, runId: string) => {
-    const run = await getAuthorizedRun(rawToken, projectId, runId);
-    return cancelOwnedRun(run.id);
-  };
 
   const stopExecution = async (runId: string) => {
     delayed.cancel(runId);
@@ -273,24 +169,15 @@ export const createAutomationService = (input: AutomationServiceDeps) => {
       cancelOwnedRun,
       assertOpen,
     }),
-    auditDeniedRoute: tokenService.auditDeniedRoute,
-    cancelRun,
     async cancelProjectRuns(projectId: string) {
       for (const run of await deps.automationDBService.listActiveProjectRuns(projectId)) await stopExecution(run.id);
     },
     close,
-    createRun: (input: Parameters<typeof createRun>[0]) => admitProjectWork(input.projectId, () => createRun(input)),
-    getRun,
-    issueToken: (input: IssueAutomationTokenInput) =>
-      admitProjectWork(input.projectId, () => tokenService.issueToken(input)),
-    listRunEvents,
-    listTokens: tokenService.listTokens,
     recoverInterruptedRuns: () =>
       experimental
         ? Promise.resolve(0)
         : deps.automationDBService.recoverInterruptedRuns((run) => recordRunActivity(deps, run)),
     recoverQueuedRuns: () =>
       experimental ? Promise.resolve(0) : recoverQueuedRuns(deps.automationDBService, startExecution),
-    revokeToken: tokenService.revokeToken,
   };
 };

@@ -50,6 +50,7 @@ export const LazyMarkdownEditor = (props: MarkdownEditorProps) => {
     return (
       <AlertMessage
         status="error"
+        dismissible={false}
         title="Could not load the editor"
         endElement={<Button onClick={() => window.location.reload()}>Reload</Button>}
       />

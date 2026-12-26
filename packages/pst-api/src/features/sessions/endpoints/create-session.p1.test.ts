@@ -254,7 +254,7 @@ function registerCreation() {
 }
 function registerLifecycle() {
   describe("POST /v1/sessions - lifecycle", () => {
-    test("starts multiple sessions immediately when concurrency setting is unlimited", async () => {
+    test("starts independent sessions immediately", async () => {
       const projectRes = await app.request("/v1/projects", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -281,9 +281,9 @@ function registerLifecycle() {
       expect(first.status).toBe("in_progress");
       expect(second.status).toBe("in_progress");
 
-      const queuedRes = await app.request(`/v1/sessions?project_id=${project.id}&status=queued`);
+      const queuedRes = await app.request(`/v1/projects/${project.id}/sessions?status=queued`);
       expect(queuedRes.status).toBe(200);
-      expect(await queuedRes.json()).toEqual([]);
+      expect((await queuedRes.json()).items).toEqual([]);
 
       await waitForSessionStatus(first.id, "completed");
       await waitForSessionStatus(second.id, "completed");

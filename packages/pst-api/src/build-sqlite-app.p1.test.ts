@@ -58,7 +58,7 @@ test("the default SQLite API protects its routes, creates a folder project and r
       await first.extensionsReady;
       await first.startupSettled;
       expect(first.deps.extensionApiMode.storage).toBe("records");
-      expect((await first.app.request("/v1/projects")).status).toBe(401);
+      expect((await first.app.request("/v1/projects/query")).status).toBe(401);
       const project = await first.app.request("/v1/projects", {
         method: "POST",
         headers,
@@ -77,9 +77,9 @@ test("the default SQLite API protects its routes, creates a folder project and r
       await second.extensionsReady;
       await second.startupSettled;
       expect(second.deps.localDevice.deviceId).toBe(device);
-      const listing = await second.app.request("/v1/projects", { headers });
+      const listing = await second.app.request("/v1/projects/query", { headers });
       expect(listing.status).toBe(200);
-      expect(await listing.json()).toContainEqual(expect.objectContaining({ name: "SQLite pilot" }));
+      expect((await listing.json()).items).toContainEqual(expect.objectContaining({ name: "SQLite pilot" }));
       expect(existsSync(join(home, "pstdio.db"))).toBe(false);
       expect(existsSync(join(home, "app.db"))).toBe(true);
     } finally {
@@ -151,9 +151,13 @@ test("SQLite API startup finishes a committed switch but leaves an uncommitted P
         expect(app.deps.localDevice.deviceId).toBe(deviceId);
         expect(await app.deps.extensionService.hasDefaultSourceChoice(projectId, "sample.removed")).toBe(true);
         expect(await app.deps.extensionService.hasDefaultSourceChoice(projectId, "sample.new")).toBe(false);
-        const response = await app.app.request("/v1/projects", { headers: { authorization: "Bearer test-local" } });
+        const response = await app.app.request("/v1/projects/query", {
+          headers: { authorization: "Bearer test-local" },
+        });
         expect(response.status).toBe(200);
-        expect(await response.json()).toContainEqual(expect.objectContaining({ id: projectId, name: "From PGlite" }));
+        expect((await response.json()).items).toContainEqual(
+          expect.objectContaining({ id: projectId, name: "From PGlite" }),
+        );
       } finally {
         await app.close();
       }

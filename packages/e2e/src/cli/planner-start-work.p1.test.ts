@@ -44,7 +44,7 @@ test(
       { PSTDIO_API_URL: api.url },
     );
     const workspaces = async () =>
-      (await (await fetch(`${api.url}/v1/workspaces?project_id=${project.id}`)).json()) as { id: string }[];
+      (await (await fetch(`${api.url}/v1/projects/${project.id}/workspaces`)).json()).items as { id: string }[];
     const [home] = await workspaces();
     type Started = { workspace: { id: string }; session: { id: string }; warnings: { reason: string }[] };
     const agent = { harnessId: "pstdio.workbench-fixture.harness.fake" };

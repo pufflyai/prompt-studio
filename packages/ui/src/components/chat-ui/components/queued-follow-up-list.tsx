@@ -8,10 +8,11 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Fragment, type ReactNode, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ReorderOverlay } from "@/components/primitives/drag-image";
+import { lockToAxis } from "@/components/primitives/drag-motion";
 import { reorderPreview } from "@/components/primitives/reorder-motion";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
@@ -26,17 +27,16 @@ import {
 import {
   type QueuedFollowUpMoveDirection,
   queuedFollowUpSettingsKey,
+  queueMoveDistance,
   resolveQueuedFollowUp,
 } from "./queued-follow-up-list-state";
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
 
 interface QueuedFollowUpListProps {
+  /** Keep pending delivery and error state mounted while the composer edits a request. */
+  hidden?: boolean;
   items: QueuedFollowUp[];
-  editingItemId?: string | null;
   itemKeys?: ReadonlyMap<string, string>;
-  editor?: ReactNode;
-  retainedEditor?: ReactNode;
-  retainedEditorPosition?: number;
   dirtyItemIds?: string[];
   steeringUnavailableReason?: string | null;
   /** Show the queue without editing, removing, reordering or sending its requests. */
@@ -57,14 +57,12 @@ interface QueuedFollowUpListProps {
   onSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
 }
+const verticalDrag = [lockToAxis("y")];
+
 export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const {
     items,
-    editingItemId,
     itemKeys,
-    editor,
-    retainedEditor,
-    retainedEditorPosition,
     dirtyItemIds = [],
     steeringUnavailableReason,
     readOnly = false,
@@ -86,13 +84,19 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const [destination, setDestination] = useState<{ kind: string; item?: QueuedFollowUp } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [steering, setSteering] = useState(false);
-  if (!items.length && !retainedEditor) return null;
-  const retainedIndex = getRetainedEditorIndex(items, retainedEditorPosition);
+  const scrollTop = useRef(0);
+  const restoreScroll = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.scrollTop = scrollTop.current;
+  }, []);
+  if (props.hidden || !items.length) return null;
   const currentSource = source ? resolveQueuedFollowUp(items, source) : undefined;
   const shift = reorderPreview(
     items,
     currentSource?.id,
-    destination?.item && (destination.kind === "before" || destination.kind === "after")
+    currentSource &&
+      destination?.item &&
+      (destination.kind === "before" || destination.kind === "after") &&
+      queueMoveDistance(items, currentSource.id, destination.item.id, destination.kind)
       ? { id: destination.item.id, edge: destination.kind }
       : undefined,
   );
@@ -114,14 +118,9 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     return null;
   };
   const reorder = (selected: QueuedFollowUp, target: QueuedFollowUp, kind: string) => {
-    const eligible = items.filter((item) => !item.sending && !item.steeringDelivery);
-    const start = eligible.findIndex((item) => item.id === selected.id);
-    const end = eligible.findIndex((item) => item.id === target.id);
-    if (start < 0 || end < 0 || start === end) return;
-    const insertion = end + (kind === "after" ? 1 : 0);
-    const next = insertion - (start < insertion ? 1 : 0);
-    if (next === start) return;
-    return onMove?.(selected.id, next < start ? "up" : "down", Math.abs(next - start), {
+    const distance = queueMoveDistance(items, selected.id, target.id, kind);
+    if (!distance) return;
+    return onMove?.(selected.id, distance < 0 ? "up" : "down", Math.abs(distance), {
       source: selected,
       items,
       target,
@@ -157,12 +156,18 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   return (
     <DndContext
       sensors={sensors}
+      modifiers={verticalDrag}
       collisionDetection={(args) => {
         if (!args.pointerCoordinates && keyboardTarget) {
           const id = resolveKeyboardQueueDropId(items, keyboardTarget);
           return id ? [{ id }] : [];
         }
-        const pointer = pointerWithin(args);
+        // The request stays in its column, so sideways drift must not change where it lands.
+        const pointerCoordinates = args.pointerCoordinates && {
+          ...args.pointerCoordinates,
+          x: args.collisionRect.left + args.collisionRect.width / 2,
+        };
+        const pointer = pointerWithin({ ...args, pointerCoordinates });
         return pointer.length ? pointer : rectIntersection(args);
       }}
       autoScroll
@@ -207,27 +212,32 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
         aria-busy={steering}
       >
         <QueueSendNow visible={showSendNow} targeted={destination?.kind === "steer"} reason={steerReason} />
-        <ScrollArea maxH="queue-viewport" minH="0" viewportProps={{ maxH: "queue-viewport" }}>
+        <ScrollArea
+          maxH="queue-viewport"
+          minH="0"
+          viewportRef={restoreScroll}
+          viewportProps={{
+            maxH: "queue-viewport",
+            onScroll: (event) => {
+              scrollTop.current = event.currentTarget.scrollTop;
+            },
+          }}
+        >
           {items.map((item, index) => (
-            <Fragment key={itemKeys?.get(item.id) ?? item.id}>
-              {retainedEditor && index === retainedIndex ? <RetainedEditor>{retainedEditor}</RetainedEditor> : null}
-              <QueuedFollowUpRow
-                item={item}
-                index={index}
-                shift={shift(index)}
-                lifted={!showAction && currentSource?.id === item.id}
-                source={currentSource?.id === item.id}
-                destination={destination?.item?.id === item.id ? destination.kind : undefined}
-                unavailableReason={destination?.kind === "combine" ? combineReason(item) : null}
-                editing={editingItemId === item.id}
-                editor={editingItemId === item.id ? editor : undefined}
-                readOnly={readOnly}
-                onEdit={onEdit}
-                onRemove={onRemove}
-              />
-            </Fragment>
+            <QueuedFollowUpRow
+              key={itemKeys?.get(item.id) ?? item.id}
+              item={item}
+              index={index}
+              shift={shift(index)}
+              lifted={currentSource?.id === item.id}
+              source={currentSource?.id === item.id}
+              destination={destination?.item?.id === item.id ? destination.kind : undefined}
+              unavailableReason={destination?.kind === "combine" ? combineReason(item) : null}
+              readOnly={readOnly}
+              onEdit={onEdit}
+              onRemove={onRemove}
+            />
           ))}
-          {retainedEditor && retainedIndex === items.length ? <RetainedEditor>{retainedEditor}</RetainedEditor> : null}
         </ScrollArea>
         {error ? (
           <ActionErrorSlot edge="above">
@@ -237,22 +247,5 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       </Box>
       <ReorderOverlay hidden={showAction} />
     </DndContext>
-  );
-};
-
-const getRetainedEditorIndex = (items: QueuedFollowUp[], position = Number.POSITIVE_INFINITY) => {
-  const index = items.findIndex((item) => (item.position ?? Number.POSITIVE_INFINITY) > position);
-  return index < 0 ? items.length : index;
-};
-
-const RetainedEditor = (props: { children: ReactNode }) => {
-  const { children } = props;
-  const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
-  return (
-    <Box css={styles.row}>
-      <Box flex="1" minW="0">
-        {children}
-      </Box>
-    </Box>
   );
 };

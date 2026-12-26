@@ -177,6 +177,7 @@ export const createRecordsNativeDocuments = (deps: Dependencies) => {
     // Records subscriptions already carry the field. There are no additional relay documents.
     sources: { current: () => [], watch: () => () => {} },
     live: presence.live,
+    typing: presence.typing,
     presence: {
       join: (request) => run(request, "read", (room) => presence.join(room, request)),
       update: (request) => run(request, "read", async () => presence.update(request)),

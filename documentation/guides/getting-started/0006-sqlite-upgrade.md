@@ -62,11 +62,12 @@ database and a `README.md` with restore instructions. Restoring it takes
 you back to the time of conversion. It cannot undo a shared project's relay
 switch. You may need to sign in again.
 
-**Leave the upgrade notice in place if you might need help recovering newer
-edits.** For up to 30 days, Prompt Studio keeps a local record of edits in
-`upgrade/since-upgrade.jsonl`. Reading the notice keeps the log. Dismissing
-it deletes the log. The log can help with manual recovery of project edits.
-It cannot replay new sessions or notifications. Keep it private along with
-your backup. Both may contain sensitive project content.
+For up to 30 days, Prompt Studio keeps a local record of edits in
+`upgrade/since-upgrade.jsonl`. This log can help you recover project edits
+manually. It cannot replay new sessions. Keep the log and your backup
+private because both may contain sensitive project content.
+
+If you used the old inbox, look for exported history under
+`pstdio.db-migration-exports/` in your Prompt Studio home.
 
 *Updated at: 2026-12-21*

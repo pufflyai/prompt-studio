@@ -46,7 +46,6 @@ test(
         client.views.queryBoards(project.id),
         client.views.query(project.id, WORKSPACES_COLLECTION_ID),
         client.views.queryOrphaned(project.id),
-        client.notifications.query(project.id),
         client.resources.queryAnchors(project.id, { resource: { type: "workspace", id: workspace.id } }),
       ]);
       for (const page of pages) {
@@ -63,9 +62,6 @@ test(
       });
       expect(unmatched.items).toEqual([]);
       expect(unmatched.nextCursor).toBeNull();
-      await expect(
-        client.workspaces.listActivity(workspace.id, { eventType: "workspace.changed" }),
-      ).rejects.toMatchObject({ status: 404 });
       expect(await client.filesystem.createDirectory({ parentPath: folder, name: "notes" })).toEqual({
         path: realpathSync.native(join(folder, "notes")),
       });

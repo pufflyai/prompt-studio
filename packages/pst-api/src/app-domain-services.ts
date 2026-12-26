@@ -12,7 +12,6 @@ import type { LegacyStorage } from "./features/legacy-storage";
 import type { EventBus } from "./features/sync/event-bus";
 import { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionFileService, type ExtensionFileServiceDeps } from "./services/extension-file-service";
-import { createNotificationActivity } from "./services/notification-activity";
 import { createPersonalHistoryService } from "./services/personal-history/service";
 import type { createProjectWork } from "./services/project-work";
 import { createSettingsService } from "./services/settings-service";
@@ -89,7 +88,6 @@ export const createCoreDomainServices = (input: {
     eventBus,
     storageRoot,
     projectWork: input.projectWork,
-    onNotificationChanged: createNotificationActivity(dbs.activityEventsDBService),
     workspaceHooks: createAppWorkspaceHooks(input.getCommandDeps, input.withLocalWorkspaceRoot),
   });
   const { fileService, projectService } = local;

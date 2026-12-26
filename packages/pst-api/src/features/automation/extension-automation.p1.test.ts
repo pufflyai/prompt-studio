@@ -1,7 +1,7 @@
 import { afterEach, expect, jest, test } from "bun:test";
 import { createAutomationDBService, createDb, createProjectsDBService } from "pst-db";
 import {
-  createSqliteAutomationTokensAppService,
+  createSqliteAutomationOwnersAppService,
   createSqliteProjectsAppService,
   openSqliteDatabase,
 } from "pst-db/sqlite";
@@ -13,7 +13,7 @@ import { createAutomationService } from "./automation-service";
 
 let closeDatabase: (() => void | Promise<void>) | undefined;
 let projects: ReturnType<typeof createProjectsDBService> | ReturnType<typeof createSqliteProjectsAppService>;
-let db: ReturnType<typeof createAutomationDBService> | ReturnType<typeof createSqliteAutomationTokensAppService>;
+let db: ReturnType<typeof createAutomationDBService> | ReturnType<typeof createSqliteAutomationOwnersAppService>;
 let service: ReturnType<typeof createAutomationService>;
 let projectId: string;
 let started: Promise<void>;
@@ -79,7 +79,7 @@ const setup = async (sqlite: boolean) => {
   if (sqlite) {
     const database = openSqliteDatabase({ home: ":memory:", experimental: true });
     closeDatabase = () => database.close();
-    db = createSqliteAutomationTokensAppService(database.db);
+    db = createSqliteAutomationOwnersAppService(database.db);
     projects = createSqliteProjectsAppService(database.db);
   } else {
     const database = await createDb({ path: ":memory:" });
@@ -111,7 +111,7 @@ const testBoth = (name: string, run: () => Promise<void>) => {
     });
 };
 
-testBoth("reuses extension principals and runs without machine tokens", async () => {
+testBoth("reuses extension principals and runs", async () => {
   const owners = await Promise.all([1, 2].map(() => db.getExtensionPrincipal({ projectId, extensionId })));
   expect(owners[0].id).toBe(owners[1].id);
   const run = await enqueue();
@@ -119,7 +119,6 @@ testBoth("reuses extension principals and runs without machine tokens", async ()
   if ("getRun" in db) {
     const stored = await db.getRun(projectId, run.id);
     expect(stored?.principal_id).toBe(owners[0].id);
-    expect(stored?.token_id).toBeNull();
   }
   await started;
 });
@@ -158,7 +157,7 @@ testBoth("rejects another extension's command and commands without automation en
   }
 });
 
-testBoth("validates the same strict input and key limits as machine runs", async () => {
+testBoth("validates strict input and key limits", async () => {
   await expectRejection(enqueue("")).toMatchObject({ code: "invalid_idempotency_key" });
   await expectRejection(enqueue("x".repeat(201))).toMatchObject({ code: "invalid_idempotency_key" });
   await expectRejection(enqueue("extra", { projectId: "foreign" })).toMatchObject({ code: "invalid_automation_input" });
@@ -186,7 +185,6 @@ test("recovers interrupted extension runs as retryable failures and publishes th
   const stored = await db.createRun({
     projectId,
     principalId: principal.id,
-    tokenId: null,
     commandId,
     idempotencyKey: "interrupted",
     inputHash: "hash",

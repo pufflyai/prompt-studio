@@ -55,7 +55,7 @@ const compare = (before: Snapshot, after: Snapshot) => {
 const seed = async (descriptor: { origin: string; token: string }, input: ProjectUpgradeInput) => {
   const api = upgradeApi(descriptor);
   const fixture = await seedUpgradeProject(api, input);
-  const manifest = await readUpgradeProject(api, fixture);
+  const manifest = await readUpgradeProject(api, fixture, "baseline");
   await record(input.evidence, "before", manifest);
   const tools = await installedProjectTools(api, fixture.id);
   await record(input.evidence, "installed-before", tools);
@@ -74,11 +74,11 @@ const verify = async (
   await record(evidence, "extension-upgrades", changes);
   await assertProjectToolsRetained(upgrade, state.fixture.id, state.tools, expectedVersions);
   await assertHomeOpens(upgrade, state.fixture.id);
-  const after = await readUpgradeProject(upgrade, state.fixture, state.manifest.files);
+  const after = await readUpgradeProject(upgrade, state.fixture, "candidate", state.manifest.files);
   await record(evidence, "after", after);
   compare(state.manifest, after);
   await editUpgradeProject(upgrade, state.fixture);
-  const edited = await readUpgradeProject(upgrade, state.fixture);
+  const edited = await readUpgradeProject(upgrade, state.fixture, "candidate");
   await record(evidence, "edited", edited);
   return edited;
 };
@@ -161,7 +161,7 @@ const verifyRestart = async (
   const api = upgradeApi(descriptor);
   await assertHomeOpens(api, fixture.id);
   await assertUpgradeEdit(api, fixture);
-  const restarted = await readUpgradeProject(api, fixture);
+  const restarted = await readUpgradeProject(api, fixture, "candidate");
   await record(evidence, "restarted", restarted);
   compare(edited, restarted);
 };

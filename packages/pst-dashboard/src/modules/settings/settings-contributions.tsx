@@ -20,7 +20,6 @@ import {
   AutomationSettingsPanel,
   CloudSettingsPanel,
   KeyboardShortcutsSettingsPanel,
-  MachineTokensPanel,
   ProjectDangerZone,
   ProjectFolderPanel,
   RuntimeSettingsPanel,
@@ -28,8 +27,7 @@ import {
   TemplateSettingsEditor,
 } from "./lazy-settings-panels";
 
-// The default settings entry opened by the command/sidenav. It is global, so it
-// stays reachable even when no project is selected.
+// Runtime defaults belong to the selected project.
 export const dashboardSettingsDefaultPanel = {
   id: "runtime",
   get title() {
@@ -44,7 +42,6 @@ const settingsViewIds = {
   keyboardShortcuts: "dashboard.settings.keyboard-shortcuts",
   projectFolder: "dashboard.settings.project-folder",
   template: "dashboard.settings.template",
-  machineTokens: "dashboard.settings.machine-tokens",
   dangerZone: "dashboard.settings.danger-zone",
 } as const;
 
@@ -53,19 +50,6 @@ const settingsItem = <TItem,>(input: WorkbenchPanelRenderInput, panelId: string)
   return typeof itemId === "string"
     ? (input.workbench.settings.getCollectionItem(panelId, itemId) as TItem | undefined)
     : undefined;
-};
-
-export const machineTokensSettingsPanel = {
-  kind: "view" as const,
-  id: "machine-tokens",
-  get title() {
-    return i18n.t("machineTokens", { ns: "settings" });
-  },
-  section: "project",
-  scope: "project" as const,
-  order: 50,
-  icon: "KeyRound",
-  viewId: settingsViewIds.machineTokens,
 };
 
 const registerAutomations = (ctx: WorkbenchModuleContext) => {
@@ -211,16 +195,6 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     },
   });
   ctx.views.registerView({
-    id: settingsViewIds.machineTokens,
-    get title() {
-      return i18n.t("machineTokens", { ns: "settings" });
-    },
-    body: {
-      kind: "react",
-      render: () => settingsContent(<MachineTokensPanel projectId={getDashboardSelectedProjectId(ctx)} />),
-    },
-  });
-  ctx.views.registerView({
     id: settingsViewIds.dangerZone,
     get title() {
       return i18n.t("projectSettings.extensionsPanel.detail.dangerZone", { ns: "projects" });
@@ -250,7 +224,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       return workbenchText("runtime");
     },
     section: "workbench",
-    scope: "global",
+    scope: "project",
     order: 10,
     icon: "Cpu",
     viewId: settingsViewIds.runtime,

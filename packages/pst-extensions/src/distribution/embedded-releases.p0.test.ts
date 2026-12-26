@@ -18,7 +18,7 @@ test("bundled published packages install offline through normal integrity checks
         name: "home",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: "^0.6.0" },
+        engines: { pstdio: "^0.7.0" },
       }),
     );
     await Bun.write(join(root, "extension.ts"), "export default {};");
@@ -26,7 +26,7 @@ test("bundled published packages install offline through normal integrity checks
     const release: RegistryRelease = {
       id: "alice.home",
       version: "1.0.0",
-      enginesPstdio: "^0.6.0",
+      enginesPstdio: "^0.7.0",
       sha256: packed.sha256,
       withdrawn: false,
     };

@@ -18,9 +18,6 @@ export const CloudSettingsPanel = lazyPanel(async () => ({
 export const KeyboardShortcutsSettingsPanel = lazyPanel(async () => ({
   default: (await import("./components/keyboard-shortcuts-settings-panel")).KeyboardShortcutsSettingsPanel,
 }));
-export const MachineTokensPanel = lazyPanel(async () => ({
-  default: (await import("./components/machine-tokens-panel")).MachineTokensPanel,
-}));
 export const ProjectDangerZone = lazyPanel(async () => ({
   default: (await import("./components/project-danger-zone")).ProjectDangerZone,
 }));

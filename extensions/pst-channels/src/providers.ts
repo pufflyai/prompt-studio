@@ -1,6 +1,7 @@
 import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { requireTaskAuthority } from "./authorization";
 import { deliver, describe } from "./contracts";
+import { isHostBusy } from "./host-busy";
 import type { Connection } from "./store";
 
 export const slack = "pstdio.channel-slack";
@@ -32,7 +33,11 @@ export const discoverProvider = async (ctx: ExtensionContextBase, provider: stri
   if (matches.length !== 1 || send.length !== 1) throw new Error("Install and enable a compatible channel provider.");
   const inspect = async (request: object) => {
     const result = await ctx.commands.execute(matches[0]!.command, { params: { request } });
-    if (!result.ok) throw new Error("Channel provider unavailable.");
+    if (!result.ok) {
+      if (isHostBusy(result.error)) throw result.error;
+      if (isHostBusy(result)) throw result;
+      throw new Error("Channel provider unavailable.");
+    }
     const d = result.value;
     if (
       !d ||

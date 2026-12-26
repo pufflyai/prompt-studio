@@ -1,13 +1,29 @@
 import { viewDataEvents, workbenchCommands } from "@pstdio/sdk/extensions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import type { TourChoice } from "../tour/model";
 import { useBenchmarks } from "../webview/client";
 import { createView } from "../webview/create-view";
 import type { Flags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
 const key = ["feature-flags"];
-const restartTour = () => window.parent.postMessage({ kind: "psdev.tour.restart" }, "*");
+const startTour = (index: number) => window.parent.postMessage({ kind: "psdev.tour.start", index }, "*");
+
+// Only the preview page knows the tours. This sandboxed view asks for them and hears back when one finishes.
+const useTours = () => {
+  const [tours, setTours] = useState<TourChoice[]>();
+  useEffect(() => {
+    if (!document.documentElement.hasAttribute("data-psdev-tour")) return;
+    const receive = (event: MessageEvent) => {
+      if (event.source === window.parent && event.data?.kind === "psdev.tour.list") setTours(event.data.tours);
+    };
+    window.addEventListener("message", receive);
+    window.parent.postMessage({ kind: "psdev.tour.list" }, "*");
+    return () => window.removeEventListener("message", receive);
+  }, []);
+  return tours;
+};
 
 const useFlag = (name: keyof Flags, save: (patch: Partial<Flags>) => Promise<Flags>) => {
   const queries = useQueryClient();
@@ -30,6 +46,7 @@ const useFlag = (name: keyof Flags, save: (patch: Partial<Flags>) => Promise<Fla
 const Widget = () => {
   const { client, host, t } = useBenchmarks();
   const queries = useQueryClient();
+  const tours = useTours();
   const execute = async (commandId: string, params: Partial<Flags> | { includePending: true }) => {
     const response = await host.call("commands.execute", { commandId, params });
     if (!response.outcome.ok) throw new Error(response.outcome.reason);
@@ -50,8 +67,6 @@ const Widget = () => {
   );
   const save = (patch: Partial<Flags>) => execute(workbenchCommands.updateFeatureFlags.id, patch);
   const controls = {
-    notifications_enabled: useFlag("notifications_enabled", save),
-    machine_tokens_enabled: useFlag("machine_tokens_enabled", save),
     teams_enabled: useFlag("teams_enabled", save),
     managed_extensions_enabled: useFlag("managed_extensions_enabled", save),
     sessions_widget_enabled: useFlag("sessions_widget_enabled", save),
@@ -59,7 +74,8 @@ const Widget = () => {
   return (
     <FeatureFlags
       t={t}
-      onRestartTour={document.documentElement.hasAttribute("data-psdev-tour") ? restartTour : undefined}
+      tours={tours}
+      onStartTour={startTour}
       flags={flags.data}
       controls={controls}
       error={flags.error?.message}

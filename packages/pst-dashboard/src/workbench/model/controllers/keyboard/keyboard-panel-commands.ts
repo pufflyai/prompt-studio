@@ -70,18 +70,18 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
     core.keyboard.select(
       workbenchText("repositionPanel"),
       visibleKeyboardRegions(core)
-        .filter((region) => core.shell.getPanelPositions(region).length)
+        .filter((region) => core.shell.getPanelMoves(region).length)
         .map((region, index) => ({
           key: String(index + 1),
           label: regionLabel(region),
           choose: () => {
             core.keyboard.select(
               workbenchText("panelPosition"),
-              core.shell.getPanelPositions(region).map((position, index) => ({
+              core.shell.getPanelMoves(region).map((position, index) => ({
                 key: String(index + 1),
                 label: workbenchText(position === "bottom" ? "bottomPosition" : position),
                 choose: () => {
-                  core.shell.repositionPanel(region, position);
+                  core.shell.movePanelToward(region, position);
                   core.keyboard.close(false);
                 },
               })),

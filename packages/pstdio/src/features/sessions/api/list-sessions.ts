@@ -1,6 +1,7 @@
 import { createClient } from "@pstdio/sdk/client";
 
 type ListOptions = {
+  details?: boolean;
   status?: string;
   agent?: string;
   workspaceId?: string;
@@ -13,5 +14,15 @@ type ListOptions = {
 };
 
 export const listSessions = async (baseUrl: string, projectId: string, options?: ListOptions) => {
-  return createClient({ baseUrl }).sessions.list(projectId, options);
+  const { details, status, archived, anchorType, anchorId, ...filters } = options ?? {};
+  const { sessions } = createClient({ baseUrl });
+  const rows = [];
+  for await (const row of sessions.iterate(projectId, {
+    ...filters,
+    status: status?.split(",") as import("@pstdio/sdk/resources").SessionStatus[] | undefined,
+    includeArchived: archived,
+    anchor: anchorType && anchorId ? { type: anchorType, id: anchorId } : undefined,
+  }))
+    rows.push(details ? await sessions.get(row.id) : row);
+  return rows;
 };

@@ -23,8 +23,6 @@ const covered = new Set([
   "session_queue_entries",
   "session_submissions",
   "credentials",
-  "automation_tokens",
-  "notifications",
   "preferences",
   "owners",
   "records",

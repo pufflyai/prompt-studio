@@ -4,6 +4,7 @@ import { historyOwnerKey } from "../core-records/history/identity";
 import { createCoreProjectInfo } from "../core-records/project-info";
 import type { RecordsService, RecordsSpaceConnection } from "../records/types";
 import type { RelayDeps } from "./deps";
+import { createNativeDocumentChannel } from "./native-document-channel";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import { reconcileProjectInfo } from "./project-info-owner";
 import { createPublishedToolActivation } from "./published-tool-activation";
@@ -70,7 +71,15 @@ export const startRecordsProjectSync = (input: {
         if (!active.aborted) connection.wake();
       });
   });
+  // Activity typing and editor presence share the project socket, independent of durable Records jobs.
+  const presence = createNativeDocumentChannel({
+    projectId: input.config.workbenchId,
+    deviceId: input.config.environmentId,
+    live: input.deps.nativeDocuments.live,
+    channel: input.live,
+  });
   const closeSpaces = async () => {
+    presence.clearSpace();
     const previous = spaces;
     spaces = [];
     binding?.abort();
@@ -102,6 +111,7 @@ export const startRecordsProjectSync = (input: {
         signal: attempt,
       });
       attempt.throwIfAborted();
+      presence.setSpace(keys.project);
       const common = {
         projectId: input.config.workbenchId,
         origin: input.config.relayOrigin,
@@ -167,7 +177,7 @@ export const startRecordsProjectSync = (input: {
     close: () => controller.abort(),
     done: connection.done.finally(async () => {
       stopChanges();
-      const stopped = await Promise.allSettled([closeSpaces(), projection, history?.close()]);
+      const stopped = await Promise.allSettled([closeSpaces(), presence.close(), projection, history?.close()]);
       const failures = stopped.filter((result) => result.status === "rejected").map((result) => result.reason);
       if (failures.length) throw new AggregateError(failures, "Records relay shutdown failed");
     }),

@@ -3,6 +3,14 @@ import { constants, mkdirSync, readdirSync, readFileSync, realpathSync, statSync
 import { copyFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 
+// A prior snapshot's generated entry embeds paths into the old generation.
+// Rebuild the bundle from source so those paths survive cache cleanup.
+const skipRevisionInput = (name: string, root: boolean) =>
+  name === "node_modules" ||
+  name === ".git" ||
+  name.startsWith(".pstdio-runtime-") ||
+  (root && name.endsWith(".pstdio-runtime-bundle.mjs"));
+
 export const visitRevisionFiles = (root: string, visit: (path: string, rel: string) => void) => {
   const directories = new Set<string>();
   const walk = (directory: string) => {
@@ -13,8 +21,7 @@ export const visitRevisionFiles = (root: string, visit: (path: string, rel: stri
       for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) =>
         a.name.localeCompare(b.name),
       )) {
-        if (entry.name === "node_modules" || entry.name === ".git" || entry.name.startsWith(".pstdio-runtime-"))
-          continue;
+        if (skipRevisionInput(entry.name, directory === root)) continue;
         const path = join(directory, entry.name);
         const stats = entry.isSymbolicLink() ? statSync(path, { throwIfNoEntry: false }) : entry;
         if (stats?.isDirectory()) walk(path);

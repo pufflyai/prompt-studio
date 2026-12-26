@@ -9,9 +9,10 @@ export const modelTable = (id: string) => {
   return `rm_rows_${id}`;
 };
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
-export const modelValueSql = (lane: "v" | "h" | "o", field: string) =>
-  `json_extract(data,${literal(`$.${JSON.stringify(lane)}.${JSON.stringify(field)}`)})`;
-export const modelValueTypeSql = (field: string) => `json_type(data,${literal(`$."v".${JSON.stringify(field)}`)})`;
+export const modelValueSql = (lane: "v" | "h" | "o", field: string, column = "data") =>
+  `json_extract(${column},${literal(`$.${JSON.stringify(lane)}.${JSON.stringify(field)}`)})`;
+export const modelValueTypeSql = (field: string, column = "data") =>
+  `json_type(${column},${literal(`$."v".${JSON.stringify(field)}`)})`;
 export const modelFieldTypeSql = (model: CompiledModel, field: string) =>
   isModelFileField(model.definition.fields[field])
     ? `json_extract(data,${literal(`$."t".${JSON.stringify(field)}`)})`
@@ -64,11 +65,11 @@ export interface ModelOrderColumn {
   sql: string;
   direction: "asc" | "desc";
 }
-export const modelNullRankSql = (field: string) =>
-  `CASE WHEN ${modelValueTypeSql(field)} IS NULL OR ${modelValueTypeSql(field)}='null' THEN 1 ELSE 0 END`;
-export const modelOrderValueSql = (model: CompiledModel, field: string) => {
+export const modelNullRankSql = (field: string, column = "data") =>
+  `CASE WHEN ${modelValueTypeSql(field, column)} IS NULL OR ${modelValueTypeSql(field, column)}='null' THEN 1 ELSE 0 END`;
+export const modelOrderValueSql = (model: CompiledModel, field: string, column = "data") => {
   const string = model.definition.fields[field].type === "string";
-  return `coalesce(${modelValueSql(string ? "o" : "v", field)},${string ? "''" : "0"})`;
+  return `coalesce(${modelValueSql(string ? "o" : "v", field, column)},${string ? "''" : "0"})`;
 };
 export const modelOrderColumns = (model: CompiledModel, order: readonly ModelOrder[]): ModelOrderColumn[] => [
   ...order.flatMap((entry) => {

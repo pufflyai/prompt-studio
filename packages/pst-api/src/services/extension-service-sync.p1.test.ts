@@ -118,7 +118,7 @@ testExtensionServices(
         sourceHash: "new-content",
         sourceRef: "https://example.test/tools@new#planner",
         version: "2.0.0",
-        manifest: { enginesPstdio: "^0.6.0" },
+        manifest: { enginesPstdio: `^${deps.extensionApiMode.apiVersion}` },
       });
     } finally {
       releaseStaleWrite.resolve();
@@ -130,7 +130,7 @@ testExtensionServices(
       source_hash: "new-content",
       source_ref: "https://example.test/tools@new#planner",
       version: "2.0.0",
-      manifest_json: { enginesPstdio: "^0.6.0" },
+      manifest_json: { enginesPstdio: `^${deps.extensionApiMode.apiVersion}` },
     });
     expect(current?.instance.enabled).toBe(true);
   },

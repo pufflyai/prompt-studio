@@ -1,4 +1,5 @@
 import { Button, Dialog, Stack } from "@chakra-ui/react";
+import { collectPages } from "@pstdio/sdk/client";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +37,7 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
   const queryKey = ["project-workspaces", projectId];
   const query = useQuery({
     queryKey,
-    queryFn: () => getApiClient().workspaces.list(projectId!),
+    queryFn: () => collectPages((page) => getApiClient().workspaces.query(projectId!, page)),
     enabled: Boolean(projectId),
     // A retry can return a usable folder before the background install settles.
     refetchInterval: ({ state }) =>

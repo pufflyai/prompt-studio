@@ -90,10 +90,12 @@ test("saved view pages preserve configured order and reject another board's curs
     await api.reorder(board, [third.id, first.id, second.id]);
     const page = await api.query(board, { limit: 2 });
     expect(page.items.map((view) => view.id)).toEqual([third.id, first.id]);
+    expect(page.defaultViewId).toBe(first.id);
     expect(page.next).toBeString();
     await f.reopen();
     const tail = await f.api().query(board, { limit: 2, after: page.next! });
     expect(tail.items.map((view) => view.id)).toEqual([second.id]);
+    expect(tail.defaultViewId).toBe(first.id);
     expect(tail.next).toBeNull();
     expect(await f.api().get(board, second.id)).toMatchObject({ title: "Second", boardId: board.id });
     const other = SDK.views(f.records(), {

@@ -21,7 +21,12 @@ import {
 import { PreparationUnavailableError } from "./preparation-error";
 import { inspectRevisionInputs } from "./prepare-revision";
 import { retainPreparedRevision } from "./prepared-cache";
-import { type PreparedExtensionRevision, prepareExtensionRevision } from "./prepared-revision";
+import {
+  canRebuildAdoptedSource,
+  type PreparedExtensionRevision,
+  prepareExtensionRevision,
+  rebuildAdoptedSource,
+} from "./prepared-revision";
 
 export type LoadedExtensionSource = {
   /** Path to the extension's package.json directory. */
@@ -120,6 +125,15 @@ const preparedApiError = (revision: PreparedExtensionRevision | undefined, mode:
     : null;
 };
 
+const loadManifest = (path: string, revision?: PreparedExtensionRevision) => {
+  if (!revision) return readPackageManifestMetadata(path);
+  return {
+    manifest: revision.manifest,
+    entryPath: join(path, revision.manifest.main),
+    diagnostics: revision.diagnostics,
+  };
+};
+
 export const loadExtensionPackage = async (
   pkg: ExtensionPackageRef,
   diagnostics: ExtensionDiagnostic[],
@@ -133,17 +147,7 @@ export const loadExtensionPackage = async (
     prepareRuntime?: (revision: PreparedExtensionRevision) => PrepareBackendRuntime | undefined;
   } = {},
 ): Promise<LoadedExtensionSource | null> => {
-  const {
-    manifest,
-    entryPath,
-    diagnostics: manifestDiagnostics,
-  } = options.preparedRevision
-    ? {
-        manifest: options.preparedRevision.manifest,
-        entryPath: join(pkg.path, options.preparedRevision.manifest.main),
-        diagnostics: options.preparedRevision.diagnostics,
-      }
-    : readPackageManifestMetadata(pkg.path);
+  const { manifest, entryPath, diagnostics: manifestDiagnostics } = loadManifest(pkg.path, options.preparedRevision);
   diagnostics.push(...manifestDiagnostics);
 
   if (!manifest || !entryPath) return null;
@@ -178,6 +182,8 @@ export const loadExtensionPackage = async (
       extensionApiMode,
       priority: "requested",
     });
+    if (canRebuildAdoptedSource(preparedRevision, extensionApiMode))
+      preparedRevision = await rebuildAdoptedSource(pkg.path, preparedRevision, extensionApiMode);
     await retainPreparedRevision(preparedRevision);
     const loaded = await loadDefinition(pkg.path, preparedRevision, options);
     definition = (

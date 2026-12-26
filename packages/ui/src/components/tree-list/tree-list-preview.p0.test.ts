@@ -1,13 +1,23 @@
 import { expect, test } from "bun:test";
 import { buildVirtualRows } from "./tree-list-model";
 import { treeMoveLayout } from "./tree-list-move-preview";
-import { treeListPreview, virtualTreePreview } from "./tree-list-preview";
+import { keepBelowHeader, treeListPreview, virtualTreePreview } from "./tree-list-preview";
 
 const sections = [
   { id: "root", nodes: [{ id: "sessions", label: "Sessions" }] },
   { id: "examples", label: "Examples", nodes: [{ id: "scribble", label: "Scribble" }] },
   { id: "empty", label: "Empty", nodes: [] },
 ];
+
+test("a section with children dropped immediately before its neighbor stays still", () => {
+  expect(
+    treeListPreview(sections, {
+      id: "section:examples",
+      height: 64,
+      target: { kind: "section", id: "empty", edge: "before" },
+    }),
+  ).toBeNull();
+});
 
 test("a row moving into another tree makes space before the destination", () => {
   const drag = { id: "search", height: 32, target: { kind: "node", id: "scribble", edge: "before" } } as const;
@@ -93,4 +103,94 @@ test("a group highlight follows its displaced header when dragging down from abo
     target: { kind: "node", id: "scribble", edge: "after" },
   })!;
   expect(preview.groupInsets).toEqual({ top: -28, bottom: 0 });
+});
+
+test("fixed history rows accept drops without opening a reorder gap or hiding the source", () => {
+  const source = { id: "session", height: 32 };
+  const tree = {
+    sections: [
+      {
+        id: "pinned",
+        nodes: [{ id: "pin", label: "Pinned session", canDrop: true, canReorder: false, reorderPreview: true }],
+      },
+      {
+        id: "history",
+        nodes: [
+          { id: source.id, label: "Session", canDrag: true, canReorder: false },
+          { id: "yesterday", label: "Yesterday", canDrop: true, canReorder: false, disabled: true },
+          { id: "older", label: "Older session", canDrop: true, canReorder: false },
+        ],
+      },
+    ],
+  };
+  for (const id of ["yesterday", "older", source.id]) {
+    expect(treeMoveLayout(tree, source, { id, position: "after" }).offsets.size).toBe(0);
+  }
+  expect(treeMoveLayout(tree, source, { id: "pin", position: "before" }).offsets.get("pin")).toBe(32);
+});
+
+test("dropping a row back in its original slot leaves the tree still", () => {
+  const tree = {
+    sections: [
+      {
+        id: "files",
+        nodes: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+      },
+    ],
+  };
+  expect(treeMoveLayout(tree, { id: "a", height: 24 }, { id: "b", position: "before" }).offsets.size).toBe(0);
+});
+
+test("outdenting before the next sibling keeps a target even when the visible order stays put", () => {
+  const tree = {
+    expandedNodeIds: ["folder"],
+    sections: [
+      {
+        id: "files",
+        nodes: [
+          { id: "folder", label: "Folder", children: [{ id: "child", label: "Child" }] },
+          { id: "next", label: "Next" },
+        ],
+      },
+    ],
+  };
+  expect(
+    treeMoveLayout(tree, { id: "child", height: 24 }, { id: "next", position: "before" }).offsets.get("next"),
+  ).toBe(0);
+});
+
+test("the last row leaving a labeled group still previews at the same numeric slot", () => {
+  const target = { kind: "section", id: "examples", edge: "after" } as const;
+  expect(treeListPreview(sections, { id: "scribble", height: 32, target })).not.toBeNull();
+  expect(treeListPreview(sections, { id: "scribble", height: 32, target: { ...target, edge: "inside" } })).toBeNull();
+});
+
+test("a row dragged up into a pinned header pushes the main rows down with it", () => {
+  const node = (id: string) => ({ id, label: id });
+  const all = [
+    { id: "pinned", nodes: [node("home")] },
+    { id: "main", nodes: [node("reports"), node("chats"), node("files")] },
+  ];
+  const target = { kind: "node", id: "home", edge: "before" } as const;
+  const preview = treeListPreview(all, { id: "chats", height: 28, target })!;
+  expect(["home", "reports", "files"].map(preview.offset)).toEqual([28, 28, 0]);
+});
+
+test("an empty group's message moves with its group", () => {
+  const groups = sections.map((section) => ({ ...section, emptyState: "Nothing here" }));
+  const drag = { id: "section:examples", height: 72, target: { kind: "section", id: "empty", edge: "after" } } as const;
+  const preview = treeListPreview(groups, drag)!;
+  const { offsets } = virtualTreePreview(buildVirtualRows(groups, ["examples", "empty"], []), drag.id, preview);
+  expect(preview.offset("section:empty")).toBe(-72);
+  expect([...offsets]).toContainEqual([expect.stringContaining("empty"), -72]);
+});
+
+test("a row leaving the pinned header does not pull the rows below under its edge", () => {
+  const drag = { id: "sessions", height: 28, target: { kind: "node", id: "scribble", edge: "after" } } as const;
+  const preview = keepBelowHeader(sections.slice(1), treeListPreview(sections, drag))!;
+  expect(preview.offset("scribble")).toBe(0);
+  expect(preview.offset("section:empty")).toBe(28);
 });

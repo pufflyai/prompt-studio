@@ -66,33 +66,29 @@ testWithApp("admits only one of concurrent creates using the same chosen session
   }
 });
 
-testWithApp("keeps a chosen queued session ID without admitting a second queue entry on retry", async (open) => {
-  const isolated = await createIsolatedApp(open, { deferExit: true });
+testWithApp("keeps a chosen active session ID without starting a second turn on retry", async (open) => {
+  const started = Promise.withResolvers<void>();
+  const isolated = await createIsolatedApp(open, { deferExit: true, onStart: () => started.resolve() });
   try {
-    const project = await createProject(isolated.app, "Queued automation sessions");
-    await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
+    const project = await createProject(isolated.app, "Active automation sessions");
     const headers = { "content-type": "application/json" };
-    const working = await isolated.app.request("/v1/sessions", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ project_id: project.id, title: "Working", agent: FAKE_ID, prompt: "Work" }),
-    });
-    expect(working.status).toBe(201);
     const id = crypto.randomUUID();
     const create = () =>
       isolated.app.request("/v1/sessions", {
         method: "POST",
         headers,
-        body: JSON.stringify({ id, project_id: project.id, title: "Queued", agent: FAKE_ID, prompt: "Next" }),
+        body: JSON.stringify({ id, project_id: project.id, title: "Active", agent: FAKE_ID, prompt: "Next" }),
       });
     const first = await create();
     expect(first.status).toBe(201);
-    expect(await first.json()).toMatchObject({ id, status: "queued" });
+    expect(await first.json()).toMatchObject({ id, status: "in_progress" });
+    await started.promise;
     const retry = await create();
     expect(retry.status).toBe(409);
-    const entries = await isolated.deps.sessionQueueEntriesService.listPending();
-    expect(entries.filter((entry) => entry.session_id === id)).toHaveLength(1);
+    expect(await isolated.deps.sessionQueueEntriesService.listPending()).toEqual([]);
+    expect(isolated.harness.start).toHaveBeenCalledTimes(1);
   } finally {
+    isolated.harness.completeAll();
     await isolated.close();
   }
 });

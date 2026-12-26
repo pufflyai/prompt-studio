@@ -1,5 +1,6 @@
-import { teamInviteRecipientSchema } from "pst-sync-contracts";
 import { z } from "zod";
+import { admissionList } from "./admission-policy";
+import { githubId } from "./github-id";
 
 // A service address may include a path, such as https://base.prompt.studio/accounts.
 const origin = z
@@ -29,9 +30,22 @@ const schema = z
     directoryAccounts: z.array(z.string().min(1)).optional(),
     secret: z.string().min(32),
     projectDeletionRelayToken: serviceToken.optional(),
-    googleClientId: z.string().min(1),
-    googleClientSecret: z.string().min(1),
-    signInAllowlist: z.array(teamInviteRecipientSchema).min(1).optional(),
+    googleClientId: z.string().trim().min(1).optional(),
+    googleClientSecret: z.string().trim().min(1).optional(),
+    github: z
+      .strictObject({
+        clientId: z.string().trim().min(1),
+        clientSecret: z.string().trim().min(1),
+        organization: z
+          .string()
+          .regex(/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i)
+          .optional(),
+        organizationId: githubId.optional(),
+        userIds: z.array(githubId).min(1).optional(),
+      })
+      .refine(({ organization, organizationId }) => !!organization === !!organizationId)
+      .optional(),
+    signInAllowlist: admissionList.optional(),
     microsoft: z
       .strictObject({
         clientId: z.uuid(),
@@ -42,6 +56,11 @@ const schema = z
     sessionUpdateAgeSeconds: seconds,
     accessLifetimeSeconds: seconds,
   })
+  .refine(
+    ({ googleClientId, googleClientSecret, github, microsoft }) =>
+      Boolean(googleClientId) === Boolean(googleClientSecret) && Boolean(googleClientId || github || microsoft),
+  )
+  .refine(({ github, signInAllowlist }) => !github || !signInAllowlist || !!github.userIds)
   .refine((value) => value.sessionUpdateAgeSeconds < value.sessionLifetimeSeconds)
   .refine(
     ({ workspaceApiBaseUrl, origin, audience }) =>

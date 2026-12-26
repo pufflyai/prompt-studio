@@ -45,7 +45,7 @@ export default defineExtension({
 - `params` declares the inputs. The dashboard builds forms from them, and `pst` turns them into flags.
 - `cli: true` makes the command available as `pst <publisher>.<name> <command-id>`.
 - `palette` adds the command to search. Toolbar and row actions point to the command with `command: <command>.ref`.
-- `automation: true` lets a scoped machine token run the command for remote automation. It is separate from `cli`.
+- `automation: true` lets the owning extension enqueue the command as a durable job. It is separate from `cli`.
 
 Put the real work, such as checks and storage writes, in `run`. Return the saved state, including IDs, so the caller can use it in the next step. Add read or list commands when an agent needs to check what exists.
 

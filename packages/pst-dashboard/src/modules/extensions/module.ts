@@ -64,7 +64,7 @@ import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "
 import { createExtensionPageRefresh } from "./extension-page-refresh";
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
-import { registerExtensionsPage } from "./extensions-page";
+import { closeExtensionsDialog, registerExtensionsDialog } from "./extensions-dialog";
 import { replaceLegacyCloudContributions } from "./legacy-cloud-contributions";
 
 const resolveMetadata = (
@@ -100,7 +100,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
   ({
     id: "dashboard.extensions",
     activate(ctx: WorkbenchModuleContext) {
-      registerExtensionsPage(ctx);
+      registerExtensionsDialog(ctx);
       const owner = getRuntimeCollections();
       const executeCommand = input.executeCommand ?? executeExtensionCommand;
       const sharedQueries = getDashboardScopedQueries(owner);
@@ -252,6 +252,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         // until fresh metadata arrives — applyMetadata swaps contributions
         // synchronously, so the sidenav never renders entries whose presenters are gone.
         if (projectId !== previousProjectId || !projectId) {
+          closeExtensionsDialog(ctx);
           retiredSettings?.dispose();
           retiredSettings = undefined;
           metadataRefresh.clear();

@@ -76,31 +76,24 @@ test("the upgrade archives runs and activity, retaining only the latest occurren
     await writeFile(events, "{}\n");
     await expect(stageSqliteCore(input)).rejects.toThrow("history verification failed");
     expect(await readFile(events, "utf8")).toBe("{}\n");
-    // Delivery belongs to app startup after promotion. Staging never changes the copied inbox.
+    // Delivery belongs to app startup after promotion.
     const runtime = join(home, "test-runtime");
     await cp(join(home, "upgrade", "staged"), runtime, { recursive: true });
     const staged = openSqliteDatabase({ home: runtime, experimental: true });
     try {
-      const inbox = staged.sqlite.query("SELECT project_id,title,body FROM notifications");
-      deliverUpgradeNotifications(staged.db);
-      expect(inbox.all()).toEqual([]);
-      staged.sqlite.run("INSERT INTO meta(key,value) VALUES ('converted','true')");
-      expect(createSqliteMetaService(staged.db).get("converted")).toBe(true);
-      expect(createSqliteMetaService(staged.db).get("upgrade.interruptedRuns")).toEqual([{ projectId: "p", count: 2 }]);
-      staged.sqlite.exec(
-        "CREATE TRIGGER interrupt BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT,'interrupted'); END",
-      );
-      expect(() => deliverUpgradeNotifications(staged.db)).toThrow("interrupted");
-      staged.sqlite.exec("DROP TRIGGER interrupt");
-      deliverUpgradeNotifications(staged.db);
-      deliverUpgradeNotifications(staged.db);
-      expect(inbox.all()).toEqual([
-        {
-          project_id: "p",
-          title: "2 automation runs did not resume after the upgrade",
-          body: expect.stringContaining("idempotency key"),
-        },
-      ]);
+      const reports: unknown[] = [];
+      const report = (run: unknown) => reports.push(run);
+      deliverUpgradeNotifications(staged.db, report);
+      expect(reports).toEqual([]);
+      createSqliteMetaService(staged.db).set("converted", true);
+      expect(() =>
+        deliverUpgradeNotifications(staged.db, () => {
+          throw new Error("interrupted");
+        }),
+      ).toThrow("interrupted");
+      deliverUpgradeNotifications(staged.db, report);
+      deliverUpgradeNotifications(staged.db, report);
+      expect(reports).toEqual([{ projectId: "p", count: 2 }]);
       expect(staged.sqlite.query("SELECT value FROM meta WHERE key='upgrade.interruptedRuns'").get()).toBeNull();
     } finally {
       staged.close();

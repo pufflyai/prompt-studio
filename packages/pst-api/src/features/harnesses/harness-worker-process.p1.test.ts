@@ -22,6 +22,11 @@ const start = async (ctx, input) => {
   return { pending };
 };
 export default {
+  bind: async (_ctx,input)=>{
+    await input.bindCli(process.pid);
+    const done=Promise.withResolvers();
+    return {ownsCliShell:async pids=>pids.includes(process.pid),done:done.promise,stop:async()=>done.resolve({status:"completed"})};
+  },
   live: async (ctx, input, probe) => {
     const { pending } = await start(ctx, input);
     return {
@@ -240,3 +245,33 @@ test.each([
     }
   }
 }, 12_000);
+
+test("the host can verify a shell inside an isolated harness after start returns", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pstdio-harness-cli-"));
+  const entryPath = join(root, "extension.ts");
+  let worker: Awaited<ReturnType<typeof startBackendWorker>> | undefined;
+  try {
+    await writeFile(entryPath, fixture);
+    worker = await startBackendWorker({
+      command: backendWorkerCommand(),
+      env: createExtensionProcessEnvironment(),
+      entryPath,
+    });
+
+    let pid: number;
+    const session = (await invoke(worker, "bind", {} as HarnessContext, [
+      {
+        bindCli: async (provider: number) => {
+          pid = provider;
+        },
+      },
+    ])) as HarnessSession;
+    expect(await session.ownsCliShell!([process.pid])).toBe(false);
+    expect(await session.ownsCliShell!([pid!])).toBe(true);
+    await session.stop();
+    await session.done;
+  } finally {
+    await worker?.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});

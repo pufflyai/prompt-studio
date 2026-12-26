@@ -31,6 +31,5 @@ export const createWorkspaceSessionService = (deps: WorkspaceSessionServiceDeps)
     listByWorkspace: raw.listByWorkspace,
     listLinks: raw.listLinks,
     listSessionLinks: raw.listSessionLinks,
-    activeWorkspaceIds: raw.activeWorkspaceIds,
   };
 };

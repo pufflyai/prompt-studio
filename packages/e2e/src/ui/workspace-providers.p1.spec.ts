@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
@@ -75,14 +75,13 @@ test("the global workspace action uses declared cloud parameters without a repos
     });
     expect(enabled.ok(), await enabled.text()).toBe(true);
     await row.click();
-    const capacity = await (await request.get(`${uiOrigin}/v1/workspaces/capacity`)).json();
-    await page.getByText(capacity.deviceName, { exact: true }).filter({ visible: true }).click({ button: "right" });
+    await page.getByText(hostname(), { exact: true }).filter({ visible: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
     const dialog = page.frameLocator('iframe[title="Workspace action"]');
     await dialog.getByRole("textbox", { name: "Environment image" }).fill("documents");
     await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
     await expect(page).toHaveURL(/extensions\/pstdio.workspaces\/overview/);
-    const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+    const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
     expect(workspaces).toContainEqual(
       expect.objectContaining({
         root_path: null,
@@ -128,15 +127,14 @@ harnessTest(
       }, projectId!);
       await page.goto(`/projects/${projectId}`);
       await (await showSidenavEntry(page, "Workspaces")).click();
-      const capacity = await (await request.get(`${uiOrigin}/v1/workspaces/capacity`)).json();
-      await page.getByText(capacity.deviceName, { exact: true }).filter({ visible: true }).click({ button: "right" });
+      await page.getByText(hostname(), { exact: true }).filter({ visible: true }).click({ button: "right" });
       await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
       const dialog = page.frameLocator('iframe[title="Workspace action"]');
       await dialog.getByRole("button", { name: "main", exact: true }).click();
       await dialog.getByRole("menuitem", { name: "feature/base", exact: true }).click();
       await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
       await expect(page).toHaveURL(/extensions\/pstdio.workspaces\/workspace\?resource=/);
-      const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+      const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
       const workspace = workspaces.find((item: { is_default: boolean }) => !item.is_default);
       expect(workspace).toMatchObject({
         provider_id: "pstdio.worktree",

@@ -3,7 +3,6 @@ import type { SqliteDbClient } from "../db/connection.sqlite";
 import {
   files,
   installed_extension_sources,
-  notifications,
   project_extensions,
   projects,
   sessions,
@@ -17,7 +16,7 @@ import { enrichLocalResource } from "./resource-views";
 import { readSqliteStoredSettings } from "./settings";
 import { workspaceSessionLink } from "./workspace-link";
 
-const localTables = { notifications, sessions, workspaces, files, projects, installed_extension_sources };
+const localTables = { sessions, workspaces, files, projects, installed_extension_sources };
 type LocalTable = keyof typeof localTables;
 type Deletion = { table: LocalTable | "workspace_sessions"; id: string };
 
@@ -51,15 +50,14 @@ const collectLocalDeletes = (db: CoreClient, root: LocalTable, id: string) => {
   deleted.push(...removedSessions.map(({ id }) => ({ table: "sessions" as const, id })));
   deleted.push(...removedWorkspaces.map(({ id }) => ({ table: "workspaces" as const, id })));
   if (root === "projects") {
-    for (const name of ["notifications", "files"] as const)
-      deleted.push(
-        ...db
-          .select({ id: localTables[name].id })
-          .from(localTables[name])
-          .where(eq(localTables[name].project_id, id))
-          .all()
-          .map(({ id }) => ({ table: name, id })),
-      );
+    deleted.push(
+      ...db
+        .select({ id: files.id })
+        .from(files)
+        .where(eq(files.project_id, id))
+        .all()
+        .map(({ id }) => ({ table: "files" as const, id })),
+    );
     deleted.push({ table: "projects", id });
   }
   return deleted;
@@ -87,7 +85,6 @@ export const createSqliteSyncState = (db: SqliteDbClient, links: LocalResourceLi
       return {
         projects: tx.select().from(projects).where(isNull(projects.deleted_at)).all(),
         installed_extension_sources: tx.select().from(installed_extension_sources).all(),
-        notifications: tx.select().from(notifications).all(),
         sessions: localSessions,
         workspaces: tx.select(workspaceColumns).from(workspaces).where(isNull(workspaces.deleted_at)).all(),
         files: tx.select(fileColumns).from(files).all(),

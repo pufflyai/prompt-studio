@@ -1,24 +1,22 @@
 import type { HarnessContext } from "@pstdio/sdk/extensions";
 
+const unavailable = async () => {
+  throw new Error("No connections are configured in this test");
+};
+
+const fixtureConnections = {
+  request: unavailable,
+  oauthStatus: unavailable,
+  callTool: unavailable,
+  stream: async function* () {
+    yield { type: "end" } as const;
+  },
+};
+
 export const ctx: HarnessContext = {
   extensionId: "pstdio.harness-open-code",
   name: "harness-open-code",
-  connections: {
-    ...{
-      oauthStatus: async () => {
-        throw new Error("No fixture connection");
-      },
-      callTool: async () => {
-        throw new Error("No fixture connection");
-      },
-    },
-    request: async () => {
-      throw new Error("No connections are configured in this test");
-    },
-    stream: async function* () {
-      yield { type: "end" } as const;
-    },
-  },
+  connections: fixtureConnections,
   process: {
     ...{
       spawn: () => {

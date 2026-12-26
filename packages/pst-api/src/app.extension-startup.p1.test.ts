@@ -22,7 +22,7 @@ testProjectHome("opens the app while extension connection cleanup is still pendi
     await entered.promise;
     const handle = await Promise.race([opening, Bun.sleep(1_000).then(() => null)]);
     expect(handle).not.toBeNull();
-    expect((await handle!.app.request("/v1/projects")).status).toBe(200);
+    expect((await handle!.app.request("/v1/projects/query")).status).toBe(200);
     let closed = false;
     const closing = handle!.close().then(() => {
       closed = true;
@@ -68,7 +68,7 @@ testProjectHome(
       await entered.promise;
       const handle = await Promise.race([opening, Bun.sleep(1_000).then(() => null)]);
       expect(handle).not.toBeNull();
-      expect((await handle!.app.request("/v1/projects")).status).toBe(200);
+      expect((await handle!.app.request("/v1/projects/query")).status).toBe(200);
       expect(await handle!.deps.extensionService.listProjectExtensionInstances(project.id)).toHaveLength(0);
 
       release.resolve();

@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname } from "node:path";
 import { resourceEvents } from "pst-api-contracts/extension-kernel";
 import type { CreateAppInput } from "./app-contracts";
 import { createAppFileWritePolicy, createAppSettingsService, createAppWorkspaceHooks } from "./app-domain-services";
@@ -20,7 +20,6 @@ import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createProjectWork } from "./services/project-work";
 import { createNativeFieldSessions } from "./services/records-native/field-sessions";
 import { publishResourceAnchorChanges } from "./services/resource-anchor-events";
-import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import { createSqliteAppLifetime } from "./sqlite-app-lifetime";
 
 type HostInput = Pick<CreateAppInput, "config" | "lifecycle"> & {
@@ -131,20 +130,12 @@ export const openSqliteAppHost = async (input: HostInput) => {
     const settingsService = await createAppSettingsService({
       settingsDb: state.app.settingsDBService,
       eventBus,
-      onCapacityAvailable: sessions.drainSessionQueue,
-    });
-    const workspaceCapacityService = createWorkspaceCapacityService({
-      path: join(storageRoot, "device-workspace-capacity.json"),
-      deviceId,
-      activeWorkspaceIds: domain.workspaceSessionService.activeWorkspaceIds,
-      onCapacityAvailable: sessions.drainSessionQueue,
     });
     const automationService = createAutomationService({
       experimental: true,
       automationDBService: state.app.automationDBService,
       getCommandDeps,
       maxRunsPerMinute: config.automation.runsPerMinute,
-      projectWork,
     });
     const automation = createSqliteAppLifetime("automation", automationService.close);
     stops.push(automation.close);
@@ -168,7 +159,6 @@ export const openSqliteAppHost = async (input: HostInput) => {
         sessionQueueLifecycle: sessions.sessionQueueLifecycle,
         sessionQueueEntriesService,
         settingsService,
-        workspaceCapacityService,
         automationService: { ...automationService, close: automation.close },
       },
     };

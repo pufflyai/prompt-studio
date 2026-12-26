@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createAppSkillService } from "./app-skills";
-import { listSkillsHandler, listSkillsRoute } from "./features/skills/endpoints/list-skills";
 import { querySkillsHandler, querySkillsRoute } from "./features/skills/endpoints/query-skills";
 import { skillCatalogFixture } from "./services/records-skills/catalog.fixture";
 import type { AppBindings } from "./types";
@@ -32,20 +31,20 @@ test("the selected Records provider exposes its actual admitted skill catalog", 
     });
     expect(service.storage).toBe("records");
     expect((await service.getByName("p", "review"))?.files[0]?.content).toBe("# Review");
-    const app = new OpenAPIHono<AppBindings>()
-      .openapi(listSkillsRoute, listSkillsHandler({ skillService: service }))
-      .openapi(querySkillsRoute, querySkillsHandler({ skillService: service }));
-    const list = await app.request("/projects/p/skills");
-    expect(list.status).toBe(200);
-    expect((await list.json())[0]).toMatchObject({
-      name: "review",
-      sourceKind: "extension",
-      extensionId: "example.skills",
-      files: [{ path: "SKILL.md", content: "# Review" }],
-    });
+    const app = new OpenAPIHono<AppBindings>().openapi(querySkillsRoute, querySkillsHandler({ skillService: service }));
     const page = await app.request("/projects/p/skills/query?limit=1");
     expect(page.status).toBe(200);
-    expect(await page.json()).toMatchObject({ items: [{ name: "review" }], nextCursor: null });
+    expect(await page.json()).toMatchObject({
+      items: [
+        {
+          name: "review",
+          sourceKind: "extension",
+          extensionId: "example.skills",
+          files: [{ path: "SKILL.md", content: "# Review" }],
+        },
+      ],
+      nextCursor: null,
+    });
   } finally {
     await service.close();
     await f.close();

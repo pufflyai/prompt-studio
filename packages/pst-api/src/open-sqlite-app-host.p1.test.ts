@@ -33,7 +33,6 @@ test("SQLite host boots the account, queue, settings and local history with one 
       expect((await first.domain.accountService.status()).login).toBeNull();
       await first.domain.projectService.create({ id: "p", name: "Local" });
       await first.domain.settingsService.update({
-        notifications_enabled: true,
         teams_enabled: true,
         managed_extensions_enabled: true,
       });
@@ -66,7 +65,6 @@ test("SQLite host boots the account, queue, settings and local history with one 
     try {
       expect(second.deviceId).toBe(deviceId);
       expect(await second.domain.settingsService.get()).toMatchObject({
-        notifications_enabled: true,
         teams_enabled: true,
         managed_extensions_enabled: true,
       });

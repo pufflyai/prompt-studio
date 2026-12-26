@@ -36,6 +36,13 @@
       "when": 1797134567029,
       "tag": "0004_active_extension_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798321907698,
+      "tag": "0005_retire_inbox_and_machine_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -189,8 +189,10 @@ describe("pst serve", () => {
       const project = (await createRes.json()) as { id: string; name: string };
       expect(project.name).toBe("serve-test");
 
-      const listRes = await fetch(`http://localhost:${port}/v1/projects`, { headers: runtimeAuthorization(home) });
-      const projects = (await listRes.json()) as { id: string; name: string }[];
+      const listRes = await fetch(`http://localhost:${port}/v1/projects/query`, {
+        headers: runtimeAuthorization(home),
+      });
+      const projects = (await listRes.json()).items as { id: string; name: string }[];
       expect(projects.some((p) => p.name === "serve-test")).toBe(true);
     },
     TEST_TIMEOUT,

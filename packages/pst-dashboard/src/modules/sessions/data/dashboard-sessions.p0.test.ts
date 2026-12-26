@@ -23,7 +23,7 @@ test("ten thousand observed sessions reuse their snapshot during unrelated sync 
     const snapshot = createDashboardSessions("cache-scale-project");
     expect(snapshot).toHaveLength(10_000);
     expect(snapshot[0].id).toBe("cache-scale-9999");
-    for (const table of ["files", "notifications", "settings", "extension_instances"] as const) {
+    for (const table of ["files", "board_views", "settings", "extension_instances"] as const) {
       const unrelated = getWriter(table)!;
       unrelated.upsert({ id: "cache-scale-unrelated", value: "changed" });
       expect(createDashboardSessions("cache-scale-project")).toBe(snapshot);

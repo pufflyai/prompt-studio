@@ -12,7 +12,6 @@ import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { openSessionStream } from "../../../test-utils/session-stream";
 import { describeProjectApp } from "../../../test-utils/test-project-home";
 import { testWithApp } from "../../../test-utils/test-with-app";
-import { waitForSyncEvent } from "../../../test-utils/wait-for-sync-event";
 import type { AppBindings } from "../../../types";
 import {
   createTestHarnessRecord,
@@ -20,6 +19,7 @@ import {
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
 import type { EventBus } from "../../sync/event-bus";
+import { waitForCompleted } from "./session-attachments.test-utils";
 
 const FAKE_ID = testHarnessId("fake");
 
@@ -73,17 +73,6 @@ const createFakeHarnessRecord = (): RuntimeHarnessRecord => {
     },
   });
 };
-
-const waitForSessionStatus = (bus: EventBus, sessionId: string, expectedStatus: string) =>
-  waitForSyncEvent(
-    bus,
-    (event) =>
-      event.table === "sessions" &&
-      event.op === "set" &&
-      (event.data as { id: string; status: string }).id === sessionId &&
-      (event.data as { id: string; status: string }).status === expectedStatus,
-    2_500,
-  );
 
 interface SSEEvent {
   event: string;
@@ -271,13 +260,13 @@ describeProjectApp("session stream", (setup) => {
     expect(createRes.status).toBe(201);
     const session = await createRes.json();
 
-    await waitForSessionStatus(eventBus, session.id, "completed");
+    await waitForCompleted({ app, eventBus }, session.id);
 
     const streamRes = await openSessionStream(app, session.id);
     expect(streamRes.status).toBe(200);
     const body = await streamRes.text();
 
-    expect(body).toContain('"status":"completed"');
+    expect(body.split("\n\n").map(parseSSEBlock)).toContainEqual({ event: "end", data: { status: "completed" } });
   });
 
   test("does not alter failed or cancelled status", async () => {
@@ -299,7 +288,7 @@ describeProjectApp("session stream", (setup) => {
       }),
     });
     const session = await createRes.json();
-    await waitForSessionStatus(eventBus, session.id, "completed");
+    await waitForCompleted({ app, eventBus }, session.id);
 
     // Force to failed
     await app.request(`/v1/sessions/${session.id}/status`, {
@@ -310,7 +299,7 @@ describeProjectApp("session stream", (setup) => {
 
     const streamRes = await openSessionStream(app, session.id);
     const body = await streamRes.text();
-    expect(body).toContain('"status":"failed"');
+    expect(body.split("\n\n").map(parseSSEBlock)).toContainEqual({ event: "end", data: { status: "failed" } });
   });
 });
 
@@ -398,9 +387,9 @@ describe("session stream active session replay", () => {
       const updatedMessages = applyConversationPatch([...initialMessages], liveEvent?.data as JsonPatch);
       expect(updatedMessages).toEqual([...initialMessages, liveMessage]);
 
-      const completed = waitForSessionStatus(replayEventBus, session.id, "completed");
+      const completed = waitForCompleted({ app: replayApp, eventBus: replayEventBus }, session.id);
       exit.resolve({ status: "completed" });
-      expect(await completed).toBeDefined();
+      await completed;
     } finally {
       readyForLivePatch.resolve();
       exit.resolve({ status: "completed" });
@@ -442,7 +431,7 @@ describe("session stream active session replay", () => {
         }),
       });
       const session = await createRes.json();
-      await waitForSessionStatus(overlapEventBus, session.id, "completed");
+      await waitForCompleted({ app: overlapApp, eventBus: overlapEventBus }, session.id);
 
       const followUpRes = await overlapApp.request(`/v1/sessions/${session.id}/follow-up`, {
         method: "POST",

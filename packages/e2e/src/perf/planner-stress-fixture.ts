@@ -66,9 +66,9 @@ export const configureStressViews = async (
   sorted: boolean,
 ) => {
   const path = `/v1/projects/${projectId}/boards/${plannerBoardId}/views`;
-  const listed = await api.get(path);
+  const listed = await api.get(path + "/query");
   assert(listed.ok(), await listed.text());
-  const { views } = (await listed.json()) as { views: SavedView[] };
+  const { items: views } = (await listed.json()) as { items: SavedView[] };
   const active = views[0];
   const sorts = sorted ? [{ attributeId: "created", direction: "desc" }] : [];
   const updated = await api.patch(`/v1/projects/${projectId}/board-views/${active.id}`, { data: { sorts } });
@@ -94,6 +94,14 @@ export const configureStressViews = async (
     });
     assert(created.ok(), await created.text());
   }
-  const final = (await (await api.get(path)).json()) as { views: SavedView[] };
-  assert.equal(final.views.length, count);
+  let total = 0;
+  let cursor: string | null = null;
+  do {
+    const response = await api.get(path + "/query", { params: cursor ? { cursor } : {} });
+    assert(response.ok(), await response.text());
+    const page = await response.json();
+    total += page.items.length;
+    cursor = page.nextCursor;
+  } while (cursor);
+  assert.equal(total, count);
 };
