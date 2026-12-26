@@ -1,7 +1,8 @@
 import { bucketOf } from "../core/ids";
 import { checkLimits } from "../core/limits";
 import { flatten } from "../core/paths";
-import type { Change, Json, RecordState, Save } from "../core/types";
+import { matchesText } from "../core/text";
+import type { Change, RecordState, Save } from "../core/types";
 import { ownerOf } from "../store/registry";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
@@ -44,11 +45,17 @@ export const canonicalChange = (record: RecordState) => {
   const change: Change = { id: record.id, kind: record.kind };
   if (record.deleted) change.del = true;
   else {
-    const textPaths = new Set(Object.keys(record.texts ?? {}));
-    const set: Record<string, Json> = {};
-    for (const [path, value] of Object.entries(flatten(record.val))) if (!textPaths.has(path)) set[path] = value;
+    // A previous schema can leave a graph behind after a plain write or deletion.
+    // The canonical field decides what to send when joining another replica.
+    const set = flatten(record.val);
+    for (const [path, state] of Object.entries(record.texts ?? {})) {
+      const value = set[path];
+      if (typeof value !== "string" || !matchesText(state, value)) continue;
+      change.text ??= {};
+      change.text[path] = state;
+      delete set[path];
+    }
     change.set = set;
-    if (textPaths.size) change.text = { ...record.texts };
   }
   return change;
 };
