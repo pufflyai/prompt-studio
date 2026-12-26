@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { gzipSync } from "node:zlib";
 import type { PageRecord, Save } from "pstdio-records";
 import { InvalidRecordsPayloadError } from "./decoder/errors";
-import { decodeBatch, decodePagePayload, decodeUpdatePayload, encode } from "./wire";
+import { decodeOwnedCore } from "./decoder/stream";
+import { decode, decodeBatch, decodePagePayload, decodeUpdatePayload, encode } from "./wire";
 
 const asset = { sha256: "a".repeat(64), byteLength: 3, mediaType: "text/plain; name=🌈" };
 const reference = {
@@ -30,6 +31,42 @@ const row: PageRecord = {
   rev: 0,
   deleted: false,
 };
+
+test("the decoder budgets inflated UTF-8 bytes across slices and descriptor replay", async () => {
+  const signal = new AbortController().signal;
+  const records = [{ ...row, texts: { "/body": "ordinary historical text 🌈 ".repeat(600) } }];
+  const page = { format: 2, records, assets: [reference] };
+  for (const [kind, value] of [
+    ["update", batch],
+    ["page", page],
+  ] as const) {
+    const limit = Buffer.byteLength(JSON.stringify(value));
+    expect(() => encode(value, limit - 1)).toThrow("decode budget");
+    const bytes = encode(value, limit);
+    await expect(decodeOwnedCore(bytes, kind, signal, limit - 1)).rejects.toThrow("decode budget");
+    const frame = await decodeOwnedCore(bytes, kind, signal, limit);
+    expect(await frame.assets([{ ownerId: reference.ownerId, asset }])).toEqual([reference]);
+    if (kind === "page") expect(frame.value).toEqual({ format: 2, records });
+  }
+});
+
+test("the frame writer and reader count the same bytes for native JSON string escapes", async () => {
+  const rows = [{ ...row, val: { note: "line one\u0085line two\n🌈" } }];
+  const limit = Buffer.byteLength(JSON.stringify(rows));
+  const result = await decodeOwnedCore(encode(rows, limit), "page", new AbortController().signal, limit);
+  expect(result.value).toEqual(rows);
+});
+
+test("summary and manifest decompression observes the local decode budget", () => {
+  const summary = { format: 2, epoch: 0, upToSeq: 1, devices: { author: 1 } };
+  for (const value of [summary, { ...summary, upToPos: 1, pages: { "1": reference.blobId } }]) {
+    const limit = Buffer.byteLength(JSON.stringify(value));
+    expect(() => encode(value, limit - 1)).toThrow("decode budget");
+    const bytes = encode(value, limit);
+    expect(() => decode(bytes, limit - 1)).toThrow("decode budget");
+    expect(decode(bytes, limit)).toEqual(value);
+  }
+});
 
 test("streamed batch and page metadata preserve field order independence and existing core values", async () => {
   expect((await decodeBatch(encode(batch), 1)).assets).toEqual([reference]);
