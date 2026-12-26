@@ -2,7 +2,7 @@ import { Button, Dialog, HStack, Icon, Input, Portal, Stack, Text } from "@chakr
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { CopyButton, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { Check, Database, Link2, Workflow } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 // Canvas frames can run without clipboard permission. Keep the same value selectable in that case.
 export const CopyValue = (props: { label: string; value: string; link?: boolean }) => {
@@ -67,70 +67,64 @@ export const CopyValue = (props: { label: string; value: string; link?: boolean 
   );
 };
 
-interface DetailRowProps {
-  heading: string;
-  narrow: boolean;
-  children: ReactNode;
-}
-
-const DetailRow = ({ heading, narrow, children }: DetailRowProps) => (
-  <Stack
-    as="section"
-    direction={narrow ? "column" : "row"}
-    align={narrow ? "stretch" : "center"}
-    gap={narrow ? "sm" : "md"}
-  >
-    <Text as="h2" textStyle="label/L/medium" minW="28" flexShrink="0">
-      {heading}
-    </Text>
-    {children}
-  </Stack>
-);
-
 const permissions = [
-  { icon: Database, description: "Read and save tickets in this project." },
-  { icon: Workflow, description: "Link workspaces and start agent sessions for tickets." },
+  { title: "Tickets", icon: Database, description: "Read and save tickets in this project." },
+  {
+    title: "Workspaces and agents",
+    icon: Workflow,
+    description: "Link workspaces and start agent sessions for tickets.",
+  },
 ];
 
 export const ProjectAccess = ({ narrow }: { narrow: boolean }) => (
-  <DetailRow heading="Project access" narrow={narrow}>
-    <Stack as="ul" listStyleType="none" direction={narrow ? "column" : "row"} flex="1" gap="sm">
-      {permissions.map(({ icon, description }) => (
-        <SimpleCard as="li" key={description} flex="1">
-          <SimpleCardBody px={narrow ? "xs" : "md"} py="sm">
-            <HStack gap="xs">
-              <Icon as={icon} boxSize="4" color="fg.muted" flexShrink="0" />
-              <Text textStyle="label/S/regular">{description}</Text>
+  <Stack as="section" gap="xs">
+    <Text as="h2" textStyle="label/L/medium">
+      Project access
+    </Text>
+    <Stack as="ul" listStyleType="none" gap="xs">
+      {permissions.map(({ title, icon, description }) => (
+        <SimpleCard as="li" key={title}>
+          <SimpleCardBody px="xs" py="sm">
+            <HStack gap="md" align={narrow ? "start" : "center"}>
+              <Icon as={icon} boxSize="5" color="fg.muted" flexShrink="0" />
+              <Stack
+                direction={narrow ? "column" : "row"}
+                align={narrow ? "start" : "center"}
+                gap={narrow ? "2xs" : "md"}
+              >
+                <Text as="h3" textStyle="label/M/medium" minW={narrow ? undefined : "56"}>
+                  {title}
+                </Text>
+                <Text textStyle="label/S/regular" color="fg.muted">
+                  {description}
+                </Text>
+              </Stack>
             </HStack>
           </SimpleCardBody>
         </SimpleCard>
       ))}
     </Stack>
-  </DetailRow>
+  </Stack>
 );
 
 interface DetailValueProps {
   label: string;
   value: string;
   narrow: boolean;
-  copyLabel?: string;
 }
 
-const DetailValue = ({ label, value, narrow, copyLabel }: DetailValueProps) => (
-  <HStack gap={narrow ? "3xs" : "2xs"} minW="0">
-    <Text
-      textStyle={narrow ? "label/XS" : "label/S/regular"}
-      minW={narrow ? "10" : undefined}
-      color="fg.muted"
-      flexShrink="0"
-    >
+const DetailValue = ({ label, value, narrow }: DetailValueProps) => (
+  <Stack direction={narrow ? "column" : "row"} align={narrow ? "start" : "center"} gap={narrow ? "0" : "xs"}>
+    <Text as="dt" textStyle="label/S/regular" color="fg.muted" minW="28">
       {label}
     </Text>
-    <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
-      {value}
-    </Text>
-    <CopyValue label={copyLabel ?? `Copy ${label.toLowerCase()}`} value={value} />
-  </HStack>
+    <HStack as="dd" gap="xs" maxW="full">
+      <Text textStyle={narrow ? "label/XS" : "label/S/regular"} fontFamily="mono" overflowWrap="anywhere">
+        {value}
+      </Text>
+      <CopyValue label={`Copy ${label.toLowerCase()}`} value={value} />
+    </HStack>
+  </Stack>
 );
 
 interface SourceProps {
@@ -140,11 +134,14 @@ interface SourceProps {
 }
 
 export const SourceDetails = ({ extension, available, narrow }: SourceProps) => (
-  <DetailRow heading="Source" narrow={narrow}>
-    <Stack direction={narrow ? "column" : "row"} gap={narrow ? "xs" : "md"} minW="0">
-      <DetailValue narrow={narrow} label="ID" copyLabel="Copy extension ID" value={extension.extensionId} />
+  <Stack as="section" gap="xs">
+    <Text as="h2" textStyle="label/L/medium">
+      Source
+    </Text>
+    <Stack as="dl" gap={narrow ? "xs" : "0"}>
+      <DetailValue narrow={narrow} label="Extension ID" value={extension.extensionId} />
       <DetailValue narrow={narrow} label="Registry" value="https://base.prompt.studio/psx/pstdio.planner" />
       {!available && <DetailValue narrow={narrow} label="Folder" value={extension.sourcePath} />}
     </Stack>
-  </DetailRow>
+  </Stack>
 );

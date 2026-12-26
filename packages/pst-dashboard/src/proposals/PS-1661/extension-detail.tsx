@@ -43,7 +43,7 @@ const DetailFrame = (props: DetailProps) => {
     <CopyValue link label="Copy link" value="https://example.com/projects/example/extensions/pstdio.planner" />
   );
   const header = (
-    <Stack gap="md" px={narrow ? "md" : "xl"} pt="lg" pb="md">
+    <Stack gap="sm" px={narrow ? "md" : "xl"} py="md">
       <Stack direction={narrow ? "column" : "row"} gap="md" align={narrow ? "stretch" : "center"}>
         <HStack gap="md" flex="1" minW="0">
           <Center
@@ -149,7 +149,7 @@ const DetailFrame = (props: DetailProps) => {
           <Stack gap="0" h="full" minH="0">
             {header}
             <ScrollArea flex="1" minH="0">
-              <Stack px={narrow ? "md" : "xl"} pb="lg" gap="lg">
+              <Stack px={narrow ? "md" : "xl"} pb="md" gap="md">
                 <ProjectAccess narrow={narrow} />
                 <ContributionFoldouts narrow={narrow} />
                 <SourceDetails extension={extension} available={available} narrow={narrow} />
