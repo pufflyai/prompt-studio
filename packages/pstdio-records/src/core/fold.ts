@@ -1,21 +1,19 @@
-import { ancestors, isUnder } from "./paths";
+import { isUnder } from "./paths";
 import { mergeText } from "./text";
 import type { Change, Save } from "./types";
 
-const overlap = (left: string, right: string) => left === right || isUnder(left, right) || isUnder(right, left);
-
-const requiresSeparateSave = (previous: Change, change: Change) => {
+const requiresSeparateSave = (previous: Change, change: Change, base: number) => {
   const paths = [...(change.unset ?? []), ...Object.keys(change.set ?? {})];
   // Replay applies text last within a change. If a text declaration was removed
   // offline, folding a later plain edit into that change would reverse their order.
-  const text = Object.keys(previous.text ?? {});
-  if (text.length && paths.some((path) => text.some((field) => overlap(path, field)))) return true;
-  // A later edit inside a replaced object must preserve its siblings and conflict base.
-  return paths.some((path) =>
-    ancestors(path).some((parent) => {
-      const value = previous.set?.[parent];
-      return value !== null && typeof value === "object" && !Array.isArray(value);
-    }),
+  if (paths.some((path) => Object.hasOwn(previous.text!, path))) return true;
+  // An earlier write can clear a conflict that a later, older base still sees.
+  if (paths.some((path) => previous.pbase![path] > (change.pbase?.[path] ?? base))) return true;
+  // A concurrent sibling edit can reject the parent but accept the child.
+  // Keep both conflict decisions and the order of object replacements.
+  const fields = [...Object.keys(previous.pbase!), ...Object.keys(previous.text!)];
+  return [...paths, ...Object.keys(change.text ?? {})].some((path) =>
+    fields.some((field) => isUnder(field, path) || isUnder(path, field)),
   );
 };
 
@@ -28,22 +26,13 @@ const foldChange = (target: Change, source: Change, base: number) => {
   const set = target.set!;
   let unset = target.unset!;
   const bases = target.pbase!;
-  const clearSets = (path: string) => {
-    for (const previous of Object.keys(set)) {
-      if (!overlap(previous, path)) continue;
-      // Replacing a locally-written ancestor also removed its old canonical children.
-      if (isUnder(path, previous) && !unset.includes(previous)) unset.push(previous);
-      delete set[previous];
-    }
-  };
   for (const path of source.unset ?? []) {
-    clearSets(path);
+    delete set[path];
     if (!unset.includes(path)) unset.push(path);
     bases[path] = source.pbase?.[path] ?? base;
   }
   for (const [path, value] of Object.entries(source.set ?? {})) {
-    clearSets(path);
-    unset = unset.filter((previous) => previous !== path && !isUnder(previous, path));
+    unset = unset.filter((previous) => previous !== path);
     target.unset = unset;
     set[path] = value;
     bases[path] = source.pbase?.[path] ?? base;
@@ -92,7 +81,8 @@ export const fold = (saves: Save[], device: string, nextId: () => string) => {
     // A competing create can have assigned this id a different kind while
     // we were offline. Preserve the outcome of each kind independently.
     const previous = records.get(change.id);
-    if (previous && (previous.change.kind !== change.kind || requiresSeparateSave(previous.change, change))) flush();
+    if (previous && (previous.change.kind !== change.kind || requiresSeparateSave(previous.change, change, save.base)))
+      flush();
     let target = records.get(change.id);
     if (!target) {
       target = {
