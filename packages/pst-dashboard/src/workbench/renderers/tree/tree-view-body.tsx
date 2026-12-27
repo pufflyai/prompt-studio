@@ -5,7 +5,7 @@ import {
   type TreeListMovePolicy,
   type TreeListSection,
 } from "@pstdio/ui";
-import { type ReactNode, type RefObject, useDeferredValue } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { useTreeScrollRestoration } from "./tree-presentation-state";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
@@ -33,17 +33,7 @@ interface TreeViewBodyProps {
   onNavigate: (event: Parameters<NonNullable<Parameters<typeof TreeList>[0]["onNavigate"]>>[0]) => void;
 }
 
-// A change of navigation level can replace every virtual row, drag target and tooltip.
-// Commit the main view and its keyboard focus first. Keep search and pinned controls live.
-export const TreeViewBody = ({ deferRows, ...props }: TreeViewBodyProps & { deferRows?: boolean }) => {
-  const rows = <TreeRows {...props} />;
-  const deferred = useDeferredValue(deferRows ? rows : null);
-  // Back to project removes the return control immediately. Its first frame
-  // must already contain the project rows, even if a nested render is pending.
-  return deferRows && deferred ? deferred : rows;
-};
-
-const TreeRows = (props: TreeViewBodyProps) => {
+export const TreeViewBody = (props: TreeViewBodyProps) => {
   // Restore after the new list has committed, so the former viewport cannot clamp the offset.
   const { restore } = props;
   useTreeScrollRestoration(
