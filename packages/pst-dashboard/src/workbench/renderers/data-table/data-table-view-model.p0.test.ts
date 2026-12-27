@@ -18,6 +18,7 @@ describe("data table renderer view model", () => {
     const actions = resolveDataTableRendererResourceActions(model.data[0]!, model.rowByData, () => [
       {
         key: "copy",
+        actionLayout: ["label", "icon"],
         label: "Copy",
         onSelect: () => {
           copied++;
@@ -26,6 +27,7 @@ describe("data table renderer view model", () => {
     ]);
     actions[0]?.onSelect();
     expect(actions[0]?.runOnSelect).toBe(true);
+    expect(actions[0]?.actionLayout).toEqual(["label", "icon"]);
     expect(copied).toBe(1);
   });
   test("starts a new read when a declared context value changes, and only then", () => {

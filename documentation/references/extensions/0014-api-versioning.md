@@ -63,6 +63,21 @@ API 0.6.8 adds optional `HarnessStartInput.bindCli` and `HarnessSession.ownsCliS
 for [native shell verification](0030-invocation-authority.md#native-shell-verification).
 Check for the host callback before using this transport.
 
+API 0.7.0 adds optional [React layout metadata](0004-contribution-api.md#compose-native-views)
+for all nine native view kinds. Existing declarations retain the default layout.
+Require `^0.7.0` or later and pin a supporting SDK for custom layouts. Isolated React entries keep
+the existing webview asset and capability contract.
+
+The pending API 0.7.0 release also adds [React actions and panels](0004-contribution-api.md#compose-actions-and-panels).
+Move `viewMenus` inside `renderView`, along with command `menus` and resource `menuSlots` for sessions, workspaces
+and resource kinds your extension owns. Keep `menus` for commands on projects or on public slots of other extensions,
+and keep a public slot while other extensions use it. The older declarations remain supported during deprecation. Wait for a supporting SDK and host before adopting the helpers.
+
+API 0.7.0 deprecates navigation trees owned by a page in the `content` slot, which replace the project navigation while
+that page is open. Existing trees keep working. See [Sidenav levels](0004-contribution-api.md#sidenav-levels) for what to
+use instead. The `workspacePages.create` and `workspacePages.form` references are deprecated too, because both are now
+dialogs. Run `workspaceCommands.create`, `workspaceCommands.rename` or `workspaceCommands.deleteEntry`.
+
 API 0.6.8 also lets webviews pass `preferProjectDefault` to `harnesses.read` to ignore the most recent picker choice. Check `usedProjectDefaults` before saving that selection. Older hosts omit it. A disabled project default returns no selection.
 
 API 0.6.8 adds the optional `installed` list to extension diagnostics. It reports

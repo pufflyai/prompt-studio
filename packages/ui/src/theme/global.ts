@@ -1,5 +1,17 @@
 import { chatMessageRowLayoutCss } from "./chat-message-row-layout";
 import { themeGeometryGlobalCss } from "./geometry";
+import { scrollbarTokens } from "./scrollbar-tokens";
+
+// `ScrollArea` draws its own rail. An element that scrolls without it gets a native one of the same size and color.
+const nativeScrollbarCss = {
+  "*::-webkit-scrollbar": { width: scrollbarTokens.size, height: scrollbarTokens.size },
+  "*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner": { background: "transparent" },
+  "*::-webkit-scrollbar-thumb": { background: scrollbarTokens.thumb, borderRadius: scrollbarTokens.radius },
+  "*::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active": { background: scrollbarTokens.thumbHover },
+  "@supports not selector(::-webkit-scrollbar)": {
+    "*": { scrollbarWidth: "thin", scrollbarColor: `{colors.${scrollbarTokens.thumb}} transparent` },
+  },
+};
 
 export const globalCss = {
   // Only Markdown editors paint these ranges. Universal highlights tax every workbench style change.
@@ -12,6 +24,7 @@ export const globalCss = {
     backgroundColor: "bg.accent-primary.default",
     color: "blacks.800",
   },
+  ...nativeScrollbarCss,
   ...chatMessageRowLayoutCss,
   ...themeGeometryGlobalCss,
   "@property --split-size": { syntax: '"<length>"', inherits: "true", initialValue: "0px" },

@@ -64,6 +64,37 @@ describe("WorkbenchWidgetHost", () => {
     );
     expect(markup.includes('aria-label="Resource activity"')).toBe(activity);
   });
+  test("a view that places Activity shows it once, under its body", () => {
+    const workbench = createWorkbench();
+    workbench.resources.registerKind({
+      kind: "note",
+      extensionId: "example.notes",
+      label: "Note",
+      activity: { capabilities: { comments: true }, api: createMemoryActivity(), watch: async () => {} },
+    });
+    workbench.views.registerView({
+      id: "content",
+      title: "Content",
+      body: { kind: "react", render: () => <span>Document</span> },
+      content: { extensionId: "example.notes", children: [{ kind: "body" }, { kind: "activity" }] },
+    });
+    const markup = renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <WorkbenchWidgetHost
+          workbench={workbench}
+          region="main"
+          placement={{
+            widgetId: "content:note",
+            contributionId: "content",
+            viewId: "content",
+            resource: { type: "note", extensionId: "example.notes", id: "note" },
+          }}
+        />
+      </WorkbenchThemeProvider>,
+    );
+    expect(markup.split('aria-label="Resource activity"')).toHaveLength(2);
+    expect(markup.indexOf("Document</span>")).toBeLessThan(markup.indexOf('aria-label="Resource activity"'));
+  });
   test("renders the View selected by the placement instead of the slot fallback", () => {
     const workbench = createWorkbench();
     workbench.views.registerView({
@@ -102,5 +133,47 @@ describe("WorkbenchWidgetHost", () => {
 
     expect(markup).toContain("Workspace changes");
     expect(markup).not.toContain("Workspace list");
+  });
+  test.each([
+    { panel: true, contained: true },
+    { panel: false, contained: false },
+  ])("a view with side panels keeps the region's height: $panel", ({ panel, contained }) => {
+    const workbench = createWorkbench();
+    workbench.views.registerView({
+      id: "inspector",
+      title: "Inspector",
+      body: { kind: "react", render: () => <span>Long form</span> },
+    });
+    workbench.views.registerView({
+      id: "canvas",
+      title: "Canvas",
+      body: { kind: "react", render: () => <span>Canvas</span> },
+      content: {
+        extensionId: "example.drawing",
+        children: [
+          ...(panel
+            ? [
+                {
+                  kind: "panel" as const,
+                  id: "inspector",
+                  view: { kind: "view" as const, extensionId: "example.drawing", id: "inspector" },
+                  side: "right" as const,
+                },
+              ]
+            : []),
+          { kind: "body" },
+        ],
+      },
+    });
+    const markup = renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <WorkbenchWidgetHost
+          workbench={workbench}
+          region="main"
+          placement={{ widgetId: "canvas", contributionId: "canvas", viewId: "canvas" }}
+        />
+      </WorkbenchThemeProvider>,
+    );
+    expect(markup.includes("contain:size")).toBe(contained);
   });
 });

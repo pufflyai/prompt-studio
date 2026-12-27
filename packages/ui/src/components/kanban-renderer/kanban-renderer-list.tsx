@@ -15,6 +15,11 @@ export interface KanbanRendererListItem {
   id: string;
   eyebrow?: string;
   title: string;
+  /** A property in its own column before the title. It replaces the eyebrow. */
+  lead?: { text: string; width?: number };
+  /** A muted property after the title. */
+  summary?: string;
+  emphasized?: boolean;
   /** Search text to mark in the title and eyebrow. */
   highlight?: string;
   isGroup?: boolean;

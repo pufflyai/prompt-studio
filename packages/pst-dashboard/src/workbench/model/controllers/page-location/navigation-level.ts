@@ -15,13 +15,7 @@ export interface NavigationLevelModes {
   getMode(id: string): Pick<WorkbenchModeContribution, "chrome"> | undefined;
 }
 
-// The registries that decide whether a page leaves the project navigation.
-export interface ProjectNavigationSources {
-  navigationTrees: NavigationTreeRegistry;
-  modes: NavigationLevelModes;
-}
-
-type ProjectNavigationInput = NavigationLevelsInput & ProjectNavigationSources;
+type ProjectNavigationInput = NavigationLevelsInput & { modes: NavigationLevelModes };
 
 const findPage = (location: PageLocation, pages: readonly WorkbenchPageContribution[]) =>
   pages.find(
@@ -57,15 +51,4 @@ export const resolveNavigationLevels = (input: NavigationLevelsInput) => {
     if (owner && !levels.some((level) => level.owner.id === owner.id)) levels.unshift({ owner, location: current });
   }
   return levels;
-};
-
-// The part of a location's parent chain that sits before the first page that leaves the project
-// navigation. A location that starts outside it has none, so its breadcrumb cannot lead the user back.
-// Every level counts here, including a page opened inside itself, which the level list folds into one.
-export const resolveRootLevelLocation = (input: ProjectNavigationInput) => {
-  let rootLevel = input.location;
-  for (let current = input.location; current; current = current.parent) {
-    if (leavesProjectNavigation(current, input)) rootLevel = current.parent;
-  }
-  return rootLevel;
 };

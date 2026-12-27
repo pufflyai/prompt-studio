@@ -4,6 +4,7 @@ import type {
   KeyframeLoopRange,
   KeyframeSelection,
   KeyframeTrack,
+  TimelineTimeUnit,
 } from "./keyframe-timeline.types";
 
 export const snapTime = (time: number, duration: number, fps: number) =>
@@ -50,8 +51,9 @@ export const sampleTrack = (track: KeyframeTrack, time: number) => {
   const b = keys[right];
   return a.value + (b.value - a.value) * eased((time - a.time) / (b.time - a.time), a.easing);
 };
-export const timeLabel = (time: number, fps: number) => {
+export const timeLabel = (time: number, fps: number, unit: TimelineTimeUnit = "timecode") => {
   const frame = Math.round(time * fps);
+  if (unit === "frames") return String(frame);
   const nominalFps = Math.round(fps);
   const seconds = Math.floor(frame / nominalFps);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}:${String(frame % nominalFps).padStart(2, "0")}`;

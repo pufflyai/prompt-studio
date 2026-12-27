@@ -55,14 +55,12 @@ test.each([
       executeCommand: async (id) => (id === "chat.action" ? action.promise : {}),
     });
     registrations.push(registration);
-    const element = getWorkbenchRenderers(workbench)
-      .getRenderer(viewId)!
-      .render({
-        workbench,
-        instance: { instanceId: "main", panelId: viewId, closable: true },
-        panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
-        refresh: () => undefined,
-      }) as ReactElement<{ session: ChatSession }>;
+    const element = getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+      workbench,
+      instance: { instanceId: "main", panelId: viewId, closable: true },
+      panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
+      refresh: () => undefined,
+    }) as ReactElement<{ session: ChatSession }>;
     const session = element.props.session;
     releases.push(session.retain());
     return session;
@@ -136,19 +134,17 @@ test("each conversation's draft is kept in the host's draft storage and returns 
       executeCommand: async () => ({}),
     });
     const session = (
-      getWorkbenchRenderers(workbench)
-        .getRenderer(viewId)!
-        .render({
-          workbench,
-          instance: {
-            instanceId: "main",
-            panelId: viewId,
-            closable: true,
-            resource: { type: "session", id: resourceId },
-          },
-          panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
-          refresh: () => undefined,
-        }) as ReactElement<{ session: ChatSession }>
+      getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({
+        workbench,
+        instance: {
+          instanceId: "main",
+          panelId: viewId,
+          closable: true,
+          resource: { type: "session", id: resourceId },
+        },
+        panel: { id: viewId, title: "Chat", region: "main", rendererId: viewId },
+        refresh: () => undefined,
+      }) as ReactElement<{ session: ChatSession }>
     ).props.session;
     const release = session.retain();
     return {

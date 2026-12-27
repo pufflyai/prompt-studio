@@ -181,6 +181,7 @@ const createTreeActionMenuItems = (input: CreateTreeContextMenuItemsInput) => {
         : undefined;
     items.push({
       id: action.id,
+      actionLayout: action.actionLayout,
       label,
       commandId: record?.command.id ?? action.commandId ?? action.inlineInput?.commandId,
       icon: icon ? <WorkbenchIcon name={icon} /> : undefined,

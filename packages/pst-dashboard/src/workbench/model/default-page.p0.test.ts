@@ -54,6 +54,7 @@ test("a valid restored destination takes precedence over a changed project defau
       },
       back() {},
       forward() {},
+      go: () => false,
       onPopState: () => ({ dispose() {} }),
     },
   });
@@ -86,6 +87,7 @@ test("an explicit ordinary page URL takes precedence over the project default", 
       },
       back() {},
       forward() {},
+      go: () => false,
       onPopState: () => ({ dispose() {} }),
     },
   });

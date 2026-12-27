@@ -18,6 +18,14 @@ const itemText = (state: "hover" | "focus") => {
   };
 };
 
+/** Like the destructive button: neutral at rest, red once the pointer or keyboard reaches it. */
+const destructiveItem = {
+  bg: "bg.error",
+  color: "fg.error",
+  "--chakra-colors-fg": "var(--chakra-colors-fg-error)",
+  "--chakra-colors-fg-muted": "var(--chakra-colors-fg-error)",
+};
+
 const highlightedItem = { bg: "bg.menu-item.hover", ...itemText("hover") };
 
 export const menuSlotRecipe = defineSlotRecipe({
@@ -42,7 +50,7 @@ export const menuSlotRecipe = defineSlotRecipe({
       gap: "xs",
       px: "sm",
       py: "2xs",
-      borderRadius: "0",
+      borderRadius: "2xs",
       bg: "transparent",
       color: "fg.menu-item.default",
       textStyle: "label/S/regular",
@@ -55,6 +63,11 @@ export const menuSlotRecipe = defineSlotRecipe({
       _highlighted: highlightedItem,
       _focusVisible: { bg: "bg.menu-item.focus", ...itemText("focus") },
       "&[data-type]": { ps: "sm" },
+      "&[data-destructive]:not([data-disabled])": {
+        _hover: destructiveItem,
+        _highlighted: destructiveItem,
+        _focusVisible: destructiveItem,
+      },
       _disabled: {
         cursor: "not-allowed",
         color: "fg.muted",
@@ -76,23 +89,25 @@ export const menuSlotRecipe = defineSlotRecipe({
     itemText: { flex: "1", minWidth: "0", textAlign: "left" },
     itemCommand: { marginInlineStart: "auto" },
 
+    // Rows sit inside the menu's padding. A separator still reaches both edges.
     separator: {
-      my: "0",
-      mx: "0",
+      my: "2xs",
+      mx: "-2xs",
       borderColor: "border.subtle",
     },
 
     content: {
       display: "flex",
       flexDirection: "column",
-      width: "17.5rem",
-      minWidth: "17.5rem",
-      maxWidth: "17.5rem",
+      // As wide as its longest row, within limits.
+      width: "max-content",
+      minWidth: "10rem",
+      maxWidth: "20rem",
+      // Keeps the menu off the edge of the panel it opens from.
+      my: "2xs",
       gap: "0",
       borderRadius: "xs",
-      p: "0",
-      px: "0",
-      py: "0",
+      p: "2xs",
       bg: "bg.menu-item.default",
       borderWidth: "1px",
       borderStyle: "solid",
@@ -109,6 +124,7 @@ export const menuSlotRecipe = defineSlotRecipe({
       references: {
         content: {
           bg: "bg",
+          p: "0",
           overflow: "hidden",
           minWidth: "0",
           maxWidth: "none",
@@ -117,7 +133,7 @@ export const menuSlotRecipe = defineSlotRecipe({
         },
       },
       commands: {
-        content: { minWidth: "0", maxWidth: "none", zIndex: "popover" },
+        content: { minWidth: "0", maxWidth: "none", p: "0", zIndex: "popover" },
         item: {
           _highlighted: {
             ...highlightedItem,
@@ -133,6 +149,7 @@ export const menuSlotRecipe = defineSlotRecipe({
       solid: { item: { _highlighted: highlightedItem } },
       panel: {
         content: {
+          p: "0",
           width: "64",
           minWidth: "64",
           maxWidth: "64",

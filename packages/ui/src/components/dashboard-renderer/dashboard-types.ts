@@ -75,6 +75,21 @@ export interface DashboardDataSource {
   colorSettings?: DashboardColorSettings;
 }
 
+/** The controls of the dashboard's header row. A part that does not apply right now draws nothing. */
+export interface DashboardHeaderParts {
+  title: ReactNode;
+  /** The caller's own `actions`. */
+  actions: ReactNode;
+  /** Starts editing. Shown while the dashboard is not being edited. */
+  edit: ReactNode;
+  addWidget: ReactNode;
+  display: ReactNode;
+  /** Why the last Apply failed. */
+  error: ReactNode;
+  cancel: ReactNode;
+  apply: ReactNode;
+}
+
 export interface DashboardRendererProps {
   value: DashboardDefinition;
   sources: DashboardDataSource[];
@@ -84,6 +99,8 @@ export interface DashboardRendererProps {
   title?: string;
   /** Caller-owned filters or refresh controls, kept above the scroll area. */
   actions?: ReactNode;
+  /** Arrange the header row: order the parts, add your own controls between them, or leave some out. */
+  header?: (parts: DashboardHeaderParts) => ReactNode;
   /** Replace the built-in header and place the dashboard controls in a caller-owned toolbar. */
   renderToolbar?: (controls: ReactNode) => ReactNode;
 }

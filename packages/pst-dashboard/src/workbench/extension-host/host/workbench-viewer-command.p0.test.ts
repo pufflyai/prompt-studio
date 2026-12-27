@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
-import type { NavigationTargetViewer } from "@pstdio/sdk/extensions";
+import type { NavigationTarget, NavigationTargetViewer } from "@pstdio/sdk/extensions";
+import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
 import {
   createResourceViewerFixture,
   viewerPage,
+  viewerPanel,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { executeWorkbenchExtensionCommandResponse } from "./workbench-extension-command";
@@ -135,3 +137,36 @@ test("a panel page hint cannot bypass its resource-kind binding or the expected 
     expect(w.pages.store.getState().location?.page).toEqual(viewerPage("other"));
   }
 });
+
+for (const closing of ["panel", "tab", "resource"] as const) {
+  test(`a late command result ${closing === "resource" ? "opens" : "does not reopen"} the Side Panel after its ${closing} went away`, async () => {
+    const { w, openSide, side, other } = createResourceViewerFixture();
+    other();
+    await openSide("draft", "draft");
+    const open = side();
+    const response = Promise.withResolvers<unknown>();
+    const target: NavigationTarget = { kind: "panel", panel: viewerPanel, resource: viewerResource("late") };
+    const pending = executeWorkbenchExtensionCommandResponse(
+      { projectId: "project", workbench: w, executeCommand: () => response.promise },
+      "open",
+    );
+    if (closing === "panel") w.shell.setRegionOpen("side", false);
+    if (closing === "tab") closeWorkbenchTab(w, open.instanceId, open.placementIdentity);
+    if (closing === "resource") w.closePlacement(open.placementIdentity!);
+    expect(w.sidePanel.getMode()).toBe("closed");
+    response.resolve({ outcome: { ok: true, status: "success", navigationRequests: [target] } });
+    await pending;
+    expect(w.sidePanel.getMode() === "closed").toBe(closing !== "resource");
+    // A command that starts after the panel closed still opens it.
+    await executeWorkbenchExtensionCommandResponse(
+      {
+        projectId: "project",
+        workbench: w,
+        executeCommand: () => ({ outcome: { ok: true, status: "success", navigationRequests: [target] } }),
+      },
+      "open",
+    );
+    expect(w.sidePanel.getMode()).not.toBe("closed");
+    expect(side().resource).toEqual(viewerResource("late"));
+  });
+}

@@ -1,3 +1,4 @@
+import { workbenchModes } from "pst-api-contracts";
 import { workbenchNavigationName, workbenchText } from "@/workbench/model/shared/localization";
 import { workbenchCommandPaletteMenuPath } from "../../registries/menus/workbench-menu-paths";
 import type { WorkbenchCore } from "../../workbench-core-types";
@@ -5,13 +6,17 @@ import { resolveNavigationLevels } from "./navigation-level";
 
 export const MODE_RETURN_COMMAND_ID = "workbench.action.navigateToRootLevel";
 
-export const modeReturnLabel = (core: WorkbenchCore) => {
-  const modeId = core.modes.getActiveModeId();
+const backToMode = (core: WorkbenchCore, modeId: string | undefined) => {
   const mode = modeId ? core.modes.getMode(modeId) : undefined;
   return workbenchText("backToMode", {
     name: workbenchNavigationName(mode?.label ?? mode?.id ?? workbenchText("mode")),
   });
 };
+
+export const modeReturnLabel = (core: WorkbenchCore) => backToMode(core, core.modes.getActiveModeId());
+
+/** The way out of an app, back to the project's own navigation. */
+export const projectReturnLabel = (core: WorkbenchCore) => backToMode(core, workbenchModes.project.id);
 
 export const registerModeNavigationShortcuts = (core: WorkbenchCore) => {
   core.commands.registerCommand(

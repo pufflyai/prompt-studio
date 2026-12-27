@@ -47,6 +47,7 @@ import {
   type MarkdownSourceSelection,
   MarkdownSourceSelectionPlugin,
 } from "./plugins/markdown-source-selection-plugin";
+import { MarkdownTripleClickPlugin } from "./plugins/markdown-triple-click-plugin";
 
 const INITIAL_IMPORT_TAG = "markdown-initial-import";
 
@@ -231,6 +232,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
                 {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
                 <MarkdownChecklistPlugin />
                 {isEditable ? <MarkdownEnterPlugin onSubmit={onSubmit} exportMarkdown={readDraft} /> : null}
+                <MarkdownTripleClickPlugin />
                 {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
                 <CodeHighlightingPlugin />
                 <ImportCodeBlocksPlugin />

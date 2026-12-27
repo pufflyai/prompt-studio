@@ -91,6 +91,8 @@ const kanbanRenderers = (metadata: WorkbenchExtensionMetadata): InternalWorkbenc
           ],
         }),
         id: view.id,
+        presentation: view.presentation,
+        content: view.content,
         headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
         extensionId: view.extensionId,
         title: view.title,
@@ -130,6 +132,8 @@ const dataTableRenderers = (
       {
         ...body,
         id: view.id,
+        presentation: view.presentation,
+        content: view.content,
         headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
         extensionId: view.extensionId,
         title: view.title,
@@ -148,6 +152,8 @@ const treeRenderers = (metadata: WorkbenchExtensionMetadata): InternalWorkbenchE
           {
             ...view.body,
             id: view.id,
+            presentation: view.presentation,
+            content: view.content,
             headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
             extensionId: view.extensionId,
             title: view.title,
@@ -164,6 +170,8 @@ const fileRenderers = (metadata: WorkbenchExtensionMetadata): InternalWorkbenchE
           {
             ...view.body,
             id: view.id,
+            presentation: view.presentation,
+            content: view.content,
             headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
             extensionId: view.extensionId,
             title: view.title,
@@ -183,6 +191,8 @@ const controlsRenderers = (
             ...view.body,
             toolbarActions: commandActions(view.body.toolbarActions),
             id: view.id,
+            presentation: view.presentation,
+            content: view.content,
             headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
             extensionId: view.extensionId,
             title: view.title,
@@ -203,6 +213,7 @@ const modes = (metadata: WorkbenchExtensionMetadata): InternalWorkbenchExtension
     regionSettings: mode.regionSettings,
     floatingPanels: mode.floatingPanels,
     canFullscreen: mode.canFullscreen,
+    singleHeader: mode.singleHeader,
     ...(mode.defaultTheme ? { defaultTheme: contributionRefId(mode.defaultTheme) } : {}),
     ...(mode.chrome
       ? {

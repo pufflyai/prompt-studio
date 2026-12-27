@@ -69,7 +69,7 @@ export const DateInput = (props: DateInputProps) => {
 
     return (
       <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {valueElement}
         </Flex>
@@ -106,7 +106,7 @@ export const DateInput = (props: DateInputProps) => {
           />
         </Box>
       ) : (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <Input
             className="nodrag"

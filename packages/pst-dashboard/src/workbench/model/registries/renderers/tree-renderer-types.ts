@@ -6,7 +6,7 @@ import type { CommandParamSchema, WorkbenchCommandExecutionContext } from "../co
 import type { MenuPath } from "../menus/menu-registry";
 import type { NavigationTarget } from "../navigation/navigation-registry";
 import type { ResourceRef } from "../resources/resource-registry";
-import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./renderer-registry";
+import type { WorkbenchRendererRegistry } from "./renderer-registry";
 
 export interface TreeQueryContext {
   /** Presentation state belongs to a resource/page, independently of the rendering surface. */
@@ -32,6 +32,7 @@ export interface TreeMoveContext extends TreeContext {
 }
 
 export interface TreeAction {
+  actionLayout?: import("@pstdio/sdk/extensions").ViewNode[];
   resourceMutation?: import("@pstdio/sdk/extensions").CommandDefinition["resourceMutation"];
   id: string;
   label?: string;
@@ -233,11 +234,6 @@ export interface TreeRendererPersistenceAdapter {
   setTreeStates(states: PersistedTreeRendererStates): void;
 }
 
-// The React layer supplies the actual rendering for a tree id when a widget
-// references it. Set once on workbench mount via setTreeRendererImplementation
-// so registerTreeRenderer can auto-register a renderer entry with the same id.
-export type TreeRendererImplementation = (input: WorkbenchPanelRenderInput & { treeId: string }) => unknown;
-
 export interface CreateTreeRendererRegistryInput {
   rendererRegistry: WorkbenchRendererRegistry;
   persistence?: TreeRendererPersistenceAdapter;
@@ -248,7 +244,6 @@ export type TreeRendererRefreshListener = (event: TreeRendererRefreshEvent) => v
 export interface TreeRendererRegistry {
   treeStore: WorkbenchStore<TreeRendererStoreState>;
   registerTreeRenderer(view: TreeRendererContribution, metadata?: ContributionMetadata): Disposable;
-  setTreeRendererImplementation(impl: TreeRendererImplementation): void;
   getTreeRenderer(id: string): RegisteredTreeRendererContribution | undefined;
   listTreeRenderers(): RegisteredTreeRendererContribution[];
   getBody(id: string, ctx?: TreeQueryContext): Promise<TreeViewSection[]>;
