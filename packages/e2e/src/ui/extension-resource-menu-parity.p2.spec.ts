@@ -60,8 +60,8 @@ test("Note actions share identity and rename the inactive subject across navigat
     await firstRow.click();
     const route = page.url();
     await secondRow.click({ button: "right" });
+    await expect.poll(async () => (await menuValues(page)).length).toBe(2);
     const expected = await menuValues(page);
-    expect(expected).toHaveLength(2);
     // Notes open as single pages, so the inactive note is renamed from its navigation row.
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
     const title = nav.getByRole("textbox", { name: "Title", exact: true });
@@ -81,7 +81,7 @@ test("Note actions share identity and rename the inactive subject across navigat
     await renamed.click();
     await expect(breadcrumb.getByText("Renamed while inactive", { exact: true })).toBeVisible();
     await openPageMenu(page);
-    expect(await menuValues(page)).toEqual(expect.arrayContaining(expected));
+    await expect.poll(() => menuValues(page)).toEqual(expect.arrayContaining(expected));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -107,8 +107,9 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     const route = page.url();
     await openPageMenu(page);
     const commandActions = async () => (await menuValues(page)).filter(({ label }) => label?.endsWith("artifact…"));
+    // Extension actions join the open menu when their query answers.
+    await expect.poll(async () => (await commandActions()).length).toBe(2);
     const expected = await commandActions();
-    expect(expected).toHaveLength(2);
     await page.getByRole("menuitem", { name: "Rename artifact…", exact: true }).click();
     const name = page.getByRole("textbox", { name: "Artifact name", exact: true });
     await expect(name).toHaveValue("Artifact B");
@@ -124,7 +125,7 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Artifact B renamed");
     await expect(page).toHaveURL(route);
     await openPageMenu(page);
-    expect(await commandActions()).toEqual(expected);
+    await expect.poll(commandActions).toEqual(expected);
     await page.keyboard.press("Escape");
     await execute(request, project.id, "artifacts", "rename-resource", {
       artifactId: b.artifactId,
