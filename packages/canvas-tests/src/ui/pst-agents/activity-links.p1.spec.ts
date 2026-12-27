@@ -21,7 +21,7 @@ test("a Supervisor reply opens a ticket in another project through the host and 
   // The link is initially hidden. Back must expand this same thread and reach the answer.
   await expect(latest).toBeInViewport();
   await expect(reply).toHaveCount(0);
-  await preview.getByRole("button", { name: "See all messages…" }).click();
+  await preview.getByRole("button", { name: "Show 28 additional messages" }).click();
   await expect(reply).toHaveCount(1);
   // Prompt Studio links render as resource controls that the host opens, not as browser links.
   await reply.getByRole("button", { name: "PS-7", exact: true }).click();
@@ -63,7 +63,7 @@ test("Back to All Activity loads older pages until the saved reply is shown", as
     "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowFromAllActivity",
   );
   const reply = preview.locator('[data-activity-item="linked"][data-activity-part="answer"]');
-  await preview.getByRole("button", { name: "See all messages…" }).click();
+  await preview.getByRole("button", { name: "Show 28 additional messages" }).click();
   await reply.getByRole("button", { name: "PS-7", exact: true }).click();
   await expect(preview.getByText(`Opened ${ticketPath}`)).toBeVisible();
   // No thread was selected, so only the reply is saved.
@@ -76,6 +76,9 @@ test("Back to All Activity loads older pages until the saved reply is shown", as
   // The first page arrives after mount and holds only newer messages.
   await expect(reply.getByRole("button", { name: "PS-7", exact: true })).toBeInViewport();
   await expect(preview.getByRole("button", { name: "← All activity" })).toHaveCount(0);
+  await preview.getByRole("button", { name: "Collapse messages" }).click();
+  await expect(reply).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Show 28 additional messages" })).toBeVisible();
 });
 
 test("opening a standalone Planner change clears the previous message target", async ({ page }) => {

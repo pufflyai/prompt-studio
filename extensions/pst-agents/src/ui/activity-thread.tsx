@@ -1,7 +1,7 @@
 import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { useState } from "react";
-import { type PlannerChange, threadRows } from "./activity-feed";
+import { type MouseEvent, useRef, useState } from "react";
+import { type PlannerChange, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
 import { ActivityTimeline, TimelineEvent } from "./activity-timeline";
 import type { ActivityTurn, ActivityViewProps } from "./activity-view";
@@ -21,6 +21,8 @@ const SendIcon = resolveIconComponent("send");
 
 const ChangeIcon = resolveIconComponent("circle-dashed");
 const SessionIcon = resolveIconComponent("message-circle");
+const ExpandIcon = resolveIconComponent("chevrons-up-down");
+const CollapseIcon = resolveIconComponent("chevrons-down-up");
 const relative = new Intl.RelativeTimeFormat(undefined, {
   style: "narrow",
   numeric: "auto",
@@ -83,7 +85,7 @@ function Message({
   root = false,
   divider = false,
 }: {
-  row: ReturnType<typeof threadRows>[number];
+  row: ThreadRow;
   view: ActivityViewProps;
   root?: boolean;
   divider?: boolean;
@@ -151,8 +153,14 @@ function Message({
 export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityViewProps }) {
   const { t, onThread, onAction } = view;
   const [first] = turns;
-  const [expanded, setExpanded] = useState(false);
-  const rows = threadRows(turns, expanded, view.focus);
+  const [expansion, setExpansion] = useState<boolean>();
+  const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const toggleMessages = (event: MouseEvent<HTMLButtonElement>) => {
+    setExpansion(!expanded);
+    // The control moves between the replies and the header. Keep keyboard focus on it.
+    if (event.detail === 0) requestAnimationFrame(() => toggle.current?.focus());
+  };
   const header = first.isAutomated && !first.opening && first.posts?.length;
   const root = header ? { item: first, part: "header" } : rows[0];
   const replies = header ? rows : rows.slice(1);
@@ -160,6 +168,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
   const canReply = view.enabled && turns.some((item) => item.canReply);
   const session = turns.find((item) => item.startsSession || (item.canOpen && !item.needsResolution));
   const openLabel = t("agents.sessionLink", "Open in Sessions");
+  const collapseLabel = t("agents.collapseMessages", "Collapse messages");
   return (
     <Activity.Comment
       data-activity-item={first.id}
@@ -171,33 +180,58 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
         <Stamp at={(first.isAutomated && (first.opening?.createdAt ?? first.answer?.createdAt)) || first.createdAt} />
       }
       actions={
-        session && (
-          <Tooltip content={openLabel}>
-            <IconButton
-              type="button"
-              size="xs"
-              variant="ghost"
-              color="fg.muted"
-              aria-label={openLabel}
-              onClick={() => onAction("open", session.id)}
-            >
-              {SessionIcon && <SessionIcon />}
-            </IconButton>
-          </Tooltip>
-        )
+        <HStack gap="2xs">
+          {expanded && (
+            <Tooltip content={collapseLabel}>
+              <IconButton
+                ref={toggle}
+                type="button"
+                size="xs"
+                variant="ghost"
+                color="fg.muted"
+                aria-label={collapseLabel}
+                aria-expanded={true}
+                onClick={toggleMessages}
+              >
+                {CollapseIcon && <CollapseIcon />}
+              </IconButton>
+            </Tooltip>
+          )}
+          {session && (
+            <Tooltip content={openLabel}>
+              <IconButton
+                type="button"
+                size="xs"
+                variant="ghost"
+                color="fg.muted"
+                aria-label={openLabel}
+                onClick={() => onAction("open", session.id)}
+              >
+                {SessionIcon && <SessionIcon />}
+              </IconButton>
+            </Tooltip>
+          )}
+        </HStack>
       }
       composer={canReply && <MessageComposer view={view} threadId={id} />}
       replies={replies.map((row, index) =>
         row.part === "expand" ? (
           <Button
             key="expand"
+            ref={toggle}
             size="xs"
+            width="full"
+            borderTopWidth="1px"
+            borderTopColor="border.subtle"
+            borderRadius="none"
             variant="ghost"
             type="button"
+            aria-expanded={false}
             data-activity-expand=""
-            onClick={() => setExpanded(true)}
+            onClick={toggleMessages}
           >
-            {t("agents.seeAllMessages", "See all messages…")}
+            {ExpandIcon && <ExpandIcon />}
+            {t("agents.additionalMessages", "Show {{count}} additional messages", { count: additionalCount })}
           </Button>
         ) : (
           <Message

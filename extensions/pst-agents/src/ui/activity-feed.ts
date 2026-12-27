@@ -24,10 +24,10 @@ export function activityFeed(items: ActivityTurn[], linked: PlannerChange[] = []
   return rows;
 }
 
-type Row = { item: ActivityTurn; part: string; post?: RunMessage };
+export type ThreadRow = { item: ActivityTurn; part: string; post?: RunMessage };
 
-export function threadRows(turns: ActivityTurn[], expanded: boolean, focus?: ActivitySource) {
-  const rows: Row[] = [];
+export function threadRows(turns: ActivityTurn[], expansion?: boolean, focus?: ActivitySource) {
+  const rows: ThreadRow[] = [];
   for (const item of turns) {
     if (!item.isAutomated) rows.push({ item, part: "prompt" });
     if (item.opening) rows.push({ item, part: "opening", post: item.opening });
@@ -36,12 +36,15 @@ export function threadRows(turns: ActivityTurn[], expanded: boolean, focus?: Act
     if (!item.answer || item.status !== "completed") rows.push({ item, part: "status" });
   }
   const messages = rows.filter((row) => row.part !== "status");
-  if (expanded || messages.length <= 6) return rows;
+  if (messages.length <= 6) return { rows, expanded: false, additionalCount: 0 };
   const middle = messages.slice(2, -2);
-  if (middle.some((row) => row.item.id === focus?.id && row.part === focus.part)) return rows;
+  // Restoring a link reveals its message until the person explicitly collapses the thread.
+  const expanded = expansion ?? middle.some((row) => row.item.id === focus?.id && row.part === focus.part);
+  if (expanded) return { rows, expanded, additionalCount: middle.length };
   const hidden = new Set(middle);
-  return rows.flatMap((row) => {
+  const visible = rows.flatMap((row) => {
     if (row === middle[0]) return [{ item: row.item, part: "expand" }];
     return hidden.has(row) ? [] : [row];
   });
+  return { rows: visible, expanded, additionalCount: middle.length };
 }

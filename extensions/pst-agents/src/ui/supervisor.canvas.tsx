@@ -13,9 +13,11 @@ import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
 export default { title: "Extensions/Supervisor", fullscreen: true };
 
-const t = (_: string, fallback?: string) => fallback?.replace("{{name}}", "Supervisor") ?? "";
+const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>
+  (fallback ?? "").replace(/\{\{(\w+)\}\}/g, (_match, key: string) => String(args?.[key] ?? ""));
 
 export const Activity = {
+  description: "Show the four additional messages in the long conversation, then collapse it from the header.",
   args: { loading: false },
   controls: { loading: { type: "boolean", label: "Loading activity" } },
   render: ActivityPreview,
