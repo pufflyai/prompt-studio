@@ -46,3 +46,26 @@ test("removing a view contribution releases it immediately while registered chro
   expect(retainRecentViewPlacements(initial(), [], new Set(), new Set(), 0).placements).toEqual([]);
   expect(retainRecentViewPlacements(initial(), [], registered, undefined, 60 * 60_000).placements).toEqual([tab]);
 });
+
+test("a standalone page keeps its live note beyond the closed-view timeout", async () => {
+  const { createResourceViewerFixture } = await import(
+    "../../model/controllers/resource-viewers/resource-viewer-test-fixture"
+  );
+  const { w, openMain, other } = createResourceViewerFixture({ tabs: false });
+  try {
+    await openMain("document");
+    const note = w.pages.getContent()!;
+    other();
+    const current = [w.pages.getContent()!];
+    const views = new Set([note.viewId!, current[0].viewId!]);
+    const open = w.host.getOpenPlacementIds();
+    expect(open.has(note.widgetId)).toBe(false);
+    const previous = { placements: [note], expires: new Map<string, number>() };
+    const away = retainRecentViewPlacements(previous, current, views, open, 0, w);
+    const later = retainRecentViewPlacements(away, current, views, open, 60 * 60_000, w);
+    expect(later.placements).toContain(note);
+    expect(later.expires.has(note.widgetId)).toBe(false);
+  } finally {
+    await w.dispose();
+  }
+});

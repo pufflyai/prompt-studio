@@ -67,24 +67,9 @@ Each synced table maps to a TanStack DB `Collection`. A `fetch`-based SSE reader
 
 ### Querying collections
 
-Components read synced data with `useLiveQuery`. Every query must use the **spread pattern** in `.select()` to preserve all fields:
+For a single project or workspace, use `useSyncedRow(table, id)`. It reads the row directly from the runtime collection by primary key and follows its changes through `useSyncExternalStore`. A missing key returns `undefined`. A late snapshot, replacement or deletion updates that row. Unrelated writes preserve its identity.
 
-```ts
-// Correct — spread preserves all fields
-useLiveQuery((q) =>
-  q.from({ t: getCollection("sessions") })
-   .where(({ t }) => eq(t.project_id, projectId))
-   .select(({ t }) => ({ ...t })),
-  [projectId],
-);
-
-// Wrong — returning the proxy strips unaccessed fields
-.select(({ t }) => t)
-```
-
-TanStack DB's query builder uses JavaScript Proxies to track property access in `.select()`. Returning the proxy directly only includes properties that were explicitly read through it. The spread operator triggers TanStack DB's internal merge mechanism that includes all fields from the source table. Missing fields can surface later as unrelated errors, such as date parsing receiving `undefined`.
-
-Because all collections use a generic `SyncedRow` type (`{ id: string; [key: string]: unknown }`), the proxy-returned type loses the index signature. The `asSyncedRows()` helper casts the result back.
+For a set of rows, use the runtime's collection selection or indexed reads. Keep one owner for the replicated state. A selector should never maintain a second writable copy of a table.
 
 ### Mutations
 
@@ -94,7 +79,7 @@ Mutations go directly to the REST API via `useMutation` + `apiRequest`. They do 
 2. The API writes to the database and emits an event to the EventBus.
 3. The SSE stream delivers the event to all connected clients.
 4. The collection writer updates the TanStack DB collection.
-5. `useLiveQuery` re-renders components with the new data.
+5. Components subscribed to the changed rows render their new values.
 
 ```
 mutate() ──► REST API ──► DB + EventBus emit

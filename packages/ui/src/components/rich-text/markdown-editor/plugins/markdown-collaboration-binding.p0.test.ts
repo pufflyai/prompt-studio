@@ -269,8 +269,11 @@ test("final composition text remains private after write permission is withdrawn
   }
 });
 
-test("a late closed-session receipt blocks new input but preserves already typed text", async () => {
-  const f = await fixture(true);
+test.each([
+  false,
+  true,
+])("a late closed-session receipt blocks new input but preserves already typed text (records=%s)", async (records) => {
+  const f = await fixture(records);
   const closed = Promise.withResolvers<void>();
   const stop = f.session.subscribe(() => {
     if (f.session.getSnapshot().error?.code === "session_closed") closed.resolve();

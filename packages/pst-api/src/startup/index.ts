@@ -10,6 +10,7 @@ import {
   syncInstalledExtensionsForProjects,
 } from "../features/extensions/default-extensions";
 import { resolveDefaultExtensionsConfig } from "../features/extensions/default-extensions-config";
+import { createExtensionReleasePrefetcher } from "../features/extensions/extension-release-prefetch";
 import { refreshProjectSkillsInRepos } from "../features/extensions/extension-skill-cleanup";
 import { syncRepoExtensionsForProjectFolder } from "../features/extensions/repo-extensions";
 import { resumeRestoredFolderSetup } from "../features/projects/project-folder";
@@ -189,6 +190,10 @@ const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortS
           registerInstalledExtensionSources(deps.extensionService, installed),
         ),
       forceSourceDefaults: sourceMode,
+      prefetchRepoDefault:
+        !sourceMode && !projects.length && !env.PSTDIO_DEFAULT_EXTENSIONS
+          ? createExtensionReleasePrefetcher().prefetch
+          : undefined,
       onInstallFailure: ({ error, installName, source }) => {
         if (signal?.aborted) return;
         apiLogger.warn(

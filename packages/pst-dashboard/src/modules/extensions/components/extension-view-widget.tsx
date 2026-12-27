@@ -1,13 +1,19 @@
 import { Box, Center, Text } from "@chakra-ui/react";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
+import { Suspense } from "react";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
-import { ExtensionWebviewFrame } from "@/shared/extensions/components/extension-webview-frame";
-import { webviewLoadingKind } from "@/shared/extensions/components/webview-loading";
+import { lazyPanel } from "@/shared/components/lazy-panel";
+import { WebviewLoading, webviewLoadingKind } from "@/shared/extensions/components/webview-loading";
 import { resolveLocalizableString } from "@/shared/extensions/extension-localization";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import { useStatusBarContext } from "@/workbench/public/extensions";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
+
+// Only a webview placement needs the dashboard bridge and its capability adapters.
+const ExtensionWebviewFrame = lazyPanel(async () => ({
+  default: (await import("@/shared/extensions/components/extension-webview-frame")).ExtensionWebviewFrame,
+}));
 
 const readProjectId = (value: unknown) => {
   const projectId = (value as { projectId?: unknown } | undefined)?.projectId;
@@ -68,6 +74,7 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
   if (status) sizing = "content-width";
   if (embeddedSettings) sizing = "content-height";
   const contentHeight = sizesToContentHeight(sizing);
+  const loading = webviewLoadingKind(input.panel.region, contentHeight);
 
   return (
     <Box position="relative" w={status ? "max-content" : "full"} h={contentHeight ? "auto" : "full"} minH="0">
@@ -76,27 +83,35 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
         inset={status || contentHeight ? undefined : "0"}
         h={contentHeight ? "auto" : "full"}
       >
-        <ExtensionWebviewFrame
-          key={JSON.stringify([projectId, view.id])}
-          visible={input.visible}
-          sizing={sizing}
-          statusWidget={input.statusBar ?? status}
-          statusBarContext={statusBarContext}
-          loading={webviewLoadingKind(input.panel.region, contentHeight)}
-          extensionId={view.extensionId}
-          extensionInstanceId={extensionInstanceId}
-          installName={installName}
-          projectId={projectId}
-          resource={placementResource}
-          placement={input.instance}
-          textTarget={input.textTarget}
-          terminal={input.workbench.terminal}
-          title={resolveLocalizableString(view.title, view.extensionId, undefined, getRuntimeCollections(), projectId)}
-          webview={webview}
-          webviewId={view.id}
-          slotKind={slotKind}
-          workbench={input.workbench}
-        />
+        <Suspense fallback={<WebviewLoading kind={loading} background="transparent" />}>
+          <ExtensionWebviewFrame
+            key={JSON.stringify([projectId, view.id])}
+            visible={input.visible}
+            sizing={sizing}
+            statusWidget={input.statusBar ?? status}
+            statusBarContext={statusBarContext}
+            loading={loading}
+            extensionId={view.extensionId}
+            extensionInstanceId={extensionInstanceId}
+            installName={installName}
+            projectId={projectId}
+            resource={placementResource}
+            placement={input.instance}
+            textTarget={input.textTarget}
+            terminal={input.workbench.terminal}
+            title={resolveLocalizableString(
+              view.title,
+              view.extensionId,
+              undefined,
+              getRuntimeCollections(),
+              projectId,
+            )}
+            webview={webview}
+            webviewId={view.id}
+            slotKind={slotKind}
+            workbench={input.workbench}
+          />
+        </Suspense>
       </Box>
     </Box>
   );

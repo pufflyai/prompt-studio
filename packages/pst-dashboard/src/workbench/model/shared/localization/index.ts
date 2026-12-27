@@ -1,33 +1,42 @@
-import { createInstance, type i18n, type TOptions } from "i18next";
+import { type BackendModule, createInstance, type i18n, type TOptions } from "i18next";
 import en from "./locales/en.json";
-import es from "./locales/es.json";
-import fr from "./locales/fr.json";
-import ja from "./locales/ja.json";
-import ko from "./locales/ko.json";
-import sv from "./locales/sv.json";
-import zhHans from "./locales/zh-Hans.json";
-import zhHant from "./locales/zh-Hant.json";
 
-export const workbenchMessages = {
-  en,
-  es,
-  fr,
-  ja,
-  ko,
-  sv,
-  "zh-Hans": zhHans,
-  "zh-Hant": zhHant,
+export { en as englishWorkbenchMessages };
+
+const catalogs = {
+  es: () => import("./locales/es.json").then((catalog) => catalog.default),
+  fr: () => import("./locales/fr.json").then((catalog) => catalog.default),
+  ja: () => import("./locales/ja.json").then((catalog) => catalog.default),
+  ko: () => import("./locales/ko.json").then((catalog) => catalog.default),
+  sv: () => import("./locales/sv.json").then((catalog) => catalog.default),
+  "zh-Hans": () => import("./locales/zh-Hans.json").then((catalog) => catalog.default),
+  "zh-Hant": () => import("./locales/zh-Hant.json").then((catalog) => catalog.default),
+};
+
+export const loadWorkbenchMessages = (language: string) => {
+  if (language === "en") return en;
+  if (!Object.hasOwn(catalogs, language)) return;
+  return catalogs[language as keyof typeof catalogs]();
 };
 
 const standaloneLocalization = createInstance();
-void standaloneLocalization.init({
-  resources: Object.fromEntries(Object.entries(workbenchMessages).map(([code, workbench]) => [code, { workbench }])),
-  lng: "en",
-  fallbackLng: "en",
-  defaultNS: "workbench",
-  initAsync: false,
-  interpolation: { escapeValue: false },
-});
+void standaloneLocalization
+  .use({
+    type: "backend",
+    callbackApi: false,
+    init() {},
+    read: (language: string, ns: string) => (ns === "workbench" ? loadWorkbenchMessages(language) : undefined),
+  } satisfies BackendModule)
+  .init({
+    resources: { en: { workbench: en } },
+    partialBundledLanguages: true,
+    ns: ["workbench"],
+    lng: "en",
+    fallbackLng: "en",
+    defaultNS: "workbench",
+    initAsync: false,
+    interpolation: { escapeValue: false },
+  });
 
 let hostLocalization: i18n | undefined;
 export const configureWorkbenchLocalization = (localization: i18n) => {

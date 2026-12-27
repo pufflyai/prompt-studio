@@ -23,9 +23,10 @@ export const useTreeResourceRefresh = (
   refresh: () => Promise<void>,
   refreshInBackground: () => Promise<void> | undefined,
   isReading: () => boolean,
+  enabled: boolean,
 ) => {
   const sources = liveSources(tree);
-  useLiveResourceRefresh(sources.size > 0, () => {
+  useLiveResourceRefresh(enabled && sources.size > 0, () => {
     if (isReading()) return;
     for (const id of sources) {
       if (id && workbench.views.getView(id)) workbench.views.refreshView(id);
@@ -33,6 +34,7 @@ export const useTreeResourceRefresh = (
     if (sources.has(undefined)) return refreshInBackground();
   });
   useEffect(() => {
+    if (!enabled) return;
     const subscription = workbench.resources.preview.subscribeRefresh(async (resource) => {
       const contains = (nodes: TreeNode[]): boolean =>
         nodes.some(
@@ -42,5 +44,5 @@ export const useTreeResourceRefresh = (
       if ([...tree.body, ...tree.header, ...tree.footer].some((section) => contains(section.nodes))) await refresh();
     });
     return () => subscription.dispose();
-  }, [workbench, tree, refresh]);
+  }, [workbench, tree, refresh, enabled]);
 };

@@ -6,6 +6,7 @@ export const invalidateRuntimeSources = (
   states: Map<string, ProjectState>,
   sources: ReturnType<typeof createExtensionSourceCache>,
   input: RuntimeInvalidationInput,
+  options?: { flushPendingReload?: boolean },
 ) => {
   if (input.sourcePath) {
     const sourcePath = canonicalSourcePath(input.sourcePath);
@@ -20,7 +21,7 @@ export const invalidateRuntimeSources = (
     return affected;
   }
   if (input.projectId) {
-    return invalidateProjectRuntime(states, input.projectId, input.reason);
+    return invalidateProjectRuntime(states, input.projectId, input.reason, options);
   }
   sources.recheckAll();
   for (const state of states.values()) markDirty(state, input.reason);

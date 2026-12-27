@@ -55,3 +55,13 @@ it("waits for the initial native login link without accepting unrelated fragment
   target.dispatchEvent(new Event("hashchange"));
   expect(await login).toEqual({ code: "one-time", hash: "#panel=files" });
 });
+
+it("cancels the pending native login link when the page is closed", async () => {
+  const target = Object.assign(new EventTarget(), { location: { hash: "" } });
+  const controller = new AbortController();
+  const login = waitForBrowserLoginLink(target, controller.signal);
+  controller.abort();
+  target.location.hash = "#browser-login=late";
+  target.dispatchEvent(new Event("hashchange"));
+  await expect(login).rejects.toBe(controller.signal.reason);
+});

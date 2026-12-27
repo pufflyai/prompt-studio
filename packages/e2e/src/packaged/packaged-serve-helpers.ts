@@ -27,8 +27,8 @@ export const runtimeAuthorization = (descriptor: Pick<RuntimeDescriptor, "token"
 const runtimeClosers = new WeakMap<ChildProcess, () => Promise<void>>();
 
 // Page loads never sign a browser in (ADR 0054). Sign in the way `pst` does: open a single-use
-// login link that a bearer holder created. Redemption already requires a ready runtime.
-// Verify the stored session in this browser before navigating away (ADR 0057).
+// login link that a bearer holder created. Wait for the dashboard to use the newly stored
+// session before navigating away (ADR 0057). Redemption can skip a separate readiness check.
 export const signInBrowser = async (
   page: Page,
   descriptor: Pick<RuntimeDescriptor, "origin" | "token">,
@@ -40,19 +40,23 @@ export const signInBrowser = async (
     headers: { ...runtimeAuthorization(descriptor), connection: "close" },
   });
   if (!response.ok) throw new Error(`Browser login failed with HTTP ${response.status}`);
-  const redeemed = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/runtime/browser-session");
   const url = new URL(((await response.json()) as { url: string }).url);
   url.pathname = path;
-  await page.goto(url.href);
-  const session = await redeemed;
-  if (!session.ok()) throw new Error(`Browser session redemption failed with HTTP ${session.status()}`);
-  await page.waitForFunction(() => Boolean(localStorage.getItem("pstdio.browserSession")));
-  const status = await page.evaluate(async () => {
-    const secret = localStorage.getItem("pstdio.browserSession");
-    const response = await fetch("/runtime/ready", { headers: { authorization: `Bearer ${secret}` } });
-    return response.status;
+  const redeemed = page.waitForResponse(`${url.origin}/runtime/browser-session`).then(async (session) => {
+    if (!session.ok()) throw new Error(`Browser session redemption failed with HTTP ${session.status()}`);
+    const { secret } = (await session.json()) as { secret: string };
+    if (!secret) throw new Error("Missing browser session");
+    return `Bearer ${secret}`;
   });
-  if (status !== 200) throw new Error(`Browser authentication failed with HTTP ${status}`);
+  const authenticated = page.waitForResponse(async (reply) => {
+    const { origin, pathname } = new URL(reply.url());
+    if (origin !== url.origin || !(pathname === "/runtime/ready" || pathname.startsWith("/v1/"))) return false;
+    const authorization = await reply.request().headerValue("authorization");
+    if (!authorization || authorization !== (await redeemed)) return false;
+    if (reply.status() === 401) throw new Error("Browser authentication failed with HTTP 401");
+    return reply.ok();
+  });
+  await Promise.all([redeemed, authenticated, page.goto(url.href)]);
 };
 
 export interface PackagedRuntimeObservation {

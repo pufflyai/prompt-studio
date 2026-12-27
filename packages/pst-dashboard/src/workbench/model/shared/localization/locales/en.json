@@ -184,6 +184,7 @@
   "selectedEditorUnavailable": "The selected text editor is unavailable",
   "connectDocumentFailed": "Could not connect to the document.",
   "viewLoadFailed": "Could not load this view",
+  "viewLoadRecovery": "Save your work, then reload Prompt Studio to try again.",
   "copyLink": "Copy link",
   "openInSidePanel": "Open in side panel",
   "loadingShort": "Loading",

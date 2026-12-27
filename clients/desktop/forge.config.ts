@@ -81,8 +81,8 @@ const config: ForgeConfig = {
       }
     },
     prePackage: async (_forgeConfig, platform, arch) => {
-      run(["run", "build:sidecar", "--", "--platform", platform, "--arch", arch]);
-      run(["run", "build"]);
+      run(["run", "build:sidecar", "--", "--platform", platform, "--arch", arch, "--bundle-main"]);
+      run(["run", "build:window"]);
     },
   },
   makers: [
