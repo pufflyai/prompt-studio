@@ -46,7 +46,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
     await expect(page.getByText("Saved research bytes", { exact: false }).first()).toBeVisible();
     const fileUrl = new URL(fileLink.href, page.url()).href;
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.getByRole("button", { name: /^Actions for / }).click();
+    await page.locator("[data-view-location]:visible").click();
     await page.getByRole("menuitem", { name: "Copy link", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "Link copied", exact: true })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(fileUrl);

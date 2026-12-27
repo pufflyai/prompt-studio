@@ -1,11 +1,13 @@
 import { Box, Button, HStack, Icon, Stack } from "@chakra-ui/react";
 import { ListFilter, RotateCcw } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { createContext, type ReactNode, type RefObject, useContext, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
+import { useBarBorder } from "../view-layout";
 import { addAdvancedGroup, normalFilter, setAdvancedGroup } from "./advanced-filter";
 import { AdvancedFilterPill } from "./advanced-filter-pill";
 import { CollectionItemLabelContext } from "./collection-item-label";
@@ -45,6 +47,18 @@ export interface CollectionViewBarProps<TSettings> {
   displayControl: ReactNode;
   align?: "split" | "end";
 }
+
+/** Elements outside the bar that take its parts. A part whose element has not mounted yet waits for it. */
+export interface CollectionBarSlots {
+  views?: HTMLElement | null;
+  filters?: HTMLElement | null;
+}
+export const CollectionBarSlotsContext = createContext<CollectionBarSlots>({});
+
+const placePart = (part: ReactNode, slot: HTMLElement | null | undefined) => {
+  if (slot === undefined) return part;
+  return slot && createPortal(part, slot);
+};
 
 interface CountButtonProps {
   label: string;
@@ -108,6 +122,39 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
     setFilter(addAdvancedGroup(filter));
   };
 
+  const slots = useContext(CollectionBarSlotsContext);
+  const hasRow = slots.views === undefined || slots.filters === undefined;
+  const border = useBarBorder();
+  const viewsPart = (
+    <>
+      {leading}
+      <CollectionViewTabs
+        views={views}
+        activeViewId={activeViewId}
+        viewsSource={viewsSource}
+        dirty={dirty}
+        busy={busy}
+        state={state}
+        onActivate={activateView}
+        run={run}
+        createView={createView}
+      />
+    </>
+  );
+  const filtersPart = (
+    <>
+      <ViewSearchField value={search} onValueChange={onSearchChange} resultLabel={searchResultLabel} />
+      <CountButton
+        label="Filter"
+        icon={ListFilter}
+        count={countFilterRules(filter)}
+        buttonRef={filterButtonRef}
+        onClick={open}
+      />
+      {displayControl}
+      {actions}
+    </>
+  );
   return (
     <CollectionItemLabelContext.Provider value={props.itemLabel ?? "Item"}>
       <Stack
@@ -115,33 +162,12 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
         data-testid="collection-view-bar"
         gap="0"
         flexShrink={0}
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
+        {...(hasRow || showCriteria ? border : {})}
       >
-        <HStack height="view-bar" minW="0" gap="2xs" paddingX="xs">
-          {leading}
-          <CollectionViewTabs
-            views={views}
-            activeViewId={activeViewId}
-            viewsSource={viewsSource}
-            dirty={dirty}
-            busy={busy}
-            state={state}
-            onActivate={activateView}
-            run={run}
-            createView={createView}
-          />
+        <HStack height="view-bar" minW="0" gap="2xs" paddingX="xs" display={hasRow ? "flex" : "none"}>
+          {placePart(viewsPart, slots.views)}
           {align === "split" ? <Box flex="1" /> : null}
-          <ViewSearchField value={search} onValueChange={onSearchChange} resultLabel={searchResultLabel} />
-          <CountButton
-            label="Filter"
-            icon={ListFilter}
-            count={countFilterRules(filter)}
-            buttonRef={filterButtonRef}
-            onClick={open}
-          />
-          {displayControl}
-          {actions}
+          {placePart(filtersPart, slots.filters)}
         </HStack>
 
         {showCriteria ? (
@@ -151,7 +177,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
             minW="0"
             gap="2xs"
             paddingX="xs"
-            borderTopWidth="1px"
+            borderTopWidth={hasRow ? "1px" : undefined}
             borderColor="border.subtle"
           >
             <ScrollArea

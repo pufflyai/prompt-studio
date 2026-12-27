@@ -1,7 +1,9 @@
-import { Badge, Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import type { HarnessControl } from "@pstdio/sdk/extensions";
 import { Check, ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
+import { AlertMessage } from "@/components/primitives/alert";
+import { SectionHeading } from "../list-row/section-heading";
 import { SettingsGroup } from "../settings/settings-list";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
@@ -15,6 +17,7 @@ interface ParamEditorSectionProps {
   params: Param[];
   defaultValues: ParamValueMap;
   onChange: (id: string, value: ParamValue) => void;
+  onPreview?: (id: string, value: ParamValue | undefined) => void;
   onOpenResource?: (ref: ResourceRefValue) => void;
   renderHarnessControl?: (param: HarnessControl) => ReactNode;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
@@ -25,6 +28,8 @@ interface ParamEditorSectionProps {
   defaultCollapsed?: boolean;
   isFirst?: boolean;
   variant?: "default" | "small" | "settings";
+  errors?: Readonly<Record<string, string>>;
+  onDismissError?: (id: string) => void;
 }
 
 const ParamEditorSectionTitle = (props: { title: string; description?: string }) => {
@@ -49,15 +54,34 @@ const ParamEditorSectionHeader = (props: {
   description?: string;
   open: boolean;
   collapsible?: boolean;
+  /** Match the headings of the lists beside this form. A tool's compact inspector keeps its own rows. */
+  listHeading?: boolean;
   onToggle: () => void;
 }) => {
-  const { title, description, open, collapsible, onToggle } = props;
+  const { title, description, open, collapsible, listHeading, onToggle } = props;
 
   if (!collapsible) {
     return (
       <Flex alignItems="center" justifyContent="space-between" minHeight="2.25rem" px="sm" py="xs">
         <ParamEditorSectionTitle title={title} description={description} />
       </Flex>
+    );
+  }
+
+  if (listHeading) {
+    return (
+      <Button
+        aria-expanded={open}
+        h="7"
+        px="sm"
+        size="xs"
+        variant="ghost"
+        width="full"
+        _expanded={{ bg: "transparent", _hover: { bg: "bg.hover" } }}
+        onClick={onToggle}
+      >
+        <SectionHeading label={title} expanded={open} />
+      </Button>
     );
   }
 
@@ -97,23 +121,35 @@ const ParamEditorSectionBody = (props: Omit<ParamEditorSectionProps, "title" | "
 
   return (
     <Stack gap="0" py={variant === "settings" ? "0" : sectionPadding}>
-      {params.map((param) =>
-        param.type === "harness" && props.renderHarnessControl ? (
-          <Fragment key={param.id}>{props.renderHarnessControl(param)}</Fragment>
-        ) : (
-          <ParamEditorRow
-            key={param.id}
-            param={param}
-            values={defaultValues}
-            onChange={onChange}
-            onOpenResource={onOpenResource}
-            changeDelay={props.changeDelay}
-            readOnly={readOnly}
-            fullWidth={fullWidth}
-            variant={variant}
-          />
-        ),
-      )}
+      {params.map((param) => (
+        <Fragment key={param.id}>
+          {param.type === "harness" && props.renderHarnessControl ? (
+            props.renderHarnessControl(param)
+          ) : (
+            <ParamEditorRow
+              param={param}
+              values={defaultValues}
+              onChange={onChange}
+              onPreview={props.onPreview}
+              onOpenResource={onOpenResource}
+              changeDelay={props.changeDelay}
+              readOnly={readOnly}
+              fullWidth={fullWidth}
+              variant={variant}
+            />
+          )}
+          {props.errors?.[param.id] && (
+            <Box px={variant === "settings" ? "0" : "sm"} pb="xs">
+              <AlertMessage
+                compact
+                status="error"
+                title={props.errors[param.id]}
+                onClose={props.onDismissError && (() => props.onDismissError?.(param.id))}
+              />
+            </Box>
+          )}
+        </Fragment>
+      ))}
     </Stack>
   );
 };
@@ -189,14 +225,23 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
       </SettingsGroup>
     );
   }
+  const listHeading = canCollapse && variant === "default" && !description;
   return (
-    <Stack as="section" gap="0" borderTopWidth={isFirst ? "0" : "1px"} borderColor="border.subtle" minW="0">
+    <Stack
+      as="section"
+      gap="0"
+      borderTopWidth={isFirst ? "0" : "1px"}
+      borderColor="border.subtle"
+      minW="0"
+      {...(listHeading && { px: "xs", pt: "xs" })}
+    >
       {title ? (
         <ParamEditorSectionHeader
           title={title}
           description={description}
           open={contentOpen}
           collapsible={canCollapse}
+          listHeading={listHeading}
           onToggle={() => setOpen((current) => !current)}
         />
       ) : null}
@@ -206,6 +251,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             params={params}
             defaultValues={defaultValues}
             onChange={onChange}
+            onPreview={props.onPreview}
             onOpenResource={onOpenResource}
             renderHarnessControl={props.renderHarnessControl}
             changeDelay={props.changeDelay}
@@ -214,6 +260,8 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             defaultCollapsed={defaultCollapsed}
             isFirst={isFirst}
             variant={variant}
+            errors={props.errors}
+            onDismissError={props.onDismissError}
           />
           {props.footer}
         </Collapsible.Content>

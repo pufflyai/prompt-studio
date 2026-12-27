@@ -44,7 +44,8 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await page.mouse.up();
     await expect.poll(async () => Math.abs((await panel.boundingBox())![axis] - original[axis])).toBeLessThan(2);
   }
-  const mainDragHeader = main.locator('[data-workbench-panel-drag="main"]');
+  // The header that names the page is above it, in the App header.
+  const mainDragHeader = page.locator('[data-workbench-panel-drag="main"]:visible');
   await expect(mainDragHeader).toBeVisible();
   const source = (await mainDragHeader.boundingBox())!;
   await expect(mainDragHeader).toHaveCSS("cursor", "grab");

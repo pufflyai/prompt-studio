@@ -24,7 +24,7 @@ export function DashboardDisplaySettings(props: DashboardDisplaySettingsProps) {
     >
       <Tooltip content="Display">
         <Popover.Trigger asChild>
-          <IconButton aria-label="Display settings" variant="ghost" size="2xs" disabled={disabled}>
+          <IconButton aria-label="Display settings" disabled={disabled}>
             <Icon as={Settings2} />
           </IconButton>
         </Popover.Trigger>

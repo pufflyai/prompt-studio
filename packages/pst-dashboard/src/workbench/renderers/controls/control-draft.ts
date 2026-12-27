@@ -29,7 +29,27 @@ export interface ControlsViewState {
   loading: boolean;
   changed: Record<string, number>;
   error?: string;
+  /** Rejected changes, by control. */
+  fieldErrors?: Record<string, string>;
 }
+
+export const withoutKey = <T>(record: Record<string, T> | undefined, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record ?? {}).filter(([id]) => id !== key));
+
+/** A rejected change gives way to the saved value, with the reason beside its control. Newer edits stay. */
+export const rejectControlChange = (
+  previous: ControlsViewState,
+  change: { id: string; revision: number; saved: ControlValueMap; message: string },
+): ControlsViewState => {
+  const { id, revision, saved, message } = change;
+  if (previous.changed[id] !== revision) return previous;
+  return {
+    ...previous,
+    values: { ...previous.values, [id]: saved[id] },
+    changed: withoutKey(previous.changed, id),
+    fieldErrors: { ...previous.fieldErrors, [id]: message },
+  };
+};
 
 export const mergeControlDraft = (
   draft: ControlValueMap,

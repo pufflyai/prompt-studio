@@ -2,7 +2,7 @@ import { DiamondMinus } from "lucide-react";
 import { useRef } from "react";
 import { ResourceContextMenu } from "../overlays/resource-context-menu";
 import { timeLabel } from "./keyframe-model";
-import type { AnimationKeyframe, KeyframeTrack } from "./keyframe-timeline.types";
+import type { AnimationKeyframe, KeyframeTrack, TimelineTimeUnit } from "./keyframe-timeline.types";
 import { TimelineDiamond, TimelineKey } from "./timeline-parts";
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
   keyframe: AnimationKeyframe;
   duration: number;
   fps: number;
+  timeUnit?: TimelineTimeUnit;
   selected: boolean;
   editable: boolean;
   autoFocus?: boolean;
@@ -19,6 +20,7 @@ interface Props {
 }
 export const KeyframeButton = (props: Props) => {
   const { track, keyframe: key, duration, fps } = props;
+  const label = timeLabel(key.time, fps, props.timeUnit);
   const drag = useRef<{ x: number; time: number; width: number } | null>(null);
   return (
     <ResourceContextMenu
@@ -30,7 +32,7 @@ export const KeyframeButton = (props: Props) => {
                 label: "Delete keyframe",
                 group: {
                   id: track.id,
-                  label: `${[track.group, track.label].filter(Boolean).join(" / ")} · ${timeLabel(key.time, fps)}`,
+                  label: `${[track.group, track.label].filter(Boolean).join(" / ")} · ${label}`,
                 },
                 icon: <DiamondMinus />,
                 onClick: props.remove,
@@ -44,7 +46,7 @@ export const KeyframeButton = (props: Props) => {
         data-keyframe=""
         autoFocus={props.autoFocus}
         onContextMenuCapture={props.select}
-        aria-label={`${track.label} keyframe ${timeLabel(key.time, fps)}`}
+        aria-label={`${track.label} keyframe ${label}`}
         aria-pressed={props.selected}
         aria-description={
           props.editable

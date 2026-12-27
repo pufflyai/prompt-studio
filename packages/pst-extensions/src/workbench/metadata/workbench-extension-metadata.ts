@@ -63,7 +63,7 @@ const toCommandRecord = (command: ExtensionRuntime["commands"][number]) => ({
 
 const toMenuContributions = (runtime: ExtensionRuntime): ExtensionMenuContribution[] =>
   runtime.commands.flatMap((command) =>
-    command.menus.map((menu, index) => ({
+    (runtime.actionBindings[command.id] ?? []).map((menu, index) => ({
       id: `${command.id}.menu.${index}`,
       extensionId: command.extensionId,
       commandId: command.id,
@@ -183,6 +183,7 @@ export const createWorkbenchExtensionMetadata = (
     regionSettings: mode.contribution.regionSettings,
     floatingPanels: mode.contribution.floatingPanels,
     canFullscreen: mode.contribution.canFullscreen,
+    singleHeader: mode.contribution.singleHeader,
     defaultTheme: mode.contribution.defaultTheme
       ? normalizedRef(mode.contribution.defaultTheme, mode.extensionId)
       : undefined,

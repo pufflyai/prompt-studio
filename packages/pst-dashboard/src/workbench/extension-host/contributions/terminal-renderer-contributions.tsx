@@ -2,10 +2,14 @@ import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import { text } from "pst-extensions/workbench";
 import { workbenchText } from "@/workbench/model/shared/localization";
+import { captureViewerHost } from "../../model/controllers/resource-viewers/viewer-host-continuity";
+import { captureTerminalBindingStop } from "../../model/controllers/terminal/terminal-binding-stops";
+import { findPlacementByWidgetId } from "../../model/registries/layout/layout-operations";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
-import { WorkbenchTerminalPanel } from "../../shell/terminal/workbench-terminal-panel";
+import { type NativeTerminalViewOwner, WorkbenchTerminalPanel } from "../../shell/terminal/workbench-terminal-panel";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
+import { viewComposition } from "./view-content";
 
 type TerminalRecord = WorkbenchExtensionMetadata["views"][number];
 const keyFor = (projectId: string, viewId: string) => JSON.stringify([projectId, viewId]);
@@ -30,11 +34,17 @@ const createOwner = (
   let registrations = 0;
   let watch: ReturnType<typeof watchClosedTerminalPlacements> | undefined;
   let stopOwnership: (() => void) | undefined;
+  const panelWatches = new Map<string, ReturnType<typeof watchClosedTerminalPlacements>>();
+  const releaseWatches = () => {
+    watch?.dispose();
+    watch = undefined;
+    for (const panel of panelWatches.values()) panel.dispose();
+    panelWatches.clear();
+  };
   const hasSessions = () => input.workbench.terminal.hasOwner(ownerId);
   const detachWatch = () => {
     if (registrations || hasSessions()) return;
-    watch?.dispose();
-    watch = undefined;
+    releaseWatches();
     stopOwnership?.();
     stopOwnership = undefined;
     onInactive();
@@ -45,7 +55,30 @@ const createOwner = (
       stopSettled: detachWatch,
     });
   };
-  const nativeView = { ownerId, projectId: input.projectId, viewId: view.id, isCurrent: () => current };
+  // A terminal in a view's Panel has no placement of its own. It outlives a closed panel and stops with the
+  // tab that shows the view, which can move and change its widget.
+  const watchPanel: NativeTerminalViewOwner["watchPanel"] = (workbench, { instanceId, menuOwnerWidgetId }) => {
+    const layout = workbench.layout.getLayout();
+    if (!current || panelWatches.has(instanceId) || findPlacementByWidgetId(layout, instanceId)) return;
+    const owner = workbench.host.getOpenPlacements().find((placement) => placement.widgetId === menuOwnerWidgetId);
+    if (!owner) return;
+    const host = captureViewerHost(workbench, menuOwnerWidgetId);
+    panelWatches.set(
+      instanceId,
+      watchClosedTerminalPlacements(workbench, owner.viewId ?? owner.contributionId, ownerId, input.projectId, {
+        get instanceId() {
+          return host.widgetId;
+        },
+        captureStop: () => captureTerminalBindingStop(workbench.terminal, instanceId, ownerId),
+        closePlacement() {
+          panelWatches.get(instanceId)?.dispose();
+          panelWatches.delete(instanceId);
+        },
+        stopSettled: detachWatch,
+      }),
+    );
+  };
+  const nativeView = { ownerId, projectId: input.projectId, viewId: view.id, isCurrent: () => current, watchPanel };
   return {
     active: () => registrations > 0 || hasSessions(),
     register(next: RegisterWorkbenchExtensionContributionsInput, currentView: TerminalRecord) {
@@ -54,6 +87,7 @@ const createOwner = (
           id: view.id,
           title: text(currentView.title, view.id),
           icon: currentView.icon,
+          ...viewComposition(currentView),
           header: currentView.header ? { viewId: contributionRefId(currentView.header.view) } : undefined,
           body: {
             kind: "terminal",
@@ -91,8 +125,7 @@ const createOwner = (
       current = false;
       stopOwnership?.();
       stopOwnership = undefined;
-      watch?.dispose();
-      watch = undefined;
+      releaseWatches();
       void runUserAction(input.workbench, workbenchText("closeTerminal"), () =>
         input.workbench.terminal.killOwner(ownerId),
       );

@@ -74,6 +74,18 @@ describe("createWorkbenchSidePanelController", () => {
     expect(controller.getMode()).toBe("attached");
   });
 
+  test("reopens docked or floating as the user left it in a mode that opens the panel floating", () => {
+    const layout = createLayoutModel({ defaultRegionVisibility: { side: false } });
+    const controller = createWorkbenchSidePanelController({ layout, getPresentation: () => "floating" });
+
+    controller.open();
+    expect(controller.getMode()).toBe("floating");
+    controller.setMode("attached");
+    controller.setMode("closed");
+    controller.open();
+    expect(controller.getMode()).toBe("attached");
+  });
+
   test("notifies once per real transition until disposed", () => {
     const controller = createWorkbenchSidePanelController({ layout: createLayoutModel() });
     const events: string[] = [];

@@ -45,7 +45,8 @@ export const registerWorkbenchExtensionChatRenderers = (input: RegisterWorkbench
 };
 
 const ownerKey = (projectId: string, view: ChatRecord) => JSON.stringify([projectId, view.id]);
-const ownerDeclaration = (metadata: WorkbenchExtensionMetadata, view: ChatRecord) =>
+// Keep the existing declaration lifecycle, but allow a new layout to reuse a live session.
+const ownerDeclaration = (metadata: WorkbenchExtensionMetadata, { presentation: _presentation, ...view }: ChatRecord) =>
   JSON.stringify([metadata.extensions.find((extension) => extension.id === view.extensionId), view]);
 
 /** One project contribution lifecycle owns this collection; registration disposal only detaches views. */
@@ -97,7 +98,7 @@ export const createWorkbenchExtensionChatRendererOwners = () => {
       }
       owners.delete(key);
       owners.set(key, entry);
-      const registration = entry.owner.register(input);
+      const registration = entry.owner.register(input, view);
       trim();
       return {
         dispose() {

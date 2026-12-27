@@ -6,6 +6,7 @@ import {
   packageAssetDescriptorSchema,
   viewToolbarActionSchema,
 } from "pst-api-contracts";
+import { isViewPresentation, type ViewPresentation } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { callbackSchema } from "./composition-declarations";
 import { localRefSchema } from "./navigation-declaration";
@@ -57,6 +58,7 @@ const body = z.discriminatedUnion("kind", [
       onApply: callbackSchema.optional(),
       onReset: callbackSchema.optional(),
       defaultValues: controlValuesSchema.optional(),
+      density: z.enum(["compact"]).optional(),
     })
     .strict(),
   z
@@ -139,6 +141,12 @@ export const viewDeclarationSchema = z
       .object({ view: localRefSchema("view") })
       .strict()
       .optional(),
+    content: z.unknown().optional(),
+    presentation: z.custom<ViewPresentation>(isViewPresentation).optional(),
     body,
   })
-  .strict();
+  .strict()
+  .refine(
+    (view) => !view.presentation || view.presentation.kind === view.body.kind,
+    "Presentation does not match the view source",
+  );

@@ -1,9 +1,9 @@
-import { Box, HStack, Text, useRecipe } from "@chakra-ui/react";
-import { ChevronRight } from "lucide-react";
+import { HStack, useRecipe } from "@chakra-ui/react";
 import type { FocusEventHandler, MouseEvent as ReactMouseEvent } from "react";
 import { ActionIconButton } from "../list-row/action-icon-button";
 import { createResourceContextActions } from "../list-row/list-row-chrome";
 import { SearchableActionMenu } from "../list-row/searchable-action-menu";
+import { SectionHeading } from "../list-row/section-heading";
 import { ResourceActionMenu, ResourceContextMenu } from "../overlays/resource-context-menu";
 import type { TreeListAction, TreeListSection } from "./tree-list.types";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
@@ -71,7 +71,6 @@ interface TreeListSectionHeaderProps {
 
 export const TreeListSectionHeader = (props: TreeListSectionHeaderProps) => {
   const { section, collapsible, expanded, focusId, tabIndex, onFocus, onToggle, onContextMenu } = props;
-  const chevron = useRecipe({ key: "treeChevron" });
 
   if (section.inlineInput) {
     return <TreeListInlineInputRow input={section.inlineInput} level={0} />;
@@ -108,19 +107,7 @@ export const TreeListSectionHeader = (props: TreeListSectionHeaderProps) => {
             : undefined
         }
       >
-        <HStack gap="1" flex="1" minW="0">
-          {section.icon}
-          <Text textStyle="label/XS" textTransform="uppercase" color="fg.muted" letterSpacing="0.08em" truncate>
-            {section.label}
-          </Text>
-          {collapsible ? (
-            <Box color="fg.muted" flexShrink={0}>
-              <Box asChild css={chevron()} data-open={expanded}>
-                <ChevronRight size={14} />
-              </Box>
-            </Box>
-          ) : null}
-        </HStack>
+        <SectionHeading label={section.label} icon={section.icon} expanded={collapsible ? expanded : undefined} />
         <TreeListSectionActions sectionId={section.id} actions={section.actions ?? []} />
       </HStack>
     </ResourceContextMenu>

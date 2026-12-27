@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbenchWebviewHostCapabilities } from "../../extension-host/bridge/webview-host-capabilities";
+import { createWorkbench } from "../../model";
 import {
   createResourceViewerFixture,
   viewerResource,
@@ -66,4 +67,30 @@ test("native action snapshots follow guest registration, completion, and disconn
     stop();
     events.unbind();
   }
+});
+
+test("an action bar lists the actions that views compose for the resource, until the view is removed", () => {
+  const workbench = createWorkbench();
+  workbench.commands.registerCommand({ id: "owner.command.archive", label: "Archive" }, { execute() {} });
+  const view = workbench.views.registerView({
+    id: "owner.view.ticket",
+    title: "Ticket",
+    content: {
+      extensionId: "owner",
+      children: [
+        {
+          kind: "action",
+          command: { kind: "command", id: "archive" },
+          subject: { kind: "resource-kind", id: "ticket" },
+          layout: ["label"],
+        },
+        { kind: "body" },
+      ],
+    },
+    body: { kind: "react", render: () => null },
+  });
+  const source = createResourceActionSource(workbench, { extensionId: "owner", type: "ticket", id: "one" }, {});
+  expect(source.getSnapshot().map((action) => action.label)).toEqual(["Archive"]);
+  view.dispose();
+  expect(source.getSnapshot()).toEqual([]);
 });

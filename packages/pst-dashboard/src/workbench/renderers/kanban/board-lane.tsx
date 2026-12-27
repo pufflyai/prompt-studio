@@ -1,5 +1,6 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { KanbanLanePage } from "@pstdio/sdk/extensions";
+import { ScrollArea } from "@pstdio/ui";
 import { type KanbanRendererBoardColumn, useSwimlanePaging } from "@pstdio/ui/kanban-renderer";
 import { useEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
@@ -151,16 +152,18 @@ export const BoardLane = (props: BoardLaneProps) => {
   const paging = useSwimlanePaging(nextPage);
   if (!selected && !page.error && emptyLane(result)) return null;
   return (
-    <Stack
-      {...paging}
-      gap="2xs"
+    <ScrollArea
+      h="auto"
       maxH="35%"
-      overflowY="auto"
       flexShrink={0}
       mb="xs"
-      aria-label={t("boardLane")}
-      role="region"
-      tabIndex={result && !result.complete ? 0 : undefined}
+      viewportProps={{
+        ...paging,
+        "aria-label": t("boardLane"),
+        role: "region",
+        tabIndex: result && !result.complete ? 0 : undefined,
+      }}
+      contentProps={{ display: "flex", flexDirection: "column", gap: "2xs" }}
     >
       {selected && (
         <Button
@@ -244,6 +247,6 @@ export const BoardLane = (props: BoardLaneProps) => {
           ))}
         </HStack>
       )}
-    </Stack>
+    </ScrollArea>
   );
 };

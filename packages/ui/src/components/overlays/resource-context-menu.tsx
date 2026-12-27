@@ -1,4 +1,5 @@
 import { chakra, useMenuContext } from "@chakra-ui/react";
+import type { ViewNode } from "@pstdio/sdk/extensions";
 import {
   type ComponentProps,
   type ReactElement,
@@ -17,6 +18,7 @@ import { ResourceMenuItems } from "./resource-menu-items";
 type MenuRootProps = ComponentProps<typeof Menu.Root>;
 
 export interface ResourceContextAction {
+  actionLayout?: ViewNode[];
   key: string;
   label: string;
   commandId?: string;
@@ -29,6 +31,8 @@ export interface ResourceContextAction {
   /** Nested actions, opened by hover or the arrow keys. */
   items?: ResourceContextAction[];
   isDisabled?: boolean;
+  /** Deletes or removes something for good. */
+  destructive?: boolean;
   icon?: ReactNode;
   endContent?: ReactNode;
   separatorBefore?: boolean;
@@ -70,8 +74,14 @@ const ResourceMenuContent = (props: {
     <Portal>
       <Menu.Positioner>
         {/* Long menus, such as Sidenav customization, scroll inside the space left in the viewport. */}
-        <Menu.Content minW={contentMinWidth} bg={contentBackground} maxH="var(--available-height)">
-          <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain", tabIndex: -1 }}>
+        <Menu.Content minW={contentMinWidth} bg={contentBackground} maxH="var(--available-height)" p="0">
+          {/* The padding scrolls with the rows, so separators reach both edges without widening the content. */}
+          <ScrollArea
+            flex="1"
+            minH="0"
+            viewportProps={{ overscrollBehavior: "contain", tabIndex: -1 }}
+            contentProps={{ p: "2xs" }}
+          >
             {menu.open ? <ResourceMenuItems actions={actions} onSelect={onSelect} /> : null}
           </ScrollArea>
         </Menu.Content>
@@ -104,7 +114,7 @@ export const ResourceActionMenu = (props: ResourceActionMenuProps) => {
   const {
     actions,
     children,
-    contentMinWidth = "17.5rem",
+    contentMinWidth = "10rem",
     contentBackground = "bg",
     positioning = { placement: "bottom-start" },
     closeOnSelect,
@@ -224,7 +234,7 @@ export const ResourceContextMenu = (props: ResourceContextMenuProps) => {
   const {
     actions,
     children,
-    contentMinWidth = "17.5rem",
+    contentMinWidth = "10rem",
     contentBackground = "bg",
     positioning = { placement: "bottom-start" },
     closeOnSelect,

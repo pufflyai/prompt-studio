@@ -62,3 +62,28 @@ for (const preference of [undefined, false, true]) {
     else expect(states[destinationId]).toBe(preference);
   });
 }
+
+test("a view keeps the open panels it declares when its page moves to a portable tab", async () => {
+  const { w } = createResourceViewerFixture();
+  w.pages.registerPage({
+    id: "compose",
+    ref: viewerPage("compose"),
+    path: "compose",
+    modeId: "project",
+    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "reader" } },
+    slots: [],
+  });
+  await w.navigation.openPage({ page: viewerPage("compose") });
+  const source = w.pages.getContent()!.widgetId;
+  w.panelMenuState.setSelection(
+    ["tools", "outline"].map((id) => `view-panel:${source}:reader:${id}`),
+    `view-panel:${source}:reader:tools`,
+  );
+  w.movePanel(source, "side");
+  const destination = w.layout.listPanelInstances("side")[0]!.instanceId;
+  expect(destination).not.toBe(source);
+  expect(w.panelMenuState.store.getState().openByMenuId).toMatchObject({
+    [`view-panel:${destination}:reader:tools`]: true,
+    [`view-panel:${destination}:reader:outline`]: false,
+  });
+});

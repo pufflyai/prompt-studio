@@ -80,7 +80,8 @@ test("creating a team project keeps the selected account through folder selectio
   );
   await page.getByRole("button", { name: "Open folder", exact: true }).click();
   expect((await projectRequest).postDataJSON()).toMatchObject({ name, teamAccountId: enabled });
-  await expect(page.getByText("Test project was not saved", { exact: true })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
+  await expect(dialog.getByText("Test project was not saved", { exact: true })).toBeVisible();
 });
 
 test("losing the selected team keeps project creation scoped until the person switches accounts", async ({

@@ -4,6 +4,7 @@ import type {
   DataTableRendererImageOptions,
   DataTableRendererSettings,
   ViewFilterGroup,
+  ViewNode,
   ViewSort,
 } from "@pstdio/sdk/extensions";
 import type { ReactNode } from "react";
@@ -98,6 +99,7 @@ export interface DataTableSelectionAction {
 }
 
 export interface DataTableRowAction {
+  actionLayout?: ViewNode[];
   label: string;
   icon?: ReactNode;
   destructive?: boolean;
@@ -112,6 +114,7 @@ export interface DataTableCellContext {
 }
 
 export interface DataTableCellContextAction {
+  actionLayout?: ViewNode[];
   /** Start actions requiring a browser user gesture before the menu closes. */
   runOnSelect?: boolean;
   label: string;
@@ -158,7 +161,15 @@ export interface DataTableEditModeConfig {
   createDraft?: (target: DataTableEditTarget) => DataTableEditDraft;
 }
 
+export interface DataTableParts {
+  toolbar: ReactNode;
+  content: ReactNode;
+  pagination: ReactNode;
+}
+
 export interface DataTableProps {
+  /** Compose the live table controls, grid and pagination in any order. */
+  children?: (parts: DataTableParts) => ReactNode;
   onSelectedRowsChange?: (rows: Record<string, unknown>[]) => void;
   /** Provider-filtered page. Omit for the full-result client-side view. */
   page?: CollectionPageControl;

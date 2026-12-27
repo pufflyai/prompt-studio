@@ -7,6 +7,7 @@ export interface ParamEditorRowProps {
   param: Param;
   values?: ParamValueMap;
   onChange?: (id: string, value: ParamValue) => void;
+  onPreview?: (id: string, value: ParamValue | undefined) => void;
   onOpenResource?: (ref: ResourceRefValue) => void;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
@@ -27,11 +28,18 @@ export const ParamEditorRow = (props: ParamEditorRowProps) => {
   const small = variant === "small";
 
   return (
-    <Box minW="0" maxW="full" px="sm" py={small ? "2xs" : "xs"}>
+    <Box
+      minW="0"
+      maxW="full"
+      px="sm"
+      py={small ? "2xs" : "xs"}
+      css={small ? { "--param-row-height": "1.5rem" } : undefined}
+    >
       <ParamEditorField
         param={param}
         defaultValues={values}
         onChange={onChange ?? (() => undefined)}
+        onPreview={props.onPreview}
         onOpenResource={onOpenResource}
         changeDelay={props.changeDelay}
         readOnly={readOnly}

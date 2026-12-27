@@ -31,7 +31,10 @@ export const runPlacementAction = (
     return;
   }
   const command = workbench.commands.getCommand(target.commandId)?.command;
-  if (command && hasCommandParameters(command.params)) {
+  // A control that supplies every input runs at once, like any other button.
+  const supplied = Object.assign({}, target.args);
+  const missing = Object.entries(command?.params ?? {}).filter(([key]) => !Object.hasOwn(supplied, key));
+  if (command && hasCommandParameters(Object.fromEntries(missing))) {
     requestParams({
       record: { command },
       label: command.label,

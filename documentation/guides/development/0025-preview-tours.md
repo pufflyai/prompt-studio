@@ -1,6 +1,6 @@
 # Give a preview a welcome tour
 
-Set up a tour for every runnable Prompt Studio preview you build for review. Each tip highlights one control. Clicking it performs the real action and advances the tour. **Next** appears only when the next control is visible. It advances without performing an action. **Skip tour** dismisses the guide. **Dev tools → Restart tour** starts again with the reviewer's changes intact.
+Set up a tour for every runnable Prompt Studio preview you build for review. Each tip highlights one control. Clicking it performs the real action and advances the tour. **Next** appears only when the next control is visible. It advances without performing an action. The tour starts where its first control is and stays hidden on other pages. **Skip tour** dismisses the guide. **Dev tools → Restart tour** starts again with the reviewer's changes intact.
 
 ## Describe the demo
 
@@ -34,7 +34,7 @@ Set `target` to a CSS selector for a single clickable element. Use a stable attr
 - For a dashboard control, use a selector such as `[data-status-bar-item='pstdio.dev.status-bar-item.feature-flags']`. Copy the attribute from the running app, not from a guess.
 - Inside a sandboxed extension view, also set `view` to the host's exact `data-workbench-view` value. The selector runs inside that view. For example, the Dev tools popover has `view` set to `pstdio.dev.view.feature-flag-controls`. The selector `label:has(input[aria-label='Teams'])` highlights the visible switch around its hidden checkbox.
 - The example uses English labels. Match the labels to the preview language when targeting translated controls.
-- Choose the steps in the order the reviewer can perform them. Start with a visible control. If a click opens a menu, put the menu item in the next step. The tour waits for it to appear. Prepare the starting state so the same actions work in the reviewer's browser.
+- Choose the steps in the order the reviewer can perform them. Start with a control on the page the demo opens. If a click opens a menu, put the menu item in the next step. The tour waits for it to appear. Prepare the starting state so the same actions work in the reviewer's browser.
 
 Keep it short. The text travels in the launch command and may appear in logs. Leave out secrets, private links and personal data. Do not commit the temporary file.
 
@@ -61,3 +61,15 @@ Before sharing either demo, open it in a fresh browser session. Click each highl
 An agent usually cannot open the signed-in Cloud preview, so it checks the tour in a local demo of the same revision before every Cloud launch. Click through every tip with browser automation and record a screenshot of each one. Launch Cloud only after each tip highlighted the intended control and each click produced the expected result. When relaunching the same revision, reuse the checked tour unchanged.
 
 Keep Cloud URLs private. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.
+
+## Check an extension in Cloud
+
+Open **Extensions** and find **Extension Lab** in the project. Open
+**Marmalade** and check the artwork in both the canvas and inspector.
+In the browser network panel, the frame request should return 201, followed
+by a runtime document, JavaScript modules, styles and an image. Relative
+files load under the same private frame path. Redact that path in reports.
+
+If the frame request fails, check the [controller revision](../../../infra/helm/README.md)
+and whether the preview is still active. The sandbox needs the controller's
+read-only frame route. Keep the extension's normal asset imports.

@@ -12,6 +12,7 @@ import {
 } from "../../model";
 import { getSettingsPanels } from "../../model/registries/settings/settings-registry";
 import { WorkbenchPreferencesForm } from "../../renderers/settings/preferences-form";
+import { ViewContent } from "../../renderers/view-content";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { settingsLeaveGuard } from "./settings-leave-guard";
@@ -45,17 +46,21 @@ const SettingsViewContent = (props: {
       </Centered>
     );
   }
-  const content = renderer.render({
-    ...input,
-    sizing: props.embedded ? "content-height" : undefined,
-    instance: {
-      ...input.instance,
-      instanceId: JSON.stringify([input.instance.instanceId, panelId, viewId]),
-      panelId,
-      viewId,
-    },
-  }) as ReactNode;
-  return content;
+  return (
+    <ViewContent
+      binding={renderer}
+      input={{
+        ...input,
+        sizing: props.embedded ? "content-height" : undefined,
+        instance: {
+          ...input.instance,
+          instanceId: JSON.stringify([input.instance.instanceId, panelId, viewId]),
+          panelId,
+          viewId,
+        },
+      }}
+    />
+  );
 };
 // Resolve async collection data before rendering its registered View. The View
 // can read the current item from settings by the stable panel and item ids.
