@@ -48,7 +48,12 @@ SDK/host support must ship before released extensions rely on `getAuthentication
 
 ## Recover native history
 
-Native-history harnesses must implement `recoverMessages(ctx, { knownMessages, nativeMessages, cwd, workspace })`. Return `{ kind: "recovered", messages }`. Returning `{ kind: "conflict", category }` makes the host continue from the saved conversation, so prefer the saved side inside a harness instead of returning a conflict. A failed native read must throw; returning `[]` declares a successful empty history. Use the SDK's pure ordered-history helpers and keep provider-specific comparisons in the harness.
+Native-history harnesses must implement `recoverMessages(ctx, { knownMessages, nativeMessages, cwd, workspace })`. Return `{ kind: "recovered", messages }`. Return `{ kind: "conflict", category }` when the two histories cannot be reconciled safely. The host calls this method in two situations:
+
+- When it loads history, a conflict makes it continue from the saved conversation.
+- When someone forks a session, a conflict stops the fork with an error. Do not return the saved messages as recovered there if they differ from the copied native history. The fork would show messages that the agent does not have.
+
+A failed native read must throw; returning `[]` declares a successful empty history. Use the SDK's pure ordered-history helpers and keep provider-specific comparisons in the harness.
 
 Every harness event sink provides `getMessages()`. Full-snapshot providers must read it after asynchronous polling and compose any harness-generated metadata before synchronously publishing the replacement. Root replacements remain authoritative. When a snapshot cannot be composed safely, a provider must leave the readable messages unchanged.
 
