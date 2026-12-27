@@ -10,19 +10,22 @@ import {
   type WorkbenchPanelRenderInput,
 } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
-import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
-import { AutomationSettingsPanel } from "./components/automation-settings-panel";
-import { CloudSettingsPanel } from "./components/cloud-settings-panel";
-import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
-import { ProjectDangerZone } from "./components/project-danger-zone";
-import { ProjectFolderPanel } from "./components/project-folder-panel";
-import { RuntimeSettingsPanel } from "./components/runtime-settings-panel";
-import { TemplateSettingsEditor } from "./components/template-settings-editor";
 import {
   getProjectTemplateAssets,
   type ProjectTemplateAsset,
   templateTypesForProject,
 } from "./data/template-provider-api";
+import {
+  AppearanceSettingsPanel,
+  AutomationSettingsPanel,
+  CloudSettingsPanel,
+  KeyboardShortcutsSettingsPanel,
+  ProjectDangerZone,
+  ProjectFolderPanel,
+  RuntimeSettingsPanel,
+  settingsContent,
+  TemplateSettingsEditor,
+} from "./lazy-settings-panels";
 
 // Runtime defaults belong to the selected project.
 export const dashboardSettingsDefaultPanel = {
@@ -60,7 +63,7 @@ const registerAutomations = (ctx: WorkbenchModuleContext) => {
       kind: "react",
       render: () => {
         const projectId = getDashboardSelectedProjectId(ctx);
-        return projectId ? <AutomationSettingsPanel key={projectId} projectId={projectId} /> : null;
+        return projectId ? settingsContent(<AutomationSettingsPanel key={projectId} projectId={projectId} />) : null;
       },
     },
   });
@@ -105,7 +108,8 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     title: "Cloud settings",
     body: {
       kind: "react",
-      render: ({ workbench }) => <CloudSettingsPanel projectId={getDashboardSelectedProjectId(workbench)} />,
+      render: ({ workbench }) =>
+        settingsContent(<CloudSettingsPanel projectId={getDashboardSelectedProjectId(workbench)} />),
     },
   });
   ctx.settings.registerPanel({
@@ -124,21 +128,30 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     get title() {
       return workbenchText("runtime");
     },
-    body: { kind: "react", render: () => <RuntimeSettingsPanel projectId={getDashboardSelectedProjectId(ctx)} /> },
+    body: {
+      kind: "react",
+      render: () => settingsContent(<RuntimeSettingsPanel projectId={getDashboardSelectedProjectId(ctx)} />),
+    },
   });
   ctx.views.registerView({
     id: settingsViewIds.appearance,
     get title() {
       return i18n.t("appearance.title", { ns: "settings" });
     },
-    body: { kind: "react", render: ({ workbench }) => <AppearanceSettingsPanel workbench={workbench} /> },
+    body: {
+      kind: "react",
+      render: ({ workbench }) => settingsContent(<AppearanceSettingsPanel workbench={workbench} />),
+    },
   });
   ctx.views.registerView({
     id: settingsViewIds.keyboardShortcuts,
     get title() {
       return workbenchText("keyboardShortcuts");
     },
-    body: { kind: "react", render: ({ workbench }) => <KeyboardShortcutsSettingsPanel workbench={workbench} /> },
+    body: {
+      kind: "react",
+      render: ({ workbench }) => settingsContent(<KeyboardShortcutsSettingsPanel workbench={workbench} />),
+    },
   });
   ctx.views.registerView({
     id: settingsViewIds.projectFolder,
@@ -149,7 +162,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       kind: "react",
       render: ({ workbench }) => {
         const projectId = getDashboardSelectedProjectId(ctx);
-        return <ProjectFolderPanel key={projectId} projectId={projectId} workbench={workbench} />;
+        return settingsContent(<ProjectFolderPanel key={projectId} projectId={projectId} workbench={workbench} />);
       },
     },
   });
@@ -164,22 +177,23 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       layout: "full-width",
       render: (input) => {
         const template = settingsItem<ProjectTemplateAsset>(input, "templates");
-        return template ? (
-          <TemplateSettingsEditor
-            key={template.id}
-            template={template}
-            onDeleted={() => {
-              ctx.settings.refresh();
-              void ctx.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, {
-                panelId: dashboardSettingsDefaultPanel.id,
-              });
-            }}
-          />
-        ) : null;
+        return template
+          ? settingsContent(
+              <TemplateSettingsEditor
+                key={template.id}
+                template={template}
+                onDeleted={() => {
+                  ctx.settings.refresh();
+                  void ctx.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, {
+                    panelId: dashboardSettingsDefaultPanel.id,
+                  });
+                }}
+              />,
+            )
+          : null;
       },
     },
   });
-
   ctx.views.registerView({
     id: settingsViewIds.dangerZone,
     get title() {
@@ -189,7 +203,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       kind: "react",
       render: (input) => {
         const projectId = getDashboardSelectedProjectId(ctx);
-        return (
+        return settingsContent(
           <ProjectDangerZone
             key={projectId}
             projectId={projectId}
@@ -197,7 +211,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
               if (projectId === getDashboardSelectedProjectId(ctx))
                 void input.workbench.commands.executeCommand(dashboardCommandIds.clearSelectedProject);
             }}
-          />
+          />,
         );
       },
     },

@@ -18,6 +18,13 @@ const expectOpenNote = async (page: import("@playwright/test").Page, title: stri
   await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
 };
 
+// Project creation acknowledges before the local folder is provisioned. The
+// direct Notes setup commands need the same ready workspace as a UI open.
+const openNotesProject = async (request: APIRequestContext, projectId: string) => {
+  const opened = await request.post(`${uiOrigin}/v1/projects/${projectId}/open`);
+  expect(opened.ok()).toBe(true);
+};
+
 const executeNoteCommand = async (
   request: APIRequestContext,
   projectId: string,
@@ -30,7 +37,7 @@ const executeNoteCommand = async (
   );
   expect(response.ok()).toBe(true);
   const body = await response.json();
-  expect(body.outcome.status).toBe("success");
+  expect(body.outcome.status, JSON.stringify(body.outcome.error)).toBe("success");
   return body.outcome.value as { id: string; title: string };
 };
 
@@ -43,8 +50,14 @@ const returnToNoteWithLateCaretReply = async (
   const textRoute = `**/v1/projects/${projectId}/text-editing`;
   const caretReceived = Promise.withResolvers<string>();
   const releaseCaret = Promise.withResolvers<void>();
-  const reopening = Promise.withResolvers<void>();
-  const releaseOpen = Promise.withResolvers<void>();
+  const releaseBackend = Promise.withResolvers<void>();
+  const transitions: string[] = [];
+  const blockBackend = async (route: import("@playwright/test").Route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (/\/text-editing\/(disconnect|open)$/.test(path)) transitions.push(path);
+    await releaseBackend.promise;
+    await route.fallback();
+  };
   let holdingCaret = false;
   await page.route(`${textRoute}/request`, async (route) => {
     const { token, request } = route.request().postDataJSON();
@@ -61,39 +74,33 @@ const returnToNoteWithLateCaretReply = async (
     await editor.click();
     await editor.press("ArrowLeft");
     const token = await caretReceived.promise;
-    const disconnected = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/text-editing/disconnect") && response.request().postDataJSON().token === token,
-    );
+    const original = await editor.elementHandle();
+    await page.route("**/v1/**", blockBackend);
     await home.click();
-    await disconnected;
-    await page.route(
-      `${textRoute}/open`,
-      async (route) => {
-        reopening.resolve();
-        await releaseOpen.promise;
-        await route.fallback();
-      },
-      { times: 1 },
-    );
     await note.click();
-    await reopening.promise;
+    await page.keyboard.type(" buffered");
+    await expect(editor).toContainText(" buffered");
+    const buffered = await editor.innerText();
+    expect(await original?.evaluate((element) => element.isConnected && element === document.activeElement)).toBe(true);
+    expect(transitions).toEqual([]);
     const lateReply = page.waitForResponse(
       (response) =>
         response.url().endsWith("/text-editing/request") && response.request().postDataJSON().token === token,
     );
     releaseCaret.resolve();
     await (await lateReply).finished();
-    // Let the renderer process the old receipt while the new admission stays held.
+    // Process the old receipt while subsequent backend calls are still blocked.
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     );
     await expect(
       page.getByRole("region", { name: "Main", exact: true }).getByRole("button", { name: "Retry", exact: true }),
     ).toHaveCount(0);
+    return buffered;
   } finally {
     releaseCaret.resolve();
-    releaseOpen.resolve();
+    releaseBackend.resolve();
+    await page.unroute("**/v1/**", blockBackend);
     await page.unroute(`${textRoute}/request`);
   }
 };
@@ -109,6 +116,7 @@ test("opens notes in the project Sidenav tree and follows the active note throug
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await openNotesProject(request, project.id);
     await expect
       .poll(async () => {
         const response = await request.get(`${uiOrigin}/v1/projects/${project.id}/extensions/ui`);
@@ -260,6 +268,7 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await openNotesProject(request, project.id);
     const note = await executeNoteCommand(request, project.id, "create", { title: "Reconnect note" });
     const notePath = join(repoRoot, ".pstdio/extension-storage/pstdio.notes/documents", note.id, "content.md");
     writeFileSync(notePath, `${readFileSync(notePath, "utf8")}\nOriginal text`);
@@ -316,6 +325,7 @@ test("keeps note titles independent of the body and renames them through the con
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await openNotesProject(request, project.id);
     const note = await executeNoteCommand(request, project.id, "create", { title: "Original title" });
     await page.addInitScript((projectId: string) => {
       localStorage.setItem("onboarding-complete", "true");
@@ -335,14 +345,10 @@ test("keeps note titles independent of the body and renames them through the con
       if (request.url().includes("pstdio.notes.view.note-editor.file.load/execute")) documentReads.push(request.url());
     });
     let body = "Body text with a different name";
+    const notePath = join(repoRoot, ".pstdio/extension-storage/pstdio.notes/documents", note.id, "content.md");
+    const readBody = () => readFileSync(notePath, "utf8").replace(/^---\n[\s\S]*?\n---\n\n?/, "");
     await editor.fill(body);
-    await expect
-      .poll(
-        () =>
-          readFileSync(`${repoRoot}/.pstdio/extension-storage/pstdio.notes/documents/${note.id}/content.md`, "utf8"),
-        { timeout: 15_000 },
-      )
-      .toContain(body);
+    await expect.poll(readBody, { timeout: 15_000 }).toBe(body);
     await expect(row).toHaveAttribute("aria-selected", "true");
     await expectOpenNote(page, note.title);
 
@@ -379,23 +385,18 @@ test("keeps note titles independent of the body and renames them through the con
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Critical: a delayed caret acknowledgement must not report a closed editor's failure on return.
-    await returnToNoteWithLateCaretReply(
+    // Critical: returning must accept input immediately, even while the backend is stalled.
+    body = await returnToNoteWithLateCaretReply(
       page,
       project.id,
       sidebar.getByRole("option", { name: "Home", exact: true }),
       row,
     );
+    await expect.poll(readBody, { timeout: 15_000 }).toBe(body);
     await expect(editor).toHaveText(body);
     body += " after returning";
     await editor.fill(body);
-    await expect
-      .poll(
-        () =>
-          readFileSync(`${repoRoot}/.pstdio/extension-storage/pstdio.notes/documents/${note.id}/content.md`, "utf8"),
-        { timeout: 15_000 },
-      )
-      .toContain(body);
+    await expect.poll(readBody, { timeout: 15_000 }).toBe(body);
 
     mountedEditor = await editor.elementHandle();
     documentReads.length = 0;

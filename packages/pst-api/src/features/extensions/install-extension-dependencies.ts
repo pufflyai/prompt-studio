@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
 import { createExtensionInstallEnvironment } from "pst-extensions";
-import { runPreparationCommand } from "pst-extensions/preparation-command";
+import { runPreparationCommand } from "pst-extensions/preparation-client";
 import { resolvePstHome } from "pst-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { isPackagedRuntime, resolveManagedBunCommand } from "./extension-bun-runner";

@@ -47,7 +47,9 @@ export const WorkbenchMenuHeaderProvider = (props: {
   const { workbench, panel, children } = props;
   const owner = useWorkbenchActivePanel(workbench, panel);
   const page = panel === "main" && Boolean(owner && workbench.pages.getContent()?.widgetId === owner.widgetId);
-  const current = useWorkbenchStore(workbench.pages.store, (state) => state.pages[state.activePageId ?? ""]);
+  const current = useWorkbenchStore(workbench.pages.store, (state) =>
+    panel === "main" ? state.pages[state.activePageId ?? ""] : undefined,
+  );
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const tabActions = useWorkbenchStore(
     workbench.views.store,
@@ -70,7 +72,7 @@ export const WorkbenchMenuHeaderProvider = (props: {
     void ownerId;
     void selectedFile;
     void compact;
-    setIds([]);
+    setIds((previous) => (previous.length ? [] : previous));
   }, [ownerId, compact, selectedFile]);
   useEffect(() => {
     if (!selectedFile || !ids.length) return;
@@ -78,7 +80,7 @@ export const WorkbenchMenuHeaderProvider = (props: {
     const subscription = workbench.navigation.onDidOpenTarget((target) => {
       if (target.kind !== "viewer" && target.kind !== "page") return;
       if (target.resource?.id === owner?.resource?.id && target.resource?.metadata?.workspaceFilePath === selectedFile)
-        setIds([]);
+        setIds((previous) => (previous.length ? [] : previous));
     });
     return () => subscription.dispose();
   }, [workbench, ids, owner, selectedFile]);

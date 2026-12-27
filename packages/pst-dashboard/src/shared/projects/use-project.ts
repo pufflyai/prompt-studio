@@ -1,27 +1,9 @@
-import { asSyncedRows, eq, getCollection, useLiveQuery } from "@/lib/sync/collections";
-import { isProjectQueryLoading } from "./project-query-loading-state";
+import { useSyncedRow } from "@/lib/sync/use-synced-row";
 import type { Project } from "./project-types";
 import { useProjectedProjectDefaults } from "./synced-project-defaults";
 
 export const useProject = (projectId: string | undefined) => {
-  const { data: rawProject, isLoading: projectLoading } = useLiveQuery(
-    (q) =>
-      projectId
-        ? q
-            .from({ p: getCollection("projects") })
-            .where(({ p }) => eq(p.id, projectId))
-            .select(({ p }) => ({ ...p }))
-        : undefined,
-    [projectId],
-  );
-  const projectRows = asSyncedRows(rawProject);
-  const isLoading = isProjectQueryLoading({
-    projectId,
-    rawProject,
-    isProjectLoading: projectLoading,
-  });
-  const project = projectRows?.[0];
-
+  const project = useSyncedRow("projects", projectId);
   const confirmed: Project | undefined =
     !projectId || !project
       ? undefined
@@ -38,5 +20,5 @@ export const useProject = (projectId: string | undefined) => {
         };
 
   const data = useProjectedProjectDefaults(projectId, confirmed);
-  return { data, isLoading };
+  return { data };
 };

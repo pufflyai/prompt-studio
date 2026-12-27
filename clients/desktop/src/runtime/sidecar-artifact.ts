@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { type BigIntStats, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { debianReceipt, debianResources, matchesDebianInstallation } from "./debian-sidecar";
 
 export type DesktopSidecarErrorCode =
   | "checksum_mismatch"
@@ -56,7 +57,9 @@ type SidecarManifest = {
 
 const parseManifest = (path: string) => {
   try {
-    const value = JSON.parse(readFileSync(path, "utf8")) as Partial<SidecarManifest>;
+    if (!statSync(path).isFile()) throw new Error("invalid file type");
+    const bytes = readFileSync(path);
+    const value = JSON.parse(bytes.toString("utf8")) as Partial<SidecarManifest>;
     if (
       value.schemaVersion !== 1 ||
       typeof value.platform !== "string" ||
@@ -67,7 +70,7 @@ const parseManifest = (path: string) => {
     ) {
       throw new Error("invalid fields");
     }
-    return value as SidecarManifest;
+    return { manifest: value as SidecarManifest, bytes };
   } catch {
     throw new DesktopSidecarError(
       "invalid_manifest",
@@ -86,22 +89,46 @@ const readBinaryVersion = async (path: string, signal?: AbortSignal) => {
   }
 };
 
+const fileIdentity = (stat: BigIntStats) => [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
+
+const requireRegularBinary = (stat: Pick<BigIntStats, "isFile">) => {
+  if (!stat.isFile()) {
+    throw new DesktopSidecarError("invalid_permissions", "The packaged runtime must be a regular file.");
+  }
+};
+
 const readBinaryChecksum = async (path: string, signal?: AbortSignal) => {
   signal?.throwIfAborted();
   const hash = createHash("sha256");
-  const file = await open(path, "r");
+  // An installer can replace the path between the check and open. A pipe must
+  // never leave cancellation waiting for a writer, even during early verification.
+  requireRegularBinary(statSync(path));
+  const file = await open(path, process.platform === "win32" ? "r" : constants.O_RDONLY | constants.O_NONBLOCK);
+  let pending: Promise<{ bytesRead: number }> | undefined;
   try {
-    // Native Electron buffer allocation is expensive; reuse one bounded buffer for the whole binary.
-    const buffer = Buffer.allocUnsafe(64 * 1024);
-    while (true) {
-      signal?.throwIfAborted();
-      const { bytesRead } = await file.read(buffer, 0, buffer.length, null);
-      if (bytesRead === 0) break;
-      hash.update(buffer.subarray(0, bytesRead));
-    }
+    const stat = await file.stat({ bigint: true });
+    requireRegularBinary(stat);
+    const identity = fileIdentity(stat);
+    // Queue exactly one read while hashing the previous chunk. Keep both buffers bounded.
+    let current = Buffer.allocUnsafe(1024 * 1024);
+    let next = Buffer.allocUnsafe(current.length);
     signal?.throwIfAborted();
-    return hash.digest("hex");
+    pending = file.read(current, 0, current.length, null);
+    for (;;) {
+      const { bytesRead } = await pending;
+      signal?.throwIfAborted();
+      if (bytesRead === 0) break;
+      pending = file.read(next, 0, next.length, null);
+      hash.update(current.subarray(0, bytesRead));
+      [current, next] = [next, current];
+    }
+    if (identity !== fileIdentity(statSync(path, { bigint: true }))) {
+      throw new DesktopSidecarError("checksum_mismatch", "The packaged runtime changed during verification.");
+    }
+    return { identity, digest: hash.digest("hex") };
   } finally {
+    // Drain any outstanding read if hashing throws, preserving the original failure.
+    await pending?.catch(() => undefined);
     await file.close();
   }
 };
@@ -115,7 +142,64 @@ type ValidateSidecarArtifactInput = {
   readVersion?: (path: string, signal?: AbortSignal) => string | null | Promise<string | null>;
 };
 
-export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInput) => {
+// Set only by the package build after verifying the exact staged bytes and version.
+// Development builds and packages signed after bundling use full verification.
+declare const __PSTDIO_SIDECAR_MANIFEST_SHA256__: string | null;
+const packagePin =
+  typeof __PSTDIO_SIDECAR_MANIFEST_SHA256__ === "string" ? __PSTDIO_SIDECAR_MANIFEST_SHA256__ : undefined;
+
+const isDebianInstall = (input: Pick<ValidateSidecarArtifactInput, "platform" | "resourcesPath">) =>
+  process.platform === "linux" && input.platform === "linux" && input.resourcesPath === debianResources;
+
+const prepareChecksum = async (input: ValidateSidecarArtifactInput, signal: AbortSignal) => {
+  // Check the installer receipt when launch is actually requested.
+  if (packagePin && isDebianInstall(input) && existsSync(debianReceipt)) return;
+  const { executable } = resolveSidecarTarget(input.platform, input.arch);
+  const path = join(input.resourcesPath, "bin", executable);
+  return readBinaryChecksum(path, signal);
+};
+
+export const createSidecarVerification = (input: Omit<ValidateSidecarArtifactInput, "signal">) => {
+  const controller = new AbortController();
+  let pending: ReturnType<typeof prepareChecksum> | undefined;
+  return {
+    prepare() {
+      pending = prepareChecksum(input, controller.signal);
+      // A warm attach may never need the binary. Report errors on actual launch.
+      return pending.catch(() => undefined);
+    },
+    discard() {
+      controller.abort();
+      pending = undefined;
+    },
+    async resolve(signal: AbortSignal) {
+      const current = pending;
+      pending = undefined;
+      if (!current) return (await validate({ ...input, signal }, Boolean(packagePin))).binaryPath;
+      signal.throwIfAborted();
+      const cancel = () => controller.abort();
+      signal.addEventListener("abort", cancel, { once: true });
+      try {
+        const prepared = await current.catch(() => undefined);
+        signal.throwIfAborted();
+        return (await validate({ ...input, signal }, Boolean(packagePin), prepared)).binaryPath;
+      } finally {
+        signal.removeEventListener("abort", cancel);
+      }
+    },
+  };
+};
+
+export const inspectSidecarArtifact = (input: ValidateSidecarArtifactInput) => validate(input);
+
+export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInput) =>
+  (await inspectSidecarArtifact(input)).binaryPath;
+
+const validate = async (
+  input: ValidateSidecarArtifactInput,
+  allowVerifiedInstall = false,
+  prepared?: Awaited<ReturnType<typeof prepareChecksum>>,
+) => {
   const target = resolveSidecarTarget(input.platform, input.arch);
   const binDir = join(input.resourcesPath, "bin");
   const binaryPath = join(binDir, target.executable);
@@ -127,7 +211,8 @@ export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInpu
     );
   }
 
-  const manifest = parseManifest(manifestPath);
+  input.signal?.throwIfAborted();
+  const { manifest, bytes } = parseManifest(manifestPath);
   if (
     manifest.platform !== input.platform ||
     manifest.arch !== input.arch ||
@@ -139,14 +224,40 @@ export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInpu
     );
   }
 
-  if (input.platform !== "win32" && (statSync(binaryPath).mode & 0o111) === 0) {
+  const binary = statSync(binaryPath);
+  requireRegularBinary(binary);
+  if (input.platform !== "win32" && (binary.mode & 0o111) === 0) {
     throw new DesktopSidecarError(
       "invalid_permissions",
       "The packaged runtime is not executable. Reinstall Prompt Studio Desktop.",
     );
   }
 
-  const checksum = await readBinaryChecksum(binaryPath, input.signal);
+  const manifestChecksum = createHash("sha256").update(bytes).digest("hex");
+  const artifact = { binaryPath, manifestChecksum };
+  if (packagePin && packagePin !== manifestChecksum) {
+    throw new DesktopSidecarError(
+      "checksum_mismatch",
+      "The packaged runtime manifest does not match this application. Reinstall Prompt Studio Desktop.",
+    );
+  }
+  // The trusted build checked the reported version against this exact manifest and binary.
+  if (manifest.version !== input.appVersion) {
+    throw new DesktopSidecarError("version_mismatch", "The packaged runtime and desktop versions do not match.");
+  }
+  if (
+    allowVerifiedInstall &&
+    isDebianInstall(input) &&
+    matchesDebianInstallation(manifest.checksum, manifestChecksum)
+  ) {
+    return artifact;
+  }
+
+  // Only the first launch may consume the early digest and only for the same unmodified file.
+  const checksum =
+    prepared && fileIdentity(statSync(binaryPath, { bigint: true })) === prepared.identity
+      ? prepared.digest
+      : (await readBinaryChecksum(binaryPath, input.signal)).digest;
   if (checksum !== manifest.checksum) {
     throw new DesktopSidecarError(
       "checksum_mismatch",
@@ -154,13 +265,22 @@ export const validateSidecarArtifact = async (input: ValidateSidecarArtifactInpu
     );
   }
 
+  if (allowVerifiedInstall) return artifact;
   const binaryVersion = await (input.readVersion ?? readBinaryVersion)(binaryPath, input.signal);
-  if (manifest.version !== input.appVersion || binaryVersion !== input.appVersion) {
+  if (binaryVersion !== input.appVersion) {
     throw new DesktopSidecarError(
       "version_mismatch",
       `Desktop ${input.appVersion} requires runtime ${input.appVersion}; found ${binaryVersion ?? "unreadable"}.`,
     );
   }
 
-  return binaryPath;
+  return artifact;
 };
+
+export const packagedSidecarVerification = (appVersion: string) =>
+  createSidecarVerification({
+    resourcesPath: process.resourcesPath,
+    platform: process.platform,
+    arch: process.arch,
+    appVersion,
+  });

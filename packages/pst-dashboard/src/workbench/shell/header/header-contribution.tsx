@@ -43,7 +43,7 @@ export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion
         <Popover.Root
           open={popup && open}
           onOpenChange={({ open }) => setOpen(open)}
-          lazyMount={false}
+          lazyMount
           unmountOnExit={false}
           positioning={{ placement: menuHeaderPopoverPlacement(position), flip: true }}
         >

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { App } from "electron";
+import { validateSidecarArtifact } from "../runtime/sidecar-artifact";
 import { WindowsCliInstallation } from "./windows-cli-installation";
 
 const execute = promisify(execFile);
@@ -29,6 +30,14 @@ export const runWindowsInstallerEvent = async (
   app: App,
 ) => {
   if (event === "obsolete") return;
+  if (event === "install" || event === "updated") {
+    await validateSidecarArtifact({
+      resourcesPath: resources,
+      platform: "win32",
+      arch: process.arch,
+      appVersion: app.getVersion(),
+    });
+  }
   for (const scheme of ["pst", "pstdio"]) {
     if (event === "uninstall") {
       if (app.isDefaultProtocolClient(scheme)) app.removeAsDefaultProtocolClient(scheme);
