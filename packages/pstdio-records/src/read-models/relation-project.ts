@@ -92,15 +92,10 @@ export const projectModelSource = (
     const key = local[relation.sourceField];
     if (relation.canonical) {
       const target = modelPairSource(relation, key, read);
-      prepared.set(
-        node,
-        target
-          ? {
-              source: target,
-              value: typeof target.val === "string" ? (JSON.parse(target.val) as JsonObject) : target.val,
-            }
-          : false,
-      );
+      if (target) {
+        const targetValue = typeof target.val === "string" ? (JSON.parse(target.val) as JsonObject) : target.val;
+        prepared.set(node, { source: target, value: targetValue });
+      } else prepared.set(node, false);
     } else {
       prepared.set(node, relatedMatch(statements, relation, key, node.where));
     }

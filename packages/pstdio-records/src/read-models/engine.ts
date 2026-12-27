@@ -26,8 +26,8 @@ import { modelHash } from "./values";
 /** One controller per Store/owner; host lifetime closes it before closing that Store. */
 export class ReadModelEngine {
   /** Existing admitted handles only; this does not create a controller, namespace or file. */
-  static sourceClock(store: Store): Readonly<ReadModelClock> {
-    return Object.freeze({ ...readModelClock(store.idx.db) });
+  static sourceClock(store: Store) {
+    return Object.freeze<ReadModelClock>({ ...readModelClock(store.idx.db) });
   }
 
   /** Private host coordinator: one already-open common Store, with exact source guards supplied by its owner. */
