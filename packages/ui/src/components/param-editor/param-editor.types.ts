@@ -30,6 +30,7 @@ export type {
   SelectionGroup,
   SelectionOption,
   TextControl as TextParam,
+  TokensControl as TokensParam,
   VectorControl as VectorParam,
   VectorValue,
 } from "@pstdio/sdk/extensions";

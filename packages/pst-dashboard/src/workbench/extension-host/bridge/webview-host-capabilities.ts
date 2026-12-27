@@ -5,6 +5,7 @@ import { currentViewerSource } from "../../model/controllers/resource-viewers/vi
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
 import { createUnsavedChangesReporter } from "../../model/registries/layout/placement-unsaved-changes";
 import { isWorkbenchRetiring } from "../../model/workbench-required-work";
+import { liveControls } from "../../renderers/controls/live-controls";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
@@ -121,6 +122,14 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     },
     hostEvents,
     textEditing: createWorkbenchTextEditingAdapter(input),
+    showLiveControls:
+      extensionId && hostEvents
+        ? ({ view, values }) => {
+            requireCurrentViewer();
+            if (!view.startsWith(`${extensionId}.view.`)) throw new Error("live_controls_not_owner");
+            liveControls(workbench).show({ projectId, view, resource: placement?.resource }, hostEvents, values);
+          }
+        : undefined,
     editing: editing && {
       request(request, execute) {
         if (request.operation !== "close" && !isWorkbenchRetiring(workbench)) requireCurrentViewer();

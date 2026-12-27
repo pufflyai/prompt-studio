@@ -189,6 +189,32 @@ To make a custom chart's colors editable, pass a `content` callback and a
 `colorSettings` label with optional series keys. The callback receives the
 resolved CSS colors plus the edited title and description.
 
+The header is one row: the title, your `actions` and the editing controls. Pass
+`header` to arrange that row yourself. Each part draws nothing when it does not
+apply, so one composition covers reading and editing:
+
+```tsx
+<DashboardRenderer
+  title="Release 4.2"
+  header={({ title, addWidget, display, error, edit, cancel, apply }) => (
+    <>
+      {title}
+      {addWidget}
+      {display}
+      <Spacer />
+      {error}
+      {edit}
+      {cancel}
+      {apply}
+    </>
+  )}
+  // …
+/>
+```
+
+Buttons you add take the size and look of the built-in ones. Set `variant="primary"`
+on the one main action.
+
 Pass `renderToolbar={(controls) => <PageToolbar>{controls}</PageToolbar>}` to put
 the same Edit, Apply, and Cancel controls in an existing page toolbar. The callback
 replaces the renderer's default header.

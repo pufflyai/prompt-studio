@@ -3,6 +3,7 @@ export type {
   DashboardColorSettings,
   DashboardDataSource,
   DashboardDefinition,
+  DashboardHeaderParts,
   DashboardLayoutMode,
   DashboardRendererProps,
   DashboardScatterPoint,

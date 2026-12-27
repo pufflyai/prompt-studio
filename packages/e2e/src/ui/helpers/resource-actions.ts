@@ -55,7 +55,7 @@ export const expectResourceMenuItems = async (page: Page, labels: string[]) => {
 
 export const openSessionSidePanel = async (page: Page, title: string) => {
   const header = await showSideSession(page);
-  await header.getByRole("tab", { selected: true }).click({ button: "right" });
+  await header.getByRole("tab", { selected: true }).click();
   await switchSession(page, title);
   const tab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: title, exact: true });
   await tab.click({ button: "right" });

@@ -25,7 +25,7 @@ export const rememberClosedTab = (core: WorkbenchCore, tab: ClosedTab) => {
   if (panelHistory.length > 20) history.splice(history.indexOf(panelHistory[0]), 1);
   histories.set(core, history);
 };
-export const closeWorkbenchTab = (core: WorkbenchCore, widgetId: string, identity?: PlacementIdentity) => {
+const closeTab = (core: WorkbenchCore, widgetId: string, identity?: PlacementIdentity) => {
   if (identity) return core.closePlacement(identity);
   const found = findPlacementByWidgetId(core.layout.getLayout(), widgetId);
   if (!found || found.placement.placementIdentity) throw new Error(`Tab is no longer open: ${widgetId}`);
@@ -35,6 +35,14 @@ export const closeWorkbenchTab = (core: WorkbenchCore, widgetId: string, identit
   core.layout.closePanel(widgetId);
   if (region)
     rememberClosedTab(core, { projectId, placement, region, removalVersion: core.resources.getRemovalVersion() });
+};
+
+/** Someone closes a tab. Closing the Side Panel's last tab closes the panel too. */
+export const closeWorkbenchTab: typeof closeTab = (core, widgetId, identity) => {
+  const open = core.sidePanel.getMode() !== "closed";
+  const closed = closeTab(core, widgetId, identity);
+  if (open && core.sidePanel.getMode() === "closed") core.sidePanel.setMode("closed");
+  return closed;
 };
 
 export const reopenClosedTabCommandId = "workbench.reopenClosedTab";

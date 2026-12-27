@@ -2,6 +2,7 @@ import type { PageLocation } from "@pstdio/sdk/extensions";
 import type {
   ResolvedPageLocation,
   WorkbenchPageBrowserEntry,
+  WorkbenchPageHistoryState,
   WorkbenchPageNavigationResult,
 } from "./page-location-types";
 import { isPageHistoryState } from "./page-url-resolver";
@@ -9,8 +10,8 @@ import { isPageHistoryState } from "./page-url-resolver";
 export const createPageHistoryReplay =
   (input: {
     projectId(): string | undefined;
-    removalEpoch?(): string;
-    adopt(index: number): void;
+    removalVersion(state: WorkbenchPageHistoryState): number;
+    adopt(state: WorkbenchPageHistoryState): void;
     resolve(projectId: string, entry: WorkbenchPageBrowserEntry): ResolvedPageLocation | undefined;
     restore(resolved: ResolvedPageLocation, projectId: string, removalVersion: number): ResolvedPageLocation;
     locationsEqual(left: PageLocation, right: PageLocation): boolean;
@@ -27,12 +28,11 @@ export const createPageHistoryReplay =
     const projectId = input.projectId();
     if (!projectId) return;
     try {
-      if (isPageHistoryState(entry.state) && entry.state.projectId === projectId) input.adopt(entry.state.index);
+      if (isPageHistoryState(entry.state) && entry.state.projectId === projectId) input.adopt(entry.state);
       const resolved = input.resolve(projectId, entry);
       if (!resolved) throw new Error(`Cannot resolve page URL: ${entry.url}`);
       const state = isPageHistoryState(entry.state) ? entry.state : undefined;
-      const version = state?.removalEpoch === input.removalEpoch?.() ? (state?.removalVersion ?? 0) : 0;
-      const restored = input.restore(resolved, projectId, version);
+      const restored = input.restore(resolved, projectId, state ? input.removalVersion(state) : 0);
       const changed = !input.locationsEqual(resolved.location, restored.location);
       const result = input.commit(
         projectId,

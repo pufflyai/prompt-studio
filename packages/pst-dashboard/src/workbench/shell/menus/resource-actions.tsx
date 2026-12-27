@@ -2,24 +2,28 @@ import { Icon } from "@chakra-ui/react";
 import type { ResourceContextAction, TreeListActionMenuItem } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { ResourceRef, WorkbenchCoreContributionContext } from "../../model";
-import { workbenchBreadcrumbLocationMenuPath } from "../../model";
+import { workbenchPageLocationMenuPath } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { type CreateMenuItemsInput, createMenuItems } from "./command-menu-items";
 import { resolveResourceActionMenu, subscribeResourceKinds } from "./resource-action-menu";
 
-const toResourceContextAction = (item: TreeListActionMenuItem): ResourceContextAction => ({
+export const toResourceContextAction = (item: TreeListActionMenuItem): ResourceContextAction => ({
   key: item.id,
   label: item.label,
   commandId: item.commandId,
   isSelected: item.selected,
   closeOnSelect: item.closeOnSelect,
   icon: typeof item.icon === "function" ? <Icon as={item.icon} boxSize="16px" /> : item.icon,
+  ...(item.actionLayout && { actionLayout: item.actionLayout }),
   endContent: item.endContent,
   isDisabled: item.disabled,
   separatorBefore: item.separatorBefore,
   onSelect: item.runOnSelect ? () => item.onAction?.() : undefined,
   onClick: item.runOnSelect ? undefined : () => item.onAction?.(),
 });
+/** What the menu's subject can do comes first and needs no heading. */
+export const actionsGroup: NonNullable<ResourceContextAction["group"]> = { id: "actions" };
+
 export const createWorkbenchResourceActions = (
   workbench: WorkbenchCoreContributionContext,
   subject: ResourceRef,
@@ -33,7 +37,7 @@ export const createWorkbenchResourceActions = (
     onCommandError: options.onCommandError,
   }).map((item) => ({
     ...toResourceContextAction(item),
-    group: item.group ?? menu.group,
+    group: item.group ?? actionsGroup,
   }));
 };
 export const createWorkbenchLocationActions = (
@@ -41,7 +45,7 @@ export const createWorkbenchLocationActions = (
   resource: ResourceRef | undefined,
 ) =>
   createMenuItems({
-    menuPath: workbenchBreadcrumbLocationMenuPath,
+    menuPath: workbenchPageLocationMenuPath,
     workbench,
     context: resource ? { resource } : undefined,
     onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
@@ -54,5 +58,6 @@ export const useWorkbenchResourceActionResolver = (workbench: WorkbenchCoreContr
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);
   useWorkbenchStore(workbench.context.store, (state) => state.values);
   useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
+  useWorkbenchStore(workbench.views.store, (state) => state.views);
   return (resource: ResourceRef) => createWorkbenchResourceActions(workbench, resource);
 };

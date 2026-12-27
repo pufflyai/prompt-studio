@@ -65,7 +65,7 @@ export const MissingResourceBadge = (props: MissingResourceBadgeProps) => {
       flexDirection="row"
       alignItems="center"
       paddingX="xs"
-      borderRadius="9999px"
+      borderRadius="full"
       color="blacks.50"
       bg="red.500"
       _hover={{

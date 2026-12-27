@@ -4,6 +4,7 @@ import { extensionParamObjectSchema } from "./commands";
 import { localizableStringSchema } from "./common";
 import { navigationTargetSchema } from "./navigation-target-metadata";
 import { extensionRendererRecordBaseSchema } from "./renderers";
+import { actionLayoutSchema } from "./view-presentation";
 import { viewToolbarActionRecordSchema } from "./view-toolbar-action";
 
 const kanbanRendererEnumOptionSchema = z.object({
@@ -19,6 +20,8 @@ const kanbanRendererEnumOptionSchema = z.object({
       z.object({
         id: z.string(),
         label: localizableStringSchema,
+        icon: z.string().optional(),
+        actionLayout: actionLayoutSchema.optional(),
         action: navigationTargetSchema,
         disabled: z.boolean().optional(),
       }),

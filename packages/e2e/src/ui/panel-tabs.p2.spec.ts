@@ -61,8 +61,9 @@ test("opens the Session tab context menu while normal clicks only select", async
 
   const sessionMenu = page.getByRole("menu", { name: "New session context menu" });
   await expect(sessionMenu).toBeVisible();
-  await expect(sessionMenu.getByRole("menuitem", { name: "New session" })).toBeVisible();
-  await expect(sessionMenu.getByRole("menuitem", { name: "Switch session" })).toBeVisible();
+  await expect(sessionMenu.getByRole("menuitem", { name: "Close tab", exact: true })).toBeVisible();
+  await expect(sessionMenu.getByRole("menuitem", { name: "New session", exact: true })).toBeVisible();
+  await expect(sessionMenu.getByRole("menuitem", { name: "Switch session", exact: true })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(sessionMenu).toBeHidden();

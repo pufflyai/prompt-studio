@@ -2,6 +2,7 @@ import { Box, chakra, HStack, Icon, Stack, Text, useRecipe } from "@chakra-ui/re
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { Ref } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
+import { ActionLayout } from "../view-layout";
 import type { ListRowItem, ListRowProps, RowContentProps } from "./list-row.types";
 import { preventRowAccessoryDrag } from "./list-row-accessory-events";
 import { RowActions } from "./list-row-actions";
@@ -188,34 +189,43 @@ const RowContent = (
       ) : null}
       <Stack gap="0" minW="0" flex="1">
         <HStack gap={iconLabelGap} minW="0" alignItems="center">
-          {item.icon ? (
-            <Box
-              color={iconColor}
-              flexShrink={0}
-              display="inline-flex"
-              alignItems="center"
-              justifyContent="center"
-              boxSize={iconPx}
-              fontSize={iconPx}
-              lineHeight="1"
-              css={{ "& > svg": { width: iconPx, height: iconPx } }}
-            >
-              {item.icon}
-            </Box>
-          ) : null}
-          {item.indicator ? (
-            <Tooltip content={item.indicator.tooltip} disabled={!item.indicator.tooltip}>
-              <Box color={item.indicator.color ?? "fg.muted"} flexShrink={0}>
-                {item.indicator.icon}
-              </Box>
-            </Tooltip>
-          ) : null}
-          <RowLabel
-            labelId={labelId}
-            labelRef={labelRef}
-            label={item.label}
-            textStyle={labelTextStyle}
-            color={labelColor}
+          <ActionLayout
+            layout={item.actionLayout}
+            icon={
+              <>
+                {item.icon ? (
+                  <Box
+                    color={iconColor}
+                    flexShrink={0}
+                    display="inline-flex"
+                    alignItems="center"
+                    justifyContent="center"
+                    boxSize={iconPx}
+                    fontSize={iconPx}
+                    lineHeight="1"
+                    css={{ "& > svg": { width: iconPx, height: iconPx } }}
+                  >
+                    {item.icon}
+                  </Box>
+                ) : null}
+                {item.indicator ? (
+                  <Tooltip content={item.indicator.tooltip} disabled={!item.indicator.tooltip}>
+                    <Box color={item.indicator.color ?? "fg.muted"} flexShrink={0}>
+                      {item.indicator.icon}
+                    </Box>
+                  </Tooltip>
+                ) : null}
+              </>
+            }
+            label={
+              <RowLabel
+                labelId={labelId}
+                labelRef={labelRef}
+                label={item.label}
+                textStyle={labelTextStyle}
+                color={labelColor}
+              />
+            }
           />
         </HStack>
         <RowDescription

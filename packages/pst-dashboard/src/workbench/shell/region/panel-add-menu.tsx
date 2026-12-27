@@ -94,7 +94,7 @@ export const WorkbenchPanelAddMenu = (props: WorkbenchPanelAddMenuProps) => {
       </Tooltip>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content aria-label={label} minW="17.5rem" bg="bg">
+          <Menu.Content aria-label={label} bg="bg">
             {panels.map((panel) => (
               <Menu.Item key={panel.contribution.id} value={`widget:${panel.contribution.id}`} asChild>
                 <ListRow

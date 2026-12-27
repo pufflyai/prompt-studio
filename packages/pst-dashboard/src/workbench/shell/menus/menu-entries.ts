@@ -1,6 +1,6 @@
 import type {
+  MenuItem,
   MenuPath,
-  RegisteredMenuItem,
   WorkbenchCommandExecutionContext,
   WorkbenchCoreContributionContext,
 } from "../../model";
@@ -9,11 +9,14 @@ import type { TreeActionParamsRequest } from "../../renderers/tree/tree-actions"
 import { hasCommandParameters, resolveCommandResourceParams } from "../command-palette/command-palette-params";
 import { resolveMenuItemState } from "./menu-item-state";
 
+export type ActionItem = MenuItem & { id: string; actionLayout?: import("@pstdio/sdk/extensions").ViewNode[] };
 export interface ResolveMenuEntriesInput {
   workbench: WorkbenchCoreContributionContext;
   menuPath: MenuPath;
+  items?: readonly ActionItem[];
+  inline?: readonly ActionItem[];
   context?: WorkbenchCommandExecutionContext;
-  onRequestParams?: (request: TreeActionParamsRequest, item: RegisteredMenuItem) => void;
+  onRequestParams?: (request: TreeActionParamsRequest, item: ActionItem) => void;
 }
 
 const commandContextValues = (
@@ -43,7 +46,11 @@ export const resolveMenuEntries = (input: ResolveMenuEntriesInput) => {
   };
   const contextValues = commandContextValues(workbench, context);
 
-  return workbench.layout.listMenuItems(menuPath).flatMap((action) => {
+  const items: readonly ActionItem[] = input.items ?? [
+    ...(input.inline ?? []),
+    ...workbench.layout.listMenuItems(menuPath),
+  ];
+  return items.flatMap((action) => {
     const record = workbench.commands.getCommand(action.commandId);
     if (!record) return [];
     const state = resolveMenuItemState(action, record, contextValues, context);
@@ -80,6 +87,7 @@ export const resolveMenuEntries = (input: ResolveMenuEntriesInput) => {
     return [
       {
         id: action.id,
+        ...(action.actionLayout && { actionLayout: action.actionLayout }),
         action: {
           kind: "command" as const,
           commandId: action.sourceCommandId ?? record.command.id,

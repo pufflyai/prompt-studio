@@ -14,6 +14,7 @@ export const createResourceActionSource = (
     workbench.commands.store.getState().commands,
     workbench.context.store.getState().values,
     workbench.layout.menuStore.getState().itemsByPath,
+    workbench.views.store.getState().views,
   ];
   let current: unknown[] | undefined;
   let value: ReturnType<typeof createWorkbenchResourceActions> = [];

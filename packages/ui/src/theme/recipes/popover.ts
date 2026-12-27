@@ -20,6 +20,8 @@ export const popoverRecipe = defineSlotRecipe({
       px: "sm",
       py: "xs",
       borderRadius: "xs",
+      // Keeps the popover off the edge of the panel it opens from.
+      my: "2xs",
       bg: "bg",
       borderWidth: "1px",
       borderStyle: "solid",
@@ -53,7 +55,9 @@ export const popoverRecipe = defineSlotRecipe({
           px: "0",
           py: "0",
           gap: "0",
+          m: "2xs",
           width: "performance-popover",
+          "&:has([data-popover-fit-content])": { width: "max-content", minWidth: "2xs" },
           maxW: "calc(100vw - var(--chakra-spacing-md) * 2)",
           maxH: "var(--available-height)",
           overflow: "hidden",

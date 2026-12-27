@@ -129,6 +129,7 @@ const toNativeViewBody = (
       applyHandlerId: handlers.applyHandlerId as string | undefined,
       resetHandlerId: handlers.resetHandlerId as string | undefined,
       defaultValues: body.defaultValues,
+      density: body.density,
     };
   }
   if (body.kind === "dataTable") {
@@ -225,6 +226,14 @@ export const toViewRecord = (
     header: view.contribution.header
       ? { view: normalizedRef(view.contribution.header.view, view.extensionId) }
       : undefined,
+    ...(view.live && {
+      live: {
+        queryHandlerId: view.live.queryHandlerId,
+        refreshEventIds: refreshEventIds(view.live.refreshEvents, view.extensionId),
+      },
+    }),
+    ...(view.contribution.content && { content: view.contribution.content }),
+    ...(view.contribution.presentation && { presentation: view.contribution.presentation }),
     body: webview ? { kind: "webview", webview } : toNativeViewBody(view),
   };
 };

@@ -70,7 +70,9 @@ const runtimeRequirements = (runtime: ExtensionRuntime) => [
       requirement({ ...extension, extensionId: extension.id }, extension.id, "projectSetup", "project-setup.v1"),
     ),
   ...runtime.commands.map((record) => requirement(record, record.id, "command", "command.v1")),
-  ...runtime.commands.flatMap((record) => record.menus.map(() => requirement(record, record.id, "menu", "menu.v1"))),
+  ...runtime.commands.flatMap((record) =>
+    (runtime.actionBindings[record.id] ?? []).map(() => requirement(record, record.id, "menu", "menu.v1")),
+  ),
   ...runtime.commands.flatMap((record) =>
     record.palette.map(() => requirement(record, record.id, "commandPalette", "command-palette.v1")),
   ),

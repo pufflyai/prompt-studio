@@ -52,6 +52,17 @@ test("the temporary overlay obeys Side policy", () => {
   expect(() => w.fullscreen.showSide()).toThrow("not provided");
 });
 
+test("a mode without a panel beside Main has no fullscreen", () => {
+  const w = createWorkbench();
+  w.modes.registerMode({ id: "single", panels: ["main"], chrome: { sidenav: false }, activate() {} });
+  w.modes.registerMode({ id: "sided", panels: ["main", "side"], chrome: { sidenav: false }, activate() {} });
+  w.modes.setActiveMode("single");
+  expect(w.fullscreen.canEnter()).toBe(false);
+  expect(w.commands.isCommandEnabled("workbench.toggleMainFullscreen")).toBe(false);
+  w.modes.setActiveMode("sided");
+  expect(w.fullscreen.canEnter()).toBe(true);
+});
+
 test("fullscreen exits on project and mode change and disposal", async () => {
   const w = createWorkbench();
   w.fullscreen.enter();
