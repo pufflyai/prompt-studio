@@ -40,6 +40,7 @@ import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webv
 import { BridgedWebviewSurface, StaticWebviewSurface, type WebviewDescriptor } from "./extension-webview-surfaces";
 import { PausedExtensionView } from "./paused-extension-view";
 import { StatusReloadNotice } from "./status-reload-notice";
+import { useResourceLive } from "./use-resource-live";
 import { useWebviewConnection } from "./use-webview-connection";
 import { useWebviewExtensionReload } from "./use-webview-extension-reload";
 import type { WebviewLoadingKind } from "./webview-loading";
@@ -168,6 +169,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
     requireReload,
   );
   const hostEvents = useHostEvents(props);
+  const liveResource = useResourceLive(hostEvents, projectId, extensionId, resource ?? props.placement?.resource);
   const { pageLocation, pageParams } = useWebviewPageProps(props.workbench, props.placement);
   const [lastCommand, setLastCommand] = useState<ExtensionCommandEvent | null>(null);
   const locale = useWebviewLocale();
@@ -234,6 +236,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         execute: ({ commandId, ...body }, signal, canPresent) =>
           executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" }, canPresent }),
       }),
+      liveResource,
       streamCommand: projectId
         ? (input, signal) => {
             const { commandId, ...body } = input;

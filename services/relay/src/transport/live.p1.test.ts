@@ -11,11 +11,12 @@ afterEach(() => {
 });
 const fixture = (limits = defaultRelayLimits) => {
   const hub = createLiveHub(limits, () => true);
-  const connect = (deviceId: string, accountId = "owner", projectKey = "project") => {
+  const connect = (deviceId: string, accountId = "owner", projectKey = "project", userId?: string) => {
     const messages: LiveServerMessage[] = [];
     const codes: number[] = [];
     const socket = hub.connect({
       projectKey,
+      userId,
       accountId,
       deviceId,
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
@@ -191,4 +192,17 @@ test("active calls are bounded on the caller and callee and completion frees cap
   b.send({ type: "result", id: invocation.id, payload, done: true });
   call("three");
   expect(b.messages.at(-1)).toMatchObject({ type: "invocation" });
+});
+
+test("resource messages identify the signed-in person within a shared account and reject claims", () => {
+  const { connect } = fixture();
+  const sender = connect("sender", "team", "project", "member");
+  const reader = connect("reader", "team", "project", "owner");
+  const address = { spaceOwner: null, topic: "resource_live_v1_opaque123456" };
+  reader.send({ type: "subscribe", ...address });
+  sender.send({ type: "publish", ...address, payload });
+  expect(reader.messages).toEqual([{ type: "event", ...address, deviceId: "sender", personId: "member", payload }]);
+  sender.send({ type: "publish", ...address, personId: "other", payload });
+  expect(reader.messages).toHaveLength(1);
+  expect(sender.codes).toHaveLength(1);
 });

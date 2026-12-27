@@ -3,6 +3,7 @@ import { WEBVIEW_HOST_CAPABILITIES } from "pst-api-contracts/extension-kernel";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 
 const requests = {
+  "resources.live": { operation: "close", id: crypto.randomUUID() },
   "performance.read": { operation: "state" },
   "performance.control": { operation: "set-enabled", enabled: true },
   "harnesses.read": {},

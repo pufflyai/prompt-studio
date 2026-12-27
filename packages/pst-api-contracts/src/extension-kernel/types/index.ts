@@ -1,4 +1,11 @@
 export type * from "../../resource-activity";
+export type {
+  ResourceLiveDefinition,
+  ResourceLiveMessage,
+  ResourceLiveResult,
+  ResourceLiveUpdate,
+  ResourceLiveValue,
+} from "../../resource-live";
 export type * from "./account";
 export type * from "./action-bar";
 export type * from "./assets";

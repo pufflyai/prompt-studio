@@ -3,6 +3,7 @@ import {
   liveProtocolHeader,
   liveProtocolVersion,
   liveServerMessageSchema,
+  resourceLivePrefix,
   syncErrorSchema,
   syncPath,
   syncProtocolHeader,
@@ -248,7 +249,8 @@ export const createLiveConnection = (input: LiveConnectionInput) => {
       };
     },
     publish(topic: LiveTopic, payload: string) {
-      return transport.send({ type: "publish", ...topic, payload });
+      const packet = { type: "publish", spaceOwner: topic.spaceOwner, topic: topic.topic, payload };
+      return transport.send(packet, topic.topic.startsWith(resourceLivePrefix));
     },
     register(topic: LiveTopic, handler: NonNullable<ReturnType<typeof handlers.get>>) {
       const key = keyOf(topic);

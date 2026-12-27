@@ -4,6 +4,7 @@ import {
   extensionResourceRefSchema,
   jsonObjectSchema,
   pageParamValueSchema,
+  resourceLiveMessageSchema,
   teamMembershipReadSchema,
   teamMembershipWriteSchema,
   textEditingRequestSchema,
@@ -153,6 +154,11 @@ const schemas = {
   "controls.live": z.strictObject({ view: identifier, values: controlValuesSchema }),
   "editing.session": webviewEditingSessionParamsSchema,
   "editing.text": textEditingRequestSchema,
+  "resources.live": z.discriminatedUnion("operation", [
+    z.strictObject({ id: z.uuid(), operation: z.literal("open"), visible: z.literal(true) }),
+    z.strictObject({ id: z.uuid(), operation: z.literal("close") }),
+    z.strictObject({ id: z.uuid(), operation: z.literal("send"), message: resourceLiveMessageSchema }),
+  ]),
   "commands.stream": z.discriminatedUnion("operation", [
     command.extend({ ...streamId, operation: z.literal("start") }),
     z.object({ ...streamId, operation: z.literal("cancel") }),

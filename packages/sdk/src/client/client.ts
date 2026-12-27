@@ -12,6 +12,7 @@ import { createRequest } from "./request";
 import { createResourceActivityClient, type ResourceActivityClient } from "./resource-activity";
 import { createResourceAnchorsClient, type ResourceAnchorsClient } from "./resource-anchors";
 import { createResourceChangesClient } from "./resource-changes";
+import { createResourceLiveClient } from "./resource-live";
 import { createRuntimeClient, type RuntimeClient } from "./runtime";
 import { createSessionStreamTransport } from "./session-stream";
 import { createSessionClient, type SessionClient } from "./sessions";
@@ -24,6 +25,7 @@ import { createWorkspaceClient, type WorkspaceClient } from "./workspaces";
 export type PstdioClient = {
   account: AccountClient;
   assets: AssetsClient;
+  live: ReturnType<typeof createResourceLiveClient>;
   activity: ResourceActivityClient;
   resourceChanges: ReturnType<typeof createResourceChangesClient>;
   resources: ResourceAnchorsClient;
@@ -50,6 +52,7 @@ export const createClient = (options: ClientOptions = {}): PstdioClient => {
     account: createAccountClient(request),
     assets: createAssetsClient(request),
     resourceChanges: createResourceChangesClient(request),
+    live: createResourceLiveClient(request, streams),
     activity: createResourceActivityClient(request, streams),
     resources: createResourceAnchorsClient(request),
     views: createBoardViewsClient(request),

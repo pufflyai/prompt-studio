@@ -1,7 +1,9 @@
 import { activityTypingFrameSchema, nativePresenceLimits, nativePresenceLiveSchema } from "pst-api-contracts";
 import { openLive, type SyncSpace, sealLive } from "pst-sync/encryption";
 import type { LiveClientMessage, LiveServerMessage } from "pst-sync-contracts";
+import { resourceLivePrefix } from "pst-sync-contracts";
 import type { createNativeSessionPresence } from "../native-documents/session-presence";
+import { bindResourceChannel } from "./resource-live-channel";
 
 const liveFrameSchema = nativePresenceLiveSchema.or(activityTypingFrameSchema);
 
@@ -17,13 +19,21 @@ export const createNativeDocumentLive = (input: {
   subscribe: (topic: string, admitted: () => void) => () => void;
 }) => {
   let active:
-    | { space: SyncSpace; controller: AbortController; topic: Promise<string>; release?: () => void }
+    | {
+        space: SyncSpace;
+        controller: AbortController;
+        resources: ReturnType<typeof bindResourceChannel>;
+        topic: Promise<string>;
+        release?: () => void;
+      }
     | undefined;
   const activate = (space: SyncSpace) => {
     active?.controller.abort();
+    active?.resources.release();
     active?.release?.();
     const current: NonNullable<typeof active> = {
       space,
+      resources: bindResourceChannel(input, space, input.live.resources),
       controller: new AbortController(),
       topic: nativePresenceTopic(space),
     };
@@ -38,6 +48,7 @@ export const createNativeDocumentLive = (input: {
     active = current;
   };
   let closed = false;
+  let pending = 0;
   let receiving = Promise.resolve();
   let sending = Promise.resolve();
   const stop = input.live.subscribe(input.projectId, (frame) => {
@@ -86,6 +97,7 @@ export const createNativeDocumentLive = (input: {
   };
   const clearSpace = () => {
     active?.controller.abort();
+    active?.resources.release();
     active?.release?.();
     active = undefined;
     input.live.disconnected(input.projectId);
@@ -110,7 +122,17 @@ export const createNativeDocumentLive = (input: {
     receive(message: Extract<LiveServerMessage, { type: "event" }>) {
       // Preserve socket order across asynchronous decryption, including leave after an update.
       const current = active;
-      const result = receiving.then(() => receive(message, current));
+      if (pending >= 32 && message.topic.startsWith(resourceLivePrefix)) return Promise.resolve(false);
+      pending++;
+      const result = receiving
+        .then(() =>
+          current && message.topic.startsWith(resourceLivePrefix)
+            ? current.resources.receive(message)
+            : receive(message, current),
+        )
+        .finally(() => {
+          pending--;
+        });
       receiving = result.then(
         () => {},
         () => {},
