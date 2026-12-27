@@ -101,3 +101,25 @@ test("a lane can narrow a field that the view filter does not expose", () => {
   expect(result.visibleRows.map((row) => row.id)).toEqual(["2"]);
   expect([...result.columnTotals.values()]).toEqual([1]);
 });
+
+test("custom card content stays lazy and preserves row activation", () => {
+  const calls: string[] = [];
+  const columns = buildKanbanBoardColumns({
+    grouped: [{ key: "todo", label: "To do", rows, subgroups: [] }],
+    settings: DEFAULT_KANBAN_RENDERER_SETTINGS,
+    sorts: [],
+    fields: withTitleField([]),
+    attributes: [],
+    search: "",
+    renderCard: (row, body) => {
+      calls.push(row.id);
+      return body;
+    },
+    onRowClick: (row) => calls.push(row.title),
+  });
+  const card = columns[0]!.items[0]!.cardProps;
+  expect(calls).toEqual([]);
+  expect(card.renderContent!("Original", { heading: null, title: "Original", properties: null })).toBe("Original");
+  card.onClick!();
+  expect(calls).toEqual([rows[0]!.id, rows[0]!.title]);
+});

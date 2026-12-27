@@ -114,7 +114,8 @@ test("removes and restores owner-scoped collections across project and session p
   const breadcrumbBox = await nav.getByRole("navigation", { name: "breadcrumb" }).boundingBox();
   expect(projectBox).not.toBeNull();
   expect(breadcrumbBox).not.toBeNull();
-  expect(projectBox!.y + projectBox!.height).toBeLessThanOrEqual(breadcrumbBox!.y);
+  // The project is the first part of the breadcrumb row.
+  expect(projectBox!.x + projectBox!.width).toBeLessThanOrEqual(breadcrumbBox!.x);
   await expectSidenavSections(sidenav);
 
   // Project chrome persists; virtualized tree rows may unmount while scrolling.

@@ -3,7 +3,7 @@ import { type Ref, useRef, useState } from "react";
 import { ResourceContextMenu } from "../overlays/resource-context-menu";
 import { KeyframeButton } from "./keyframe-button";
 import { snapTime, timeLabel } from "./keyframe-model";
-import type { AnimationKeyframe, KeyframeSelection, KeyframeTrack } from "./keyframe-timeline.types";
+import type { AnimationKeyframe, KeyframeSelection, KeyframeTrack, TimelineTimeUnit } from "./keyframe-timeline.types";
 import { TimelineLabel, TimelineLane, TimelineRow } from "./timeline-parts";
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   duration: number;
   currentTime: number;
   fps: number;
+  timeUnit?: TimelineTimeUnit;
   active: boolean;
   selection: KeyframeSelection | null;
   editable: boolean;
@@ -35,7 +36,7 @@ export const TimelineTrack = (props: Props) => {
           ? [
               {
                 key: "add",
-                label: `Add keyframe at ${timeLabel(menuTime, fps)}`,
+                label: `Add keyframe at ${timeLabel(menuTime, fps, props.timeUnit)}`,
                 group: { id: track.id, label: path },
                 icon: <DiamondPlus />,
                 isDisabled: track.keyframes.some((key) => Math.round(key.time * fps) === Math.round(menuTime * fps)),
@@ -74,6 +75,7 @@ export const TimelineTrack = (props: Props) => {
               keyframe={key}
               duration={duration}
               fps={fps}
+              timeUnit={props.timeUnit}
               selected={props.selection?.trackId === track.id && props.selection.keyframeId === key.id}
               editable={props.editable}
               autoFocus={created.current === key.id}

@@ -2,7 +2,7 @@ import {
   measureElement as measureRenderedElement,
   useVirtualizer as useTanStackVirtualizer,
 } from "@tanstack/react-virtual";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useReducer } from "react";
 import { observeLaidOutOffset } from "./observe-laid-out-offset";
 
 type VirtualizerOptions<TScrollElement extends Element, TItemElement extends Element> = Omit<
@@ -14,9 +14,10 @@ export const useVirtualizer = <TScrollElement extends Element, TItemElement exte
   options: VirtualizerOptions<TScrollElement, TItemElement>,
 ) => {
   // Callers pass a scroll element that a parent owns, and the parent gets its ref after this hook's
-  // layout effects run. Render once more before paint so the first frame already has rows.
-  const [, setMounted] = useState(false);
-  useLayoutEffect(() => setMounted(true), []);
+  // layout effects run. Render once more before paint so the first frame already has rows. Showing a
+  // hidden Activity attaches refs and runs these effects again, so every pass needs its own render.
+  const [, renderAgain] = useReducer((passes: number) => passes + 1, 0);
+  useLayoutEffect(() => renderAgain(), []);
   const measure = options.measureElement ?? measureRenderedElement;
   const virtualizer = useTanStackVirtualizer<TScrollElement, TItemElement>({
     ...options,

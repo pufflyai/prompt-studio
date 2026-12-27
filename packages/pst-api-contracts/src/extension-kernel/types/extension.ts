@@ -158,6 +158,7 @@ export interface CommandDefinition<
   title: Localizable<string>;
   description?: Localizable<string>;
   params?: TSchema;
+  /** @deprecated Compose the controls inside renderView. */
   menus?: readonly MenuContribution[];
   palette?: readonly CommandPaletteContribution<SchemaParams<TSchema>>[];
   cli?: true | CliContribution;
@@ -388,6 +389,7 @@ export interface UiContributions {
     refreshEvents?: readonly import("./renderer-base").RendererEventReference[];
   }[];
   views?: readonly ViewContribution[];
+  /** @deprecated Compose the controls inside renderView. */
   viewMenus?: readonly ViewMenuContribution[];
   placements?: readonly PlacementContribution[];
   navigationItems?: readonly NavigationItemContribution[];

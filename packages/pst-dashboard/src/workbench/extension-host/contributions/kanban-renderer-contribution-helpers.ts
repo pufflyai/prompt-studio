@@ -4,11 +4,13 @@ import type {
   KanbanRendererBoardColumnConfig as WireBoardColumnConfig,
   NavigationTarget as WireNavigationTarget,
 } from "@pstdio/sdk/extensions";
-import { deriveMarkdownTitle } from "@pstdio/sdk/extensions";
+import { deriveMarkdownTitle, isActionLayout } from "@pstdio/sdk/extensions";
 import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
+import { createElement } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { KanbanRendererCreateField, KanbanRendererCreateFieldType, ResourceRef } from "../../model";
 import { createWorkbenchStore } from "../../model/shared/store/workbench-store";
+import { WorkbenchIcon } from "../../public/react";
 import type {
   ReactAttributeDescriptor as AttributeDescriptor,
   ReactKanbanRendererContribution as KanbanRendererContribution,
@@ -36,6 +38,20 @@ export interface MutableAttributeSource {
 type UnknownDisplayReporter = (attributeId: string, kind: string) => void;
 export const isQueryResult = (value: unknown): value is QueryResult =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const resolveDisplay = (
+  display: NonNullable<WorkbenchExtensionKanbanRendererRecord["attributes"]>[number]["display"],
+): AttributeDescriptor["display"] => {
+  if (display?.kind === "badge-list" && typeof display.itemsAttributeId === "string")
+    return { kind: "badge-list", itemsAttributeId: display.itemsAttributeId };
+  if (display?.kind !== "text") return undefined;
+  const { position, width } = display as { position?: unknown; width?: unknown };
+  return {
+    kind: "text",
+    position: position === "lead" || position === "title" ? position : "end",
+    width: typeof width === "number" ? width : undefined,
+  };
+};
+
 const localizeAttributes = (
   record: WorkbenchExtensionKanbanRendererRecord,
   attributes: WorkbenchExtensionKanbanRendererRecord["attributes"] | undefined,
@@ -46,10 +62,7 @@ const localizeAttributes = (
 ): AttributeDescriptor[] =>
   (attributes ?? []).map((attribute) => {
     const display = attribute.display;
-    const knownDisplay =
-      display?.kind === "badge-list" && typeof display.itemsAttributeId === "string"
-        ? { kind: "badge-list" as const, itemsAttributeId: display.itemsAttributeId }
-        : undefined;
+    const knownDisplay = resolveDisplay(display);
     if (display && !knownDisplay) reportUnknownDisplay?.(attribute.id, display.kind);
     const resolveType = () => {
       const { type } = attribute;
@@ -65,6 +78,8 @@ const localizeAttributes = (
               contextMenuActions: option.contextMenuActions?.map((item) => ({
                 id: item.id,
                 label: localize(item.label, item.id),
+                ...(item.icon && { icon: createElement(WorkbenchIcon, { name: item.icon, size: 16 }) }),
+                ...(isActionLayout(item.actionLayout) && { actionLayout: item.actionLayout }),
                 disabled: item.disabled,
                 onAction: () => openNote?.(item.action),
               })),

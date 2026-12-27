@@ -1,5 +1,5 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage } from "@pstdio/ui";
+import { AlertMessage, ScrollArea } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import type { ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import { useState } from "react";
@@ -33,13 +33,15 @@ export const CloudReturnActions = ({
             })}
       </Text>
       {changes.records.length > 0 && (
-        <Stack as="ul" gap="xs" maxH="8rem" overflowY="auto" ps="md">
-          {changes.records.map((record) => (
-            <Text as="li" key={JSON.stringify([record.extensionId, record.recordId])}>
-              {record.label ?? record.recordId}
-            </Text>
-          ))}
-        </Stack>
+        <ScrollArea h="auto" maxH="8rem">
+          <Stack as="ul" gap="xs" ps="md">
+            {changes.records.map((record) => (
+              <Text as="li" key={JSON.stringify([record.extensionId, record.recordId])}>
+                {record.label ?? record.recordId}
+              </Text>
+            ))}
+          </Stack>
+        </ScrollArea>
       )}
       {action.error && <AlertMessage compact status="error" title={action.error.message} />}
       {replaced && (

@@ -10,7 +10,8 @@ import { useWorkbenchCompositionPanels } from "../shared/use-workbench-compositi
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { useWorkbenchRegionContent } from "./use-workbench-region-content";
 
-export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
+/** The panels beside Main that have something to show here, open or closed. */
+export const useWorkbenchPanels = (workbench: WorkbenchCore) => {
   const saved = useWorkbenchStore(workbench.layout.store, (state) => state.layout.arrangement);
   const arrangement = resolveArrangement(saved);
   const sidenav = usePanelPolicy(workbench, "sidenav");
@@ -47,9 +48,12 @@ export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
     },
   ] as const;
   return panels
-    .filter(({ policy, provided }) => provided && policy.provided && (policy.open ? policy.canClose : policy.canOpen))
+    .filter(({ policy, provided }) => provided && policy.provided)
     .map((panel) => ({ ...panel, position: arrangement[panel.region] }));
 };
+
+export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) =>
+  useWorkbenchPanels(workbench).filter(({ policy }) => (policy.open ? policy.canClose : policy.canOpen));
 
 /** Shared host controls. Desktop hosts mount these beside their project tabs. */
 export const WorkbenchPanelToggles = (props: {

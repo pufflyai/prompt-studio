@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { type APIRequestContext, test as base, expect, type Page } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { openTicketInMain } from "./helpers/open-ticket-in-main";
@@ -122,7 +123,7 @@ for (const action of ["Delete workspace"]) {
       .getByRole("option")
       .filter({ has: page.getByText(workspace.workspace_shorthand, { exact: true }) });
     // A ticket's linked workspace previews its Files landing in Side, so the ticket stays open in Main.
-    // Its file tree reads exactly this workspace, and deleting from that tab removes it from the ticket.
+    // Its file tree reads exactly this workspace, and deleting from the Files view removes it from the ticket.
     const workspaceTree = page.waitForRequest(
       (sent) => sent.url().includes("file-tree.tree.body/execute") && (sent.postData() ?? "").includes(workspace.id),
     );
@@ -134,12 +135,13 @@ for (const action of ["Delete workspace"]) {
     await workspaceTree;
     await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect(page.getByRole("tab", { name: "Workspaces", exact: true })).toHaveCount(0);
-    await workspaceTab.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Delete workspace", exact: true })).toBeVisible();
+    await openViewActions(page, "side");
+    const remove = viewAction(page, action, "side");
+    await expect(remove).toBeVisible();
     const response = page.waitForResponse(
       (response) => response.url().includes(".command.show-delete/execute") && response.request().method() === "POST",
     );
-    await page.getByRole("menuitem", { name: action, exact: true }).click();
+    await remove.click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete workspace", exact: true }).click();
     expect((await response).ok()).toBe(true);
     await openTicket(page, fixture.project.id);
@@ -152,10 +154,8 @@ test("opens ticket action sessions and hides the lone Sessions page tab", async 
   const ticketUrl = page.url();
   let sessionId = "";
   for (const action of ["Refine ticket", "Break into sub-tickets"]) {
-    await page
-      .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
-      .click();
-    await page.getByRole("menuitem", { name: action, exact: true }).click();
+    await openViewActions(page);
+    await viewAction(page, action).click();
     const dialog = page.getByRole("dialog").filter({ has: page.getByText(action, { exact: true }) });
     await expect(dialog).toBeVisible();
     const response = page.waitForResponse(
@@ -194,10 +194,8 @@ test("Implement ticket switches providers from a searchable model catalog", asyn
     (route) => route.fulfill({ json: { items, nextCursor: null } }),
   );
   await openTicket(page, fixture.project.id);
-  await page
-    .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  await openViewActions(page);
+  await viewAction(page, "Implement ticket").click();
   const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
   await dialog.getByRole("button", { name: "fixture-0", exact: true }).click();
   await expect(dialog.getByRole("textbox", { name: "Search models…" })).toBeVisible();
@@ -221,10 +219,8 @@ test("Implement ticket starts from the chosen base branch", async ({ page, fixtu
   git("checkout", "-q", "main");
 
   await openTicket(page, fixture.project.id);
-  await page
-    .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  await openViewActions(page);
+  await viewAction(page, "Implement ticket").click();
   const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
   await dialog.getByRole("button", { name: "Automatic", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Git worktree", exact: true }).click();

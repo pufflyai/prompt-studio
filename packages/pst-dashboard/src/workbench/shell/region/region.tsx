@@ -18,6 +18,7 @@ import {
   workbenchPanelRegions,
 } from "../../model";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
+import { PageCompanions } from "../../renderers/page-companions";
 import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements";
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { useWorkbenchLocationPanel } from "../shared/use-workbench-location-panel";
@@ -229,7 +230,6 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
     return () => registration.dispose();
   }, [workbench, region]);
   const placeholder = activePlacement ? undefined : workbench.layout.getPlaceholder(region);
-  const placement = activePlacement ?? (placeholder ? createPlaceholderPlacement(placeholder) : undefined);
   const renderedPlacements = activePlacement
     ? resolveRenderedRegionPlacements(regionState.widgets, activePlacement.widgetId, region)
     : [];
@@ -251,10 +251,13 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
   const activatePlacement = (target: WorkbenchWidgetPlacement | undefined) =>
     activateRegionPlacement(workbench, pageContent, target, globalActiveWidgetId);
   const additive = region === "sidenav";
-  const hostPlaceholderView =
-    placeholder && placement ? (
-      <WorkbenchWidgetHost workbench={workbench} placement={placement} widget={placeholder} />
-    ) : null;
+  const hostPlaceholderView = placeholder ? (
+    <WorkbenchWidgetHost
+      workbench={workbench}
+      placement={createPlaceholderPlacement(placeholder)}
+      widget={placeholder}
+    />
+  ) : null;
   const placeholderView =
     !activePlacement && panelRegion ? (
       <PanelPlaceholder workbench={workbench} region={panelRegion} fallback={hostPlaceholderView} />
@@ -280,6 +283,7 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
       onFocusCapture={additive ? undefined : () => activatePlacement(activePlacement)}
     >
       <ModeChromeView workbench={workbench} region={region} viewId={chrome || undefined} />
+      {panelRegion && !chrome && <PageCompanions workbench={workbench} panel={panelRegion} />}
       {sharedViews ? (
         <WorkbenchPanelViewSlot slotRef={panelSlot.ref} hidden={Boolean(chrome)} placeholder={placeholderView} />
       ) : (

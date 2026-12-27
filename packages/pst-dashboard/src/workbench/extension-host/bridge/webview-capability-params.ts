@@ -1,5 +1,6 @@
 import {
   accountSignInProviderSchema,
+  controlValuesSchema,
   extensionResourceRefSchema,
   jsonObjectSchema,
   pageParamValueSchema,
@@ -149,6 +150,7 @@ const schemas = {
     commandQuery.extend({ operation: z.enum(["observe", "read", "refresh"]) }).strict(),
     z.strictObject({ operation: z.literal("close"), owner: identifier, requestId: identifier }),
   ]),
+  "controls.live": z.strictObject({ view: identifier, values: controlValuesSchema }),
   "editing.session": webviewEditingSessionParamsSchema,
   "editing.text": textEditingRequestSchema,
   "commands.stream": z.discriminatedUnion("operation", [

@@ -1,6 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { isSessionUrl } from "./helpers/resource-actions";
@@ -64,8 +65,8 @@ test("previews note and artifact paths from chat beside the conversation", async
     await expect(noteTab).toHaveAttribute("aria-selected", "true");
     await expectConversationInMain();
     // The path resolved to the note: its preview offers the note's own actions.
-    await noteTab.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Rename note", exact: true })).toBeVisible();
+    await openViewActions(page, "side");
+    await expect(viewAction(page, "Rename note", "side")).toBeVisible();
     await page.keyboard.press("Escape");
 
     await message.getByText("Launch report", { exact: true }).click();
@@ -82,8 +83,8 @@ test("previews note and artifact paths from chat beside the conversation", async
       .frameLocator("iframe");
     await expect(preview.getByRole("heading", { name: "Launch report" })).toBeVisible();
     // The path resolved to the artifact: its preview offers the artifact's own actions.
-    await artifactTab.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Rename artifact…", exact: true })).toBeVisible();
+    await openViewActions(page, "side");
+    await expect(viewAction(page, "Rename artifact…", "side")).toBeVisible();
     await page.keyboard.press("Escape");
   } finally {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);

@@ -4,7 +4,7 @@ import { registerWorkbenchExtensionKanbanRenderers } from "../../extension-host/
 import { queryState } from "../../extension-host/contributions/kanban-renderer-query.fixture";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { bindKanbanRendererContribution } from "../../model/registries/renderers/kanban-renderer-binding";
-import { renderWorkbenchResourceList } from "./install-resource-list-renderer";
+import { WorkbenchResourceListView } from "./resource-list-view";
 
 test("a resource list keeps its bound placement and query-supplied columns across re-renders", async () => {
   const workbench = createWorkbench();
@@ -42,9 +42,9 @@ test("a resource list keeps its bound placement and query-supplied columns acros
   };
   const binding = { instanceId: placement.instanceId, resource: placement.resource };
   // Each parent render calls the wrapper again; the view binds what it receives.
-  const render = () =>
-    renderWorkbenchResourceList({ workbench, contribution: registered, placement } as Parameters<
-      typeof renderWorkbenchResourceList
+  const render = (): typeof registered =>
+    WorkbenchResourceListView({ workbench, contribution: registered, placement } as Parameters<
+      typeof WorkbenchResourceListView
     >[0]).props.contribution;
   const bound = bindKanbanRendererContribution(render(), binding);
   const rows = await bound.executeQuery(queryState, new AbortController().signal);

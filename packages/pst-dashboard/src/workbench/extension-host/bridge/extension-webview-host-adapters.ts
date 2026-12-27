@@ -109,6 +109,7 @@ export interface ExtensionWebviewHostAdapters {
   streamCommand?(input: WebviewCommandsExecuteParams, signal: AbortSignal): AsyncIterable<CommandStreamClientEvent>;
   commandCompleted?(response: CommandExecutionResult): void;
   hostEvents?: HostEventPublisher;
+  showLiveControls?: (input: WebviewHostCapabilityParams["controls.live"]) => void;
   editing?: {
     request(
       input: WebviewEditingSessionParams,

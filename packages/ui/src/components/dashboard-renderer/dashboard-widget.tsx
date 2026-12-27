@@ -82,17 +82,17 @@ export function WidgetCard(props: WidgetCardProps) {
     >
       <WidgetHeading title={widget.title.trim()} description={cardDescription} controls={controls} />
       {widget.kind === "metric" && (
-        <Box px="md" pb="md" flex="1" minH="0" display="flex" flexDirection="column" justifyContent="center">
-          <HStack align="center" justify="space-between" gap="md">
+        <HStack px="sm" pb="sm" flex="1" minH="0" justify="space-between" gap="md">
+          <Box flex="1" minW="0">
             <Text textStyle="heading/M">{source?.metric?.value ?? "—"}</Text>
-            {source && Boolean(source.series?.length) && (
-              <Box w="24" h="12" minW="0">
-                <DashboardChart widget={widget} source={source} sparkline />
-              </Box>
-            )}
-          </HStack>
-          {metricDescription && <Text css={styles.cardDescription}>{metricDescription}</Text>}
-        </Box>
+            {metricDescription && <Text css={styles.cardDescription}>{metricDescription}</Text>}
+          </Box>
+          {source && Boolean(source.series?.length) && (
+            <Box w="24" h="12" minW="0" flexShrink={0}>
+              <DashboardChart widget={widget} source={source} sparkline />
+            </Box>
+          )}
+        </HStack>
       )}
       {(widget.kind === "line" || widget.kind === "bar") && (
         <Box css={styles.plot}>

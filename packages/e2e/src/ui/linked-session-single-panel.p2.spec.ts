@@ -38,7 +38,7 @@ test("a linked session moves to Side instead of opening twice before its owner r
     await expect.poll(() => held.length).toBeGreaterThan(0);
 
     const header = await showSideSession(page);
-    await header.getByRole("tab", { selected: true }).click({ button: "right" });
+    await header.getByRole("tab", { selected: true }).click();
     await switchSession(page, "Linked once");
 
     await expect(header.getByRole("tab", { name: "Linked once", exact: true })).toBeVisible();

@@ -45,14 +45,12 @@ const fixture = (maxInactive: number) => {
     },
   });
   const render = (resource: string) => {
-    const element = getWorkbenchRenderers(core)
-      .getRenderer(id)!
-      .render({
-        workbench: core,
-        instance: { instanceId: resource, panelId: id, closable: true, resource: { type: "session", id: resource } },
-        panel: { id, title: "Chat", rendererId: id, region: "main" },
-        refresh() {},
-      }) as {
+    const element = getWorkbenchRenderers(core).getRenderer(id)!.render!({
+      workbench: core,
+      instance: { instanceId: resource, panelId: id, closable: true, resource: { type: "session", id: resource } },
+      panel: { id, title: "Chat", rendererId: id, region: "main" },
+      refresh() {},
+    }) as {
       props: Omit<NativeChatPresentation, "key"> & {
         conversationKey: string;
         resolve(): NativeChatPresentation | undefined;
@@ -204,14 +202,12 @@ test("a committed contribution replacement transfers the chat lease before relea
     });
   let registration = register();
   const Parent = () => {
-    const element = getWorkbenchRenderers(core)
-      .getRenderer(id)!
-      .render({
-        workbench: core,
-        instance: { instanceId: "compose", panelId: id, closable: true },
-        panel: { id, title: "Chat", rendererId: id, region: "main" },
-        refresh() {},
-      }) as {
+    const element = getWorkbenchRenderers(core).getRenderer(id)!.render!({
+      workbench: core,
+      instance: { instanceId: "compose", panelId: id, closable: true },
+      panel: { id, title: "Chat", rendererId: id, region: "main" },
+      refresh() {},
+    }) as {
       props: NativeChatPresentation & {
         conversationKey: string;
         resolve(): NativeChatPresentation | undefined;

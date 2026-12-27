@@ -8,6 +8,7 @@ import { serializePageUrl } from "pst-api-contracts";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { workspacePages } from "../helpers/installed-workspaces";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { preparePackagedExtensionSource } from "./packaged-extension-source";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -116,9 +117,9 @@ test("packaged remote workspace shows its state and actions without requesting f
     await expectPage(page.getByText("ready", { exact: true })).toBeVisible();
     await expectPage(page.getByRole("region", { name: "Files", exact: true })).toHaveCount(0);
     await expectPage(page.getByText("Select a file", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: /^Actions for / }).click();
-    await expectPage(page.getByRole("menuitem", { name: "Delete workspace", exact: true })).toBeVisible();
-    await page.getByRole("menuitem", { name: "Rename workspace", exact: true }).click();
+    await openViewActions(page);
+    await expectPage(viewAction(page, "Delete workspace")).toBeVisible();
+    await viewAction(page, "Rename workspace").click();
     await expectPage(
       page.frameLocator('iframe[title="Workspace action"]').getByRole("textbox", { name: "Name", exact: true }),
     ).toBeVisible();

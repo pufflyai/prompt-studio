@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWorkbench, resourceContextMenuPath } from "../../model";
-import { createWorkbenchResourceMenu } from "./resource-menu";
+import { createWorkbenchResourceMenu, createWorkbenchViewMenu } from "./resource-menu";
 
 test.each([
   { args: undefined, expected: { noteId: "note-1" } },
@@ -50,7 +50,7 @@ test("resource menus include the subject's actions before independent custom sec
     ],
   });
   expect(actions.map((action) => action.label)).toEqual(["Rename", "New"]);
-  expect(actions[0]?.group?.label).toBe("Document");
+  expect(actions[0]?.group).toEqual({ id: "actions" });
   expect(actions[1]?.group?.label).toBe("Quick access");
   await actions[0]?.onClick?.();
   expect(executed).toEqual(subject);
@@ -95,6 +95,34 @@ test("resource kinds and menu contributions stay scoped to their owner", () => {
   for (const owner of ["first", "second"]) {
     const actions = createWorkbenchResourceMenu(workbench, { type: "document", id: "one", extensionId: owner }, {});
     expect(actions.map((action) => action.label)).toEqual([`Export ${owner}`]);
-    expect(actions[0]?.group?.label).toBe(`${owner} document`);
   }
+});
+
+test("a tab lists what its view offers for itself, without the resource's actions or another view's", () => {
+  const workbench = createWorkbench();
+  const action = (id: string, subject: "view" | { kind: "resource-kind"; id: string }) => ({
+    kind: "action" as const,
+    command: { kind: "command" as const, id },
+    subject,
+    layout: ["label" as const],
+  });
+  for (const id of ["create", "rename", "other"])
+    workbench.commands.registerCommand({ id: `notes.command.${id}`, label: id }, { execute() {} });
+  const register = (id: string, children: ReturnType<typeof action>[]) =>
+    workbench.views.registerView({
+      id,
+      title: id,
+      content: { extensionId: "notes", children: [...children, { kind: "body" }] },
+      body: { kind: "react", render: () => null },
+    });
+  register("notes.view.editor", [action("create", "view"), action("rename", { kind: "resource-kind", id: "note" })]);
+  register("notes.view.list", [action("other", "view")]);
+  const placement = {
+    widgetId: "tab",
+    contributionId: "slot",
+    viewId: "notes.view.editor",
+    resource: { type: "note", id: "one", extensionId: "notes" },
+  };
+  expect(createWorkbenchViewMenu(workbench, placement).map(({ label }) => label)).toEqual(["create"]);
+  expect(createWorkbenchViewMenu(workbench, undefined)).toEqual([]);
 });

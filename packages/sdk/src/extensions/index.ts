@@ -46,6 +46,7 @@ export {
   editorSlots,
   extensionPanelRegions,
   gitEvents,
+  isActionLayout,
   isFileSourcePosition,
   isLocalizedString,
   isNavigationTarget,
@@ -105,6 +106,7 @@ export {
   defineNavigationTree,
   definePage,
   definePlacement,
+  defineReactView,
   defineResourceHierarchyProvider,
   defineResourceKind,
   defineSchedule,
@@ -223,6 +225,7 @@ export { createTextEditingClient } from "./text-editing-client";
 export type * from "./text-editing-types";
 export { isWebviewCapabilityError, type WebviewCapabilityError } from "./webview-capability-error";
 export type { WebviewCommandQuery, WebviewCommandQueryOptions } from "./webview-command-query";
+export type { WebviewControlsClient, WebviewLiveControls } from "./webview-controls-client";
 export type { WebviewPageClient } from "./webview-page-client";
 export type { WebviewPerformanceClient } from "./webview-performance-client";
 export { createWebviewQueryClient, type WebviewQueryDescriptor } from "./webview-query";
