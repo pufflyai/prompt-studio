@@ -62,11 +62,11 @@ export class ModelValueIO {
     return { ref: Object.freeze({ sha256: checksum(bytes), byteLength: bytes.byteLength }), bytes };
   }
 
-  read(ref: ModelValueRef): Json {
+  read(ref: ModelValueRef) {
     return this.readPath(ref, this.path(ref));
   }
 
-  private readPath(ref: ModelValueRef, path: string): Json {
+  private readPath(ref: ModelValueRef, path: string) {
     let fd: number | undefined;
     try {
       fd = openSync(path, "r");
