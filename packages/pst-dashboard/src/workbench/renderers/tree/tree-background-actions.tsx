@@ -12,6 +12,7 @@ export const createTreeBackgroundActions = (
       commandId: item.commandId,
       group: item.group,
       icon: typeof item.icon === "function" ? <Icon as={item.icon} boxSize="16px" /> : item.icon,
+      ...(item.actionLayout && { actionLayout: item.actionLayout }),
       endContent: item.endContent,
       separatorBefore: item.separatorBefore,
       isDisabled: item.disabled,

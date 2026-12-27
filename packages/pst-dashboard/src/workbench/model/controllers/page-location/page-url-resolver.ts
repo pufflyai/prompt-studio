@@ -44,8 +44,23 @@ export const withHistoricalPageRoutes = <T extends { ref: PageRef }>(pages: read
 export const isProjectRootUrl = (url: string, projectId: string) =>
   new URL(url, "http://workbench.local").pathname.replace(/\/$/, "") === `/projects/${encodeURIComponent(projectId)}`;
 
+/**
+ * The state of a project root the user already visited. Back can reach it before the project loads, and only
+ * a new visit reopens the last page.
+ */
+export const visitedProjectRoot = (entry: WorkbenchPageBrowserEntry, projectId: string) =>
+  isProjectRootUrl(entry.url, projectId) &&
+  isPageHistoryState(entry.state) &&
+  entry.state.projectId === projectId &&
+  !entry.state.unrestored
+    ? entry.state
+    : undefined;
+
 export const isExplicitPageUrl = (url: string, projectId: string) =>
   isWorkbenchProjectUrl(url, projectId) && !isProjectRootUrl(url, projectId);
+
+export const namesProjectPage = (entry: WorkbenchPageBrowserEntry, projectId: string) =>
+  isExplicitPageUrl(entry.url, projectId) || Boolean(visitedProjectRoot(entry, projectId));
 
 export const createPageUrlResolver =
   (input: {

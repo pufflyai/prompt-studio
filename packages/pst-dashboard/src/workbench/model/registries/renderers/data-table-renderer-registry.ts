@@ -14,7 +14,7 @@ import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { ResourceRef } from "../resources/resource-registry";
 import type { CollectionSavedView, CollectionViewsProvider } from "./kanban-renderer-contracts";
-import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./renderer-registry";
+import type { WorkbenchRendererRegistry } from "./renderer-registry";
 import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export interface DataTableRendererThemeColor {
@@ -162,14 +162,9 @@ export interface DataTableRendererRefreshEvent extends QueryChangeEnvelope {
   dataTableRendererId: string;
 }
 
-export type DataTableRendererImplementation = (
-  input: WorkbenchPanelRenderInput & { dataTableRendererId: string },
-) => unknown;
-
 export interface DataTableRendererRegistry {
   dataTableStore: WorkbenchStore<DataTableRendererStoreState>;
   registerDataTableRenderer(contribution: DataTableRendererContribution, metadata?: ContributionMetadata): Disposable;
-  setDataTableRendererImplementation(implementation: DataTableRendererImplementation): void;
   getDataTableRenderer(id: string): RegisteredDataTableRendererContribution | undefined;
   listDataTableRenderers(): RegisteredDataTableRendererContribution[];
   refreshDataTableRenderer(id: string, event?: QueryChangeEnvelope): void;
@@ -184,13 +179,9 @@ export const createDataTableRendererRegistry = (input: {
     initialState: { renderers: {} },
   });
   const refreshListeners = new Set<(event: DataTableRendererRefreshEvent) => void>();
-  let implementation: DataTableRendererImplementation = () => null;
 
   return {
     dataTableStore,
-    setDataTableRendererImplementation(next) {
-      implementation = next;
-    },
     registerDataTableRenderer(contribution, metadata) {
       const snapshot = dataTableStore.getState();
       if (snapshot.renderers[contribution.id]) {
@@ -207,7 +198,7 @@ export const createDataTableRendererRegistry = (input: {
       );
       const rendererDisposable = input.rendererRegistry.registerRenderer({
         id: contribution.id,
-        render: (rendererInput) => implementation({ ...rendererInput, dataTableRendererId: contribution.id }),
+        component: "dataTable",
       });
       return createDisposable(() => {
         rendererDisposable.dispose();

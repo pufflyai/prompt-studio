@@ -129,7 +129,7 @@ export const resolveTreeListSelection = (input: ResolveTreeListSelectionInput) =
       .filter((node) => {
         if (!node.selected) return false;
         const nodeResourceKey = resolveTreeNodeResourceKey(node);
-        if (!nodeResourceKey && !node.target) return true;
+        if (!nodeResourceKey && !targetsContent(node.target)) return true;
         if (nodeResourceKey && activeResourceKeys.includes(nodeResourceKey)) return true;
         if (targetMatchesSlot(node.target, activeSlot)) return true;
         return activeLocation

@@ -5,6 +5,7 @@ import { canOpenCorePanel } from "./controllers/navigation/panel-target";
 import { resolveResourceTabTarget } from "./controllers/navigation/resource-page-tab";
 import { activeMainTrayScope } from "./controllers/page-runtime/page-main-scope";
 import { currentViewerSource } from "./controllers/resource-viewers/viewer-source";
+import type { CommandParamSchema } from "./registries/commands/command-registry";
 import type { WorkbenchRegion } from "./registries/layout/layout-model";
 import {
   createNavigationRegistry,
@@ -17,7 +18,19 @@ export const revealPanelRegion = (core: WorkbenchCore, region: WorkbenchRegion) 
   if (region === "secondary" && !core.shell.getPanelPolicy("secondary").open) {
     core.shell.setRegionOpen("secondary", true);
   }
-  if (region === "side" && core.sidePanel.getMode() === "closed") core.sidePanel.setMode("attached");
+  if (region === "side") core.sidePanel.open();
+};
+
+/** The caller left out a value that only the person can give, so the command opens its form first. */
+const lacksRequiredParams = (params: CommandParamSchema | undefined, args: unknown) => {
+  const given = typeof args === "object" && args !== null ? (args as Record<string, unknown>) : {};
+  return Object.entries(params ?? {}).some(
+    ([key, param]) =>
+      param.required &&
+      param.resolvedFrom !== "resource" &&
+      param.defaultValue === undefined &&
+      given[key] === undefined,
+  );
 };
 
 const sidePreviewSource = (core: WorkbenchCore, context?: NavigationInvocationContext) => {
@@ -73,8 +86,8 @@ export const createCoreNavigationRegistry = (
           if (!result.ok) throw new Error(result.diagnostic.message);
           return result;
         },
-        executeCommand: (commandId, args, region, context) =>
-          core.commands.executeCommand(commandId, args, {
+        executeCommand: (commandId, args, region, context) => {
+          const commandContext = {
             ...(region ? { region } : {}),
             ...(context?.trayAction === "panel-add" ? { source: context.trayAction } : {}),
             ...(context?.viewer ? { placement: context.viewer } : {}),
@@ -82,7 +95,13 @@ export const createCoreNavigationRegistry = (
             removalVersion: context?.removalVersion,
             isViewerCurrent: context?.isViewerCurrent,
             mainAdd: context?.mainAdd,
-          }),
+          };
+          const record = core.commands.getCommand(commandId);
+          if (!record || !lacksRequiredParams(record.command.params, args))
+            return core.commands.executeCommand(commandId, args, commandContext);
+          const { label } = record.command;
+          core.commandPalette.requestParams({ record, label, submitLabel: label, args, context: commandContext });
+        },
         openHref,
       };
     },

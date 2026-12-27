@@ -1,4 +1,5 @@
 import type { Localizable } from "../l10n";
+import type { ViewPresentation } from "../view-presentation";
 import type { ActionBarViewBody } from "./action-bar";
 import type { ChatRendererContribution } from "./chat-renderer";
 import type { CommandRef } from "./commands";
@@ -59,14 +60,61 @@ export type ViewBody =
   | ResourceListViewBody
   | DataTableViewBody;
 
+export type ViewChild =
+  | { kind: "body" }
+  /** Parts of a board, list or table's own bar, placed among the view's controls. Space pushes the rest to the end. */
+  | { kind: "views" | "filters" | "spacer" }
+  /** Comments and changes of the view's resource. They scroll with a document or a form, and sit below other bodies. */
+  | { kind: "activity" }
+  /** Another view of the extension above or below the body, for the same resource. All of them scroll as one page. */
+  | { kind: "include"; view: ViewRef }
+  | {
+      kind: "live";
+      query?: RendererCallback<JsonObject, { content: PlacementTabMenuGroup[] }>;
+      refreshEvents?: readonly RendererEventReference[];
+    }
+  | {
+      kind: "panel";
+      id: string;
+      view: ViewRef;
+      side: "left" | "right";
+      defaultOpen?: boolean;
+      /** Where the button that opens the panel sits. A floating one lies over the body, at the panel's side. */
+      toggle?: "header" | "floating";
+      /** The width before the user resizes the panel, and how far they can. */
+      size?: import("./composition").RegionSize;
+    }
+  | {
+      kind: "action";
+      command: CommandRef;
+      subject: ResourceKindRef | "selection" | "view";
+      icon?: string;
+      label?: Localizable<string>;
+      /** Give the view's main action the filled button. */
+      variant?: "primary";
+      /** A floating action lies over the top right corner of the body, or the bottom one when declared after it. */
+      placement?: "header" | "floating";
+      layout: import("../view-presentation").ViewNode[];
+      when?: { metadata: Record<string, string | number | boolean | null> };
+      disabledWhen?: { metadata: Record<string, string | number | boolean | null> };
+      disabledReason?: Localizable<string>;
+    };
 export interface ViewContribution extends ContributionDefinition<"view"> {
   readonly title: Localizable<string>;
   readonly icon?: string;
   /** Controls that follow this live view into its movable menu header. */
   readonly header?: { readonly view: ViewRef };
+  readonly content?: ViewChild[];
+  readonly presentation?: ViewPresentation;
   readonly body: ViewBody;
 }
 
+/**
+ * Where navigation appears.
+ * - A mode: its entries join that mode's sidebar.
+ * - A page: deprecated. Its `content` replaces the sidebar while the page or a page below it is open. Own the entries
+ *   with the mode instead, and show what belongs to a resource inside its view with `<Panel>` or `<Include>`.
+ */
 export type NavigationOwnerRef = ModeRef | PageRef;
 export type NavigationTreeSlot = "header" | "content" | "footer";
 
@@ -115,6 +163,7 @@ export type PlacementItem =
 export type PlacementMountStrategy = "active" | "keep-mounted";
 
 export interface PlacementTabMenuRow {
+  readonly actionLayout?: import("../view-presentation").ViewNode[];
   readonly id: string;
   readonly label: Localizable<string>;
   readonly icon?: string;
@@ -139,6 +188,7 @@ export interface PlacementTabSnapshot extends Struct {
     readonly color?: string;
     readonly label?: Localizable<string>;
   };
+  /** @deprecated Compose controls with the view body. */
   readonly menu?: readonly PlacementTabMenuGroup[];
 }
 

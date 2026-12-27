@@ -9,6 +9,7 @@ import { NumberInput } from "./inputs/number-input";
 import { ResourceInput } from "./inputs/resource-input";
 import { SelectionInput } from "./inputs/selection-input";
 import { TextInput } from "./inputs/text-input";
+import { TokensInput } from "./inputs/tokens-input";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorAdvancedField } from "./param-editor-advanced-field";
 import { ParamEditorLabel } from "./param-editor-label";
@@ -21,6 +22,7 @@ interface ParamEditorFieldProps {
   param: Param;
   defaultValues: ParamValueMap;
   onChange: (id: string, value: ParamValue) => void;
+  onPreview?: (id: string, value: ParamValue | undefined) => void;
   onOpenResource?: (ref: ResourceRefValue) => void;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
@@ -47,7 +49,7 @@ const PropertyField = (props: { param: Extract<Param, { type: "property" }>; ful
   }
 
   return (
-    <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+    <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
       <ParamEditorLabel name={param.name} description={param.description} />
       <ParamEditorReadOnlyValue>{param.value}</ParamEditorReadOnlyValue>
     </Flex>
@@ -67,6 +69,8 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
   } = props;
   const fullWidth = requestedFullWidth && isParamEditorGrowingControl(param);
   const horizontal = presentation === "horizontal";
+  // Compact rows keep a value beside its label instead of below it.
+  const readOnlyFullWidth = horizontal || size === "xs" ? false : fullWidth;
   const richControl = isParamEditorRichControl(param);
   const common = {
     id: param.id,
@@ -82,6 +86,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
         <NumberInput
           controlProps={props.controlProps}
           changeDelay={props.changeDelay}
+          onDraft={(value) => props.onPreview?.(param.id, value)}
           {...common}
           disabled={param.enabledBy !== undefined && defaultValues[param.enabledBy] !== true}
           name={param.name}
@@ -120,13 +125,23 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
       return (
         <TextInput
           controlProps={props.controlProps}
-          hideLabel={Boolean(props.controlProps)}
+          hideLabel={param.hideLabel}
           changeDelay={props.changeDelay}
           {...common}
           name={param.name}
           description={param.description || ""}
           defaultValue={resolveParamValue(defaultValues, param.id, param.defaultValue)}
           singleLine={param.singleLine}
+          rows={param.rows}
+        />
+      );
+    case "tokens":
+      return (
+        <TokensInput
+          {...param}
+          {...common}
+          defaultValue={resolveParamValue(defaultValues, param.id, param.defaultValue)}
+          hideLabel={param.hideLabel || props.hideLabel || horizontal}
         />
       );
     case "markdown":
@@ -189,6 +204,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
       return (
         <ColorInput
           {...common}
+          onDraft={(value) => props.onPreview?.(param.id, value)}
           name={param.name}
           description={param.description || ""}
           defaultValue={resolveParamValue(defaultValues, param.id, param.defaultValue)}
@@ -196,9 +212,9 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
         />
       );
     case "property":
-      return <PropertyField param={param} fullWidth={horizontal ? false : fullWidth} />;
+      return <PropertyField param={param} fullWidth={readOnlyFullWidth} />;
     case "readOnly":
-      return <ParamEditorReadOnlyField param={param} fullWidth={horizontal ? false : fullWidth} />;
+      return <ParamEditorReadOnlyField param={param} fullWidth={readOnlyFullWidth} />;
     case "resource":
       return (
         <ResourceInput
@@ -231,6 +247,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
           readOnly={readOnly}
           fullWidth={fullWidth}
           presentation={presentation}
+          size={size}
         />
       );
     default:

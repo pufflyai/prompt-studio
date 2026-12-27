@@ -7,7 +7,8 @@ export const chatComposerRecipe = defineSlotRecipe({
   slots: ["root", "input", "controls", "workspace"],
   base: {
     // The composer measures its own width, so narrow panels compact it even in a wide window.
-    root: { p: "0", gap: "0", containerType: "inline-size" },
+    // That containment hides its contents' width, so it states the width it wants beside a transcript.
+    root: { p: "0", gap: "0", containerType: "inline-size", containIntrinsicInlineSize: "{sizes.chat-content}" },
     input: {
       position: "relative",
       width: "full",

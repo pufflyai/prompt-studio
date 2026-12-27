@@ -9,7 +9,7 @@ import type {
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import { getWorkbenchOperations, operationSubject } from "../../model/registries/mutations/operations";
 
-import { matchesFileScope, saveLoadedFile } from "./file-renderer-load-state";
+import { changedSinceLoad, matchesFileScope, saveLoadedFile } from "./file-renderer-load-state";
 
 const domain = "document.save";
 const fileSubject = (loadKey: string) => operationSubject("file", loadKey);
@@ -56,7 +56,7 @@ export const saveWithDocumentRecovery = async (input: {
       const newer = newerText(draft);
       if (newer !== undefined) return { draft: newer, error: new Error("Newer text remains unsaved.") };
     },
-    classify: classifyApiWrite,
+    classify: (error) => (changedSinceLoad(error) ? "rejected" : classifyApiWrite(error)),
     write: input.write,
     async check(signal) {
       const receipt = await input.read(signal);
@@ -143,7 +143,15 @@ export const prepareFileRendererSave =
           retainDraft: (update) => input.retainDraft?.(value, update),
           filePath: baseline?.filePath,
           write: (signal) =>
-            saveLoadedFile(contribution, resource, value, origin, baseline, AbortSignal.any([signal, lease.signal])),
+            saveLoadedFile(
+              contribution,
+              resource,
+              value,
+              origin,
+              baseline,
+              AbortSignal.any([signal, lease.signal]),
+              input.pageParams,
+            ),
           async read(signal) {
             const content = await contribution.load(resource, signal, input.pageParams);
             return { content, result: content.revision ? { revision: content.revision } : undefined };

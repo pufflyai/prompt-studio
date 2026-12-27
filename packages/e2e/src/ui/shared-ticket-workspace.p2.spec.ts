@@ -69,10 +69,6 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
     const side = page.locator('[data-workbench-region="side"]');
     const sideFiles = side.getByRole("region", { name: "Files", exact: true });
     await expect(sideFiles.getByRole("option", { name: "notes.md", exact: true })).toBeVisible();
-    await expect(side.locator('[data-workbench-content-header="side"]')).toHaveAttribute(
-      "data-menu-header-position",
-      "top",
-    );
     // A non-Git folder adds no Changes view.
     await expect(page.getByRole("tab", { name: "Changes" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Changes", exact: true })).toHaveCount(0);

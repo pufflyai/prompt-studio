@@ -1,5 +1,6 @@
 import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { ViewLayout } from "@pstdio/ui";
 import { preloadCodeEditor } from "@pstdio/ui/diff";
 import { preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
@@ -172,7 +173,11 @@ const useFilePlacementOpen = (props: WorkbenchFileRendererViewProps) => {
     workbench,
     hostedOpen === undefined && Boolean(props.placement?.placementIdentity),
   );
-  return !props.placement?.placementIdentity || (hostedOpen ?? openPlacements.has(props.placement.instanceId));
+  if (!props.placement?.placementIdentity) return true;
+  if (hostedOpen !== undefined) return hostedOpen;
+  // A file in another view's Panel is open while the tab that shows them is open.
+  const { instanceId, menuOwnerWidgetId } = props.placement;
+  return openPlacements.has(instanceId) || (menuOwnerWidgetId !== undefined && openPlacements.has(menuOwnerWidgetId));
 };
 
 // A declared metadata key can be a file path or an opaque document ID. Only
@@ -287,44 +292,51 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
         }
       }}
     >
-      {currentLoaded && !sharedEditor && (
-        <FileRendererHeader file={currentLoaded} dirty={manualSave && editState.dirty} />
-      )}
-      <Box flex="1" minH="0">
-        <FileRendererContentView
-          presence={workbench.presence}
-          open={open}
-          content={currentLoaded}
-          position={position}
-          editorKey={editorKey}
-          focusOnOpen={focusOnOpen}
-          errorNotice={errorNotice}
-          selectionToolbar={
-            <Suspense fallback={null}>
-              <ResourceMarkdownSelectionActions
-                workbench={workbench}
-                placement={props.placement}
-                activity={commentActions}
-                documentPath={currentLoaded?.filePath}
+      <ViewLayout
+        name="file"
+        parts={{
+          header: currentLoaded && !sharedEditor && (
+            <FileRendererHeader file={currentLoaded} dirty={manualSave && editState.dirty} />
+          ),
+          editor: (
+            <Box flex="1" minH="0">
+              <FileRendererContentView
+                presence={workbench.presence}
+                open={open}
+                content={currentLoaded}
+                position={position}
+                editorKey={editorKey}
+                focusOnOpen={focusOnOpen}
+                errorNotice={errorNotice}
+                selectionToolbar={
+                  <Suspense fallback={null}>
+                    <ResourceMarkdownSelectionActions
+                      workbench={workbench}
+                      placement={props.placement}
+                      activity={commentActions}
+                      documentPath={currentLoaded?.filePath}
+                    />
+                  </Suspense>
+                }
+                onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
+                onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}
+                contributionCanSave={Boolean(contribution.save)}
+                onActiveSectionChange={
+                  sectionNavigation
+                    ? (sectionId) => syncActiveFileSection({ workbench, navigation: sectionNavigation, sectionId })
+                    : undefined
+                }
+                onChange={(value) => controllerRef.current?.handleChange(value)}
+                rendererRef={rendererRef}
+                sectionNavigation={editorSectionNavigation}
+                title={resource?.label ?? contribution.title}
+                connectDocument={connectDocument}
+                connectText={connectText}
               />
-            </Suspense>
-          }
-          onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
-          onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}
-          contributionCanSave={Boolean(contribution.save)}
-          onActiveSectionChange={
-            sectionNavigation
-              ? (sectionId) => syncActiveFileSection({ workbench, navigation: sectionNavigation, sectionId })
-              : undefined
-          }
-          onChange={(value) => controllerRef.current?.handleChange(value)}
-          rendererRef={rendererRef}
-          sectionNavigation={editorSectionNavigation}
-          title={resource?.label ?? contribution.title}
-          connectDocument={connectDocument}
-          connectText={connectText}
-        />
-      </Box>
+            </Box>
+          ),
+        }}
+      />
     </Flex>
   );
 };

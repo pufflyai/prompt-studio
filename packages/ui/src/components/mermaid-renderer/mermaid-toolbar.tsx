@@ -20,6 +20,7 @@ export const MermaidInlineToolbar = (props: MermaidInlineToolbarProps) => {
   return (
     <Stack
       data-testid="mermaid-inline-toolbar"
+      data-mermaid-controls=""
       direction="row"
       justify="flex-end"
       align="center"
@@ -52,6 +53,7 @@ export const MermaidZoomControls = (props: MermaidZoomControlsProps) => {
   return (
     <Stack
       data-testid="mermaid-zoom-controls"
+      data-mermaid-controls=""
       gap="2xs"
       position="absolute"
       right="sm"

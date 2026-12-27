@@ -1,5 +1,6 @@
 import { type WorkbenchWidgetPlacement, workbenchPanelMenuRegions } from "../../registries/layout/layout-types";
 import type { WorkbenchCore } from "../../workbench-core-types";
+import { viewPanelStatePrefix } from "../panel-menus/panel-menu-state-controller";
 import { replaceViewerHost } from "./viewer-host-continuity";
 
 const companions = (core: WorkbenchCore, owner: WorkbenchWidgetPlacement) => {
@@ -28,8 +29,14 @@ export const captureViewerMenuHosts = (core: WorkbenchCore, source?: WorkbenchWi
         open: core.panelMenuState.store.getState().openByMenuId[`panel-menu:${menu.placement.widgetId}`],
       }))
     : [];
+  const panelPrefix = source && viewPanelStatePrefix(source.widgetId);
+  const panels = Object.entries(core.panelMenuState.store.getState().openByMenuId).flatMap(([id, open]) =>
+    panelPrefix && id.startsWith(panelPrefix) ? [{ id: id.slice(panelPrefix.length), open }] : [],
+  );
   return (destination?: WorkbenchWidgetPlacement) => {
     if (!source?.viewId || source.viewId !== destination?.viewId) return;
+    for (const { id, open } of panels)
+      core.panelMenuState.setOpen(`${viewPanelStatePrefix(destination.widgetId)}${id}`, open);
     const next = companions(core, destination);
     for (const menu of previous) {
       const match = next.find((candidate) => candidate.signature === menu.signature);

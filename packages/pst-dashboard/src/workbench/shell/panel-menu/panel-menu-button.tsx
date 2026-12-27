@@ -1,5 +1,6 @@
-import { Box, IconButton } from "@chakra-ui/react";
+import { Box, IconButton, type IconButtonProps } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openOwnedViewMenu, selectViewMenuPlacement } from "../../model/controllers/panel-menus/open-view-menu";
@@ -11,11 +12,25 @@ import { type PanelMenuEntry, resolvePanelMenuEntries } from "./panel-menu-entri
 import { WorkbenchPanelMenuSlot } from "./panel-menu-hosts";
 import type { WorkbenchPanelMenuView } from "./use-panel-menu";
 
+type MenuTriggerProps = IconButtonProps & { entry: PanelMenuEntry; inRow?: boolean };
+
+const MenuTrigger = ({ entry, inRow, ...rest }: MenuTriggerProps) => (
+  <IconButton
+    {...rest}
+    size={inRow ? "xs" : PANEL_HEADER_CONTROL_SIZE}
+    variant={rest["aria-expanded"] ? "subtle" : "ghost"}
+  >
+    <WorkbenchIcon name={entry.icon} size={14} />
+  </IconButton>
+);
+
 export const WorkbenchPanelMenuButton = (props: {
   workbench: WorkbenchCore;
   panel: WorkbenchPanelRegion;
   entry: PanelMenuEntry;
   view: WorkbenchPanelMenuView;
+  /** The button sits in a row of controls inside the page, so its menu opens below that row. */
+  inRow?: boolean;
 }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, panel, entry, view } = props;
@@ -23,6 +38,10 @@ export const WorkbenchPanelMenuButton = (props: {
   const { configure } = useMenuHeaderSettings(workbench, owner);
   const floatingMenu = useFloatingMenu();
   const activity = workbench.viewMenus.getViewMenu(entry.id)?.purpose === "activity";
+  // A row of controls inside the page keeps its place above the open menu.
+  const button = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState(0);
+  const maxHeight = Math.max(0, floatingMenu.size.height - rowHeight);
   const maxWidth = activity ? 480 : 320;
   const width = floatingMenu.size.width || maxWidth;
   const minWidth = Math.min(activity ? 400 : 240, width);
@@ -34,6 +53,7 @@ export const WorkbenchPanelMenuButton = (props: {
     if (!peers.some((candidate) => candidate.placement.widgetId === entry.placement.widgetId)) return;
     const closing = peers.filter((candidate) => candidate.region === entry.region);
     if (!view.canAttach) {
+      setRowHeight((props.inRow && button.current?.closest("header")?.offsetHeight) || 0);
       floatingMenu.setOpen(
         entry.placement.widgetId,
         nextOpen,
@@ -53,12 +73,13 @@ export const WorkbenchPanelMenuButton = (props: {
   const label = translate(open ? "closeNamed" : "openNamed", {
     name: sameSide.length > 1 ? `${view.label}: ${entry.title}` : view.label,
   });
-  const icon = <WorkbenchIcon name={entry.icon} size={14} />;
   const triggerProps = {
     id: `menu-opener-${entry.placement.widgetId}`,
     "aria-label": label,
     "aria-expanded": open,
     "data-workbench-menu-id": entry.id,
+    entry,
+    inRow: props.inRow,
   };
   const actions = (["left", "right", "bottom"] as const).map((side) => ({
     key: side,
@@ -83,23 +104,16 @@ export const WorkbenchPanelMenuButton = (props: {
     },
   }));
   if (view.singlePane && view.placementId === entry.placement.widgetId) return null;
-  const button = (
+  const attached = (
     <Tooltip content={entry.title}>
-      <IconButton
-        {...triggerProps}
-        size={PANEL_HEADER_CONTROL_SIZE}
-        variant="ghost"
-        onClick={view.canAttach ? () => select(!open) : undefined}
-      >
-        {icon}
-      </IconButton>
+      <MenuTrigger {...triggerProps} onClick={view.canAttach ? () => select(!open) : undefined} />
     </Tooltip>
   );
   return (
     <ResourceContextMenu actions={actions}>
-      <Box display="flex">
+      <Box ref={button} display="flex">
         {view.canAttach ? (
-          button
+          attached
         ) : (
           <Popover.Root
             ids={{ trigger: triggerProps.id }}
@@ -112,7 +126,7 @@ export const WorkbenchPanelMenuButton = (props: {
               placement: entry.side === "left" ? "bottom-start" : "bottom-end",
               getAnchorRect: () => {
                 const rect = floatingMenu.bounds.current?.getBoundingClientRect();
-                return rect ? { x: rect.x, y: rect.y, width: rect.width, height: 0 } : null;
+                return rect ? { x: rect.x, y: rect.y + rowHeight, width: rect.width, height: 0 } : null;
               },
               offset: { mainAxis: 0 },
               flip: false,
@@ -122,9 +136,7 @@ export const WorkbenchPanelMenuButton = (props: {
           >
             <Tooltip content={entry.title} ids={{ trigger: triggerProps.id }}>
               <Popover.Trigger asChild>
-                <IconButton {...triggerProps} size={PANEL_HEADER_CONTROL_SIZE} variant="ghost">
-                  {icon}
-                </IconButton>
+                <MenuTrigger {...triggerProps} />
               </Popover.Trigger>
             </Tooltip>
             <Portal>
@@ -134,14 +146,14 @@ export const WorkbenchPanelMenuButton = (props: {
                   w="max-content"
                   minW={`min(${minWidth}px, var(--available-width))`}
                   maxW={`min(${Math.min(maxWidth, width)}px, var(--available-width))`}
-                  maxH={floatingMenu.size.height ? `${floatingMenu.size.height}px` : "var(--available-height)"}
+                  maxH={floatingMenu.size.height ? `${maxHeight}px` : "var(--available-height)"}
                   overflow="hidden"
                   css={
                     floatingMenu.size.height
                       ? {
-                          "--workbench-menu-max-height": `${Math.max(0, floatingMenu.size.height - 2)}px`,
+                          "--workbench-menu-max-height": `${Math.max(0, maxHeight - 2)}px`,
                           "& iframe, & [data-workbench-region-scroll] > [data-part=viewport]": {
-                            maxHeight: `${Math.max(0, floatingMenu.size.height - 2)}px`,
+                            maxHeight: `${Math.max(0, maxHeight - 2)}px`,
                           },
                         }
                       : undefined

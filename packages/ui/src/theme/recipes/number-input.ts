@@ -132,7 +132,7 @@ export const numberInputSlotRecipe = defineSlotRecipe({
         },
         control: {
           "--stepper-width": "1.25rem",
-          fontSize: "0.625rem",
+          fontSize: "xs",
         },
       },
       xs: {
@@ -143,7 +143,7 @@ export const numberInputSlotRecipe = defineSlotRecipe({
         },
         control: {
           "--stepper-width": "1.5rem",
-          fontSize: "0.75rem",
+          fontSize: "sm",
         },
       },
       sm: {
@@ -154,7 +154,7 @@ export const numberInputSlotRecipe = defineSlotRecipe({
         },
         control: {
           "--stepper-width": "1.75rem",
-          fontSize: "0.75rem",
+          fontSize: "sm",
         },
       },
       md: {
@@ -165,7 +165,7 @@ export const numberInputSlotRecipe = defineSlotRecipe({
         },
         control: {
           "--stepper-width": "2rem",
-          fontSize: "0.875rem",
+          fontSize: "md",
         },
       },
       lg: {
@@ -176,7 +176,7 @@ export const numberInputSlotRecipe = defineSlotRecipe({
         },
         control: {
           "--stepper-width": "2.25rem",
-          fontSize: "0.875rem",
+          fontSize: "md",
         },
       },
     },

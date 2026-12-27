@@ -4,6 +4,7 @@ import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import type { ResourceContextAction } from "../overlays/resource-context-menu";
 import { ResourceMenuItems } from "../overlays/resource-menu-items";
+import { ActionLayout } from "../view-layout";
 import type { ListRowActionMenuItem, ListRowMenuPlacement } from "./list-row.types";
 
 interface ListRowMenuProps {
@@ -56,6 +57,7 @@ export const ListRowMenu = (props: ListRowMenuProps) => {
                   closeOnSelect: item.closeOnSelect,
                   group: item.group,
                   icon: typeof item.icon === "function" ? <Icon as={item.icon} boxSize="4" /> : item.icon,
+                  ...(item.actionLayout && { actionLayout: item.actionLayout }),
                   endContent: item.endContent,
                   isDisabled: item.disabled || item.readOnly,
                   separatorBefore: item.separatorBefore,
@@ -83,17 +85,22 @@ export const ListRowMenu = (props: ListRowMenuProps) => {
                   >
                     <HStack gap="2" minW="0" w="full" justify="space-between" alignItems="center">
                       <HStack gap="2" minW="0" flex="1" alignItems={item.description ? "flex-start" : "center"}>
-                        <ListRowMenuItemIcon item={item} />
-                        <Stack gap="0" minW="0">
-                          <Text textStyle="label/S/regular" truncate>
-                            {item.label}
-                          </Text>
-                          {item.description ? (
-                            <Text textStyle="label/XS" color="fg.menu-item.secondary" truncate>
-                              {item.description}
-                            </Text>
-                          ) : null}
-                        </Stack>
+                        <ActionLayout
+                          layout={item.actionLayout}
+                          icon={<ListRowMenuItemIcon item={item} />}
+                          label={
+                            <Stack gap="0" minW="0">
+                              <Text textStyle="label/S/regular" truncate>
+                                {item.label}
+                              </Text>
+                              {item.description ? (
+                                <Text textStyle="label/XS" color="fg.menu-item.secondary" truncate>
+                                  {item.description}
+                                </Text>
+                              ) : null}
+                            </Stack>
+                          }
+                        />
                       </HStack>
                       {item.endContent ? <Box flexShrink={0}>{item.endContent}</Box> : null}
                     </HStack>

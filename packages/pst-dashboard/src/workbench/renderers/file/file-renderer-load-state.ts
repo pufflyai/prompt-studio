@@ -2,7 +2,7 @@
 // revision that drives the editor's React key, and the single place where a
 // fetched document is accepted.
 
-import type { QueryScope, ScopedQueryClient } from "@pstdio/sdk/extensions";
+import { CommandOutcomeError, type PageParams, type QueryScope, type ScopedQueryClient } from "@pstdio/sdk/extensions";
 import { copyFileStorageVersions } from "../../extension-host/contributions/file-storage-versions";
 import type {
   FileRendererContent,
@@ -95,6 +95,14 @@ export const acceptFileRendererLoad = (
   });
 };
 
+/** A file save writes one document, so the server refused it before anything was saved. */
+export const changedSinceLoad = (error: unknown) =>
+  error instanceof CommandOutcomeError && error.outcome.error?.name === "StorageRevisionChangedError";
+
+/**
+ * A stored record can hold more than the text, such as a note's icon. When only the rest changed since
+ * the load, the text is saved onto the current record. Text that someone else changed stays a conflict.
+ */
 export const saveLoadedFile = async (
   contribution: RegisteredFileRendererContribution,
   resource: ResourceRef | undefined,
@@ -102,8 +110,16 @@ export const saveLoadedFile = async (
   origin: FileRendererRefreshOrigin,
   loaded: FileRendererContent | undefined,
   signal?: AbortSignal,
+  pageParams?: PageParams,
 ) => {
-  const result = await contribution.save?.(resource, value, origin, loaded, signal);
-  const content = loaded ? copyFileStorageVersions({ ...loaded, content: value }, result) : undefined;
+  let baseline = loaded;
+  const write = () => contribution.save?.(resource, value, origin, baseline, signal);
+  const result = await Promise.resolve(write()).catch(async (error) => {
+    if (!loaded || !changedSinceLoad(error)) throw error;
+    baseline = await contribution.load(resource, signal ?? new AbortController().signal, pageParams);
+    if (baseline.content !== loaded.content || baseline.filePath !== loaded.filePath) throw error;
+    return write();
+  });
+  const content = baseline ? copyFileStorageVersions({ ...baseline, content: value }, result) : undefined;
   return { result: result ?? undefined, content };
 };
