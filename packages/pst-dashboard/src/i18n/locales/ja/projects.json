@@ -167,14 +167,9 @@
         "back": "拡張機能",
         "sourcePath": "ソースフォルダー",
         "configure": "設定を開く",
-        "tabs": {
-          "contributions": "コントリビューション"
-        },
         "noContributions": "この拡張機能はコントリビューションを宣言していません。",
         "noSettings": "この拡張機能は設定を宣言していません。",
         "dangerZone": "危険な操作",
-        "deleteHint": "この拡張機能のファイルを削除し、プロジェクトから取り除きます。",
-        "copyCommand": "コマンドをコピー",
         "contributionKinds": {
           "harnesses": "ハーネス",
           "commands": "コマンド",
@@ -188,13 +183,26 @@
           "themes": "テーマ",
           "navigationItems": "ナビゲーション項目",
           "commandPaletteResources": "コマンドパレットリソース",
-          "workspaceTypes": "ワークスペースの種類"
+          "workspaceTypes": "ワークスペースの種類",
+          "navigationTrees": "ナビゲーションツリー"
         },
-        "deleteHintShared": "この拡張機能のファイルを削除します。使用しているすべてのプロジェクトから取り除かれます。",
-        "exportTitle": "エクスポート",
-        "exportHint": "共有用にこの拡張機能を ZIP ファイルとしてダウンロードします。",
-        "exportAction": "拡張機能をエクスポート",
-        "exportFailed": "拡張機能をエクスポートできませんでした"
+        "exportFailed": "拡張機能をエクスポートできませんでした",
+        "projectAccess": "プロジェクトへのアクセス",
+        "capabilities": "Web ビューの機能",
+        "environment": "要求された環境変数",
+        "included": "含まれる機能",
+        "source": "ソース",
+        "extensionId": "拡張機能 ID",
+        "registry": "レジストリ",
+        "linkedFolder": "リンク先フォルダー",
+        "copyField": "{{field}}をコピー",
+        "copyFor": "{{name}} のコマンドをコピー",
+        "copied": "コピーしました",
+        "done": "完了",
+        "manage": "インストールの管理",
+        "exportZip": "ZIP としてエクスポート",
+        "disableInstead": "ここで使わない場合は、このプロジェクトで無効にしてください。",
+        "alreadyDisabled": "このプロジェクトでは既に無効です。"
       },
       "toggleAriaLabel": "{{name}}を切り替え",
       "toggleErrorTitle": "拡張機能の更新に失敗しました",

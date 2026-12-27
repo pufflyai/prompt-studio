@@ -95,7 +95,7 @@ test("opens installed extensions while the marketplace is unreachable", async ({
     await openExtensions(page, project.id);
     await marketplace.wait();
     await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-    await expect(page.getByRole("tab", { name: "Contributions", exact: true })).toBeVisible();
+    await expect(page.getByTestId("extension-detail").getByRole("heading", { name: "What’s included" })).toBeVisible();
   } finally {
     marketplace.release();
   }

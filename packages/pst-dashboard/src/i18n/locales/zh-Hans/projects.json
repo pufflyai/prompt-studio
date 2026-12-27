@@ -167,14 +167,9 @@
         "back": "扩展",
         "sourcePath": "源文件夹",
         "configure": "配置",
-        "tabs": {
-          "contributions": "贡献"
-        },
         "noContributions": "此扩展未声明任何贡献。",
         "noSettings": "此扩展未声明任何设置。",
         "dangerZone": "危险区域",
-        "deleteHint": "删除此扩展的文件并将其从项目中移除。",
-        "copyCommand": "复制命令",
         "contributionKinds": {
           "harnesses": "智能体运行器",
           "commands": "命令",
@@ -188,13 +183,26 @@
           "themes": "主题",
           "navigationItems": "导航项",
           "commandPaletteResources": "命令面板资源",
-          "workspaceTypes": "工作区类型"
+          "workspaceTypes": "工作区类型",
+          "navigationTrees": "导航树"
         },
-        "deleteHintShared": "删除此扩展的文件。它将从所有使用它的项目中移除。",
-        "exportTitle": "导出",
-        "exportHint": "将此扩展下载为 ZIP 文件以便分享。",
-        "exportAction": "导出扩展",
-        "exportFailed": "无法导出扩展"
+        "exportFailed": "无法导出扩展",
+        "projectAccess": "项目访问权限",
+        "capabilities": "网页视图功能",
+        "environment": "请求的环境变量",
+        "included": "包含的功能",
+        "source": "来源",
+        "extensionId": "扩展 ID",
+        "registry": "注册表",
+        "linkedFolder": "关联文件夹",
+        "copyField": "复制{{field}}",
+        "copyFor": "复制{{name}}的命令",
+        "copied": "已复制",
+        "done": "完成",
+        "manage": "管理安装",
+        "exportZip": "导出为 ZIP",
+        "disableInstead": "如果只想在此项目中停用，请关闭此扩展。",
+        "alreadyDisabled": "此扩展已在本项目中关闭。"
       },
       "toggleAriaLabel": "切换 {{name}}",
       "toggleErrorTitle": "更新扩展失败",
