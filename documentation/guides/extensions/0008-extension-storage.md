@@ -7,7 +7,7 @@ project deliberately tracks a specific extension's files.
 
 Use `ctx.extensionFiles` for allocated extension files. Use declared artifact mounts
 for view access and change events. Both stay inside the full-ID directory, so
-publishers with the same package name keep separate data. Prompt Studio 0.46 does
+publishers with the same package name keep separate data. Prompt Studio does
 not move or read the earlier `<package-name>/` and `.publishers/<publisher>/` folders.
 Read the
 [API 0.2 migration guide](0009-allocated-extension-files.md) before upgrading.
@@ -27,15 +27,6 @@ Extension source stays in `.pstdio/extensions/` for repo extensions or in the in
 extension package. Files an extension deliberately edits as project source, such as
 icon fonts under `packages/ui/public/font/`, stay at their configured project paths.
 The extension's settings and temporary files still belong in extension storage.
-
-## Availability
-
-This page describes `main`, which ships in the release after 0.43.x. Release 0.43.x differs:
-
-- `ctx.extensionFiles` writes to `.pstdio/ext/<publisher>.<name>/`. The `.publishers/<publisher>/` root comes with extension API 0.2; see [Allocated extension files in API 0.2](0009-allocated-extension-files.md).
-- `ctx.storage.records` and `ctx.storage.assets` do not exist. Use `ctx.storage.get`, `set`, `delete`, and `collection`. See [storage availability](../../references/sdk/0004-storage.md#availability).
-- Planner and Reports keep their files in `.pstdio/tickets/` and `.pstdio/reports/`. The moves in [Move existing local files](#move-existing-local-files) apply only after you update to a release with the updated extensions.
-- Declared artifact mounts already live under `.pstdio/extension-storage/<package-name>/`.
 
 ## Files that stay on each device
 
@@ -57,6 +48,9 @@ implementation and review evidence in report files. Do not invent another top-le
 
 ## Move existing local files
 
+Prompt Studio 0.46.0 introduced the full-ID folders. Follow these steps only for files
+from an earlier release.
+
 Stop commands that write these files before moving them. Preserve unsaved drafts and
 evidence. Move each old directory into its owner's directory, creating the destination
 parent first. If a destination already exists, compare and merge its files without
@@ -72,9 +66,9 @@ overwriting either copy.
 | `.pstdio/prototypes/` | `.pstdio/extension-storage/pstdio.artifacts/prototypes/` |
 | `.pstdio/extension-storage/<name>/` | `.pstdio/extension-storage/<publisher>.<name>/` |
 
-The updated extensions no longer read the old project paths. Prompt Studio 0.46 does not
+The updated extensions no longer read the old project paths. Prompt Studio does not
 move them for you; each extension starts fresh in its full-ID folder. Update local scripts and saved file
 links that use an old path. Refresh installed agent skills from their updated sources.
 Published artifact URLs and saved ticket and report identities stay valid.
 
-*Updated at: 2026-12-07*
+*Updated at: 2026-12-27*

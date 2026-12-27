@@ -1,9 +1,8 @@
 # Workbench cookbook
 
-For query ownership, scoped invalidation, shared editing and warm project return,
-follow [Share state and retain project data](0010-shared-state-and-project-lifetimes.md).
-
 Recipes for pages, inspectors, shared panels, editors, and navigation in the dashboard. Each recipe links to a working example.
+
+To add buttons, panels and live content around a view, follow [Compose a view](0013-compose-a-view.md). For query ownership, shared editing and data that stays ready when people return to a project, follow [Share state and retain project data](0010-shared-state-and-project-lifetimes.md).
 
 The recipes use the public `@pstdio/sdk/extensions` API. If you have not built an extension yet, start with [Write an extension](0001-authoring.md).
 
@@ -24,7 +23,7 @@ pst extensions check
 
 It worked when `pst extensions check` reports `Errors: 0` for your copy and the dashboard shows your copy's tools in the project Sidenav. If the check reports a declaration error, fix the field it names. If your copy's pages open Extension Lab instead, a `pstdio.extension-lab` owner ID is still left in the copied source. If `pst extensions dev` says it needs a linked project, run it from a project folder or pass the absolute path it prints.
 
-Set `engines.pstdio` to a caret range of the extension API version your Prompt Studio ships. Release 0.43.x ships API 0.1.6, so use `^0.1.0`. `main` and nightly builds ship API 0.2.0, which does not load `^0.1.0`. Extension Lab declares `^0.1.0 || ^0.2.0` so one build loads on both. The range keeps the extension loading across releases that only add features. See [API versioning](../../references/extensions/0014-api-versioning.md).
+Set `engines.pstdio` to a caret range of the extension API version your Prompt Studio ships. Release 0.53.0 ships API 0.6.7, so use `^0.6.7`. Extension Lab follows the `main` branch and declares `^0.7.0`, so it needs a nightly build until the release after 0.53.0. The range keeps the extension loading across releases that only add features. See [API versioning](../../references/extensions/0014-api-versioning.md).
 
 ## Who owns what
 
@@ -149,8 +148,6 @@ Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Render `<
 
 ## Share a filtered page
 
-Page `params`, the webview `page` client, and `renderer.pageParams` are on `main` and in nightly builds. They are not in `@pstdio/sdk@0.43.1`, so this recipe does not compile against release 0.43.x.
-
 Declare the values that should travel in a link:
 
 ```ts
@@ -201,8 +198,8 @@ The linked examples are compiled and tested with Extension Lab, so they match th
 ## Reporting unsaved edits
 
 Declare `placement.setUnsavedChanges` in the editor webview's capabilities.
-Use the [webview API](../../references/extensions/0005-webview-and-storage-api.md)
-with a supporting SDK and host. Keep edits and save policy in the extension.
+Use the [webview API](../../references/extensions/0005-webview-and-storage-api.md).
+Keep edits and save policy in the extension.
 
 ```ts
 import type { GuestHost } from "@pstdio/sdk/extensions";
@@ -231,4 +228,4 @@ cancel pending work on disposal. Run saves one at a time. If a write
 fails or someone edits during the write, the dot stays visible. When restoring
 a draft in a new editor, report its current state again.
 
-*Updated at: 2026-12-26*
+*Updated at: 2026-12-27*

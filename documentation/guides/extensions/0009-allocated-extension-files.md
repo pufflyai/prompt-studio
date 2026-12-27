@@ -4,14 +4,14 @@ Extension files belong to their full publisher and name. Use the context file me
 
 ## Full extension IDs
 
-Prompt Studio 0.46 roots allocated files and artifact mounts at
+Since 0.46.0, Prompt Studio keeps allocated files and artifact mounts at
 `.pstdio/extension-storage/<publisher>.<name>/`.
 For example, Planner tickets live in
 `.pstdio/extension-storage/pstdio.planner/tickets/` instead of
 `.pstdio/extension-storage/pstdio-planner/tickets/`.
 
-0.46 starts every device with an empty database and does not move project files.
-Each extension starts fresh in its full-ID folder. Earlier `<name>/` and
+The upgrade to 0.46.0 started every device with an empty database and did not move
+project files. Each extension starts fresh in its full-ID folder. Earlier `<name>/` and
 `.publishers/<publisher>/` folders stay on disk untouched, and the host no longer
 reads them. To keep earlier files, move them into the full-ID folder by hand. A
 name-only path passed to `ctx.projectFiles` is an ordinary project path. It does
@@ -30,7 +30,7 @@ Publishers with the same package name keep separate files and ignore rules, incl
 after disable, reload, and uninstall. The relative file methods stay unchanged.
 This is a breaking filesystem layout change.
 
-API 0.2 shipped in 0.44.0. Release 0.43.x provides API 0.1.6 and still uses `.pstdio/ext/<publisher>.<name>/`, so do not move files before the app you run provides API 0.2. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
+API 0.2 shipped in 0.44.0, and 0.46.0 replaced this layout with the full-ID folders above. Read this section only if you still have files from a release before 0.46.0. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
 Declared artifact mounts keep their existing paths under the package-name root.
 They cannot start with the reserved `.publishers` segment, including case variants.
@@ -51,4 +51,4 @@ reads and writes only the new root. Package source files stay in their source or
 installation directories. Deliberate project outputs, such as icon fonts, stay at
 their configured project paths.
 
-*Updated at: 2026-11-12*
+*Updated at: 2026-12-27*

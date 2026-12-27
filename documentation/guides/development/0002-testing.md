@@ -38,7 +38,7 @@ Test product behavior. Do not add tests of tests, fixtures, setup, runners, suit
 ```bash
 bun run --cwd scripts verify:docs-links      # relative links, published routes, anchors, exported skills
 bun run --cwd scripts verify:sdk-reference   # SDK references name every public method
-bun run --cwd scripts verify:docs-snippets   # authoring guide code equals infra/local/extensions/bookmarks
+bun run --cwd scripts verify:docs-snippets   # guide code equals its example in infra/local/extensions
 ```
 
 `static_checks` runs the first two on every stage. External sites are checked separately by the **Documentation links** workflow (`.github/workflows/docs-external-links.yml`) every Monday and on manual dispatch, so an outage elsewhere cannot fail a pull request. Run it locally with `bun run --cwd scripts verify:docs-external-links`.

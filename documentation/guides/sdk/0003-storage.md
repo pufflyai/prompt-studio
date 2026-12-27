@@ -2,18 +2,11 @@
 
 Save related changes as one durable group, then read whether the group has synced.
 
-## Availability
-
-`ctx.storage.records` and `ctx.storage.assets` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them. Updating `@pstdio/sdk` alone does not add them to your app.
-
-On 0.43.x, save data with `ctx.storage.get`, `set`, `delete`, and `collection`. These calls keep working after the release that adds records. That release marks them deprecated; see [Deprecated structured storage](../../references/sdk/0004-storage.md#deprecated-structured-storage).
-
-The outcome `state` field, optional `expectedRevision`, and the deprecation of the conflict members are on `main`. They ship in the release after 0.44.0. On 0.44.0, read `status` and pass `expectedRevision` on every edit.
+Use `ctx.storage.records` for new data. The older `ctx.storage.get`, `set`, `delete` and `collection` calls still work but are deprecated. See [Deprecated structured storage](../../references/sdk/0004-storage.md#deprecated-structured-storage).
 
 ## Read a selected page
 
-Indexed queries are additive on `main`, planned for 0.46. Install matching host
-and SDK builds before using them. Register deterministic definitions in your
+Indexed queries need extension API 0.3 or later. Register deterministic definitions in your
 extension definition. The host installs them locally before exposing commands:
 
 ```ts
@@ -97,7 +90,7 @@ A record is for small structured data, such as names, states, settings, links,
 positions and IDs. Never put large files or large values in a record. That includes
 file bodies, images, base64 data, long logs, transcripts and generated HTML.
 
-From extension API 0.3, planned for 0.46, the host refuses a save when one record is
+The host refuses a save when one record is
 over 256 KiB of JSON or one commit is over 4 MiB. The numbers are exported as
 `storageLimits` from `@pstdio/sdk/extensions`:
 
@@ -139,9 +132,6 @@ if (latest?.state === "synced") {
 ```
 
 ## Create records and arrange items
-
-`storage.ids.create()`, `migration.id(key)`, and `storage.positions.between()` are
-additive APIs on `main`. They ship in the release after 0.44.0.
 
 Use `ctx.storage.ids.create()` for new record IDs and operation IDs. It returns a
 random UUIDv7 ordered by its creation millisecond. IDs created within the same
@@ -273,4 +263,4 @@ See the [storage reference](../../references/sdk/0004-storage.md),
 [asset workflow](0002-assets.md), and
 [allocated extension files](../extensions/0009-allocated-extension-files.md).
 
-*Updated at: 2026-11-06*
+*Updated at: 2026-12-27*

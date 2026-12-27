@@ -2,10 +2,6 @@
 
 Extensions own the versions and transformations of their stored data. Core provides these public helpers on `ctx.storage`.
 
-## Availability
-
-`ctx.storage.migrate`, `ctx.storage.readLegacy`, and the `legacyData` option of `createMemoryStorage` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them; in 0.43.1, `createMemoryStorage()` takes no options. Updating `@pstdio/sdk` alone does not add these methods to your app. See [App, SDK, and extension API versions](0014-api-versioning.md#app-sdk-and-extension-api-versions).
-
 ## Run a migration
 
 ```ts
@@ -29,7 +25,7 @@ Call the helper before accessing the extension's data. Use the same migration en
 
 The helper does not roll back callback writes. Make each step safe to retry and preserve newer user data with conditional creation. Do not call `migrate` recursively on the same storage scope.
 
-On `main`, the callback also receives `migration` as its second argument. Use
+The callback also receives `migration` as its second argument. Use
 `migration.id(sourceKey)` for records created by a migration. It derives the ID
 from the extension, workbench, storage scope, target version and stable key, so
 two devices and failed retries create the same records. Existing one-argument
@@ -39,7 +35,7 @@ Pass an optional prefix, such as `migration.id(sourceKey, "nt")`, for a lossless
 changing it changes the record ID. Migration IDs hash stable inputs without using
 the current time and do not sort by creation time. Existing record IDs stay unchanged.
 
-These additions ship in the release after 0.44.0. See the
+See the
 [ID and ordering guide](../../guides/sdk/0003-storage.md#create-records-and-arrange-items).
 
 ## Move a collection to records
@@ -94,4 +90,4 @@ The host retained the source after import and failure. Reading it does not ackno
 
 See [ADR 0077](../../adrs/0077-extension-owned-data-migrations.md) for storage ownership and retention.
 
-*Updated at: 2026-10-24*
+*Updated at: 2026-12-27*

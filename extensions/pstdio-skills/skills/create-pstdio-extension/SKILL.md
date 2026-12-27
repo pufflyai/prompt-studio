@@ -20,7 +20,7 @@ For a new extension, follow the public walkthrough first: [Write an extension](h
    - Use `resourceKinds` for domain identity. Compose resource actions inside the owning view with `renderView` and `Action`.
    - Use `views` for table, board, tree, controls, file, and webview bodies; `pages` for routed screens; `navigationItems` and `navigationTrees` for the sidebar; `Panel` inside `renderView` for attached content and `placements` for mode-wide panels. Choose with [Pages and panels](references/pages.md).
    - Use templates, skills, themes, and file icon themes for packaged static assets.
-   - Use a groupable single-select field for ordinary swimlanes. For a companion row above a board, see [Contribution API](https://prompt.studio/docs/references/extensions/contribution-api/) and the [offline rules](references/extension-api.md#board-lanes).
+   - Use a groupable single-select field for ordinary swimlanes. For a companion row above a board, see [Tables and boards](https://prompt.studio/docs/references/extensions/tables-and-boards/#board-swimlanes) and the [offline rules](references/extension-api.md#board-lanes).
    - For workflow states on a board, return enum attributes from the collection query and own the editor through commands and a settings panel. Do not add `statuses` contributions; they are deprecated in 0.43.x and removed on `main`. See [Workflow status migration](https://prompt.studio/docs/references/extensions/workflow-status-migration/).
    - Add harnesses and workspace types only for a new agent or workspace provider.
    - Start from a typechecked example in [Examples](references/examples.md).

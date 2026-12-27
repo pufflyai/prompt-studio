@@ -58,7 +58,7 @@ A view supplies content. A page owns an address and the panels on it. A mode own
 - [Write an extension](../extensions/0001-authoring.md#5-add-the-table) builds a table page step by step.
 - [Workbench cookbook](../extensions/0002-workbench-cookbook.md#who-owns-what) has recipes for pages, inspectors, and shared panels.
 - [Workbench composition](../../references/extensions/0008-contextual-workbench-composition.md) explains views, pages, and modes.
-- [Contributions](../../references/extensions/0004-contribution-api.md) lists every view kind and table option.
+- [Contributions](../../references/extensions/0004-contribution-api.md) lists every contribution kind, and [Tables and boards](../../references/extensions/0037-tables-and-boards.md) lists the table options.
 - [Webviews and storage](../../references/extensions/0005-webview-and-storage-api.md) covers custom views.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-27*

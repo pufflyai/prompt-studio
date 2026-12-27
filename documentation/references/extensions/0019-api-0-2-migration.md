@@ -1,8 +1,8 @@
 # Extension API 0.2.0 migration
 
-API 0.2.0 removes the APIs already deprecated in published package version 0.43.1. The API version stays 0.2.0 because these removals belong to the same unreleased breaking release. See [API versioning](0014-api-versioning.md).
+API 0.2.0, released with 0.44.0, removed the APIs that 0.43.1 deprecated. See [API versioning](0014-api-versioning.md).
 
-Migrate extension callers on the published SDK and UI 0.43.1 first. Keep that extension PR separate from the platform removal PR. Update the host only after its installed extensions use the replacements.
+Use this page when you update an extension that was written for 0.43.1 or earlier.
 
 | Removed API | Replacement |
 | --- | --- |
@@ -22,4 +22,4 @@ Storage KV and collection APIs deprecated only on the current development branch
 
 Project settings contributions use `workbenchSlots.projectSettings` (`project.settings`). Commands from webviews receive the placement resource and a slot with the current project and panel. Command calls return the same response envelope in the dashboard, workbench, and testbench, including structured rejection details.
 
-*Updated at: 2026-10-18*
+*Updated at: 2026-12-27*

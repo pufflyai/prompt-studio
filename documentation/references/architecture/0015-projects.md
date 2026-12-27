@@ -26,7 +26,7 @@ Choose or create one folder to open a local project. A folder belongs to at most
 
 The first folder-project request prepares shared default extensions before inserting its project row. Concurrent first requests join the default installation queue, so another project cannot discover a partial install. Later projects discover the installed tools without reinstalling defaults the user removed. A new project enables only the configured defaults and host-required extensions. Other installed extensions are attached disabled, so tools chosen for one project do not turn on in the next. Preparation warnings remain attached to the initial workspace's setup error and can be retried on the same project.
 
-The create response sets `created: true` when the request created the project, and `created: false` when it reopened the folder's existing project. The dashboard offers [extension setup views](../extensions/0004-contribution-api.md#project-setup-views-api-031-on-main) only for created projects.
+The create response sets `created: true` when the request created the project, and `created: false` when it reopened the folder's existing project. The dashboard offers [extension setup views](../extensions/0039-project-setup.md#project-setup-views) only for created projects.
 
 `POST /v1/projects/{id}/retry-setup` retries setup for an existing local or remote project. It returns the default workspace, including any remaining `setup_error` or provider failure. Retries keep the project, workspace, provider reference, and pending provider operation. A remote resource that already exists is resolved, not created again.
 

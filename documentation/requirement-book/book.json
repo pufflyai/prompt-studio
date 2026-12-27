@@ -1269,7 +1269,7 @@
       "chapter": 7,
       "title": "Completion checks",
       "level": 2,
-      "statement": "See the [storage acceptance checks](../references/extensions/0026-storage-acceptance.md).",
+      "statement": "See the [storage acceptance checks](../references/architecture/0035-storage-acceptance.md).",
       "rationale": "",
       "status": "proposed",
       "section": "Completion checks",

@@ -59,11 +59,11 @@ Each extension declares the extension API versions it supports in `engines.pstdi
 - [Extensions](../concepts/0002-extensions.md) explains scopes, loading, and trust.
 - [CLI extensions](../../references/cli/0011-extensions.md) covers install, update, and packaging commands.
 - [Manifest and installation](../../references/extensions/0002-manifest-and-installation.md#installing-and-updating) describes upgrade, reload, and dependency installs.
-- [Project extension management](../../references/extensions/0003-command-and-process-api.md#project-extension-management-api-031-on-main) describes `ctx.extensions`.
+- [Project extension management](../../references/extensions/0034-context-services.md#project-extension-management) describes `ctx.extensions`.
 
 
 ## Export an extension
 
 Open an installed extension’s details and choose **Manage installation → Export as ZIP** to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies, package archives, and the same ZIP from a previous export are excluded.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-27*

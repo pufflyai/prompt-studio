@@ -2,7 +2,7 @@
 
 The native `chat` view body renders the shared conversation and composer in the
 workbench document. It loads no extension React code, webview or guest runtime.
-Use a supporting published SDK and host before adopting it in a released extension.
+It needs API 0.4.0 or later.
 
 ```ts
 import { defineView } from "@pstdio/sdk/extensions";
@@ -306,13 +306,8 @@ idle/queue guards. Both paths preserve independent transcript identity.
 Queue steering must pass the `activeRunStartedAt` captured with the selected
 request along with its revision, rather than reading a newer run when clicked.
 
-## Delivery order
+## Maintained example
 
-The PS-60 host prerequisite ships before separate Sessions extension adoption.
-Dashboard Sessions and their draft keys remain active until installed parity.
-Adoption owns their supported transition, default installation, navigation refs
-and consumer updates, using published supporting packages. Use a published SDK
-containing this contract and a compatible host; see [API versioning](0014-api-versioning.md).
 The independent fixture is `packages/e2e/src/fixtures/native-chat/extension.ts`.
 
 Native conversation owners survive unrelated tool installation or metadata refresh in the same project. The host retains an owner only while its extension and chat view declarations are unchanged. Changing or removing that declaration, switching projects, or disposing the host releases its subscriptions; re-enabling creates a new owner and loads the durable draft. This preserves edits made before asynchronous draft hydration finishes.
@@ -382,4 +377,4 @@ ordinary callers continue to recall from `messages` by default.
 Edits made while provider storage loads already belong to the live draft; they are
 not replayed as saved control overrides over a newer query result.
 
-*Updated at: 2026-11-28*
+*Updated at: 2026-12-27*

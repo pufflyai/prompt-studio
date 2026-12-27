@@ -127,8 +127,8 @@ Saved-route boot places current related previews too, respecting remembered clos
 
 Pass the source's full `ResourceRef` as `anchor` to filter by owner, kind, ID, and project. Use `limit: 1` to select the most recent matching session.
 
-The API is additive. Follow [API versioning](0014-api-versioning.md) and publish SDK support before independently released extensions adopt it.
+See [API versioning](0014-api-versioning.md) for the versions that extensions can require.
 
 A declared document also owns its related-opening visit and pending lookups. Leaving that document releases its temporary panel reveals, even when a retained pin remains in the panel and the next document returns no openings. Section and source-position changes stay in the same visit. Closing or pinning a different document moved into Main edits that tab’s owner without changing the current document.
 
-*Updated at: 2026-10-20*
+*Updated at: 2026-12-27*
