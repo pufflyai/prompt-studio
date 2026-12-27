@@ -2,12 +2,13 @@ import type {
   WorkbenchExtensionMetadata as DashboardExtensionMetadata,
   ListExtensionAppearanceResponse,
 } from "@pstdio/sdk/api";
-import { viewDataEvents } from "@pstdio/sdk/extensions";
+import { type PageLocation, viewDataEvents } from "@pstdio/sdk/extensions";
 import { logExtensionHostDiagnostic } from "pst-extensions/bridge/host";
 import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { executeExtensionCommand } from "@/shared/extensions/api";
@@ -49,11 +50,7 @@ import {
 import { syncActiveResourceContext } from "./active-resource-context";
 import { registerDashboardActivityRail } from "./extension-activity-rail";
 import { registerExtensionAppearance, resolveExtensionAppearancePreferences } from "./extension-appearance";
-import {
-  observeCatalogActivation,
-  observeCatalogInvalidations,
-  observeProjectComposition,
-} from "./extension-catalog-observation";
+import { observeCatalogInvalidations, observeProjectComposition } from "./extension-catalog-observation";
 import {
   captureExtensionContributionRefreshLayout,
   restoreExtensionContributionRefreshLayout,
@@ -61,7 +58,6 @@ import {
 import { notifyUnresolvedExtensionMenus } from "./extension-contribution-registration";
 import { createExtensionContributionReplacement } from "./extension-contribution-replacement";
 import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "./extension-module-catalog";
-import { createExtensionPageRefresh } from "./extension-page-refresh";
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { closeExtensionsDialog, registerExtensionsDialog } from "./extensions-dialog";
@@ -96,6 +92,41 @@ const registrationError = (projectId: string, error: unknown, extensionId?: stri
     message: error instanceof Error ? error.message : String(error),
   });
 
+interface CatalogObservation {
+  clear(): void;
+  resume(projectId: string): void;
+}
+const observeCatalogActivation = (
+  ctx: WorkbenchModuleContext,
+  projectId: () => string | undefined,
+  metadataRefresh: CatalogObservation & { refresh(id: string): void },
+  appearanceRefresh: CatalogObservation,
+) => {
+  registerToolsRetry(ctx, metadataRefresh.refresh);
+  return ctx.activation.store.subscribe((next, previous) => {
+    if (next.active === previous.active) return;
+    if (!next.active) {
+      metadataRefresh.clear();
+      appearanceRefresh.clear();
+    } else if (projectId()) {
+      appearanceRefresh.resume(projectId()!);
+      metadataRefresh.resume(projectId()!);
+    }
+  });
+};
+
+const registerToolsRetry = (ctx: WorkbenchModuleContext, refresh: (id: string) => void) => {
+  ctx.commands.registerCommand(
+    { id: dashboardCommandIds.retryProjectTools, label: "Retry loading project tools" },
+    {
+      execute: () => {
+        const projectId = getDashboardSelectedProjectId(ctx);
+        if (projectId) refresh(projectId);
+      },
+    },
+  );
+};
+
 export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) =>
   ({
     id: "dashboard.extensions",
@@ -112,7 +143,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       let translationDisposable: Disposable | undefined;
       const chatRendererOwners = createWorkbenchExtensionChatRendererOwners();
       const terminalRendererOwners = createWorkbenchExtensionTerminalRendererOwners();
-      const pageRefresh = createExtensionPageRefresh(ctx, () => (input.queries ?? sharedQueries).getScope().accountId);
+      let displacedPageLocation: PageLocation | undefined;
       let retiredSettings: ReturnType<typeof createExtensionSettingsRetirement> | undefined;
 
       const clearContributions = (preserveChatOwners = false) => {
@@ -178,7 +209,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           hasSameSerializedMetadata(metadata, nextResolvedMetadata)
         )
           return;
-        const finishPages = pageRefresh.begin(nextProjectId);
+        const pageLocationBeforeRefresh = displacedPageLocation ?? ctx.pages.store.getState().location;
         const refreshLayout = captureExtensionContributionRefreshLayout(ctx);
         // Observers must see the completed refresh. A temporary missing page can
         // otherwise restore Start's terminal and mistake its removal for a close.
@@ -193,7 +224,10 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           if (refreshed.displaced) restoreExtensionContributionRefreshLayout(ctx, refreshLayout);
           const completedSettings = retiredSettings;
           retiredSettings = undefined;
-          finishPages(refreshed.displaced);
+          if (pageLocationBeforeRefresh && (refreshed.displaced || displacedPageLocation)) {
+            const replay = ctx.pageLocations.replay(pageLocationBeforeRefresh);
+            displacedPageLocation = replay.ok ? undefined : pageLocationBeforeRefresh;
+          }
           completedSettings?.complete();
         });
         notifyUnresolvedExtensionMenus(ctx, metadata ?? nextResolvedMetadata);
@@ -216,7 +250,6 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         onComplete: (id) => setDashboardExtensionsReadyProject(ctx, id),
         onPending: () => clearDashboardExtensionsReadyProject(ctx),
         onRetire: (id) => {
-          pageRefresh.retire();
           metadata = undefined;
           registeredLocale = undefined;
           retiredSettings ??= createExtensionSettingsRetirement(ctx);
@@ -259,9 +292,8 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           appearanceRefresh.clear();
           metadata = undefined;
           registeredLocale = undefined;
-          pageRefresh.clear();
-          clearCachedDashboardExtensionMetadata(previousProjectId, owner);
-          clearCachedDashboardExtensionMetadata(projectId, owner);
+          displacedPageLocation = undefined;
+          for (const id of [previousProjectId, projectId]) clearCachedDashboardExtensionMetadata(id, owner);
           ctx.context.delete(dashboardEditableTemplatesContextKey);
           clearDashboardExtensionsReadyProject(ctx);
           clearDashboardExtensionsRegisteredProject(ctx);
@@ -275,10 +307,8 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         if (!projectId) return;
         // Keep existing tools live, but do not treat pending or superseded metadata as setup eligibility.
         clearDashboardExtensionsReadyProject(ctx);
-        // Start translations first so a ready bundle can label the initial registration.
-        // Never wait for appearance before requesting tools.
-        appearanceRefresh.refresh(projectId);
         metadataRefresh.refresh(projectId);
+        appearanceRefresh.refresh(projectId);
       };
 
       const reapplyLocale = () => {

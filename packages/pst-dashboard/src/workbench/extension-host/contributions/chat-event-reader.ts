@@ -1,4 +1,5 @@
-import { applySessionMessagePatch, type ChatDraft, type ChatRendererSnapshot } from "@pstdio/sdk/extensions";
+import type { ChatDraft, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
+import { applySessionMessagePatch } from "@pstdio/ui/chat-ui";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { createChatStreamReader } from "./chat-stream-reader";
 

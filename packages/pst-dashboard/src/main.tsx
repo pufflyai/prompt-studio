@@ -1,10 +1,13 @@
 import "./react-scan-bootstrap";
 import "@pstdio/ui/style.css";
 
+import { PstdioApiError } from "@pstdio/sdk/client";
 import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { restoreDashboardLocalePreference } from "@/i18n/config";
+import { getApiClient } from "@/lib/api";
+import { storeBrowserSession, takeBrowserLoginCode, waitForBrowserLoginLink } from "@/lib/browser-session";
 import { observeClientErrors, reportClientError } from "@/lib/client-errors";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
@@ -16,7 +19,6 @@ import {
   createDesktopWorkbenchStorage,
   scopeDesktopWorkbenchStorage,
 } from "@/lib/desktop-workbench-storage";
-import { connectDashboardSync } from "@/lib/sync/dashboard-sync";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -43,16 +45,59 @@ import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
 import { createDashboardWorkbench } from "./workbench";
 import "./i18n";
+import { createPreviewFetch } from "./preview-fetch";
+
+if (document.querySelector('meta[name="pstdio-preview-assets"]')) {
+  window.fetch = createPreviewFetch(window.fetch.bind(window)) as typeof window.fetch;
+}
+
+// `pst` and the desktop app open a login link with a single-use code in the fragment (ADR 0057).
+// The code leaves the address bar first, so a reload or a copied URL never carries it.
+const signInFromLoginLink = async ({ code, hash }: ReturnType<typeof takeBrowserLoginCode>) => {
+  if (!code) return;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${hash}`);
+  try {
+    const { secret } = await getApiClient().runtime.claimBrowserSession(code);
+    storeBrowserSession(secret);
+  } catch {
+    // A used or expired code leaves the browser signed out, and the sign-in page explains what to do.
+  }
+};
+
+// A runtime accepts a browser only with the session that `pst` or the desktop app gives it.
+// A server without auth has no runtime routes and answers 404.
+const isBrowserSignedOut = async () => {
+  try {
+    await getApiClient().runtime.ready();
+    return false;
+  } catch (error) {
+    return error instanceof PstdioApiError && error.status === 401;
+  }
+};
+
 const showDashboardFailure = (error: unknown, componentStack?: string | null) => {
   reportWorkbenchError(error, undefined, componentStack);
 };
 
-const render = async (session: Promise<boolean>) => {
+const renderDashboard = async () => {
   observeClientErrors();
   const root = createRoot(document.getElementById("root")!, {
     onUncaughtError: (error, info) => showDashboardFailure(error, info.componentStack),
   });
-  if (!(await session)) {
+  const initialLink = takeBrowserLoginCode(window.location.hash);
+  const url = new URL(window.location.href);
+  const preparingDesktop = Boolean(window.promptStudioDesktop) && url.searchParams.has("desktop-startup");
+  if (preparingDesktop) {
+    url.searchParams.delete("desktop-startup");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+  const login = preparingDesktop && !initialLink.code ? await waitForBrowserLoginLink() : initialLink;
+  // After the initial native link arrives, later links restart an already loading or mounted dashboard.
+  window.addEventListener("hashchange", () => {
+    if (takeBrowserLoginCode(window.location.hash).code) window.location.reload();
+  });
+  await signInFromLoginLink(login);
+  if (await isBrowserSignedOut()) {
     root.render(
       <StrictMode>
         <WorkbenchThemeProvider>
@@ -63,16 +108,6 @@ const render = async (session: Promise<boolean>) => {
     return;
   }
 
-  const sync = connectDashboardSync();
-  try {
-    await mountWorkbench(root, sync);
-  } catch (error) {
-    await sync.dispose();
-    throw error;
-  }
-};
-
-const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnType<typeof connectDashboardSync>) => {
   const [windows, projectTabs, sharedStorage] = await Promise.all([
     connectDesktopWindows(window.promptStudioDesktop),
     createDesktopProjectTabs(window.promptStudioDesktop),
@@ -118,7 +153,6 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
     if (event.persisted) return;
     root.unmount();
     workbenches.dispose();
-    void sync.dispose();
   });
   const renderWindow = () => {
     if (projectTabs && launch?.tab)
@@ -154,7 +188,6 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
       );
     return (
       <DashboardWorkbenchView
-        prioritizeResource={new URLSearchParams(location.search).has("resource")}
         panelControlsPlacement="host"
         workbench={workbenches.getActive()!}
         storage={storage}
@@ -183,7 +216,7 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
           onError={(error, info) => showDashboardFailure(error, info.componentStack)}
         >
           <WebviewErrorContext.Provider value={reportClientError}>
-            <SyncProvider sync={sync}>{renderWindow()}</SyncProvider>
+            <SyncProvider>{renderWindow()}</SyncProvider>
           </WebviewErrorContext.Provider>
         </DashboardErrorBoundary>
       </HostStorageProvider>
@@ -251,4 +284,4 @@ const startDesktopProjectWorkbenches = (
   };
 };
 
-export const renderDashboard = (session: Promise<boolean>) => render(session).catch(showDashboardFailure);
+void renderDashboard().catch(showDashboardFailure);

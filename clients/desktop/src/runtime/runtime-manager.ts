@@ -1,10 +1,11 @@
 import { delimiter, dirname, join } from "node:path";
 import { redactSensitiveText } from "pst-logging";
-import { createSidecarLaunchArguments, type RuntimeDescriptor, readRuntimeShutdown } from "pstdio/runtime";
+import { type RuntimeDescriptor, readRuntimeShutdown } from "pstdio/runtime";
 import type { DesktopStartupPhase } from "../lifecycle/lifecycle-machine";
 import { type BlockedRuntime, stopBlockedRuntime } from "./blocked-runtime";
 import {
   classifyRuntimeFailure,
+  createSidecarLaunchArguments,
   ReplacementRuntimeError,
   reconcileRuntimeOwnership,
   waitForDesktopRuntime,

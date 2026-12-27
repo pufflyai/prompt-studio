@@ -6,6 +6,7 @@ import {
 import { runtimePreparationTasks } from "pst-extensions/preparation-worker";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { listExtensionSourcesInWorker } from "./discover-extension-sources";
+import { validateCandidateInWorker } from "./extension-candidate";
 import { extensionInstallConcurrency } from "./extension-install-concurrency";
 import { inspectExtensionInstallResources } from "./extension-install-resources";
 import {
@@ -14,18 +15,27 @@ import {
   recoverPreparedInstalls,
   settlePreparedInstallOnWorker,
 } from "./extension-install-transaction";
-import { createSharedNamedSourceCheckout, prepareCheckoutSources } from "./extension-source-checkout";
+import { checkExtensionRoots, checkExtensionSource } from "./extension-runtime";
+import { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 import { removeInstalledSourceFiles } from "./extension-source-removal";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
+import {
+  inspectManagedWebviewBuildInputsAsync,
+  prepareManagedWebviewBuildSource,
+} from "./extension-webview-build-source";
+import { buildExtensionWebview } from "./extension-webview-builder";
+import { inspectWebviewLoadKeyInWorker, inspectWebviewSourceInWorker } from "./extension-webview-source-inspection";
 import { installExtensionSource } from "./install-extension-source";
+import type { PreparedNamedInstallSource } from "./install-extension-source-types";
 import { disposePreparationStage, recoverPreparationStages } from "./preparation-stages";
 import {
   disposePreparationWatcher,
   disposePreparationWatchers,
   updatePreparationWatcher,
 } from "./preparation-watchers";
+import { prepareWebviewArtifact, prepareWebviewArtifacts } from "./prepared-webview";
 import { type PreparePublishedInput, preparePublishedExtension } from "./publication/prepare";
-import { sourcePreparationTasks } from "./source-preparation-tasks";
+import { matchesPreparedReleaseSource } from "./release-working-copy";
 import { warmExtensionRelease } from "./warm-extension-release";
 
 const prepareCheckout = async (
@@ -41,7 +51,9 @@ const prepareCheckout = async (
 ) => {
   const checkout = await createSharedNamedSourceCheckout(input.names, { ...input.options, signal, leaseId: input.id });
   try {
-    const sources = await prepareCheckoutSources(input.names, checkout.prepareNamedSource, input.options.ref, signal);
+    const sources: Record<string, PreparedNamedInstallSource> = {};
+    for (const name of input.names)
+      sources[name] = await checkout.prepareNamedSource(name, "", input.options.ref, signal);
     checkout.retain?.();
     return { id: input.id, sources };
   } catch (error) {
@@ -51,7 +63,6 @@ const prepareCheckout = async (
 };
 const handle = createPreparationHandler({
   ...runtimePreparationTasks,
-  ...sourcePreparationTasks,
   "lifecycle.cleanup": async () => {
     await recoverPreparedInstalls(true);
     recoverPreparationStages(true);
@@ -71,6 +82,22 @@ const handle = createPreparationHandler({
     JSON.parse(
       JSON.stringify(await preparePublishedExtension({ ...input, bytes: new Blob([input.bytes]), signal })),
     ) as Awaited<ReturnType<typeof preparePublishedExtension>>,
+  "source.check": async (input: {
+    sourcePath: string;
+    extensionsRoot: string;
+    options?: Parameters<typeof checkExtensionSource>[2];
+  }) =>
+    JSON.parse(
+      JSON.stringify(await checkExtensionSource(input.sourcePath, input.extensionsRoot, input.options)),
+    ) as Awaited<ReturnType<typeof checkExtensionSource>>,
+  "source.check-roots": async (input: { paths: string[]; options?: Parameters<typeof checkExtensionRoots>[1] }) =>
+    JSON.parse(JSON.stringify(await checkExtensionRoots(input.paths, input.options))) as Awaited<
+      ReturnType<typeof checkExtensionRoots>
+    >,
+  "source.inspect": inspectWebviewSourceInWorker,
+  "source.matches-release": matchesPreparedReleaseSource,
+  "source.webview-key": inspectWebviewLoadKeyInWorker,
+  "source.validate": validateCandidateInWorker,
   "checkout.shared": prepareCheckout,
   "checkout.dispose": (input: { id: string }) => {
     disposePreparationStage(input.id);
@@ -120,6 +147,12 @@ const handle = createPreparationHandler({
     JSON.parse(JSON.stringify(await installExtensionSource({ ...input, signal }))) as Awaited<
       ReturnType<typeof installExtensionSource>
     >,
+  "webview.inspect": (input, signal) => inspectManagedWebviewBuildInputsAsync(input, signal),
+  "webview.prepare": prepareManagedWebviewBuildSource,
+  "webview.artifact": prepareWebviewArtifact,
+  "webview.artifacts": prepareWebviewArtifacts,
+  "webview.build": (input: Parameters<typeof buildExtensionWebview>[0], signal: AbortSignal) =>
+    buildExtensionWebview({ ...input, signal }),
 });
 const homes = new Set<string>();
 startPreparationWorker(

@@ -90,7 +90,7 @@ const repoDefaultInstallName = (entry: DefaultExtensionEntry, sourcePath: string
   return basename(sourcePath);
 };
 
-export type ResolvedDefaultEntry = {
+type ResolvedDefaultEntry = {
   entry: DefaultExtensionEntry;
   installName: string;
   scope: LoadScope;

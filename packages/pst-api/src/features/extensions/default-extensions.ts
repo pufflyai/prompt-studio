@@ -8,7 +8,6 @@ import { resolvePstHome } from "pst-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import {
   defaultInstalledPath,
-  type ResolvedDefaultEntry,
   sourceFor,
   sourceModeDefaultEntry,
   toInstallInput,
@@ -20,7 +19,6 @@ import {
   type DefaultExtensionsConfig,
   resolveDefaultExtensionsConfig,
 } from "./default-extensions-config";
-import { bundledStarter } from "./extension-bootstrap";
 import { boundExtensionInstalls, createExtensionInstallBatch } from "./extension-install-batch";
 import { activatePreparedInstall, settlePreparedInstall } from "./extension-install-transaction";
 import { shouldInstallDependencies } from "./install-extension-dependencies";
@@ -31,7 +29,6 @@ import {
   type InstalledExtensionSource,
   installExtensionSource,
 } from "./install-extension-source";
-import type { RegistryReleaseTarget } from "./warm-extension-release";
 
 export {
   type DefaultExtensionEntry,
@@ -42,7 +39,6 @@ export { syncInstalledExtensionsForProject, syncInstalledExtensionsForProjects }
 
 type InstallDefaultExtensionsDeps = {
   extensionApiMode?: ExtensionApiMode;
-  prefetchRepoDefault?: (target: RegistryReleaseTarget) => void;
   config?: DefaultExtensionsConfig;
   registerInstalledSources?: (installed: InstalledExtensionSource[]) => Promise<void>;
   env?: Record<string, string | undefined>;
@@ -75,16 +71,6 @@ const needsDefaultExtensionInstall = async (
   if (!shouldInstallDependencies(targetPath)) return false;
   // Prebuilt extensions run from their accepted revision, which owns its runtime dependencies.
   return !(await readAcceptedRevision(targetPath, extensionApiMode))?.prebuiltRelease;
-};
-
-// Verify bundled defaults while the user picks their first project. Keep installation and activation project-scoped.
-const prefetchRepoDefaults = (deps: InstallDefaultExtensionsDeps, entries: ResolvedDefaultEntry[]) => {
-  if (!deps.prefetchRepoDefault || deps.signal?.aborted) return;
-  for (const { scope, source } of entries) {
-    if (scope !== "repo") continue;
-    const seed = bundledStarter(source, deps.extensionApiMode);
-    if (seed && !seed.skipRuntimeBundle) deps.prefetchRepoDefault({ ...seed, extensionApiMode: deps.extensionApiMode });
-  }
 };
 
 const runDefaultExtensionInstall = async (
@@ -161,7 +147,6 @@ const runDefaultExtensionInstall = async (
           if (result.status === "rejected") throw result.reason;
           if (result.value) installed.push(result.value);
         }
-        prefetchRepoDefaults(deps, entries);
       },
     );
 

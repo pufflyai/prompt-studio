@@ -123,11 +123,7 @@ const widgetFrameSizing = (props: WorkbenchWidgetHostProps, view?: RegisteredWor
 export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement } = props;
-  // A contribution can be replaced without changing its retained placement.
-  const widget = useWorkbenchStore(
-    workbench.layout.store,
-    () => props.widget ?? workbench.layout.getWidget(placement.contributionId),
-  );
+  const widget = props.widget ?? workbench.layout.getWidget(placement.contributionId);
   const viewId = props.viewId ?? placement.viewId;
   const view = viewId ? workbench.views.getView(viewId) : undefined;
   const rendererId = view?.id ?? widget?.rendererId ?? "";

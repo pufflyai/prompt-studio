@@ -12,7 +12,6 @@ import {
   loadExtensionSource,
   readExtensionSourceMetadata,
 } from "./extension-runtime";
-import type { InstalledExtensionSource } from "./install-extension-source-types";
 import { type RepoExtensionWorkspace, readyRepoExtensionFolder } from "./repo-extension-roots";
 
 type ExtensionService = Pick<
@@ -25,10 +24,7 @@ type InstalledSourcesService = Pick<
   "get" | "listBySourcePathPrefix" | "markStatus"
 >;
 
-type ValidatedDefault = Pick<InstalledExtensionSource, "preparedRevision" | "metadata" | "manifest" | "sourceHash">;
-
 type SyncRepoExtensionsForProjectInput = {
-  installedDefaults?: ReadonlyMap<string, ValidatedDefault>;
   extensionApiMode?: ExtensionApiMode;
   discover?: boolean;
   /**
@@ -151,7 +147,7 @@ const readRepoExtension = async (
 };
 
 const sourceInputFor = (
-  loaded: Pick<ValidatedDefault, "metadata" | "manifest">,
+  loaded: Awaited<ReturnType<typeof loadExtensionSource>>,
   source: { name: string; projectId: string; sourceHash: string; sourcePath: string },
   existing?: Awaited<ReturnType<ExtensionService["listProjectExtensionInstances"]>>[number],
 ) =>
@@ -177,47 +173,6 @@ const sourceReaders = (input: SyncRepoExtensionsForProjectInput) => ({
   hash: input.hashExtension ?? hashExtensionSourceAsync,
 });
 
-// A promoted default was validated before registration. Reuse its manifest
-// only while both the installed files and accepted revision still match.
-const currentRepoDefault = async (
-  sourcePath: string,
-  installed: ValidatedDefault,
-  { hash, extensionApiMode }: ReturnType<typeof sourceReaders>,
-) => {
-  const validated = installed.preparedRevision;
-  if (!validated) return;
-  try {
-    const [currentHash, accepted] = await Promise.all([
-      hash(sourcePath),
-      readAcceptedRevision(sourcePath, extensionApiMode),
-    ]);
-    if (
-      currentHash === installed.sourceHash &&
-      accepted?.sourceHash === currentHash &&
-      accepted.id === validated.id &&
-      accepted.host === validated.host &&
-      accepted.entryPath === validated.entryPath
-    )
-      return installed;
-  } catch {
-    // A racing removal or unreadable revision goes through ordinary discovery.
-    return;
-  }
-};
-
-const discoverSource = async (
-  sourcePath: string,
-  manifestOnly: boolean,
-  installed: ValidatedDefault | undefined,
-  readers: ReturnType<typeof sourceReaders>,
-) => {
-  if (installed && !manifestOnly) {
-    const fresh = await currentRepoDefault(sourcePath, installed, readers);
-    if (fresh) return { loaded: fresh, sourceHash: fresh.sourceHash };
-  }
-  return readRepoExtension(sourcePath, manifestOnly, readers);
-};
-
 export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForProjectInput) => {
   const root = repoExtensionsRoot(input.repoPath);
   const readers = sourceReaders(input);
@@ -237,12 +192,7 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     const existing = instancesBySourcePath.get(sourcePath);
     const register = keepsOff(input, name, existing);
 
-    const read = await discoverSource(
-      sourcePath,
-      register || existing?.instance.enabled === false,
-      existing ? undefined : input.installedDefaults?.get(sourcePath),
-      readers,
-    );
+    const read = await readRepoExtension(sourcePath, register || existing?.instance.enabled === false, readers);
     // A denied folder still exists. Treating it as removed would turn the extension off.
     if (read) presentSourcePaths.add(sourcePath);
     if (!read || read === "denied") {

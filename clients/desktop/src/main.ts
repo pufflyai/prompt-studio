@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
 import { createLogger, resolveDefaultLogPath } from "pst-logging";
@@ -28,7 +27,7 @@ import { createDesktopPerformanceMonitor } from "./performance/create-desktop-pe
 import { createApplicationMenuTemplate, setApplicationCommandsEnabled } from "./release/application-menu";
 import { createDesktopUpdates } from "./release/desktop-updates";
 import { DesktopRuntimeManager } from "./runtime/runtime-manager";
-import { packagedSidecarVerification } from "./runtime/sidecar-artifact";
+import { validateSidecarArtifact } from "./runtime/sidecar-artifact";
 import { focusPrimaryWindow } from "./security/apply-window-security";
 import { DesktopAdditionalWindows } from "./windows/additional-windows";
 import { DesktopProjectTabsStore } from "./windows/desktop-project-tabs-store";
@@ -86,11 +85,17 @@ const setState = (next: DesktopState) => {
   logger.info({ event: "desktop.state.changed", state: next.kind }, "Desktop lifecycle state changed");
 };
 
-const verification = packagedSidecarVerification(app.getVersion());
 const runtimeManager = new DesktopRuntimeManager({
   descriptorPath,
   externalRuntime,
-  resolveSidecarPath: verification.resolve,
+  resolveSidecarPath: (signal) =>
+    validateSidecarArtifact({
+      signal,
+      resourcesPath: process.resourcesPath,
+      platform: process.platform,
+      arch: process.arch,
+      appVersion: app.getVersion(),
+    }),
   onPhase: (phase) => setState({ kind: "starting", phase }),
   confirmBlockedRestart: askToRestartBlockedRuntime,
   onIntentionalShutdown: () => {
@@ -357,9 +362,5 @@ if (installerEvent) {
     void quitFlow.requestQuit();
   });
   app.on("activate", () => focusPrimaryWindow(windowController?.window ?? null));
-  if (!externalRuntime && !existsSync(descriptorPath)) void verification.prepare();
-  void app
-    .whenReady()
-    .then(() => bootstrap(links))
-    .finally(verification.discard);
+  void app.whenReady().then(() => bootstrap(links));
 }

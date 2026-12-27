@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { prerender } from "react-dom/static";
+import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import i18n from "@/i18n/config";
 import {
@@ -114,15 +114,13 @@ const renderAccount = async (
       });
     }
   });
-  // Chat loads on demand. Wait for the real composer inside Suspense before checking authentication.
-  const { prelude } = await prerender(
+  const html = renderToStaticMarkup(
     <QueryClientProvider client={queries}>
       <I18nextProvider i18n={i18n}>
         <WorkbenchThemeProvider>{view}</WorkbenchThemeProvider>
       </I18nextProvider>
     </QueryClientProvider>,
   );
-  const html = await new Response(prelude).text();
   release();
   registration.dispose();
   workbench.dispose();

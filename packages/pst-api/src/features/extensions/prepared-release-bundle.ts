@@ -174,8 +174,7 @@ export const importPreparedReleaseBundle = async (
     const modulePath = join(stage, releaseBundleEntry);
     const source = await readFile(modulePath, "utf8");
     const stagedPackage = join(stage, "package");
-    // Walk once, keeping the pristine editable tree separate from the executable package.
-    await copyExtensionSource(sourcePath, warmOnly ? [stagedPackage, warmedSource(stage)] : stagedPackage);
+    await copyExtensionSource(sourcePath, stagedPackage);
     await writeFile(
       join(stagedPackage, ".pstdio-release-runtime.mjs"),
       source.replaceAll(packageUrlToken, packageUrl(packagePath)).replaceAll(packagePathToken, jsPath(packagePath)),
@@ -204,6 +203,7 @@ export const importPreparedReleaseBundle = async (
       prebuiltRelease: true,
     };
     if (warmOnly) {
+      await copyExtensionSource(sourcePath, warmedSource(stage));
       await writeFile(warmedMetadata(stage), JSON.stringify({ sourceSha256: bundle.sourceSha256, revision }));
     }
     try {

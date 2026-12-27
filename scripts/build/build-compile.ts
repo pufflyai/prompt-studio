@@ -1,10 +1,9 @@
-import { preparationDigest, preparationEntries } from "./preparation-digest";
 import { extensionBootstrap } from "./extension-bootstrap";
 import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
-import { nativeBytecodeFlags } from "./build-targets";
+import { nativeMacBytecodeFlags } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
 import { assertCoreBinarySize } from "./core-binary-size";
@@ -13,7 +12,10 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const { workers: PREPARATION_ENTRIES, compilers } = preparationEntries(process.cwd());
+const PREPARATION_ENTRIES = [
+  join(process.cwd(), "packages/pst-api/src/features/extensions/extension-preparation-worker.ts"),
+  join(process.cwd(), "packages/pst-extensions/src/runtime/preparation-worker.ts"),
+];
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 
 // 1. Resolve files to embed from the checked-in allowlist
@@ -40,7 +42,6 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
 const registryRef = bakedExtensionReleaseRef();
-const workerDigest = await preparationDigest(compilers);
 
 
   const seed = await bundledStarters(process.cwd(), registryRef, target);
@@ -48,14 +49,13 @@ const workerDigest = await preparationDigest(compilers);
   const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
-    "--define", `PSTDIO_BUILD_PREPARATION_DIGEST=${JSON.stringify(workerDigest)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
     "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,
   ];
 
 console.log(`\nCompiling for ${target}...`);
-await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} --outfile ${outfile}`;
+await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} --outfile ${outfile}`;
 assertCoreBinarySize(outfile);
 
 // 4. Verify the binary works
