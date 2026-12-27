@@ -124,7 +124,11 @@ export const runsOnThisHost = (
 
 // A new executable must rebundle local code. Use the last adopted copy, because
 // the editable folder can contain changes the user has not reloaded.
-const compatibleSourceSnapshot = (revision: PreparedExtensionRevision | null, mode: ExtensionApiMode) => {
+const compatibleSourceSnapshot = (
+  revision: PreparedExtensionRevision | null,
+  mode: ExtensionApiMode,
+  converting = false,
+) => {
   if (
     !revision ||
     revision.prebuiltRelease ||
@@ -139,6 +143,14 @@ const compatibleSourceSnapshot = (revision: PreparedExtensionRevision | null, mo
   if (legacy) fields.splice(1, 0, "");
   const [format, layout, api, executable, platform, arch, extra] = fields;
   const declared = revision.manifest?.enginesPstdio;
+  // A 0.7 pointer without a provider was created on PGlite. Only activation
+  // can convert it to Records. Older dual-range snapshots predate that split.
+  if (
+    !converting &&
+    api === mode.apiVersion &&
+    !sameExtensionApi(revision.extensionApiMode ?? legacyExtensionApi, mode)
+  )
+    return false;
   return (
     format === String(PREPARATION_FORMAT) &&
     (legacy || layout === String(SNAPSHOT_FORMAT)) &&
@@ -150,7 +162,7 @@ const compatibleSourceSnapshot = (revision: PreparedExtensionRevision | null, mo
     arch === process.arch &&
     extra === undefined &&
     typeof declared === "string" &&
-    supportsExtensionApiVersion(declared, api) &&
+    (api === mode.apiVersion || supportsExtensionApiVersion(declared, api)) &&
     canLoadOnProvider(declared, mode) &&
     Bun.semver.order(api, mode.apiVersion) <= 0
   );
@@ -229,7 +241,7 @@ export const readRevisionForActivation = async (sourcePath: string, mode: Extens
   const prior = await readPointer(sourcePath);
   if (!prior || mode.storage !== "records" || prior.extensionApiMode?.storage === "records")
     return inspectAcceptance(prior, mode);
-  if (compatibleSourceSnapshot(prior, mode)) {
+  if (compatibleSourceSnapshot(prior, mode, true)) {
     try {
       return await rebuildAdoptedSource(sourcePath, prior, mode);
     } catch (error) {

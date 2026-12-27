@@ -151,8 +151,11 @@ test("an inherited legacy release stays bound to its provider when accepted agai
   expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(previous.id);
 });
 
-const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${version}`)) => {
-  const extensionApiMode = version === EXTENSION_API_VERSION ? recordsExtensionApi : legacyExtensionApi;
+const adoptOnPreviousHost = async (
+  version = "0.6.6",
+  source = fixture(`^${version}`),
+  extensionApiMode = version === EXTENSION_API_VERSION ? recordsExtensionApi : legacyExtensionApi,
+) => {
   const previous = await prepareExtensionRevision(source, { extensionApiMode });
   const host = previous.host.split(":");
   host[2] = version;
@@ -204,6 +207,13 @@ test.each([
   const updated = await prepareExtensionRevision(source, { extensionApiMode });
   await acceptPreparedRevision(source, updated, { expectedId: active?.id });
   expect((await readAcceptedRevision(source, extensionApiMode))?.id).toBe(updated.id);
+});
+
+test("the legacy host keeps a locally compatible extension on its adopted 0.7 snapshot after a rebuild", async () => {
+  const { source, inherited } = await adoptOnPreviousHost(EXTENSION_API_VERSION, fixture("^0.6.7"), legacyExtensionApi);
+  writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
 });
 
 test("rebundling unchanged 0.6 inputs keeps their verified install origin", async () => {
