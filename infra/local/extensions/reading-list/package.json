@@ -1,0 +1,26 @@
+{
+  "name": "reading-list",
+  "version": "0.1.0",
+  "displayName": "Reading list",
+  "description": "Collect articles for a project and see which sites they come from.",
+  "publisher": "acme",
+  "private": true,
+  "type": "module",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.7.0"
+  },
+  "scripts": {
+    "lint": "bun check"
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "react": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/react": "^19.0.0",
+    "typescript": "6.0.2"
+  },
+  "icon": "BookOpen"
+}

@@ -16,7 +16,7 @@ The runtime is one background process that serves the API and the dashboard on t
 
 ## Automatic start
 
-Most commands need the runtime. Before they run, the CLI looks for a running runtime and starts one when none is found. `pst close`, `pst logs`, `pst diagnostics export`, `pst serve`, `pst extensions install-browser`, and `pst extensions test` skip this step. `extensions add` first looks for a linked project: a folder with `.pstdio/config.json`, in the current folder or a parent folder. Without one, it fails before it starts or contacts the API. From the release after 0.43.x, that error prints the command to run from your project folder, with the source as an absolute path. Installed-scope `extensions check` does the same. `extensions check <path>` stays local and checks the source with the extension API version built into this CLI.
+Most commands need the runtime. Before they run, the CLI looks for a running runtime and starts one when none is found. `pst close`, `pst logs`, `pst diagnostics export`, `pst serve`, `pst extensions install-browser`, and `pst extensions test` skip this step. `extensions add` first looks for a linked project: a folder with `.pstdio/config.json`, in the current folder or a parent folder. Without one, it fails before it starts or contacts the API. That error prints the command to run from your project folder, with the source as an absolute path. Installed-scope `extensions check` does the same. `extensions check <path>` stays local and checks the source with the extension API version built into this CLI.
 
 The CLI finds the runtime through `$PST_HOME/runtime.json`. This file records the runtime's process ID, address, and access token. The CLI checks that the process is alive and answers authenticated requests before it uses that address. Set `PST_API_URL` or pass `--api-port` to use a specific address instead. The CLI starts a runtime for a specific address only when it is on this machine (`127.0.0.1`, `localhost`, or `[::1]`). When an address on another machine does not answer, the command fails with "Cannot reach the Prompt Studio API" and starts nothing.
 
@@ -56,7 +56,7 @@ Workspaces always live in `$PST_HOME/workspaces`.
 | -------- | ------- | ------- |
 | `PSTDIO_API_TOKEN` | token from `runtime.json` | Bearer token for authenticated requests to the runtime. |
 | `PST_ACCOUNT_MANAGER_ORIGIN` | `https://base.prompt.studio/accounts` | HTTPS account service address used by `pst login`. Set it before starting the host. `--manager` overrides it for one login. |
-| `PST_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. [Migrate old catalog settings](../extensions/0002-manifest-and-installation.md#migrate-a-custom-catalog) before restarting. |
+| `PST_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. See [Use a private registry](../extensions/0002-manifest-and-installation.md#use-a-private-registry). |
 | `PST_DEFAULT_EXTENSIONS` | Home, Sessions, Onboarding and Prompt Studio Skills | JSON array, or `{ "defaultExtensions": [...] }`. Extensions to install and enable for new projects. Each one installs in the scope its `pstdio.scope` declares. `[]` installs none. |
 | `PST_AUTOMATION_RUNS_PER_MINUTE` | `60` | New automation runs accepted per minute, for each caller and project. |
 | `PST_EVENT_BUS_BUFFER_SIZE` | service default | Optional positive integer. How many recent sync events the runtime keeps for replay. |
@@ -117,4 +117,27 @@ pst diagnostics export [--out <path>]
 
 Choose a new file or omit `--out` to save a timestamped ZIP in the current folder. The export works offline. It includes a summary of the last 1,000 log entries, startup error codes and source locations from `desktop-runtime.log`, platform, app and extension API versions, bundled database schema version and installed extensions with their versions and sources. A running local runtime supplies the source kinds for all registered installs. Offline, the export lists only extensions found in the home folder and marks linked directories. It omits free text, absolute paths and project content. Review the archive before sharing it.
 
-*Updated at: 2026-12-15*
+## `pst login` and `pst logout`
+
+`pst login` signs this device in to Prompt Studio Cloud. `pst logout` removes the device from your account and stops syncing its Cloud projects:
+
+```sh
+pst logout
+```
+
+It prints `Logged out. Local projects stay on this device.` If the account service cannot be reached, the device still logs out here but stays on the account's list. Remove it from another device with `pst devices remove`.
+
+## `pst cloud-deployment`
+
+```sh
+pst cloud-deployment [origin] [--reset] [--confirm]
+```
+
+Shows or changes which Prompt Studio Cloud deployment this device uses. Most people never need it. Use it when your organization runs its own deployment.
+
+- Without options, it prints the current setting as JSON. `deploymentOrigin` is `null` when the device uses the default.
+- `origin` selects a deployment by its HTTPS address, such as `https://studio.example.com`.
+- `--reset` returns to the host's configured or default deployment. It cannot be combined with `origin`.
+- `--confirm` agrees to sign out. Switching deployments while you are signed in requires it.
+
+*Updated at: 2026-12-27*

@@ -59,18 +59,18 @@ for a declared resource kind, such as `PS-123`. The extension stores its data un
 the returned ID. Keep that ID attached to its shorthand; do not replace it with a
 second generated ID.
 
-On `main`, `resources.allocate({ kind, idPrefix: "tk" })` selects `tk_` plus a
-22-character Base62 body. This additive option ships in the release after 0.44.0.
+`resources.allocate({ kind, idPrefix: "tk" })` selects `tk_` plus a
+22-character Base62 body.
 It uses the same UUIDv7 generator and compact encoding as `storage.ids.create("tk")`.
 Omitting `idPrefix` preserves canonical UUID output. Invalid ID prefixes fail before
 allocating a shorthand number. The resource kind's declared uppercase shorthand
 prefix and this lowercase ID prefix are separate: `idPrefix` never changes `PS-123`.
 
-On `main`, `resources.allocateMany({ kind, count, idPrefix? })` allocates 1 to 100 IDs
+`resources.allocateMany({ kind, count, idPrefix? })` allocates 1 to 100 IDs
 and consecutive shorthands for one kind in a single save and returns them in order.
 Later `allocate` calls continue after the batch. Use it when an extension creates many
 resources at once, such as an import, and save the resources themselves in
-`storage.records.commit` groups. It shares API 0.5.0.
+`storage.records.commit` groups. It needs API 0.5.0 or later.
 
 Treat IDs as exact, case-sensitive strings and retain owner fields in references.
 An ID prefix is a readable label, not a globally registered resource type. Existing
@@ -104,7 +104,7 @@ Native owner views that show linked resources should include
 project-scoped dependency after committed link changes, including changes made by
 another client or through the CLI.
 
-On `main`, after 0.46.0 (API 0.3.1), extension commands can call
+From extension API 0.4.0, extension commands can call
 `ctx.resources.resolveMany(references)` with at most 100 references. The host
 deduplicates owner-qualified identities and groups each batch by its owner's
 `resolveMany` command. Results contain current owner information and qualified
@@ -125,8 +125,6 @@ resource list. Resolve the unique references across visible rows in batches,
 instead of making a request for each badge.
 
 ## Resource file paths
-
-Resource kind `paths` ship in `@pstdio/sdk` 0.44.0.
 
 Declare `paths` on a resource kind to open its files in the owner's UI. Each entry
 contains a workspace-relative `prefix` and a `resolve` command reference. Matching
@@ -154,7 +152,7 @@ their normal appearance. Editable messages retain their original Markdown source
 
 ## Resource numbers
 
-On `main` (the release after 0.44.0), core owns numbers for resource kinds that declare a prefix.
+Core owns numbers for resource kinds that declare a prefix.
 Call `ctx.resources.allocate({ kind })` to get an ID and an initial shorthand, including offline.
 Store the ID with the extension's data. Read the current shorthand with
 `ctx.resources.identity({ kind, id })`; it returns `{ id, kind, shorthand, aliases }`, or
@@ -178,9 +176,9 @@ number is saved locally. Use it to refresh displayed numbers and generated refer
 The host handles collision repair and alias storage; extensions need no sync code.
 Workspace numbers (`WS-`) are separate and do not use this API.
 
-### Bounded related history (unreleased API 0.4.2)
+### Bounded related history
 
-Use `ctx.resources.queryRelated({ resources, direction: "both", limit: 100 })`
+This needs extension API 0.5.0 or later. Use `ctx.resources.queryRelated({ resources, direction: "both", limit: 100 })`
 for one page of distinct related resources from the shared project link index.
 At most 100 selected references are accepted. `kind`, `owner`, and `excludeKinds`
 filter before pagination. A resource linked in both directions or to several
@@ -220,4 +218,4 @@ The first observation sets a quiet baseline. Later acknowledgements advance the 
 
 For a navigation item that reports aggregate activity, `client.resourceChanges.forNavigationItem(projectId, itemId)` checks whether any of its resources have a change since the current reader last saw them.
 
-*Updated at: 2026-12-03*
+*Updated at: 2026-12-27*

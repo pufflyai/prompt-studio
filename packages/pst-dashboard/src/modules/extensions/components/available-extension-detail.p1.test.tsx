@@ -40,4 +40,5 @@ test("available Git extensions show source contributions when catalog and manife
   );
   expect(markup).toContain("catalog.tool");
   expect(markup).toContain("Run source tool");
+  expect(markup).toContain('aria-expanded="false"');
 });

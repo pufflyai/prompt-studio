@@ -195,3 +195,25 @@ test("closing the tree beside a file keeps it where no file is open", async () =
   await act(async () => current.toggle(panels[0]!));
   expect(open()).toEqual([]);
 });
+
+test("panels can open and close in a sandbox that denies browser storage", async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("Storage access denied", "SecurityError");
+    },
+  });
+  try {
+    const properties = panel("properties", "right");
+    await render({ workbench: createWorkbench(), panels: [properties] });
+    expect(open()).toEqual([]);
+    await act(async () => current.toggle(properties));
+    expect(open()).toEqual(["properties"]);
+    await act(async () => current.toggle(properties));
+    expect(open()).toEqual([]);
+  } finally {
+    if (before) Object.defineProperty(globalThis, "localStorage", before);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

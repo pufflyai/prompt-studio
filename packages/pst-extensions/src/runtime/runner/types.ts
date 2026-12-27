@@ -67,6 +67,7 @@ export type ScopedHostApis = Pick<
 
 export interface CommandRunnerEnvironment {
   /** Supplied only by the authenticated host boundary, never command metadata. */
+  protectInputs?: boolean;
   invocationAuthority?: import("@pstdio/sdk/extensions").InvocationAuthority;
   project: ExtensionProjectContext;
   /** Host workspace id when the environment is built for a worktree-backed workspace. */

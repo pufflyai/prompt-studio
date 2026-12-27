@@ -44,7 +44,7 @@ Never put credentials or connection secrets in logs.
 
 ## Examples
 
-The [automation cookbook](../../guides/extensions/0003-automation.md) has complete middleware and hook examples. The [command API](0003-command-and-process-api.md) describes contexts and outcomes.
+The [automation cookbook](../../guides/extensions/0003-automation.md) has complete middleware and hook examples. The [commands reference](0003-command-and-process-api.md) describes contexts and outcomes.
 
 ## Execution exit evidence
 
@@ -54,4 +54,4 @@ Causes include successful completion, explicit user stop, request abort, worker 
 
 Automatic continuation can supply `expectedRun` to `ctx.sessions.followup`. Pass the observed `status`, `startedAt`, and `endedAt`. The host compares them when it reserves execution or inserts queued work. A changed execution, including a user stop, rejects the continuation. Explicit follow-ups may omit this guard.
 
-*Updated at: 2026-10-22*
+*Updated at: 2026-12-27*

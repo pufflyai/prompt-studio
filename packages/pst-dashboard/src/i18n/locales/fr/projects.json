@@ -172,14 +172,9 @@
         "back": "Extensions",
         "sourcePath": "Dossier source",
         "configure": "Configurer",
-        "tabs": {
-          "contributions": "Contributions"
-        },
         "noContributions": "Cette extension ne déclare aucune contribution.",
         "noSettings": "Cette extension ne déclare aucun paramètre.",
         "dangerZone": "Zone de danger",
-        "deleteHint": "Supprimer les fichiers de cette extension et la retirer du projet.",
-        "copyCommand": "Copier la commande",
         "contributionKinds": {
           "harnesses": "Environnements d’agent",
           "commands": "Commandes",
@@ -193,13 +188,26 @@
           "themes": "Thèmes",
           "navigationItems": "Éléments de navigation",
           "commandPaletteResources": "Ressources de la palette de commandes",
-          "workspaceTypes": "Types d’espace de travail"
+          "workspaceTypes": "Types d’espace de travail",
+          "navigationTrees": "Arbres de navigation"
         },
-        "deleteHintShared": "Supprimer les fichiers de cette extension. Elle est retirée de tous les projets qui l'utilisent.",
-        "exportTitle": "Exporter",
-        "exportHint": "Téléchargez cette extension au format ZIP pour la partager.",
-        "exportAction": "Exporter l’extension",
-        "exportFailed": "Impossible d’exporter l’extension"
+        "exportFailed": "Impossible d’exporter l’extension",
+        "projectAccess": "Accès au projet",
+        "capabilities": "Fonctions de la vue web",
+        "environment": "Variables d’environnement demandées",
+        "included": "Contenu",
+        "source": "Source",
+        "extensionId": "ID de l’extension",
+        "registry": "Registre",
+        "linkedFolder": "Dossier lié",
+        "copyField": "Copier {{field}}",
+        "copyFor": "Copier la commande de {{name}}",
+        "copied": "Copié",
+        "done": "Terminé",
+        "manage": "Gérer l’installation",
+        "exportZip": "Exporter au format ZIP",
+        "disableInstead": "Pour ne plus l’utiliser ici, désactivez-la dans ce projet.",
+        "alreadyDisabled": "Cette extension est déjà désactivée dans ce projet."
       },
       "toggleAriaLabel": "Activer/désactiver {{name}}",
       "toggleErrorTitle": "Échec de la mise à jour de l'extension",

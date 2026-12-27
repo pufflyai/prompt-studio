@@ -81,7 +81,10 @@ test("a pinned older session appears above recent results and can be unpinned", 
     storage: createMemoryStorage({ indexes: [sessionPinsIndex] }),
     params: {},
     overrides: {
-      sessions: { get: async () => old as never, query: async () => ({ items: [recent] as never, nextCursor: null }) },
+      sessions: {
+        get: async () => old as never,
+        query: async (input) => ({ items: (input?.ids ? [old] : [recent]) as never, nextCursor: null }),
+      },
     },
   });
   await pinSession.run(ctx, { sessionId: "old", pinned: true });
@@ -110,7 +113,10 @@ test("pinned sessions paginate and respect workspace search", async () => {
     overrides: {
       sessions: {
         get: async (id) => sessions.find((s) => s.id === id) as never,
-        query: async () => ({ items: [], nextCursor: null }),
+        query: async (input) => ({
+          items: sessions.filter((session) => input?.ids?.includes(session.id)) as never,
+          nextCursor: null,
+        }),
       },
     },
   });
@@ -270,7 +276,12 @@ test("pinning preserves an intervening reorder even if the index returned the ol
   const ctx = makeCommandContext({
     storage,
     params: {},
-    overrides: { sessions: { get: async (id) => ({ id }) as never } },
+    overrides: {
+      sessions: {
+        get: async (id) => ({ id }) as never,
+        query: async (input) => ({ items: input?.ids?.map((id) => ({ id })) as never, nextCursor: null }),
+      },
+    },
   });
   await setSessionPinned(ctx, { sessionId: "b", pinned: true });
   await setSessionPinned(ctx, { sessionId: "a", pinned: true });
@@ -305,10 +316,41 @@ test("shuffled pin reads display and renumber ties by ID with legacy pins last",
   const ctx = makeCommandContext({
     storage: { ...storage, scope: () => project },
     params: {},
-    overrides: { sessions: { get: async (id) => ({ id }) as never } },
+    overrides: {
+      sessions: {
+        get: async (id) => ({ id }) as never,
+        query: async (input) => ({ items: input?.ids?.map((id) => ({ id })) as never, nextCursor: null }),
+      },
+    },
   });
   const ids = async () => (await readPinnedSessions(ctx)).items.map((session) => session.id);
   expect(await ids()).toEqual(["e", "c", "d", "a", "b"]);
   await setSessionPinned(ctx, { sessionId: "a", pinned: true, placement: { before: "c" } });
   expect(await ids()).toEqual(["e", "a", "c", "d", "b"]);
+});
+
+test("pinning during the first read leaves the only recent session visible", async () => {
+  const storage = createMemoryStorage({ indexes: [sessionPinsIndex] });
+  const session = { id: "recent", title: "Recent", updatedAt: "2026-12-26T14:00:00Z", status: "completed" };
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      sessions: {
+        get: async () => session as never,
+        query: async () => ({ items: [session] as never, nextCursor: null }),
+      },
+    },
+  });
+  const project = storage.scope({ type: "project" });
+  const query = project.records.query;
+  project.records.query = async (input) => {
+    const page = await query(input);
+    await setSessionPinned(ctx, { sessionId: session.id, pinned: true });
+    return page;
+  };
+  const racing = { ...ctx, storage: { ...storage, scope: () => project } };
+  const sections = await browse(racing, { renderer: { rendererId: "sessions" } });
+  expect(sections.find((section) => section.id === "pinned")?.nodes[0]?.resource?.id).toBe(session.id);
+  expect(sections.flatMap((section) => section.nodes).filter((node) => node.resource)).toHaveLength(1);
 });

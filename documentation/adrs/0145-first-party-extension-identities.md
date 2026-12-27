@@ -28,4 +28,4 @@ Asset bytes remain readable at their historical owner paths. The host checks the
 
 Users gain shorter commands without a second data owner or stream. A conflict requires resolving the two existing histories before activation can resume. The host retains historical identity facts as long as it supports old stored data. Removing the retained namespace migration aliases requires a later coordinated breaking release with named replacements. Root shortcuts such as `pst tickets write` are removed in the current API 0.5.0 release, using `pst pstdio.planner write-ticket` as the replacement.
 
-See the [upgrade guide](../guides/extensions/0011-identity-upgrades.md) and [API versioning](../references/extensions/0014-api-versioning.md).
+See [API versioning](../references/extensions/0014-api-versioning.md).

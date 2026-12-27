@@ -37,10 +37,19 @@ for (const method of ["GET", "HEAD"]) {
     });
     const inspection = manager.refresh(sourcePath);
     await started.promise;
+    const blocked = Promise.withResolvers<never>();
     const app = createApp({
       cacheRoot,
       sourcePath,
-      ensureWebviews: manager.ensure,
+      ensureWebviews: async (id, view) => {
+        // Bound the publication check separately from cold source loading in the route.
+        const timer = setTimeout(() => blocked.reject(new Error("Published asset waited for inspection")), 1000);
+        try {
+          await manager.ensure(id, view);
+        } finally {
+          clearTimeout(timer);
+        }
+      },
     });
     const requests = Promise.all(
       ["assets/module.js", "assets/chunk.js", "stylesheet"].map((path) =>
@@ -48,9 +57,7 @@ for (const method of ["GET", "HEAD"]) {
       ),
     );
     try {
-      const result = await Promise.race([requests, Bun.sleep(1000).then(() => "blocked" as const)]);
-      expect(result).not.toBe("blocked");
-      if (result === "blocked") return;
+      const result = await Promise.race([requests, blocked.promise]);
       expect(result.map((response) => response.status)).toEqual([200, 200, 307]);
       expect(result[2]!.headers.get("location")).toBe(`${webviewBasePath}/assets/panel.css`);
       expect(await result[0]!.text()).toBe(method === "HEAD" ? "" : 'export { ready } from "./chunk.js";');
