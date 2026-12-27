@@ -43,7 +43,7 @@ export const createRegistryExtensionSource = (
   };
   return {
     upgradeTarget,
-    /** The recorded PSX release of an installed source, or undefined for folder, Git and edited sources. */
+    /** The recorded PSX release of an installed source, or undefined when the source no longer runs that release's version. */
     installedRelease: async (source: RegistryUpgradeSource, signal?: AbortSignal) => {
       const target = reachableRegistry(source);
       if (!target) return;

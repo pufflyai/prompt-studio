@@ -21,7 +21,8 @@ export const getProjectExtensionReleaseRoute = createRoute({
   },
   responses: {
     200: {
-      description: "The installed release. Folder, Git and edited sources have no publication date.",
+      description:
+        "The installed release. Folder and Git sources, and versions that differ from the recorded release, have no date.",
       content: { "application/json": { schema: projectExtensionReleaseSchema } },
     },
     404: {

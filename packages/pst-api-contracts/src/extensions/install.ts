@@ -71,7 +71,7 @@ export const projectExtensionInstanceSchema = z.object({
   processEnvironment: z.array(z.string()).optional(),
 });
 
-/** The registry release an installed extension runs. Folder, Git and edited sources have no release date. */
+/** The registry release an installed extension runs. Folder and Git sources, and versions that differ from the recorded release, have no date. */
 export const projectExtensionReleaseSchema = z.object({
   version: z.string().nullable(),
   publishedAt: z.iso.datetime({ offset: true }).nullable(),

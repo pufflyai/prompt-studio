@@ -40,7 +40,7 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
       `${projectPath(projectId)}/marketplace/${encodeURIComponent(installName)}/contributions`,
       options,
     ),
-  /** When the installed registry release was published. Folder, Git and edited sources report no date. */
+  /** When the installed registry release was published. Folder and Git sources report no date. */
   release: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>
     request<ProjectExtensionRelease>(`${projectExtensionPath(projectId, instanceId)}/release`, options),
   setEnabled: (projectId: string, instanceId: string, enabled: boolean) =>

@@ -87,6 +87,7 @@ test("the header dates the shown registry version and leaves undated sources bla
     );
   const dated = render("2026-12-03T12:00:00.000Z");
   expect(dated).toContain('<time dateTime="2026-12-03T12:00:00.000Z" data-testid="extension-released">');
-  expect(dated).toContain("Released Dec 3, 2026");
+  const day = new Date("2026-12-03T12:00:00.000Z").toLocaleDateString("en", { dateStyle: "medium" });
+  expect(dated).toContain(`Released ${day}`);
   expect(render()).not.toContain("extension-released");
 });

@@ -59,26 +59,36 @@ test("an available registry extension shows when its offered version was release
     statusBarItems: [],
     settingsPanels: [],
     diagnostics: [],
-    publishedAt: "2026-12-04T12:00:00.000Z",
   };
-  const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <AvailableExtensionDetail
-        extension={{
-          installName: "alice.notes",
-          extensionId: "alice.notes",
-          displayName: "Notes",
-          description: "Notes",
-          installed: false,
-          origin: { kind: "registry", url: "https://registry.example", ref: "psx:https://registry.example", path: "" },
-          registry: { url: "https://registry.example", extensionId: "alice.notes" },
-        }}
-        metadata={metadata}
-        loadingContributions={false}
-        onInstall={() => {}}
-      />
-    </ChakraProvider>,
-  );
-  expect(markup).toContain("v1.1.0");
-  expect(markup).toContain("Released Dec 4, 2026");
+  const render = (publishedAt?: string) =>
+    renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <AvailableExtensionDetail
+          extension={{
+            installName: "alice.notes",
+            extensionId: "alice.notes",
+            displayName: "Notes",
+            description: "Notes",
+            installed: false,
+            origin: {
+              kind: "registry",
+              url: "https://registry.example",
+              ref: "psx:https://registry.example",
+              path: "",
+            },
+            registry: { url: "https://registry.example", extensionId: "alice.notes" },
+          }}
+          metadata={{ ...metadata, publishedAt }}
+          loadingContributions={false}
+          onInstall={() => {}}
+        />
+      </ChakraProvider>,
+    );
+  const dated = render("2026-12-04T12:00:00.000Z");
+  const day = new Date("2026-12-04T12:00:00.000Z").toLocaleDateString("en", { dateStyle: "medium" });
+  expect(dated).toContain("v1.1.0");
+  expect(dated).toContain(`Released ${day}`);
+  const undated = render();
+  expect(undated).toContain("v1.1.0");
+  expect(undated).not.toContain("extension-released");
 });
