@@ -69,7 +69,10 @@ export const runGatewayProgram = async (args: string[]) => {
         closeInbound = await openSlackIngress({
           token: process.env[slackAppTokenVariable],
           installation: { teamId, appId, botUserId: transport.botUserId },
-          ingest: ingress.ingest,
+          async ingest(message) {
+            const senderName = await transport.senderName(message.senderId);
+            return ingress.ingest(senderName ? { ...message, senderName } : message);
+          },
           disconnected: () => {
             process.stdin.destroy();
           },

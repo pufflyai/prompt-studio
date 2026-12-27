@@ -9,6 +9,8 @@ import { mergeActivity } from "./ui/model";
 const plan =
   "If you will act on this message, first write one or two sentences saying what you will do, before you use any tools. Prompt Studio posts them to Slack right away, and your final answer follows as a new reply.\n";
 
+const namedPlan = (name: string) => `${plan.trimEnd()} [slack-sender=${Buffer.from(name).toString("base64url")}]\n`;
+
 const user = (requestId: string, text: string) => ({
   id: requestId,
   sender: { type: "user" as const, id: "local", name: "You", requestId },
@@ -91,7 +93,7 @@ test("Activity shows channel messages without Slack instructions and keeps unans
       answer("result", "Ready"),
       user(
         "second",
-        `${plan}You were directly mentioned. Reply to this message.\nExternal Slack message from U123:\n\nThanks`,
+        `${namedPlan("Aurélien Franky")}You were directly mentioned. Reply to this message.\nExternal Slack message from U123:\n\nThanks`,
       ),
       answer("quiet", "NO_SLACK_REPLY"),
       user("third", "What changed?"),
@@ -113,6 +115,7 @@ test("Activity shows channel messages without Slack instructions and keeps unans
     ["What changed?", undefined],
   ]);
   expect(turns[0].actor.name).toBe("Slack");
+  expect(turns[1].actor.name).toBe("Aurélien Franky");
   expect(turns[2].actor.name).toBe("You");
 });
 
@@ -146,13 +149,18 @@ test("an alert reply stays in the routine thread and never exposes the automated
       answer("fixed", "Fixed"),
       user(
         "update-reply",
-        `${plan}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\nAn update\n> External Slack reply from U987:\n\nInvestigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
+        `${namedPlan("Sam")}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\nAn update\n> External Slack reply from U987:\n\nInvestigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
       ),
       answer("updated", "CI passed"),
     ],
   });
   const page = await activitySessions.run(ctx, { agentId, threadId: root.id });
   const { items } = await activityList.run(ctx, { agentId, threadId: root.id });
+  expect(
+    mergeActivity(items, page.items)
+      .slice(1)
+      .map((row) => row.actor.name),
+  ).toEqual(["Slack", "Sam"]);
   expect(mergeActivity(items, page.items).map((row) => [row.threadId, row.markdown, row.answer?.text])).toEqual([
     [root.id, "", "I checked"],
     [root.id, "Please fix it", "Fixed"],

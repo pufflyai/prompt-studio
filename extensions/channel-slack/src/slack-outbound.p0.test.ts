@@ -79,6 +79,44 @@ test("a concurrent reaction cannot consume either upload permission", async () =
   expect(result).toEqual({ kind: "delivered", messageId: "F123" });
 });
 
+test("the verified Slack connection shares sender lookups and tolerates missing profiles", async () => {
+  const calls: string[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      if (new URL(request.url).pathname === "/api/auth.test")
+        return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      const id = String((await request.formData()).get("user"));
+      calls.push(id);
+      if (id === "U404") return Response.json({ ok: false, error: "user_not_found" });
+      return Response.json({ ok: true, user: { id, profile: { display_name: "  Aurélien\n\u202e Franky " } } });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-sender-"));
+  try {
+    const transport = await openSlackOutbound({
+      token: "xoxb-fake-for-loopback-only",
+      teamId: "T123",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      const lookup = transport.senderName;
+      expect(await Promise.all([lookup("U456"), lookup("U456")])).toEqual(["Aurélien Franky", "Aurélien Franky"]);
+      expect(await lookup("U456")).toBe("Aurélien Franky");
+      expect(await lookup("U404")).toBeUndefined();
+      expect(await lookup("U404")).toBeUndefined();
+      expect(calls).toEqual(["U456", "U404"]);
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
   const server = Bun.serve({
