@@ -13,7 +13,7 @@ import {
   saveRecords,
   stageMarkdown,
 } from "./storage";
-import { projectStatusCheck, supervisorInstructions } from "./supervisor-defaults";
+import { projectStatusCheck, supervisorInstructions, weeklyReview } from "./supervisor-defaults";
 
 export const agentKind = "persistent-agent";
 export const supervisorName = "supervisor";
@@ -156,7 +156,7 @@ function identityText(input: string) {
 export async function createAgent(
   ctx: ExtensionContextBase,
   input: AgentSettings & { identity: string },
-  options = { startProjectCheck: true },
+  options = { startRoutines: true },
 ) {
   const existing = await projectAgents(ctx.storage);
   if (existing.length) {
@@ -180,10 +180,12 @@ export async function createAgent(
   const memoryRevision = crypto.randomUUID();
   const createdAt = new Date().toISOString();
   const wasLocal = await startedLocal(ctx);
-  const [identity, memory, projectCheck] = await Promise.all([
+  const [identity, memory, ...routines] = await Promise.all([
     stageMarkdown(ctx.storage, markdown),
     stageMarkdown(ctx.storage, ""),
-    stageRoutine(ctx.storage, deviceId, { ...projectStatusCheck, agentId: id }),
+    ...[projectStatusCheck, weeklyReview].map((settings) =>
+      stageRoutine(ctx.storage, deviceId, { ...settings, agentId: id }),
+    ),
   ]);
   if (wasLocal) await requireLocalProject(ctx);
   await requireDevice(ctx, { deviceId });
@@ -204,7 +206,7 @@ export async function createAgent(
   const { records } = ctx.storage;
   try {
     await saveRecords(ctx.storage, [
-      { ...projectCheck, replace: { ...projectCheck.replace, enabled: options.startProjectCheck } },
+      ...routines.map((edit) => ({ ...edit, replace: { ...edit.replace, enabled: options.startRoutines } })),
       { recordId: records.id(agentKey(id)), expectedRevision: baseline.revision, replace: agent, deleted: false },
       {
         recordId: records.id(identityKey(identityRevision)),

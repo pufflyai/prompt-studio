@@ -46,7 +46,7 @@ export const create = defineCommand({
   title: l10n("agents.create", "Set up Supervisor"),
   description: l10n(
     "agents.createDescription",
-    "Set up Supervisor to check the project every four hours. Pause it in Routines.",
+    "Check the project every four hours and review memories and instructions every Monday. Pause either in Routines.",
   ),
   cli: true,
   params: {

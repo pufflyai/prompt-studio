@@ -161,6 +161,14 @@ const commandAuthority = (
   return { authority };
 };
 
+const rendererApproval = (ownerBrowser: boolean | undefined, body: CommandExecuteBody, extensionId: string) =>
+  Boolean(
+    ownerBrowser &&
+      body.slot?.kind === "renderer" &&
+      extensionId === "pstdio.session-browser" &&
+      (body.params?.action as { type?: string } | undefined)?.type === "approve",
+  );
+
 const executeCommand = async (
   deps: ExtensionsRouteDeps,
   input: {
@@ -171,6 +179,8 @@ const executeCommand = async (
     signal?: AbortSignal;
     authoritySignal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
+    ownerBrowser?: boolean;
+    protectInputs?: boolean;
     expectedRuntime?: ExtensionRuntime;
     onChunk?: (chunk: JsonValue) => Promise<void>;
   },
@@ -203,6 +213,7 @@ const executeCommand = async (
   // Automation runs can stay open for hours, such as a Slack gateway reporting its status.
   // Their refresh events must reach open views while they run, not only when they finish.
   const publishLive = Boolean(input.onChunk) || body.source === "automation";
+  const approvalFromRenderer = rendererApproval(input.ownerBrowser, body, handler.extensionId);
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot, input.authoritySignal),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
@@ -229,6 +240,8 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        ownerApproval: approvalFromRenderer && environment.extensionId === handler.extensionId,
+        protectInputs: input.protectInputs || approvalFromRenderer,
         invocationAuthority: authority,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:

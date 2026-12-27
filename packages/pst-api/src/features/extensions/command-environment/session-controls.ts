@@ -98,6 +98,11 @@ export const createSessionControls = (deps: ExtensionsRouteDeps, input: SessionA
     },
     approve: async (id, request) => {
       const approval = approvalInputSchema.parse(request);
+      if (
+        approval.decision === "approve" &&
+        !(await deps.accountService.canApproveSession(input.projectId, Boolean(input.ownerApproval), input.signal))
+      )
+        throw new Error("Current project access and verified owner approval are required.");
       if (await remote(id, { type: "session.approve", id, input: approval }, z.object({ ok: z.literal(true) }))) return;
       await read(() => requireProjectSession(id));
       const entry = deps.sessionService.store.get(id);

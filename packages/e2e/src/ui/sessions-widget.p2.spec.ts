@@ -20,7 +20,13 @@ test("the Sessions widget pins, unpins and opens sessions in Side and Main", asy
   expect((await setWidget(request, true)).ok()).toBe(true);
   try {
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
-    await page.goto(`/projects/${project.id}`);
+    // Opening should reuse the first page even when another read would be slow.
+    const widgetBody = "**/pstdio.session-browser.view.widget-list.tree.body/execute";
+    const [firstPage] = await Promise.all([
+      page.waitForResponse(widgetBody, { timeout: 30000 }),
+      page.goto(`/projects/${project.id}`),
+    ]);
+    expect(firstPage.ok()).toBe(true);
     // The widget replaces the Sessions navigation item.
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await expect(sidenav.getByRole("option", { name: "Home", exact: true })).toBeVisible();
@@ -34,8 +40,19 @@ test("the Sessions widget pins, unpins and opens sessions in Side and Main", asy
       await expect(popover).toBeVisible();
     };
     const row = (name: string) => popover.getByRole("option", { name, exact: true });
-    await open();
-    await expect(row("Plan release")).toBeVisible();
+    const resume = Promise.withResolvers<void>();
+    const hold = async (route: import("@playwright/test").Route) => {
+      await resume.promise;
+      await route.continue();
+    };
+    await page.route(widgetBody, hold);
+    try {
+      await open();
+      await expect(row("Plan release")).toBeVisible();
+    } finally {
+      resume.resolve();
+      await page.unroute(widgetBody, hold);
+    }
     await expect(popover.getByText("No pinned sessions", { exact: true })).toBeVisible();
 
     // Dragging onto the empty Pinned group pins at once; dragging back onto history unpins.
@@ -80,7 +97,8 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
   try {
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}`);
-    await page.locator("[data-status-bar-item='pstdio.session-browser.status-bar-item.sessions']").click();
+    const trigger = page.locator("[data-status-bar-item='pstdio.session-browser.status-bar-item.sessions']");
+    await trigger.click();
     const widget = page.getByRole("dialog", { name: "Sessions", exact: true });
     const row = (index: number) => widget.getByRole("option", { name: `History ${index}`, exact: true });
     await expect(row(54)).toBeInViewport();
@@ -91,6 +109,10 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     await page.mouse.wheel(0, 2000);
     await expect(row(0)).toBeInViewport();
     await expect(row(54)).not.toBeAttached();
+    await trigger.click();
+    await expect(widget).toBeHidden();
+    await trigger.click();
+    await expect(row(0)).toBeInViewport();
     await expect(widget.getByRole("button", { name: "New session", exact: true })).toBeInViewport();
   } finally {
     expect((await setWidget(request, false)).ok()).toBe(true);

@@ -32,12 +32,25 @@ export const approveSessionRoute = createRoute({
   },
 });
 
-export const approveSessionHandler = (deps: SessionsRouteDeps): AppRouteHandler<typeof approveSessionRoute> => {
+export const approveSessionHandler = (
+  deps: SessionsRouteDeps,
+  fromPersonalDevice = false,
+): AppRouteHandler<typeof approveSessionRoute> => {
   return async (c) => {
     const { id } = c.req.valid("param");
     const input = c.req.valid("json");
 
     const session = await deps.sessionService.get(id);
+    const target = session ?? (await deps.personalHistoryService.getSession(id));
+    const owner =
+      fromPersonalDevice ||
+      Boolean(c.get("invocationHuman") && c.req.header("x-pstdio-invocation-token") === undefined);
+    if (
+      target?.project_id &&
+      input.decision === "approve" &&
+      !(await deps.accountService.canApproveSession(target.project_id, owner, c.req.raw.signal))
+    )
+      return c.json({ error: "Current project access and verified owner approval are required." }, 400);
     if (!session) {
       const forwarded = await remoteSessionAction(
         approveSessionRoute,
@@ -55,9 +68,7 @@ export const approveSessionHandler = (deps: SessionsRouteDeps): AppRouteHandler<
       return c.json({ error: `No active session process for: ${id}` }, 404);
     }
 
-    // The approveBodySchema has { decision: "approve" | "deny" }
-    // The ApprovalService needs { id, decision } where id is the approval request id
-    // For now, resolve the most recent pending approval
+    c.req.raw.signal.throwIfAborted();
     entry.approvalService.handleResponse({ id: input.id, decision: input.decision });
 
     return c.json({ ok: true }, 200);

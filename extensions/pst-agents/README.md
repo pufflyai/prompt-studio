@@ -10,7 +10,7 @@ pst extensions add /path/to/extensions/pst-agents
 
 Expand **Supervisor** in the project navigation panel. Open **Activity** to start with the project’s default agent and model. Existing Supervisors keep their saved configuration. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. Manage [Slack sources](../pst-channels/README.md#use-supervisor) in Channels. **Memories** and **Routines** each have their own section.
 
-**Activity** shows messages you send here, follow-ups in linked Supervisor sessions, and messages from Slack through Channels. Each message appears with its direct answer. Open a conversation in Sessions to see the full history, including progress and tool calls.
+**Activity** shows messages you send here, follow-ups in linked Supervisor sessions, and messages from Slack through Channels. Slack messages and replies show the sender’s Slack display name when available. Older messages and messages without a resolved name show **Slack**. Each message appears with its direct answer. Open a conversation in Sessions to see the full history, including progress and tool calls.
 
 In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. You can start a conversation or reply to another one while Supervisor is still working: each conversation runs in its own session, and replies to a busy conversation wait in its queue. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. Above the composer, Activity shows the next three routine runs and the next three queued one-time wakes in local time, earliest first. Choose **Cancel wake** to cancel a one-time task, or **Cancel this run** to skip one routine occurrence and keep future runs scheduled.
 
@@ -90,6 +90,20 @@ pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 bun run --cwd extensions/pst-agents test
 bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
+```
+
+## Weekly memory and instruction review
+
+New Supervisors include **Review memories and instructions** every Monday at 09:20 in the time zone of the device that creates the profile. Setup through Activity leaves both default routines paused. CLI setup enables both. In **Supervisor → Routines**, you can edit the prompt, pause the review or run it now.
+
+The prompt asks Supervisor to check the last seven days of conversations against project memory and instructions, identify stale or conflicting guidance and suggest consolidations in Activity for your approval. It asks for no edits or channel messages. This is an ordinary routine with the Supervisor’s existing permissions.
+
+Updates preserve existing profiles. To add a Monday review to one of them, substitute your time zone and agent ID if needed.
+
+```sh
+pst pstdio.agents routines create --agent-id project-agent --name 'Review memories and instructions' \
+  --cadence weekly --time 09:20 --timezone Europe/Berlin \
+  --prompt 'Compare the last seven days of Supervisor conversations with project memory and instructions. Propose corrections and consolidations in Activity for owner approval. Do not edit anything or send channel messages.'
 ```
 
 ## Project checks every four hours

@@ -35,6 +35,8 @@ export interface ResourceKindDefinition extends ContributionDefinition<"resource
   };
   /** Owner permission check for Activity operations. A false result denies access. */
   readonly authorizeActivity?: CommandRef;
+  /** Read-only owner command accepting ResourceAccessRequest. Only { allowed: true } permits an operation. */
+  readonly authorizeAccess?: CommandRef;
   /** Return { text: string } with the current resource snapshot for an agent handoff. */
   readonly activityContext?: CommandRef;
   readonly prefix?: string | { readonly $prefix: "project" };

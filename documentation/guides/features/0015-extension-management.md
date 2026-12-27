@@ -22,7 +22,11 @@ Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Optio
 - **Link folder**, offered after **Install from folder…**, keeps following a folder someone else edits, such as one shared through OneDrive. Prompt Studio runs its own copy, and the folder's later changes appear as **Upgrade** on the row, which shows **Shared folder**. **Install** adds a copy that does not follow the folder.
 - Choose **Install extension → Install from GitHub…** and paste an HTTPS repository URL. Only the URL is required. Leave the revision and folder blank to search the entire default branch. Select **Find extensions**, then choose the package by its ID and path. Review the commit, destination and any copy being replaced. Approve only code you trust. GitHub installs stay at that commit through **Upgrade all**. To change revisions, repeat the install.
 
-Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. For an enabled tool, **Configure** opens its page in **Settings → Extensions** when it has settings. **Contributions** lists what the tool adds, such as commands, views and skills. **Delete extension** removes its files.
+Choose an extension to see its details. Expand a category under **What’s included** to browse commands, shortcuts, views or skills. Use the copy button beside a command to copy its CLI invocation. Available extensions show a preview when the publisher provides one. You can still install an extension without a preview.
+
+**Project access** shows declared webview capabilities and requested environment variable names when available. **Configure** opens the extension’s settings when it has a settings page. **Source** lets you copy the extension ID, registry address or folder path when available.
+
+Open **Manage installation** to export or delete an installed extension. **Delete extension** removes its files. Review which projects are affected before confirming. To stop using it in one project, turn off its switch instead.
 
 To share an extension, open its details and choose **Copy link**. The link opens that extension in the same project.
 
@@ -55,11 +59,11 @@ Each extension declares the extension API versions it supports in `engines.pstdi
 - [Extensions](../concepts/0002-extensions.md) explains scopes, loading, and trust.
 - [CLI extensions](../../references/cli/0011-extensions.md) covers install, update, and packaging commands.
 - [Manifest and installation](../../references/extensions/0002-manifest-and-installation.md#installing-and-updating) describes upgrade, reload, and dependency installs.
-- [Project extension management](../../references/extensions/0003-command-and-process-api.md#project-extension-management-api-031-on-main) describes `ctx.extensions`.
+- [Project extension management](../../references/extensions/0034-context-services.md#project-extension-management) describes `ctx.extensions`.
 
 
 ## Export an extension
 
-Open an installed extension’s details and click **Export extension**, above **Danger zone**, to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies, package archives, and the same ZIP from a previous export are excluded.
+Open an installed extension’s details and choose **Manage installation → Export as ZIP** to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies, package archives, and the same ZIP from a previous export are excluded.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-27*

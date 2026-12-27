@@ -1,6 +1,6 @@
 # Private project data and conversion
 
-This unreleased host/SDK capability implements the storage and trust boundaries in RB 1.A.3, the public-interface rule in RB 1.A.4, and compatibility/storage rules RB 6.A.32 and RB 7.A.11. It requires the supporting PS-1497 owner-authority host and the matching PS-1507 SDK build. It does not qualify older installed hosts or enable Agents `USER.md`.
+This host and SDK capability needs extension API 0.6.6 or later. It implements the storage and trust boundaries in RB 1.A.3, the public-interface rule in RB 1.A.4, and compatibility/storage rules RB 6.A.32 and RB 7.A.11. It does not qualify older installed hosts or enable Agents `USER.md`.
 
 ## Device-local extension storage
 
@@ -26,8 +26,8 @@ Native personal enrollment, team-project reservation/enrollment, background Clou
 
 ## Agents qualification remains pending
 
-PS-1498 deliberately leaves `USER.md` disabled. This host capability alone does not qualify Agents private memory. Adoption must pin an exact supporting published SDK and host, verify a frozen production installation, and prove that private content and its references never reach shared current records, staged saves, receipts, run snapshots or recovery history. Actual two-device project synchronization and interruption/restart coverage are required for that adoption. Private cross-device sharing and account-wide memory remain outside this capability.
+`USER.md` stays disabled. This host capability alone does not qualify Agents private memory. Adoption must pin an exact supporting published SDK and host, verify a frozen production installation, and prove that private content and its references never reach shared current records, staged saves, receipts, run snapshots or recovery history. Actual two-device project synchronization and interruption/restart coverage are required for that adoption. Private cross-device sharing and account-wide memory remain outside this capability.
 
 The source checks use isolated synthetic data: save/enrollment ordering, background activation with the extension absent, owner export/deletion while signed out, corrupted/interrupted state, permanent sealing, namespace isolation and two PGlite device databases exchanging encrypted record-stream updates through the maintained inert relay. The second database receives the public record without private text or provenance, including after repeated synchronization. This does not certify the deployed Cloud account/relay service or a published frozen host/SDK installation; those release gates still need the exact published candidate.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-27*

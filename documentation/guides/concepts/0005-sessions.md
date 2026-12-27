@@ -2,8 +2,6 @@
 
 Manage saved conversations from the session breadcrumb or its row in the Sessions or workspace navigation.
 
-This page describes the session menu from the release after 0.43.x. In 0.43.x, you can rename a session from its breadcrumb and archive it with `pst sessions archive --id <session-id>`. Release 0.43.x cannot delete a session.
-
 Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. Creating a session opens it immediately.
 
 Press Enter to send a message or Shift+Enter to start a new line. While the agent is working, press Enter to guide its current response. The message uses the settings for that response. If the agent can’t accept live input, Enter queues your message for the next turn.
@@ -36,8 +34,6 @@ The menu acts on that session. Choosing another row's action keeps your current 
 
 ## Copy a session reference
 
-This action requires the updated Sessions extension and a host that supports copying command results to the clipboard. It is not available in 0.44.0.
-
 Choose **Copy session ID** to copy the full Prompt Studio session ID. Paste it into another agent's conversation to identify the session you want analyzed, including a session that failed. The action copies only the ID and keeps your current conversation open.
 
 ## Rename
@@ -61,4 +57,4 @@ Opening a saved session shows its linked resources in navigation. Links appear f
 
 Drag a resource from navigation or a side tab onto a tabless Main panel, such as Tickets, to open its resource page.
 
-*Updated at: 2026-12-20*
+*Updated at: 2026-12-27*

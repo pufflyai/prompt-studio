@@ -84,6 +84,7 @@ test("delete extension flow survives clicks inside the confirmation modal", asyn
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByTestId("extension-detail")).toBeVisible();
+  await page.getByTestId("extension-manage").click();
   const exportButton = page.getByTestId("extension-export");
   await expect(exportButton).toBeVisible();
   expect(
@@ -100,6 +101,7 @@ test("delete extension flow survives clicks inside the confirmation modal", asyn
   expect(download.suggestedFilename()).toBe(`e2e.${installName}-0.0.1.zip`);
   expect(Array.from(readFileSync((await download.path())!).subarray(0, 4))).toEqual([80, 75, 3, 4]);
   expect(existsSync(sourcePath)).toBe(true);
+  await page.getByTestId("extension-manage").click();
   await page.getByTestId("extension-delete").click();
 
   const dialog = page.getByRole("dialog").last();
