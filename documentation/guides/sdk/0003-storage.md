@@ -168,13 +168,12 @@ resource owner fields in references. Existing IDs remain unchanged; core extensi
 adopt compact IDs separately after their case-sensitive lookup paths are ready.
 The format alone does not add a search index or speed up record listing.
 
-When importing data, pass a stable source key to the migration callback's ID helper. The example reads `readLegacy`, which resolves to `undefined` since 0.46. The same pattern applies to any import source:
+When importing data, pass a stable source key to the migration callback's ID helper. This example imports notes from a JSON file in the package:
 
 ```ts
 await ctx.storage.migrate(1, async (_previousVersion, migration) => {
-  const legacy = await ctx.storage.readLegacy("old_notes");
-  for (const source of legacy?.records ?? []) {
-    if (typeof source.id !== "string") continue;
+  const notes: { id: string; title: string }[] = JSON.parse(await ctx.packageFiles.readText("notes.json"));
+  for (const source of notes) {
     const id = migration.id(source.id, "nt");
     await ctx.storage.records.commit({
       operationId: migration.id(`import:${source.id}`, "op"),
@@ -261,6 +260,6 @@ These file APIs do not add their contents to records.
 
 See the [storage reference](../../references/sdk/0004-storage.md),
 [asset workflow](0002-assets.md), and
-[allocated extension files](../extensions/0009-allocated-extension-files.md).
+[extension file storage](../extensions/0008-extension-storage.md).
 
 *Updated at: 2026-12-27*

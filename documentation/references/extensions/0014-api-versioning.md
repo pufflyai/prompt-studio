@@ -128,7 +128,7 @@ checks and new installs still reject unsupported API ranges.
 | Release | Extension API | Notes |
 | --- | --- | --- |
 | 0.43.1 | 0.1.6 | Use ranges such as `^0.1.0`. A manifest that needs `^0.2.0` does not load. |
-| 0.44.0 | 0.2.0 | A breaking step. See [Extension file storage in API 0.2](#extension-file-storage-in-api-02). |
+| 0.44.0 | 0.2.0 | A breaking step. Removes the APIs deprecated in 0.43.1. |
 | 0.45.0 | 0.2.1 | Adds [independent panel permissions](#independent-panel-permissions-in-api-021) and the `/client` device login methods. Existing `^0.2.0` ranges still load. |
 | 0.46.0 | 0.3.0 | A breaking step. See [Storage size limits in API 0.3](#storage-size-limits-in-api-03). Manifests need `^0.3.0`. It also has the additions listed for API 0.2.2, which never had a release of its own: account feature grants, full project-scoped `ctx.sessions` operations, indexed record queries and batches, optional paged collection views, device performance capture and Developer settings contributions, project recovery methods on `/client`, app-wide and device settings, and Kanban dragging in every column. |
 | 0.47.0 | 0.4.1 | A breaking step. Structured record merging follows relay order, with explicit collaborative text and append-only logs. Manifests need `^0.4.0`. It includes the additions listed for API 0.3.1, which never had a release of its own: Cloud sync progress, sign-in recovery and manifest icons. |
@@ -231,7 +231,7 @@ Command, settings panel, settings section and appearance records include optiona
 
 The CLI `globalAliases` declaration is removed in API 0.5.0. Use `pst pstdio.planner write-ticket` in place of the old `pst tickets write` shortcut. Deprecated namespace migration paths are separate and remain available.
 
-The shorter first-party extension identities also share API 0.5.0. Canonical discovery and output use names such as `pstdio.notes`; historical invocations remain deprecated aliases. See [identity upgrades](../../guides/extensions/0011-identity-upgrades.md).
+The shorter first-party extension identities also share API 0.5.0. Canonical discovery and output use names such as `pstdio.notes`; historical invocations remain deprecated aliases.
 
 Data-table image columns, resource list `subGroupings` (any number of levels) with children nested to any depth, and tree row `tags` are additive and share API 0.5.0. Existing columns, saved views and tree rows keep their behavior. See [image columns](0037-tables-and-boards.md#image-columns) and [resource lists](0037-tables-and-boards.md#resource-lists).
 
@@ -256,7 +256,7 @@ replacing that reader removes its actions and cancels pending work.
 
 `migration.moveCollection` and the `keyPrefix` option of storage index declarations also share API 0.5.0. Older hosts do not provide either; see [move a collection to records](0018-data-migrations.md#move-a-collection-to-records).
 
-The optional `HarnessStartInput.approvals` channel also shares API 0.5.0. A supporting host passes the session's approval channel on a session's first turn as well as on resume. Hosts up to 0.47 pass it only on resume, so providers must treat it as optional on start.
+The optional `HarnessStartInput.approvals` channel also shares API 0.5.0. A supporting host passes the session's approval channel on a session's first turn as well as on resume. It is optional on start.
 
 The optional durable-automation `notBefore` deadline also shares API 0.5.0. Waiting runs remain queued across restart until the deadline. See [delayed execution](0007-durable-automation.md#delayed-execution).
 
@@ -439,23 +439,9 @@ Repository checks enforce these rules: each tracked manifest must accept the hos
 
 The optional `HarnessSession.steer` capability and host-provided `ctx.sessions` queue methods are additive. Existing adapters keep loading without steering. These additions shipped in API 0.1.2.
 
-## Extension file storage in API 0.2
-
-API 0.2 shipped in 0.44.0.
-
-API 0.2 moves `ctx.extensionFiles` from `.pstdio/ext/<publisher>.<name>/` to `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. Publishers with the same package name keep separate files. Artifact mount paths cannot start with the reserved `.publishers` segment, including case variants. This is a breaking filesystem layout change; relative file operations stay the same. Move existing allocated files using the [storage migration guide](../../guides/extensions/0009-allocated-extension-files.md). Extensions that work with both layouts can declare `^0.1.0 || ^0.2.0`.
-
-Prompt Studio 0.46 roots extension storage at
-`.pstdio/extension-storage/<publisher>.<name>/`. Relative file operations stay
-the same. 0.46 starts with an empty database and does not move or read earlier
-`<package-name>/` folders, so each extension starts fresh. Extensions that build
-storage paths themselves must use the full-ID folder. Name-only CLI namespaces
-and resource-kind references remain deprecated aliases when unambiguous;
-full-ID forms replace them. API 0.5.0 removes extension-defined global shortcuts. Replace `globalAliases` with qualified command examples and use `cli.path` only for paths inside the owning extension namespace.
-
 ## Storage size limits in API 0.3
 
-API 0.3 shipped in 0.46.0. Earlier releases have no limits.
+API 0.3 shipped in 0.46.0.
 
 Records hold small structured data. The host now refuses a storage save over either limit:
 
@@ -468,13 +454,13 @@ The whole save fails and nothing in it is written. The error has `code: "storage
 
 This is a breaking change, because writes that saved before are now refused. The additive part is `storageLimits` and `isStorageLimitError` in `@pstdio/sdk/extensions`.
 
-Move large content out of records before you declare `^0.3.0`:
+Keep large content out of records:
 
 - Attachments of an item, such as file bodies and images: `ctx.storage.files`, or the files of a resource scope. Keep the returned ID in the record.
 - Files that people or agents open, such as drafts, logs and generated pages: `ctx.extensionFiles` or an artifact mount.
 - Large imports: several smaller commits.
 
-An extension whose records already stay small can declare `^0.2.0 || ^0.3.0`. See [Size limits](../sdk/0004-storage.md#size-limits).
+See [Size limits](../sdk/0004-storage.md#size-limits).
 
 ## Ordered records in API 0.4
 

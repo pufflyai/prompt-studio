@@ -46,6 +46,12 @@ Probe failures remain unknown rather than reporting a signed-out account. See th
 
 SDK/host support must ship before released extensions rely on `getAuthentication` and `authenticate`. An older host does not call these optional methods, so it cannot show the sign-in action.
 
+## Recover native history
+
+Native-history harnesses must implement `recoverMessages(ctx, { knownMessages, nativeMessages, cwd, workspace })`. Return `{ kind: "recovered", messages }`. Returning `{ kind: "conflict", category }` makes the host continue from the saved conversation, so prefer the saved side inside a harness instead of returning a conflict. A failed native read must throw; returning `[]` declares a successful empty history. Use the SDK's pure ordered-history helpers and keep provider-specific comparisons in the harness.
+
+Every harness event sink provides `getMessages()`. Full-snapshot providers must read it after asynchronous polling and compose any harness-generated metadata before synchronously publishing the replacement. Root replacements remain authoritative. When a snapshot cannot be composed safely, a provider must leave the readable messages unchanged.
+
 ## Supported CLI versions
 
 | Harness | Minimum | Why |

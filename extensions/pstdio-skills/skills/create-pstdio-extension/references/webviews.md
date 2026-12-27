@@ -2,7 +2,7 @@
 
 Use a webview for content that native file, tree, table, board, or controls views cannot express. The public contract is [Webview client](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#webview-client). Prefer a native controls view for ordinary parameters: the host provides the parameter editor, form state, and scrolling. Use the public `@pstdio/ui/param-editor` export when a custom webview actually needs an embedded form.
 
-For SDK 0.44, use the [typed client contracts](client-contracts.md) for capabilities, host props, errors and `useCommandQuery.refreshOn`. Adopt them after the SDK is published. The compiled examples retain their compatible subscriptions until their separate adoption PR.
+Use the [typed client contracts](client-contracts.md) for capabilities, host props, errors and `useCommandQuery.refreshOn`.
 
 ## Mount shared UI and own only the content
 
@@ -65,6 +65,6 @@ For copy actions, add `clipboard.write` to the view capabilities and use `CopyBu
 
 Use `client.preferences.get(name, scope)` and `client.preferences.set(name, value, scope)` for small saved view choices. Declare `preferences.get` and `preferences.set`. A name without a setting declaration belongs to your extension. The host stores values on the server, so reloads, restarts, other clients, and agents see the same data. `set` returns after the value is stored. The default scope is `user`. Use `project`, `workspace`, or `session` for shorter lifetimes; `workspace` and `session` need a scope ID. Use `device` (API 0.6.6 or later) for view state that must stay on this Prompt Studio runtime, such as a camera position or zoom; it is kept per project and never shared with other devices or project members.
 
-Use your own extension's names. Reading or writing names registered by another extension is deprecated in 0.44 and will be removed in 0.45. `dashboard.themePreference` and `dashboard.locale` stay shared host preferences.
+Use your own extension's names. Reading or writing names registered by another extension is deprecated. `dashboard.themePreference` and `dashboard.locale` stay shared host preferences.
 
 Use preferences for small saved view choices, page params for shareable view state, declared settings for user configuration, and commands with `ctx.storage` for product data. Agents use the authenticated routes in the [webview preferences reference](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#webview-preferences).

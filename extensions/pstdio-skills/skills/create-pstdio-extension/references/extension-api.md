@@ -14,10 +14,10 @@ Three version numbers matter. They can differ, and a package number does not tel
 
 Before you write code:
 
-1. Read the host's app version in **Help** at the bottom of the dashboard sidebar. The [versions table](https://prompt.studio/docs/references/extensions/api-versioning/#versions-in-current-releases) maps it to an extension API version; for example, 0.43.1 provides API 0.1.6.
+1. Read the host's app version in **Help** at the bottom of the dashboard sidebar. The [versions table](https://prompt.studio/docs/references/extensions/api-versioning/#versions-in-current-releases) maps it to an extension API version; for example, 0.53.0 provides API 0.6.7.
 2. Run `pst --version`. If it differs from the host's app version, `pst` checks use a different API version than the host does.
-3. Compare with `EXTENSION_API_VERSION` from the SDK installed next to your extension. If it is newer than the host's API, install the SDK release that matches the host, such as `@pstdio/sdk@0.43.1`, or update Prompt Studio. Do not use an API the host does not have.
-4. Declare `engines.pstdio` as a caret range that starts at the lowest API version your code needs, such as `^0.1.0`. Never widen the range only to silence a check. A range is a promise that the extension works on that API.
+3. Compare with `EXTENSION_API_VERSION` from the SDK installed next to your extension. If it is newer than the host's API, install the SDK release that matches the host, such as `@pstdio/sdk@0.53.0`, or update Prompt Studio. Do not use an API the host does not have.
+4. Declare `engines.pstdio` as a caret range that starts at the lowest API version your code needs, such as `^0.6.0`. Never widen the range only to silence a check. A range is a promise that the extension works on that API.
 
 In `pst extensions check --json`, `versions.extensionApi` is always the API version of the `pst` you ran, never the host's. A source check compares your range with that version. After an install, `pst extensions check` asks the host, which checks the range with its own version; trust its `extension_manifest_unsupported_api_version` diagnostic. [App, SDK, and extension API versions](https://prompt.studio/docs/references/extensions/api-versioning/#app-sdk-and-extension-api-versions) explains how to align them.
 
@@ -25,14 +25,8 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 
 | API | Availability | On an older host |
 | --- | --- | --- |
-| `ctx.storage.collection(name)` | Every 0.1 and 0.2 host. Deprecated from API 0.2.0. | Use it. |
-| `ctx.storage.records`, `ctx.storage.assets`, `client.assets` | API 0.2.0 and newer. Published 0.1.x SDKs do not have them. | Use `ctx.storage.collection`. |
-| `ctx.extensionFiles` root | API 0.1: `.pstdio/ext/<publisher>.<name>/`. API 0.2 (0.44, 0.45): `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. From 0.46: `.pstdio/extension-storage/<publisher>.<name>/`. | Use relative paths only; the methods are the same. |
-| `statuses` contributions (`defineStatuses`) | Deprecated from API 0.1.3. Removed in API 0.2.0. | Do not add new ones. Return enum attributes from the query instead. |
-| Setting `options` loaded from a command | API 0.1.2 and newer. | Use fixed `enum` choices. |
 | `boardLanes` | API 0.6.7 and newer, with a host and SDK that both support board lanes. | Keep the ordinary board. |
 | `composeView`, `defineComponentView`, `renderView`, `Action`, `Panel`, and `Live` from `@pstdio/sdk/extensions/components` | API `^0.7.0` with the first SDK and host release that exports this module, or a newer one. | Use `defineView`, `defineViewMenu`, and command `menus`. |
-| `CollectionBadgeItem.action` | API 0.3.0 and newer. | Use the page-only `target`, which is deprecated. |
 
 [API versioning](https://prompt.studio/docs/references/extensions/api-versioning/) explains ranges and breaking changes. [Scoped checks and versions](https://prompt.studio/docs/references/extensions/manifest-and-installation/#scoped-checks-and-versions) explains what each check compares.
 
@@ -58,7 +52,7 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 | Modes and chrome | [Modes and layout](https://prompt.studio/docs/references/extensions/modes-and-layout/) | [Pages and panels](pages.md) |
 | Custom UI in a webview | [Webview client](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#webview-client), [Package assets](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#package-assets) | [Webviews](webviews.md) |
 | Extension settings | [Settings](https://prompt.studio/docs/references/extensions/contribution-api/#settings) | |
-| Workflow states on a board | [Workflow status migration](https://prompt.studio/docs/references/extensions/workflow-status-migration/) | |
+| Workflow states on a board | [Workflow states](https://prompt.studio/docs/references/extensions/workflow-states/) | |
 | Agent harnesses | [Harness command API](https://prompt.studio/docs/references/extensions/harness-commands/), [Agents and harnesses](https://prompt.studio/docs/guides/concepts/agents/) | |
 | SDK methods | [Method reference](https://prompt.studio/docs/references/sdk/api/) | |
 | Validate | [Smoke checks](https://prompt.studio/docs/guides/extensions/smoke-checks/) | [Validation](validation.md) |
@@ -86,9 +80,9 @@ These rules hold for `ctx.storage.collection(name)`, the API every current host 
 - `update(id, value)` replaces only an existing item. It throws if the item was deleted, so a late edit cannot bring a deleted item back. Use it for edits. Do not check `get` and then call `put`; another writer can delete the item between the two calls.
 - For mounted text files, `writeText` creates or replaces and `updateText` changes only an existing file.
 
-- Keep records small. From API 0.3 (Prompt Studio 0.46), the host refuses a record over 256 KiB and a commit over 4 MiB of JSON. Store file bodies, images, and other large content as files. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
+- Keep records small. The host refuses a record over 256 KiB and a commit over 4 MiB of JSON. Store file bodies, images, and other large content as files. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
 
-On API 0.2.0 and newer hosts, prefer `ctx.storage.records`. Read a record, keep its revision, and commit related changes as one group. Read the [save workflow](https://prompt.studio/docs/guides/sdk/storage/) before you use it.
+Use `ctx.storage.records`. Read a record, keep its revision, and commit related changes as one group. Read the [save workflow](https://prompt.studio/docs/guides/sdk/storage/) before you use it.
 
 ### Save first, then emit the event
 
@@ -114,7 +108,7 @@ Declare `rowId: params.text({ required: true })` or `rowIds: params.json<string[
 - Commands and callbacks request navigation with `ctx.navigation.open(target)`. A returned target is only data and does nothing.
 - After deleting a resource, call `await ctx.resources.removed({ type, id })` so open views close their bindings.
 - The host never guesses a page from a resource kind. Give every target an explicit page or panel.
-- From API 0.3.0 (planned for Prompt Studio 0.46), `CollectionBadgeItem.action` accepts any navigation target, including a page-owned panel beside the collection. It runs without activating the card and takes precedence over the deprecated page-only `target`. Older hosts support only `target`. Publish the SDK and host before adopting `action`.
+- `CollectionBadgeItem.action` accepts any navigation target, including a page-owned panel beside the collection. It runs without activating the card and takes precedence over the deprecated page-only `target`.
 
 ### Each project has its own data
 

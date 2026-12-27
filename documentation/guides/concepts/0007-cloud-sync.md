@@ -10,8 +10,6 @@ To stop syncing on this device, choose **Sign out** in **Settings → Cloud → 
 
 Cloud sign-in and project sync are built in. The **Prompt Studio Cloud** extension provides team administration and managed-extension settings. An account without early access cannot download or publish Cloud projects.
 
-For a legacy project with an unpublished custom tool, sync once from an upgraded device where that tool is enabled. That device announces the tool’s data so a new device can download it.
-
 ## Sync a project
 
 To publish a local project, open **Settings → Cloud → Cloud settings** and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.
