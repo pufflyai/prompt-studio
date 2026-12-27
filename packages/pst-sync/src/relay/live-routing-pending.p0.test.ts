@@ -78,3 +78,33 @@ test("routing observation covers retained replay, refusal and retry without send
   expect(controls.pending()).toBe(false);
   expect(frames).toHaveLength(5);
 });
+
+test("a deferred resource subscription cannot block document catch-up", () => {
+  const sent: Array<{ requestId?: string; topic?: string }> = [];
+  const applied: string[] = [];
+  const controls = createLiveControls(
+    (msg) => {
+      sent.push(msg as { topic?: string });
+      return true;
+    },
+    () => {},
+    (msg) => {
+      if ("topic" in msg) applied.push(msg.topic);
+    },
+  );
+  const retain = (topic: string) =>
+    controls.retain(
+      topic,
+      { type: "subscribe", spaceOwner: null, topic },
+      { type: "unsubscribe", spaceOwner: null, topic },
+    );
+  controls.ready();
+  retain("resource_live_v1_view");
+  controls.result({ type: "control-result", requestId: sent[0]!.requestId!, retryAfterMs: 500 });
+  retain("ordinary_document");
+  expect(sent[1]?.topic).toBe("ordinary_document");
+  controls.result({ type: "control-result", requestId: sent[1]!.requestId!, retryAfterMs: 0 });
+  expect(applied).toEqual(["ordinary_document"]);
+  expect(controls.pending()).toBe(false);
+  controls.reset();
+});

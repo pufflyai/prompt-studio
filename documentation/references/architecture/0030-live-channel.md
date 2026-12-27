@@ -144,12 +144,18 @@ import { openResourceLive } from "@pstdio/sdk/extensions";
 
 type View = { x: number, y: number, selected: string[] };
 type Events = { highlight: { id: string } };
-const live = openResourceLive<View, Events>(host, { visible: true, onUpdate });
-// Send only from a user gesture after onUpdate receives { kind: "ready", viewId }.
-await live.state({ x: 24, y: 58, selected: ["card"] });
-await live.event("highlight", { id: "card" });
-await live.state(null);
-live.close();
+let ready = false;
+const live = openResourceLive<View, Events>(host, {
+  visible: true,
+  onUpdate(update) {
+    if (update.kind === "ready") ready = true;
+    if (update.kind === "unavailable") ready = false;
+  },
+});
+const onMove = () => ready && live.state({ x: 24, y: 58, selected: ["card"] });
+const onHighlight = () => ready && live.event("highlight", { id: "card" });
+const onCancel = () => ready && live.state(null);
+const onDispose = () => live.close();
 ```
 
 The desktop client equivalent is `client.live.open({ resource, visible: true, onUpdate })`. Each snapshot replaces the remote roster, grouped by person with distinct device and view IDs. An event includes the verified sender and targets the view IDs present in the sender’s roster. A newly connected peer must first announce its view. Sequence numbers suppress duplicate events and stale state, including delayed frames after a departure. Use it only as a transient display hint. On `unavailable`, discard all remote data and continue editing locally. Sends report `sent` (accepted locally, delivery is best effort), `unavailable`, `invalid` or `limited`. Nothing queues for reconnect. Clear transient state on cancellation or refused edits and close when hidden, opted out or disposed. Never include chat drafts, form input or private data.

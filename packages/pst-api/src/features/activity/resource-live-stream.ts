@@ -9,12 +9,12 @@ type Deps = ExtensionsRouteDeps & Pick<RouteDeps, "nativeDocuments">;
 type Input = { project_id: string; resource: ResourceRef };
 
 // Bound each slow view to one in-flight write and one replaceable snapshot. Events never wait.
-const writer = (sink: SessionEventSink, stop: () => void) => {
+const writer = (sink: SessionEventSink, stop: () => void, signal: AbortSignal) => {
   let pending: ResourceLiveUpdate | undefined;
   let busy = false;
   const receive = (update: ResourceLiveUpdate) => {
     if (update.kind === "unavailable") return stop();
-    if (sink.aborted) return;
+    if (sink.aborted || signal.aborted) return;
     if (busy) {
       if (update.kind === "snapshot") pending = update;
       return;
@@ -73,7 +73,7 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
       resource: resourceKey(input.resource),
       participant,
       definition,
-      receive: writer(sink, stop),
+      receive: writer(sink, stop, controller.signal),
     });
     close = view.close;
     controller.signal.throwIfAborted();
@@ -81,7 +81,8 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
     const renew = () => {
       if (checking || controller.signal.aborted) return;
       checking = true;
-      void verify().then(() => {
+      void verify().then((next) => {
+        if (next.personId !== participant.personId || next.deviceId !== participant.deviceId) return stop();
         if (controller.signal.aborted) return;
         clearTimeout(expiry);
         expiry = setTimeout(stop, 10000);

@@ -72,3 +72,44 @@ test("rapid input retains only one replaceable value while an ordinary save runs
   expect(sent[2]).toMatchObject({ message: { kind: "state", value: { x: 99 } } });
   view.close();
 });
+
+test("many live views share two HTTP slots and abort on replacement or disposal", async () => {
+  const signals: AbortSignal[] = [];
+  const { createRequest } = await import("./request");
+  const request = createRequest({
+    baseUrl: "http://localhost",
+    fetch: (async (url: string, init: RequestInit) => {
+      if (String(url).endsWith("/save")) return Response.json("saved");
+      const signal = init.signal!;
+      signals.push(signal);
+      return new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    }) as typeof fetch,
+  });
+  const listeners: Array<(event: string, data: unknown) => void> = [];
+  const client = createResourceLiveClient(request, {
+    subscribe: (_: unknown, listener: { onEvent: (event: string, data: unknown) => void }) => {
+      listeners.push(listener.onEvent);
+      return { close() {} };
+    },
+  } as never);
+  const views = Array.from({ length: 9 }, (_, i) => {
+    const view = client.open({
+      visible: true,
+      resource: { projectId: "project", type: "board", id: String(i), extensionId: "tools.board" },
+      onUpdate: () => {},
+    });
+    listeners[i]!("live_ready", { token: String(i), viewId: String(i) });
+    return view;
+  });
+  const pending = views.map((view) => view.event("pulse", { id: "one" }));
+  expect(signals).toHaveLength(2);
+  expect(await request("/save", { method: "POST" })).toBe("saved");
+  listeners[0]!("live_ready", { token: "replacement", viewId: "new" });
+  expect(signals[0]?.aborted).toBe(true);
+  pending.push(views[0]!.state(null));
+  expect(signals).toHaveLength(3);
+  expect(await views[0]!.state({ label: "a".repeat(513) })).toBe("invalid");
+  for (const view of views) view.close();
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
+  expect(await Promise.all(pending)).not.toContain("sent");
+});

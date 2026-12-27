@@ -209,11 +209,12 @@ test("resource messages identify the signed-in person within a shared account an
 
 test("a slow access check drops disposable publications before they fill the ordinary queue", async () => {
   const gate = Promise.withResolvers<void>();
+  let calls = 0;
   const hub = createLiveHub(
     { ...defaultRelayLimits, requestBurst: 3 },
     () => true,
     async (_, dispatch) => {
-      await gate.promise;
+      if (++calls === 2) await gate.promise;
       dispatch();
     },
   );
@@ -238,8 +239,8 @@ test("a slow access check drops disposable publications before they fill the ord
   for (let i = 0; i < 20; i++)
     socket.message(JSON.stringify({ type: "publish", topic: "resource_live_v1_topic", payload, spaceOwner: null }));
   socket.message(JSON.stringify({ type: "subscribe", topic, spaceOwner: null, requestId: "ordinary" }));
-  gate.resolve();
   await Bun.sleep(5);
   expect(closes).toEqual([]);
   expect(messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
+  gate.resolve();
 });

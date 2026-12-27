@@ -33,6 +33,7 @@ interface Remote {
   seen: number;
 }
 interface Room {
+  resource: string;
   definition: ResourceLiveDefinition;
   views: Map<string, View>;
   peers: Map<string, Remote>;
@@ -42,6 +43,7 @@ interface Room {
   channel: Promise<Channel>;
 }
 interface Project {
+  received: Room["received"];
   rooms: Map<string, Room>;
   connect: Connect;
 }
@@ -65,7 +67,7 @@ const notify = (room: Room, update: ResourceLiveUpdate) => {
 const fresh = (room: Room, key: string, frame: ResourceLiveFrame) => {
   const { message, sequence } = frame;
   const current = room.received.get(key);
-  if (current?.left || (!current && room.received.size >= 256)) return false;
+  if (current?.left || (!current && room.received.size >= 1024)) return false;
   const mark = current ?? { state: 0, event: 0, left: false, seen: 0 };
   const slot = message.kind === "event" ? "event" : "state";
   if (sequence <= mark[slot]) return false;
@@ -79,7 +81,7 @@ const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId
   const { viewId, message, at } = frame;
   const now = Date.now();
   if (Math.abs(now - at) > 15_000) return;
-  const key = JSON.stringify([personId, deviceId, viewId]);
+  const key = JSON.stringify([room.resource, personId, deviceId, viewId]);
   if (message.kind !== "leave" && !validResourceMessage(room.definition, message)) return;
   if (!fresh(room, key, frame)) return;
   if (message.kind === "leave") {
@@ -98,8 +100,10 @@ const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId
   room.peers.set(key, { participant, viewId, state: message.value, seen: now });
   notify(room, snapshot(room));
 };
+const expireWatermarks = (project: Project, now: number) => {
+  for (const [key, mark] of project.received) if (now - mark.seen > 31000) project.received.delete(key);
+};
 const expirePeers = (room: Room, now: number) => {
-  for (const [key, mark] of room.received) if (now - mark.seen > 31000) room.received.delete(key);
   const previous = room.peers.size;
   for (const [key, peer] of room.peers) if (now - peer.seen >= 15000) room.peers.delete(key);
   if (previous !== room.peers.size) notify(room, snapshot(room));
@@ -141,11 +145,13 @@ export const createResourceLive = () => {
   const tick = () => {
     const now = Date.now();
     const due: Array<{ room: Room; view: View }> = [];
-    for (const project of projects.values())
+    for (const project of projects.values()) {
+      expireWatermarks(project, now);
       for (const room of project.rooms.values()) {
         expirePeers(room, now);
         for (const view of room.views.values()) if (view.dirty || now - view.sent >= 5000) due.push({ room, view });
       }
+    }
     for (const { room, view } of due.sort((a, b) => a.view.sent - b.view.sent)) {
       if (!take()) break;
       view.sent = now;
@@ -171,7 +177,7 @@ export const createResourceLive = () => {
     bind(projectId: string, connect: Connect) {
       const previous = projects.get(projectId);
       if (previous) remove(projectId, previous);
-      const project: Project = { connect, rooms: new Map() };
+      const project: Project = { connect, rooms: new Map(), received: new Map() };
       projects.set(projectId, project);
       return () => remove(projectId, project);
     },
@@ -191,7 +197,8 @@ export const createResourceLive = () => {
         const room: Room = {
           admitted,
           sequence: 0,
-          received: new Map(),
+          resource,
+          received: project.received,
           views: new Map(),
           peers: new Map(),
           definition,

@@ -41,8 +41,9 @@ test("installed resource views discard posting tokens and release the channel af
       manifest,
     });
     let active = true;
+    let personId = "human";
     const { deviceId } = app.deps.invocationAuthority.human(projectId);
-    app.deps.accountService.projectParticipant = () => async () => (active ? { deviceId, personId: "human" } : null);
+    app.deps.accountService.projectParticipant = () => async () => (active ? { deviceId, personId } : null);
     let changed!: () => void;
     app.deps.accountService.watch = (cb) => {
       changed = cb;
@@ -60,7 +61,7 @@ test("installed resource views discard posting tokens and release the channel af
         },
       };
     });
-    const ready = Promise.withResolvers<string>();
+    let ready = Promise.withResolvers<string>();
     const run = (id: string) =>
       streamResourceLive(
         app.deps,
@@ -95,6 +96,14 @@ test("installed resource views discard posting tokens and release the channel af
     await Bun.sleep(1);
     expect(count).toBe(0);
     expect(await live.publish(projectId, token, pulse)).toBe("unavailable");
+    active = true;
+    ready = Promise.withResolvers<string>();
+    const switched = run("shared");
+    const replacement = await ready.promise;
+    personId = "second-person";
+    changed();
+    await switched;
+    expect(await live.publish(projectId, replacement, pulse)).toBe("unavailable");
   } finally {
     await app.close();
     rmSync(root, { recursive: true, force: true });

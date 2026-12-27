@@ -199,13 +199,13 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
         bound();
       };
       // Maintain delivery order on a socket and bound messages awaiting the database fence.
-      let queued = 0;
-      let dispatching = Promise.resolve();
-      const dispatchAdmitted = (action: () => void) => {
+      const ordered = { queued: 0, tail: Promise.resolve() };
+      const disposable = { queued: 0, tail: Promise.resolve() };
+      const dispatchAdmitted = (action: () => void, queue = ordered) => {
         if (!access) return action();
-        if (queued >= limits.requestBurst) return close(1013);
-        queued++;
-        dispatching = dispatching
+        if (queue.queued >= limits.requestBurst) return close(1013);
+        queue.queued++;
+        queue.tail = queue.tail
           .then(async () => {
             if (!stopped)
               await access(identity.projectKey, () => {
@@ -215,8 +215,24 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
           })
           .catch(() => close(1008))
           .finally(() => {
-            queued--;
+            queue.queued--;
           });
+      };
+      const routeMessage = (message: LiveClientMessage) => {
+        const requestId = "requestId" in message ? message.requestId : undefined;
+        const resource = "topic" in message && message.topic.startsWith(resourceLivePrefix);
+        if (resource && disposable.queued >= Math.ceil(limits.requestBurst / 2)) {
+          if (requestId) connection.send({ type: "control-result", requestId, retryAfterMs: 250 });
+          return;
+        }
+        dispatchAdmitted(
+          () => {
+            if (!admit(message)) return;
+            dispatch(message);
+            if (requestId && !stopped) connection.send({ type: "control-result", requestId, retryAfterMs: 0 });
+          },
+          resource ? disposable : ordered,
+        );
       };
       const group = members(identity.projectKey);
       group.add(connection);
@@ -238,20 +254,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
           if (Date.now() >= expiry) return close(1008);
           const message = parse(data, limits, identity);
           if (typeof message === "number") return close(message);
-          const requestId = "requestId" in message ? message.requestId : undefined;
-          if (
-            "topic" in message &&
-            message.topic.startsWith(resourceLivePrefix) &&
-            queued >= Math.ceil(limits.requestBurst / 2)
-          ) {
-            if (requestId) connection.send({ type: "control-result", requestId, retryAfterMs: 250 });
-            return;
-          }
-          dispatchAdmitted(() => {
-            if (!admit(message)) return;
-            dispatch(message);
-            if (requestId && !stopped) connection.send({ type: "control-result", requestId, retryAfterMs: 0 });
-          });
+          routeMessage(message);
         },
         close,
       };

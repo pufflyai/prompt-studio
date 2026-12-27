@@ -64,7 +64,7 @@ test("encrypted views share the latest state but never replay events or infer id
   try {
     const view = await a.open("board", []);
     const second = await a.open("board", []);
-    await b.open("board", changes);
+    const firstReader = await b.open("board", changes);
     await b.open("other", other);
     await Bun.sleep(200);
     await deliver();
@@ -74,7 +74,7 @@ test("encrypted views share the latest state but never replay events or infer id
     expect(await view.send({ kind: "event", name: "highlight", value: { id: "card" } })).toBe("sent");
     const late: unknown[] = [];
     const previous = packets.slice();
-    await b.open("board", late);
+    const lateReader = await b.open("board", late);
     await deliver();
     expect(changes.at(-1)).toMatchObject({ kind: "event", name: "highlight", value: { id: "card" } });
     const count = changes.length;
@@ -103,8 +103,15 @@ test("encrypted views share the latest state but never replay events or infer id
     await deliver();
     expect(changes.at(-1)).toMatchObject({ kind: "snapshot", people: [] });
     expect(a.topics.size).toBe(1);
+    firstReader.close();
+    lateReader.close();
+    const reopened: unknown[] = [];
+    await b.open("board", reopened);
+    packets.push(...older);
+    await deliver();
+    expect(reopened).toHaveLength(0);
     b.bridge.clearSpace();
-    expect(late.at(-1)).toEqual({ kind: "unavailable" });
+    expect(reopened.at(-1)).toEqual({ kind: "unavailable" });
     b.bridge.setSpace(space);
     const rejoined: unknown[] = [];
     await b.open("board", rejoined);
