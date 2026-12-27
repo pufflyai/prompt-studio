@@ -23,6 +23,7 @@ export interface LiveIdentity {
 }
 interface LiveConnection extends LiveIdentity {
   subscriptions: Set<string>;
+  resources: Set<string>;
   followers: Map<string, boolean>;
   discovery: Set<string | null>;
   registrations: Set<string>;
@@ -49,6 +50,29 @@ const parse = (data: string | Buffer, limits: RelayLimits, identity: LiveIdentit
   if ("spaceOwner" in message && !canRead(identity, message.spaceOwner)) return 1008;
   if ("payload" in message && Buffer.byteLength(message.payload, "base64") > limits.maxLiveMessageBytes) return 1009;
   return message;
+};
+
+const subscriptionsFor = (connection: LiveConnection, topic: string) =>
+  topic.startsWith(resourceLivePrefix) ? connection.resources : connection.subscriptions;
+
+const publish = (
+  connection: LiveConnection,
+  readers: Set<LiveConnection>,
+  message: Extract<LiveClientMessage, { type: "publish" }>,
+) => {
+  const key = liveKey(message.spaceOwner, message.topic);
+  for (const reader of readers)
+    if (
+      reader !== connection &&
+      canRead(reader, message.spaceOwner) &&
+      subscriptionsFor(reader, message.topic).has(key)
+    )
+      reader.send({
+        ...message,
+        type: "event",
+        deviceId: connection.deviceId,
+        ...(message.topic.startsWith(resourceLivePrefix) ? { personId: userOf(connection) } : {}),
+      });
 };
 
 /** Connection-owned state only. No persisted payloads, delivery queues or heartbeat polling (R31). */
@@ -85,7 +109,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
       for (const group of projects.values())
         for (const connection of group) {
           connections++;
-          subscriptions += connection.subscriptions.size;
+          subscriptions += connection.subscriptions.size + connection.resources.size;
         }
       return { connections, subscriptions };
     },
@@ -129,6 +153,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
       const connection: LiveConnection = {
         ...identity,
         subscriptions: new Set(),
+        resources: new Set(),
         followers: new Map(),
         discovery: new Set(),
         registrations: new Set(),
@@ -160,21 +185,18 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
         )
           close(1013);
       };
-      const publish = (message: Extract<LiveClientMessage, { type: "publish" }>) => {
-        const key = liveKey(message.spaceOwner, message.topic);
-        for (const reader of members(identity.projectKey))
-          if (reader !== connection && canRead(reader, message.spaceOwner) && reader.subscriptions.has(key))
-            reader.send({
-              ...message,
-              type: "event",
-              deviceId: identity.deviceId,
-              ...(message.topic.startsWith(resourceLivePrefix) ? { personId: userOf(identity) } : {}),
-            });
-      };
+      // Resource slots are independently bounded by the maximum number of host views.
+      // Document admission can race a delayed resource unsubscribe without consuming its slot.
+      const resourceFull = (message: LiveClientMessage) =>
+        message.type === "subscribe" &&
+        message.topic.startsWith(resourceLivePrefix) &&
+        connection.resources.size >= Math.min(64, limits.maxLiveSubscriptions) &&
+        !connection.resources.has(liveKey(message.spaceOwner, message.topic));
       const topicMessage = (message: Extract<LiveClientMessage, { topic: string }>) => {
         const key = liveKey(message.spaceOwner, message.topic);
-        if (message.type === "subscribe") connection.subscriptions.add(key);
-        if (message.type === "unsubscribe") connection.subscriptions.delete(key);
+        const subscriptions = subscriptionsFor(connection, message.topic);
+        if (message.type === "subscribe") subscriptions.add(key);
+        if (message.type === "unsubscribe") subscriptions.delete(key);
         if (message.type === "unfollow") connection.followers.delete(key);
         if (message.type === "follow") {
           const active = [...members(identity.projectKey)].some(
@@ -183,7 +205,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
           connection.followers.set(key, active);
           connection.send({ type: "subscribers", spaceOwner: message.spaceOwner, topic: message.topic, active });
         }
-        if (message.type === "publish") publish(message);
+        if (message.type === "publish") publish(connection, members(identity.projectKey), message);
         if (message.type === "subscribe" || message.type === "unsubscribe") notify(identity.projectKey);
       };
       const dispatch = (message: LiveClientMessage) => {
@@ -218,16 +240,20 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
             queue.queued--;
           });
       };
+      const defer = (message: LiveClientMessage) => {
+        if ("requestId" in message && message.requestId)
+          connection.send({ type: "control-result", requestId: message.requestId, retryAfterMs: 250 });
+      };
       const routeMessage = (message: LiveClientMessage) => {
         const requestId = "requestId" in message ? message.requestId : undefined;
         const resource = "topic" in message && message.topic.startsWith(resourceLivePrefix);
         if (resource && disposable.queued >= Math.ceil(limits.requestBurst / 2)) {
-          if (requestId) connection.send({ type: "control-result", requestId, retryAfterMs: 250 });
-          return;
+          return defer(message);
         }
         dispatchAdmitted(
           () => {
             if (!admit(message)) return;
+            if (resourceFull(message)) return defer(message);
             dispatch(message);
             if (requestId && !stopped) connection.send({ type: "control-result", requestId, retryAfterMs: 0 });
           },

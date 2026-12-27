@@ -244,3 +244,15 @@ test("a slow access check drops disposable publications before they fill the ord
   expect(messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
   gate.resolve();
 });
+
+test("a retiring resource slot cannot disconnect a document subscriber at capacity", () => {
+  const { connect } = fixture({ ...defaultRelayLimits, maxLiveSubscriptions: 1 });
+  const reader = connect("client");
+  const resource = "resource_live_v1_opaque123456";
+  reader.send({ type: "subscribe", spaceOwner: null, topic: resource });
+  // A document admission can finish before the resource unsubscribe on the other queue.
+  reader.send({ type: "subscribe", spaceOwner: null, topic, requestId: "ordinary" });
+  reader.send({ type: "unsubscribe", spaceOwner: null, topic: resource });
+  expect(reader.codes).toEqual([]);
+  expect(reader.messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
+});

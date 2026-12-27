@@ -173,3 +173,36 @@ test("encrypted incoming values use the same UTF-8 byte limit as outgoing state"
     manager.close();
   }
 });
+
+test("event bursts cannot starve the next state clear", async () => {
+  const manager = createNativeSessionPresence({
+    deviceId: "a",
+    identity: async () => ({ label: "alias", deviceName: "device" }),
+  });
+  const sent: unknown[] = [];
+  manager.resources.bind("p", async () => ({
+    available: () => true,
+    close: () => {},
+    send: async (frame) => {
+      sent.push(frame.message);
+      return true;
+    },
+  }));
+  try {
+    const view = await manager.resources.open({
+      projectId: "p",
+      resource: "board",
+      participant: { personId: "human", deviceId: "a", displayName: "alias", actor: { kind: "human" } },
+      definition: { state: { x: "number" }, events: { pulse: {} } },
+      receive: () => {},
+    });
+    await view.send({ kind: "state", value: { x: 1 } });
+    await Bun.sleep(140);
+    for (let i = 0; i < 20; i++) await view.send({ kind: "event", name: "pulse", value: {} });
+    await view.send({ kind: "state", value: null });
+    await Bun.sleep(150);
+    expect(sent.at(-1)).toEqual({ kind: "state", value: null });
+  } finally {
+    manager.close();
+  }
+});

@@ -125,13 +125,13 @@ export const createResourceLive = () => {
   >();
   let remaining = 12;
   let refill = Date.now();
-  const take = () => {
+  const take = (reserve = 0) => {
     const now = Date.now();
     if (now - refill >= 1000) {
       remaining = 12;
       refill = now;
     }
-    if (!remaining) return false;
+    if (remaining <= reserve) return false;
     remaining--;
     return true;
   };
@@ -240,7 +240,8 @@ export const createResourceLive = () => {
           view.dirty = true;
           return "sent";
         }
-        if (!take()) return "limited";
+        // Even 64 idle views can refresh within their lease under continuous event traffic.
+        if (!take(8)) return "limited";
         return (await send(room, viewId, parsed.data)) ? "sent" : "unavailable";
       };
       senders.set(token, { projectId, send: publish });
