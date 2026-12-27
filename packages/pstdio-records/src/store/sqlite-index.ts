@@ -2,6 +2,7 @@ import { Database, type SQLQueryBindings, type Statement } from "bun:sqlite";
 import { canonicalOf } from "../core/identity";
 import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
+import { indexedMetadataPaths } from "../core/query-shape";
 import type { CountQuery, Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
 import { initializeReadModelState, invalidateReadModels, noteReadModelMutation } from "../read-models/storage-state";
 import { decodeStamps, encodeStamps } from "./codec";
@@ -124,6 +125,13 @@ export class SqliteIndex {
       invalidateReadModels(this.db, Object.keys(changed));
       registerKinds(this.db, changed);
       for (const [kind, definition] of Object.entries(changed)) {
+        // Change the projection and its indexes atomically, never during an unchanged open or query.
+        const paths = JSON.stringify(indexedMetadataPaths(definition));
+        if (paths !== JSON.stringify(indexedMetadataPaths(this.schema[kind])))
+          this.stmt("UPDATE items SET val=document_index_value(val,texts,?) WHERE kind=? AND typeof(texts)='text'").run(
+            paths,
+            kind,
+          );
         const rows = this.db.query<{ id: string; val: string; vdel: number }, [string]>(
           `SELECT id, ${visibleJson} AS val, vdel FROM items WHERE kind = ?`,
         );
@@ -162,7 +170,7 @@ export class SqliteIndex {
     const previous = this.kindOf(record.id);
     if (previous && previous !== record.kind && canonicalOf(this.get(record.id)))
       throw new Error(`Record kind cannot change: ${record.id}`);
-    const stored = this.documents.split(record);
+    const stored = this.documents.split(record, this.schema[record.kind]);
     this.stmt("INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       record.id,
       owner,

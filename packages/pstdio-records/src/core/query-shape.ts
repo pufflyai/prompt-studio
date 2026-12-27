@@ -9,6 +9,13 @@ const matchesPrefix = (fields: string[], where: Set<string>) =>
 export const usesDocument = (definition: KindSchema, field: string) =>
   definition.text?.some((path) => path === field || isUnder(path, field));
 
+// A retained text graph can outlive its declaration. Only current metadata indexes read the inline value.
+export const indexedMetadataPaths = (definition?: KindSchema) =>
+  definition?.indexes
+    ?.flat()
+    .map(pathKey)
+    .filter((path) => path !== "id" && !usesDocument(definition, path)) ?? [];
+
 const supportsQuery = (index: string[], where: Set<string>, order?: string, group?: string) => {
   // The physical index always appends id as the tie-breaker. An intervening
   // column would force SQLite to sort an entire tie even for LIMIT 1.

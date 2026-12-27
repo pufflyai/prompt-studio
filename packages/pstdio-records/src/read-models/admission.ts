@@ -1,6 +1,6 @@
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
-import { modelOverlapFields, onlyModelMemberUses, validateModelMemberConjunctions } from "./membership-layout";
+import { onlyModelMemberUses, validateModelMemberConjunctions } from "./membership-layout";
 import { validateModelPredicate } from "./predicate";
 import { modelPredicateFields } from "./sql";
 import type {
@@ -88,12 +88,13 @@ const validatePlanSummaries = (model: CompiledModel, plan: ModelPlan) => {
     validateSummary(fields, summary);
     for (const metric of Object.values(summary.metrics ?? {}))
       if (metric.when) {
-        if (modelOverlapFields(metric.when).length)
+        validateModelPredicate(model, metric.when, {});
+        // Summary filters read scalar columns. File-backed values and their presence use separate storage.
+        if (modelPredicateFields(metric.when, model).some((field) => isModelFileField(fields[field])))
           throw new ReadModelError(
             "model_shape_unsupported",
             "Conditional review sums require declared scalar metadata",
           );
-        validateModelPredicate(model, metric.when, {});
       }
   }
 };
