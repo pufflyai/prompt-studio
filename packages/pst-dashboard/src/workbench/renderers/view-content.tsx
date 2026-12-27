@@ -11,13 +11,16 @@ import {
 import { getWorkbenchQueries } from "../model/workbench-queries";
 import type { CommandParamFieldRenderer } from "../shell/command-palette/command-params-dialog";
 import type { SidenavContextActionsChange } from "../shell/shared/sidenav-context-actions";
-import { WorkbenchControlsView } from "./controls/controls-view";
 import { WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
 import { getFileContentCache } from "./file/file-renderer-load-state";
 import { WorkbenchFileRendererView } from "./file/file-renderer-view";
+import { createLazyPanel } from "./lazy-panel";
 import { RichView } from "./rich-view";
 import { WorkbenchTreeView } from "./tree/tree-view";
 
+const WorkbenchControlsView = createLazyPanel(async () => ({
+  default: (await import("./controls/controls-view")).WorkbenchControlsView,
+}));
 const Board = lazy(() => import("./kanban/kanban-view").then((m) => ({ default: m.WorkbenchKanbanView })));
 const ResourceList = lazy(() =>
   import("./resource-list/resource-list-view").then((m) => ({ default: m.WorkbenchResourceListView })),
@@ -88,7 +91,11 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
     }
     case "controls": {
       const contribution = sources.getControlsRenderer(binding.id);
-      return contribution ? <WorkbenchControlsView {...common} contribution={contribution} /> : null;
+      return contribution ? (
+        <Suspense fallback={<LoadingState />}>
+          <WorkbenchControlsView {...common} contribution={contribution} />
+        </Suspense>
+      ) : null;
     }
     case "dataTable": {
       const contribution = sources.getDataTableRenderer(binding.id);

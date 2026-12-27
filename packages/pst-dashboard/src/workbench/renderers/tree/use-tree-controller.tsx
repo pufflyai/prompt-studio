@@ -1,5 +1,5 @@
 import type { ResourceContextAction } from "@pstdio/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type { ResourceRef, TreeViewSection, WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
@@ -7,13 +7,14 @@ import type { CommandParamFieldRenderer } from "../../shell/command-palette/comm
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import type { SidenavContextActionsChange } from "../../shell/shared/sidenav-context-actions";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
+import { InitialResourcePending } from "../../shell/workbench/use-initial-resource";
 import { useSidenavLevelTransition } from "./sidenav-level-transition";
 import type { TreeActionParamsRequest } from "./tree-actions";
 import { useTreeActionInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
 import { createTreeNavigator } from "./tree-navigator";
 import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
-import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
+import { useTreeViewState } from "./tree-presentation-state";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
 import { useTreeWorkbenchContext } from "./tree-workbench-context";
 import { useTreeData } from "./use-tree-data";
@@ -133,6 +134,7 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
   const { workbench, treeViewId, activeNodeId, resource, viewId } = props;
   const { onOpenResourceError, onSidenavContextActionsChange } = props;
   const isSidenav = Boolean(onSidenavContextActionsChange);
+  const initialResourcePending = useContext(InitialResourcePending);
   const treeRef = useRef<HTMLDivElement>(null);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -141,18 +143,19 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
   const { projectId, hostRegion, owner, stateScope, presentationKey, presentation, treeState } = viewState;
   const query = treeRenderer?.searchable ? presentation.filter.trim() || undefined : undefined;
   const { body, childrenByNodeId, moveNode, error, footer, groupScope, header, loadChildren, loading, retry } =
-    useTreeData(
-      workbench,
-      treeViewId,
+    useTreeData(workbench, treeViewId, {
       resource,
       viewId,
-      query,
-      props.readOwnerKey,
-      onOpenResourceError,
-      props.placement,
+      filter: query,
+      ownerKey: props.readOwnerKey,
+      onMoveError: onOpenResourceError,
+      placement: props.placement,
       stateScope,
-      props.visible === false ? undefined : treeRenderer?.title,
-    );
+      noticeTitle: props.visible === false ? undefined : treeRenderer?.title,
+      // Collapsed navigation rows otherwise issue their extension commands
+      // while the editor is still waiting for its first text session.
+      enabled: !(initialResourcePending && isSidenav),
+    });
   const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);
   const { toggleNode, regions } = createTreeListRegions(
@@ -221,7 +224,6 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
     childrenByNodeId,
   });
 
-  useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
   const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading || Boolean(treeState.loading));
 
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
@@ -261,6 +263,7 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
     visibilityOpen,
     setVisibilityOpen,
     presentation,
+    restore: { key: presentationKey, query, top: presentation.scrollTop },
     treeState,
     initial: !body.length && !header.length && !footer.length,
     error,

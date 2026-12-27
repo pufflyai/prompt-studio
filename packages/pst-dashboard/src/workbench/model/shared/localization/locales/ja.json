@@ -184,6 +184,7 @@
   "selectedEditorUnavailable": "選択したテキストのエディターを利用できません",
   "connectDocumentFailed": "ドキュメントに接続できませんでした。",
   "viewLoadFailed": "このビューを読み込めませんでした",
+  "viewLoadRecovery": "作業内容を保存してから、Prompt Studio を再読み込みしてもう一度お試しください。",
   "copyLink": "リンクをコピー",
   "openInSidePanel": "サイドパネルで開く",
   "loadingShort": "読み込み中",

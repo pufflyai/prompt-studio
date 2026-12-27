@@ -1,9 +1,11 @@
 import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { ViewLayout } from "@pstdio/ui";
+import { preloadCodeEditor } from "@pstdio/ui/diff";
+import { preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
-import { createNativeDocumentKey } from "pst-api-contracts";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { codeLanguageFor, createNativeDocumentKey, pickFileKind } from "pst-api-contracts";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredFileRendererContribution,
@@ -18,7 +20,6 @@ import {
 } from "../../model/registries/renderers/file-section-navigation";
 import { boundedResource, setWorkbenchSelection } from "../../model/workbench-context";
 import { useMarkdownActivity } from "../../shell/resource-activity/markdown-activity";
-import { ResourceMarkdownSelectionActions } from "../../shell/resource-activity/markdown-selection-actions";
 import { useOpenPlacementIds } from "../../shell/shared/use-open-placement-ids";
 import { usePageParams } from "../use-page-params";
 import { useWorkbenchReadNotice } from "../use-workbench-read-notice";
@@ -33,6 +34,12 @@ import { SelectedTextEditor } from "./selected-text-editor";
 import { useFileRendererAuthority } from "./use-file-renderer-authority";
 import { useFileRendererBinding } from "./use-file-renderer-binding";
 import { openWorkbenchPageLink } from "./workbench-page-link";
+
+const ResourceMarkdownSelectionActions = lazy(() =>
+  import("../../shell/resource-activity/markdown-selection-actions").then((module) => ({
+    default: module.ResourceMarkdownSelectionActions,
+  })),
+);
 
 interface WorkbenchFileRendererViewProps {
   workbench: WorkbenchCore;
@@ -133,16 +140,74 @@ const useFileLoadNotice = (
   });
 };
 
+// The focus plugin mounts once per visit. A refresh within that visit must
+// never pull focus back from a control the user chose in the meantime.
+const useFileFocusHandoff = (props: WorkbenchFileRendererViewProps, cacheKey: string, open: boolean) => {
+  const { workbench } = props;
+  const visible = open && props.presentationInput?.visible !== false;
+  const focusHandoff = useRef({ cacheKey, attempted: false });
+  useLayoutEffect(() => {
+    if (!visible || focusHandoff.current.cacheKey !== cacheKey) focusHandoff.current = { cacheKey, attempted: false };
+  }, [cacheKey, visible]);
+  if (!visible) return undefined;
+  return (editor: HTMLElement) => {
+    if (focusHandoff.current.attempted) return false;
+    focusHandoff.current.attempted = true;
+    const panelRegion = props.presentationInput?.panel.region;
+    const region = editor.closest("[data-workbench-focus-region]");
+    const active = editor.ownerDocument.activeElement;
+    return (
+      workbench.activation.isActive() &&
+      !workbench.keyboard.store.getState().active &&
+      workbench.focus.getActiveRegion() === panelRegion &&
+      region?.getAttribute("data-workbench-focus-region") === panelRegion &&
+      (active === region || active === editor.ownerDocument.body)
+    );
+  };
+};
+
+const useFilePlacementOpen = (props: WorkbenchFileRendererViewProps) => {
+  const { workbench } = props;
+  const hostedOpen = props.presentationInput?.placementOpen;
+  const openPlacements = useOpenPlacementIds(
+    workbench,
+    hostedOpen === undefined && Boolean(props.placement?.placementIdentity),
+  );
+  if (!props.placement?.placementIdentity) return true;
+  if (hostedOpen !== undefined) return hostedOpen;
+  // A file in another view's Panel is open while the tab that shows them is open.
+  const { instanceId, menuOwnerWidgetId } = props.placement;
+  return openPlacements.has(instanceId) || (menuOwnerWidgetId !== undefined && openPlacements.has(menuOwnerWidgetId));
+};
+
+// A declared metadata key can be a file path or an opaque document ID. Only
+// speculate on code for known languages. The read still decides access and presentation.
+const editorPreload = (hint: unknown) => {
+  if (typeof hint !== "string") return preloadMarkdownEditor;
+  const kind = pickFileKind(hint, undefined);
+  if (kind === "image" || kind === "video") return;
+  return kind === "code" && codeLanguageFor(hint) !== "plaintext" ? preloadCodeEditor : preloadMarkdownEditor;
+};
+
+const usePendingEditor = (props: WorkbenchFileRendererViewProps, pending: boolean) => {
+  const { contribution, presentationInput, placement } = props;
+  const key = contribution.documentMetadataKey;
+  const visible = presentationInput?.visible !== false;
+  const load =
+    pending && visible && contribution.documentKey
+      ? editorPreload(key && placement?.resource?.metadata?.[key])
+      : undefined;
+  useEffect(() => {
+    void load?.().catch(() => {});
+  }, [load]);
+};
+
 export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, contribution } = props;
   const resource = props.placement?.resource;
   const instanceId = props.placement?.instanceId;
-  const openPlacements = useOpenPlacementIds(workbench);
-  // A file in another view's Panel is open while the tab that shows them is open.
-  const open =
-    !props.placement?.placementIdentity ||
-    [instanceId, props.placement.menuOwnerWidgetId].some((id) => id !== undefined && openPlacements.has(id));
+  const open = useFilePlacementOpen(props);
   const position = props.placement?.position;
   const sectionNavigation = getFileSectionNavigation(resource);
   const requestedSection = props.placement?.section;
@@ -177,12 +242,10 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
     authority,
   });
   const rendererRef = useRef<HTMLDivElement>(null);
-  const focusHandoff = useRef({ cacheKey, attempted: false });
-  useLayoutEffect(() => {
-    if (focusHandoff.current.cacheKey !== cacheKey) focusHandoff.current = { cacheKey, attempted: false };
-  }, [cacheKey]);
+  const focusOnOpen = useFileFocusHandoff(props, cacheKey, open);
   useFileSectionSelection(workbench, resource, sectionNavigation);
   const currentLoaded = isCurrentLoadedFile(loaded, loadKey) ? loaded : null;
+  usePendingEditor(props, open && !currentLoaded);
   const loadError = error?.loadKey === loadKey ? error.message : undefined;
   useFileLoadNotice(props, open, loadKey, currentLoaded, loadError);
   const connectDocument = getNativeMarkdownConnection(contribution, currentLoaded, resource, pageParams);
@@ -243,31 +306,17 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
                 content={currentLoaded}
                 position={position}
                 editorKey={editorKey}
-                focusOnOpen={(editor) => {
-                  // Refreshes can remount the editor without opening another document.
-                  if (focusHandoff.current.attempted) return false;
-                  focusHandoff.current.attempted = true;
-                  const panelRegion = props.presentationInput?.panel.region;
-                  const region = editor.closest("[data-workbench-focus-region]");
-                  const active = editor.ownerDocument.activeElement;
-                  return (
-                    open &&
-                    props.presentationInput?.visible !== false &&
-                    workbench.activation.isActive() &&
-                    !workbench.keyboard.store.getState().active &&
-                    workbench.focus.getActiveRegion() === panelRegion &&
-                    region?.getAttribute("data-workbench-focus-region") === panelRegion &&
-                    (active === region || active === editor.ownerDocument.body)
-                  );
-                }}
+                focusOnOpen={focusOnOpen}
                 errorNotice={errorNotice}
                 selectionToolbar={
-                  <ResourceMarkdownSelectionActions
-                    workbench={workbench}
-                    placement={props.placement}
-                    activity={commentActions}
-                    documentPath={currentLoaded?.filePath}
-                  />
+                  <Suspense fallback={null}>
+                    <ResourceMarkdownSelectionActions
+                      workbench={workbench}
+                      placement={props.placement}
+                      activity={commentActions}
+                      documentPath={currentLoaded?.filePath}
+                    />
+                  </Suspense>
                 }
                 onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
                 onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}

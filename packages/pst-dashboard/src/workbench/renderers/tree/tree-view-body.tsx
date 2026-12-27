@@ -7,6 +7,7 @@ import {
 } from "@pstdio/ui";
 import type { ReactNode, RefObject } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
+import { useTreeScrollRestoration } from "./tree-presentation-state";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
 interface TreeViewBodyProps {
@@ -21,6 +22,7 @@ interface TreeViewBodyProps {
   activeNodeId: string | string[] | undefined;
   expandedNodeIds: string[];
   expandedSectionIds: string[];
+  restore: { key: string; query: string | undefined; top: number };
   scrollRef: RefObject<HTMLDivElement | null>;
   onToggleSection: (sectionId: string) => void;
   onToggleNode: (nodeId: string) => void;
@@ -32,6 +34,15 @@ interface TreeViewBodyProps {
 }
 
 export const TreeViewBody = (props: TreeViewBodyProps) => {
+  // Restore after the new list has committed, so the former viewport cannot clamp the offset.
+  const { restore } = props;
+  useTreeScrollRestoration(
+    props.scrollRef,
+    restore.key,
+    restore.query,
+    restore.top,
+    props.loading || Boolean(props.moduleLoading),
+  );
   const { t: translate } = useWorkbenchTranslation();
   const {
     error,

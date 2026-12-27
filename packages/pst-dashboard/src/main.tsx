@@ -1,24 +1,17 @@
 import "./react-scan-bootstrap";
 import "@pstdio/ui/style.css";
 
-import { PstdioApiError } from "@pstdio/sdk/client";
 import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { restoreDashboardLocalePreference } from "@/i18n/config";
-import { getApiClient } from "@/lib/api";
-import { storeBrowserSession, takeBrowserLoginCode, waitForBrowserLoginLink } from "@/lib/browser-session";
+import { restoreInitialDashboardLocale } from "@/i18n/config";
 import { observeClientErrors, reportClientError } from "@/lib/client-errors";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
-import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
 import { connectDesktopUpdateNotices } from "@/lib/desktop-update-notices";
 import { connectDesktopWindows, type DesktopWindowTab, restoreDesktopWindowTab } from "@/lib/desktop-windows-bridge";
-import {
-  captureProjectWindowState,
-  createDesktopWorkbenchStorage,
-  scopeDesktopWorkbenchStorage,
-} from "@/lib/desktop-workbench-storage";
+import { captureProjectWindowState, scopeDesktopWorkbenchStorage } from "@/lib/desktop-workbench-storage";
+import type { DashboardSession } from "@/lib/startup-session";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -26,7 +19,7 @@ import { DesktopStartupAppearance } from "@/modules/desktop/desktop-startup-appe
 import { createPerformanceMonitoring } from "@/modules/performance/module";
 import { BrowserAppHeader } from "@/modules/projects/components/browser-app-header";
 import { connectDesktopNotifications } from "@/modules/projects/desktop-notifications";
-import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
+import { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "@/modules/projects/desktop-resource-links";
 import { createProjectSetupHandoff } from "@/modules/projects/setup/project-setup-handoff";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "@/modules/updates/desktop-upgrade";
@@ -45,59 +38,19 @@ import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
 import { createDashboardWorkbench } from "./workbench";
 import "./i18n";
-import { createPreviewFetch } from "./preview-fetch";
-
-if (document.querySelector('meta[name="pstdio-preview-assets"]')) {
-  window.fetch = createPreviewFetch(window.fetch.bind(window)) as typeof window.fetch;
-}
-
-// `pst` and the desktop app open a login link with a single-use code in the fragment (ADR 0057).
-// The code leaves the address bar first, so a reload or a copied URL never carries it.
-const signInFromLoginLink = async ({ code, hash }: ReturnType<typeof takeBrowserLoginCode>) => {
-  if (!code) return;
-  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${hash}`);
-  try {
-    const { secret } = await getApiClient().runtime.claimBrowserSession(code);
-    storeBrowserSession(secret);
-  } catch {
-    // A used or expired code leaves the browser signed out, and the sign-in page explains what to do.
-  }
-};
-
-// A runtime accepts a browser only with the session that `pst` or the desktop app gives it.
-// A server without auth has no runtime routes and answers 404.
-const isBrowserSignedOut = async () => {
-  try {
-    await getApiClient().runtime.ready();
-    return false;
-  } catch (error) {
-    return error instanceof PstdioApiError && error.status === 401;
-  }
-};
-
 const showDashboardFailure = (error: unknown, componentStack?: string | null) => {
   reportWorkbenchError(error, undefined, componentStack);
 };
 
-const renderDashboard = async () => {
+export const renderDashboard = async (session: DashboardSession | undefined, signal: AbortSignal) => {
   observeClientErrors();
   const root = createRoot(document.getElementById("root")!, {
     onUncaughtError: (error, info) => showDashboardFailure(error, info.componentStack),
   });
-  const initialLink = takeBrowserLoginCode(window.location.hash);
-  const url = new URL(window.location.href);
-  const preparingDesktop = Boolean(window.promptStudioDesktop) && url.searchParams.has("desktop-startup");
-  if (preparingDesktop) {
-    url.searchParams.delete("desktop-startup");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }
-  const login = preparingDesktop && !initialLink.code ? await waitForBrowserLoginLink() : initialLink;
-  // After the initial native link arrives, later links restart an already loading or mounted dashboard.
-  window.addEventListener("hashchange", () => {
-    if (takeBrowserLoginCode(window.location.hash).code) window.location.reload();
-  });
-  await signInFromLoginLink(login);
-  if (await isBrowserSignedOut()) {
+  signal.addEventListener("abort", () => root.unmount(), { once: true });
+  if (!session) {
+    await restoreInitialDashboardLocale(undefined, signal);
+    signal.throwIfAborted();
     root.render(
       <StrictMode>
         <WorkbenchThemeProvider>
@@ -108,17 +61,28 @@ const renderDashboard = async () => {
     return;
   }
 
-  const [windows, projectTabs, sharedStorage] = await Promise.all([
+  await mountWorkbench(root, session, signal);
+};
+
+const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: DashboardSession, signal: AbortSignal) => {
+  const { sync, sharedStorage, projectTabs: tabs } = session;
+  // Taking a window launch consumes its project state. Wait for the UI module before doing so.
+  const [windows] = await Promise.all([
     connectDesktopWindows(window.promptStudioDesktop),
-    createDesktopProjectTabs(window.promptStudioDesktop),
-    createDesktopWorkbenchStorage(window.promptStudioDesktop),
+    restoreInitialDashboardLocale(sharedStorage, signal),
   ]);
+  signal.throwIfAborted();
   const launch = windows?.launch;
   const storage =
     launch && sharedStorage
       ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
       : sharedStorage;
-  if (sharedStorage) await restoreDashboardLocalePreference(sharedStorage);
+  const projectTabs = tabs
+    ? {
+        platform: tabs.platform,
+        controller: new DesktopProjectTabsController(tabs.projectIds, tabs.persist),
+      }
+    : undefined;
   keepDashboardChatDraftsIn(storage);
   keepSubmittedLabelsIn(sharedStorage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
@@ -126,12 +90,14 @@ const renderDashboard = async () => {
     ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)
     : undefined;
   const workbenches = desktopWorkbenches ?? startBrowserWorkbench(storage);
+  signal.addEventListener("abort", () => workbenches.dispose(), { once: true });
   const stopDesktopCommands = launch?.tab
     ? undefined
     : connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
+  if (stopDesktopCommands) signal.addEventListener("abort", stopDesktopCommands, { once: true });
   if (projectTabs && !launch?.tab) {
     const stop = connectDesktopResourceLinks(window.promptStudioDesktop, projectTabs.controller);
-    if (stop) window.addEventListener("pagehide", stop, { once: true });
+    if (stop) signal.addEventListener("abort", stop, { once: true });
   }
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
@@ -140,20 +106,21 @@ const renderDashboard = async () => {
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
   );
+  if (stopDesktopUpdateNotices) signal.addEventListener("abort", stopDesktopUpdateNotices, { once: true });
   if (projectTabs && window.promptStudioDesktop?.notifications) {
     const stop = connectDesktopNotifications(projectTabs.controller, window.promptStudioDesktop.notifications);
-    window.addEventListener("pagehide", stop, { once: true });
+    signal.addEventListener("abort", stop, { once: true });
   }
-  if (stopDesktopCommands) window.addEventListener("pagehide", stopDesktopCommands, { once: true });
-  if (stopDesktopUpdateNotices) window.addEventListener("pagehide", stopDesktopUpdateNotices, { once: true });
   // E2E specs and the packaged launch benchmark drive the visible workbench.
   Object.defineProperty(window, "__pstdioDashboardWorkbench", { configurable: true, get: workbenches.getActive });
 
-  window.addEventListener("pagehide", (event) => {
-    if (event.persisted) return;
-    root.unmount();
-    workbenches.dispose();
-  });
+  signal.addEventListener(
+    "abort",
+    () => {
+      Reflect.deleteProperty(window, "__pstdioDashboardWorkbench");
+    },
+    { once: true },
+  );
   const renderWindow = () => {
     if (projectTabs && launch?.tab)
       return (
@@ -188,6 +155,7 @@ const renderDashboard = async () => {
       );
     return (
       <DashboardWorkbenchView
+        prioritizeResource={new URLSearchParams(location.search).has("resource")}
         panelControlsPlacement="host"
         workbench={workbenches.getActive()!}
         storage={storage}
@@ -216,7 +184,7 @@ const renderDashboard = async () => {
           onError={(error, info) => showDashboardFailure(error, info.componentStack)}
         >
           <WebviewErrorContext.Provider value={reportClientError}>
-            <SyncProvider>{renderWindow()}</SyncProvider>
+            <SyncProvider sync={sync}>{renderWindow()}</SyncProvider>
           </WebviewErrorContext.Provider>
         </DashboardErrorBoundary>
       </HostStorageProvider>
@@ -283,5 +251,3 @@ const startDesktopProjectWorkbenches = (
     },
   };
 };
-
-void renderDashboard().catch(showDashboardFailure);

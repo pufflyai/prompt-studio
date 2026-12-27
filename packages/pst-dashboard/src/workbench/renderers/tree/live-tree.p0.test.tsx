@@ -72,3 +72,44 @@ test("a live sidebar refreshes its contributing view when the remote changes", a
     await workbench.dispose();
   }
 });
+
+test("a deferred navigation tree starts one read when the restored editor releases it", async () => {
+  const workbench = createWorkbench();
+  let reads = 0;
+  workbench.views.registerView({
+    id: "navigation",
+    title: "Navigation",
+    body: {
+      kind: "tree",
+      getBody: () => {
+        reads++;
+        return [{ id: "files", nodes: [{ id: "notes", label: "Notes" }] }];
+      },
+      getChildren: () => [],
+    },
+  });
+  let label: string | undefined;
+  const Probe = ({ enabled }: { enabled: boolean }) => {
+    const data = useTreeData(workbench, "navigation", { enabled });
+    label = data.body[0]?.nodes[0]?.label;
+    return null;
+  };
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  let tree: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      tree = create(<Probe enabled={false} />);
+    });
+    expect(reads).toBe(0);
+    await act(async () => tree?.update(<Probe enabled />));
+    expect(label).toBe("Notes");
+    await act(async () => tree?.update(<Probe enabled />));
+    expect(reads).toBe(1);
+  } finally {
+    await act(async () => tree?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    await workbench.dispose();
+  }
+});

@@ -106,9 +106,10 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    contracts, and package artifacts. The dashboard Workbench module owns the adapters for extension metadata.
 
    [Accepted preparation ownership](../../adrs/0147-share-extension-preparation-and-retain-accepted-revisions.md)
-   adds six private module contracts: `preparation-client` owns queue/lifecycle transport,
-   `preparation-server` owns worker dispatch/events, `preparation-command` owns host-spawned
-   child transport, `preparation-worker` owns runtime preparation tasks, `prepared-cache`
+   adds six private module contracts. `preparation-client` owns the queue, worker lifecycle
+   and host-spawned commands. `preparation-server` handles worker dispatch and events.
+   `preparation-sources` provides discovery and fingerprinting without the compiler.
+   `preparation-worker` owns runtime preparation tasks, `prepared-cache`
    owns artifact leases/maintenance, and `revision-dependencies` owns pure input collection
    and hashing. They support the API's worker composition without importing the whole
    runtime or starting another worker. The pure input module is also safe in a fresh
