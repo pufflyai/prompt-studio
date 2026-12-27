@@ -17,7 +17,7 @@
     "test": "bun ../../scripts/ci/run-bun-tests.ts"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.47.0-nightly.20261111030243",
+    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
     "react": "19.2.4"
   },
   "devDependencies": {
