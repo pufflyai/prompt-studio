@@ -1,7 +1,7 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
-import { CopyButton } from "@pstdio/ui";
+
 import { ArrowLeft } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { createContext, type ReactNode, useLayoutEffect, useRef } from "react";
 import { workbenchText } from "@/i18n/workbench-text";
 import type { ResourceRef } from "@/workbench/public/index";
 
@@ -16,6 +16,7 @@ export const ExtensionsDialogHeader = ({ children }: { children: ReactNode }) =>
 
 // Settings and Keyboard shortcuts temporarily unmount the detail. A new
 // selection has a fresh resource, so it starts on Back again.
+export const DetailContext = createContext<{ link?: string; returnToShortcuts?: boolean }>({});
 const returnActions = new WeakMap<ResourceRef, string>();
 
 export const ExtensionsDetailLayout = ({
@@ -60,17 +61,13 @@ export const ExtensionsDetailLayout = ({
           <ArrowLeft />
           {title}
         </Button>
-        {link ? (
-          <CopyButton
-            ms="auto"
-            size="xs"
-            label={workbenchText("copyLink")}
-            text={() => new URL(link, window.location.origin).href}
-          />
-        ) : null}
       </HStack>
       <Box flex="1" minH="0">
-        {children}
+        <DetailContext.Provider
+          value={{ link, returnToShortcuts: !!resource && returnActions.get(resource) === "shortcuts" }}
+        >
+          {children}
+        </DetailContext.Provider>
       </Box>
     </Stack>
   );

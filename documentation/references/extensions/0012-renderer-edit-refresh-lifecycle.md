@@ -188,7 +188,7 @@ Debounce, save completion, self invalidation, and unchanged clean reloads keep t
 ## Read ownership and cancellation
 
 Native finite/progressive reads, tab metadata, navigation and command options use
-the common scoped query authority on `main`. The progressive adapter retains its
+the common scoped query authority. The progressive adapter retains its
 placement admission, section publication and mutation barriers. A runtime-owned
 root survives ordinary project selection, keeps at most 128 inactive finite owners
 by default, and purges the old account/origin authority before notifying consumers.
@@ -264,4 +264,4 @@ Moves using the individual callbacks receive the same immediate preview and orde
 
 Board columns measure variable-height rows and mount the visible range plus overscan. Focused and dragged rows remain mounted. Arrow keys, Home, and End move focus through the virtual range. Dragging near a column edge scrolls its viewport. Successful drops reveal their destination without changing the view's sort rules.
 
-*Updated at: 2026-11-09*
+*Updated at: 2026-12-27*

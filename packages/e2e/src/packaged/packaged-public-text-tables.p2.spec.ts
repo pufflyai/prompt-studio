@@ -7,7 +7,7 @@ import { writePublicTextExtensions } from "../helpers/public-text-extension";
 import { observePublicTextInput } from "../helpers/public-text-input-observer";
 import { verifyNativePublicTextEditor, verifyPublicTextEditor } from "../helpers/verify-public-text-editor";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
-import { type Browser, test as base, chromium, expect, type Route } from "../scripts/playwright-test";
+import { type Browser, test as base, chromium, expect, type Locator, type Route } from "../scripts/playwright-test";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { buildBinary } from "./packaged-helpers";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -52,6 +52,20 @@ const test = base.extend<{ resources: Resources }>({
 test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
+
+// Start the receiving editor's checks only after the sender has submitted this edit.
+const fillAndSubmit = async (editor: Locator, value: string) => {
+  const [submitted] = await Promise.all([
+    editor.page().waitForRequest((request) => {
+      if (!request.url().endsWith("/text-editing/request") || request.method() !== "POST") return false;
+      return request.postDataJSON()?.request?.operation === "submit";
+    }),
+    editor.fill(value),
+  ]);
+  const response = await submitted.response();
+  expect(response?.ok()).toBe(true);
+  expect(await response?.json()).toMatchObject({ ok: true });
+};
 
 test("native public editors preserve selection and table drafts retain foreign edits through cancel save and undo", async ({
   resources,
@@ -144,15 +158,7 @@ test("native public editors preserve selection and table drafts retain foreign e
   for (let index = 0; index < 13; index++) await left.press("Shift+ArrowRight");
   const selection = () => nativePage.evaluate(() => window.getSelection()?.toString());
   await expect.poll(selection).toBe("Shared source");
-  // Start checking remote rendering once the second editor's prefix has reached the host.
-  const [submitted] = await Promise.all([
-    secondPage.waitForRequest((request) => {
-      if (!request.url().endsWith("/text-editing/request") || request.method() !== "POST") return false;
-      return request.postDataJSON()?.request?.operation === "submit";
-    }),
-    right.fill(`PREFIX ${concurrent}`),
-  ]);
-  expect((await submitted.response())?.ok()).toBe(true);
+  await fillAndSubmit(right, `PREFIX ${concurrent}`);
   await expect(left).toHaveText(`PREFIX ${concurrent}`);
   await expect.poll(physical).toBe(`PREFIX ${concurrent}`);
   await expect.poll(selection).toBe("Shared source");
@@ -162,7 +168,7 @@ test("native public editors preserve selection and table drafts retain foreign e
   await peerPage.goto(`${route}/shared`);
   const peer = await verifyPublicTextEditor(peerPage, true, `PREFIX ${concurrent}`);
   const initial = "| A | B |\n| --- | --- |\n| left | right |\n\nOutside marker\n";
-  await peer.fill(initial);
+  await fillAndSubmit(peer, initial);
   await expect.poll(physical).toBe(initial);
   const table = nativePage.getByTestId("markdown-table-node");
   await expect(table.getByRole("cell", { name: "left", exact: true })).toBeVisible();
@@ -183,7 +189,7 @@ test("native public editors preserve selection and table drafts retain foreign e
   await draftEditor.fill("cancel this draft");
   await expect(draftEditor).toHaveText("cancel this draft");
   const remote = initial.replace("| left | right |", "| left | PEER right |");
-  await peer.fill(remote);
+  await fillAndSubmit(peer, remote);
   await received(remote);
   await expect(draftEditor).toHaveText("cancel this draft");
   expect(observed.submissions()).toHaveLength(beforeCancel);
@@ -197,7 +203,7 @@ test("native public editors preserve selection and table drafts retain foreign e
   await expect(draftEditor).toHaveText("left");
   await draftEditor.fill("local left");
   const foreign = remote.replace("Outside marker", "Outside REMOTE marker");
-  await peer.fill(foreign);
+  await fillAndSubmit(peer, foreign);
   await received(foreign);
   await expect(draftEditor).toHaveText("local left");
   expect(observed.submissions()).toHaveLength(beforeCancel);

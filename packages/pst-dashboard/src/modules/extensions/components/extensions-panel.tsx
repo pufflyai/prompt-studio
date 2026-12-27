@@ -253,6 +253,7 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
           link={projectId && extensionLinkPath(projectId, selected.extensionId)}
         >
           <ExtensionDetailContainer
+            registry={marketplace.find((item) => item.registry?.extensionId === selected.extensionId)?.registry}
             projectId={projectId}
             onBack={openList}
             extension={selected}

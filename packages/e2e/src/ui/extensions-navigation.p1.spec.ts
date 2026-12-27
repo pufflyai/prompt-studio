@@ -70,6 +70,11 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(configure).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(detail.getByRole("checkbox")).toBeFocused();
+  const group = detail.getByRole("button", { name: /^Keyboard shortcuts/ });
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await group.focus();
+  await page.keyboard.press("Enter");
+  await expect(group).toHaveAttribute("aria-expanded", "true");
   const shortcuts = detail.getByRole("button", { name: "View all shortcuts" });
   await shortcuts.click();
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();

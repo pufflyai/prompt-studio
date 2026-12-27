@@ -20,8 +20,6 @@ pst agents install-skills <agent-id> [--global-skills] [--force]
 
 The enabled extension and project skills are the source, and the agent folders hold copies. To make a lasting change, edit the source skill instead of the installed copy. Prompt Studio also copies skills automatically when it prepares a workspace. That copy updates only files Prompt Studio wrote and that nobody edited since. It keeps same-name files it did not write and files you edited.
 
-Keeping existing skill folders, `--force`, and this automatic-copy behavior arrive in the release after 0.43.x. In 0.43.x, `setup`, `install-skills`, and the automatic copy replace installed skill files with the source, so local edits in them are lost.
-
 Run `pst agents --help` to list the commands and `pst agents <command> --help` for current options.
 
-*Updated at: 2026-10-18*
+*Updated at: 2026-12-27*

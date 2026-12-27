@@ -152,6 +152,7 @@ export {
 export { params } from "./params";
 export { type QualifiedRef, qualifyRef } from "./qualify-ref";
 export { artifactChanged, commandEvent, commandRef, contractRef, contractRefId, eventRef } from "./refs";
+export { requireResourceAccess } from "./resource-access";
 export { resourceKey } from "./resource-key";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
 export type { WebviewAccountClient } from "./webview-account-client";

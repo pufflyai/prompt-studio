@@ -25,6 +25,8 @@ export const changedInvocationRejection = (record: RuntimeCommandRecord, env: Ho
   if (record.requiresOwnerConfirmation) {
     return { code: "owner_confirmation_changed", reason: "The confirmed command inputs changed before execution." };
   }
+  if (env.protectInputs)
+    return { code: "access_check_changed", reason: "The resource access check changed before execution." };
   if (env.invocationAuthority?.subject) {
     return { code: "verified_task_invocation_changed", reason: "The verified task inputs changed before execution." };
   }

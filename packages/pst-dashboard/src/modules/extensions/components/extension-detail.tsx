@@ -1,7 +1,7 @@
-import { Button, Flex, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Button, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { AlertMessage } from "@pstdio/ui";
-import { Blocks, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import type { AgentInfo } from "pst-api-contracts";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,16 +12,16 @@ import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionContributions } from "./extension-contributions";
-import { ExtensionDeleteSection } from "./extension-delete-section";
 import { ExtensionDetailControls } from "./extension-detail-controls";
+import { ExtensionDetailHeader } from "./extension-detail-header";
 import { ExtensionDetailHealth } from "./extension-detail-health";
-import { ExtensionExportSection } from "./extension-export-section";
 import { ExtensionHealthPopover } from "./extension-health-popover";
-import { ExtensionIcon } from "./extension-icon";
-import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
 import { ExtensionManagementNotice } from "./extension-management-notice";
+import { ProjectAccess, SourceDetails } from "./extension-source";
+import { InstallationMenu } from "./installation-menu";
 
 export interface ExtensionDetailProps {
+  registry?: { url: string; extensionId: string };
   projectId?: string;
   workbench?: WorkbenchCore;
   extension: ProjectExtensionInstance;
@@ -47,31 +47,6 @@ export interface ExtensionDetailProps {
   onUpgrade: () => void;
   onUninstall: () => void;
 }
-
-const InstalledSource = ({ extension }: { extension: ProjectExtensionInstance }) => {
-  const { t } = useTranslation("projects");
-  return (
-    <Stack gap="3xs">
-      {extension.gitSource && (
-        <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
-          GitHub · {extension.gitSource.url} · {extension.gitSource.path} · {extension.gitSource.commit}
-        </Text>
-      )}
-      <Text textStyle="label/XS" color="fg.subtle">
-        {t("projectSettings.extensionsPanel.detail.sourcePath")}
-      </Text>
-      <Text
-        textStyle="label/XS"
-        fontFamily="mono"
-        color="fg.muted"
-        wordBreak="break-all"
-        data-testid="extension-detail-source-path"
-      >
-        {extension.sourcePath}
-      </Text>
-    </Stack>
-  );
-};
 
 export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const {
@@ -107,144 +82,115 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const issues = failed ? diagnostics.filter((issue) => issue.metadata?.liveSourcePath) : diagnostics;
   const hasErrorDiagnostics = issues.some((diagnostic) => diagnostic.severity === "error");
 
+  const git = extension.gitSource;
   return (
-    <Tabs.Root defaultValue="contributions" size="sm" tray h="full" minH="0">
-      <PageContentLayout
-        testId="extension-detail"
-        header={
-          <Stack gap="md">
-            <Stack gap="md" paddingX="lg" paddingTop="lg">
-              <HStack gap="md" alignItems="center" flexWrap="wrap">
-                <Flex
-                  alignItems="center"
-                  justifyContent="center"
-                  boxSize="11"
-                  flexShrink="0"
-                  borderWidth="1px"
-                  borderColor="border.subtle"
-                  borderRadius="sm"
-                  bg="bg.subtle"
-                >
-                  <ExtensionIcon name={extension.icon} size="md" />
-                </Flex>
-                <Stack gap="0" flex="1" minW="0">
-                  <Text textStyle="heading/M">{extension.displayName}</Text>
-                  <HStack gap="sm" flexWrap="wrap">
-                    <ExtensionAuthorBadge author={extension.author} />
-                    <ExtensionScopeBadge scope={extension.scope} />
-                  </HStack>
-                  <Text textStyle="label/XS" fontFamily="mono" color="fg.subtle">
-                    {extension.extensionId}
-                    {extension.version ? ` · v${extension.version}` : ""}
-                  </Text>
-                </Stack>
-                {unavailableHarnesses.length > 0 && (
-                  <ExtensionHealthPopover
-                    extension={extension}
-                    diagnostics={diagnostics}
-                    unavailableHarnesses={unavailableHarnesses}
-                    upgrading={changingSource}
-                    onUpgrade={onUpgrade}
-                  />
-                )}
-                {onConfigure && !failed && (
-                  <Button
-                    data-extension-action="configure"
-                    size="2xs"
-                    variant="outline"
-                    onClick={onConfigure}
-                    disabled={changingSource}
-                  >
-                    <SlidersHorizontal size={12} />
-                    {t("projectSettings.extensionsPanel.detail.configure")}
-                  </Button>
-                )}
-                <ExtensionDetailControls
-                  extension={extension}
-                  upgradeAction={upgradeAction}
-                  onUpgrade={onUpgrade}
-                  onDismissUpgrade={onDismissUpgrade}
-                  onRetryUpgrade={onRetryUpgrade}
-                  reloading={reloading}
-                  onReload={onReload}
-                  toggleAction={toggleAction}
-                  onToggle={onToggle}
-                  changing={changingSource}
-                  showReload={showReload}
-                />
-              </HStack>
-
-              <ExtensionActionFeedback
-                action={toggleAction}
-                onDismiss={onDismissToggle}
-                onRetry={onRetryToggle}
-                retryDisabled={changingSource || Boolean(extension.choiceRestriction)}
-              />
-              {actionFeedback}
-              <ExtensionManagementNotice extension={extension} />
-              {extension.description && (
-                <Text textStyle="paragraph/S/regular" color="fg.muted">
-                  {extension.description}
-                </Text>
-              )}
-
-              {showReload && (
-                <Text textStyle="label/XS" color="fg.muted" data-testid="extension-reload-hint">
-                  {t("projectSettings.extensionsPanel.reload.hint")}
-                </Text>
-              )}
-
-              <InstalledSource extension={extension} />
-
-              {failed && (
-                <ExtensionDetailHealth extension={extension} upgrading={changingSource} onUpgrade={onUpgrade} />
-              )}
-
-              {issues.length > 0 && (
-                <AlertMessage
-                  status={hasErrorDiagnostics ? "error" : "warning"}
-                  title={t("projectSettings.extensionsPanel.health.issues", { count: issues.length })}
-                  data-testid="extension-detail-issues"
-                >
-                  {issues.slice(0, 4).map((diagnostic, index) => (
-                    <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS">
-                      {diagnostic.code}: {diagnostic.message}
-                    </Text>
-                  ))}
-                </AlertMessage>
-              )}
-            </Stack>
-            <Tabs.List>
-              <Tabs.Trigger value="contributions">
-                <Blocks size={14} />
-                {t("projectSettings.extensionsPanel.detail.tabs.contributions")}
-              </Tabs.Trigger>
-            </Tabs.List>
-          </Stack>
-        }
-      >
-        <Stack gap="lg">
-          <Tabs.Content value="contributions">
-            <Stack paddingX="lg">
-              <ExtensionContributions
-                resolveString={resolveString}
-                workbench={props.workbench}
-                metadata={metadata}
-                extensionId={extension.extensionId}
-              />
-            </Stack>
-          </Tabs.Content>
-          {props.onExport && (
-            <ExtensionExportSection exporting={props.exporting} disabled={changingSource} onExport={props.onExport} />
+    <PageContentLayout
+      testId="extension-detail"
+      header={
+        <ExtensionDetailHeader extension={extension} version={extension.version}>
+          {unavailableHarnesses.length > 0 && (
+            <ExtensionHealthPopover
+              extension={extension}
+              diagnostics={diagnostics}
+              unavailableHarnesses={unavailableHarnesses}
+              upgrading={changingSource}
+              onUpgrade={onUpgrade}
+            />
           )}
-          <ExtensionDeleteSection
-            scope={extension.scope}
-            uninstalling={uninstalling}
-            disabled={changingSource || Boolean(extension.sourceRestriction)}
+          {onConfigure && !failed && (
+            <Button
+              data-extension-action="configure"
+              size="sm"
+              variant="outline"
+              onClick={onConfigure}
+              disabled={changingSource}
+            >
+              <SlidersHorizontal size={12} />
+              {t("projectSettings.extensionsPanel.detail.configure")}
+            </Button>
+          )}
+          <ExtensionDetailControls
+            extension={extension}
+            upgradeAction={upgradeAction}
+            onUpgrade={onUpgrade}
+            onDismissUpgrade={onDismissUpgrade}
+            onRetryUpgrade={onRetryUpgrade}
+            reloading={reloading}
+            onReload={onReload}
+            toggleAction={toggleAction}
+            onToggle={onToggle}
+            changing={changingSource}
+            showReload={showReload}
+          />
+          <InstallationMenu
+            disabled={changingSource}
+            restricted={Boolean(extension.sourceRestriction)}
+            exporting={props.exporting}
+            onExport={props.onExport}
             onUninstall={onUninstall}
           />
+        </ExtensionDetailHeader>
+      }
+    >
+      <Stack gap="xl" px={{ base: "md", md: "xl" }}>
+        <Stack gap="sm" _empty={{ display: "none" }}>
+          <ExtensionActionFeedback
+            action={toggleAction}
+            onDismiss={onDismissToggle}
+            onRetry={onRetryToggle}
+            retryDisabled={changingSource || Boolean(extension.choiceRestriction)}
+          />
+          {actionFeedback}
+          <ExtensionManagementNotice extension={extension} />
+          {extension.description && (
+            <Text overflowWrap="anywhere" textStyle="paragraph/M/regular" color="fg.muted">
+              {extension.description}
+            </Text>
+          )}
+
+          {showReload && (
+            <Text textStyle="label/XS" color="fg.muted" data-testid="extension-reload-hint">
+              {t("projectSettings.extensionsPanel.reload.hint")}
+            </Text>
+          )}
+
+          {failed && <ExtensionDetailHealth extension={extension} upgrading={changingSource} onUpgrade={onUpgrade} />}
+
+          {issues.length > 0 && (
+            <AlertMessage
+              status={hasErrorDiagnostics ? "error" : "warning"}
+              title={t("projectSettings.extensionsPanel.health.issues", { count: issues.length })}
+              data-testid="extension-detail-issues"
+            >
+              {issues.slice(0, 4).map((diagnostic, index) => (
+                <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS">
+                  {diagnostic.code}: {diagnostic.message}
+                </Text>
+              ))}
+            </AlertMessage>
+          )}
         </Stack>
-      </PageContentLayout>
-    </Tabs.Root>
+        <ProjectAccess
+          metadata={metadata}
+          extensionId={extension.extensionId}
+          environment={extension.processEnvironment}
+        />
+        <ExtensionContributions
+          resolveString={resolveString}
+          workbench={extension.enabled ? props.workbench : undefined}
+          metadata={metadata}
+          extensionId={extension.extensionId}
+        />
+
+        <SourceDetails
+          extensionId={extension.extensionId}
+          scope={extension.scope}
+          registry={extension.visibility === "public" ? props.registry : undefined}
+          linkedFolder={extension.linkedFolder}
+          folder={extension.sourcePath}
+          git={git && `${git.url} · ${git.path} · ${git.commit}`}
+        />
+      </Stack>
+    </PageContentLayout>
   );
 };

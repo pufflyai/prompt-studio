@@ -78,6 +78,7 @@ export interface CommandRunnerEnvironment {
   run?: { readonly id: string };
   schedule?: { readonly occurrence: string };
   /** Supplied only by the authenticated host boundary, never command metadata. */
+  protectInputs?: boolean;
   invocationAuthority?: import("@pstdio/sdk/extensions").InvocationAuthority;
   project: ExtensionProjectContext;
   /** Host workspace id when the environment is built for a worktree-backed workspace. */

@@ -4,9 +4,7 @@ Stage large files as immutable assets. Prompt Studio streams their bytes and ver
 
 ## Availability
 
-`ctx.storage.assets` and `client.assets` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them.
-
-You need both a new SDK and a new app. Updating `@pstdio/sdk` alone gives you the types, but the 0.43.x runtime does not provide the methods or their API routes. On 0.43.x, use `ctx.storage.files` and collection attachments, described in [Existing blobs](#existing-blobs). See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
+`ctx.storage.assets` and `client.assets` need Prompt Studio 0.44.0 or later and a matching `@pstdio/sdk`. Updating the SDK alone gives you the types, not the host methods. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
 ## Extension commands
 
@@ -70,4 +68,4 @@ A host that supports asset collection exposes `ctx.storage.assets.collect()` to 
 
 Recent transfers, stored records, pending saves and recovery points keep their references. The host checks these references against the owning device's records. An active transfer or an unverifiable sync or recovery root produces a blocked result. A retained snapshot larger than the scan limit returns `blocked: "unverified_recovery_roots"` with zero deletions. The null cursor ends that attempt with cleanup incomplete. The host retains any bytes whose reachability is uncertain.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-27*

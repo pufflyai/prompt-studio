@@ -6,7 +6,10 @@ const createContext = (input: { id: string; body: { id: string; decision: "appro
 
   return {
     context: {
+      get: () => true,
       req: {
+        header: () => undefined,
+        raw: new Request("http://localhost"),
         valid: (target: "param" | "json") => (target === "param" ? { id: input.id } : input.body),
       },
       json: (body: unknown, status: number) => {
@@ -25,6 +28,7 @@ describe("approveSessionHandler", () => {
     const resume = mock(async () => ({ id: "session-1", project_id: "project-1", status: "in_progress" }));
     const handleResponse = mock(() => {});
     const deps = {
+      accountService: { canApproveSession: async () => true },
       sessionService: {
         get: async () => ({ id: "session-1", project_id: "project-1", status: "awaiting_input" }),
         resume,

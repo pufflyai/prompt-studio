@@ -48,7 +48,7 @@ export default defineExtensionView({
 
 ### View render context
 
-`render` receives one context object. These parts are in 0.43.x and `main`, except `page`:
+`render` receives one context object:
 
 | Member | What it does |
 | --- | --- |
@@ -58,12 +58,12 @@ export default defineExtensionView({
 | `files` | Picks local files and stores extension-owned files. See [Webview files](#webview-files). |
 | `propsStore.get()` | Returns the current props the host passed to the view. |
 | `propsStore.subscribe(listener)` | Calls `listener` with new props whenever the host changes them. Returns an unsubscribe function. |
-| `page` | Reads and updates page params. On `main` only; it ships in the release after 0.43.x. See [Page params](#page-params). |
+| `page` | Reads and updates page params. See [Page params](#page-params). |
 | `locale`, `t` | The active locale and a translation helper. |
 
 ### Webview files
 
-Use `client.files`. The old render-context `files` helper is deprecated through 0.44.
+Use `client.files`. The old render-context `files` helper is deprecated.
 `pick` opens the browser's
 file picker and does not contact the host. Upload, list, and delete cross the webview
 bridge, so the view must declare each method it calls.
@@ -89,7 +89,7 @@ const imports = defineView({
 | `files.list(input?)` | `files.list` | `{ scope? }` | `ExtensionBlobRef[]` for the exact scope. |
 | `files.delete(id)` | `files.delete` | A file id returned by upload or list. | Resolves after the host deletes the owned file. |
 
-On `main`, the API 0.5.0 host and SDK add `client.files.download`. Read or generate
+From API 0.5.0, use `client.files.download` to download a file. Read or generate
 the bytes through the extension's existing commands, then pass them to this
 method. The host initiates the download outside the sandbox; extension and
 artifact frames retain their existing sandbox permissions. No URL or filesystem
@@ -97,9 +97,9 @@ path is accepted, and this capability grants no additional file read access.
 The promise resolves after initiation. The browser's download UI owns completion,
 cancellation and the final location; it does not report a successful disk save to
 the extension. A rejected bridge call can be shown beside the export control and
-retried. Publish the supporting SDK and host before releasing a consumer.
+retried.
 
-On `main`, the additive `files.save` capability accepts the same already-authorized
+The `files.save` capability (API 0.5.1) accepts the same already-authorized
 bytes. Desktop opens its native Save as dialog and writes to the chosen destination.
 The host stages the file before replacing an existing destination, so a failed write
 preserves the previous file. The destination path stays private to the device host.
@@ -108,7 +108,6 @@ resolved outcome and must not be reported as a failure or successful save.
 Browsers reuse `files.download` and report initiation only; later browser
 cancellation and disk completion remain unknown. An older desktop without Save as
 rejects with update guidance instead of silently reporting a native save.
-Publish the supporting host and SDK before independently releasing a consumer.
 
 ```ts
 import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
@@ -130,7 +129,7 @@ export default defineExtensionView({
 });
 ```
 
-`files.list` and `files.delete` remain callable but are deprecated in 0.44. Use extension
+`files.list` and `files.delete` remain callable but are deprecated. Use extension
 commands and owned storage for durable file workflows.
 
 The host, not the guest, selects the active project and extension instance. A webview
@@ -176,7 +175,7 @@ the call before it reaches the file host.
 
 ### Embedded harness controls and resource actions
 
-On `main`, extension API 0.2.1 adds two declared webview capabilities. Use `harnesses.read` to read the current project's harnesses, available models, model-specific parameter schema, defaults, and initial selection. Without input, the selection matches the native harness field: the project's last-used harness, then the project default, then the first available harness. Pass an optional `harnessId` and `model` to read another choice. If the model is not offered, the host picks one that is, and the schema and defaults always belong to the returned `selection.model`. The host owns the project scope. Render the returned data with `HarnessModelPicker` and `HarnessParamEditor` from `@pstdio/ui/param-editor` to keep the model and its run options in your own form.
+Two declared capabilities read harness data and resource actions. Use `harnesses.read` to read the current project's harnesses, available models, model-specific parameter schema, defaults, and initial selection. Without input, the selection matches the native harness field: the project's last-used harness, then the project default, then the first available harness. Pass an optional `harnessId` and `model` to read another choice. If the model is not offered, the host picks one that is, and the schema and defaults always belong to the returned `selection.model`. The host owns the project scope. Render the returned data with `HarnessModelPicker` and `HarnessParamEditor` from `@pstdio/ui/param-editor` to keep the model and its run options in your own form.
 
 Use `resources.actions` with `{ operation: "list", resource }` to read the same current menu actions as a native resource card. Pass the resource's own `extensionId` for extension resource kinds; the host does not fill it in with the calling extension. Each action has a `label`, a workbench `icon` name or an `iconSrc` image URL, `isDisabled`, and a `description` that explains a disabled action. Render those actions with `ResourceContextMenu`. Invoke one with `{ operation: "execute", resource, key }`. The host resolves the menu again before execution, applies its availability rules, and opens the normal parameter form when an action needs input. The call rejects when the action is no longer available or its command fails, so the webview reports the error. A listed snapshot does not update by itself. After the first list, the host sends `{ type: "changed" }` on the `resources.actions` event scope whenever the actions may have changed. Listen with `host.onEvent("resources.actions", ...)` and list again. Declare each named capability on the view.
 
@@ -209,7 +208,7 @@ open. Page large collections before registering them and keep labels within
 
 ### Cloud account and sync status
 
-On `main`, extension API 0.2.1 also adds `account.read` and `account.manage`. `client.account` has the same methods as [`ctx.account`](0003-command-and-process-api.md#cloud-account-and-sync-status). Declare `account.read` for `client.account.status`, `loginStatus`, `devices`, and `projectSyncStatus`. Declare `account.manage` for `client.account.login`, `cancelLogin`, `logout`, `renameDevice`, `removeDevice`, `syncProject`, `stopProjectSync`, and `resolveReturnedChanges`. Without a project ID, a call uses the webview's project.
+The `account.read` and `account.manage` capabilities give a webview the device's Cloud account. `client.account` has the same methods as [`ctx.account`](0034-context-services.md#cloud-account-and-sync-status). Declare `account.read` for `client.account.status`, `loginStatus`, `devices`, and `projectSyncStatus`. Declare `account.manage` for `client.account.login`, `cancelLogin`, `logout`, `renameDevice`, `removeDevice`, `syncProject`, `stopProjectSync`, and `resolveReturnedChanges`. Without a project ID, a call uses the webview's project.
 
 ```ts
 const client = createWebviewClient<typeof commands>(host);
@@ -218,7 +217,7 @@ await refresh();
 const stop = client.events.subscribe(accountEvents.projectSyncChanged, refresh);
 ```
 
-On `main`, API 0.4.2 adds `client.account.query(source)`, a readonly retained query for `{service:"status"}`, `{service:"projectSyncStatus", projectId}` or `{service:"devices", accountId, managerOrigin}`. Declare `account.read` and observe it with `useWebviewCommandQuery(query, useWebviewVisibility())`. The runtime identity guard owns status; project and device reads are fenced by account and server identity. Optional view cancellation preserves another reader and the mandatory guard. Publish the matching host and SDK before independent adoption.
+`client.account.query(source)` (API 0.4.2) is a readonly retained query for `{service:"status"}`, `{service:"projectSyncStatus", projectId}` or `{service:"devices", accountId, managerOrigin}`. Declare `account.read` and observe it with `useWebviewCommandQuery(query, useWebviewVisibility())`. The runtime identity guard owns status; project and device reads are fenced by account and server identity. Optional view cancellation preserves another reader and the mandatory guard.
 
 The dashboard delivers `accountEvents.projectSyncChanged` only to webviews of the project that changed.
 
@@ -287,7 +286,7 @@ one. The call rejects with a message when the link is malformed or its resource 
 `@pstdio/sdk/extensions/react` ships react-query hooks built on the client. `react` and
 `@tanstack/react-query` are optional peer dependencies used only by this entry.
 
-On `main` for API 0.4.0, `client.queries`, `useWebviewQuery` and `useScopedQuery`
+From API 0.4.0, `client.queries`, `useWebviewQuery` and `useScopedQuery`
 provide common project/authority identity, retained finite reads and scoped
 invalidation without a per-component refresh controller. Declare both React peers
 when importing this entry. Use the
@@ -351,7 +350,7 @@ parameters use `invalid_params` and keep nested validation issues. Command rejec
 their separate `CommandOutcomeError.outcome` contract.
 
 Declare bare capability names. Versioned declarations such as `"clipboard.write@1"` remain
-accepted but are deprecated through 0.44. Typed clients still require the declarations they use.
+accepted but are deprecated. Typed clients still require the declarations they use.
 `client.placement.close()` needs `placement.close`. Use `notification.show` for system notices in the status bar.
 
 Declare `placement.setUnsavedChanges` on an editor webview to report unsaved edits.
@@ -378,8 +377,8 @@ The older `{ level, title, message? }` input shape is deprecated.
 
 ## Terminal sessions
 
-Use the host terminal surface for new views. The old `terminal.session` capability and
-`createTerminalSessionBridge` remain supported but are deprecated in 0.44.
+Use the host terminal surface. API 0.7.0 removes the old `terminal.session` capability and
+`createTerminalSessionBridge`, which earlier versions deprecated.
 See [terminal sessions](0022-terminal-sessions.md) for shell activity, ownership and cleanup.
 
 ## Package Assets
@@ -424,7 +423,7 @@ Package asset paths must be relative and stay inside the package.
 
 Command and hook handlers can read other packaged files through `ctx.packageFiles`. This API is read-only and scoped to the installed package root. Files omitted from an installed copy by `.gitignore` are unavailable at runtime.
 
-Set `pstdio.projectFiles.tracked` in the package manifest to control the allocated `ctx.extensionFiles` repo mount. From 0.46 it is rooted at `.pstdio/extension-storage/<publisher>.<name>/`, the same folder as the extension's artifact mounts. In 0.44 and 0.45 it is rooted at `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. 0.46 does not move or read that folder. In 0.43.x it is rooted at `.pstdio/ext/<publisher>.<name>/`. Publishers with the same package name keep separate files and ignore rules. Unless `tracked` is true, the host adds an ignore entry for the extension's full-ID folder on the first `ctx.extensionFiles` write, which also covers its artifact mounts. A write through an artifact mount alone does not add this entry.
+Set `pstdio.projectFiles.tracked` in the package manifest to control the allocated `ctx.extensionFiles` repo mount. It is rooted at `.pstdio/extension-storage/<publisher>.<name>/`, the same folder as the extension's artifact mounts. Publishers with the same package name keep separate files and ignore rules. Unless `tracked` is true, the host adds an ignore entry for the extension's full-ID folder on the first `ctx.extensionFiles` write, which also covers its artifact mounts. A write through an artifact mount alone does not add this entry.
 
 ## Project record IDs (0.7, unreleased)
 
@@ -517,7 +516,7 @@ allocated files, webview reads and watched mounts.
 
 ### Collection and file writes
 
-These rules apply to 0.43.x and `main`:
+Follow these rules:
 
 - `ctx.storage.collection(name).list()` returns a plain array of items, `TItem[]`. It is not `{ items }` or `{ rows }`. Map the items to rows yourself in a table or board `query`.
 - `get(id)` returns the item, or `undefined` when it does not exist.
@@ -565,7 +564,7 @@ if (outcome.ok) showSummary(outcome.value);
 else showFailure(outcome);
 ```
 
-`client.streams` contains only commands with a stream declaration. It accepts the same parameters as `client.commands`, followed by an optional `{ signal }`. Each stream has one consumer. `outcome` always resolves with the complete final outcome, including rejection and transport failure. The chunk iterator closes normally on each terminal path. Use `getCommandValue(outcome)` when a value or `CommandOutcomeError` is more useful. The old `.result` promise is deprecated and keeps its value-or-throw behavior through 0.44.
+`client.streams` contains only commands with a stream declaration. It accepts the same parameters as `client.commands`, followed by an optional `{ signal }`. Each stream has one consumer. `outcome` always resolves with the complete final outcome, including rejection and transport failure. The chunk iterator closes normally on each terminal path. Use `getCommandValue(outcome)` when a value or `CommandOutcomeError` is more useful. The old `.result` promise is deprecated and keeps its value-or-throw behavior.
 
 Call `stream.cancel()`, abort the signal, or break the loop to stop the command. Cancellation clears unread chunks, ends iteration and resolves an error outcome with `command_stream_cancelled`; it does not wait for a remote acknowledgement. Cancellation before start opens no subscription. Frame disconnect also cancels streams and plain command calls. Hidden mounted panels keep running. A lost connection resolves an error outcome with `command_stream_disconnected` and its original cause. It never retries the command.
 
@@ -577,7 +576,7 @@ The low-level `commands.stream` bridge accepts `start`, `cancel`, and `ack` oper
 
 ## Local editing sessions
 
-On main for API 0.4.0, `client.editing.openCommand(options)` joins host-owned
+`client.editing.openCommand(options)` (API 0.4.0) joins host-owned
 command editing for the calling project, extension and document key. Its declared
 read sources return full values or patches; semantic commands, stable operation
 IDs and acknowledged previews share one authoritative owner across views.
@@ -589,7 +588,7 @@ To try the API, build the project with `bunx pstdio-canvas build` and open UI Ca
 edit either shared view, preview or cancel a move, and fail a held save to test retrying.
 The story uses the real SDK and host session with in-memory transport and persistence.
 
-On `main` (extension API 0.2.1, after release 0.44.0), declare `editing.session` and use
+Declare `editing.session` and use
 `client.editing.open` when several webviews edit the same document. The host keeps one local
 session for the calling project, extension and key. Views receive edits before a backend save
 finishes. The session keeps one save queue and combines pending field changes while a write
@@ -648,10 +647,9 @@ When Settings Reset restores a local editing session, its snapshot carries the n
 Use changes to this version to clear inline fields that hold their own drafts.
 A stale low-level `refresh` returns no snapshot; the SDK retries the backend read.
 Sessions cannot choose another project or extension, and an open key must use the same save command.
-Global views without a project do not provide this capability. Publish SDK and host support before
-adopting it in separately released extensions.
+Global views without a project do not provide this capability.
 
-## Shared text sessions (unreleased)
+## Shared text sessions
 
 Shared text uses `editing.text` and `client.editing.text`, separately from the
 structured editing sessions above. A source owner declares a `defineTextSource`
@@ -680,7 +678,7 @@ the incoming snapshot available for retry; recursive receive and async handlers 
 rejected. Normal remote edits preserve local undo. When `historyId` changes, reset
 the old undo stack and selection anchors while retaining SDK-owned drafts.
 
-On `main`, after 0.46.0 (API 0.3.1), handlers receive an optional context with
+Handlers receive an optional context with
 `textChanged`, `historyChanged` and `editableChanged`. When all three are false,
 a renderer may keep its queued typing until its normal publication boundary.
 Every handler still runs for every ingress. Missing context requires the usual
@@ -699,12 +697,9 @@ data available. `session.close()` waits for finalized authored edits to become d
 Authenticated HTTP consumers use
 [`client.textEditing.connect`](../sdk/0003-api.md#http-client), then the public guest
 adapter and `createTextEditingClient`. Both routes share source admission, frame
-validation and durability. These additions require matching unreleased host and SDK
-support before adoption by separately released extensions.
+validation and durability. These APIs need extension API 0.4.0 or later.
 
 ## Page params
-
-Page params are on `main` (extension API 0.1.7 and later) and ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them.
 
 A page can declare a `params` record. Each definition has a `type`: `string`, `number`, `boolean`, or `string[]`. It may have a matching `default`. String definitions may also restrict values with `values`.
 
@@ -729,7 +724,7 @@ await client.preferences.set("lastRange", "now-6h");
 const range = await client.preferences.get("lastRange");
 ```
 
-On `main`, API 0.4.2 adds `client.preferences.query(name, scope?)` under `preferences.get`. Its readonly query data is `{value}`: a loaded missing choice has `value: undefined`, while unread data is `undefined`. The host retains accepted choices across guest recreation, scopes invalidation to the effective preference project and keeps required `client.preferences.set` writes ordered after the guest closes. Observe through `useWebviewCommandQuery`; save through `set`, without publishing a second local snapshot. Publish the supporting host and SDK before independent adoption.
+`client.preferences.query(name, scope?)` (API 0.4.2) works under `preferences.get`. Its readonly query data is `{value}`: a loaded missing choice has `value: undefined`, while unread data is `undefined`. The host retains accepted choices across guest recreation, scopes invalidation to the effective preference project and keeps required `client.preferences.set` writes ordered after the guest closes. Observe through `useWebviewCommandQuery`; save through `set`, without publishing a second local snapshot.
 
 An undeclared name belongs to the calling extension. Other extensions have separate values under the same name. Dashboard webviews store these values on the server, so browser reloads and Desktop restarts keep them, and other clients read the same values. `set` returns only after storage succeeds.
 
@@ -737,7 +732,7 @@ The default scope is `user`, shared by clients of the runtime. `project` uses th
 
 Each JSON value may contain 16 KiB. An extension may store 256 KiB across all scopes. Writes exceeding either limit fail with `preference_too_large` and preserve stored values. Removing an extension retains its preferences for a later reinstall.
 
-`dashboard.themePreference` and `dashboard.locale` remain shared host names with their existing provider behavior. Access to names registered by another extension still works, but emits a deprecation warning. Use your own extension's preference names; cross-extension access is deprecated in 0.44 and will be removed in 0.45. Shared core preferences remain supported.
+`dashboard.themePreference` and `dashboard.locale` remain shared host names with their existing provider behavior. Access to names registered by another extension still works, but emits a deprecation warning. Use your own extension's preference names; cross-extension access is deprecated. Shared core preferences remain supported.
 
 Agents use the same authenticated API:
 
@@ -748,4 +743,4 @@ Agents use the same authenticated API:
 
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
-*Updated at: 2026-12-18*
+*Updated at: 2026-12-27*

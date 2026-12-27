@@ -228,8 +228,27 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0003 — Canvas coverage](development/0003-canvas-coverage.md)
 - [0004 — Pull request area labels](development/0004-pull-request-labels.md)
 - [0005 — Extension conformance and regression coverage](development/0005-conformance.md)
+- [0006 — Relay development](development/0006-relay.md)
+- [0007 — Account authority development](development/0007-account-manager.md)
+- [0007 — Extra theme comparison](development/0007-extra-theme-comparison.md)
+- [0008 — Test the relay with two dashboards](development/0008-two-dashboard-relay.md)
+- [0009 — Maintaining skills](development/0009-maintaining-skills.md)
+- [0010 — Service diagnostics](development/0010-service-diagnostics.md)
+- [0011 — Device login development](development/0011-device-login.md)
 - [0012 — Portable relay and account manager deployment](development/0012-portable-cloud-deployment.md)
 - [0013 — Independent core extension releases](development/0013-independent-extension-releases.md)
+- [0014 — Publish SDK and UI previews](development/0014-sdk-ui-previews.md)
+- [0015 — CI stages](development/0015-ci-stages.md)
+- [0016 — Frozen critical workload benchmarks](development/0016-writing-benchmarks.md)
+- [0017 — Cloud phase 1 acceptance](development/0017-cloud-acceptance.md)
+- [0019 — Upgrade ordered records and logs](development/0019-ordered-storage-upgrade.md)
+- [0020 — Personal history's device-log projection](development/0020-personal-history-projection.md)
+- [0021 — CLI command groups](development/0021-cli-command-groups.md)
+- [0022 — Relay monitoring](development/0022-relay-monitoring.md)
+- [0023 — Qualify a Microsoft team on Cloud](development/0023-microsoft-team-cloud-acceptance.md)
+- [0024 — Two Cloud Workspaces team harness](development/0024-cloud-team-harness.md)
+- [0024 — Docker test workspaces](development/0024-cloud-test-workspaces.md)
+- [0025 — Give a preview a welcome tour](development/0025-preview-tours.md)
 
 ### Build extensions
 
@@ -240,11 +259,16 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0006 — Smoke checks](extensions/0006-smoke-checks.md)
 - [0007 — Make actions CLI-ready](extensions/0007-cli-ready-actions.md)
 - [0008 — Extension file storage](extensions/0008-extension-storage.md)
+- [0010 — Share state and retain project data](extensions/0010-shared-state-and-project-lifetimes.md)
+- [0012 — Numeric property editing](extensions/0012-numeric-property-editing.md)
+- [0013 — Compose a view](extensions/0013-compose-a-view.md)
 
 ### Use the SDK
 
 - [0001 — Client](sdk/0001-client.md)
+- [0002 — Immutable assets](sdk/0002-assets.md)
 - [0003 — Save related records](sdk/0003-storage.md)
+- [0004 — Log in and sync cloud projects](sdk/0004-device-login.md)
 
 ## References
 
@@ -274,8 +298,19 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0022 — Workspace Diff Presentation](../references/architecture/0022-workspace-diff-presentation.md)
 - [0023 — Worktrees and Git operations](../references/architecture/0023-worktrees.md)
 - [0024 — Extension API version checks](../references/architecture/0024-extension-api-version-checks.md)
+- [0024 — Resource anchors](../references/architecture/0024-resource-anchors.md)
 - [0025 — Database upgrades](../references/architecture/0025-database-upgrades.md)
 - [0026 — Local CRDT storage](../references/architecture/0026-synchronization-contracts.md)
+- [0028 — Link icons](../references/architecture/0028-link-icons.md)
+- [0029 — Blind relay](../references/architecture/0029-blind-relay.md)
+- [0030 — Live channel](../references/architecture/0030-live-channel.md)
+- [0031 — What belongs in the database](../references/architecture/0031-database-contents.md)
+- [0031 — State owner dispositions](../references/architecture/0031-state-owner-dispositions.md)
+- [0032 — API 0.3 removal inventory](../references/architecture/0032-api-0-3-removal-inventory.md)
+- [0033 — Extension API simplification release plan](../references/architecture/0033-simplification-release-plan.md)
+- [0034 — Extension API shape alignment acceptance](../references/architecture/0034-shape-alignment-acceptance.md)
+- [0035 — Extension storage acceptance](../references/architecture/0035-storage-acceptance.md)
+- [0036 — API clarity prototype](../references/architecture/0036-api-clarity-prototype.md)
 
 ### CLI
 
@@ -286,12 +321,15 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0005 — Workspaces](../references/cli/0005-workspaces.md)
 - [0006 — Sessions](../references/cli/0006-sessions.md)
 - [0009 — Board views](../references/cli/0009-board-views.md)
+- [0010 — Scheduled automations](../references/cli/0010-scheduled-automations.md)
+- [0011 — Extensions](../references/cli/0011-extensions.md)
+- [0012 — Resource Activity](../references/cli/0012-resource-activity.md)
 
 ### Extension API
 
 - [0001 — Overview](../references/extensions/0001-api.md)
 - [0002 — Manifest and installation](../references/extensions/0002-manifest-and-installation.md)
-- [0003 — Commands and processes](../references/extensions/0003-command-and-process-api.md)
+- [0003 — Commands](../references/extensions/0003-command-and-process-api.md)
 - [0004 — Contributions](../references/extensions/0004-contribution-api.md)
 - [0005 — Webviews and storage](../references/extensions/0005-webview-and-storage-api.md)
 - [0006 — Lifecycle automation](../references/extensions/0006-lifecycle-automation.md)
@@ -301,9 +339,28 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0010 — Navigation and layout state](../references/extensions/0010-navigation-and-layout-state.md)
 - [0012 — Renderer edit and refresh](../references/extensions/0012-renderer-edit-refresh-lifecycle.md)
 - [0014 — API versioning](../references/extensions/0014-api-versioning.md)
-- [0018 — Data migrations](../references/extensions/0018-data-migrations.md)
 - [0015 — Harness commands and chat modes](../references/extensions/0015-harness-commands.md)
-- [0016 — Workflow status migration](../references/extensions/0016-workflow-status-migration.md)
+- [0016 — First-party native harness commands](../references/extensions/0016-native-harnesses.md)
+- [0016 — Workflow states](../references/extensions/0016-workflow-states.md)
+- [0017 — Saved collection views](../references/extensions/0017-saved-collection-views.md)
+- [0018 — Data migrations](../references/extensions/0018-data-migrations.md)
+- [0019 — Related resource openings](../references/extensions/0019-related-resource-openings.md)
+- [0021 — Artifact mounts and storage](../references/extensions/0021-artifact-mounts-and-storage.md)
+- [0022 — Terminal sessions](../references/extensions/0022-terminal-sessions.md)
+- [0023 — Client and HTTP conventions](../references/extensions/0023-client-conventions.md)
+- [0027 — Device performance diagnostics](../references/extensions/0027-performance-diagnostics.md)
+- [0028 — Native chat views](../references/extensions/0028-native-chat.md)
+- [0029 — Editor selection actions](../references/extensions/0029-editor-selection-actions.md)
+- [0030 — Invocation authority](../references/extensions/0030-invocation-authority.md)
+- [0031 — Private project data and conversion](../references/extensions/0031-private-project-data.md)
+- [0032 — Processes](../references/extensions/0032-processes.md)
+- [0033 — Connections](../references/extensions/0033-connections.md)
+- [0034 — Files, workspaces, and account](../references/extensions/0034-context-services.md)
+- [0035 — Agent sessions](../references/extensions/0035-sessions.md)
+- [0036 — Composed views](../references/extensions/0036-composed-views.md)
+- [0037 — Tables and boards](../references/extensions/0037-tables-and-boards.md)
+- [0038 — Sidenav, status bar, and action bars](../references/extensions/0038-navigation-and-bars.md)
+- [0039 — Project setup and dashboard commands](../references/extensions/0039-project-setup.md)
 
 ### SDK
 
@@ -311,6 +368,8 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0002 — Resource types](../references/sdk/0002-resources.md)
 - [0003 — Method reference](../references/sdk/0003-api.md)
 - [0004 — Grouped storage](../references/sdk/0004-storage.md)
+- [0006 — Append-only logs](../references/sdk/0006-append-only-logs.md)
+- [0007 — Project composition](../references/sdk/0007-project-composition.md)
 
 ### Workbench
 
@@ -318,7 +377,10 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0002 — API](../references/workbench/0002-api.md)
 - [0003 — Contribution ownership](../references/workbench/0003-contribution-ownership.md)
 - [0004 — Navigation](../references/workbench/0004-navigation.md)
+- [0005 — Webview hosts](../references/workbench/0005-webview-hosts.md)
+- [0006 — Keyboard shortcuts](../references/workbench/0006-keyboard.md)
 - [0007 — Extension shortcuts](../references/workbench/0007-extension-shortcuts.md)
+- [0008 — Multiple workbenches in one window](../references/workbench/0008-multiple-workbenches.md)
 
 ## Product requirements
 

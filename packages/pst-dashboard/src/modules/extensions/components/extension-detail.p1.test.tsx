@@ -10,6 +10,7 @@ test("detail keeps source warnings visible alongside a webview failure", () => {
     <ChakraProvider value={psTheme}>
       <ExtensionDetail
         metadata={undefined}
+        registry={{ url: "https://registry.example", extensionId: "pstdio.lab" }}
         extension={{
           id: "lab",
           projectId: "project",
@@ -19,6 +20,7 @@ test("detail keeps source warnings visible alongside a webview failure", () => {
           name: "lab",
           displayName: "Lab",
           sourcePath,
+          processEnvironment: ["LAB_ENDPOINT"],
           scope: "repo",
           status: "error",
           enabled: true,
@@ -45,4 +47,6 @@ test("detail keeps source warnings visible alongside a webview failure", () => {
   );
   expect(markup.match(/Missing demo-dep/g)).toHaveLength(1);
   expect(markup).toContain("Broken page");
+  expect(markup).toContain("LAB_ENDPOINT");
+  expect(markup).not.toContain("registry.example");
 });

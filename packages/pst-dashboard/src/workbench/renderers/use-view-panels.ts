@@ -80,9 +80,20 @@ const useFileSelection = (
   }, [workbench, fileMode, file, resourceId, reset]);
 };
 
+export const useViewPanelStorage = () => {
+  const host = useHostStorage();
+  if (host) return host;
+  try {
+    return globalThis.localStorage;
+  } catch {
+    // Sandboxed previews deny even reading the property. Keep choices in the mounted view.
+    return undefined;
+  }
+};
+
 /** The panels people last opened or closed in a view. The next resource there starts with them, in any page scope. */
 const useLastPanels = (viewId: string, shown: string) => {
-  const storage = useHostStorage() ?? globalThis.localStorage;
+  const storage = useViewPanelStorage();
   const key = `view-panels-open:${viewId}`;
   const read = (): Record<string, boolean> => {
     try {

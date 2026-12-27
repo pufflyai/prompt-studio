@@ -7,15 +7,15 @@ pst projects create [name] [--path <folder>]
 pst projects list [--cloud]
 pst projects view [--project-id <project-id>]
 pst projects delete <project-id>
-pst projects delete-local <project-id> [--discard-unsynced]   # unreleased
-pst projects download <project-id>                             # unreleased
-pst projects delete-cloud <project-id> --confirm               # unreleased
-pst projects deletion-status <project-id>                     # unreleased
-pst projects environment          # from the release after 0.43.x
-pst projects bind <project-id> --environment <environment-id> --name <name> --path <folder>   # from the release after 0.43.x
-pst projects recovery-points <project-id>   # on main
-pst projects restore <project-id> --hours <1|12|24> --captured-at <time> [--extension-id <extension-id>]   # on main
-pst projects returned-changes <project-id> [apply|discard|dismiss]   # unreleased
+pst projects delete-local <project-id> [--discard-unsynced]
+pst projects download <project-id>
+pst projects delete-cloud <project-id> --confirm
+pst projects deletion-status <project-id>
+pst projects environment
+pst projects bind <project-id> --environment <environment-id> --name <name> --path <folder>
+pst projects recovery-points <project-id>
+pst projects restore <project-id> --hours <1|12|24> --captured-at <time> [--extension-id <extension-id>]
+pst projects returned-changes <project-id> [apply|discard|dismiss]
 ```
 
 `create` uses the current directory and its folder name unless you pass `--path` or a name. Git is optional. Numeric and Unicode folder names work. Choosing the same folder again, including through a symlink, opens its existing project. Choosing a child folder creates a separate project, even inside a Git repository.
@@ -41,13 +41,11 @@ Use `list --cloud` to see this device's project presence and outstanding deletio
 
 Run `pst projects <command> --help` for current options.
 
-`environment` and `bind` are on `main` and ship in the release after 0.43.x. The 0.43.x CLI does not have them.
-
 `environment` prints this runtime's stable environment ID as JSON. `bind` associates a known workbench (project) ID with an existing folder in that environment. Pass the ID returned by `environment` to select the target explicitly. The command preserves existing bindings and prints the resulting local workspace as JSON. It does not grant cloud access or start synchronization. Existing local projects stay independent.
 
-`recovery-points` and `restore` are on `main` and first ship in 0.46.0. `recovery-points` prints this device's recovery points for a cloud project as JSON, with each point's period, capture time and restorable extensions. `restore` writes the difference to one of those points as a normal edit, so it syncs to your other devices. Pass the exact `capturedAt` from the list. See [Restore project data](../../guides/concepts/0006-restore-project-data.md).
+`recovery-points` prints this device's recovery points for a cloud project as JSON, with each point's period, capture time and restorable extensions. `restore` writes the difference to one of those points as a normal edit, so it syncs to your other devices. Pass the exact `capturedAt` from the list. See [Restore project data](../../guides/concepts/0006-restore-project-data.md).
 
-`returned-changes` is unreleased. Without an action it lists the changes this device made while signed out of a cloud project's account, and this device's changes that Cloud replaced because another device changed them first. A large return after signing out waits on this device: `apply` uploads it, keeping fields other devices changed meanwhile, and `discard` drops it and shows Cloud's copy. `dismiss` clears the replaced list. See [ADR 0139](../../adrs/0139-devices-that-return-never-override-in-sync-devices.md).
+`returned-changes` without an action lists the changes this device made while signed out of a cloud project's account, and this device's changes that Cloud replaced because another device changed them first. A large return after signing out waits on this device: `apply` uploads it, keeping fields other devices changed meanwhile, and `discard` drops it and shows Cloud's copy. `dismiss` clears the replaced list. See [ADR 0139](../../adrs/0139-devices-that-return-never-override-in-sync-devices.md).
 
 Cloud JSON listing retains `account` and `membershipKnown`. When `membershipKnown` is false, `presence: "unknown"` on a locally listed copy means its Cloud membership has not been established. Projects recorded as local on this device still show `presence: "local"`. When membership is unknown, empty Cloud and deletion arrays are incomplete. Use `list --team <team-account-id>` to verify a team project’s presence. `delete-cloud --confirm` requires a signed-in catalog account and pins the deletion to it.
 
@@ -90,4 +88,4 @@ Use `pst teams members <team-account-id>` to get the stable recipient ID, then `
 
 Use `pst teams answer-ownership <team-account-id> <offer-id> accept` as the recipient, or substitute `decline`. The owner uses `cancel` to close the pending offer before starting another. After acceptance, the former owner can run `pst teams leave <team-account-id>`.
 
-*Updated at: 2026-12-07*
+*Updated at: 2026-12-27*

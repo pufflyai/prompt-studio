@@ -9,6 +9,7 @@ import { serveGatewayPost } from "./gateway-transport";
 import { gatewayInput } from "./gateway-uploads";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
+import { withSlackSenders } from "./slack-senders";
 import { openSlackIngress } from "./slack-socket";
 
 const requestLane = (frame: unknown) =>
@@ -69,7 +70,7 @@ export const runGatewayProgram = async (args: string[]) => {
         closeInbound = await openSlackIngress({
           token: process.env[slackAppTokenVariable],
           installation: { teamId, appId, botUserId: transport.botUserId },
-          ingest: ingress.ingest,
+          ingest: withSlackSenders(transport.senderName, ingress.ingest),
           disconnected: () => {
             process.stdin.destroy();
           },

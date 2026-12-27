@@ -16,6 +16,7 @@ import { migrateMarkers, reactionMarkers } from "./reaction-markers";
 import { credentialRejected, fileFailure, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
 import { botReactions } from "./slack-reactions";
+import { slackSenders } from "./slack-senders";
 import { SlackState } from "./slack-state";
 import { uploadReply, validUploads } from "./slack-upload";
 
@@ -146,6 +147,7 @@ export const openSlackOutbound = async ({
 }): Promise<
   DeliveryTransport & {
     botUserId: string;
+    senderName: ReturnType<typeof slackSenders>;
     statusAudience: (channel: string) => Promise<boolean>;
     statusMarkers: ReturnType<typeof reactionMarkers>;
     setStatus: (channel: string, thread: string, working: boolean) => Promise<unknown>;
@@ -239,6 +241,7 @@ export const openSlackOutbound = async ({
 
   return {
     botUserId: auth.user_id,
+    senderName: slackSenders(new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl, timeout: 1500 })),
     slackFile,
     close() {
       shutdown.abort();

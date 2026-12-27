@@ -4,7 +4,7 @@ Choose storage by who owns the data. The [extension API index](extension-api.md#
 
 | Data | API |
 | --- | --- |
-| Small structured project data, such as a list of bookmarks | `ctx.storage` (collections on every host, `ctx.storage.records` from API 0.2.0) |
+| Small structured project data, such as a list of bookmarks | `ctx.storage.records` |
 | Large content that belongs to records, such as file bodies and images | `ctx.storage.files` blobs, or `ctx.storage.scope({ type: "resource", resource }).files` for one resource |
 | Files the extension owns in the project | `ctx.extensionFiles` or a declared artifact mount |
 | Files shipped inside the extension package | `ctx.packageFiles` (read-only) |
@@ -18,14 +18,14 @@ Choose storage by who owns the data. The [extension API index](extension-api.md#
 
 A record is for small structured data. Large content goes in a file, and the record keeps only the file's ID or path.
 
-From extension API 0.3 (Prompt Studio 0.46), the host refuses a save over a limit:
+The host refuses a save over a limit:
 
 | Limit | Size | What counts |
 | --- | --- | --- |
 | One record | 256 KiB | The UTF-8 bytes of the record's JSON: its value and its shared text, list, or map. Asset metadata does not count. |
 | One commit | 4 MiB | The sum of those sizes for every record in one `records.commit` group, one collection write, or one `set`. |
 
-The whole save fails, and nothing in it is written. The error has `code: "storage_limit_exceeded"` and names the record, its size, and the limit. SDK 0.46 exports the numbers as `storageLimits` and the check as `isStorageLimitError` from `@pstdio/sdk/extensions`. Check the installed SDK before you import them.
+The whole save fails, and nothing in it is written. The error has `code: "storage_limit_exceeded"` and names the record, its size, and the limit. `@pstdio/sdk/extensions` exports the numbers as `storageLimits` and the check as `isStorageLimitError`.
 
 Move these out of records:
 
@@ -85,7 +85,7 @@ Writes through `ctx.artifacts.mount(...)` do not emit this event, so keep emitti
 
 The host watches only the project's ready, local default workspace. Give agents the absolute mount path in your extension's skill, for example `/Users/alex/project/.pstdio/extension-storage/acme.boards/boards/`. A separate worktree copy is outside the watch.
 
-`ctx.extensionFiles` is the extension's allocated folder. Its location changed in API 0.2.0, so only use relative paths with it. A mount path cannot start with `.publishers`. The host rejects paths that escape the mount.
+`ctx.extensionFiles` is the extension's allocated folder. Only use relative paths with it. A mount path cannot start with `.publishers`. The host rejects paths that escape the mount.
 
 ## Workspaces
 
@@ -103,7 +103,6 @@ To end work in a workspace:
 
 - `ctx.workspaces.removeWorktree(id)` frees a Git worktree and its branch but keeps the workspace record and its sessions. The host emits `worktree.removed`.
 - `ctx.workspaces.delete(id)` asks the provider to clean up and removes the workspace. For a Git worktree this also discards uncommitted changes.
-- On 0.43.x, `ctx.workspaces.archive(id)` is a deprecated name for `delete(id)`. It deletes the workspace; it does not keep it readable. It is removed on `main`, so do not use it.
 
 See [Workspaces](https://prompt.studio/docs/references/cli/workspaces/) and [Projects and workspaces](https://prompt.studio/docs/guides/concepts/projects-and-workspaces/).
 

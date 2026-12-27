@@ -213,9 +213,9 @@ test("the Extensions dialog keeps headers reachable and preserves the project UR
     await expect(longDetail.getByText(longId, { exact: true })).toBeVisible();
     await expect(longDetail.getByText(/Contribution preview is unavailable/)).toBeVisible();
     const detailIdentity = (await longDetail.getByText(longId, { exact: true }).boundingBox())!;
-    expect(detailIdentity.x + detailIdentity.width).toBeLessThanOrEqual(
-      (await longDetail.getByTestId("available-extension-install").boundingBox())!.x,
-    );
+    const installBounds = (await longDetail.getByTestId("available-extension-install").boundingBox())!;
+    expect(detailIdentity.y).toBeGreaterThanOrEqual(installBounds.y + installBounds.height);
+    expect(detailIdentity.width).toBeLessThanOrEqual((await longDetail.boundingBox())!.width);
     expect(await longDetail.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     await parent.click();
     await expect(page).toHaveURL(projectUrl);
@@ -227,11 +227,12 @@ test("the Extensions dialog keeps headers reachable and preserves the project UR
     await row.click();
     await expect(page).toHaveURL(projectUrl);
     await expect(availableDetail).toBeVisible();
+    await availableDetail.getByRole("button", { name: /^Commands/ }).click();
     await expect(availableDetail.getByText("Example command 49", { exact: true })).toBeVisible();
     const title = availableDetail.getByText("Example tool 0", { exact: true });
     const detailTop = (await title.boundingBox())!.y;
-    const availableTabs = availableDetail.getByRole("tablist");
-    const availableTabsTop = (await availableTabs.boundingBox())!.y;
+    const availableAction = availableDetail.getByTestId("available-extension-install");
+    const availableActionTop = (await availableAction.boundingBox())!.y;
     const detailScroll = availableDetail.getByTestId("page-body-scroll").locator("[data-part=viewport]");
     await expect(detailScroll).toBeVisible();
     expect(await detailScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
@@ -240,7 +241,7 @@ test("the Extensions dialog keeps headers reachable and preserves the project UR
     });
     await expect.poll(() => detailScroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     await expect.poll(async () => (await title.boundingBox())!.y).toBe(detailTop);
-    await expect.poll(async () => (await availableTabs.boundingBox())!.y).toBe(availableTabsTop);
+    await expect.poll(async () => (await availableAction.boundingBox())!.y).toBe(availableActionTop);
     await parent.click();
     await expect(row).toBeFocused();
     await expect(page).toHaveURL(projectUrl);
@@ -261,19 +262,20 @@ test("the Extensions dialog keeps headers reachable and preserves the project UR
     await installed.getByText("Example tool 0", { exact: true }).click();
     await expect(installedDetail).toBeVisible();
     await expect(page).toHaveURL(projectUrl);
-    await page.getByRole("tab", { name: "Contributions", exact: true }).click();
+    await installedDetail.getByRole("button", { name: /^Commands/ }).click();
+    await expect(installedDetail.getByText("Example command 49", { exact: true })).toBeVisible();
     const installedTitle = installedDetail.getByText("Example tool 0", { exact: true });
     const installedTop = (await installedTitle.boundingBox())!.y;
-    const installedTabs = installedDetail.getByRole("tablist");
-    const installedTabsTop = (await installedTabs.boundingBox())!.y;
+    const installedAction = installedDetail.getByTestId("extension-manage");
+    const installedActionTop = (await installedAction.boundingBox())!.y;
     const installedScroll = installedDetail.getByTestId("page-body-scroll").locator("[data-part=viewport]");
-    expect(await installedScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await expect.poll(() => installedScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await installedScroll.evaluate((node) => {
       node.scrollTop = node.scrollHeight;
     });
     await expect.poll(() => installedScroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     await expect.poll(async () => (await installedTitle.boundingBox())!.y).toBe(installedTop);
-    await expect.poll(async () => (await installedTabs.boundingBox())!.y).toBe(installedTabsTop);
+    await expect.poll(async () => (await installedAction.boundingBox())!.y).toBe(installedActionTop);
     await parent.click();
     await expect(installed).toBeFocused();
     const toggle = installed.getByRole("checkbox");

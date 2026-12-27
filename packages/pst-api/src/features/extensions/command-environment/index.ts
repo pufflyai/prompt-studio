@@ -13,6 +13,7 @@ import { createAutomationApi } from "./automation";
 import { createCommonCommandApis } from "./common-apis";
 import { createDesktopApi } from "./desktop";
 import { createRecordsCommandEnvironment } from "./records-environment";
+import { createAccessCheck } from "./resource-access";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
 import { resourceReadSignal } from "./resource-read-signal";
 import { createResourcesApi } from "./resources";
@@ -37,6 +38,7 @@ export const createCommandEnvironment = (
   const common = createCommonCommandApis(deps, enabledSource, input, runtimeDeps);
   const hostApis = common();
   const base = {
+    protectInputs: input.protectInputs,
     invocationAuthority: input.invocationAuthority ?? deps.invocationAuthority?.anonymous(input.projectId),
     project: input.project,
     workspaceId: input.workspaceId,
@@ -58,9 +60,18 @@ export const createCommandEnvironment = (
     scope?: InvocationScope,
     authority?: CommandEnvironmentInput["invocationAuthority"],
   ): ScopedHostApis => {
+    const signal = resourceReadSignal(scope);
     const apis = {
       ...common(scope, authority),
-      resources: createResourcesApi(deps, { ...input, signal: resourceReadSignal(scope) }),
+      resources: {
+        ...createResourcesApi(deps, { ...input, signal }),
+        checkAccess: createAccessCheck(deps, {
+          projectId: input.projectId,
+          extensionId: input.extensionId,
+          signal,
+          authority,
+        }),
+      },
       storage: createStorageApi(deps, {
         scope,
         extensionId: input.extensionId,

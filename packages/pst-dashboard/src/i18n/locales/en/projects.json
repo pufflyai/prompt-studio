@@ -170,14 +170,9 @@
         "back": "Extensions",
         "sourcePath": "Source folder",
         "configure": "Configure",
-        "tabs": {
-          "contributions": "Contributions"
-        },
         "noContributions": "This extension declares no contributions.",
         "noSettings": "This extension declares no settings.",
         "dangerZone": "Danger zone",
-        "deleteHint": "Delete this extension's files and remove it from the project.",
-        "copyCommand": "Copy command",
         "contributionKinds": {
           "harnesses": "Harnesses",
           "commands": "Commands",
@@ -191,13 +186,26 @@
           "themes": "Themes",
           "navigationItems": "Navigation items",
           "commandPaletteResources": "Command palette resources",
-          "workspaceTypes": "Workspace types"
+          "workspaceTypes": "Workspace types",
+          "navigationTrees": "Navigation trees"
         },
-        "deleteHintShared": "Delete this extension's files. This removes it from every project that uses it.",
-        "exportTitle": "Export",
-        "exportHint": "Download this extension as a ZIP file to share.",
-        "exportAction": "Export extension",
-        "exportFailed": "Could not export extension"
+        "exportFailed": "Could not export extension",
+        "projectAccess": "Project access",
+        "capabilities": "Webview capabilities",
+        "environment": "Requested environment variables",
+        "included": "What’s included",
+        "source": "Source",
+        "extensionId": "Extension ID",
+        "registry": "Registry",
+        "linkedFolder": "Linked folder",
+        "copyField": "Copy {{field}}",
+        "copyFor": "Copy command for {{name}}",
+        "copied": "Copied",
+        "done": "Done",
+        "manage": "Manage installation",
+        "exportZip": "Export as ZIP",
+        "disableInstead": "To stop using it here, turn it off in this project instead.",
+        "alreadyDisabled": "This extension is already off in this project."
       },
       "toggleAriaLabel": "Toggle {{name}}",
       "toggleErrorTitle": "Failed to update extension",
