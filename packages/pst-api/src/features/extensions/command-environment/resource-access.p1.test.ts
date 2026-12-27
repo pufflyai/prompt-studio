@@ -28,6 +28,12 @@ test("a resource owner sees only host subjects, and a previous approval decision
  commands:[
  {id:"resolve",title:"Resolve",readOnly:true,ref:{kind:"command",id:"resolve"},run:(_,p)=>p.resources.filter(r=>r.id==="shared").map(resource=>({resource}))},
  {id:"allow",title:"Check",readOnly:true,ref:{kind:"command",id:"allow"},run:(_,p)=>({allowed:p.operation!=="approve" || p.participant.actor.kind==="human"})},
+ {id:"apply",title:"Apply",mutating:true,ref:{kind:"command",id:"apply"},async run(ctx){
+   const store=ctx.storage.collection("approvals");
+   const verdict=await ctx.resources.checkAccess({id:"shared",type:"board"},"approve");
+   if(verdict.allowed)await store.put("approved",{by:verdict.participant.personId});
+   return Boolean(await store.get("approved"));
+ }},
  {id:"check",title:"Check access",ref:{kind:"command",id:"check"},run:(ctx,p)=>ctx.resources.checkAccess({id:p.id,type:"board",label:"forged"},p.operation,p.person)}
  ]}`,
     );
@@ -71,6 +77,22 @@ test("a resource owner sees only host subjects, and a previous approval decision
     expect(await check(agent, "approve")).toMatchObject({ allowed: false });
     expect(await check(null, "approve")).toMatchObject({ allowed: false });
     expect(await check(human, "view", "missing")).toMatchObject({ allowed: false });
+    let checks = 0;
+    app.deps.accountService.projectParticipant = () => async () =>
+      ++checks === 1 ? { personId: "p1", deviceId: "d1" } : null;
+    const apply = async () =>
+      (
+        await executeProjectExtensionCommand(app.deps, {
+          projectId,
+          commandId: "example.board.command.apply",
+          authority: { version: 1, projectId, deviceId: "d1", subject: human },
+          body: { source: "api", params: {} },
+        })
+      ).outcome;
+    expect(await apply()).toMatchObject({ ok: true, value: false });
+    expect(checks).toBe(2);
+    app.deps.accountService.projectParticipant = () => async () => (active ? { personId: "p1", deviceId: "d1" } : null);
+    expect(await apply()).toMatchObject({ ok: true, value: true });
     active = false;
     expect(await check(human, "approve")).toMatchObject({ allowed: false });
   } finally {

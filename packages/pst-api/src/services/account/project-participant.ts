@@ -13,16 +13,25 @@ export const createProjectParticipant =
     call: ReturnType<typeof createNativeManagerCall>;
   }) =>
   (projectId: string) => {
-    const pinned = input.readLogin().catch(() => null);
+    const admissionFor = async (login: DeviceLogin) =>
+      (await input.copies.teamAdmissions(login)).find((row) => row.projectId === projectId && !row.revoked);
+    const pinned = input
+      .readLogin()
+      .then(async (login) => (login ? { login, admission: await admissionFor(login) } : null))
+      .catch(() => null);
     return async (signal?: AbortSignal) => {
-      const login = await pinned;
-      if (!login) return null;
+      const original = await pinned;
+      if (!original?.admission) return null;
+      const { login, admission } = original;
       try {
         signal?.throwIfAborted();
-        const admission = (await input.copies.teamAdmissions(login)).find(
-          (row) => row.projectId === projectId && !row.revoked,
-        );
-        if (!admission || !matchesDeviceLogin(await input.readLogin(), login)) return null;
+        const current = await admissionFor(login);
+        if (
+          current?.grantId !== admission.grantId ||
+          current.accountId !== admission.accountId ||
+          !matchesDeviceLogin(await input.readLogin(), login)
+        )
+          return null;
         const { accountId, grantId } = admission;
         const reply = await input.call(
           "/v1/environment-access",
@@ -41,4 +50,14 @@ export const createProjectParticipant =
         return null;
       }
     };
+  };
+
+export const createSessionApprovalCheck =
+  (
+    copies: Pick<ReturnType<typeof createProjectCopyStore>, "teamProjects">,
+    projectParticipant: ReturnType<typeof createProjectParticipant>,
+  ) =>
+  async (projectId: string, verified: boolean, signal?: AbortSignal) => {
+    if (!(await copies.teamProjects()).some((row) => row.projectId === projectId)) return true;
+    return verified && Boolean(await projectParticipant(projectId)(signal));
   };

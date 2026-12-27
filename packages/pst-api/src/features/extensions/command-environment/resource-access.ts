@@ -1,27 +1,16 @@
-import { createHash } from "node:crypto";
 import type {
   InvocationAuthority,
   ResourceAccessDecision,
   ResourceAccessRequest,
   ResourceOperation,
-  ResourceParticipant,
   ResourceRef,
 } from "pst-api-contracts/extension-kernel";
+import { participantIdentity } from "../../../services/account/participant-identity";
 import type { ExtensionsRouteDeps } from "../deps";
 import { executeProjectExtensionCommand } from "../execute-project-extension-command";
 import { canonicalResource } from "./resource-link-policy";
 import { resolveResourceRecords } from "./resource-resolution";
 
-export const participantIdentity = (
-  personId: string,
-  deviceId: string,
-  actor: ResourceParticipant["actor"],
-): ResourceParticipant => ({
-  personId,
-  deviceId,
-  actor,
-  displayName: `Member ${createHash("sha256").update(personId).digest("hex").slice(0, 8)}`,
-});
 const denied = (reason: string): ResourceAccessDecision => ({ allowed: false, reason });
 const operations: ResourceOperation[] = ["view", "join-presence", "broadcast", "supply-agent-context", "approve"];
 const actorOf = (authority: InvocationAuthority) => {
