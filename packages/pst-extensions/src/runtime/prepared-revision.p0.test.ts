@@ -116,7 +116,7 @@ test("a host rebuild preserves install provenance of the same preparation inputs
 test("a shipping 0.7 acceptance without a provider belongs only to PGlite", async () => {
   const source = fixture();
   const prior = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
-  const shipped = { ...prior, extensionApiMode: undefined, prebuiltRelease: true };
+  const shipped = { ...prior, extensionApiMode: undefined, prebuiltRelease: true as const };
   await acceptPreparedRevision(source, shipped);
   writeFileSync(join(dirname(prior.packagePath), releaseBundleManifest), JSON.stringify({ host: releaseBundleHost() }));
   expect((await readAcceptedRevision(source, legacyExtensionApi))?.extensionApiMode).toEqual(legacyExtensionApi);
