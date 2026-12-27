@@ -216,10 +216,12 @@ New code narrows `outcome.ok` or `outcome.status` before reading variant-specifi
 
 ## Navigation and removal
 
-Return ordinary data from a command. The host does not read a returned value as a page to open or as a report that something was deleted. Use these two calls instead:
+Return ordinary data from a command. A returned navigation target opens nothing, and a returned value does not report that something was deleted. Use these two calls instead:
 
 - Call `ctx.navigation.open(target)` in a command or an interaction callback to open a page or panel. The host opens it only after the run succeeds in the dashboard. A run without a dashboard, such as one from the CLI, does not move anyone's dashboard.
 - Call `await ctx.resources.removed(resource)` after you delete a resource. Every connected client then learns about the removal, even if the command fails later. Still handle missing resources, and save edits with an update-only write, so a late save cannot bring deleted data back.
+
+There is one exception. If a command run from the dashboard returns `{ type: "session", id }` and requests no navigation, the dashboard opens that session.
 
 ## Resource mutation previews
 
