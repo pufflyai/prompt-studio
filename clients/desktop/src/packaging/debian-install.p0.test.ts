@@ -79,7 +79,17 @@ test.skipIf(process.platform !== "linux")(
   "Only protected, unchanged Debian installations can reuse the receipt",
   () => {
     const { root, resourcesPath, stage, run, receipt } = fixture();
-    const { binaryPath, manifestPath } = stage("1.0.0");
+    // Build runners can let the entire group write newly created directories.
+    const build = () => {
+      const previous = process.umask(0o002);
+      try {
+        return stage("1.0.0");
+      } finally {
+        process.umask(previous);
+      }
+    };
+    const { binaryPath, manifestPath } = build();
+    expect(lstatSync(resourcesPath).mode & 0o777).toBe(0o755);
     expect(run("configure").status).toBe(0);
     const digest = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
     const bin = digest(binaryPath);
@@ -128,7 +138,7 @@ test.skipIf(process.platform !== "linux")(
     expect(accepts()).toBe(false);
     rmSync(receipt);
     expect(accepts()).toBe(false);
-    writeFileSync(receipt, original);
+    writeFileSync(receipt, original, { mode: 0o644 });
     expect(accepts()).toBe(true);
 
     // A replacement with the same size, contents and restored mtime still invalidates the receipt.
