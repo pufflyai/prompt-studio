@@ -24,7 +24,7 @@ export const planReplicaNative = (
       : planNativeAuthor(read, device, prepared);
   if (native.kind === "needs-preparation") return { batch: {}, value: { result: native } };
   if (native.kind !== "ready") return { batch: native.overlay.patch(), value: { result: native.result } };
-  checkAdmission(read, native.authored.save.id);
+  checkAdmission(read, native.authored.next, native.authored.save.id);
   guard.assertCurrent();
   guard.validateChanges(native.authored.save.changes);
   const authored = planAuthoredSave(

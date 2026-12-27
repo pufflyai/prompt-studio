@@ -1,7 +1,7 @@
 import { readNative } from "../native/metadata";
 import { readAdmission } from "../store/outcomes";
 import type { Store } from "../store/store";
-import type { CommitBatch, SaveAdmission } from "../store/types";
+import type { CommitBatch, PendingEntry, SaveAdmission } from "../store/types";
 import type { SaveOutcome } from "./state";
 
 export class OperationAdmissionError extends Error {
@@ -12,8 +12,52 @@ export class OperationAdmissionError extends Error {
 
 export const admissionOf = (store: Pick<Store, "outcome">, id: string) => readAdmission(store.outcome(id)?.detail);
 
+type AdmissionStore = Pick<Store, "outcome" | "hasPending" | "staged">;
+export type CachedOutcomes = ReadonlyMap<string, SaveOutcome>;
+
+// Sequence numbers are only a starting point. Caller IDs can occupy any future
+// number, and a folded alias can outlive its original pending row.
+export const saveSequence = (
+  store: AdmissionStore,
+  device: string,
+  initial: number,
+  pending: PendingEntry[],
+  cached?: CachedOutcomes,
+) => {
+  let saveN = initial;
+  const aliases = new Set<string>();
+  for (const { save } of pending) if (save.supersedes) for (const id of save.supersedes) aliases.add(id);
+  const occupied = (id: string) =>
+    aliases.has(id) || store.hasPending(id) || store.outcome(id) || readNative(store, "native-carrier", id, id);
+  const next = () => {
+    for (;;) {
+      if (!Number.isSafeInteger(++saveN)) throw new Error("Save sequence exhausted");
+      const id = `${device}:${saveN}`;
+      if (!cached?.has(id) && !occupied(id)) return id;
+    }
+  };
+  // Repeated no-ops share their in-memory synced receipt, never a durable ID.
+  const noop = () => {
+    const prefix = `${device}:noop`;
+    for (let n = 0; ; n++) {
+      const id = n ? `${prefix}:${n}` : prefix;
+      const previous = cached?.get(id);
+      if (previous && (previous.status !== "synced" || previous.dropped?.length)) continue;
+      if (!occupied(id)) return id;
+    }
+  };
+  return {
+    next,
+    noop,
+    get saveN() {
+      return saveN;
+    },
+  };
+};
+
 export const checkAdmission = (
-  store: Pick<Store, "outcome" | "hasPending" | "staged">,
+  store: AdmissionStore,
+  pending: PendingEntry[],
   id?: string,
   admission?: SaveAdmission,
 ) => {
@@ -24,7 +68,7 @@ export const checkAdmission = (
   // Structural native identity outlives its current SQL body and bounded public outcomes.
   if (readNative(store, "native-carrier", id, id)) throw new OperationAdmissionError("operation_id_reused");
   const previous = store.outcome(id);
-  if (!previous && !store.hasPending(id)) return;
+  if (!previous && !store.hasPending(id) && !pending.some(({ save }) => save.supersedes?.includes(id))) return;
   if (admissionOf(store, id)?.fingerprint !== admission?.fingerprint)
     throw new OperationAdmissionError("operation_id_reused");
   throw new OperationAdmissionError("operation_already_admitted");
