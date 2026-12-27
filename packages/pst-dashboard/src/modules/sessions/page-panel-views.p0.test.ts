@@ -35,7 +35,7 @@ test("Home uses tabs while Sessions owns tabless Main content and independent vi
   expect(w.layout.getActivePanel("main")?.viewId).toBe("test.home");
   expect(w.shell.getPanelPolicy("main").showHeader).toBe(true);
   openSessionsPage(w);
-  expect(w.pages.getContent()?.viewId).toBe(contributionRefId(sessionBrowser.views.conversation));
+  expect(w.pages.getContent()?.viewId).toBe("pstdio.session-browser.view.list");
   expect(w.layout.listPanelInstances("main")).toEqual([]);
   expect(w.composition.panelsFor("main").addable).toEqual([]);
   expect(
@@ -66,7 +66,7 @@ test("returning to Sessions uses its landing when Side now owns the remembered s
   navigateDashboardPage(w, { page: dashboardHomePage });
   await w.navigation.openPanel({ panel: sessionBrowser.panels.conversation, resource, open: "pin" });
   await w.commands.executeCommand(dashboardCommandIds.openSessions);
-  expect(w.pages.getContent()?.viewId).toBe(contributionRefId(sessionBrowser.views.conversation));
+  expect(w.pages.getContent()?.viewId).toBe("pstdio.session-browser.view.list");
   expect(w.pages.getContent()?.resource).toBeUndefined();
   expect(w.layout.getActivePanel("side")?.resource?.id).toBe("session-x");
 });

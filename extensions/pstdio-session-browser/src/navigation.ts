@@ -44,6 +44,12 @@ export const create = defineCommand({
     );
   },
 });
+// The Sessions page starts an empty draft at once, without the creation command's optional form.
+export const createFromList = defineCommand({
+  id: "new-from-list",
+  title: l10n("commands.new", "New session"),
+  run: (ctx) => create.run(ctx, {}),
+});
 // A tab already supplies the destination context. Keep this action immediate;
 // the general creation command exposes optional parameters to the command form.
 export const newInViewer = defineCommand({

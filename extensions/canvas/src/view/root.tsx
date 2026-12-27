@@ -18,7 +18,7 @@ import { layoutChanged } from "../events";
 import { FrameHostContext } from "../frames/frame-loader";
 import { readLayout, sameThemes } from "../layout";
 import { createLayoutSession } from "../layout-session";
-import { canvasPage, canvasTarget, homePage } from "../navigation";
+import { canvasPage, canvasTarget } from "../navigation";
 import { createDeviceView } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
@@ -234,7 +234,8 @@ export const CanvasRoot = (props: RootProps) => {
   const active =
     visible &&
     location?.page.extensionId === "pstdio.canvas" &&
-    ((location.page.id === homePage.id && !id) || (location.page.id === canvasPage.id && location.resource?.id === id));
+    location.page.id === canvasPage.id &&
+    location.resource?.id === id;
   return (
     <CanvasThemeContext value={theme}>
       <CanvasThemeProvider>

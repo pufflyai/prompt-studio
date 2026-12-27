@@ -260,21 +260,7 @@ export const browse = async (
       : []),
     {
       id: "sessions",
-      // The widget's popover header already shows "Sessions" and New session.
-      ...(widget
-        ? {}
-        : {
-            label: l10n("sessions.title", "Sessions"),
-            actions: [
-              {
-                id: "new",
-                label: l10n("commands.new", "New session"),
-                icon: "plus",
-                command: create.ref,
-                params: workspaceId ? { workspaceId } : {},
-              },
-            ],
-          }),
+      // The page and the widget already show their title and New session above the list.
       collapsible: false,
       ...(workspaceId ? {} : { emptyState: { title: l10n("sessions.empty", "No sessions yet") } }),
       nodes: visibleNodes,

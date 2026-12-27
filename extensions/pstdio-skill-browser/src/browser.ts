@@ -2,7 +2,6 @@ import {
   defineCommand,
   defineKeybinding,
   defineNavigationItem,
-  defineNavigationTree,
   definePage,
   defineResourceKind,
   defineView,
@@ -34,15 +33,15 @@ const viewer = defineComponentView({
     },
   },
 });
-const main = { kind: "view" as const, view: viewer.ref, cardinality: "one" as const, presentation: "page" as const };
+// The list view is defined below, because its rows open the detail page.
+const skillList = { kind: "view" as const, id: "skill-list" };
 const skills = definePage({
   id: "skills",
   title,
   icon: "sparkles",
   path: "skills",
   mode: workbenchModes.project,
-  params: { file: { type: "string", default: "SKILL.md" } },
-  main,
+  main: { kind: "view", view: skillList, cardinality: "one", presentation: "page" },
   slots: [],
 });
 const detail = definePage({
@@ -55,7 +54,10 @@ const detail = definePage({
   resource: { kinds: [skill.ref] },
   params: { file: { type: "string", default: "SKILL.md" } },
   main: {
-    ...main,
+    kind: "view",
+    view: viewer.ref,
+    cardinality: "one",
+    presentation: "page",
     tab: {
       query: async (ctx, { renderer }) => {
         const item = await readSkill(ctx, renderer.resource?.id);
@@ -103,24 +105,7 @@ export const commands = {
     id: "open",
     title,
     cli: true,
-    run: async (ctx) => {
-      const item = await readSkill(ctx);
-      ctx.navigation.open(
-        item
-          ? {
-              kind: "page",
-              page: detail.ref,
-              resource: {
-                type: skill.id,
-                id: item.id,
-                label: item.title || item.name,
-                extensionId: ctx.extensionId,
-                projectId: ctx.projectId,
-              },
-            }
-          : { kind: "page", page: skills.ref },
-      );
-    },
+    run: (ctx) => ctx.navigation.open({ kind: "page", page: skills.ref }),
   }),
   list: defineCommand({
     id: "list",
@@ -148,15 +133,7 @@ export const browser = {
       icon: "sparkles",
       owner: workbenchModes.project,
       slot: "footer",
-      action: { kind: "command", target: { command: commands.open.ref } },
-    }),
-  ],
-  navigationTrees: [
-    defineNavigationTree({
-      id: "skills",
-      owner: skills.ref,
-      view: list.ref,
-      resourceScope: "project",
+      action: { kind: "page", page: skills.ref },
     }),
   ],
   keybindings: [

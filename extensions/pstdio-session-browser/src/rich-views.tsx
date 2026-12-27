@@ -1,12 +1,21 @@
 import type { ViewContribution, ViewRef } from "@pstdio/sdk/extensions";
 import { l10n, workbenchResourceKinds } from "@pstdio/sdk/extensions";
-import { Action, Panel, renderView } from "@pstdio/sdk/extensions/components";
+import { Action, Panel, renderView, Spacer } from "@pstdio/sdk/extensions/components";
 import { askAgent } from "./ask-agent";
 import { copySessionId } from "./copy-session-id";
 import { copySessionNickname } from "./copy-session-nickname";
-import { archive, remove, rename, stop } from "./navigation";
+import { archive, createFromList, remove, rename, stop } from "./navigation";
 
 const active = ["in_progress", "awaiting_input", "queued"];
+
+export const renderSessions = <V extends ViewContribution>(source: V) =>
+  renderView(source, (body) => (
+    <>
+      <Spacer />
+      <Action command={createFromList.ref} subject="view" variant="primary" icon="plus" />
+      {body}
+    </>
+  ));
 
 export const renderConversation = <V extends ViewContribution>(source: V, view: ViewRef) =>
   renderView(source, (body) => (

@@ -1,3 +1,4 @@
+import { openSessionList } from "../helpers/session-list";
 import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import {
@@ -24,30 +25,31 @@ test("Session menus share resource actions and switch through the full history",
   expect(historyId).toBeTruthy();
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
-  const nav = page.locator('[data-workbench-region="sidenav"]');
-  await expect(nav.getByRole("option", { name: "History 64", exact: true })).toBeVisible();
+  const list = page.locator('[data-workbench-region="main"]');
+  await expect(list.getByRole("option", { name: "History 64", exact: true })).toBeVisible();
   const revealOldestSessions = async () => {
-    // Navigation retains the previous rows while the new owner's first page loads.
-    await expect(nav.locator("section[aria-busy]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
+    await expect(list.locator("section[aria-busy]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
     // Reaching the visible end fetches the next page before scrolling its rows into view.
-    await nav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+    await list.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
       for (const element of elements) element.scrollTop = element.scrollHeight;
     });
-    await expect(nav.getByRole("option", { name: "History 14", exact: true })).toBeAttached();
-    await nav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+    await expect(list.getByRole("option", { name: "History 14", exact: true })).toBeAttached();
+    await list.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
       for (const element of elements) element.scrollTop = element.scrollHeight;
     });
   };
   await revealOldestSessions();
-  await nav.getByRole("option", { name: "Keep open", exact: true }).click();
+  await list.getByRole("option", { name: "Keep open", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Keep open");
   const route = page.url();
-  // Conversations own their linked resources and a fresh, paginated session list.
+  // Returning to the page starts a fresh, paginated list.
+  await openSessionList(page);
   await revealOldestSessions();
-  await nav.getByRole("option", { name: "Inspect this session", exact: true }).click({ button: "right" });
+  await list.getByRole("option", { name: "Inspect this session", exact: true }).click({ button: "right" });
   const resourceGroup = () => page.getByRole("menu").getByRole("group").first();
   const expected = await resourceGroup().getByRole("menuitem").allTextContents();
   await page.keyboard.press("Escape");
+  await page.goBack();
   await openSessionSidePanel(page, "Inspect this session");
   await expect(page).toHaveURL(route);
   const side = page.locator('[data-workbench-panel-header="side"]');

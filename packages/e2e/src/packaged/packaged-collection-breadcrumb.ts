@@ -60,45 +60,10 @@ export const verifyPackagedCollectionBreadcrumb = async (
     dispatchEvent(new PopStateEvent("popstate"));
   }, sessions.href);
   await expect(breadcrumbs).toContainText("Sessions");
-  const sessionUrl = page.url();
   expect(await searchBefore!.evaluate((row) => row.isConnected)).toBe(true);
-  const modeReturn = sidenav.getByRole("button", { name: "Back to project", exact: true });
-  await expect(modeReturn).toBeVisible();
-  expect(await modeReturn.evaluate((button) => button.closest('[draggable="true"]'))).toBeNull();
-  expect(
-    await modeReturn.evaluate((button) => {
-      const navigation = button.closest("section");
-      return navigation?.querySelector('[data-scope="scroll-area"][data-part="viewport"]')?.contains(button);
-    }),
-  ).toBe(false);
-  const search = await sidenav.getByRole("option", { name: "Search", exact: true }).boundingBox();
-  const back = await modeReturn.boundingBox();
-  expect(back!.y).toBeGreaterThanOrEqual(search!.y + search!.height);
-  const returningRows = page.evaluate(
-    () =>
-      new Promise<Array<{ home: number | null; sessions: number | null }>>((resolve) => {
-        const frames: Array<{ home: number | null; sessions: number | null }> = [];
-        const sample = () => {
-          const nav = document.querySelector('[data-workbench-region="sidenav"]')!;
-          const leaving = [...nav.querySelectorAll('[role="button"]')].some(
-            (row) => row.textContent?.trim() === "Back to project",
-          );
-          if (!leaving) {
-            const rows = [...nav.querySelectorAll('[role="option"]')];
-            const top = (label: string) =>
-              rows.find((row) => row.textContent?.trim() === label)?.getBoundingClientRect().top ?? null;
-            frames.push({ home: top("Home"), sessions: top("Sessions") });
-          }
-          if (frames.length === 12) resolve(frames);
-          else requestAnimationFrame(sample);
-        };
-        requestAnimationFrame(sample);
-      }),
-  );
-  await modeReturn.click();
-  for (const frame of await returningRows) expect(frame).toEqual({ home: home!.y, sessions: sessionsEntry!.y });
-  await expect(page).toHaveURL(sessionUrl);
-  await expect(modeReturn).toHaveCount(0);
+  // Changing pages must not move the project navigation.
+  expect(await sidenav.getByRole("option", { name: "Home", exact: true }).boundingBox()).toEqual(home);
+  expect(await sidenav.getByRole("option", { name: "Sessions", exact: true }).boundingBox()).toEqual(sessionsEntry);
   await page.goBack();
   await expect(page).toHaveURL(projectReturnUrl);
   await expect(breadcrumbs.getByText(title, { exact: true })).toBeVisible();

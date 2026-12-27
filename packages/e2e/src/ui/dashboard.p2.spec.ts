@@ -1,5 +1,6 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
+import { openSessionList, sessionRow } from "../helpers/session-list";
 import { expect, test as sessionTest } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
@@ -192,8 +193,8 @@ test("dashboard opens Home for a selected project and resumes a resource after i
     ),
   ).toBe(false);
   const sidenav = page.getByRole("region", { name: "Sidenav" }).first();
-  await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-  await sidenav.getByRole("option", { name: session.title, exact: true }).click();
+  await openSessionList(page);
+  await sessionRow(page, session.title).click();
   await sidenav.getByRole("option", { name: "Home", exact: true }).click();
   await homePage(page).getByRole("button", { name: session.title, exact: true }).click();
 

@@ -8,13 +8,14 @@ import {
   sessionEvents,
 } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
-import { navigationItems, navigationTrees, pages, views } from "./src/pages";
+import { navigationItems, pages, views } from "./src/pages";
 import { sessionEnded } from "./src/run-lifecycle";
 import { settingProperties } from "./src/settings";
 import { channelResource, postMedia, runResource, settingsSection, threadMedia, threadResource } from "./src/store";
+import { openSettings } from "./src/views/navigation";
 
 export default defineExtension({
-  commands: Object.values(commands),
+  commands: [...Object.values(commands), openSettings],
   keybindings: [
     defineKeybinding({ id: "keyboard-open", layer: "go", key: "R", sticky: true, action: navigationItems[0]!.action }),
     defineKeybinding({
@@ -52,7 +53,6 @@ export default defineExtension({
   views,
   pages,
   navigationItems,
-  navigationTrees,
   resourceKinds: [threadResource, runResource, settingsSection, channelResource],
   artifactMounts: [postMedia, threadMedia],
   schedules: [

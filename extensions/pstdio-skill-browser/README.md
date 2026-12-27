@@ -1,6 +1,6 @@
 # Skill Browser
 
-Install Skill Browser from the extension catalog. Open **Skills** above Settings in the project navigation footer; the first skill opens automatically. Opening Skills resolves the first skill before navigating, so one Back returns to the previous view and Forward restores the skill. Direct links to the Skills landing page show the first skill without redirecting. The sidebar groups skills by the extension that provides them; project skills have their own group.
+Install Skill Browser from the extension catalog. Open **Skills** above Settings in the project navigation footer to list the installed skills, grouped by the extension that provides them; project skills have their own group. Choose a skill to open it. Back returns to the list.
 
 The native read-only file viewer shows the filename in its standard header. Choose **Skill details** above the file to open or close a panel on the right. The panel uses the shared parameter editor for **Info** and the standard file tree for **Files**; both sections collapse. Closing the panel keeps the selected file.
 

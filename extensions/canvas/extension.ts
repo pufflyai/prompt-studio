@@ -1,7 +1,6 @@
 import {
   defineExtension,
   defineNavigationItem,
-  defineNavigationTree,
   defineSkill,
   packageAsset,
   workbenchModes,
@@ -14,6 +13,25 @@ import { canvasTree } from "./src/navigation-tree";
 import { treePresentation } from "./src/presentations";
 import { canvasResources } from "./src/resources";
 
+// UI Canvas only shows what `pstdio-canvas` built, so an empty list says what to do about it.
+const emptyList = {
+  ready: {
+    title: "No canvas files in this project",
+    description: "Add a .canvas.tsx file next to a component. Each named export is one frame.",
+  },
+  missing: {
+    title: "Start the canvas watcher",
+    description: "Install @pstdio/canvas and keep bun x pstdio-canvas watch running, or ask an agent to.",
+  },
+  unavailable: {
+    title: "UI Canvas needs the project's local folder",
+    description: "It reads the canvas build from the project folder on this computer, and this project has none.",
+  },
+  unsupported: {
+    title: "Update @pstdio/canvas or UI Canvas",
+    description: "This build was written by a version of @pstdio/canvas that this UI Canvas cannot read.",
+  },
+};
 const tree = defineComponentView({
   id: "canvases",
   title: "UI Canvas",
@@ -27,8 +45,8 @@ const tree = defineComponentView({
       return [
         {
           id: "canvases",
-          label: "UI Canvas",
           collapsible: false,
+          emptyState: emptyList[build.status],
           nodes: canvasTree(ctx.projectId, build.status === "ready" ? build.manifest.canvases : []),
         },
       ];
@@ -59,23 +77,7 @@ export default defineExtension({
       icon: canvasResource.icon,
       owner: workbenchModes.project,
       slot: "content",
-      action: { kind: "page", page: homePage.ref, intent: "restore" },
-    }),
-  ],
-  navigationTrees: [
-    defineNavigationTree({
-      id: "canvas-selection",
-      owner: canvasPage.ref,
-      slot: "content",
-      view: tree.ref,
-      resourceScope: "project",
-    }),
-    defineNavigationTree({
-      id: "canvases",
-      owner: homePage.ref,
-      slot: "content",
-      view: tree.ref,
-      resourceScope: "project",
+      action: { kind: "page", page: homePage.ref },
     }),
   ],
   skills: [

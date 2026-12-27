@@ -1,10 +1,11 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket } from "../helpers/planner-api";
+import { openSessionList, sessionRow } from "../helpers/session-list";
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { openTicketInMain } from "./helpers/open-ticket-in-main";
-import { leaveSidenavLevel, openSidenavPanelMenu } from "./helpers/sidenav-navigation";
+import { openSidenavPanelMenu } from "./helpers/sidenav-navigation";
 
 // Cold project/tool setup precedes the complete navigation and note-projection journey.
 test.setTimeout(120_000);
@@ -98,21 +99,16 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await row("Tickets").click();
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(row("Tickets")).toHaveAttribute("aria-selected", "true");
-  await row("Sessions").click();
-  await expect(sidenav.getByText("Today", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/tickets$/);
-  await row("Level session").click();
+  // Sessions lists its conversations in Main beside the unchanged project navigation.
+  await openSessionList(page);
+  await expect(row("Sessions")).toHaveAttribute("aria-selected", "true");
+  await expect(row("Tickets")).toBeVisible();
+  await sessionRow(page, "Level session").click();
   await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversation\?resource=/);
-  const sessionUrl = page.url();
   await expect(headerRows).toHaveText(["Search", "Tickets", "Home"]);
   await row("Search").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-
-  // Returning to project navigation keeps the session open in Main.
-  await leaveSidenavLevel(page);
-  await expect(page).toHaveURL(sessionUrl);
-  await expect(row("Sessions")).toBeVisible();
 
   await row("Tickets").click();
   await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first());

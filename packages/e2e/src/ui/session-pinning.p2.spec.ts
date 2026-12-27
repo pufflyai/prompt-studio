@@ -1,4 +1,5 @@
 import { folderProjectInput } from "../helpers/folder-project";
+import { sessionListPath, sessionRow } from "../helpers/session-list";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 
@@ -18,11 +19,9 @@ test("pinned sessions keep their dragged order after reload and return to histor
     expect(session.ok()).toBe(true);
   }
   await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
-  await page.goto(`/projects/${project.id}`);
-  const panel = page.locator('[data-workbench-region="sidenav"]');
-  const row = (name: string) => panel.getByRole("option", { name, exact: true });
-  const open = row("Sessions");
-  await open.click();
+  await page.goto(sessionListPath(project.id));
+  const panel = page.locator('[data-workbench-region="main"]');
+  const row = (name: string) => sessionRow(page, name);
   const plan = row("Plan release");
   const research = row("Research");
   const history = row("Draft notes");
@@ -57,8 +56,6 @@ test("pinned sessions keep their dragged order after reload and return to histor
   await drag(research, plan, 3);
   await above(research, plan);
   await page.reload();
-  await expect(open.or(plan)).toBeVisible();
-  if (await open.isVisible()) await open.click();
   await above(research, plan);
   await above(plan, today);
   await drag(research, history, 8);

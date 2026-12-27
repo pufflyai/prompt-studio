@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { serializePageUrl } from "@pstdio/sdk/extensions";
 import { workspacePages } from "../helpers/installed-workspaces";
 import { isSessionChatAction } from "../helpers/session-chat-actions";
+import { isSessionList, sessionListPath, sessionRow } from "../helpers/session-list";
 import { showSideSession } from "../helpers/session-side-panel";
 import { openViewActions, viewAction } from "../helpers/view-actions";
 import { verifyExtensionModeSessionRestore, verifyModePanelState } from "./packaged-mode-panel-state";
@@ -200,11 +201,8 @@ export const verifyPackagedSessionMenus = async (
   await expect(createdTab).toBeVisible();
   await reopenWorkspace();
   await expect(page.getByRole("button", { name: "Hide Side Panel", exact: true })).toBeVisible();
-  await page.goto(`${baseUrl}/projects/${projectId}/sessions`);
-  const row = page.locator('[data-workbench-region="sidenav"]').getByRole("option", {
-    name: "Packaged session actions",
-    exact: true,
-  });
+  await page.goto(`${baseUrl}${sessionListPath(projectId)}`);
+  const row = sessionRow(page, "Packaged session actions");
   await row.focus();
   await page.keyboard.press("Shift+F10");
   await expect(page.getByRole("menu")).toHaveCount(1);
@@ -252,14 +250,11 @@ export const verifyPackagedSessionMenus = async (
   await viewAction(page, "Rename session").click();
   await page.getByRole("textbox", { name: "Session name" }).fill("Packaged renamed session");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(row).toBeHidden();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Packaged renamed session");
   await openViewActions(page);
   await viewAction(page, "Delete session").click();
   await page.getByRole("button", { name: "Delete session", exact: true }).click();
-  await expect(page).toHaveURL(
-    new RegExp(`/projects/${projectId}/extensions/pstdio.session-browser/conversations/compose$`),
-  );
+  await expect(page).toHaveURL(isSessionList);
   const deleted = await fetch(`${baseUrl}/v1/sessions/${session.id}`, { headers: authorization });
   expect(deleted.status).toBe(404);
   await verifyExtensionModeSessionRestore(page, projectId);

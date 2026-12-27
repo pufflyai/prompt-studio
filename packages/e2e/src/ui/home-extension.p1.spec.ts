@@ -1,6 +1,7 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { homeFrame, homePage } from "../helpers/home-loading";
 import { installPresentationTool } from "../helpers/presentation-tool";
+import { openSessionList } from "../helpers/session-list";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 
 const openDefaultPage = async (page: Page) => {
@@ -135,8 +136,8 @@ test("uninstalled Home leaves the project root on the existing empty panel", asy
   await expect(page.getByRole("option", { name: "Sessions", exact: true })).toBeVisible();
   await expect(emptyMain(page)).toBeVisible();
   await expect(page.locator('iframe[title="Home"]')).toHaveCount(0);
-  await page.getByRole("option", { name: "Sessions", exact: true }).click();
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
+  await openSessionList(page);
+  await page.goBack();
   await expect(emptyMain(page)).toBeVisible();
   await expect(page.getByRole("option", { name: "Notes", exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
@@ -145,8 +146,8 @@ test("uninstalled Home leaves the project root on the existing empty panel", asy
   await expect(
     page.locator('[data-workbench-region="main"] [data-workbench-view="pstdio.workspaces.view.workspaces"]'),
   ).toBeVisible();
-  await page.getByRole("option", { name: "Sessions", exact: true }).click();
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
+  await openSessionList(page);
+  await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/extensions/pstdio.workspaces/workspaces$`));
 });
 

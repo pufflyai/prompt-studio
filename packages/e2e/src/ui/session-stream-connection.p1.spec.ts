@@ -1,6 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
+import { openSessionList, sessionRow } from "../helpers/session-list";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, type Request, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
@@ -129,9 +131,8 @@ test("reuses one shared connection while switching observed sessions", async ({ 
       localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
     }, project.id);
     await page.goto(`/projects/${project.id}/`);
-    const sidenav = page.getByRole("region", { name: "Sidenav" }).first();
-    await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-    await sidenav.getByRole("option", { name: "Session A", exact: true }).click();
+    await openSessionList(page);
+    await sessionRow(page, "Session A").click();
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id]);
     await expect.poll(() => retained).toEqual([sessions[0]!.id]);
     const connection = watchConnections[0];
@@ -140,10 +141,17 @@ test("reuses one shared connection while switching observed sessions", async ({ 
     // An unobserved compose draft may have closed its earlier connection. Saved sessions
     // must share this live ownership period without keeping that hidden draft subscribed.
     const openedWithSessionA = opened;
-    await sidenav.getByRole("option", { name: "Session B", exact: true }).click();
+    const switchTo = async (title: string) => {
+      await openViewActions(page);
+      await viewAction(page, "Switch session").click();
+      const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
+      await picker.getByRole("textbox").fill(title);
+      await picker.getByRole("option", { name: title, exact: true }).click();
+    };
+    await switchTo("Session B");
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id, sessions[1]!.id]);
     await expect.poll(() => retained).toEqual([sessions[0]!.id, sessions[1]!.id]);
-    await sidenav.getByRole("option", { name: "Session A", exact: true }).click();
+    await switchTo("Session A");
     await expect(page.getByRole("log").getByText(/^Fake Agent: completed "Session A/)).toBeVisible();
     await expect(page.getByRole("log").locator("[data-chat-activity]").getByRole("status")).toBeVisible();
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id, sessions[1]!.id, sessions[0]!.id]);

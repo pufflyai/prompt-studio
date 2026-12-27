@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { e2eExtensions } from "../default-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
+import { openSessionList } from "../helpers/session-list";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { type Browser, chromium, expect, test } from "../scripts/playwright-test";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
@@ -57,11 +58,11 @@ test("warm default tools stay interactive while offline edits are inspected", as
     await signInBrowser(page, warm.descriptor);
     await page.goto(`${warm.baseUrl}/projects/${project.id}`);
     await expect(homePage(page)).toBeVisible();
-    const sidenav = page.locator('[data-workbench-region="sidenav"]');
-    await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-    await expect(sidenav.getByRole("button", { name: "Back to project", exact: true })).toBeVisible();
-    await sidenav.getByText("Sessions", { exact: true }).hover();
-    await sidenav.getByRole("button", { name: "New session", exact: true }).click();
+    await openSessionList(page);
+    await page
+      .locator('[data-workbench-region="main"]')
+      .getByRole("button", { name: "New session", exact: true })
+      .click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("New session");
     const usableMilliseconds = Math.round(performance.now() - started);
     await entered.promise;

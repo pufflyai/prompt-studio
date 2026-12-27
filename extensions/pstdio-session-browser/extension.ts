@@ -4,7 +4,6 @@ import {
   defineExtension,
   defineKeybinding,
   defineNavigationItem,
-  defineNavigationTree,
   definePage,
   definePlacement,
   defineStatusBarItem,
@@ -12,7 +11,6 @@ import {
   packageAsset,
   viewDataEvents,
   workbenchModes,
-  workbenchPages,
   workbenchResourceKinds,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
@@ -39,6 +37,7 @@ import { nativeSubmissionIndex } from "./src/native-submission";
 import {
   archive,
   create,
+  createFromList,
   fork,
   newInViewer,
   open,
@@ -51,7 +50,7 @@ import {
 import { actionBarPresentation, chatPresentation, treePresentation } from "./src/presentations";
 import { quotaAvailability } from "./src/quota-availability";
 import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
-import { renderConversation } from "./src/rich-views";
+import { renderConversation, renderSessions } from "./src/rich-views";
 import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
 import { composerControls, readSnapshot } from "./src/snapshot";
 import { conversationTab } from "./src/tab";
@@ -105,22 +104,13 @@ const compose = definePage({
   main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page", tab: conversationTab },
   slots: [],
 });
-const sessions = definePage({
-  id: "browse",
-  title: l10n("sessions.title", "Sessions"),
-  icon: "messages-circle",
-  path: "conversations",
-  mode: workbenchModes.project,
-  main: { kind: "group", default: compose.ref },
-  slots: [],
-});
 const session = definePage({
   id: "conversation",
   title: l10n("conversation.title", "Session"),
   icon: "message-circle",
   path: "conversation",
   mode: workbenchModes.project,
-  parent: sessions.ref,
+  parent: sessionBrowser.pages.sessions,
   resource: { kinds: [workbenchResourceKinds.session] },
   main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page", tab: conversationTab },
   panelView: viewer.ref,
@@ -132,7 +122,7 @@ const draft = definePage({
   icon: "message-circle",
   path: "conversations/new",
   mode: workbenchModes.project,
-  parent: sessions.ref,
+  parent: sessionBrowser.pages.sessions,
   resource: { kinds: [draftKind] },
   main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page", tab: conversationTab },
   panelView: viewer.ref,
@@ -153,12 +143,21 @@ const list = defineComponentView({
     searchable: true,
     searchPlaceholder: l10n("sessions.search", "Search sessions"),
     defaultExpandedNodeIds: ["workspace-sessions"],
-    structure: [{ id: "sessions", label: l10n("sessions.title", "Sessions"), collapsible: false }],
+    structure: [{ id: "sessions", collapsible: false }],
     refreshEvents: [viewDataEvents.sessionsChanged, sessionPinsChanged],
     body: browse,
     page: browsePage,
     onMove: pinDroppedSession,
   },
+});
+const sessions = definePage({
+  id: "browse",
+  title: l10n("sessions.title", "Sessions"),
+  icon: "messages-circle",
+  path: "conversations",
+  mode: workbenchModes.project,
+  main: { kind: "view", view: list.ref, cardinality: "one", presentation: "page" },
+  slots: [],
 });
 // Experiment behind the `sessions_widget_enabled` flag: global search covers sessions, so the widget has none.
 const widgetList = defineComponentView({
@@ -231,6 +230,7 @@ export default defineExtension({
     quotaAvailability,
     pinSession,
     create,
+    createFromList,
     newInViewer,
     open,
     copySessionId,
@@ -244,7 +244,7 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [renderConversation(conversation, links.ref), list, widgetList, listHeader, links],
+  views: [renderConversation(conversation, links.ref), renderSessions(list), widgetList, listHeader, links],
   pages: [sessions, compose, session, draft],
   placements: [viewer],
   statusBarItems: [sessionsStatus],
@@ -261,15 +261,6 @@ export default defineExtension({
         refreshEvents: [viewDataEvents.sessionsChanged],
         refreshFields: ["change_positions", "archived"],
       },
-    }),
-  ],
-  navigationTrees: [
-    defineNavigationTree({ id: "sessions", owner: sessions.ref, view: list.ref, resourceScope: "project" }),
-    defineNavigationTree({
-      id: "legacy-sessions",
-      owner: workbenchPages.sessions,
-      view: list.ref,
-      resourceScope: "project",
     }),
   ],
   commandPaletteResources: [search],

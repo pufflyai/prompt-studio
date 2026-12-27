@@ -65,6 +65,10 @@ const openSessionsView = async (page: import("@playwright/test").Page) => {
   await expect(dialog).toBeVisible();
   await dialog.getByRole("textbox").fill("> go to sessions");
   await dialog.getByText("Go to sessions", { exact: true }).click();
+  await page
+    .locator('[data-workbench-region="main"]')
+    .getByRole("button", { name: "New session", exact: true })
+    .click();
 };
 
 const fetchConversationMessages = async (request: import("@playwright/test").APIRequestContext, sessionId: string) => {

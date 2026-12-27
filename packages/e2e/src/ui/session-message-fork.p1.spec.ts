@@ -1,3 +1,4 @@
+import { sessionListPath, sessionRow } from "../helpers/session-list";
 import { expect, test } from "../scripts/session-test";
 import { createResourceActionsProject, prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
@@ -27,11 +28,8 @@ test("the reply footer forks its own message and keeps failed copies available f
     .poll(async () => (await (await request.get(`/v1/sessions/${source.id}`)).json()).status)
     .toBe("in_progress");
   await prepareResourceActionsDashboard(page, project.id);
-  await page.goto(`/projects/${project.id}/sessions`);
-  await page
-    .locator('[data-workbench-region="sidenav"]')
-    .getByRole("option", { name: "Two approaches", exact: true })
-    .click();
+  await page.goto(sessionListPath(project.id));
+  await sessionRow(page, "Two approaches").click();
   const reply = page.locator(`[data-chat-message-id="${first.id}"]`);
   await reply.hover();
   const button = reply.getByRole("button", { name: "Fork conversation", exact: true });

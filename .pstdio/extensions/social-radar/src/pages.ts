@@ -1,14 +1,14 @@
-import { defineNavigationItem, defineNavigationTree, definePage, workbenchModes } from "@pstdio/sdk/extensions";
-import { renderSettings, renderThread } from "./rich-views";
+import { defineNavigationItem, definePage, workbenchModes } from "@pstdio/sdk/extensions";
+import { renderAnalysis, renderRuns, renderSettings, renderThread, renderThreads } from "./rich-views";
 import { channelResource, runResource, settingsSection, threadResource } from "./store";
 import { digestView } from "./views/digest";
-import { radarTabTarget, radarTree } from "./views/navigation";
+import { radarTabTarget, runsView } from "./views/navigation";
 import { settingsMenu } from "./views/settings-menu";
 import { settingsView } from "./views/settings-view";
 import { threadsBoard } from "./views/threads-board";
 import { analysisView, threadSummaryView, threadView } from "./views/webviews";
 
-// One page owns the Sidenav level and the three peer tabs.
+// One page owns the four peer tabs.
 const radarPage = definePage({
   id: "radar",
   title: "Social radar",
@@ -17,11 +17,13 @@ const radarPage = definePage({
   mode: workbenchModes.project,
   main: { kind: "panels" },
   slots: [
-    { id: "radar", region: "main", item: { kind: "view", view: analysisView.ref, presence: "open" } },
-    { id: "threads", region: "main", item: { kind: "view", view: threadsBoard.ref, presence: "closed" } },
+    { id: "radar", region: "main", order: 1, item: { kind: "view", view: analysisView.ref, presence: "open" } },
+    { id: "threads", region: "main", order: 2, item: { kind: "view", view: threadsBoard.ref, presence: "open" } },
+    { id: "runs", region: "main", order: 3, item: { kind: "view", view: runsView.ref, presence: "open" } },
     {
       id: "settings",
       region: "main",
+      order: 4,
       tab: { query: () => ({ label: "Settings" }) },
       item: {
         kind: "binding",
@@ -75,14 +77,14 @@ const settingsPage = definePage({
 
 export const pages = [radarPage, threadsPage, threadPage, runPage, settingsPage];
 export const views = [
-  analysisView,
-  threadsBoard,
+  renderAnalysis(analysisView),
+  renderThreads(threadsBoard),
   renderThread(threadView, threadSummaryView.ref),
   threadSummaryView,
   digestView,
   renderSettings(settingsView, settingsMenu.ref),
   settingsMenu,
-  radarTree,
+  renderRuns(runsView),
 ];
 export const navigationItems = [
   defineNavigationItem({
@@ -93,14 +95,5 @@ export const navigationItems = [
     label: "Social radar",
     icon: "radar",
     action: radarTabTarget("radar"),
-  }),
-];
-export const navigationTrees = [
-  defineNavigationTree({
-    id: "radar",
-    owner: radarPage.ref,
-    slot: "content",
-    view: radarTree.ref,
-    resourceScope: "project",
   }),
 ];

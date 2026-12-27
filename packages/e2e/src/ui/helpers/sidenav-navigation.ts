@@ -12,12 +12,6 @@ export const getSidenavEntry = async (page: Page, label: string) => {
   return entry;
 };
 
-export const leaveSidenavLevel = (page: Page) =>
-  page
-    .locator('[data-workbench-region="sidenav"]')
-    .getByRole("button", { name: "Back to project", exact: true })
-    .click();
-
 export const openSidenavPanelMenu = (page: Page) =>
   page.locator('[data-workbench-panel-drag="sidenav"]').press("Shift+F10");
 

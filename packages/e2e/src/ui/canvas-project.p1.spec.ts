@@ -76,7 +76,7 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
     canvasProject.projectId = project.id;
-    // Opened before any build exists, the navigation tree must fill in once the watcher writes one.
+    // Opened before any build exists, the list must fill in once the watcher writes one.
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     await expect(page.getByText("UI Canvas", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
@@ -175,10 +175,9 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
   }
 });
 
-// Critical: the Canvas entry must always show a design or setup guidance, including after the
-// remembered design is removed while the person is on another page. Canvas designs open as a
-// tabless Main page, so navigation memory, not a pinned tab, remembers the last design.
-test("UI Canvas opens the last design or the first available canvas without a blank page", async ({
+// Critical: the Canvas entry must always list the current designs or show setup guidance, including
+// after a design is removed while the person is on another page. An opened design keeps its state.
+test("UI Canvas lists its designs and keeps an opened design's state without a blank page", async ({
   page,
   request,
   baseURL,
@@ -210,21 +209,26 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     const viewer = page.frameLocator('iframe[title="UI Canvas"]:visible');
+    const main = page.locator('[data-workbench-panel="main"]');
     const openCanvas = page.getByRole("option", { name: "UI Canvas", exact: true });
-    // Back to project only leaves the Sidenav level and keeps Main; Home replaces the design in Main.
-    const backToProject = page.getByRole("button", { name: "Back to project", exact: true });
     const home = page.getByRole("option", { name: "Home", exact: true });
-    await expect(viewer.locator("[data-ui-canvas-setup]")).toBeVisible();
+    const design = (name: string) => main.getByRole("option", { name, exact: true });
+    const openDesign = async (name: string) => {
+      await openCanvas.click();
+      await design(name).click();
+      await expect(page).toHaveURL(/canvases\/design/);
+    };
+    await expect(main.getByText("Start the canvas watcher", { exact: true })).toBeVisible();
     watcher = spawn("bun", [join(repoRoot, "packages/canvas/bin/pstdio-canvas.ts"), "watch", "--root", root], {
       stdio: "inherit",
     });
-    await expect(page).toHaveURL(/canvases\/design/);
-    const main = page.locator('[data-workbench-panel="main"]');
+    await expect(design("Button")).toBeVisible({ timeout: 30_000 });
+    await openDesign("Button");
     const frame = viewer.frameLocator('iframe[data-frame-ready="true"]:visible');
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
     await expect(main.getByRole("tablist")).toHaveCount(0);
     const viewerDocument = await viewer.locator("html").elementHandle();
-    await page.getByText("Secondary", { exact: true }).first().click();
+    await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
     await expect(main.getByRole("tablist")).toHaveCount(0);
     // The same live viewer owns the shared asset cache, while each example has its own sandbox.
@@ -238,15 +242,15 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await viewerDocument.dispose();
     await viewer.locator("[data-canvas-select]:visible").click();
     await frame.getByRole("textbox", { name: "Preview note" }).fill("Keep this draft");
-    await page.getByText("Button", { exact: true }).first().click();
+    await openDesign("Button");
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
-    await page.getByText("Secondary", { exact: true }).first().click();
+    await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Keep this draft");
-    await page.getByText("Third", { exact: true }).first().click();
+    await openDesign("Third");
     await expect(frame.getByRole("button", { name: "Third design" })).toBeVisible();
     await expect(viewer.locator("iframe[data-frame-ready]")).toHaveCount(2);
     await expect(viewer.locator('iframe[data-frame-story^="src/button.canvas.tsx#"]')).toHaveCount(0);
-    await page.getByText("Secondary", { exact: true }).first().click();
+    await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Keep this draft");
     // Button was evicted. Leave during its next asset request and reopen the design.
     const loading = Promise.withResolvers<void>();
@@ -261,33 +265,30 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
       { times: 1 },
     );
     try {
-      await page.getByText("Button", { exact: true }).first().click();
+      await openDesign("Button");
       await loading.promise;
-      await backToProject.click();
       await home.click();
       await expect(page).not.toHaveURL(/canvases/);
       const settled = page.waitForResponse("**/pstdio.canvas.command.preview.assets/execute");
       resume.resolve();
       await (await settled).finished();
-      await openCanvas.click();
+      await openDesign("Button");
     } finally {
       resume.resolve();
     }
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
-    await page.getByText("Secondary", { exact: true }).first().click();
+    await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
-    // Reload the chosen design, then reopen Canvas through project navigation.
+    // Reload the chosen design, then reopen it through project navigation.
     await page.reload();
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
-    await backToProject.click();
     await home.click();
-    await openCanvas.click();
+    await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
     await frame.getByRole("textbox", { name: "Preview note" }).fill("Draft across project navigation");
     const designViewer = await page.locator('iframe[title="UI Canvas"]:visible').elementHandle();
     const retainedDesign = await designViewer!.contentFrame();
     await designViewer!.dispose();
-    await backToProject.click();
     await home.click();
     // A build while the design is hidden must not replace its retained draft with a closed-viewer error.
     writeFileSync(
@@ -307,8 +308,9 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await expect(openCanvas).toBeVisible();
     await expect(retainedDesign!.locator("[data-ui-canvas-build-error]")).toHaveCount(0);
     await openCanvas.click();
+    await expect(design("Updated Third")).toBeVisible();
+    await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Draft across project navigation");
-    await backToProject.click();
     await home.click();
     rmSync(join(root, "src/secondary.canvas.tsx"));
     await expect
@@ -321,11 +323,12 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
         return result.outcome?.value?.canvases.map((canvas: { id: string }) => canvas.id);
       })
       .toEqual(["src/button.canvas.tsx", "src/third.canvas.tsx"]);
-    // Hidden views suspend reads. Removal must leave Home intact until Canvas is explicitly reopened.
+    // Hidden views suspend reads. The list must be current when Canvas is reopened.
     await expect(openCanvas).toBeVisible();
     await expect(page).not.toHaveURL(/canvases/);
     await openCanvas.click();
-    await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
+    await expect(design("Button")).toBeVisible();
+    await expect(design("Secondary")).toHaveCount(0);
   } finally {
     await stopChildProcess(watcher);
   }

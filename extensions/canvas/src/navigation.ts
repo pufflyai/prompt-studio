@@ -27,13 +27,15 @@ export const canvasPanel = definePlacement({
   mountStrategy: "keep-mounted",
   item: { kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref, cardinality: "many" } },
 });
+// The canvas list view, defined beside its data in extension.ts.
+const canvasList = { kind: "view" as const, id: "canvases" };
 export const homePage = definePage({
   id: "canvases",
   title: "UI Canvas",
   icon: canvasResource.icon,
   path: "canvases",
   mode: workbenchModes.project,
-  main: { kind: "view", view: canvasView.ref, cardinality: "one", presentation: "page" },
+  main: { kind: "view", view: canvasList, cardinality: "one", presentation: "page" },
   slots: [],
 });
 export const canvasPage = definePage({

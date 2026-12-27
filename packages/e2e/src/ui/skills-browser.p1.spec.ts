@@ -9,7 +9,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   page,
   request,
 }) => {
-  // Critical: automatic selection and closing details must keep instructions and supporting files accessible.
+  // Critical: choosing a skill and closing details must keep instructions and supporting files accessible.
   const input = folderProjectInput({ name: "Skill browser" });
   // Prepared fixtures carry source only in CI. Exercise a real install so this optional
   // extension gets its public dependencies without borrowing a default's node_modules.
@@ -41,33 +41,44 @@ test("opens an installed skill browser with native menus and preserves files acr
   const labels = await footer.getByRole("option").allTextContents();
   expect(labels.indexOf("Skills")).toBeLessThan(labels.indexOf("Settings"));
   const previousUrl = page.url();
-  await page.getByRole("option", { name: "Skills", exact: true }).click();
+  const openSkills = page.getByRole("option", { name: "Skills", exact: true });
+  const document = page.getByRole("region", { name: "Main", exact: true });
+  const skillRow = (title: string) => document.getByRole("option", { name: title, exact: true });
+  await openSkills.click();
+  await expect(document.getByText("Prompt Studio Skills", { exact: true })).toBeVisible();
+  const listUrl = page.url();
+  await skillRow(first.title).click();
   await expect(page).toHaveURL(/extensions\/pstdio.pstdio-skill-browser\/skill\?/);
   const menu = page.getByRole("group", { name: "Skill details", exact: true });
   const menuContent = menu.frameLocator("iframe");
   const details = page.getByRole("button", { name: "Skill details", exact: true });
   await details.click();
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
-  // Critical: Back must leave Skills rather than trigger automatic selection again.
+  // Back returns to the list, then leaves Skills.
   const initialSkillUrl = page.url();
-  await page.getByRole("button", { name: "Navigate back", exact: true }).click();
+  const back = page.getByRole("button", { name: "Navigate back", exact: true });
+  const forward = page.getByRole("button", { name: "Navigate forward", exact: true });
+  await back.click();
+  await expect(page).toHaveURL(listUrl);
+  await back.click();
   await expect(page).toHaveURL(previousUrl);
-  await page.getByRole("button", { name: "Navigate forward", exact: true }).click();
+  await forward.click();
+  await expect(page).toHaveURL(listUrl);
+  await forward.click();
   await expect(page).toHaveURL(initialSkillUrl);
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
-  await expect(page.getByText("Prompt Studio Skills", { exact: true })).toBeVisible();
-  await page.getByRole("option", { name: skill.title, exact: true }).click();
+  await openSkills.click();
+  await skillRow(skill.title).click();
   // The next skill starts with the panel that was open.
   await expect(menuContent.getByText(skill.name, { exact: true })).toBeVisible();
   await menuContent.getByText("references", { exact: true }).click();
   await menuContent.getByText("pages.md", { exact: true }).click();
-  const document = page.getByRole("region", { name: "Main", exact: true });
   await expect(document).toContainText("Pages and panels");
   await expect(document.getByLabel("File path references/pages.md", { exact: true })).toBeVisible();
   const supportingFileUrl = page.url();
-  await page.getByRole("option", { name: "Skills", exact: true }).click();
-  await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Navigate back", exact: true }).click();
+  await openSkills.click();
+  await expect(skillRow(first.title)).toBeVisible();
+  await back.click();
   await expect(page).toHaveURL(supportingFileUrl);
   await expect(document).toContainText("Pages and panels");
   await expect(menuContent.getByText("pages.md", { exact: true })).toBeVisible();

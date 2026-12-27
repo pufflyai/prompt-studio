@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { isSessionChatAction } from "./session-chat-actions";
+import { openSessionList } from "./session-list";
 import { openViewActions, viewAction } from "./view-actions";
 
 export const verifySessionTools = async (page: Page) => {
@@ -67,15 +68,10 @@ export const verifySessionTools = async (page: Page) => {
     .locator("[data-workbench-tab]")
     .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("data-workbench-tab")));
   const sidenav = page.locator('[data-workbench-region="sidenav"]');
-  await sidenav.getByRole("button", { name: "Back to project", exact: true }).click();
   await sidenav.getByRole("option", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(/\/extensions\/pstdio\.home\/home$/);
-  const homeUrl = page.url();
-  await sidenav.getByRole("option", { name: "Sessions", exact: true }).click();
-  await expect(sidenav.getByRole("button", { name: "Back to project", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(homeUrl);
-  await sidenav.getByText("Sessions", { exact: true }).hover();
-  await sidenav.getByRole("button", { name: "New session", exact: true }).click();
+  await openSessionList(page);
+  await main.getByRole("button", { name: "New session", exact: true }).click();
   await expect(page).toHaveURL(/\/conversations\/new\?/);
   await expect(breadcrumb).toContainText("New session");
   await expect(side.getByRole("tab")).toHaveCount(2);

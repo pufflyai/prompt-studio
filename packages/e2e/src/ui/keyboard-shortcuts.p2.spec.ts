@@ -1,5 +1,6 @@
 import { test as causalTest } from "../helpers/causal-evidence-test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { isSessionList } from "../helpers/session-list";
 import { expect, mergeTests, test as sessionTest } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { installShortcutReferenceExtension } from "./helpers/shortcut-reference-extension";
@@ -48,22 +49,34 @@ test("Go destinations use shortcut mode while history chords respect editing foc
   await page.keyboard.press("Alt+Shift+Space");
   await page.keyboard.press("g");
   await page.keyboard.press("s");
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  await expect(page).toHaveURL(isSessionList);
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
   const composer = page.locator(
     '[data-workbench-panel="main"] [data-testid="content-editable"][contenteditable="true"]',
   );
   const help = page.getByRole("button", { name: "Help", exact: true });
+  await page
+    .locator('[data-workbench-region="main"]')
+    .getByRole("button", { name: "New session", exact: true })
+    .click();
+  const draft = /\/conversations\/new\?/;
+  await expect(page).toHaveURL(draft);
   await expect(composer).toBeFocused();
   await page.keyboard.press("Alt+Shift+ArrowLeft");
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  await expect(page).toHaveURL(draft);
+  await help.focus();
+  await page.keyboard.press("Alt+Shift+ArrowLeft");
+  await expect(page).toHaveURL(isSessionList);
   await help.focus();
   await page.keyboard.press("Alt+Shift+ArrowLeft");
   await expect(page).toHaveURL(home);
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
   await help.focus();
   await page.keyboard.press("Alt+Shift+ArrowRight");
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  await expect(page).toHaveURL(isSessionList);
+  await help.focus();
+  await page.keyboard.press("Alt+Shift+ArrowRight");
+  await expect(page).toHaveURL(draft);
   await expect(page.getByRole("region", { name: "Keyboard shortcut mode", exact: true })).toBeHidden();
   await expect(composer).toBeFocused();
   // Shortcut help is available outside inputs; history restores the composer's focus.
@@ -86,7 +99,7 @@ test("direct panel shortcuts open, focus, move and close tabs without entering s
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
-  await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
+  await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations/compose`);
   await expect(page.getByRole("button", { name: "Help", exact: true })).toBeVisible();
   await expect(
     page.locator('[data-workbench-region="main"] [data-testid="content-editable"]').filter({ visible: true }),
@@ -326,7 +339,7 @@ test("main shortcuts navigate and open creation forms", { tag: "@smoke" }, async
   await page.goto(`/projects/${project.id}/tickets`);
   await expect(page.getByRole("option", { name: /^Notes/ }).first()).toBeVisible({ timeout: 30_000 });
   for (const [key, label, destination] of [
-    ["S", "Sessions", /\/extensions\/pstdio\.session-browser\/conversations\/compose$/],
+    ["S", "Sessions", /\/extensions\/pstdio\.session-browser\/conversations$/],
     ["W", "Workspaces", /\/workspaces$/],
     ["N", "Notes", /\/notes$/],
     ["K", "Tickets", /\/tickets$/],

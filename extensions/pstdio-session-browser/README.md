@@ -6,7 +6,7 @@ In the session list, a clock marks sessions started by automation and a bot mark
 
 New conversations show **Pending** until their first turn starts. Empty saved conversations use the same indicator; completed turns keep their completed status.
 
-The **Sessions** entry in project navigation shows a **New activity** dot when a conversation has new activity since you last viewed it. The dot clears when the last unseen change is viewed or its session leaves the list.
+**Sessions** in the project navigation opens the session list on its own page, with **New session** above it. The entry shows a **New activity** dot when a conversation has new activity since you last viewed it. The dot clears when the last unseen change is viewed or its session leaves the list.
 
 With the **Sessions widget** flag on (Dev tools → Flags), **Sessions** also appears in the status bar. Its popover lists pinned and recent sessions without search, opens them in the Side panel, and has **New session** in its header. G S opens it while the flag is on and the Sessions page while it is off.
 

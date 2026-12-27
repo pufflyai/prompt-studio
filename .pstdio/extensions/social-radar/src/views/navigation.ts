@@ -1,6 +1,5 @@
-import { type NavigationTarget, type TreeNode, workbenchPanels } from "@pstdio/sdk/extensions";
+import { defineCommand, type NavigationTarget, type TreeNode, workbenchPanels } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { commands } from "../commands";
 import { treePresentation } from "../presentations";
 import { isNewPost, type Run, type Thread } from "../schemas";
 import { readSettings } from "../settings";
@@ -9,7 +8,7 @@ import { newest, pageRef, radarChanged, runLabel, runRef, runsOf, threadsOf } fr
 import { plural } from "../text";
 import { sectionRef } from "./settings-menu";
 
-export const radarTabTarget = (id: "radar" | "threads" | "settings") => {
+export const radarTabTarget = (id: "radar" | "threads" | "runs" | "settings") => {
   const page = pageRef("radar");
   return {
     kind: "compound",
@@ -70,38 +69,27 @@ const runNode = (run: Run, threads: Thread[], names: Record<string, string>, pro
   };
 };
 
-export const radarTree = defineComponentView({
-  id: "radar-navigation",
-  title: "Social radar",
+export const openSettings = defineCommand({
+  id: "open-settings",
+  title: "Settings",
+  run: (ctx) => ctx.navigation.open(radarTabTarget("settings")),
+});
+
+export const runsView = defineComponentView({
+  id: "runs",
+  title: "Runs",
+  icon: "history",
   presentation: treePresentation,
   source: {
     refreshEvents: [radarChanged],
-    defaultExpandedSectionIds: ["runs"],
     async body(ctx) {
       const runs = newest(await runsOf(ctx).list(), (run) => run.startedAt).slice(0, 14);
       const threads = await threadsOf(ctx).list();
       const names = channelNames((await readSettings(ctx.settings)).channels);
       return [
         {
-          id: "pages",
-          collapsible: false,
-          nodes: [
-            { id: "radar", label: "Social radar", icon: "Radar", target: radarTabTarget("radar") },
-            { id: "threads", label: "Threads", icon: "List", target: radarTabTarget("threads") },
-            { id: "settings", label: "Settings", icon: "Settings", target: radarTabTarget("settings") },
-          ],
-        },
-        {
           id: "runs",
-          label: "Runs",
-          actions: [
-            {
-              id: "start-research",
-              label: "Start research session",
-              icon: "Play",
-              command: commands["start-research"].ref,
-            },
-          ],
+          collapsible: false,
           emptyState: { title: "No runs yet", description: "Start a research session, or wait for the 07:00 run." },
           nodes: runs.map((run) => runNode(run, threads, names, ctx.projectId)),
         },
