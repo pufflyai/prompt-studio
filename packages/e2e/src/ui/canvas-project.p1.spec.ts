@@ -324,6 +324,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await expect(design("Updated Third")).toBeVisible();
     await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Draft across project navigation");
+    const removedUrl = page.url();
     await home.click();
     rmSync(join(root, "src/secondary.canvas.tsx"));
     await expect
@@ -342,6 +343,10 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await openCanvas.click();
     await expect(design("Button")).toBeVisible();
     await expect(design("Secondary")).toHaveCount(0);
+    // An old link returns to the list instead of opening another design.
+    await page.goto(removedUrl);
+    await expect(page).toHaveURL(/canvases$/);
+    await expect(design("Button")).toBeVisible();
   } finally {
     await stopChildProcess(watcher);
   }

@@ -21,6 +21,8 @@ test("opens a moved canvas by its source path and shares the saved layout with i
   const opened = await commands.open.run(ctx, { canvas: id });
   expect(await commands.open.run(ctx, { canvas: source })).toEqual(opened);
   expect((await commands["canvas.read"].run(ctx, { canvas: source })).canvas?.items[0].preview.source).toBe(id);
+  ctx.resource = { type: "canvas", id: source };
+  expect(await commands.resolve.run(ctx, {})).toMatchObject({ id });
 
   const positions = { Default: { x: 120, y: 80 } };
   await commands["layout.update"].run(ctx, { canvas: source, change: { positions } });

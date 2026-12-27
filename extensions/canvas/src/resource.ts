@@ -1,5 +1,6 @@
 import { defineCommand, defineResourceKind } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "./build-mount";
+import { findCanvasEntry } from "./canvas-model";
 
 const canvasIcon = "gallery-thumbnails";
 
@@ -8,8 +9,8 @@ export const resolveCanvasCommand = defineCommand({
   title: "Resolve canvas",
   async run(ctx) {
     const build = await readBuild(buildFiles(ctx));
-    const canvas =
-      build.status === "ready" ? build.manifest.canvases.find((entry) => entry.id === ctx.resource?.id) : undefined;
+    // A link may name the file's current path; every link settles on the canvas's saved ID.
+    const canvas = build.status === "ready" ? findCanvasEntry(build.manifest, ctx.resource?.id) : undefined;
     if (!canvas) return null;
     return {
       ...ctx.resource,
