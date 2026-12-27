@@ -1,11 +1,12 @@
-import { Box } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createWorkbench, type TreeNode } from "../../../../model/index";
 import { WorkbenchTreeView } from "../../../../renderers/tree/tree-view";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
+import { WorkbenchStatusBar } from "../../../../shell/workbench/workbench-panels";
 
-const createFixture = (count: number) => {
+const createFixture = (count: number, widget = false) => {
   const workbench = createWorkbench();
   const sessions: TreeNode[] = [
     { id: "research", label: "Research", icon: "circle-check" },
@@ -17,6 +18,7 @@ const createFixture = (count: number) => {
   workbench.views.registerView({
     id: "sessions",
     title: "Sessions",
+    header: widget ? { viewId: "new-session" } : undefined,
     body: {
       kind: "tree",
       getChildren: (node) => node.children ?? [],
@@ -40,7 +42,7 @@ const createFixture = (count: number) => {
         },
         {
           id: "sessions",
-          label: "Sessions",
+          label: widget ? undefined : "Sessions",
           collapsible: false,
           nodes: sessions
             .filter((node) => !pinned.includes(node))
@@ -96,3 +98,36 @@ export default {
   description:
     "Drag a session into Pinned. Pinned rows make room for a new position. Dated history stays in order, even when you drop a pinned session there to unpin it.",
 } satisfies CanvasMeta;
+
+export const SessionWidgetKeyboard = () => {
+  const [workbench] = useState(() => {
+    const example = createFixture(1, true);
+    example.views.registerView({
+      id: "new-session",
+      title: "New session",
+      body: {
+        kind: "react",
+        render: () => (
+          <Button size="xs" variant="ghost" aria-label="New session">
+            +
+          </Button>
+        ),
+      },
+    });
+    example.statusBar.registerItem({
+      id: "sessions-widget",
+      label: "Sessions",
+      viewId: "sessions",
+      popoverViewId: "sessions",
+      slot: "leading",
+    });
+    return example;
+  });
+  return (
+    <WorkbenchThemeProvider>
+      <Box h="24rem" display="flex" alignItems="end">
+        <WorkbenchStatusBar workbench={workbench} />
+      </Box>
+    </WorkbenchThemeProvider>
+  );
+};
