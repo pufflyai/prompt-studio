@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { acknowledgeSlackEvent, readSlackMessage, type SlackInstallation, slackFileName } from "./slack-ingress";
 
+import { withSlackSenders } from "./slack-senders";
 import { openSlackIngress } from "./slack-socket";
 
 const install: SlackInstallation = { teamId: "T123", appId: "A123", botUserId: "U999" };
@@ -271,4 +272,24 @@ test.each([
   } finally {
     await server.stop(true);
   }
+});
+
+test("a cached sender cannot overtake an earlier reply during profile lookup", async () => {
+  const first = readSlackMessage(input, install)!;
+  const slow = Promise.withResolvers<string>();
+  const forwarded: string[] = [];
+  const ingest = withSlackSenders(
+    (id) => (id === first.senderId ? slow.promise : Promise.resolve("Cached")),
+    async (message) => {
+      forwarded.push(message.senderName!);
+      return "persisted";
+    },
+  );
+  const a = ingest(first);
+  const b = ingest({ ...first, senderId: "U456", eventId: "Ev456", messageTs: "1710000004.000001" });
+  await Bun.sleep(0);
+  expect(forwarded).toEqual([]);
+  slow.resolve("First");
+  expect(await Promise.all([a, b])).toEqual(["persisted", "persisted"]);
+  expect(forwarded).toEqual(["First", "Cached"]);
 });

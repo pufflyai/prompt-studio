@@ -1,4 +1,5 @@
 import type { WebClient } from "@slack/web-api";
+import type { IngressDisposition, SlackMessage } from "./slack-ingress";
 
 const displayName = (value: unknown) => {
   if (typeof value !== "string") return;
@@ -29,5 +30,20 @@ export const slackSenders = (client: WebClient) => {
   return (id: string) => {
     // Preserve the gateway's 2.5s persistence window within Slack's 3s acknowledgement deadline.
     return Promise.race([resolve(id), Bun.sleep(350).then(() => undefined)]);
+  };
+};
+
+// Lookups run concurrently. Order only the calls to ingest, without waiting for
+// persistence receipts or adding a separate lookup timeout per queued message.
+export const withSlackSenders = (
+  lookup: (id: string) => Promise<string | undefined>,
+  ingest: (message: SlackMessage) => Promise<IngressDisposition>,
+) => {
+  let previous = Promise.resolve();
+  return async (message: SlackMessage) => {
+    const ready = Promise.all([previous, lookup(message.senderId).catch(() => undefined)]);
+    previous = ready.then(() => undefined);
+    const [, senderName] = await ready;
+    return ingest(senderName ? { ...message, senderName } : message);
   };
 };

@@ -78,11 +78,14 @@ function messageContent(prompt: string) {
   const plain = prompt.replace(/^If you will act on this message, [^\n]*Prompt Studio posts them to Slack[^\n]*\n/, "");
   const slack = plain !== prompt;
   if (!slack) return { slack, actor: { name: "You" }, markdown: prompt };
-  const markdown = plain.replace(
-    /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|(?:This Slack thread is about your earlier alert|Answer questions and requests in this Slack thread)\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
-    "",
-  );
-  const encoded = / \[slack-sender=([\w-]{1,427})\]\n$/.exec(prompt.slice(0, prompt.length - plain.length))?.[1];
+  const metadata = /^\[slack-sender=([\w-]{0,427})\]\n/.exec(plain);
+  const encoded = metadata?.[1];
+  const markdown = plain
+    .slice(metadata?.[0].length ?? 0)
+    .replace(
+      /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|(?:This Slack thread is about your earlier alert|Answer questions and requests in this Slack thread)\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
+      "",
+    );
   const name = encoded && Buffer.from(encoded, "base64url").toString("utf8");
   const valid = name && !/[\p{C}\p{Zl}\p{Zp}\uFFFD]/u.test(name) && [...name].length <= 80;
   return { slack, actor: { name: (valid && name.trim()) || "Slack" }, markdown };

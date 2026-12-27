@@ -52,11 +52,11 @@ export const slackRequest = async (
   const message = decoded.trim() ? decoded : "(No message text.)";
   const service = event.teamId.startsWith("@") ? "the channel" : "Slack";
   opening = opening.replaceAll("Slack", service);
-  // Keep untrusted profile text out of the instructions. Only the generated first line
-  // carries metadata, so a message body or quoted alert cannot supply its own actor.
-  if (supervisor && service === "Slack" && typeof event.senderName === "string" && event.senderName) {
-    const encoded = Buffer.from(event.senderName).toString("base64url");
-    opening = `${opening.trimEnd()} [slack-sender=${encoded}]\n`;
+  // Keep profile text separate from instructions. Reserve the metadata line
+  // even without a name so a message cannot supply its own actor.
+  if (supervisor && service === "Slack") {
+    const name = typeof event.senderName === "string" ? event.senderName : "";
+    opening += `[slack-sender=${Buffer.from(name).toString("base64url")}]\n`;
   }
   const rootId = event.alertOccurrenceId
     ? (event.alertDeliveryId ?? `alert-${event.alertOccurrenceId}`)

@@ -401,7 +401,7 @@ test("the plan opening counts toward the Supervisor prompt limit with many share
   }));
   const extraFileNames = Array.from({ length: 30 }, (_, index) => `${"m".repeat(112)}-${index}.mov`);
   const { text } = await slackRequest(ctx, { ...event, extraFileNames }, files, planOpening, true);
-  expect(text.startsWith(`${planOpening.trimEnd()} [slack-sender=U2Ft]\n`)).toBe(true);
+  expect(text.startsWith(`${planOpening}[slack-sender=U2Ft]\n`)).toBe(true);
   expect(text.length).toBeLessThanOrEqual(maxRequestPromptLength);
   expect(text.length).toBeGreaterThan(maxRequestPromptLength - 300);
 });

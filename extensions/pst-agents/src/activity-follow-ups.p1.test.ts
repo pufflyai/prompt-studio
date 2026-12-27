@@ -9,7 +9,7 @@ import { mergeActivity } from "./ui/model";
 const plan =
   "If you will act on this message, first write one or two sentences saying what you will do, before you use any tools. Prompt Studio posts them to Slack right away, and your final answer follows as a new reply.\n";
 
-const namedPlan = (name: string) => `${plan.trimEnd()} [slack-sender=${Buffer.from(name).toString("base64url")}]\n`;
+const namedPlan = (name: string) => `${plan}[slack-sender=${Buffer.from(name).toString("base64url")}]\n`;
 
 const user = (requestId: string, text: string) => ({
   id: requestId,
