@@ -4,9 +4,9 @@ Share one query owner across views and project switches. Release optional observ
 
 ## Published support
 
-Retained finite-command queries were added in extension API **0.4.0**; retained account, Performance and preference queries and controlled presentation were added in **0.4.2**. These contracts are included in the published API **0.5.0** SDK/UI preview `0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77` ([publication](https://github.com/pufflyai/prompt-studio/actions/runs/43662124895)). Compatible host support was published in `0.48.0-nightly.20261117030256` ([host publication](https://github.com/pufflyai/prompt-studio/actions/runs/44007226995/job/133789772069)); follow the [Nightly channel](../getting-started/0001-install.md#choose-an-update-channel) for current desktop builds.
+Retained finite-command queries were added in extension API **0.4.0**. Retained account, Performance and preference queries and controlled presentation were added in **0.4.2**. Prompt Studio 0.48.0 and later include all of them.
 
-Use a host, SDK and UI that support the APIs your extension declares. Installing an SDK/UI preview alone does not add host behavior, and a local packed-package check does not establish publication.
+Use a host, SDK and UI that support the APIs your extension declares. Installing a newer SDK or UI package does not add host behavior.
 
 ## Choose the owner
 
@@ -76,7 +76,7 @@ Use `useWebviewCommandQuery(query, useWebviewVisibility())` for all readonly ser
 
 `DiffViewer` from `@pstdio/ui` also accepts a controlled `selectedPath` and `onSelectedPathChange`. Keep the selection in its presentation owner and pass it back to the component. The existing uncontrolled `defaultSelectedPath` behavior remains available. An unloaded diff body or a pending summary does not replace a valid controlled choice.
 
-These service and controlled-selection additions require the supporting host, SDK and UI. Publish them before independently released extensions adopt the new APIs. Existing account, performance and preference methods remain supported for unchanged consumers.
+The existing account, performance and preference methods still work.
 
 ## Declare changes once
 
@@ -218,4 +218,4 @@ Connect the same fixture pattern to the extension's own view or native adapter. 
 
 Record topology and actual counts in qualification evidence. Two iframes are not two users, a page reload is not an app restart, and JavaScript heap is not process physical footprint. Query owner counts do not establish whole-app native memory or idle-work budgets.
 
-*Updated at: 2026-11-17*
+*Updated at: 2026-12-27*

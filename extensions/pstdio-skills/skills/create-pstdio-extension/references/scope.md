@@ -36,7 +36,7 @@ pst extensions add /path/to/bookmarks --force
 pst extensions dev /path/to/bookmarks
 ```
 
-An absolute source path from the linked project works on every release. From the release after 0.43.x, `.`, `..`, `./x`, `../x`, `~/x`, and absolute paths are all local folders, and `pst extensions add .` works from any folder inside a linked project. On 0.43.1 and older, a bare `.` is read as a catalog name. Outside a linked project, newer releases print the exact command to run instead.
+`.`, `..`, `./x`, `../x`, `~/x`, and absolute paths are all local folders, and `pst extensions add .` works from any folder inside a linked project. Outside a linked project, `pst` prints the exact command to run instead.
 
 `add` uploads the source to the host, which installs dependencies, checks the extension, and turns it on for the project. Without `--force`, an existing install is refused. `dev` watches the source and refreshes the project on each save. Use `dev` while you work and `add --force` for a final install test.
 

@@ -4,6 +4,7 @@ import { activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { plannerActivity, routineFixture } from "./routine.test-fixture";
+import { previousPlanOpening } from "./supervisor-defaults";
 import { mergeActivity } from "./ui/model";
 
 const plan =
@@ -121,7 +122,10 @@ test("Activity shows channel messages without Slack instructions and keeps unans
   expect(turns[2].actor.name).toBe("You");
 });
 
-test("an alert reply stays in the routine thread and never exposes the automated prompt", async () => {
+test.each([
+  false,
+  true,
+])("alert replies hide the automated prompt (legacy turn without request ID: %s)", async (legacy) => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
   await ctx.storage.records.defineIndexes([runIndex]);
@@ -142,7 +146,9 @@ test("an alert reply stays in the routine thread and never exposes the automated
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
-      user(first.requestId, "Internal routine instructions"),
+      legacy
+        ? { ...user("previous", `${previousPlanOpening}Internal routine instructions`), sender: undefined }
+        : user(first.requestId, "Internal routine instructions"),
       answer("first", "I checked"),
       user(
         "alert-reply",

@@ -2,7 +2,7 @@
 
 The 0.44 release introduces these deprecations. They remain callable until the 0.45 breaking
 release. Do not remove an item until its deprecation has shipped in a stable SDK. See
-[API versioning](0014-api-versioning.md). Other PS-807 and PS-806 additions extend this inventory
+[API versioning](../extensions/0014-api-versioning.md). Other PS-807 and PS-806 additions extend this inventory
 in their owning PRs.
 
 | Deprecated surface | Replacement | Last maintained caller | Data conversion | Removal |
@@ -59,4 +59,4 @@ The API report covers the eight public SDK subpaths from `api-report-entries.jso
 is host-only and deprecated. Export aliases keep their existing type and runtime behavior for the
 window above. The 0.45 removal must inspect both SDK exports and real HTTP/bridge registrations.
 
-*Updated at: 2026-11-05*
+*Updated at: 2026-12-27*

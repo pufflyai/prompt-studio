@@ -97,13 +97,12 @@ pst agents setup claude-code
 
 This copies the skills into the project folder, where the agent reads them. Add `--global-skills` to install them in the agent's global settings folder instead. Run it again after you turn on a new extension. For example, Planner adds skills for its ticket workflow, and Prompt Studio Skills adds a skill for writing extensions. Prompt Studio also copies the skills into each workspace it prepares for a session.
 
-The installed skill folders are copies. To change a skill, edit its source in the extension that ships it, then reinstall or reload that extension. Edits to an installed copy can be lost:
+The installed skill folders are copies. To change a skill, edit its source in the extension that ships it, then reinstall or reload that extension. Edits to an installed copy can be lost.
 
-- From the release after 0.43.x, `pst agents setup` installs only missing skills and keeps existing skill folders. The automatic copy updates only files that Prompt Studio wrote and that nobody edited. To replace the installed folders of enabled skills with their source, and discard local edits, run `pst agents install-skills claude-code --force`.
-- In 0.43.x, `pst agents setup` and the automatic copy replace installed skill files with the source every time, so local edits in them are lost.
+`pst agents setup` installs only missing skills and keeps existing skill folders. The automatic copy updates only files that Prompt Studio wrote and that nobody edited. To replace the installed folders of enabled skills with their source, and discard local edits, run `pst agents install-skills claude-code --force`.
 
 To learn what the host and the harness each do, read [Agents and harnesses](../concepts/0003-agents.md). For every session command, see [CLI sessions](../../references/cli/0006-sessions.md).
 
 If an agent does not start, see [Troubleshooting](0005-troubleshooting.md).
 
-*Updated at: 2026-11-27*
+*Updated at: 2026-12-27*

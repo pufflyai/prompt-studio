@@ -12,7 +12,7 @@ test("narrow Supervisor Activity keeps schedule controls, hidden messages and mu
     380,
   );
   const schedule = frame.getByLabel("Upcoming actions", { exact: true });
-  await expect(schedule.getByRole("button")).toHaveCount(4);
+  await expect(schedule.getByRole("button")).toHaveCount(5);
   const rows = await schedule.locator(".chakra-timeline__item").evaluateAll((items) =>
     items.map((item) => {
       const title = item.querySelector<HTMLElement>("span[title]")!;

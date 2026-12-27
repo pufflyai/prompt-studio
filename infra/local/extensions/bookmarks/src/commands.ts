@@ -1,5 +1,5 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { type Bookmark, bookmarkStore, bookmarksChanged, setRead } from "./bookmarks";
+import { bookmarksChanged, createBookmark, readBookmarks, removeBookmarks, setRead } from "./bookmarks";
 
 export const bookmarkParams = {
   title: params.text({ label: "Title", required: true }),
@@ -14,9 +14,8 @@ export const addBookmark = defineCommand({
   palette: [{ label: "Add bookmark" }],
   params: bookmarkParams,
   async run(ctx, { title, url }) {
-    const bookmark: Bookmark = { id: crypto.randomUUID(), title, url, read: false };
     // Save first, then announce the change, so a refreshing view reads the new data.
-    await bookmarkStore(ctx.storage).put(bookmark.id, bookmark);
+    const bookmark = await createBookmark(ctx.storage, { title, url });
     await ctx.events.emit(bookmarksChanged, { ids: [bookmark.id] });
     return bookmark;
   },
@@ -31,8 +30,7 @@ export const listBookmarks = defineCommand({
     unread: params.boolean({ label: "Only unread" }),
   },
   async run(ctx, { unread }) {
-    // list() returns a plain array of the stored values.
-    const bookmarks = await bookmarkStore(ctx.storage).list();
+    const bookmarks = await readBookmarks(ctx.storage);
     return unread ? bookmarks.filter((bookmark) => !bookmark.read) : bookmarks;
   },
 });
@@ -47,9 +45,7 @@ export const toggleRead = defineCommand({
     rowId: params.text({ label: "Bookmark ID", required: true }),
   },
   async run(ctx, { rowId }) {
-    const bookmark = await bookmarkStore(ctx.storage).get(rowId);
-    if (!bookmark) throw new Error(`Bookmark not found: ${rowId}`);
-    const updated = await setRead(ctx.storage, rowId, !bookmark.read);
+    const updated = await setRead(ctx.storage, rowId);
     await ctx.events.emit(bookmarksChanged, { ids: [rowId] });
     return updated;
   },
@@ -65,8 +61,7 @@ export const deleteBookmarks = defineCommand({
     rowIds: params.list({ label: "Bookmark IDs", required: true }),
   },
   async run(ctx, { rowIds }) {
-    const store = bookmarkStore(ctx.storage);
-    for (const id of rowIds) await store.delete(id);
+    await removeBookmarks(ctx.storage, rowIds);
     await ctx.events.emit(bookmarksChanged, { ids: rowIds });
     return { deleted: rowIds };
   },

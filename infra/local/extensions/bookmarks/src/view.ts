@@ -1,5 +1,5 @@
 import { defineNavigationItem, definePage, defineView, workbenchModes } from "@pstdio/sdk/extensions";
-import { bookmarkStore, bookmarksChanged, setRead } from "./bookmarks";
+import { bookmarksChanged, readBookmarks, setRead } from "./bookmarks";
 import { addBookmark, bookmarkParams, deleteBookmarks, toggleRead } from "./commands";
 
 export const bookmarkTable = defineView({
@@ -44,7 +44,7 @@ export const bookmarkTable = defineView({
       await ctx.events.emit(bookmarksChanged, { ids: [row.id] });
     },
     async query(ctx) {
-      const bookmarks = await bookmarkStore(ctx.storage).list();
+      const bookmarks = await readBookmarks(ctx.storage);
       return {
         rows: bookmarks.map(({ id, title, url, read }) => ({ id, values: { title, url, read } })),
       };
