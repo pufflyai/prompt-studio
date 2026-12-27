@@ -246,7 +246,7 @@ test.each([
   });
   const checks: string[] = [];
   try {
-    const revision = await prepareExtensionRevision(f.sourcePath);
+    const revision = await prepareExtensionRevision(f.sourcePath, { extensionApiMode: legacyExtensionApi });
     const distDir = join(f.root, "prepared");
     mkdirSync(distDir);
     await Bun.write(join(distDir, "module.js"), "export default 'accepted';");
