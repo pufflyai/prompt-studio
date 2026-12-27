@@ -113,12 +113,20 @@ const planConvertedBase = (
     if (!local || !peer || local.kind !== peer.kind || !verifiedBase(local)) return false;
     if (touched.has(local.id)) bases.set(local.id, { local, peer });
   }
-  return { additions, recoverLocal, saveN: ids.saveN, bases };
+  return { additions, recoverLocal, saveN: ids.saveN, bases, remote, touched };
+};
+
+const isolatedCreation = (save: Save, row: RecordState | undefined, touched: ReturnType<typeof pendingIndex>) => {
+  if (!row || row.vdeleted || canonicalOf(row) || touched.get(row.id)?.length !== 1) return false;
+  const [change] = save.changes;
+  if (save.changes.length !== 1 || save.supersedes || change.del || change.unset || change.kind !== row.kind)
+    return false;
+  return isDeepStrictEqual(applyVisible({}, change, {}), row.val);
 };
 
 export const planConvertedPeer = (
   store: StoreReadView,
-  input: Adoption,
+  input: Adoption & { baseStateId?: string | null },
   device: string,
   before: PendingEntry[],
   policy?: OrderedPolicy,
@@ -126,20 +134,40 @@ export const planConvertedPeer = (
 ) => {
   const converted = planConvertedBase(store, input, device, before, policy, cached);
   if (!converted) return false;
-  for (const { save, batch } of before) {
+  // The sealed parent must identify our exact publication. After another compaction
+  // the relay no longer proves this ancestry, so keep the original text guard.
+  const resumed = input.upToSeq > 0 && input.baseStateId && input.baseStateId === store.meta().legacy?.foundingStateId;
+  const queue: PendingEntry[] = [];
+  const guarded: Save[] = [];
+  for (const entry of before) {
+    const { save, batch } = entry;
     if (batch !== null || save.device !== device) return false;
-    // A new text field has no shared graph. Do not mix it with an unrelated creation in the tail.
-    for (const change of save.changes)
-      for (const path of Object.keys(change.text ?? {})) if (!store.get(change.id)?.texts?.[path]) return false;
+    const newText = save.changes.some((change) =>
+      Object.keys(change.text ?? {}).some((path) => !store.get(change.id)?.texts?.[path]),
+    );
+    if (!newText) {
+      queue.push(entry);
+      continue;
+    }
+    const { id } = save.changes[0];
+    if (!resumed || converted.remote.has(id) || !isolatedCreation(save, store.get(id), converted.touched)) return false;
+    // The uncompacted tail can still contain an unrelated creation at this address.
+    // Refuse the whole save at ordering and retain the original draft for its author.
+    guarded.push(save);
+    queue.push({ save: { ...save, conditional: true, legacyCreate: true }, batch: null });
   }
-  const pending = reconcilePending(before, converted.bases);
+  const pending = reconcilePending(queue, converted.bases);
   if (!pending) return false;
   const plan = planAdoption(store, device, input, [...converted.additions, ...pending.queue]);
   return {
     ...plan,
     batch: {
       ...plan.batch,
-      outcomes: [...pending.outcomes, ...plan.batch.outcomes],
+      outcomes: [
+        ...guarded.map((save) => ({ save: save.id, status: "authored", detail: { save } })),
+        ...pending.outcomes,
+        ...plan.batch.outcomes,
+      ],
       recoverLocal: converted.recoverLocal,
       meta: { ...plan.batch.meta, saveN: converted.saveN, legacy: null, joined: true },
     },
