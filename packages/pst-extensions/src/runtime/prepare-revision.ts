@@ -213,7 +213,10 @@ export const acceptRevision = (
         : undefined);
     // Match readAcceptedRevision for this provider. A concurrently adopted
     // snapshot still participates even when it needs to be rebuilt first.
-    if (!runsOnThisHost(current, mode) && !canRebuildAdoptedSource(current, mode)) current = null;
+    // A provider conversion names the exact old acceptance it rebuilt. Keep
+    // that pointer in the comparison without authorizing its executable.
+    const replacing = mode.storage === "records" && expectedState && preparedRevisionState(current) === expectedState;
+    if (!replacing && !runsOnThisHost(current, mode) && !canRebuildAdoptedSource(current, mode)) current = null;
     if (
       expectedState !== undefined &&
       preparedRevisionState(current) !== expectedState &&

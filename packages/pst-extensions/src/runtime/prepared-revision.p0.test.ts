@@ -204,6 +204,13 @@ test.each([
   expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(updated.id);
 });
 
+test("the legacy host keeps a locally compatible extension on its adopted 0.7 snapshot after a rebuild", async () => {
+  const { source, inherited } = await adoptOnPreviousHost(EXTENSION_API_VERSION, fixture("^0.6.7"));
+  writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
+});
+
 test("rebundling unchanged 0.6 inputs keeps their verified install origin", async () => {
   const { source, inherited } = await adoptOnPreviousHost();
   const diagnostics: never[] = [];
