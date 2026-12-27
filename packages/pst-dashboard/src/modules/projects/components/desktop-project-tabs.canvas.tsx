@@ -32,15 +32,23 @@ const WindowControlsOverlayStory = () => {
       getParticipants: () => [{ id: "editor", label: "Alex" }],
       subscribe: () => () => {},
     });
-    workbench.modes.registerMode({ id: "project", activate() {} });
+    workbench.modes.registerMode({ id: "project", panels: ["main", "secondary"], activate() {} });
     workbench.views.registerView({ id: "project", title: "Project", body: { kind: "react", render: () => "Project" } });
+    workbench.views.registerView({ id: "output", title: "Output", body: { kind: "react", render: () => "Ready" } });
     workbench.pages.registerPage({
       id: "project",
       ref: page,
       path: "project",
       modeId: "project",
       main: { kind: "view", view: { kind: "view", id: "project" }, cardinality: "one" },
-      slots: [],
+      // Main fullscreen is available only when there is another panel to cover.
+      slots: [
+        {
+          id: "output",
+          region: "secondary",
+          item: { kind: "view", view: { kind: "view", id: "output" }, presence: "open" },
+        },
+      ],
     });
     selectDashboardProject(workbench, { id: "project", name: "Project" });
     workbench.pageLocations.switchProject("project");
