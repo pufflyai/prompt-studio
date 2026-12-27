@@ -180,6 +180,7 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
   if (update.sequence !== current.appliedSeq + 1) throw new Error("Relay sequence gap");
   const quarantine = async (error: unknown) => {
     input.signal.throwIfAborted();
+    replica.online = false;
     replica.store.commit({
       meta: { joined: true, appliedSeq: update.sequence, quarantined: [...current.quarantined, update.sequence] },
     });
