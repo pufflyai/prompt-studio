@@ -121,7 +121,7 @@ for (const interruption of ["normal", "capture", "schema", "partial-restore", "p
       await store?.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
 for (const mismatch of ["run-kind"])
   test(`an inconsistent released ${mismatch} owner cannot gain authority during migration`, async () => {

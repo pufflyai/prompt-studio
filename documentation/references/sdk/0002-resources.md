@@ -69,7 +69,7 @@ On the released API, `resources.allocateMany({ kind, count, idPrefix? })` alloca
 and consecutive shorthands for one kind in a single save and returns them in order.
 Later `allocate` calls continue after the batch. Use it when an extension creates many
 resources at once, such as an import, and save the resources themselves in
-`storage.records.commit` groups. It shares API 0.5.0.
+`storage.records.commit` groups. It needs API 0.5.0 or later.
 
 In the SQLite pilot, extension API 0.7 creates the initial record when it assigns a
 number. Call `ctx.resources.allocate({ kind, operationId, record })`. The top-level
@@ -116,7 +116,7 @@ Native owner views that show linked resources should include
 project-scoped dependency after committed link changes, including changes made by
 another client or through the CLI.
 
-On `main`, after 0.46.0 (API 0.3.1), extension commands can call
+From extension API 0.4.0, extension commands can call
 `ctx.resources.resolveMany(references)` with at most 100 references. The host
 deduplicates owner-qualified identities and groups each batch by its owner's
 `resolveMany` command. Results contain current owner information and qualified
@@ -137,8 +137,6 @@ resource list. Resolve the unique references across visible rows in batches,
 instead of making a request for each badge.
 
 ## Resource file paths
-
-Resource kind `paths` ship in `@pstdio/sdk` 0.44.0.
 
 Declare `paths` on a resource kind to open its files in the owner's UI. Each entry
 contains a workspace-relative `prefix` and a `resolve` command reference. Matching
@@ -192,9 +190,9 @@ number is saved locally. Use it to refresh displayed numbers and generated refer
 The host handles collision repair and alias storage; extensions need no sync code.
 Workspace numbers (`WS-`) are separate and do not use this API.
 
-### Bounded related history (unreleased API 0.4.2)
+### Bounded related history
 
-Use `ctx.resources.queryRelated({ resources, direction: "both", limit: 100 })`
+This needs extension API 0.5.0 or later. Use `ctx.resources.queryRelated({ resources, direction: "both", limit: 100 })`
 for one page of distinct related resources from the shared project link index.
 At most 100 selected references are accepted. `kind`, `owner`, and `excludeKinds`
 filter before pagination. A resource linked in both directions or to several
@@ -234,4 +232,4 @@ The first observation sets a quiet baseline. Later acknowledgements advance the 
 
 For a navigation item that reports aggregate activity, `client.resourceChanges.forNavigationItem(projectId, itemId)` checks whether any of its resources have a change since the current reader last saw them.
 
-*Updated at: 2026-12-03*
+*Updated at: 2026-12-27*

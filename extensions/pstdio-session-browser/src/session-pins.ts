@@ -7,6 +7,7 @@ import {
   l10n,
   params,
   type StorageGroup,
+  type StorageRecord,
   type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
 
@@ -55,34 +56,37 @@ const comparePins = (left: Pin, right: Pin) => {
   return left.sessionId < right.sessionId ? -1 : 1;
 };
 
-const readPinPage = async (storage: ExtensionStorageApi, cursor?: string) => {
-  const page = await storage.records.query({
+const queryPins = (storage: ExtensionStorageApi, cursor?: string) =>
+  storage.records.query({
     index: sessionPinsIndex.name,
     where: { field: "pinned", op: "eq", value: true },
     limit: 50,
     ...(cursor ? { cursor } : {}),
   });
-  const records = await storage.records.readMany(page.records.map((record) => record.recordId));
-  const pins: Pin[] = [];
+
+const savedPins = (records: StorageRecord[]) => {
+  const pins: (Pin & { recordId: string })[] = [];
   for (const record of records) {
     const value = recordValue(record.value);
     if (value.pinned !== true || typeof value.pinnedSessionId !== "string") continue;
     pins.push({
+      recordId: record.recordId,
       sessionId: value.pinnedSessionId,
       order: typeof value.order === "number" ? value.order : undefined,
       revision: record.revision,
     });
   }
-  return { pins, nextCursor: page.cursor ?? undefined };
+  return pins;
 };
 
 const readPinOrder = async (storage: ExtensionStorageApi) => {
   const pins: Pin[] = [];
   let cursor: string | undefined;
   do {
-    const page = await readPinPage(storage, cursor);
-    pins.push(...page.pins);
-    cursor = page.nextCursor;
+    const page = await queryPins(storage, cursor);
+    const records = await storage.records.readMany(page.records.map((record) => record.recordId));
+    pins.push(...savedPins(records));
+    cursor = page.cursor ?? undefined;
   } while (cursor);
   return pins.sort(comparePins);
 };
@@ -152,17 +156,37 @@ export const pinSession = defineCommand({
   },
   run: setSessionPinned,
 });
-export const readPinnedSessions = async (
-  ctx: ExtensionContextBase,
-  workspaceId?: string,
-  filter?: string,
-  cursor?: string,
-) => {
+
+interface PinQuery {
+  workspaceId?: string;
+  filter?: string;
+  cursor?: string;
+  history?: ReturnType<ExtensionContextBase["sessions"]["query"]>;
+}
+
+export const readPinnedSessions = async (ctx: ExtensionContextBase, input: PinQuery = {}) => {
   const storage = ctx.storage.scope({ type: "project" });
-  const { pins, nextCursor } = await readPinPage(storage, cursor);
-  const sessions = await Promise.all(pins.sort(comparePins).map((pin) => ctx.sessions.get(pin.sessionId)));
+  const [page, history] = await Promise.all([queryPins(storage, input.cursor), input.history]);
+  const sessions = new Map(history?.items.map((session) => [session.id, session]));
+  const indexed = new Set(page.records.map((record) => record.recordId));
+  // One snapshot for both sections. Each page contributes at most 50 of the 100 allowed keys.
+  const keys = new Set(indexed);
+  for (const id of sessions.keys()) keys.add(pinKey(storage, id));
+  const records = keys.size ? await storage.records.readMany([...keys]) : [];
+  const saved = savedPins(records);
+  const pinned = new Set(saved.map((pin) => pin.sessionId));
+  // A concurrent pin can already be in the history batch. With multiple pages it belongs on its own page.
+  const complete = !input.cursor && !page.cursor;
+  const pins = saved.filter((pin) => complete || indexed.has(pin.recordId)).sort(comparePins);
+  const ids = pins.map((pin) => pin.sessionId).filter((id) => !sessions.has(id));
+  if (ids.length) {
+    const missing = await ctx.sessions.query({ ids, limit: ids.length });
+    for (const session of missing.items) sessions.set(session.id, session);
+  }
+  const { workspaceId, filter } = input;
   return {
-    items: sessions
+    items: pins
+      .map((pin) => sessions.get(pin.sessionId))
       .filter((session) => session != null)
       .filter(
         (session) =>
@@ -170,6 +194,8 @@ export const readPinnedSessions = async (
           (!workspaceId || session.workspaceId === workspaceId) &&
           (!filter || session.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase())),
       ),
-    nextCursor,
+    nextCursor: page.cursor ?? undefined,
+    history: history?.items.filter((session) => !pinned.has(session.id)) ?? [],
+    historyCursor: history?.nextCursor ?? undefined,
   };
 };

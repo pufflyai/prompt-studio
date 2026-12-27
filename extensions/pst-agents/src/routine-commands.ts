@@ -24,6 +24,7 @@ const settings = {
     label: l10n("routines.cadence", "Schedule"),
     options: [
       { value: "daily", label: "Daily", localizedLabel: l10n("routines.daily", "Daily") },
+      { value: "weekly", label: "Every Monday", localizedLabel: l10n("routines.weekly", "Every Monday") },
       { value: "hourly", label: "Every hour", localizedLabel: l10n("routines.hourly", "Every hour") },
       {
         value: "every-two-hours",
@@ -38,7 +39,7 @@ const settings = {
     ],
   }),
   name: params.text({ label: "Name" }),
-  time: params.text({ required: true, label: "Daily time (HH:mm)" }),
+  time: params.text({ required: true, label: "Local time (HH:mm)" }),
   timezone: params.text({
     required: true,
     label: "Timezone",

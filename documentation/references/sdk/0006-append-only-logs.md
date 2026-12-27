@@ -1,6 +1,6 @@
 # Append-only logs
 
-Logs hold immutable entries such as comments, run events and device history. Declare each log in the extension definition, then use `ctx.storage.log`. This API is part of the unreleased PS-1016 change and requires matching host and SDK builds.
+Logs hold immutable entries such as comments, run events and device history. Declare each log in the extension definition, then use `ctx.storage.log`. It needs extension API 0.4 or later.
 
 ```ts
 export default defineExtension({
@@ -38,4 +38,4 @@ Following uses local and relay notifications. Abort the signal when the reader c
 
 For SDK tests, pass the same declaration to `createMemoryStorage({ logs: extension.storage.logs })` or `createMemoryStorageDevices({ logs: extension.storage.logs })`. The two-device helper preserves project relay order and independent device writers.
 
-*Updated at: 2026-11-06*
+*Updated at: 2026-12-27*

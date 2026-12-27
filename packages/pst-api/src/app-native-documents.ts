@@ -1,7 +1,7 @@
-import { hostname } from "node:os";
 import type { RouteDeps } from "./features/deps";
 import type { LegacyStorage } from "./features/legacy-storage";
 import type { createAppAccount } from "./services/account/app-account";
+import { nativeParticipantLabel } from "./services/account/participant-identity";
 import { createNativeDocumentService } from "./services/native-documents/documents";
 import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./services/native-documents/file-source";
 import { resolveNativeTextAccess } from "./services/native-documents/source-access";
@@ -12,7 +12,7 @@ import { createTextEditingService } from "./services/text-editing/service";
 
 const nativePresenceIdentity = async (account: ReturnType<typeof createAppAccount>["accountService"]) => {
   const { login } = await account.status();
-  return { label: (login?.email ?? "Local editor").slice(0, 64), deviceName: hostname().slice(0, 64) };
+  return nativeParticipantLabel(login);
 };
 
 export const createAppNativeDocuments = (

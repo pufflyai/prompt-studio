@@ -168,14 +168,9 @@
         "back": "擴充功能",
         "sourcePath": "來源資料夾",
         "configure": "設定",
-        "tabs": {
-          "contributions": "貢獻"
-        },
         "noContributions": "此擴充功能未宣告任何貢獻。",
         "noSettings": "此擴充功能未宣告任何設定。",
         "dangerZone": "危險區域",
-        "deleteHint": "刪除此擴充功能的檔案並將其從專案中移除。",
-        "copyCommand": "複製命令",
         "contributionKinds": {
           "harnesses": "代理程式執行環境",
           "commands": "命令",
@@ -189,13 +184,26 @@
           "themes": "主題",
           "navigationItems": "導覽項目",
           "commandPaletteResources": "命令面板資源",
-          "workspaceTypes": "工作區類型"
+          "workspaceTypes": "工作區類型",
+          "navigationTrees": "導覽樹"
         },
-        "deleteHintShared": "刪除此擴充功能的檔案。它將從所有使用它的專案中移除。",
-        "exportTitle": "匯出",
-        "exportHint": "將此擴充功能下載為 ZIP 檔案以便分享。",
-        "exportAction": "匯出擴充功能",
-        "exportFailed": "無法匯出擴充功能"
+        "exportFailed": "無法匯出擴充功能",
+        "projectAccess": "專案存取權限",
+        "capabilities": "網頁檢視功能",
+        "environment": "要求的環境變數",
+        "included": "包含的功能",
+        "source": "來源",
+        "extensionId": "擴充功能 ID",
+        "registry": "登錄庫",
+        "linkedFolder": "連結的資料夾",
+        "copyField": "複製{{field}}",
+        "copyFor": "複製{{name}}的指令",
+        "copied": "已複製",
+        "done": "完成",
+        "manage": "管理安裝",
+        "exportZip": "匯出為 ZIP",
+        "disableInstead": "如果只想在此專案中停用，請關閉此擴充功能。",
+        "alreadyDisabled": "此擴充功能已在本專案中關閉。"
       },
       "toggleAriaLabel": "切換 {{name}}",
       "toggleErrorTitle": "更新擴充功能失敗",

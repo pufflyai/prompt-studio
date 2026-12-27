@@ -28,7 +28,7 @@ The catalog supplies editable defaults. Enabling or disabling a tool preserves a
 explicit project choice and the shared workspace/session records. The alpha host
 removes old presentation aliases and selectors together with their callers. Deprecated
 SDK reference exports remain during migration; removing them is a separate breaking change.
-See [project composition](../extensions/0004-contribution-api.md#configure-project-composition).
+See [project composition](../extensions/0039-project-setup.md#configure-project-composition).
 
 ## Layers
 
@@ -336,7 +336,7 @@ The Channels integration tests in `pst-scripts` exercise the two installed packa
 
 The repository-owned `pst-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-27*
 
 ## Staged SQLite packages
 

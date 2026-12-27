@@ -17,6 +17,8 @@ export const findEnabledSource = (enabledSources: EnabledSource[], extensionId: 
   enabledSources.find(({ installedSource }) => installedSource.extension_id === extensionId);
 
 export type CommandEnvironmentInput = {
+  ownerApproval?: boolean;
+  protectInputs?: boolean;
   invocationAuthority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
   artifactMounts?: RuntimeArtifactMount[];
   extensionId: string;

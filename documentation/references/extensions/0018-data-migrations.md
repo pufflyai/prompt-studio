@@ -2,20 +2,12 @@
 
 Extensions own the versions and transformations of their stored data. Core provides these public helpers on `ctx.storage`.
 
-## Availability
-
-`ctx.storage.migrate`, `ctx.storage.readLegacy`, and the `legacyData` option of `createMemoryStorage` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them; in 0.43.1, `createMemoryStorage()` takes no options. Updating `@pstdio/sdk` alone does not add these methods to your app. See [App, SDK, and extension API versions](0014-api-versioning.md#app-sdk-and-extension-api-versions).
-
 ## Run a migration
 
 ```ts
-await ctx.storage.migrate(2, async (previousVersion) => {
+await ctx.storage.migrate(2, async (previousVersion, migration) => {
   if (previousVersion < 1) {
-    const legacy = await ctx.storage.readLegacy("old_notes");
-    for (const record of legacy?.records ?? []) {
-      if (typeof record.id !== "string") continue;
-      await ctx.storage.collection("notes").createIfAbsent(record.id, record);
-    }
+    await migration.moveCollection("notes", { keyPrefix: "note:" });
   }
   if (previousVersion < 2) {
     // Transform this extension's version-one records here.
@@ -29,7 +21,7 @@ Call the helper before accessing the extension's data. Use the same migration en
 
 The helper does not roll back callback writes. Make each step safe to retry and preserve newer user data with conditional creation. Do not call `migrate` recursively on the same storage scope.
 
-On `main`, the callback also receives `migration` as its second argument. Use
+The callback also receives `migration` as its second argument. Use
 `migration.id(sourceKey)` for records created by a migration. It derives the ID
 from the extension, workbench, storage scope, target version and stable key, so
 two devices and failed retries create the same records. Existing one-argument
@@ -39,7 +31,7 @@ Pass an optional prefix, such as `migration.id(sourceKey, "nt")`, for a lossless
 changing it changes the record ID. Migration IDs hash stable inputs without using
 the current time and do not sort by creation time. Existing record IDs stay unchanged.
 
-These additions ship in the release after 0.44.0. See the
+See the
 [ID and ordering guide](../../guides/sdk/0003-storage.md#create-records-and-arrange-items).
 
 ## Move a collection to records
@@ -78,20 +70,12 @@ await ctx.storage.migrate(3, async (previousVersion, migration) => {
 Collection attachments keep their item ID and stay readable through
 `collection(name).attachments(itemId)`. This method requires extension API 0.5.0.
 
-## Read retained source records
-
-Since 0.46 the host starts with a new database and keeps no retained tables, so it always resolves to `undefined` ([ADR 0103](../../adrs/0103-database-baseline-replaces-in-place-upgrades.md)). Older data is in the JSON export under `~/.pstdio/backups/`.
-
-Before 0.46, `readLegacy(source)` returned `{ version, records }` or `undefined`. The version named the schema immediately before the table was removed. Records keep their original column names and JSON values. Your extension validates and interprets them.
-
-The host read only retained tables and filtered records to the invoking project. A record with an existing extension instance owner is visible only to that instance. This API cannot read active tables, global records, or another project's data.
-
-The host retained the source after import and failure. Reading it does not acknowledge, delete, or transfer it. Existing project file IDs can be read with `ctx.files.readText`; imported content uses the ordinary extension attachment API.
+`ctx.storage.readLegacy` always returns `undefined`. Do not use it in new code.
 
 ## Test migration code
 
-`createMemoryStorage({ legacyData: { old_notes: { version: "old-schema", records: [...] } } })` from `@pstdio/sdk/testing` supplies retained-data fixtures. It implements scope-local migration versions and returns copies of source records. Test first import, retry after a partial write, newer-data preservation, and repeated calls.
+`createMemoryStorage` from `@pstdio/sdk/testing` implements scope-local migration versions. Test the first run, a retry after a partial write, keeping newer data, and repeated calls.
 
 See [ADR 0077](../../adrs/0077-extension-owned-data-migrations.md) for storage ownership and retention.
 
-*Updated at: 2026-10-24*
+*Updated at: 2026-12-27*

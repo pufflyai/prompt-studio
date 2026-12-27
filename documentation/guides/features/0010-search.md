@@ -55,8 +55,8 @@ export const artifactResources = defineCommandPaletteResource({
 ## Learn more
 
 - [Contributions](../../references/extensions/0004-contribution-api.md#contribution-surfaces) describes `commandPaletteResources`.
-- [Commands and processes](../../references/extensions/0003-command-and-process-api.md#commands) covers command options and resource parameters.
+- [Commands](../../references/extensions/0003-command-and-process-api.md#commands) covers command options and resource parameters.
 - [Commands](0003-commands.md) explains how one command runs from search, menus, and the terminal.
 - [Keyboard shortcuts](0016-keyboard-shortcuts.md) lists the shortcuts that search shows as hints.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-27*

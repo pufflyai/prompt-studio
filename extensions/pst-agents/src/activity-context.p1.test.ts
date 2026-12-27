@@ -28,7 +28,7 @@ test("Activity shows the next three enabled routines in order", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
   const initial = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
-  const routines = [await readRoutine(ctx, String(initial.records[0]!.fields.id))];
+  const routines = await Promise.all(initial.records.map(({ fields }) => readRoutine(ctx, String(fields.id))));
   for (const time of ["22:00", "03:45", "16:00", "09:20", "10:00"]) {
     routines.push(
       await createRoutine(ctx, { agentId: agent.id, name: `Task ${time}`, time, timezone: "UTC", prompt: "Review" }),

@@ -6,6 +6,7 @@ export type SlackMessage = {
   teamId: string;
   channelId: string;
   senderId: string;
+  senderName?: string;
   eventId: string;
   messageTs: string;
   threadTs: string;

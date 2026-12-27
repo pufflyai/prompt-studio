@@ -139,7 +139,7 @@ export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) 
     followUpSessionRoute,
     followUpSessionHandler(deps, (request) => origins.get(request)),
   );
-  routes.openapi(approveSessionRoute, approveSessionHandler(deps));
+  routes.openapi(approveSessionRoute, approveSessionHandler(deps, true));
   routes.openapi(updateSessionStatusRoute, updateSessionStatusHandler(deps));
   routes.openapi(createWorkspaceRoute, createWorkspaceHandler(deps));
   routes.openapi(listWorkspaceFilesRoute, listWorkspaceFilesHandler(deps));

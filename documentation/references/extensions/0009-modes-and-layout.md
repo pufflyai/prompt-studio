@@ -175,7 +175,7 @@ Each permission is independent. The active mode owns the policy; the saved mode 
 
 The booleans are optional and default to true. Unavailable panels reject opening and drops, and stale layouts cannot restore them. Commands validate before publishing navigation. Disallowed controls are omitted. A directional Show or Hide action requires its corresponding permission; a toggle requires both. Tab movement follows the destination panel's availability and `acceptsTabs` policy; Add choices never restrict an existing tab. Side moves left or right of Main. Navigation moves to the far left or right. Main and Bottom can flip their vertical order. The action bar supports all four outer edges. Placement choices persist per project and mode; Reset layout clears them. A mode that disables movement restores that region to its default position.
 
-`floatingPanels` is deprecated in favor of `regionSettings.side.floatable`. Panel `collapsible` is deprecated in favor of `canOpen`/`canClose`; it keeps its legacy drag-collapse behavior, including explicit Show/Hide, when new permissions are omitted. Panel menus still support `collapsible`. Publish this additive SDK and host release before adopting the new fields in separately released extensions.
+`floatingPanels` is deprecated in favor of `regionSettings.side.floatable`. Panel `collapsible` is deprecated in favor of `canOpen`/`canClose`; it keeps its legacy drag-collapse behavior, including explicit Show/Hide, when new permissions are omitted. Panel menus still support `collapsible`.
 
 Main page headers present breadcrumbs. When Main contains a tabbed view, the tabs appear below the page header. The view renders its controls in the content area. There is no Show/Hide header action. Auxiliary defaults still come from mode `regionSettings`; host and extension pages follow the same rules.
 
@@ -201,4 +201,4 @@ The host's Project mode and the workbench's [showcase examples](../../../package
 
 Host modes and extension modes use the same settings.
 
-*Updated at: 2026-12-26*
+*Updated at: 2026-12-27*

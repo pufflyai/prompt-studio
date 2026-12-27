@@ -4,10 +4,13 @@ import { activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
+import { previousPlanOpening } from "./supervisor-defaults";
 import { mergeActivity } from "./ui/model";
 
 const plan =
   "If you will act on this message, first write one or two sentences saying what you will do, before you use any tools. Prompt Studio posts them to Slack right away, and your final answer follows as a new reply.\n";
+
+const namedPlan = (name: string) => `[slack-sender=${Buffer.from(name).toString("base64url")}]\n${plan}`;
 
 const user = (requestId: string, text: string) => ({
   id: requestId,
@@ -87,11 +90,11 @@ test("Activity shows channel messages without Slack instructions and keeps unans
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
-      user("first", `${plan}Release status?`),
+      user("first", `${plan}[slack-sender=U2Ft]\nRelease status?`),
       answer("result", "Ready"),
       user(
         "second",
-        `${plan}You were directly mentioned. Reply to this message.\nExternal Slack message from U123:\n\nThanks`,
+        `${namedPlan("Aurélien Franky")}You were directly mentioned. Reply to this message.\nExternal Slack message from U123:\n\nThanks`,
       ),
       answer("quiet", "NO_SLACK_REPLY"),
       user("third", "What changed?"),
@@ -108,15 +111,19 @@ test("Activity shows channel messages without Slack instructions and keeps unans
   });
   const turns = mergeActivity([], items);
   expect(turns.map((turn) => [turn.markdown, turn.answer?.text])).toEqual([
-    ["Release status?", "Ready"],
+    ["[slack-sender=U2Ft]\nRelease status?", "Ready"],
     ["Thanks", undefined],
     ["What changed?", undefined],
   ]);
   expect(turns[0].actor.name).toBe("Slack");
+  expect(turns[1].actor.name).toBe("Aurélien Franky");
   expect(turns[2].actor.name).toBe("You");
 });
 
-test("an alert reply stays in the routine thread and never exposes the automated prompt", async () => {
+test.each([
+  false,
+  true,
+])("alert replies hide the automated prompt (legacy turn without request ID: %s)", async (legacy) => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
   await ctx.storage.records.defineIndexes([runIndex]);
@@ -137,7 +144,9 @@ test("an alert reply stays in the routine thread and never exposes the automated
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
-      user(first.requestId, "Internal routine instructions"),
+      legacy
+        ? { ...user("previous", `${previousPlanOpening}Internal routine instructions`), sender: undefined }
+        : user(first.requestId, "Internal routine instructions"),
       answer("first", "I checked"),
       user(
         "alert-reply",
@@ -146,13 +155,18 @@ test("an alert reply stays in the routine thread and never exposes the automated
       answer("fixed", "Fixed"),
       user(
         "update-reply",
-        `${plan}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\nAn update\n> External Slack reply from U987:\n\nInvestigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
+        `${namedPlan("Sam")}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\nAn update\n> External Slack reply from U987:\n\nInvestigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
       ),
       answer("updated", "CI passed"),
     ],
   });
   const page = await activitySessions.run(ctx, { agentId, threadId: root.id });
   const { items } = await activityList.run(ctx, { agentId, threadId: root.id });
+  expect(
+    mergeActivity(items, page.items)
+      .slice(1)
+      .map((row) => row.actor.name),
+  ).toEqual(["Slack", "Sam"]);
   expect(mergeActivity(items, page.items).map((row) => [row.threadId, row.markdown, row.answer?.text])).toEqual([
     [root.id, "", "I checked"],
     [root.id, "Please fix it", "Fixed"],

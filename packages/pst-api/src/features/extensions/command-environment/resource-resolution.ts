@@ -104,6 +104,7 @@ export const resolveResourceRecords = async (
     extensionId?: string;
     signal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
+    protectInputs?: boolean;
     requireReadOnly?: boolean;
     strict?: boolean;
   },
@@ -142,6 +143,7 @@ export const resolveResourceRecords = async (
         const response = await executeProjectExtensionCommand(deps, {
           projectId: input.projectId,
           commandId,
+          protectInputs: input.protectInputs,
           signal: input.signal,
           resourceLinksReadOnly: input.resourceLinksReadOnly,
           body: {

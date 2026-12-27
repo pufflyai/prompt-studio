@@ -40,12 +40,23 @@ export const threadPrompt = (event: Inbound, text: string, fileNote = "") => {
 };
 
 /** Builds the request from the staged message text and the outcome of each shared file. */
-export const slackRequest = async (ctx: CommandContext, event: Inbound, files: InboundFile[], opening = "") => {
+export const slackRequest = async (
+  ctx: CommandContext,
+  event: Inbound,
+  files: InboundFile[],
+  opening = "",
+  supervisor = false,
+) => {
   const decoded = await readInboundText(ctx, event);
 
   const message = decoded.trim() ? decoded : "(No message text.)";
   const service = event.teamId.startsWith("@") ? "the channel" : "Slack";
   opening = opening.replaceAll("Slack", service);
+  // Legacy root messages start immediately after the instructions. Only metadata
+  // before the instructions is distinguishable from their original text.
+  if (supervisor && service === "Slack" && typeof event.senderName === "string" && event.senderName) {
+    opening = `[slack-sender=${Buffer.from(event.senderName).toString("base64url")}]\n${opening}`;
+  }
   const rootId = event.alertOccurrenceId
     ? (event.alertDeliveryId ?? `alert-${event.alertOccurrenceId}`)
     : event.sentRootId;

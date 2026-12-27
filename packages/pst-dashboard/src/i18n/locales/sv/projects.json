@@ -152,14 +152,9 @@
         "back": "Tillägg",
         "sourcePath": "Källmapp",
         "configure": "Konfigurera",
-        "tabs": {
-          "contributions": "Bidrag"
-        },
         "noContributions": "Tillägget innehåller inga bidrag.",
         "noSettings": "Tillägget har inga inställningar.",
         "dangerZone": "Riskfyllda åtgärder",
-        "deleteHint": "Radera tilläggets filer och ta bort det från projektet.",
-        "copyCommand": "Kopiera kommando",
         "contributionKinds": {
           "harnesses": "Agentmiljöer",
           "commands": "Kommandon",
@@ -173,13 +168,26 @@
           "themes": "Teman",
           "navigationItems": "Navigeringsobjekt",
           "commandPaletteResources": "Resurser i kommandopaletten",
-          "workspaceTypes": "Typer av arbetsytor"
+          "workspaceTypes": "Typer av arbetsytor",
+          "navigationTrees": "Navigeringsträd"
         },
-        "deleteHintShared": "Radera tilläggets filer. Tillägget tas bort från alla projekt som använder det.",
-        "exportTitle": "Export",
-        "exportHint": "Hämta tillägget som en ZIP-fil för att dela det.",
-        "exportAction": "Exportera tillägget",
-        "exportFailed": "Det gick inte att exportera tillägget"
+        "exportFailed": "Det gick inte att exportera tillägget",
+        "projectAccess": "Projektåtkomst",
+        "capabilities": "Webbvyfunktioner",
+        "environment": "Begärda miljövariabler",
+        "included": "Det här ingår",
+        "source": "Källa",
+        "extensionId": "Tilläggs-ID",
+        "registry": "Register",
+        "linkedFolder": "Länkad mapp",
+        "copyField": "Kopiera {{field}}",
+        "copyFor": "Kopiera kommandot för {{name}}",
+        "copied": "Kopierat",
+        "done": "Klar",
+        "manage": "Hantera installation",
+        "exportZip": "Exportera som ZIP",
+        "disableInstead": "Om du vill sluta använda tillägget här kan du stänga av det i projektet.",
+        "alreadyDisabled": "Tillägget är redan avstängt i projektet."
       },
       "toggleAriaLabel": "Slå på eller av {{name}}",
       "toggleErrorTitle": "Det gick inte att ändra tilläggets status",

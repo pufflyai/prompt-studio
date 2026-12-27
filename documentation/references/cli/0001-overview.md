@@ -28,7 +28,7 @@ locale and the declared fallback text. This also applies to parameter guidance i
 
 A successful extension command normally prints its returned value as JSON. `--json` prints the full execution response, including `commandId` and `outcome`; check `outcome.ok` and read `outcome.value` on success. A failed or rejected execution exits with code 1. Core commands have their own output formats; check each command's help.
 
-The extension author must declare CLI access and connect the UI action to the command. A custom webview button is not automatically a CLI command. See [Make actions CLI-ready](../../guides/extensions/0007-cli-ready-actions.md) for authoring and [Commands and processes](../extensions/0003-command-and-process-api.md#cli-contributions) for flags and namespaces.
+The extension author must declare CLI access and connect the UI action to the command. A custom webview button is not automatically a CLI command. See [Make actions CLI-ready](../../guides/extensions/0007-cli-ready-actions.md) for authoring and [Commands](../extensions/0003-command-and-process-api.md#cli-contributions) for flags and namespaces.
 
 ## Core commands
 
@@ -43,6 +43,8 @@ The extension author must declare CLI access and connect the UI action to the co
 | `pst performance [snapshot]` | Print the desktop app's local performance snapshot as JSON, including capture history, workbench frame rate (`frameRate`) and paused extensions (`pausedExtensionIds`). See [Developer tools](../../guides/0003-developer-tools.md). |
 | `pst performance recordings <directory>` | Export saved performance JSONL files without starting monitoring. |
 | `pst update-channel [stable\|nightly]` | Print or change which builds the desktop app on this computer updates to. See [Install](../../guides/getting-started/0001-install.md#choose-an-update-channel). |
+| `pst login`, `pst logout` | Connect this device to Prompt Studio Cloud, or remove it. See [Runtime commands](0003-setup.md#pst-login-and-pst-logout). |
+| `pst cloud-deployment [origin]` | Show or change the Cloud deployment this device uses. See [Runtime commands](0003-setup.md#pst-cloud-deployment). |
 | `pst projects` | Create, link, inspect, and remove projects. |
 | `pst agents` | Discover harnesses and install skills. |
 | `pst sessions` | Run and inspect agent sessions. |
@@ -76,4 +78,4 @@ A success outcome exits with code 0. Other outcomes exit with code 1. Ctrl+C abo
 
 Resource discussion and structured implementation/review evidence are core commands under [`pst resources activity`](0012-resource-activity.md). The owner chooses which capabilities a resource supports; sessions keep their own conversation.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-27*

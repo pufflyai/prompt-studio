@@ -43,6 +43,6 @@ To offer a new kind of workspace, such as a remote machine, declare a provider w
 - [Projects and workspaces](../concepts/0001-projects-and-workspaces.md#workspaces) explains each workspace kind.
 - [CLI workspaces](../../references/cli/0005-workspaces.md) lists every workspace command.
 - [Local and remote work](../concepts/0004-local-and-remote.md) covers remote workspaces.
-- [Commands and processes](../../references/extensions/0003-command-and-process-api.md#workspace-cleanup) describes `ctx.workspaces`.
+- [Files, workspaces, and account](../../references/extensions/0034-context-services.md#workspace-cleanup) describes `ctx.workspaces`.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-27*
