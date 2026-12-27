@@ -60,3 +60,22 @@ export const followCamera = (state: BoardState, width: number, height: number) =
     y = height / 2 - centerY * zoom;
   if (zoom >= 0.000001 && Number.isFinite(x) && Number.isFinite(y)) return { x, y, zoom };
 };
+
+// Keep this guard for the entire follow session, including new presenter snapshots.
+export const followSession = () => {
+  let last: CanvasCamera | undefined;
+  return (board: LiveBoardAdapter, target: BoardState | null | undefined) => {
+    const local = board.read();
+    const same = (a: CanvasCamera) => a.x === local.camera.x && a.y === local.camera.y && a.zoom === local.camera.zoom;
+    if (last && !same(last)) return "navigated";
+    const camera = target && followCamera(target, local.width, local.height);
+    if (!camera) return "ended";
+    if (!same(camera)) board.previewCamera(camera);
+    last = board.read().camera;
+    return "following";
+  };
+};
+export const presenterView = (views: { viewId: string; state: BoardState | null }[], following?: string) => {
+  const active = views.filter((v) => v.state?.width);
+  return (active.find((v) => v.viewId === following) ?? active[0])?.viewId;
+};

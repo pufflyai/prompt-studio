@@ -5,8 +5,9 @@ import {
   type BoardEvents,
   type BoardState,
   boardState,
-  followCamera,
+  followSession,
   type LiveBoardAdapter,
+  presenterView,
   screenPoint,
 } from "./board-state";
 import type { CanvasCamera, CanvasPoint } from "./canvas.types";
@@ -96,10 +97,10 @@ const Marks = ({
   );
 };
 
-const sameCamera = (a: CanvasCamera, b: CanvasCamera) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 const useFollow = (board: LiveBoardAdapter, people: People) => {
   const [following, follow] = useState<string>();
   const [previous, remember] = useState<CanvasCamera>();
+  const update = useRef(followSession());
   const restore = useRef<CanvasCamera | undefined>(undefined);
   useEffect(
     () => () => {
@@ -110,22 +111,11 @@ const useFollow = (board: LiveBoardAdapter, people: People) => {
   const target = people.flatMap((p) => p.views).find((v) => v.viewId === following)?.state;
   useEffect(() => {
     if (!following) return;
-    let applied: CanvasCamera | undefined;
     const stop = () => follow(undefined);
     const apply = () => {
-      const local = board.read();
-      if (applied && !sameCamera(applied, local.camera)) {
-        restore.current = undefined;
-        return stop();
-      }
-      const camera = target && followCamera(target, local.width, local.height);
-      if (!camera) return stop();
-      if (sameCamera(camera, local.camera)) {
-        applied = local.camera;
-        return;
-      }
-      board.previewCamera(camera);
-      applied = board.read().camera;
+      const status = update.current(board, target);
+      if (status === "navigated") restore.current = undefined;
+      if (status !== "following") stop();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") stop();
@@ -146,6 +136,7 @@ const useFollow = (board: LiveBoardAdapter, people: People) => {
     following,
     onFollow: (id?: string) => {
       if (id && !following) {
+        update.current = followSession();
         restore.current = board.read().camera;
         remember(restore.current);
       }
@@ -294,7 +285,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
           visible={visible}
           available={available}
           onVisibility={show}
-          people={people.map((p) => ({ ...p, presenting: p.views.find((v) => v.state?.width)?.viewId }))}
+          people={people.map((p) => ({ ...p, presenting: presenterView(p.views, follow.following) }))}
           {...follow}
           onFollow={(id) => {
             share(false);

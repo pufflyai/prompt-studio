@@ -1,6 +1,7 @@
 import "@pstdio/ui/style.css";
 import { Button, Text } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView, type GuestHost, openResourceLive } from "@pstdio/sdk/extensions";
+import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import {
   type BoardEvents,
@@ -17,6 +18,7 @@ import type { commands } from "../extension";
 
 const size = { width: 160, height: 80 };
 const Board = ({ host }: { host: GuestHost }) => {
+  const visible = useWebviewVisibility();
   const viewport = useRef<HTMLDivElement>(null);
   const client = useMemo(() => createWebviewClient<typeof commands>(host), [host]);
   const [saved, accept] = useState<CanvasPoint>();
@@ -59,19 +61,38 @@ const Board = ({ host }: { host: GuestHost }) => {
     [],
   );
   useEffect(() => {
-    const stream = client.streams.watch();
+    if (!visible) {
+      board.cancelDrag();
+      return;
+    }
     let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    let stream: ReturnType<typeof client.streams.watch> | undefined;
     const consume = async () => {
-      for await (const card of stream) if (active) accept(card);
+      stream = client.streams.watch();
+      for await (const card of stream)
+        if (active) {
+          accept(card);
+          announce((value) => (value === "Reconnecting to saved card" ? "" : value));
+        }
+      return (await stream.outcome).ok;
     };
-    void consume().catch(() => {
-      if (active) announce("Cannot load saved card");
-    });
+    const connect = () => {
+      void consume()
+        .catch(() => false)
+        .then((ok) => {
+          if (!active) return;
+          if (!ok) announce("Reconnecting to saved card");
+          retry = setTimeout(connect, 2500);
+        });
+    };
+    connect();
     return () => {
       active = false;
-      void stream.cancel();
+      clearTimeout(retry);
+      void stream?.cancel();
     };
-  }, [client]);
+  }, [client, visible, board]);
   useEffect(() => {
     const changed = () => {
       for (const listener of listeners.current) listener();
@@ -141,7 +162,7 @@ const Board = ({ host }: { host: GuestHost }) => {
           Review card
         </Button>
       )}
-      <LiveBoard viewport={viewport} board={board} open={open} />
+      {visible && <LiveBoard viewport={viewport} board={board} open={open} />}
       <Text position="absolute" bottom="sm" left="sm" role="status">
         {notice}
       </Text>
