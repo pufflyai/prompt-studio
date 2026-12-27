@@ -293,6 +293,7 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     await editor.press("ArrowLeft");
     await editor.press("ArrowRight");
     await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(editor).toHaveAttribute("contenteditable", "false");
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(page.getByText(message, { exact: true })).toBeHidden();
     await verifyNativePublicTextEditor(page, "Original text");
@@ -533,7 +534,9 @@ test("keeps typing in the same editor when the first line names a new note", asy
     page.on("request", (request) => {
       if (request.url().includes("pstdio.notes.view.note-editor.file.load/execute")) documentReads.push(request.url());
     });
-    await page.keyboard.type("First line title");
+    // The first nonempty save names the note. Separate key events can cross
+    // the periodic save deadline, so supply this first edit as one input.
+    await page.keyboard.insertText("First line title");
     await expect(editor).toHaveText("First line title");
     releaseResolution.resolve();
     await resolutionForwarded.promise;
@@ -545,6 +548,10 @@ test("keeps typing in the same editor when the first line names a new note", asy
     await page.keyboard.press("End");
     await page.keyboard.type(" and keep typing");
     await expect(editor).toHaveText("First line title and keep typing");
+    await expectOpenNote(page, "First line title");
+    await expect(editor).toBeFocused();
+    expect(await mountedEditor!.evaluate((node) => node.isConnected)).toBe(true);
+    expect(documentReads).toEqual([]);
   } finally {
     releaseResolution.resolve();
     await page.unrouteAll({ behavior: "wait" });

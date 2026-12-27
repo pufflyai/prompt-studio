@@ -65,7 +65,13 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
             onOpenLink={props.onOpenLink}
             onSourceSelection={props.onSourceSelection}
             onActiveSectionChange={onActiveSectionChange}
-            isEditable={open && presentation.owns(session) && state.editable && !state.closing}
+            isEditable={
+              open &&
+              presentation.owns(session) &&
+              state.editable &&
+              !state.closing &&
+              state.error?.code !== "session_closed"
+            }
           />
         ) : (
           !error && <FileRendererLoading />
