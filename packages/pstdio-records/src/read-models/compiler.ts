@@ -105,7 +105,13 @@ export const compileModelBundle = (
   name(definition.id);
   if (!Number.isSafeInteger(definition.version) || definition.version < 1) invalid("Invalid model bundle version");
   if (!definition.models || !definition.plans) invalid("Model bundle needs models and named plans");
-  const fingerprint = modelHash(["row-local-model-v2", definition as unknown as Json, captured]);
+  // Rebuild maintained conditions that may have cached UTF-16 comparisons.
+  // Bundles without conditions can keep their existing materialized rows.
+  const hasConditions = Object.values(definition.models).some((model) =>
+    Object.values(model.fields).some((field) => field.derive?.kind === "condition"),
+  );
+  const layout = hasConditions ? "row-local-model-v3" : "row-local-model-v2";
+  const fingerprint = modelHash([layout, definition as unknown as Json, captured]);
   const id = modelHash([owner, definition.id, fingerprint]);
   const models = Object.fromEntries(
     Object.entries(definition.models).map(([key, model]) => [
