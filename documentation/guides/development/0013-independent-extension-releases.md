@@ -19,9 +19,11 @@ format; its `PSTDIO_EXTENSION_SEED_MANIFEST` points to the four packaged archive
 
 During SQLite qualification, both the default PGlite host and the opt-in
 Records host support extension API 0.7. Development builds use the checkout
-starters. A build with `PSTDIO_EXPERIMENTAL_SQLITE=1` prepares the starters
-with the pilot SDK. Stable and nightly releases keep using the shipping
-host's registry packages.
+starters on PGlite. The opt-in build (`PSTDIO_EXPERIMENTAL_SQLITE=1`)
+requires starters with Records declarations. Sessions still uses
+`storageIndexes` at this stage and fails that check. Use the cutover
+checkout for a full pilot build with migrated starters. Stable and nightly
+releases keep using the shipping host's registry packages.
 
 A fresh pilot install and an upgrade exercise different paths. An installed
 extension can still appear in the project inventory when its prepared runtime

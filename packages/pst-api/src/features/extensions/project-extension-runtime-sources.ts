@@ -9,6 +9,7 @@ import {
   normalizeExtensionSources,
   type PreparedExtensionRevision,
   readAcceptedRevision,
+  readRevisionForActivation,
 } from "pst-extensions";
 import { hashExtensionSourceAsync } from "./extension-preparation";
 import { preparePrebuiltHarnessRuntime } from "./prebuilt-harness-runtime";
@@ -119,7 +120,7 @@ export const createExtensionSourceCache = (input: {
     if (cached && !uncheckedPaths.has(key)) return cached.loading;
     uncheckedPaths.delete(key);
     const loading: Promise<CachedSource | null> = (async () => {
-      const accepted = await readAcceptedRevision(installedSource.source_path, extensionApiMode);
+      const accepted = await readRevisionForActivation(installedSource.source_path, extensionApiMode);
       const inspect = input.loadSources
         ? hashExtensionSourceAsync
         : (path: string) => inspectExtensionLoadKey(path, extensionApiMode);

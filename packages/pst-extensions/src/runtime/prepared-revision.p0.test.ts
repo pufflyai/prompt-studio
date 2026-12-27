@@ -176,8 +176,10 @@ const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${versi
 test.each([
   "0.6.6",
   "0.6.3",
+  EXTENSION_API_VERSION,
 ])("the legacy provider rebuilds an adopted %s snapshot without activating an offline draft", async (version) => {
   const { source, previous, inherited } = await adoptOnPreviousHost(version);
+  await stopExtensionPreparation();
   writeFileSync(join(source, "value.txt"), "draft");
   writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
   expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
@@ -200,6 +202,13 @@ test.each([
   const updated = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(source, updated, { expectedId: active?.id });
   expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(updated.id);
+});
+
+test("the legacy host keeps a locally compatible extension on its adopted 0.7 snapshot after a rebuild", async () => {
+  const { source, inherited } = await adoptOnPreviousHost(EXTENSION_API_VERSION, fixture("^0.6.7"));
+  writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
+  expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
 });
 
 test("rebundling unchanged 0.6 inputs keeps their verified install origin", async () => {
