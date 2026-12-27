@@ -83,7 +83,7 @@ export const setup = async (pair: Pair, save: () => Promise<void>) => {
       return value.login ? value : undefined;
     });
     await control(pair, "/grant-relay", { accountId: login.login!.accountId });
-    await evidence(pair, `${role} signed in`, { accountId: login.login!.accountId, deviceId: login.login!.deviceId });
+    await evidence(pair, `${role} signed in`);
   }
   const a = await status(pair, pair.owner!);
   const b = await status(pair, pair.member!);
@@ -101,6 +101,7 @@ export const setup = async (pair: Pair, save: () => Promise<void>) => {
   const invite = await membership<{ code: string }>(pair, pair.owner!, { op: "inviteCode", ...team(pair) });
   await membership(pair, pair.member!, { op: "acceptInviteCode", code: invite.code });
   assert.equal((await membership<unknown[]>(pair, pair.owner!, { op: "members", ...team(pair) }, true)).length, 2);
+  await evidence(pair, "distinct accounts and devices joined one team");
   await prepareProjects(pair, save);
 };
 export const prepareProjects = async (pair: Pair, save: () => Promise<void>) => {
@@ -177,6 +178,49 @@ const exchange = async (pair: Pair) => {
   );
   await evidence(pair, "bidirectional shared record sync passed", { forward, backward });
 };
+const reconnect = async (pair: Pair) => {
+  const owner = pair.owner!;
+  const member = pair.member!;
+  const relay = (action: "connect" | "disconnect") =>
+    exec(pair, owner, [
+      "bun",
+      "-e",
+      `
+      const response = await fetch("http://localhost/${action}", {
+        unix: "/workspace/cloud-team/relay-control.sock", method: "POST",
+      });
+      if (!response.ok) throw new Error("Relay control failed: " + response.status);
+    `,
+    ]);
+  const sync = (actor: Actor) => api<ProjectSyncStatus>(pair, actor, `/v1/account/projects/${pair.projectId}/sync`);
+  const read = async (actor: Actor, key: string) =>
+    (await runCommand<{ text: string } | null>(pair, actor, "read", { key }))?.text;
+  const edits = [
+    { actor: owner, peer: member, key: "owner", value: crypto.randomUUID() },
+    { actor: member, peer: owner, key: "member", value: crypto.randomUUID() },
+  ];
+  await relay("disconnect");
+  try {
+    for (const { actor, peer, key, value } of edits) {
+      await until(`${key} offline`, async () => (await sync(actor)).state === "offline");
+      await runCommand(pair, actor, "write", { key, value });
+      assert.equal(await read(actor, key), value);
+      assert.notEqual(await read(peer, key), value);
+    }
+    await evidence(pair, "both clients saved independent local edits while Relay was unavailable");
+  } finally {
+    await relay("connect");
+  }
+  for (const { actor, key } of edits) {
+    await until(`${key} converges after reconnect`, async () => {
+      const status = await sync(actor);
+      if (status.state !== "synced" || !status.offlineReady || status.pendingItems !== 0) return false;
+      for (const edit of edits) if ((await read(actor, edit.key)) !== edit.value) return false;
+      return true;
+    });
+  }
+  await evidence(pair, "both edits converged on both devices after Relay reconnected");
+};
 export const verify = async (pair: Pair) => {
   assert.ok(pair.required && pair.projectId && pair.teamId, "Run up first");
   const member = pair.member!;
@@ -225,6 +269,7 @@ export const verify = async (pair: Pair) => {
   );
   await denied(pair, member, `/v1/account/projects/${pair.hiddenProjectId}/download`, {}, "POST");
   await exchange(pair);
+  await reconnect(pair);
   const released = await membership<{ ok: true }>(pair, owner, {
     op: "unmanageExtension",
     ...team(pair),
@@ -260,8 +305,14 @@ export const verify = async (pair: Pair) => {
     const sync = await api<ProjectSyncStatus>(pair, owner, `/v1/account/projects/${pair.projectId}/sync`);
     return sync.state === "synced" && sync.pendingItems === 0;
   });
-  const retained = await runCommand<{ text: string }>(pair, member, "read");
-  assert.deepEqual(retained, before, "Removed member received a future shared edit");
+  // Force another discovery after upload and observe through a complete fixture renewal period.
+  await request(pair, member, `/v1/account/projects/${pair.projectId}/retry`, {});
+  const observeUntil = Date.now() + 30_000;
+  do {
+    await pause(2_000);
+    const retained = await runCommand<{ text: string }>(pair, member, "read");
+    assert.deepEqual(retained, before, "Removed member received a future shared edit");
+  } while (Date.now() < observeUntil);
   assert.equal((await runCommand<{ text: string }>(pair, owner, "read")).text, after);
   await denied(pair, member, "/v1/account/team-membership/read", { request: { op: "members", ...team(pair) } });
   await denied(pair, member, `/v1/account/projects/${pair.projectId}/download`, {}, "POST");

@@ -9,11 +9,12 @@ export const probeManifest = {
 };
 export const probeSource = `export default { commands: [
   { id: "read", ref: { kind: "command", id: "read" }, title: "Read shared value",
-    async run(ctx) { return (await ctx.storage.records.read(ctx.storage.records.id("shared")))?.value ?? null; } },
+    params: { key: { type: "string" } },
+    async run(ctx, params) { return (await ctx.storage.records.read(ctx.storage.records.id(params.key ?? "shared")))?.value ?? null; } },
   { id: "write", ref: { kind: "command", id: "write" }, title: "Write shared value", mutating: true,
-    params: { value: { type: "string", required: true } },
+    params: { key: { type: "string" }, value: { type: "string", required: true } },
     async run(ctx, params) {
-      await ctx.storage.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: ctx.storage.records.id("shared"), replace: { text: params.value } }] });
+      await ctx.storage.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: ctx.storage.records.id(params.key ?? "shared"), replace: { text: params.value } }] });
       return true;
     } },
 ] };`;
