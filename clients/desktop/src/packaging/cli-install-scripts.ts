@@ -11,7 +11,8 @@ const verifyDebianSidecar = `(
   rm -f -- "$receipt"
   cd '${debianResources}/bin'
   identity() {
-    stat --printf='%d:%i:%s:%.9Y:%.9Z\\n' pstdio pstdio.manifest.json
+    # Numeric seconds are rounded by uutils. Both implementations retain nanoseconds in UTC calendar fields.
+    TZ=UTC0 stat --printf='%d:%i:%s:%y:%z\\n' pstdio pstdio.manifest.json
   }
   before=$(identity)
   checksums=$(sha256sum pstdio pstdio.manifest.json)

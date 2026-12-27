@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  type BigIntStats,
   existsSync,
   lstatSync,
   mkdtempSync,
@@ -99,13 +100,14 @@ test.skipIf(process.platform !== "linux")(
       if (path.startsWith(debianState)) return path.replace(debianState, join(root, "state"));
       return root;
     };
-    const accepts = (changed?: string, mode?: bigint) =>
+    type Metadata = Pick<BigIntStats, "mode" | "uid" | "mtimeNs" | "ctimeNs">;
+    const accepts = (changed?: string, patch?: Partial<Metadata>) =>
       matchesDebianInstallation(bin, manifest, {
-        // Keep actual GNU stat identities from the unprivileged fixture. Only emulate ownership.
+        // Keep the installer’s file identities and emulate root ownership before each tampering check.
         inspect: (path) => {
           const stat = lstatSync(translate(path), { bigint: true });
-          stat.uid = path === changed && !mode ? 1000n : 0n;
-          if (path === changed && mode) stat.mode = mode;
+          stat.uid = 0n;
+          if (path === changed) Object.assign(stat, patch);
           return stat;
         },
         read: (path) => readFileSync(translate(path), "utf8"),
@@ -122,11 +124,17 @@ test.skipIf(process.platform !== "linux")(
       debianState,
       debianReceipt,
     ]) {
-      expect(accepts(entry)).toBe(false);
-      expect(accepts(entry, 0o120755n)).toBe(false);
+      expect(accepts(entry, { uid: 1000n })).toBe(false);
+      expect(accepts(entry, { mode: 0o120755n })).toBe(false);
       const mode = lstatSync(translate(entry), { bigint: true }).mode;
-      expect(accepts(entry, mode | 0o020n)).toBe(false);
-      expect(accepts(entry, mode | 0o002n)).toBe(false);
+      expect(accepts(entry, { mode: mode | 0o020n })).toBe(false);
+      expect(accepts(entry, { mode: mode | 0o002n })).toBe(false);
+    }
+    for (const file of ["pstdio", "pstdio.manifest.json"]) {
+      const entry = join(debianResources, "bin", file);
+      const stat = lstatSync(translate(entry), { bigint: true });
+      expect(accepts(entry, { mtimeNs: stat.mtimeNs + 1n })).toBe(false);
+      expect(accepts(entry, { ctimeNs: stat.ctimeNs + 1n })).toBe(false);
     }
 
     const original = readFileSync(receipt, "utf8");

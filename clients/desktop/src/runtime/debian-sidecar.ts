@@ -12,10 +12,15 @@ const disk = {
 
 const protectedEntry = (stat: BigIntStats) => stat.uid === 0n && (stat.mode & 0o022n) === 0n;
 
-// Match GNU stat's %.9Y and %.9Z without coercing nanoseconds to floating point.
-const stamp = (value: bigint) => `${value / 1_000_000_000n}.${String(value % 1_000_000_000n).padStart(9, "0")}`;
+// Match LC_ALL=C TZ=UTC0 stat %y and %z exactly. Keep the fractional second out of Date.
+const stamp = (value: bigint) => {
+  const second = 1_000_000_000n;
+  const fraction = ((value % second) + second) % second;
+  const utc = new Date(Number((value - fraction) / 1_000_000n)).toISOString().slice(0, 19).replace("T", " ");
+  return `${utc}.${String(fraction).padStart(9, "0")} +0000`;
+};
 const identity = (stat: BigIntStats) =>
-  [stat.dev, stat.ino, stat.size, stamp(stat.mtimeNs), stamp(stat.ctimeNs)].join(":");
+  [stat.dev, BigInt.asUintN(64, stat.ino), stat.size, stamp(stat.mtimeNs), stamp(stat.ctimeNs)].join(":");
 
 // Only dpkg owns this receipt. Any uncertainty falls back to checking the full artifact.
 export const matchesDebianInstallation = (binaryChecksum: string, manifestChecksum: string, files = disk) => {
