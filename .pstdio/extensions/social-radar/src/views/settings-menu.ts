@@ -1,6 +1,8 @@
-import { defineView, type NavigationTarget, type ResourceRef, type TreeNode } from "@pstdio/sdk/extensions";
+import type { NavigationTarget, ResourceRef, TreeNode } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { needsLogin, pausedChannelIds } from "../channel-state";
 import { commands } from "../commands";
+import { treePresentation } from "../presentations";
 import { type Channel, readSettings } from "../settings";
 import { builtInChannels } from "../sites";
 import { channelResource, newest, pageRef, radarChanged, runsOf, settingsSection } from "../store";
@@ -47,11 +49,11 @@ const channelIcon = (channel: Channel, paused: boolean, loginNeeded: boolean) =>
 };
 
 /** Lists the sections and channels that can open inside the current Settings viewer. */
-export const settingsMenu = defineView({
+export const settingsMenu = defineComponentView({
   id: "settings-menu",
   title: "Settings sections",
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     refreshEvents: [radarChanged],
     defaultExpandedSectionIds: ["channels"],
     async body(ctx, { renderer }) {

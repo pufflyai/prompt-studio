@@ -1,15 +1,10 @@
-import {
-  defineNavigationTree,
-  definePage,
-  defineResourceKind,
-  defineView,
-  l10n,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineNavigationTree, definePage, defineResourceKind, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { activityPage, agentStateView, openProjectAgent } from "./agent-directory";
 import { agentActivityView, settingsSections, settingsTarget } from "./agent-ui-views";
 import { agentsChanged } from "./events";
 import { activityPageReference } from "./navigation";
+import { treePresentation } from "./presentations";
 import { agentKind, agentRef, projectSupervisor } from "./profiles";
 import { runKind } from "./runs";
 
@@ -34,11 +29,11 @@ const agentPage = definePage({
   slots: [],
 });
 
-const supervisorTree = defineView({
+const supervisorTree = defineComponentView({
   id: "supervisor-navigation",
   title,
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     refreshEvents: [agentsChanged],
     defaultExpandedNodeIds: ["supervisor"],
     async body(ctx) {

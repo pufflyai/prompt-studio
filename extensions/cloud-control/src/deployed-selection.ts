@@ -11,7 +11,7 @@ import { stopDeployedWorkspaceWorker } from "./deployed-machine";
 import { deployedMachineIdentity, recordMachineAction } from "./deployed-machine-resource";
 import { deployedMachineId, workspaceMutationSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
-import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
+import { changed, deployedMachineKind } from "./resources";
 
 export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess) {
   const account = access ? workspaceAccountKey(access) : null;
@@ -122,7 +122,6 @@ export const deleteDeployedMachine = defineCommand({
   id: "deployed.machine-delete",
   title: l10n("cloud-workspaces.delete-machine", "Delete machine"),
   mutating: true,
-  menus: [{ slot: deployedMachineActionsSlot, icon: "trash-2" }],
   params: {
     confirmed: params.boolean({ label: l10n("cloud-workspaces.confirm-delete", "Confirm delete"), default: false }),
   },

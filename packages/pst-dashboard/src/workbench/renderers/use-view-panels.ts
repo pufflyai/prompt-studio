@@ -127,7 +127,9 @@ export const useViewPanels = (
     if (narrow) return choice === undefined ? onlyTree && panel.defaultOpen : choice === panel.id;
     // Closing the tree beside a file does not close it where it is all there is.
     if (onlyTree && panel.defaultOpen) return chosen[chosenId(panel)] ?? true;
-    return chosen[chosenId(panel)] ?? saved[savedId(panel)] ?? last[panel.id] ?? defaults.includes(panel);
+    // Choosing a file must not close the tree it was chosen from.
+    const opensByDefault = defaults.includes(panel) || (workspaceFiles && Boolean(panel.defaultOpen));
+    return chosen[chosenId(panel)] ?? saved[savedId(panel)] ?? last[panel.id] ?? opensByDefault;
   };
   const open: ViewPanelChild[] = [];
   for (const panel of panels) {

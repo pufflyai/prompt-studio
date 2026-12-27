@@ -36,6 +36,7 @@ import { createMachineProvider } from "./src/machines";
 import { machinesView, templatesView, workspacesView } from "./src/native-tables";
 import { commands as relayCommands } from "./src/relay/commands";
 import { deployedInstanceKind, deployedMachineKind, instanceKind, machineKind, templateKind } from "./src/resources";
+import { renderDeployments, renderMachine, renderMachines, renderWorkspaces } from "./src/rich-views";
 import { selectionCommands } from "./src/selection-commands";
 import { tableCommands } from "./src/table-commands";
 import { deleteTemplateRow, openCatalog, saveTemplate, viewTemplateRow } from "./src/template-commands";
@@ -56,6 +57,7 @@ import {
   instancesPage,
   navigation,
   relayMonitoringView,
+  renderInstances,
 } from "./src/workbench";
 import { workspaceHistoryCommands } from "./src/workspace-history-view";
 import { monitoringCommands } from "./src/workspace-monitoring-commands";
@@ -166,22 +168,22 @@ export default defineExtension({
   workspaceTypes: [createMachineProvider()],
   resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind],
   views: [
-    workspacesView,
+    renderWorkspaces(workspacesView),
     cloudDevicesView,
     cloudLogsView,
     relayMonitoringView,
-    templatesView,
-    machinesView,
+    renderInstances(templatesView),
+    renderInstances(renderMachines(machinesView)),
     catalogView,
     templateFileView,
-    deployedMachinesView,
+    renderDeployments(deployedMachinesView),
     deployedTemplatesView,
     psxView,
     usersView,
-    deployedTestOutputView,
-    deployedWorkspaceLogsView,
+    renderMachine(deployedTestOutputView),
+    renderMachine(deployedWorkspaceLogsView),
     workspaceMonitoringView,
-    workspaceMonitoringDetailView,
+    renderMachine(workspaceMonitoringDetailView),
   ],
   pages: [instancesPage, instancePage, deployedPage, deployedMachinePage, catalogPage, templatePage],
   navigationItems: [navigation],

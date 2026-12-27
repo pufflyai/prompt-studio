@@ -9,17 +9,19 @@ import {
   workbenchCommands,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { actionBarPresentation } from "./presentations";
 import { readIndex } from "./read-index";
 import { changed } from "./records";
 import { resolveWorkspace } from "./repository";
 import { ruleTarget } from "./targets";
 
-export const header = defineView({
+export const header = defineComponentView({
   id: "book-actions",
   title: l10n("book.actions", "Decision Book actions"),
-  body: {
-    kind: "actionBar",
-    orientation: "horizontal",
+  presentation: actionBarPresentation,
+  source: {
+    orientation: "horizontal" as const,
     refreshEvents: [changed],
     async query(ctx) {
       const { workspace } = await resolveWorkspace(ctx);
@@ -63,6 +65,8 @@ const webview = (id: string, title: string, path: string, actions?: ViewRef) =>
     },
   });
 export const view = webview("book", "Decision Book", "./view.tsx");
+// Side shows the same book content with a way to its page. The page itself uses the view above.
+export const panelView = webview("book-panel", "Decision Book", "./view.tsx");
 export const tabs = [
   webview("decisions", "Decisions", "./decisions-view.ts", header.ref),
   webview("ideas", "Ideas", "./ideas-view.ts", header.ref),

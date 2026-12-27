@@ -1,4 +1,4 @@
-import type { MarmaladeAction, MarmaladeLayer, MarmaladeState } from "./marmalade.types";
+import type { MarmaladeAction, MarmaladeDocumentSettings, MarmaladeLayer, MarmaladeState } from "./marmalade.types";
 import { marmaladeBlendModes } from "./marmalade-blend-modes";
 import { setMarmaladeProperties, validateColor, validateLayerDimension } from "./marmalade-layer-properties";
 import {
@@ -55,7 +55,13 @@ const create = (state: MarmaladeState, action: Extract<MarmaladeAction, { type: 
     color: fill,
   };
   if (action.kind === "text")
-    Object.assign(layer, { kind: "text", text: "Your text", fontSize: 40, color: action.color ?? "#ffffff" });
+    Object.assign(layer, {
+      kind: "text",
+      text: "Your text",
+      fontSize: 40,
+      // White type suits the sample's dark artwork and would vanish on a filled artboard.
+      color: action.color ?? (state.document.background ? "#1a1a1a" : "#ffffff"),
+    });
   if (action.kind === "ellipse") layer.shape = "ellipse";
   if (action.kind === "brush")
     Object.assign(layer, {
@@ -83,6 +89,20 @@ const adjustments = (state: MarmaladeState, action: Extract<MarmaladeAction, { t
   }
   layer.adjustments = next;
 };
+const documentSettings = (state: MarmaladeState, changes: Partial<MarmaladeDocumentSettings>) => {
+  for (const [key, value] of Object.entries(changes)) {
+    if (key === "title") {
+      if (typeof value !== "string" || !value.trim()) throw new Error("Give the document a title");
+      state.document.title = value.trim();
+    } else if (key === "width" || key === "height") {
+      validateLayerDimension(value);
+      state.document[key] = value as number;
+    } else if (key === "background") {
+      if (value !== "") validateColor(value);
+      state.document.background = value as string;
+    } else throw new Error("Unknown document setting");
+  }
+};
 const selectionAction = (state: MarmaladeState, type: "duplicate" | "delete" | "group" | "ungroup") => {
   const roots = selectedRoots(state);
   if (!roots.length) throw new Error("Select a layer");
@@ -90,7 +110,6 @@ const selectionAction = (state: MarmaladeState, type: "duplicate" | "delete" | "
   for (const layer of block) editable(state, layer);
   if (type === "delete") {
     state.document.layers = state.document.layers.filter((layer) => !block.includes(layer));
-    state.expandedIds = state.expandedIds.filter((id) => !block.some((layer) => layer.id === id));
     state.selectedIds = [];
   } else if (type === "duplicate") {
     const ids = new Map(block.map((layer) => [layer.id, crypto.randomUUID()]));
@@ -116,7 +135,6 @@ const selectionAction = (state: MarmaladeState, type: "duplicate" | "delete" | "
     );
     state.document.layers = state.document.layers.flatMap((layer) => [...(subtrees.get(layer.id) ?? []), layer]);
     state.selectedIds = roots.map((layer) => ids.get(layer.id)!);
-    state.expandedIds.push(...block.filter((layer) => layer.kind === "group").map((layer) => ids.get(layer.id)!));
   } else if (type === "group") {
     if (!roots.every((layer) => layer.parentId === roots[0].parentId))
       throw new Error("Select layers in the same group");
@@ -139,7 +157,6 @@ const selectionAction = (state: MarmaladeState, type: "duplicate" | "delete" | "
     state.document.layers = state.document.layers.filter((layer) => !block.includes(layer));
     for (const layer of roots) layer.parentId = group.id;
     state.document.layers.splice(index, 0, group, ...block);
-    state.expandedIds.push(group.id);
     state.selectedIds = [group.id];
   } else {
     if (!roots.every((layer) => layer.kind === "group")) throw new Error("Select a group");
@@ -154,29 +171,36 @@ const selectionAction = (state: MarmaladeState, type: "duplicate" | "delete" | "
     }
     state.document.layers = state.document.layers.filter((layer) => !roots.includes(layer));
     state.selectedIds = children;
-    state.expandedIds = state.expandedIds.filter((id) => !roots.some((layer) => layer.id === id));
+  }
+};
+const selectionProperties = (
+  state: MarmaladeState,
+  { ids, changes }: Extract<MarmaladeAction, { type: "selection-properties" }>,
+) => {
+  if (!ids.length) throw new Error("Select a layer");
+  for (const id of new Set(ids)) {
+    const layer = findLayer(state, id);
+    editable(state, layer);
+    if (changes.opacity !== undefined) {
+      range(changes.opacity, 0, 1);
+      layer.opacity = changes.opacity;
+    }
+    if (changes.blendMode !== undefined) {
+      if (layer.kind === "group") throw new Error("Blend modes are available for individual layers only");
+      if (!marmaladeBlendModes.some((mode) => mode.id === changes.blendMode)) throw new Error("Unknown blend mode");
+      layer.blendMode = changes.blendMode;
+    }
+    if (changes.color !== undefined) setMarmaladeProperties(layer, { color: changes.color });
   }
 };
 export const applyMarmaladeAuthoring = (state: MarmaladeState, action: MarmaladeAction) => {
   switch (action.type) {
-    case "selection-properties": {
-      if (!action.ids.length) throw new Error("Select a layer");
-      for (const id of new Set(action.ids)) {
-        const layer = findLayer(state, id);
-        editable(state, layer);
-        if (action.changes.opacity !== undefined) {
-          range(action.changes.opacity, 0, 1);
-          layer.opacity = action.changes.opacity;
-        }
-        if (action.changes.blendMode !== undefined) {
-          if (layer.kind === "group") throw new Error("Blend modes are available for individual layers only");
-          if (!marmaladeBlendModes.some((mode) => mode.id === action.changes.blendMode))
-            throw new Error("Unknown blend mode");
-          layer.blendMode = action.changes.blendMode;
-        }
-      }
+    case "document":
+      documentSettings(state, action.changes);
       break;
-    }
+    case "selection-properties":
+      selectionProperties(state, action);
+      break;
     case "create":
       create(state, action);
       break;
@@ -190,6 +214,7 @@ export const applyMarmaladeAuthoring = (state: MarmaladeState, action: Marmalade
     case "delete":
     case "group":
     case "ungroup":
+      if (action.ids) state.selectedIds = [...new Set(action.ids)];
       selectionAction(state, action.type);
       break;
     default:

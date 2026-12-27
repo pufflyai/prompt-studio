@@ -4,6 +4,7 @@ import { readExampleState, writeExampleState } from "./example-state";
 import type { StateChange } from "./state-changes";
 import { type ExampleName, exampleNames, exampleResources } from "./state-defaults";
 import { examplesChanged } from "./state-events";
+import { writeIssues } from "./zipline-history";
 
 const nameParam = () =>
   params.select({ required: true, options: exampleNames.map((value) => ({ value, label: value })) });
@@ -28,6 +29,7 @@ export const updateState = defineCommand({
   params: { name: nameParam(), changes: params.json<StateChange[], { required: true }>({ required: true }) },
   async run(ctx, input) {
     const name = exampleName(input.name);
+    if (name === "zipline") return { name, state: await writeIssues(ctx, input.changes) };
     const state = await writeExampleState(ctx.storage, name, input.changes);
     await ctx.events.emit(examplesChanged, { name });
     return { name, state };

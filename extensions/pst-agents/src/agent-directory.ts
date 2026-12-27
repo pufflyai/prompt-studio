@@ -1,16 +1,17 @@
 import {
   defineCommand,
   definePage,
-  defineView,
   type ExtensionContextBase,
   l10n,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { agentActivityView } from "./agent-ui-views";
 import { agentsChanged, changed } from "./events";
 import { activityPageReference } from "./navigation";
+import { controlsPresentation } from "./presentations";
 import { createAgent, projectSupervisor, settingsSchema } from "./profiles";
 import { supervisorInstructions } from "./supervisor-defaults";
 
@@ -69,11 +70,11 @@ export const activityPage = definePage({
   slots: [],
 });
 
-export const agentStateView = defineView({
+export const agentStateView = defineComponentView({
   id: "agent-state",
   title: l10n("agents.enabled", "Supervisor On"),
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents: [agentsChanged],
     async query(ctx, { renderer }) {
       if (!renderer.resource) throw new Error("Open Supervisor.");

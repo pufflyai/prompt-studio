@@ -5,7 +5,6 @@ import { getDeployed, openNamedDeployedPreview, usesCloudAccount, workspaceTarge
 import { canOpenDeployedPreview } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn, workspaceMutationSignIn } from "./lab-navigation";
 import { type ControllerMachine, machinePath } from "./machines";
-import { deployedMachineActionsSlot } from "./resources";
 import { openPreview } from "./testing/preview-bridge";
 
 export { canOpenDeployedPreview } from "./deployed-machine-resource";
@@ -14,7 +13,6 @@ export const openDeployedPreview = defineCommand({
   id: "deployed.preview-open",
   title: l10n("cloud-workspaces.open-app-preview", "Open app preview"),
   cli: true,
-  menus: [{ slot: deployedMachineActionsSlot, icon: "external-link", when: { metadata: { canOpenPreview: true } } }],
   params: {
     previewName: params.text({ label: l10n("cloud-workspaces.preview-name", "Preview name") }),
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), resolvedFrom: "resource" }),

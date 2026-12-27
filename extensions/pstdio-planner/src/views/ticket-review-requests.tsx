@@ -1,17 +1,9 @@
 import "@pstdio/ui/style.css";
 import { Stack, Text } from "@chakra-ui/react";
-import {
-  createWebviewClient,
-  createWebviewQueryClient,
-  defineExtensionView,
-  type GuestHost,
-  type PropsStore,
-  type ResourceRef,
-} from "@pstdio/sdk/extensions";
-import { useWebviewScope } from "@pstdio/sdk/extensions/react";
+import { createWebviewClient, type GuestHost, type ResourceRef } from "@pstdio/sdk/extensions";
+import { createReactView, useWebviewScope } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme, ScrollArea } from "@pstdio/ui";
-import { useState, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { useState } from "react";
 import { PlannerReadError } from "./planner-read-error";
 import { RequestWindowControls } from "./review-requests/request-window";
 import { RequestsPanel } from "./review-requests/requests-panel";
@@ -47,28 +39,17 @@ function TicketRequests(props: { client: TicketRequestsClient; resource: Resourc
   );
 }
 
-function TicketRequestsRoot(props: { host: GuestHost; propsStore: PropsStore<HostProps> }) {
-  const { host, propsStore } = props;
+function TicketRequestsRoot({ host, resource }: HostProps & { host: GuestHost }) {
   const [client] = useState(() => createWebviewClient<TicketRequestsCommands>(host));
   const scope = useWebviewScope(client.queries);
-  const { resource } = useSyncExternalStore(propsStore.subscribe, propsStore.get);
   if (!resource) return <Text p="md">Open a ticket to read its requests.</Text>;
   return (
     <TicketRequests key={JSON.stringify([scope, resource.type, resource.id])} client={client} resource={resource} />
   );
 }
 
-export default defineExtensionView<HostProps>({
-  render({ mount, host, propsStore }) {
-    const root = createRoot(mount);
-    root.render(
-      <ChakraProvider value={psTheme}>
-        <TicketRequestsRoot host={host} propsStore={propsStore} />
-      </ChakraProvider>,
-    );
-    return () => {
-      root.unmount();
-      createWebviewQueryClient(host).dispose();
-    };
-  },
-});
+export default createReactView<HostProps>(({ host, props }) => (
+  <ChakraProvider value={psTheme}>
+    <TicketRequestsRoot host={host} resource={props.resource} />
+  </ChakraProvider>
+));

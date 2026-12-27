@@ -1,5 +1,5 @@
-import type { ResourceRef } from "@pstdio/sdk/extensions";
-import type { WorkbenchPageContribution } from "../../model";
+import { contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
+import type { RegisteredWorkbenchView, WorkbenchCore, WorkbenchPageContribution } from "../../model";
 import { resourceMatchesConstraint } from "../../model/shared/contributions/reference-id";
 
 // A document selector changes the presented file, not the resource's Activity identity.
@@ -23,3 +23,17 @@ export const presentsResourceActivity = (
     return typeof selected !== "string" || selected.length === 0;
   });
 };
+
+/** The same rule for a placed view, read from the workbench's registered pages. */
+export const viewPresentsResourceActivity = (
+  workbench: WorkbenchCore,
+  view: RegisteredWorkbenchView | undefined,
+  resource: ResourceRef | undefined,
+) =>
+  presentsResourceActivity(
+    resource,
+    view?.body.kind,
+    workbench.pages.listPages(),
+    view?.id,
+    (ref) => workbench.views.getView(contributionRefId(ref))?.id,
+  );

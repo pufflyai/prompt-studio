@@ -1,24 +1,13 @@
-import { defineExtension, defineKeybinding, defineViewMenu, packageAsset } from "@pstdio/sdk/extensions";
+import { defineExtension, defineKeybinding, packageAsset } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
-import {
-  action,
-  createPage,
-  devicePage,
-  files,
-  folder,
-  history,
-  overview,
-  relatedResources,
-  workspace,
-  workspaces,
-} from "./src/pages";
+import { devicePage, files, folder, history, overview, relatedResources, workspace, workspaces } from "./src/pages";
 import { relatedResourcesView } from "./src/related-resources";
+import { renderFiles, renderWorkspaces } from "./src/rich-views";
 import { fileSearch } from "./src/search";
 import { sidebar, sidebarView } from "./src/sidebar";
-import { actionView, changesView, historyView, summaryView, workspacesView } from "./src/views";
-import { workspaceSessionTrees } from "./src/workspace-sessions";
+import { changesView, historyView, summaryView, workspacesView } from "./src/views";
 
 const target = { kind: "page" as const, page: workspaces.ref };
 export default defineExtension({
@@ -36,19 +25,17 @@ export default defineExtension({
   commands: Object.values(commands),
   commandPaletteResources: [fileSearch],
   views: [
-    fileView,
+    renderFiles(fileView, filesTree.ref),
     filesTree,
-    workspacesView,
+    renderWorkspaces(workspacesView),
     historyView,
     summaryView,
     changesView,
     relatedResourcesView,
-    actionView,
     sidebarView,
   ],
-  pages: [workspaces, workspace, files, folder, history, overview, relatedResources, action, createPage, devicePage],
-  viewMenus: [defineViewMenu({ id: "file-tree", owner: fileView.ref, view: filesTree.ref, side: "left" })],
-  navigationTrees: [sidebar, ...workspaceSessionTrees],
+  pages: [workspaces, workspace, files, folder, history, overview, relatedResources, devicePage],
+  navigationTrees: [sidebar],
   keybindings: [
     defineKeybinding({ id: "go-workspaces", layer: "go", key: "W", sticky: true, action: target }),
     defineKeybinding({

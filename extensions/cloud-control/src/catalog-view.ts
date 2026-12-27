@@ -1,15 +1,17 @@
-import { defineView, l10n } from "@pstdio/sdk/extensions";
+import { l10n } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { refresh } from "./commands";
+import { dataTablePresentation } from "./presentations";
 import { changed } from "./resources";
 import { catalogFiles, listCatalog } from "./template-catalog";
 import { deleteTemplateRow, deleteTemplates, saveTemplate, viewTemplateRow } from "./template-commands";
 
-export const catalogView = defineView({
+export const catalogView = defineComponentView({
   id: "catalog",
   title: l10n("cloud-workspaces.template-catalog", "Template catalog"),
   icon: "package",
-  body: {
-    kind: "dataTable",
+  presentation: dataTablePresentation,
+  source: {
     refreshEvents: [changed],
     emptyTitle: l10n("cloud-workspaces.no-saved-templates", "No saved templates"),
     emptyDescription: l10n(

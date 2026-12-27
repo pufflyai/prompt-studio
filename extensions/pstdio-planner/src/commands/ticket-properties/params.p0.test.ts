@@ -42,7 +42,9 @@ describe("buildTicketPropertiesControls", () => {
   test("renders the id as a copyable resource chip", async () => {
     const { statuses, tags } = await seed();
 
-    const { params } = buildTicketPropertiesControls({
+    const {
+      groups: [{ params }],
+    } = buildTicketPropertiesControls({
       ticket: baseTicket({ shorthand: "PS-42" }),
       statuses,
       tags,
@@ -59,7 +61,10 @@ describe("buildTicketPropertiesControls", () => {
     const { statuses, tags } = await seed();
     const ticket = baseTicket({ statusId: statuses[0].id });
 
-    const { params, readOnly } = buildTicketPropertiesControls({
+    const {
+      groups: [{ params }],
+      readOnly,
+    } = buildTicketPropertiesControls({
       ticket,
       statuses,
       tags,
@@ -79,7 +84,9 @@ describe("buildTicketPropertiesControls", () => {
     const high = priority.options.find((option) => option.id === "default-priority-high")!;
     const ticket = baseTicket({ tags: { [priority.id]: high.id } });
 
-    const { params } = buildTicketPropertiesControls({ ticket, statuses, tags });
+    const {
+      groups: [{ params }],
+    } = buildTicketPropertiesControls({ ticket, statuses, tags });
 
     const tagParam = resourceParam(params, "priority");
     expect(tagParam.editable).toBe(true);
@@ -90,7 +97,9 @@ describe("buildTicketPropertiesControls", () => {
   test("omits review links until a ticket has links to open", async () => {
     const { statuses, tags } = await seed();
     for (const reviewLinks of [undefined, []]) {
-      const { params } = buildTicketPropertiesControls({
+      const {
+        groups: [{ params }],
+      } = buildTicketPropertiesControls({
         ticket: baseTicket({ reviewLinks }),
         statuses,
         tags,
@@ -116,7 +125,9 @@ describe("buildTicketPropertiesControls", () => {
       ],
     });
 
-    const { params } = buildTicketPropertiesControls({ ticket, statuses, tags });
+    const {
+      groups: [{ params }],
+    } = buildTicketPropertiesControls({ ticket, statuses, tags });
 
     const reviewLinks = resourceParam(params, "review-links");
     expect(reviewLinks.editable).toBeFalsy();
@@ -131,7 +142,9 @@ describe("buildTicketPropertiesControls", () => {
       updatedAt: "2024-07-08T00:00:00.000Z",
     });
 
-    const { params } = buildTicketPropertiesControls({ ticket, statuses, tags });
+    const {
+      groups: [{ params }],
+    } = buildTicketPropertiesControls({ ticket, statuses, tags });
 
     expect(params.find((entry) => entry.id === "created")).toEqual({
       id: "created",
@@ -155,15 +168,15 @@ describe("buildTicketPropertiesControls", () => {
       statuses,
       tags,
     });
-    expect(withoutFlags.params.find((param) => param.id === "archived")).toBeUndefined();
-    expect(withoutFlags.params.find((param) => param.id === "blocked-reason")).toBeUndefined();
+    expect(withoutFlags.groups[0].params.find((param) => param.id === "archived")).toBeUndefined();
+    expect(withoutFlags.groups[0].params.find((param) => param.id === "blocked-reason")).toBeUndefined();
 
     const withFlags = buildTicketPropertiesControls({
       ticket: baseTicket({ archived: true, blockedReason: "waiting on review" }),
       statuses,
       tags,
     });
-    expect(propertyParam(withFlags.params, "archived").value).toEqual(l10n("ticketDetail.yes", "Yes"));
-    expect(propertyParam(withFlags.params, "blocked-reason").value).toBe("waiting on review");
+    expect(propertyParam(withFlags.groups[0].params, "archived").value).toEqual(l10n("ticketDetail.yes", "Yes"));
+    expect(propertyParam(withFlags.groups[0].params, "blocked-reason").value).toBe("waiting on review");
   });
 });

@@ -1,6 +1,6 @@
 import {
   create,
-  readForm,
+  createForm,
   remove,
   removeEntry,
   rename,
@@ -17,7 +17,7 @@ import { sessionPresentation } from "./session-presentation";
 export const commands = {
   "session-presentation": sessionPresentation,
   create: create,
-  "read-form": readForm,
+  "create-form": createForm,
   delete: remove,
   "delete-entry": removeEntry,
   rename: rename,
