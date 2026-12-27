@@ -1,6 +1,6 @@
 import type { MarmaladeAction, MarmaladeState } from "./marmalade.types";
 import { applyMarmaladeAuthoring } from "./marmalade-authoring";
-import { createMarmaladeState } from "./marmalade-data";
+import { createMarmaladeState, marmaladeSampleId } from "./marmalade-data";
 import { editable, findLayer, finite, marmaladeAncestors, range, setMarmaladeParent } from "./marmalade-layers";
 
 import {
@@ -52,7 +52,6 @@ const reorder = (state: MarmaladeState, action: Extract<MarmaladeAction, { type:
   for (const root of roots) setMarmaladeParent(root, parentId);
   remaining.splice(index, 0, ...moving);
   state.document.layers = remaining;
-  if (parentId && !state.expandedIds.includes(parentId)) state.expandedIds.push(parentId);
 };
 
 type LayerAction = Extract<MarmaladeAction, { type: "visibility" | "lock" | "text" | "opacity" }>;
@@ -91,7 +90,10 @@ const editLayer = (state: MarmaladeState, action: LayerAction) => {
 };
 
 export const applyMarmaladeAction = (current: MarmaladeState, action: MarmaladeAction) => {
-  if (action.type === "reset") return createMarmaladeState();
+  if (action.type === "reset") {
+    if (current.document.id !== marmaladeSampleId) throw new Error("Only the Great Wave sample can be restored");
+    return createMarmaladeState();
+  }
   const state = structuredClone(current);
   if (isMarmaladePresentationAction(action))
     return {
@@ -102,7 +104,6 @@ export const applyMarmaladeAction = (current: MarmaladeState, action: MarmaladeA
     case "empty":
       state.document.layers = [];
       state.selectedIds = [];
-      state.expandedIds = [];
       break;
     case "visibility":
     case "lock":

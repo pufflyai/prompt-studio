@@ -3,7 +3,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, getPlannerTicketStatuses, startPlannerWork } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
 const createProject = async (request: APIRequestContext, folderPath?: string) => {
@@ -73,26 +73,23 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
     await expect(rootCard).toBeVisible({ timeout: 30_000 });
     await openTicketInMain(page, rootCard.getByText(root.title, { exact: true }));
 
-    const sidenav = page.locator('[data-workbench-region="sidenav"]');
+    // Parents, children and workspaces are in the open ticket's panel.
+    const links = await openTicketPanel(page);
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
-    await expect(sidenav.getByRole("option", { name: new RegExp(parent.shorthand) })).toBeVisible({
+    await expect(links.getByRole("option", { name: new RegExp(parent.shorthand) })).toBeVisible({
       timeout: 30_000,
     });
-    await sidenav.getByRole("option", { name: new RegExp(parent.shorthand) }).click();
-    await expect(sidenav.getByRole("option", { name: new RegExp(child.shorthand) })).toBeVisible();
-    await sidenav.getByRole("option", { name: new RegExp(child.shorthand) }).click();
+    await links.getByRole("option", { name: new RegExp(parent.shorthand) }).click();
+    await expect(links.getByRole("option", { name: new RegExp(child.shorthand) })).toBeVisible();
+    await links.getByRole("option", { name: new RegExp(child.shorthand) }).click();
 
     await expect(breadcrumb).toContainText(root.shorthand);
     await expect(breadcrumb).toContainText(parent.shorthand);
     await expect(breadcrumb).toContainText(child.shorthand);
-    await sidenav
-      .getByRole("option", { name: `${child.shorthand} ${child.title}`, exact: true })
-      .click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "New file", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sidenav.getByRole("button", { name: "Create workspace", includeHidden: true })).toHaveCount(1);
+    for (const name of ["New file", "Create workspace"])
+      await expect(links.getByRole("button", { name, exact: true, includeHidden: true })).toHaveCount(1);
 
-    const workspaceRow = sidenav.getByRole("option", {
+    const workspaceRow = links.getByRole("option", {
       name: new RegExp(attempt.workspace.workspace_shorthand),
     });
     await expect(workspaceRow).toBeVisible();
@@ -106,9 +103,7 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
     await expect(breadcrumb).toContainText(root.shorthand);
     await expect(breadcrumb).toContainText(parent.shorthand);
     await expect(breadcrumb).toContainText(child.shorthand);
-    await expect(
-      sidenav.getByRole("option", { name: `${child.shorthand} ${child.title}`, exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
+    await expect(workspaceRow).toBeVisible();
 
     // The narrow preview starts in Files and switches to the document in Side.
     const tree = side.getByRole("region", { name: "Files", exact: true });
@@ -120,12 +115,8 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
     await expect(
       page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Workspaces", exact: true }),
     ).toHaveCount(0);
-    await sidenav
-      .getByRole("option", { name: `${child.shorthand} ${child.title}`, exact: true })
-      .click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "New file", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sidenav.getByRole("button", { name: "Create workspace", includeHidden: true })).toHaveCount(1);
+    for (const name of ["New file", "Create workspace"])
+      await expect(links.getByRole("button", { name, exact: true, includeHidden: true })).toHaveCount(1);
   } catch (error) {
     failures.push(error);
   }

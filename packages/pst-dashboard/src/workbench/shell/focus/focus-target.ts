@@ -6,7 +6,8 @@ export const getWorkbenchFocusTarget = (root: ParentNode | null) => {
     "iframe",
     "[autofocus]",
     '[tabindex="0"]',
-    "button",
+    // A view's actions stand beside its content, which may still be loading.
+    "button:not([data-view-action])",
   ];
   return candidates
     .flatMap((selector) => [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])])

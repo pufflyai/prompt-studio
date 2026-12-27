@@ -13,7 +13,7 @@ const treeParams = (ticket: { id: string; shorthand: string }) => ({
 });
 
 describe("ticket files tree empty sections", () => {
-  test("keeps creation available while hiding empty linked-resource groups", async () => {
+  test("keeps empty groups that can be added to and hides the others", async () => {
     const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
 
@@ -25,8 +25,8 @@ describe("ticket files tree empty sections", () => {
       })),
     );
 
-    expect(sections.map((section) => section.id)).toEqual(["ticket"]);
-    expect(sections[0].nodes[0].contextMenuActions).toContainEqual(expect.objectContaining({ id: "create" }));
+    expect(sections.map((section) => section.id)).toEqual(["files", "workspaces"]);
+    expect(sections[0].actions).toContainEqual(expect.objectContaining({ id: "create" }));
   });
 });
 
@@ -56,7 +56,7 @@ describe("ticket files tree workspace metadata", () => {
     if (linked) {
       expect(section?.nodes.map(({ id }) => id)).toEqual(["workspace-project-folder"]);
     } else {
-      expect(section).toBeUndefined();
+      expect(section?.nodes).toEqual([]);
     }
   });
 

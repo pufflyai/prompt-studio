@@ -5,11 +5,16 @@ import {
   type WorkbenchPanelRegion,
 } from "../../model";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
-import { usePanelSelection } from "./use-workbench-store";
+import { useWorkbenchStore } from "./use-workbench-store";
 
 /** Content actions use the selected instance in their own panel, independently of focus and Main. */
 export const useWorkbenchActivePanel = (workbench: WorkbenchCore, region: WorkbenchPanelRegion) => {
-  return usePanelSelection(workbench, () => resolveWorkbenchActivePanel(workbench, region));
+  "use no memo";
+  useWorkbenchStore(workbench.layout.store, (state) => state);
+  useWorkbenchStore(workbench.pages.store, (state) => state);
+  useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);
+  useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
+  return resolveWorkbenchActivePanel(workbench, region);
 };
 
 export const resolveWorkbenchActivePanel = (workbench: WorkbenchCore, region: WorkbenchPanelRegion) => {

@@ -75,7 +75,8 @@ export const ticketRelationshipSections = (
 };
 
 // Resource anchors are queried in both directions. Merge them with the ticket's
-// domain links so the same session or workspace appears once regardless of who linked it.
+// domain links so the same session or workspace appears once regardless of who linked it. An empty section
+// stays when something can be added to it.
 export const mergeTicketLinkSections = (
   sections: (TreeViewSection & { resourceType?: string })[],
   links: CollectionBadgeItem[],
@@ -122,15 +123,9 @@ export const mergeTicketLinkSections = (
     groups.set(section.id, section);
     visible.add(key(resource));
   }
-  const ticketNode = groups.get("ticket")?.nodes[0];
-  if (ticketNode)
-    ticketNode.contextMenuActions = [
-      ...(ticketNode.contextMenuActions ?? []),
-      ...[...groups.values()]
-        .filter((section) => section.nodes.length === 0)
-        .flatMap((section) => section.actions ?? []),
-    ];
-  return [...groups.values()].filter((section) => section.nodes.length > 0 || section.nextCursor);
+  return [...groups.values()].filter(
+    (section) => section.nodes.length > 0 || section.nextCursor || section.actions?.length,
+  );
 };
 
 export const ticketLinkGroup = ({ type }: ResourceRef) => {
