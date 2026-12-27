@@ -64,6 +64,15 @@ test("only an authorized mention starts a public-channel thread and replies link
   expect(JSON.stringify(first.value)).not.toContain("start task");
 });
 
+test("a profile lookup changing on redelivery does not change Slack event identity", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  expect(await acceptInbound(storage, { ...root, senderName: "Sam" }, 1)).toBe("persisted");
+  expect(await acceptInbound(storage, root, 1)).toBe("persisted");
+  expect((await readInbound(storage, inboundId(root))).value?.senderName).toBe("Sam");
+  expect(await acceptInbound(storage, { ...root, text: "different" }, 1)).toBe("ignored");
+});
+
 test("dispatches a thread in durable acceptance order when Slack redelivers an older message", async () => {
   const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);

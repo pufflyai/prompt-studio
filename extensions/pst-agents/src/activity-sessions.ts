@@ -75,14 +75,21 @@ async function sessionRuns(ctx: CommandContext, agentId: string, session: Sessio
 
 // Channels wraps the user's text with instructions for Slack delivery.
 function messageContent(prompt: string) {
-  const plain = prompt.replace(/^If you will act on this message, [^\n]*Prompt Studio posts them to Slack[^\n]*\n/, "");
-  const slack = plain !== prompt;
-  if (!slack) return { actor: { name: "You" }, markdown: prompt };
-  const markdown = plain.replace(
-    /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|(?:This Slack thread is about your earlier alert|Answer questions and requests in this Slack thread)\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
-    "",
-  );
-  return { actor: { name: "Slack" }, markdown };
+  const header =
+    /^(?:\[slack-sender=([\w-]{1,427})\]\n)?If you will act on this message, [^\n]*Prompt Studio posts them to Slack[^\n]*\n/.exec(
+      prompt,
+    );
+  if (!header) return { slack: false, actor: { name: "You" }, markdown: prompt };
+  const [opening, encoded] = header;
+  const markdown = prompt
+    .slice(opening.length)
+    .replace(
+      /^(?:You were directly mentioned\.[^\n]*|This is a follow-up in a Slack thread[^\n]*|(?:This Slack thread is about your earlier alert|Answer questions and requests in this Slack thread)\.[\s\S]*?)\nExternal Slack (?:reply|message) from [A-Z0-9]+:\n\n/,
+      "",
+    );
+  const name = encoded && Buffer.from(encoded, "base64url").toString("utf8");
+  const valid = name && !/[\p{C}\p{Zl}\p{Zp}\uFFFD]/u.test(name) && [...name].length <= 80;
+  return { slack: true, actor: { name: (valid && name.trim()) || "Slack" }, markdown };
 }
 
 type Turn = ReturnType<typeof splitHistoryTurns>[number];
@@ -130,7 +137,7 @@ function directMessage(turn: Turn, status: string) {
     actor: content.actor,
     markdown: activityExcerpt(content.markdown, 65536).text,
     status,
-    answer: content.actor.name === "Slack" && answer?.text.trim() === "NO_SLACK_REPLY" ? null : (answer ?? null),
+    answer: content.slack && answer?.text.trim() === "NO_SLACK_REPLY" ? null : (answer ?? null),
   };
 }
 
