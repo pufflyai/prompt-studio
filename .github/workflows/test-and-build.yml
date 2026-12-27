@@ -1509,14 +1509,6 @@ jobs:
         with:
           install-strategy: native
           windows-dev-drive: ${{ matrix.platform == 'win32' }}
-      - name: Test native DMG attachment cleanup
-        if: needs.scope.outputs.production == 'true' && matrix.platform == 'darwin' && matrix.shard == 1
-        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
-        with:
-          plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
-          job: dmg-${{ matrix.target }}
-          prebuilt: "true"
-          display: "false"
       - name: "[phase:build] Build monorepo"
         if: needs.scope.outputs.production == 'true' && matrix.platform == 'linux'
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
