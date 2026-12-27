@@ -114,6 +114,8 @@ A workspace type whose workspaces run elsewhere can add two optional methods:
 - `readText(ctx, { projectId, workspaceId, providerRef, path })` reads a UTF-8 text file on the
   target for `targetFiles.readText`. Expand `~` on the target.
 
+Harnesses that can use a remote execution target set `cwdRequirement: "optional"`. Their start, resume, reattach, and message inputs receive `workspace.executionTarget`. A remote target contains the provider id and its opaque provider reference. It does not contain a local path.
+
 ### Target files
 
 Harness contexts have `ctx.targetFiles.readText({ workspaceId, path })` for files that live with

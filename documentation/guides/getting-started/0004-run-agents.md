@@ -100,6 +100,7 @@ This copies the skills into the project folder, where the agent reads them. Add 
 The installed skill folders are copies. To change a skill, edit its source in the extension that ships it, then reinstall or reload that extension. Edits to an installed copy can be lost.
 
 `pst agents setup` installs only missing skills and keeps existing skill folders. The automatic copy updates only files that Prompt Studio wrote and that nobody edited. To replace the installed folders of enabled skills with their source, and discard local edits, run `pst agents install-skills claude-code --force`.
+
 To learn what the host and the harness each do, read [Agents and harnesses](../concepts/0003-agents.md). For every session command, see [CLI sessions](../../references/cli/0006-sessions.md).
 
 If an agent does not start, see [Troubleshooting](0005-troubleshooting.md).

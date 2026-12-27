@@ -34,7 +34,7 @@ Navigation items and trees contribute to the default host sidebar, including in 
 
 ## Status details
 
-A status bar item can declare `popover: details.ref`
+From API 0.3.0, a status bar item can declare `popover: details.ref`
 alongside its `view` and `slot`. The dashboard advertises
 `status-bar-item.popover.v1`. Hosts without that capability reject the contribution.
 Both references must name registered views.

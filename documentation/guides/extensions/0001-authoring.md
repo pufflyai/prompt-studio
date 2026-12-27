@@ -18,6 +18,8 @@ The extension API is the contract between your extension and Prompt Studio. It h
 
 These steps are tested with exactly these versions. If `pst --version` prints another version, find its extension API in [Versions in current releases](../../references/extensions/0014-api-versioning.md#versions-in-current-releases). Then use the SDK with the same number as your `pst`, and declare the matching API version in `package.json`.
 
+Earlier versions of this guide saved bookmarks in another format. If you built one of them, delete its bookmarks before you install this version. Otherwise they show up as broken rows.
+
 ## Before you start
 
 You need:
@@ -173,9 +175,11 @@ export async function setRead(storage: ExtensionStorageApi, id: string, read?: b
 }
 
 export async function removeBookmarks(storage: ExtensionStorageApi, ids: string[]) {
+  // A save must change at least one record, and name each record once.
+  if (ids.length === 0) return;
   await storage.records.commit({
     operationId: storage.ids.create(),
-    edits: ids.map((id) => ({ recordId: storage.records.id(id), deleted: true })),
+    edits: [...new Set(ids)].map((id) => ({ recordId: storage.records.id(id), deleted: true })),
   });
 }
 ```

@@ -17,7 +17,7 @@ Commands are executable operations used by the CLI, dashboard menus, command pal
 
 Set `automation: true` on commands that your extension can submit as durable jobs through `ctx.automation.enqueue`. The host checks ownership and validates the declared parameters before accepting a job.
 
-A command can set `copyResultToClipboard: true` to copy its successful text result when invoked from the dashboard. Return a string from `run`; other result types show an action error. The host starts the clipboard write during menu selection, before waiting for the command. Clipboard permission failures use the action's normal error surface. CLI and API calls return the text without changing a clipboard. It needs extension API 0.4.0 or later.
+From extension API 0.4.1, a command can set `copyResultToClipboard: true` to copy its successful text result when invoked from the dashboard. Return a string from `run`; other result types show an action error. The host starts the clipboard write during menu selection, before waiting for the command. Clipboard permission failures use the action's normal error surface. CLI and API calls return the text without changing a clipboard. It needs extension API 0.4.0 or later.
 
 ```ts
 import { defineCommand } from "@pstdio/sdk/extensions";
@@ -197,6 +197,22 @@ Ordinary command execution, hooks, schedules, automation, and nested `ctx.comman
 HTTP SDK callers use `client.extensions.stream(commandId, { projectId, ...body }, { signal })`. Its async iterable yields `{ type: "data", data }` and a final `{ type: "end", response }` containing the full command response. Break the loop or abort the signal to release the subscription.
 
 See [streamed webview commands](0005-webview-and-storage-api.md#streamed-commands) and [the transport decision](../../adrs/0065-stream-command-results-over-the-shared-client-stream.md).
+
+## Command outcomes
+
+Command outcomes are a validated union. `ok: true` requires `status: "success"`; rejection and
+error outcomes have `ok: false`. Both failure variants carry `code?`, `reason`, `data?`, `cause?`,
+`error?`, `diagnostics?` and `notices?`. Serialized errors keep nested causes. Notices and diagnostics
+also apply to successful outcomes. The kernel, HTTP and webview use this same contract.
+
+A recoverable rejection, such as `stale_revision`, keeps its data on every path. Commands inspect
+`ctx.commands.execute(...).status`. The SDK HTTP client returns `{ commandId, extensionId, outcome }`.
+Webview `client.commands` returns the value or throws `CommandOutcomeError`; read its `outcome`
+for the complete rejection. `getCommandValue(outcome)` provides the same throwing behavior.
+
+`unwrapCommandOutcome` is deprecated. Use `getCommandValue` or check the outcome explicitly.
+The SDK `execute` result retains the old optional fields for source compatibility.
+New code narrows `outcome.ok` or `outcome.status` before reading variant-specific fields.
 
 ## Resource mutation previews
 

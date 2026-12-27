@@ -13,8 +13,8 @@ const ticketEditor = renderView(editor, body => (
   <>
     <Action subject={ticket.ref} command={archive.ref} icon="archive"
       when={{ metadata: { archived: false } }} />
-    {body}
     <Panel id="ticket.properties" view={properties.ref} side="right" />
+    {body}
   </>
 ));
 
@@ -27,7 +27,7 @@ export default defineExtension({
 
 A panel opens at 320 pixels. Give it a `size`, such as `size={{ defaultPx: 220, minPx: 160, maxPx: 400 }}`, when its content needs another width. A width that the user sets is kept. `defaultOpen` opens a panel only while the view keeps at least 320 pixels for its body, in the order you declare the panels. Users can still open the others. A panel that shows a tree and does not open by default has no button while its tree is empty.
 
-The buttons for panels and actions sit in the header. For a canvas or another view that fills its space, `toggle="floating"` on `Panel` and `placement="floating"` on `Action` put them over the body instead. A panel's button floats at the panel's side and actions float at the right. While a panel is open, its button is hidden and the panel shows its name with a close button.
+The buttons for panels and actions placed before the body sit in the header. Buttons placed after it sit in a bar at the bottom. For a canvas or another view that fills its space, `toggle="floating"` on `Panel` and `placement="floating"` on `Action` put them over the body instead. A panel's button floats at the panel's side and actions float at the right. While a panel is open, its button is hidden and the panel shows its name with a close button.
 
 ```tsx
 <Panel id="layers" view={layers.ref} side="left" defaultOpen toggle="floating" />

@@ -143,20 +143,4 @@ store. See [RB 5.A.7](../../requirement-book/book.json) and
 [ADR 0034](../../adrs/0034-temporary-file-connection-secret-store.md) for the
 default storage's deployment limits.
 
-Harnesses that can use a remote execution target set `cwdRequirement: "optional"`. Their start, resume, reattach, and message inputs receive `workspace.executionTarget`. A remote target contains the provider id and its opaque provider reference. It does not contain a local path.
-
-Command outcomes are a validated union. `ok: true` requires `status: "success"`; rejection and
-error outcomes have `ok: false`. Both failure variants carry `code?`, `reason`, `data?`, `cause?`,
-`error?`, `diagnostics?` and `notices?`. Serialized errors keep nested causes. Notices and diagnostics
-also apply to successful outcomes. The kernel, HTTP and webview use this same contract.
-
-A recoverable rejection, such as `stale_revision`, keeps its data on every path. Commands inspect
-`ctx.commands.execute(...).status`. The SDK HTTP client returns `{ commandId, extensionId, outcome }`.
-Webview `client.commands` returns the value or throws `CommandOutcomeError`; read its `outcome`
-for the complete rejection. `getCommandValue(outcome)` provides the same throwing behavior.
-
-`unwrapCommandOutcome` is deprecated. Use `getCommandValue` or check the outcome explicitly.
-The SDK `execute` result retains the old optional fields for source compatibility.
-New code narrows `outcome.ok` or `outcome.status` before reading variant-specific fields.
-
 *Updated at: 2026-12-27*

@@ -36,8 +36,10 @@ export async function setRead(storage: ExtensionStorageApi, id: string, read?: b
 }
 
 export async function removeBookmarks(storage: ExtensionStorageApi, ids: string[]) {
+  // A save must change at least one record, and name each record once.
+  if (ids.length === 0) return;
   await storage.records.commit({
     operationId: storage.ids.create(),
-    edits: ids.map((id) => ({ recordId: storage.records.id(id), deleted: true })),
+    edits: [...new Set(ids)].map((id) => ({ recordId: storage.records.id(id), deleted: true })),
   });
 }

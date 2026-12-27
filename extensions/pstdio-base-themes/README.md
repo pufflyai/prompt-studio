@@ -2,7 +2,7 @@
 
 Themes adds four color themes and a file icon theme to Prompt Studio.
 
-New projects include it. To add it to another project, open **Extensions** in that project, find **Themes** and turn it on. You can also run:
+Finishing setup in a new project adds it. To add it to another project, open **Extensions** in that project, find **Themes** and turn it on. You can also run:
 
 ```sh
 pst extensions add pstdio.base-themes

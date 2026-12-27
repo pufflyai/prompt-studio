@@ -153,7 +153,7 @@ The owner can be a mode or page ref. A mode-owned tree adds sections to that mod
 `content` tree starts a [Sidenav level](0038-navigation-and-bars.md#sidenav-levels) instead, which is deprecated. The Sidenav renders one tree with pinned
 `header` and `footer` slots and one scrolling `content` slot.
 
-A navigation tree can declare `optionalOwner: true` when its page or mode
+From API 0.4.0, a navigation tree can declare `optionalOwner: true` when its page or mode
 belongs to another extension. The tree stays inactive while that extension is absent, disabled, or removed,
 and attaches through normal registration when the provider returns. This supports independent installation
 and default-install ordering. Declare `optionalView: true` separately when the tree view belongs to another

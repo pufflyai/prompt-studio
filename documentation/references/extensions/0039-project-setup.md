@@ -89,6 +89,8 @@ the renderer, workspace validation, transport, and process lifetime.
 
 ## Project setup views
 
+Setup views need extension API 0.4.0 or later.
+
 An optional `projectSetup: { view, hiddenSetting? }` on `defineExtension` offers an owned,
 declared view after a newly created project opens. The host waits for authoritative enabled
 setup contributions before opening anything; absent, disabled or hidden setup shows no setup UI.
@@ -112,9 +114,11 @@ A setup without this command keeps the new-project behavior. Older hosts do not 
 **Open project setup** in the command palette or the contributing extension’s settings opens eligible views on demand, even after Skip or Finish. The host supplies
 a close button even if the view fails to load. Leave space for it at the top right.
 The extension owns progress and decides which step to show. Disabled or removed
-extensions contribute no setup. Basic setup requires API 0.3.1 and `project-setup.v1`.
+extensions contribute no setup. The host advertises `project-setup.v1`.
 
 ## Dashboard commands and session ordering
+
+The APIs in this section need extension API 0.4.0 or later. The feature flag commands need 0.6.6 or later.
 
 Webviews with `commands.execute` can read installation flags with `workbenchCommands.readFeatureFlags` (`workbench.featureFlags.read`) and change them with `workbenchCommands.updateFeatureFlags` (`workbench.featureFlags.update`). Pass a nonempty subset of the booleans `teams_enabled` and `managed_extensions_enabled` to update. Both commands return the confirmed flags by default. Pass `{ includePending: true }` to the read command to preview changes being saved. Failed and unconfirmed writes are excluded from the preview. Subscribe to `viewDataEvents.featureFlagsChanged` (`view.feature-flags.changed`) to refresh the current project’s view after changes.
 

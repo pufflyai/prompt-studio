@@ -237,12 +237,14 @@ continue to use ordinary `delete` independently of these optional callbacks.
 
 ## Project extension management
 
+These methods need extension API 0.4.0 or later.
+
 `ctx.extensions.list()` returns the invoking project's installed instances, including disabled ones, and the configured catalog with resolved icons. On hosts implementing registry discovery, use `ctx.extensions.list({ registryOrigins: true })` to include every publisher's PSX tools and registry origins. Calls without this option retain the older Git-origin response shape.
 
 `ctx.extensions.install(installNames)` accepts catalog extensions for the invoking project and returns once the selection is saved, without waiting for installation. It also accepts published full IDs such as `alice.notes` without a compiled catalog entry. It validates every name before saving any selection and rejects the whole call if any selection cannot resolve. The host installs each source once, reuses an installed source, enables it only in this project, and provisions the project's workspaces when the extension needs it. Other projects keep their own choices.
 
 Installation continues in the background and survives a runtime restart. Selecting an extension again while it is pending has no effect. Selecting it again after it finished re-enables it in this project; after it failed, it runs again. Restarting the runtime does not replay finished work or retry failures on its own. Use `ctx.extensions.list()` to see which extensions the project has enabled.
 
-The call takes no project argument. Older hosts omit `ctx.extensions`; extensions that need it declare API `^0.3.1`.
+The call takes no project argument. Older hosts omit `ctx.extensions`; extensions that need it declare API 0.4.0 or later.
 
 *Updated at: 2026-12-27*

@@ -6,7 +6,7 @@ Every tool in Prompt Studio follows the theme you choose.
 
 Press **Alt+Shift+T** (Option+Shift+T on macOS) to choose a color theme. In shortcut mode, opened with Alt+Shift+Space, **Settings → I** opens the appearance and file icon themes.
 
-New projects include the **Themes** extension. It adds the Monokai, Solarized and Dracula color themes and the Seti file icon theme, next to Prompt Studio's own light and dark themes.
+Finishing setup in a new project adds the **Themes** extension. It has the Monokai, Solarized and Dracula color themes and the Seti file icon theme, next to Prompt Studio's own light and dark themes.
 
 ## Themes and your tools
 

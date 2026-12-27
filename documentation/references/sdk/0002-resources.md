@@ -104,7 +104,7 @@ Native owner views that show linked resources should include
 project-scoped dependency after committed link changes, including changes made by
 another client or through the CLI.
 
-Extension commands can call
+From extension API 0.4.0, extension commands can call
 `ctx.resources.resolveMany(references)` with at most 100 references. The host
 deduplicates owner-qualified identities and groups each batch by its owner's
 `resolveMany` command. Results contain current owner information and qualified
@@ -178,7 +178,7 @@ Workspace numbers (`WS-`) are separate and do not use this API.
 
 ### Bounded related history
 
-Use `ctx.resources.queryRelated({ resources, direction: "both", limit: 100 })`
+This needs extension API 0.5.0 or later. Use `ctx.resources.queryRelated({ resources, direction: "both", limit: 100 })`
 for one page of distinct related resources from the shared project link index.
 At most 100 selected references are accepted. `kind`, `owner`, and `excludeKinds`
 filter before pagination. A resource linked in both directions or to several
