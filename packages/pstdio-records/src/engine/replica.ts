@@ -11,7 +11,7 @@ import { adoptNativeReplica } from "../native/replica-transitions";
 import { hasNativeTransitionState } from "../native/transition-preparation";
 import type { Store } from "../store/store";
 import type { Meta, PendingEntry, SaveAdmission } from "../store/types";
-import { admissionOf, withAdmission } from "./admissions";
+import { admissionOf, saveSequence, withAdmission } from "./admissions";
 import { type Adoption, planAdoption } from "./adoption";
 import { type AuthoredState, planReplicaSave } from "./author-plan";
 import { planConvertedPeer } from "./converted-adoption";
@@ -116,6 +116,7 @@ export class Replica {
         !!this.orderer?.immediate,
         this.opts.orderedPolicy,
         this.opts.nativeEvidence,
+        this.outcomes,
       ),
     );
     this.installAuthored(state);
@@ -201,10 +202,10 @@ export class Replica {
     if (this.store.meta().legacy?.state === "converted") return;
     const unsent = this.pendingList.filter((entry) => entry.batch === null);
     if (unsent.length <= threshold) return;
-    let saveN = this.store.meta().saveN;
-    const folded = foldGenericRuns(this.store, unsent, this.device, () => `${this.device}:${++saveN}`);
+    const ids = saveSequence(this.store, this.device, this.store.meta().saveN, this.pendingList, this.outcomes);
+    const folded = foldGenericRuns(this.store, unsent, this.device, ids.next);
     const next = [...this.pendingList.filter((entry) => entry.batch !== null), ...folded];
-    this.store.commit({ pendingReplace: next, meta: { saveN } });
+    this.store.commit({ pendingReplace: next, meta: { saveN: ids.saveN } });
     this.reloadPending();
   }
 
@@ -320,6 +321,7 @@ export class Replica {
       observed,
       signal,
       () => this.installPendingTransition(this.pendingList),
+      this.outcomes,
     );
   }
 
@@ -331,7 +333,7 @@ export class Replica {
   tryAdoptConvertedPeer(input: Adoption) {
     if (hasNativeTransitionState(this.store)) return false;
     const before = this.pendingList;
-    const plan = planConvertedPeer(this.store, input, this.device, before, this.opts.orderedPolicy);
+    const plan = planConvertedPeer(this.store, input, this.device, before, this.opts.orderedPolicy, this.outcomes);
     if (!plan) return false;
     this.store.commit(plan.batch);
     this.installAdoption(input, plan, before);

@@ -13,6 +13,49 @@ afterEach(async () => {
   for (const f of opened.splice(0)) await f.close();
 });
 
+for (const op of ["gt", "gte", "lt", "lte"] as const) {
+  test(`maintained conditions and SQL filters use the same Unicode order for ${op}`, async () => {
+    const when = { field: "key", op, value: "\uE000" };
+    const plan = {
+      model: "tickets",
+      fields: ["key", "matches"],
+      orderBy: [{ field: "key", direction: "asc" }],
+    } as const;
+    const f = await reviewFixture({
+      id: "ordered",
+      version: 1,
+      models: {
+        tickets: {
+          kinds: ["planner/ticket"],
+          fields: {
+            key: { type: "string", role: "key", path: ["key"] },
+            matches: {
+              type: "boolean",
+              derive: { kind: "condition", cases: [{ when, value: true }], otherwise: false },
+            },
+          },
+        },
+      },
+      plans: { all: plan, filtered: { ...plan, where: when } },
+    });
+    opened.push(f);
+    const keys = ["a", "\uE000", "😀"];
+    await f.commit(keys.map((key, index) => ({ id: String(index), kind: "planner/ticket", value: { key } })));
+    const bound = await f.prepare();
+    try {
+      const read = async (plan: string) => {
+        const { selection } = await f.engine.select({ binding: bound.binding, plan });
+        return (await f.engine.project({ selection })).rows.map((row) => row.fields);
+      };
+      const all = await read("all");
+      expect(all.map((row) => row.key)).toEqual(keys);
+      expect(all.filter((row) => row.matches)).toEqual(await read("filtered"));
+    } finally {
+      await bound.close();
+    }
+  });
+}
+
 test("canonical outcomes validate each physical request body and ignore copied outcome IDs", async () => {
   const f = await fixture();
   await f.commit([

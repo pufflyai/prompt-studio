@@ -6,6 +6,7 @@ import type { Change, RecordState, Save } from "../core/types";
 import { ownerOf } from "../store/registry";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
+import { type CachedOutcomes, saveSequence } from "./admissions";
 import { unconfirmedOutcomes } from "./history";
 import { canonicalOf, type PageRecord, pendingIndex, visible } from "./state";
 
@@ -75,14 +76,14 @@ const visiblePuts = (records: Map<string, RecordState>, pending: PendingEntry[],
 };
 
 /** Local canonical data and unsent drafts become one durable queue before any network work. */
-export const planJoin = (store: StoreReadView, device: string, pending: PendingEntry[]) => {
-  let saveN = store.meta().saveN;
+export const planJoin = (store: StoreReadView, device: string, pending: PendingEntry[], cached?: CachedOutcomes) => {
+  const ids = saveSequence(store, device, store.meta().saveN, pending, cached);
   const imported: PendingEntry[] = [];
   for (const record of store.scanAll()) {
     const canon = canonicalOf(record);
     if (!canon) continue;
     imported.push({
-      save: { id: `${device}:${++saveN}`, device, base: 0, changes: [canonicalChange(canon)], at: Date.now() },
+      save: { id: ids.next(), device, base: 0, changes: [canonicalChange(canon)], at: Date.now() },
       batch: null,
     });
   }
@@ -92,7 +93,7 @@ export const planJoin = (store: StoreReadView, device: string, pending: PendingE
     appliedPos: 0,
     epoch: 0,
     counter: 0,
-    saveN,
+    saveN: ids.saveN,
     manifest: null,
     manifestUpTo: 0,
     tailBytes: 0,
