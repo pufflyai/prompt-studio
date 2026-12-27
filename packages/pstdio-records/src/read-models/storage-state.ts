@@ -75,7 +75,7 @@ const identity = (db: Database) => {
   return { epoch: meta.epoch ?? 0, stateId: meta.relayStateId ?? null };
 };
 
-export const readModelClock = (db: Database): ReadModelClock => {
+export const readModelClock = (db: Database) => {
   let instance = instances.get(db);
   if (!instance) {
     instance = randomUUID();

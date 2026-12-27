@@ -44,7 +44,7 @@ const compileModel = (
     const result: JsonObject = Object.create(null);
     const complete = new Set<string>();
     const visiting = new Set<string>();
-    const resolve = (field: string): Json | undefined => {
+    const resolve = (field: string) => {
       knownField(definition.fields, field);
       if (complete.has(field)) return result[field];
       if (visiting.has(field)) invalid("Model recipe has a dependency cycle");
@@ -80,7 +80,7 @@ export const compileModelBundle = (
   input: unknown,
   parameters: JsonObject = {},
   options: { validateOnly?: boolean } = {},
-): CompiledBundle => {
+) => {
   ownerOf(`${owner}/model`);
   const definition = structuredClone(jsonSchema.parse(input)) as unknown as ModelBundle;
   const template = options.validateOnly ? structuredClone(definition) : undefined;
@@ -113,7 +113,7 @@ export const compileModelBundle = (
   const layout = hasConditions ? "row-local-model-v3" : "row-local-model-v2";
   const fingerprint = modelHash([layout, definition as unknown as Json, captured]);
   const id = modelHash([owner, definition.id, fingerprint]);
-  const models = Object.fromEntries(
+  const models: CompiledBundle["models"] = Object.fromEntries(
     Object.entries(definition.models).map(([key, model]) => [
       key,
       compileModel(owner, id, key, model, captured, definition.inputs ?? {}, options.validateOnly),

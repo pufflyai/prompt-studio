@@ -32,10 +32,11 @@ for (const operation of ["project", "summary", "cursor"] as const)
         )
         .get()!;
       await unlink(join(f.root, representative.sha256.slice(0, 2), `${representative.sha256}.value`));
+      const cursor = after ? { after } : {};
       const reading =
         operation === "summary"
           ? f.engine.summarize({ selection: selected.selection, summary: "count" })
-          : f.engine.project({ selection: selected.selection, fields: ["draft"], ...(after ? { after } : {}) });
+          : f.engine.project({ selection: selected.selection, fields: ["draft"], ...cursor });
       await expect(reading).rejects.toMatchObject({ code: "model_read_stale" });
       await expect(f.engine.validate({ at: scalar.at })).resolves.toBeUndefined();
       const fresh = await f.engine.select({ binding: prepared.binding, plan: "all", at: scalar.at });

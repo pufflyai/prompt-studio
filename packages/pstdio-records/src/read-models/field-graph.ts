@@ -25,7 +25,7 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
   };
   for (const field of fields) checkDependencies(field, new Set());
   const deferred = new Set<string>();
-  const isLocal = (field: string): boolean => {
+  const isLocal = (field: string) => {
     const descriptor = definition.fields[field]!;
     return (
       !descriptor.lookup &&
@@ -33,13 +33,13 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
       [...(dependencies.get(field) ?? [])].every(isLocal)
     );
   };
-  const isDeferred = (field: string): boolean =>
+  const isDeferred = (field: string) =>
     definition.fields[field].role === "projection" ||
     definition.fields[field].lookup !== undefined ||
     definition.fields[field].derive?.kind === "date" ||
     definition.fields[field].derive?.kind === "condition" ||
     [...(dependencies.get(field) ?? [])].some(isDeferred);
-  const carriesText = (field: string): boolean => {
+  const carriesText = (field: string) => {
     const recipe = definition.fields[field].derive;
     return (
       recipe?.kind === "markdownTitle" ||

@@ -45,7 +45,7 @@ export class ComparisonTree {
     }
     return node;
   }
-  private insert(gen: string, root: number | null, node: DictionaryNode): number {
+  private insert(gen: string, root: number | null, node: DictionaryNode) {
     if (root === null) return node.id;
     const parent = this.state.node(gen, root)!;
     if (node.slot < parent.slot) parent.l = this.insert(gen, parent.l, node);
@@ -133,7 +133,7 @@ export class ComparisonTree {
     node.l = result.root;
     return { root: this.balance(gen, node).id, minimum: result.minimum };
   }
-  private remove(gen: string, root: number | null, slot: string): number | null {
+  private remove(gen: string, root: number | null, slot: string) {
     if (root === null) throw new Error("Comparison class is absent");
     const node = this.state.node(gen, root)!;
     if (slot < node.slot) node.l = this.remove(gen, node.l, slot);
