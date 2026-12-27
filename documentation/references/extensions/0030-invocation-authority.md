@@ -104,7 +104,6 @@ login helper before it can qualify owner actions; ordinary preview login is
 unverified. Same-OS processes that read the protected descriptor still fall
 within the trusted local-owner boundary.
 
-
 ## Owner sign-in for isolated previews
 
 Each isolated runtime has its own protected descriptor and owner bootstrap.
@@ -133,8 +132,6 @@ with access to that preview's protected descriptor; a generic HTTP API token is
 not a replacement. If the preview system cannot supply that path, owner grant
 issuance and live sends remain unavailable there. This is a separate acceptance
 check from a healthy dashboard shell or an authenticated ordinary browser.
-
-*Updated at: 2026-12-11*
 
 ## Check an action on a shared resource
 
@@ -178,3 +175,5 @@ does not authorize another operation, transfer control of a device or expose
 private sessions. These checks cannot hide or retract records already distributed
 to project members. Private record distribution and custom roles remain outside
 this contract. See RB 1.A.3 and RB 6.A.32.
+
+*Updated at: 2026-12-27*
