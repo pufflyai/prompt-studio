@@ -85,7 +85,8 @@ const cloneFiles = async (home: string, work: string, tree: Awaited<ReturnType<t
   for (const { path } of tree.files) {
     const target = join(work, path);
     await copyFile(join(home, path), target, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
-    const file = await open(target, "r");
+    // Windows requires write access to flush the copied file. Never open the source for writing.
+    const file = await open(target, process.platform === "win32" ? "r+" : "r");
     try {
       await file.sync();
     } finally {
