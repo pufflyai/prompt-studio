@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { savedViewSettingsId, savedViewsKind, views } from "@pstdio/sdk/extensions";
 import { extensionTransportName } from "pst-api-contracts/extension-host";
+import type { Records } from "pst-api-contracts/extension-kernel";
 import {
   createDb,
   createEnvironmentDBService,
@@ -63,12 +64,23 @@ const seed = async (home: string, workbenchId: string, name: string, after: numb
     });
     await db.pglite.query('UPDATE owners SET joined=true,"after"=$2 WHERE extension_id=$1', [extensionId, after]);
     await records.commit({
-      operationId: `pending-${name}`,
-      edits: [
-        { recordId: name, replace: { title: name } },
-        ...(after ? [] : [{ recordId: "original", set: { "/title": "my offline title", "/extra": "offline field" } }]),
-      ],
+      operationId: after ? `pending-${name}` : "create-lagging",
+      edits: [{ recordId: name, replace: { title: name } }],
     });
+    if (!after) {
+      // ADR 0139 keeps the two-record save atomic. Only the separate single-record edit can share its safe field.
+      await records.commit({
+        operationId: "pending-atomic",
+        edits: [
+          { recordId: "blocked", replace: { title: "linked note" } },
+          { recordId: "original", set: { "/title": "group title", "/groupOnly": true } },
+        ],
+      });
+      await records.commit({
+        operationId: `pending-${name}`,
+        edits: [{ recordId: "original", set: { "/title": "my offline title", "/extra": "offline field" } }],
+      });
+    }
     const resource = { projectId: workbenchId, extensionId, type: "note" };
     await createResourceLinksDBService(db.db).add({ ...resource, id: name }, [
       { ...resource, id: "original", role: "source" },
@@ -184,6 +196,23 @@ const verifyReopened = (root: string, workbenchId: string, userId: string) => {
       expect(store.get(settings)?.val.defaultViewId).toBe("view-first");
       expect(store.recoveredItem(shared)?.val.value).toBe(name === "first" ? undefined : name);
       expect(store.recoveredItem(settings)?.val.defaultViewId).toBe(name === "first" ? undefined : `view-${name}`);
+      if (name === "lagging") {
+        expect(store.outcome("pending-atomic")).toMatchObject({
+          status: "refused",
+          detail: {
+            save: {
+              id: "pending-atomic",
+              changes: expect.arrayContaining([
+                expect.objectContaining({ id: `${extensionId}:blocked`, set: { "/title": "linked note" } }),
+                expect.objectContaining({
+                  id: `${extensionId}:original`,
+                  set: { "/title": "group title", "/groupOnly": true },
+                }),
+              ]),
+            },
+          },
+        });
+      }
     } finally {
       store.close();
     }
@@ -306,7 +335,7 @@ const verifyConversion = async (
   home: string,
   deviceId: string,
   project: RecordInput["projects"][number],
-  pending: number,
+  pending: { records: number; privateHistory: number },
 ) => {
   const { workbenchId, accountId } = project;
   const input = {
@@ -326,8 +355,8 @@ const verifyConversion = async (
   };
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await prepareSqliteRelayCutover(input);
-    expect(result.records.pending).toBe(1);
-    expect(result.privateHistory.pending).toBe(pending);
+    expect(result.records.pending).toBe(pending.records);
+    expect(result.privateHistory.pending).toBe(pending.privateHistory);
   }
   await convertSqliteHome(input);
 };
@@ -350,6 +379,25 @@ const openConverted = (home: string) => {
     },
   });
 };
+const verifyNoteOutcomes = async (first: Records, second: Records, lagging: Records) => {
+  for (const [name, notes] of Object.entries({ first, second, lagging })) {
+    expect(await notes.outcome(`pending-${name}`)).toMatchObject({
+      operationId: `pending-${name}`,
+      state: "synced",
+    });
+  }
+  expect(await lagging.outcome("pending-lagging")).toMatchObject({
+    state: "synced",
+    dropped: [{ id: "original", path: "/title" }],
+  });
+  expect(await lagging.outcome("create-lagging")).toMatchObject({ state: "synced" });
+  expect(await lagging.outcome("pending-atomic")).toMatchObject({
+    state: "refused",
+    conflicts: [{ id: "original", path: "/title" }],
+  });
+  expect(await first.outcome("pending-second")).toBeUndefined();
+};
+
 test("a lagging home waits for a complete device and all three SQLite homes deliver their pending edits", async () => {
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
@@ -381,7 +429,15 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         });
       else await receipt.freeze();
       await receipt.complete(after);
-      await verifyConversion(home, deviceId, { ...project, space, personal }, name === "second" ? 2 : 1);
+      await verifyConversion(
+        home,
+        deviceId,
+        { ...project, space, personal },
+        {
+          records: after ? 1 : 3,
+          privateHistory: name === "second" ? 2 : 1,
+        },
+      );
       const app = await openConverted(home);
       closers.push(app.close);
       expect(app.deviceId).toBe(deviceId);
@@ -467,6 +523,8 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
     const waiting = await c.connect();
     expect(waiting.status()).toMatchObject({ pending: true, needsAttention: true, downloaded: false });
     expect((await c.notes.get("lagging"))?.value.title).toBe("lagging");
+    expect((await c.notes.get("blocked"))?.value.title).toBe("linked note");
+    expect((await c.notes.get("original"))?.value.groupOnly).toBe(true);
     await waiting.disconnect();
     const first = await a.connect();
     await first.synchronize();
@@ -513,7 +571,10 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
       expect(board.defaultViewId).toBe("view-first");
       expect(board.views.map((v) => v.title).sort()).toEqual(["first", "lagging", "second"]);
       expect((await preference("shared"))?.value).toBe("first");
-      expect((await notes.get("original"))?.value).toMatchObject({ title: "from old storage", extra: "offline field" });
+      const original = await notes.get("original");
+      expect(original?.value).toMatchObject({ title: "from old storage", extra: "offline field" });
+      expect(original?.value).not.toHaveProperty("groupOnly");
+      expect(await notes.get("blocked")).toBeUndefined();
       for (const id of ["first", "second", "lagging"]) {
         expect((await preference(`key-${id}`))?.value).toBe(id);
         expect(await readSkill(id)).toBe(skillBody(id));
@@ -521,21 +582,7 @@ test("a lagging home waits for a complete device and all three SQLite homes deli
         expect(await notes.refs(id, { dir: "out" })).toEqual([{ src: id, role: "source", dst: "original" }]);
       }
     }
-    for (const [name, home] of [
-      ["first", a],
-      ["second", b],
-      ["lagging", c],
-    ] as const) {
-      expect(await home.notes.outcome(`pending-${name}`)).toMatchObject({
-        operationId: `pending-${name}`,
-        state: "synced",
-      });
-    }
-    expect(await c.notes.outcome("pending-lagging")).toMatchObject({
-      state: "synced",
-      dropped: [{ id: "original", path: "/title" }],
-    });
-    expect(await a.notes.outcome("pending-second")).toBeUndefined();
+    await verifyNoteOutcomes(a.notes, b.notes, c.notes);
     await Promise.all(privateConnections.map((c) => c.disconnect()));
     await Promise.all([first.disconnect(), second.disconnect(), third.disconnect()]);
     await Promise.all(closers.splice(0).map((close) => close()));
