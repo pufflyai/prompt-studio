@@ -1,4 +1,5 @@
-import { accountEvents, defineView, l10n } from "@pstdio/sdk/extensions";
+import { accountEvents, l10n } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { refresh } from "./commands";
 import { deployedConnection, deployedName, deployedStatus, workspaceAccess } from "./deployed-controller";
 import { launchInstance } from "./instance-commands";
@@ -7,6 +8,7 @@ import { deployedInstanceResource } from "./lab-navigation";
 import { projectMachineRow, readyMachineCheckpoint } from "./machine-row";
 import { ensureMachineWatch } from "./machine-watch";
 import type { ControllerMachine } from "./machines";
+import { dataTablePresentation } from "./presentations";
 import { changed, instanceKind } from "./resources";
 import { instanceRowId, selectionCommands } from "./selection-commands";
 import {
@@ -33,12 +35,12 @@ const launchInstanceAction = {
   submitLabel: "Launch instance",
 };
 
-export const workspacesView = defineView({
+export const workspacesView = defineComponentView({
   id: "workspaces",
   title: l10n("cloud-workspaces.workspaces", "Cloud workspaces"),
   icon: "cloud",
-  body: {
-    kind: "dataTable",
+  presentation: dataTablePresentation,
+  source: {
     refreshEvents: [changed, accountEvents.changed],
     emptyTitle: l10n("cloud-workspaces.no-cloud-workspaces", "No cloud workspaces"),
     emptyDescription: l10n(
@@ -116,12 +118,12 @@ export const workspacesView = defineView({
     },
   },
 });
-export const templatesView = defineView({
+export const templatesView = defineComponentView({
   id: "templates",
   title: l10n("cloud-workspaces.templates", "Templates"),
   icon: "package",
-  body: {
-    kind: "dataTable",
+  presentation: dataTablePresentation,
+  source: {
     refreshEvents: [changed],
     emptyTitle: l10n("cloud-workspaces.no-published-templates", "No published templates"),
     emptyDescription: l10n(
@@ -210,12 +212,12 @@ export const templatesView = defineView({
     },
   },
 });
-export const machinesView = defineView({
+export const machinesView = defineComponentView({
   id: "machines",
   title: l10n("cloud-workspaces.machines", "Machines"),
   icon: "bot",
-  body: {
-    kind: "dataTable",
+  presentation: dataTablePresentation,
+  source: {
     refreshEvents: [changed, "pstdio.cloud-control.event.automation-run-changed"],
     emptyTitle: l10n("cloud-workspaces.no-machines-on-this-instance", "No machines on this instance"),
     emptyDescription: l10n(

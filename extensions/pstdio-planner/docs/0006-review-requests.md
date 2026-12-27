@@ -12,7 +12,7 @@ Missing resources, credentials, access, reproduction details and non-decision ac
 
 Planner owns the saved requests and answers used by card and milestone modals and the ticket page. Each request card shows its original creation date and time beneath the title, in your local time zone. This timestamp stays visible after the request is answered or cancelled. The numbered **Needs attention** bubble counts open or unreadable requests. “Review” here means a person's answer. Code reviews are `review` entries in the ticket's Activity; see [Starting work](0002-starting-work.md#hand-ins-and-reviews).
 
-Opening a ticket from the Tickets board goes directly to its content, even when it has pending requests. Navigation does not wait for a review-request check. Use the **Needs attention** bubble or the ticket sidebar entry to read and answer requests.
+Opening a ticket from the Tickets board goes directly to its content, even when it has pending requests. Navigation does not wait for a review-request check. Use the **Needs attention** bubble or the entry in the ticket's Properties to read and answer requests.
 
 ## Request forms
 

@@ -2,14 +2,12 @@ import {
   createWebviewClient,
   diffEditingState,
   type GuestHost,
-  type PropsStore,
   type WebviewEditingSession,
 } from "@pstdio/sdk/extensions";
 import { useSyncExternalStore } from "react";
 import type { commands } from "./state-commands";
 import type { ExampleName } from "./state-defaults";
 import { examplesChanged } from "./state-events";
-import type { ExampleProps } from "./view-context";
 
 export const createExampleStore = <State extends object>(name: ExampleName, initial: State) => {
   let session: WebviewEditingSession<State> | undefined;
@@ -19,6 +17,7 @@ export const createExampleStore = <State extends object>(name: ExampleName, init
   // Canvas frames have no host editing session; once detached, their edits stay in memory.
   let detached = false;
   let local: State | undefined;
+  let previewing = false;
   const getState = () => session?.getSnapshot().value ?? local ?? initial;
   return {
     getState,
@@ -31,11 +30,26 @@ export const createExampleStore = <State extends object>(name: ExampleName, init
       const state = getState();
       const next = typeof update === "function" ? update(state) : { ...state, ...update };
       const changes = diffEditingState(state, next);
-      if (!changes.length) return;
+      // The last step of a drag often equals its preview, which is not saved yet.
+      if (!changes.length && !previewing) return;
+      previewing = false;
       if (session) return session.commit(changes).catch(onError);
       if (!detached) return;
       local = next;
       for (const listener of listeners) listener();
+    },
+    /** Shows a change in every open view at once and saves nothing. `setState` or `cancelPreview` ends it. */
+    preview(update: (state: State) => State) {
+      const state = getState();
+      const changes = diffEditingState(state, update(state));
+      if (!session || !changes.length) return;
+      previewing = true;
+      void session.preview(changes).catch(onError);
+    },
+    async cancelPreview() {
+      if (!previewing) return;
+      previewing = false;
+      await session?.cancel();
     },
     /** Keeps edits in memory without a host, so Canvas frames stay explorable. Views never call this. */
     detach() {
@@ -47,12 +61,7 @@ export const createExampleStore = <State extends object>(name: ExampleName, init
         listeners.delete(listener);
       };
     },
-    connect(
-      host: GuestHost,
-      _props: PropsStore<ExampleProps>,
-      reportError: (error: unknown) => void,
-      onReady?: () => void,
-    ) {
+    connect(host: GuestHost, reportError: (error: unknown) => void, onReady?: () => void) {
       const client = createWebviewClient<typeof commands>(host);
       onError = reportError;
       let active = true;

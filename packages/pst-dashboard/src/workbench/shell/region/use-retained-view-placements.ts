@@ -12,7 +12,7 @@ export const useRetainedViewPlacements = (
 ) => {
   const views = useWorkbenchStore(workbench.views.store, (state) => state.views);
   const [previous, setPrevious] = useState<RetainedViewState>(() => ({ placements: current, expires: new Map() }));
-  const next = retainRecentViewPlacements(previous, current, new Set(Object.keys(views)), open, Date.now(), workbench);
+  const next = retainRecentViewPlacements(previous, current, new Set(Object.keys(views)), open, Date.now());
   if (previous !== next) setPrevious(next);
   const deadline = Math.min(...next.expires.values());
   useEffect(() => {

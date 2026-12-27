@@ -4,7 +4,6 @@ import { catalogTemplateParam, publishTemplate } from "./instance-commands";
 import { instancesFor } from "./instances";
 import { connectMachine, deleteMachine, launchMachine } from "./machine-commands";
 import { providerParams } from "./machines";
-import { machineActionsSlot } from "./resources";
 
 const instanceId = async (ctx: CommandContext) => {
   const id = ctx.resource?.type === "instance" ? ctx.resource.id : await ctx.storage.get<string>("selected-instance");
@@ -78,7 +77,6 @@ export const publishSelectedTemplate = defineCommand({
 export const connectMachineRow = defineCommand({
   id: "machines.connect-row",
   title: l10n("cloud-workspaces.connect-to-agent", "Connect to agent"),
-  menus: [{ slot: machineActionsSlot, icon: "messages-square", when: { metadata: { canConnect: true } } }],
   mutating: true,
   async run(ctx) {
     return connectMachine.run(ctx, machineTarget(ctx));

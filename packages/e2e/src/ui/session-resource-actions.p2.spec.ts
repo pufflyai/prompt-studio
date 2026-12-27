@@ -63,11 +63,13 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await page.goto(
     `/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`,
   );
-  await page
-    .locator('[data-workbench-region="sidenav"]')
-    .getByRole("option", { name: "Sessions", exact: true })
-    .press("ArrowRight");
-  await row(page, session.title).click({ button: "right" });
+  // The workspace page lists its sessions with its other related resources.
+  await page.getByRole("tab", { name: "Related resources", exact: true }).click();
+  const workspaceSession = page
+    .locator('[data-workbench-panel="main"]')
+    .getByRole("option")
+    .filter({ has: page.getByText(session.title) });
+  await workspaceSession.click({ button: "right" });
   await expect(menuItem(page, "Rename session")).toBeVisible();
   await expect(menuItem(page, "Archive session")).toBeVisible();
   await expect(
@@ -76,7 +78,7 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await menuItem(page, "Archive session").click();
   await expect(page.getByRole("dialog")).toContainText("will continue");
   await page.getByRole("button", { name: "Archive session", exact: true }).click();
-  await expect(row(page, session.title)).toBeHidden();
+  await expect(workspaceSession).toBeHidden();
   // The row is hidden optimistically before the archive command completes.
   await expect
     .poll(async () => (await request.get(`/v1/sessions/${session.id}`)).json())

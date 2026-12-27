@@ -27,4 +27,4 @@ pst pstdio.cloud-control templates job-save --kind preview --name docs-preview \
 
 Check the diff and list the templates again. Only launch trusted code. Review what will upload, including Git history, tracked edits and non-ignored new files. Exclude secrets and private data. Stop if the source cannot be uploaded safely.
 
-Use the `launch-cloud-demo` skill without `--ref` to test the working copy. Verify the app's primary flow in a browser. Stop only your own test run unless a live demo was requested. Report the changed files, resource requirements, browser result and any limitations. Include the template and required scripts in the project change so teammates can use **Run preview** from the workspace header menu.
+Use the `launch-cloud-demo` skill without `--ref` to test the working copy. Verify the app's primary flow in a browser. Stop only your own test run unless a live demo was requested. Report the changed files, resource requirements, browser result and any limitations. Include the template and required scripts in the project change so teammates can use **Run preview** at the top of the workspace view.

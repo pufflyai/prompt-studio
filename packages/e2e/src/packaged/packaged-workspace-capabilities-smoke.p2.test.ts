@@ -120,9 +120,7 @@ test("packaged remote workspace shows its state and actions without requesting f
     await openViewActions(page);
     await expectPage(viewAction(page, "Delete workspace")).toBeVisible();
     await viewAction(page, "Rename workspace").click();
-    await expectPage(
-      page.frameLocator('iframe[title="Workspace action"]').getByRole("textbox", { name: "Name", exact: true }),
-    ).toBeVisible();
+    await expectPage(page.getByRole("dialog").getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
     expect(fileRequests).toEqual([]);
   } finally {
     await browser.close();

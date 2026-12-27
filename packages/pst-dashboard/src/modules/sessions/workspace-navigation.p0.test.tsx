@@ -18,7 +18,7 @@ afterEach(() => {
   for (const table of ["workspaces", "sessions", "workspace_sessions"] as const) getWriter(table)?.truncateAndWrite([]);
 });
 
-test("project folder navigation keeps project links; opening a workspace replaces them with its sessions", async () => {
+test("the project folder and an open workspace both keep the project navigation", async () => {
   const workbench = createWorkbench();
   registerWorkspaceProviderViews(workbench);
   for (const module of [createSidenavModule(), createWorkspacesModule(), createSessionsModule()])
@@ -100,21 +100,14 @@ test("project folder navigation keeps project links; opening a workspace replace
     )
       .flatMap((section) => section.nodes)
       .filter((node) => !node.pinnedOnly);
-  expect((await nodes()).map((node) => node.label)).toContain("Workspaces");
-  expect((await nodes()).find((node) => node.id.endsWith(":workspace-sessions"))).toBeUndefined();
+  const labels = async () => (await nodes()).map((node) => node.label);
+  const projectRows = await labels();
+  expect(projectRows).toContain("Workspaces");
 
   openWorkspaceFixture(workbench, { type: "workspace", id: "workspace", label: "Workspace" });
-  const workspaceNodes = await nodes();
-  expect(workspaceNodes.map((node) => node.label)).not.toContain("Workspaces");
-  expect(
-    workspaceNodes
-      .find((node) => node.id.endsWith(":workspace-sessions"))
-      ?.children?.filter((node) => node.resource)
-      .map((node) => node.label),
-  ).toEqual(["Workspace session"]);
+  expect(await labels()).toEqual(projectRows);
   workbench.pageLocations.goBack();
   expect(workbench.pages.store.getState().location?.page).toEqual(workspacePages.files);
-  expect((await nodes()).map((node) => node.label)).toContain("Workspaces");
-  expect((await nodes()).find((node) => node.id.endsWith(":workspace-sessions"))).toBeUndefined();
+  expect(await labels()).toEqual(projectRows);
   workbench.dispose();
 });

@@ -229,9 +229,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     // This read already uses the current refresh key, so the refresh effect below must not repeat it.
     lastRefreshKey.current = callbacks.current.refreshKey;
     retryRef.current = () => refresh("retry");
-    // A resumed subscription with a usable snapshot is an observation.
-    // Avoid a synchronous loading render of the whole board on every visit.
-    refresh(warm?.data !== undefined && !warm.error ? "observe" : undefined);
+    refresh();
     return () => {
       clearReconnectTimer();
       retryRef.current = undefined;

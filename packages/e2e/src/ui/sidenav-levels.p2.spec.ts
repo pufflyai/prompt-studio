@@ -117,12 +117,9 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await row("Tickets").click();
   await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first());
   await expect(page).toHaveURL(/\/extensions\/pstdio\.planner\/ticket\?resource=/);
-  const ticketUrl = page.url();
-  await expect(sidenav.getByRole("option", { name: new RegExp(`^${ticket.shorthand} `) })).toBeVisible();
   await expect(headerRows).toHaveText(["Search", "Tickets", "Home"]);
   await expect(sidenav.getByRole("button", { name: "Help", exact: true })).toBeVisible();
   await expect(row("Settings")).toBeVisible();
-  await leaveSidenavLevel(page);
-  await expect(page).toHaveURL(ticketUrl);
+  // A ticket opens in Main beside the unchanged project navigation.
   await expect(row("Sessions")).toBeVisible();
 });

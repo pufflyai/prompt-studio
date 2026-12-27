@@ -3,7 +3,6 @@ import { artifactOwnerFor, serviceFor } from "./artifact-context";
 import { removeArtifact, renameArtifact } from "./artifact-mutations";
 import { artifactUrl } from "./contracts";
 import { sitePaths } from "./mounts";
-import { artifactActionsSlot } from "./resource-kinds";
 
 const artifactParam = params.text({ required: true, resolvedFrom: "resource" });
 export const resolveResource = defineCommand({
@@ -54,9 +53,6 @@ export const renameResource = defineCommand({
   title: l10n("commands.rename", "Rename artifact"),
   cli: true,
   mutating: true,
-  menus: [
-    { slot: artifactActionsSlot, placement: "first", label: l10n("reader.rename", "Rename artifact…"), icon: "pencil" },
-  ],
   resourceMutation: { kind: "rename", resourceType: "artifact", idParam: "artifactId", labelParam: "name" },
   params: {
     artifactId: artifactParam,
@@ -70,7 +66,6 @@ export const deleteResource = defineCommand({
   title: l10n("commands.delete", "Delete artifact"),
   cli: true,
   mutating: true,
-  menus: [{ slot: artifactActionsSlot, label: l10n("reader.delete", "Delete artifact…"), icon: "trash" }],
   resourceMutation: { kind: "remove", resourceType: "artifact", idParam: "artifactId" },
   params: { artifactId: artifactParam },
   run: (ctx, input) => removeArtifact(ctx, artifactUrl(ctx.projectId, input.artifactId)),

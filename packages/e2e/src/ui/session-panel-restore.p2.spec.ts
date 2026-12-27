@@ -2,8 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
-import { leaveSidenavLevel } from "./helpers/sidenav-navigation";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: APIRequestContext) => {
   const response = await request.get(`${apiBase}/v1/projects/query`);
@@ -83,7 +82,7 @@ test("reuses a dashboard session tab selected again from a planner ticket", asyn
   await bypassOnboarding(page, project.id);
   await openTicketBoard(page);
   await openTicketCard(page, "Reuse session A across resource surfaces");
-  const sessionRow = page.getByRole("complementary").getByText(`Refine ticket: ${ticket.shorthand}`);
+  const sessionRow = (await openTicketPanel(page)).getByText(`Refine ticket: ${ticket.shorthand}`);
   await expect(sessionRow).toBeVisible();
   await sessionRow.click();
 
@@ -97,9 +96,9 @@ test("reuses a dashboard session tab selected again from a planner ticket", asyn
   await expect(sessionTabs).toHaveCount(2);
   await expect(sessionTab).toHaveAttribute("aria-selected", "true");
 
-  await leaveSidenavLevel(page);
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
   await openTicketCard(page, "Reuse session A across resource surfaces");
+  await openTicketPanel(page);
   await sessionRow.click();
 
   await expect(sessionTabs).toHaveCount(2);
@@ -137,12 +136,7 @@ test("restores an attached session Side Panel and its session across refresh", a
   await openTicketBoard(page);
   await openTicketCard(page, "Session panel survives refresh");
 
-  const sidenav = page.getByRole("complementary");
-  await expect(
-    sidenav.getByRole("option", { name: `${ticket.shorthand} Session panel survives refresh`, exact: true }),
-  ).toBeVisible({ timeout: 15_000 });
-
-  const sessionRow = sidenav.getByText(`Refine ticket: ${ticket.shorthand}`);
+  const sessionRow = (await openTicketPanel(page)).getByText(`Refine ticket: ${ticket.shorthand}`);
   await expect(sessionRow).toBeVisible();
   await sessionRow.click();
 
@@ -171,9 +165,9 @@ test("restores an attached session Side Panel and its session across refresh", a
   );
 
   // The persisted primary resource (the ticket) survives alongside the Side Panel session.
-  await expect(
-    sidenav.getByRole("option", { name: `${ticket.shorthand} Session panel survives refresh` }),
-  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(
+    `${ticket.shorthand} Session panel survives refresh`,
+  );
 });
 
 test("keeps a closed Side Panel closed and does not reopen a session after refresh", async ({ page, request }) => {
@@ -193,10 +187,8 @@ test("keeps a closed Side Panel closed and does not reopen a session after refre
   await expect(page.getByRole("dialog", { name: "Side Panel" })).toHaveCount(0);
 
   await page.reload();
-  await expect(async () => {
-    // The ticket page reopens in its level, so the ticket's own row marks the loaded Sidenav.
-    await expect(page.getByRole("option", { name: /Closed panel stays closed/ })).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: 30_000 });
+  // The ticket page reopens in Main.
+  await expect(page.getByRole("button", { name: "Properties", exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("workbench-side-panel-attached")).not.toBeVisible();
   await expect(page.getByRole("dialog", { name: "Side Panel" })).toHaveCount(0);
 });

@@ -7,7 +7,17 @@ export const createFrameRenderer = (
 ) => {
   let pending: number | undefined;
   let disposed = false;
+  const cancel = () => {
+    if (pending !== undefined) frames.cancel(pending);
+    pending = undefined;
+  };
   return {
+    /** Draws now, before the browser paints. A resized canvas is empty until then. */
+    renderNow() {
+      if (disposed) return;
+      cancel();
+      draw();
+    },
     render() {
       if (disposed || pending !== undefined) return;
       pending = frames.request(() => {
@@ -17,8 +27,7 @@ export const createFrameRenderer = (
     },
     dispose() {
       disposed = true;
-      if (pending !== undefined) frames.cancel(pending);
-      pending = undefined;
+      cancel();
     },
   };
 };

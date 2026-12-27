@@ -25,12 +25,9 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
     region === "main" ? resolvePageContent(state) : undefined,
   );
   const positions = usePanelMovePositions(workbench, region);
-  const destinations = useWorkbenchStore(
-    workbench.layout.store,
-    useShallow(() => (content ? workbench.getPanelDestinations(content.widgetId) : [])),
-  );
+  useWorkbenchStore(workbench.layout.store, (state) => state.layout);
   const transfers = content
-    ? destinations.map((destination) => ({
+    ? workbench.getPanelDestinations(content.widgetId).map((destination) => ({
         key: `move-view-${destination}`,
         label: translate(destination === "side" ? "moveToSide" : "moveToBottom"),
         icon: <WorkbenchIcon name={destination === "side" ? "PanelRight" : "PanelBottom"} size={14} />,
@@ -64,12 +61,10 @@ export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchP
   const page = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,
   );
-  const canTransfer = useWorkbenchStore(workbench.layout.store, () =>
-    page ? tabDragDestinations(workbench, page.widgetId).length > 0 : false,
-  );
+  useWorkbenchStore(workbench.layout.store, (state) => state.layout);
   // A page that another panel accepts moves there on its own. Otherwise the whole panel moves.
-  const content = canTransfer ? page : undefined;
-  const canMove = canTransfer || positions.length > 0;
+  const content = page && tabDragDestinations(workbench, page.widgetId).length > 0 ? page : undefined;
+  const canMove = Boolean(content) || positions.length > 0;
   const floatingSide = useWorkbenchStore(
     workbench.layout.store,
     () => region === "side" && workbench.sidePanel.getMode() === "floating",

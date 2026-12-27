@@ -2,15 +2,14 @@ import {
   defineCommand,
   definePlacement,
   defineResourceKind,
-  defineView,
   type ExtensionContextBase,
   l10n,
   params,
   type ResourceRef,
   workbenchModes,
-  workbenchResourceKinds,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { terminalPresentation } from "./presentations";
 
 export const terminalResource = defineResourceKind({
   id: "terminal",
@@ -46,12 +45,12 @@ export const selectTerminalWorkspace = async (
   return workspace;
 };
 
-export const terminal = defineView({
+export const terminal = defineComponentView({
   id: "terminal",
   title: l10n("terminal.title", "Terminal"),
   icon: "square-terminal",
-  body: {
-    kind: "terminal",
+  presentation: terminalPresentation,
+  source: {
     resourceKind: terminalResource.ref,
     async session(ctx, { renderer }) {
       const workspace = await selectTerminalWorkspace(ctx, { resource: renderer.resource });
@@ -95,17 +94,6 @@ export const openWorkspaceTerminal = defineCommand({
   title: l10n("terminal.openWorkspace", "Open workspace terminal"),
   cli: true,
   params: { workspaceId: params.text({ required: true, resolvedFrom: "resource" }) },
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      label: l10n("terminal.open", "Open terminal"),
-      icon: "square-terminal",
-      when: {
-        resourceType: [workbenchResourceKinds.workspace],
-        metadata: { workspaceReadOnly: false, workspaceExecutionKind: "local", workspaceProviderState: "ready" },
-      },
-    },
-  ],
   async run(ctx, input) {
     ctx.signal.throwIfAborted();
     return openInWorkspace(ctx, input.workspaceId);

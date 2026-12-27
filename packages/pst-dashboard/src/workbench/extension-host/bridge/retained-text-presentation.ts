@@ -35,13 +35,6 @@ export const createRetainedTextPresentation = (connect: () => NativeTextPresenta
   return {
     owns: (session: TextEditingSession) => session === admitted,
     open: () => run(replace),
-    // A real placement close may have drained the session while its DOM survived.
-    resume: () =>
-      run(async () => {
-        const state = admitted?.getSnapshot();
-        if (!admitted || state?.closing || state?.error?.code === "session_closed") return replace();
-        return admitted;
-      }),
     retry: () => run(() => retry()),
     close: () =>
       run(async () => {

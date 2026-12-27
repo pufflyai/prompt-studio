@@ -80,21 +80,31 @@ describe("ticket files tree commands", () => {
     });
     expect(target).not.toHaveProperty("parent.resource.metadata.documentId");
   });
-  test("the body uses the default document route to avoid duplicate history", async () => {
+  test("an open file lists the ticket first, which opens its own text", async () => {
     const storage = createMemoryStorage();
-    const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Ticket" } }));
-    const sections = await listTicketFilesTreeCommand.run(
-      ...makeCommandArgs({
-        storage,
-        params: ticketRendererParams(ticket),
-      }),
+    const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Write a haiku" } }));
+    const file = await createTicketFileCommand.run(
+      ...makeCommandArgs({ storage, params: { ticketId: ticket.id, name: "notes.md" } }),
     );
-    expect(sections[0].nodes[0].target).toMatchObject({
-      resource: { id: ticket.id, metadata: { archived: false } },
+    const [section] = await listTicketFilesTreeCommand.run(
+      ...makeCommandArgs({ storage, params: ticketRendererParams(ticket, file.id) }),
+    );
+    expect(section).toMatchObject({
+      id: "ticket",
+      collapsible: false,
+      nodes: [
+        {
+          id: "__ticket__",
+          label: `${ticket.shorthand} Write a haiku`,
+          icon: "component",
+          target: ticketDocumentTarget(ticket, "__ticket__"),
+        },
+      ],
     });
-    expect(sections[0].nodes[0].target).not.toHaveProperty("resource.metadata.documentId");
+    // The default document route avoids a second history entry.
+    expect(section.nodes[0].target).not.toHaveProperty("resource.metadata.documentId");
   });
-  test("returns a native tree section for the ticket body and editable files", async () => {
+  test("lists the ticket's editable files without a row for the ticket", async () => {
     const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Write a haiku" } }));
     const file = await createTicketFileCommand.run(
@@ -110,27 +120,12 @@ describe("ticket files tree commands", () => {
       }),
     );
 
-    expect(body.map((section) => section.id)).toEqual(["ticket", "files"]);
-
-    // The ticket body is its own header-less entry, selected by default.
-    expect(body[0]).toMatchObject({
-      id: "ticket",
-      collapsible: false,
-      nodes: [
-        {
-          id: "__ticket__",
-          label: `${ticket.shorthand} Write a haiku`,
-          icon: "component",
-          target: ticketDocumentTarget(ticket, "__ticket__"),
-          selected: true,
-        },
-      ],
-    });
+    expect(body.map((section) => section.id)).toEqual(["files", "workspaces"]);
 
     // The file lives in the Files section and rebinds the editor to the selected document.
-    expect(body[1]).toMatchObject({ id: "files" });
-    expect(body[1]).not.toHaveProperty("canHide");
-    expect(body[1]?.nodes).toEqual([
+    expect(body[0]).toMatchObject({ id: "files" });
+    expect(body[0]).not.toHaveProperty("canHide");
+    expect(body[0]?.nodes).toEqual([
       {
         id: file.id,
         label: "notes.md",

@@ -55,7 +55,7 @@ test("Files opens without Home and workspace creation stays in a keyboard-access
       await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
     };
     const location = page.url();
-    const form = page.frameLocator('iframe[title="Workspace action"]');
+    const form = page.getByRole("dialog");
     await openCreate();
     await expect(form.getByRole("button", { name: "Create workspace", exact: true })).toBeEnabled();
     await expect(page.getByRole("dialog")).toBeVisible();

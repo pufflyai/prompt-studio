@@ -26,7 +26,7 @@ test("creates and persists Sidenav groups and returns their rows when removed", 
   await verifyTreeGroups(page, sidenav, search);
 });
 
-test("shows custom groups only at the navigation level where they were created", async ({ page, request }) => {
+test("keeps custom groups in place while a ticket is open", async ({ page, request }) => {
   const projectId = new URL(page.url()).pathname.split("/")[2]!;
   const ticket = await createPlannerTicket(request, uiOrigin, projectId, { content: "Navigation group ticket" });
   const openTicket = async () => {
@@ -38,17 +38,7 @@ test("shows custom groups only at the navigation level where they were created",
   const rootGroup = await createTreeGroup(page, sidenav, "Project shortcuts");
 
   await openTicket();
-  const back = sidenav.getByRole("button", { name: "Back to project", exact: true });
-  await expect(back).toBeVisible();
+  await expect(page).toHaveURL(/\/ticket\?resource=/);
   await expect(search).toBeVisible();
-  await expect(rootGroup).toHaveCount(0);
-  const subnavGroup = await createTreeGroup(page, sidenav, "Ticket shortcuts");
-
-  await back.click();
   await expect(rootGroup).toBeVisible();
-  await expect(subnavGroup).toHaveCount(0);
-
-  await openTicket();
-  await expect(subnavGroup).toBeVisible();
-  await expect(rootGroup).toHaveCount(0);
 });

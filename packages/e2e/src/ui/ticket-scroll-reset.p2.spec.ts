@@ -2,7 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, createPlannerTicketFile, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketPageInMain } from "./helpers/open-ticket-in-main";
+import { openTicketPageInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
   const res = await request.get(`${apiBase}/v1/projects/query`);
@@ -135,10 +135,10 @@ test("restores markdown scroll when returning to a retained ticket or file", asy
   const ticketScroll = await editorScrollTop(page);
   const ticketLine = await visibleEditorLine(page);
 
+  await openTicketPanel(page);
   const fileRow = page.getByRole("option", { name: "scroll-proof" });
   await expect(fileRow).toBeVisible({ timeout: 15_000 });
   await fileRow.click();
-  await expect(fileRow).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[role="textbox"]:visible').first()).toContainText("file-scroll-reset line 001");
   await expect.poll(() => editorScrollTop(page)).toBe(0);
   await scrollEditor(page, 1);
@@ -147,18 +147,21 @@ test("restores markdown scroll when returning to a retained ticket or file", asy
   const fileLine = await visibleEditorLine(page);
   expect(fileScroll).toBeGreaterThan(ticketScroll);
 
+  // The panel on a file leads back to its ticket.
+  await openTicketPanel(page);
+  await expect(fileRow).toHaveAttribute("aria-selected", "true");
   const ticketRow = page.getByRole("option", {
     name: new RegExp(ticket.shorthand),
   });
   await ticketRow.click();
-  await expect(ticketRow).toHaveAttribute("aria-selected", "true");
+  await expect(ticketRow).toHaveCount(0);
   await expect(page.locator('[role="textbox"]:visible').first()).toContainText("ticket-scroll-reset line 001");
 
   await expectEditorLine(page, ticketLine);
+  await openTicketPanel(page);
   await fileRow.click();
   await expectEditorLine(page, fileLine);
 
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Pages", exact: true }).click();
   await expect(
     page
@@ -168,6 +171,7 @@ test("restores markdown scroll when returning to a retained ticket or file", asy
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
   await openTicketPageInMain(page, request, project.id, ticket.id);
   await expectEditorLine(page, ticketLine);
+  await openTicketPanel(page);
   await fileRow.click();
   await expectEditorLine(page, fileLine);
 });
