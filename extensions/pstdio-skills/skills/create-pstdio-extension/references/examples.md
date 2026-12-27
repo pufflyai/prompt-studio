@@ -32,7 +32,7 @@ Native [controls.tsx](./examples/controls.tsx) shows typed text and read-only fi
 
 ## Resource reviewer
 
-Copy the complete `examples/resource-reviewer` folder into an extension package. Set `main` to its `extension.ts`, and keep its `preview-entry.tsx` package asset inside that package. For the example, use package name `resource-reviewer`, publisher `examples`, display name `Resource reviewer`, `type: "module"`, and `engines.pstdio` at `^0.6.8`, which its composed panels need. See the [version check](extension-api.md#check-versions-before-choosing-an-api). When adapting its identity, update the qualified event owner in `catalog.ts` to match the resulting extension ID. Choose [scope](scope.md) for the actual user request; the example does not require a custom mode or host chrome overrides.
+Copy the complete `examples/resource-reviewer` folder into an extension package. Set `main` to its `extension.ts`, and keep its `preview-entry.tsx` package asset inside that package. For the example, use package name `resource-reviewer`, publisher `examples`, display name `Resource reviewer`, `type: "module"`, and `engines.pstdio` at `^0.7.0`, which its composed panels need. See the [version check](extension-api.md#check-versions-before-choosing-an-api). When adapting its identity, update the qualified event owner in `catalog.ts` to match the resulting extension ID. Choose [scope](scope.md) for the actual user request; the example does not require a custom mode or host chrome overrides.
 
 | File | Responsibility |
 | --- | --- |

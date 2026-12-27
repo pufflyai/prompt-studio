@@ -36,7 +36,7 @@ export const createForm = defineCommand({
   title: l10n("page.create", "Create workspace"),
   mutating: true,
   params: {
-    workspace: params.workspace({ required: true, label: "Workspace type" }),
+    workspace: params.workspace({ required: true, label: l10n("params.workspaceType", "Workspace type") }),
     anchors: params.json({ resolvedFrom: "resource" }),
     shorthandBase: params.text({ resolvedFrom: "resource" }),
   },

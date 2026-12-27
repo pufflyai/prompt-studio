@@ -2,7 +2,7 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { ziplineStatuses, ziplineTeams } from "./apps/zipline-attributes";
 import { isoDay, type ZiplineIssue } from "./apps/zipline-data";
 import { attributesOf } from "./apps/zipline-issues";
-import { readIssues, writeIssues } from "./zipline-history";
+import { writeIssues } from "./zipline-history";
 import { issueResource } from "./zipline-refs";
 
 const optionsOf = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
@@ -24,9 +24,9 @@ export const createZiplineIssue = defineCommand({
     const requested = input.status || attributes.status || "Backlog";
     const status = ziplineStatuses.find((item) => item === requested);
     if (!status) throw new Error("Unknown issue status");
-    const numbers = (await readIssues(ctx)).map(({ id }) => Number(/^ZIP-(\d{1,6})$/.exec(id)?.[1] ?? 0));
     const issue: ZiplineIssue = {
-      id: `ZIP-${Math.max(...numbers) + 1}`,
+      // Random, so two people can create at once. Short, because tabs and cards show it.
+      id: `ZIP-${ctx.storage.ids.create().slice(-8).toUpperCase()}`,
       title,
       summary: input.summary?.trim() ?? "",
       status,

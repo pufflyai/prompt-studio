@@ -8,10 +8,23 @@ import { marmaladeBounds, marmaladeLineHeight, marmaladeTextAnchor, marmaladeTex
 export const MarmaladeTextEditor = ({ layer, onClose }: { layer: MarmaladeLayer; onClose(): void }) => {
   const [text, setText] = useState(layer.text ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
+  const draft = useRef<string>(undefined);
+  const { id } = layer;
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
   }, []);
+  useEffect(() => {
+    const { owner } = marmaladeStore.getGestureBoundary();
+    // The field can disappear without a blur, for example when someone else hides the layer.
+    return () => {
+      const text = draft.current;
+      draft.current = undefined;
+      const current = marmaladeStore.getSnapshot().state.document.layers.find((item) => item.id === id);
+      if (text === undefined || marmaladeStore.getGestureBoundary().owner !== owner) return;
+      if (current && current.text !== text) void marmaladeStore.dispatch({ type: "text", id, text });
+    };
+  }, [id]);
   const style = marmaladeTextStyle(layer);
   const bounds = marmaladeBounds({ ...layer, text });
   const { x, anchor } = marmaladeTextAnchor(layer);
@@ -32,13 +45,17 @@ export const MarmaladeTextEditor = ({ layer, onClose }: { layer: MarmaladeLayer;
           aria-label={`Text of ${layer.name}`}
           ref={field}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            draft.current = event.target.value;
+            setText(event.target.value);
+          }}
           onPointerDown={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
             event.stopPropagation();
             if (event.key === "Escape") event.currentTarget.blur();
           }}
           onBlur={() => {
+            draft.current = undefined;
             if (text !== layer.text) void marmaladeStore.dispatch({ type: "text", id: layer.id, text });
             onClose();
           }}
