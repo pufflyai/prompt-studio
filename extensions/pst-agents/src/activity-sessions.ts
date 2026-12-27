@@ -16,7 +16,7 @@ import { withFreshCursor } from "./query-cursor";
 import { activityExcerpt, openingOf } from "./routine-reply";
 import { loadRun, runKind } from "./runs";
 import { hash } from "./storage";
-import { planOpening } from "./supervisor-defaults";
+import { planOpening, previousPlanOpening } from "./supervisor-defaults";
 
 type Session = Awaited<ReturnType<CommandContext["sessions"]["query"]>>["items"][number];
 
@@ -106,16 +106,13 @@ function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
         .filter((part) => part.type === "text")
         .map((part) => part.text)
         .join("\n");
-      const digests = await Promise.all(
-        [
-          ...new Set([
-            raw,
-            submittedPrompt(user),
-            raw.replace(planOpening, ""),
-            submittedPrompt(user).replace(planOpening, ""),
-          ]),
-        ].map(hash),
-      );
+      const prompts = new Set([raw, submittedPrompt(user)]);
+      for (const prompt of [...prompts]) {
+        for (const prefix of [planOpening, previousPlanOpening]) {
+          if (prompt.startsWith(prefix)) prompts.add(prompt.slice(prefix.length));
+        }
+      }
+      const digests = await Promise.all([...prompts].map(hash));
       run = runs.find(
         (item) => (!requestId || !item.requestId) && !seen.has(item.id) && digests.includes(String(item.promptHash)),
       );

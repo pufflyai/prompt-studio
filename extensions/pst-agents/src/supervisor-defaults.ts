@@ -89,5 +89,10 @@ Propose concise wording for each addition, consolidation, correction or removal.
   overlap: "skip",
 } as const;
 
-export const planOpening =
-  "First write one or two sentences saying what you will do, before you use any tools. Activity shows your opening and final reply. For extra updates use pst pstdio.agents activity post --message. Unless the task is Activity-only or prohibits channel messages, use pst pstdio.channels post --message for questions or urgent alerts when Slack is configured.\n\n";
+const activityOpening =
+  "First write one or two sentences saying what you will do, before you use any tools. Activity shows your opening and final reply. For extra updates use pst pstdio.agents activity post --message.";
+
+export const planOpening = `${activityOpening} Unless the task is Activity-only or prohibits channel messages, use pst pstdio.channels post --message for questions or urgent alerts when Slack is configured.\n\n`;
+
+// Historical submissions without a request ID still need their original prefix for matching.
+export const previousPlanOpening = `${activityOpening} Use pst pstdio.channels post --message for questions or urgent alerts when Slack is configured.\n\n`;
