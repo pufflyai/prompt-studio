@@ -37,7 +37,7 @@ export const ExtensionDetailHeader = ({ extension, version, children }: HeaderPr
         <Stack gap="2xs" minW="0">
           <HStack gap="sm" flexWrap="wrap">
             <Text as="h1" textStyle="heading/M" display="flex" minW="0" maxW="full" title={name} aria-label={name}>
-              <Text as="span" truncate minW="0">
+              <Text as="span" minW="0" whiteSpace="pre" overflow="hidden" textOverflow="ellipsis">
                 {name.slice(0, split)}
               </Text>
               <Text as="span" flexShrink="0" whiteSpace="pre-wrap" overflowWrap="anywhere" maxW="full">

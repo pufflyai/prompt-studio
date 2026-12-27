@@ -73,8 +73,12 @@ const meta: CanvasMeta<typeof ExtensionDetail> = {
   component: ExtensionDetail,
   fullscreen: true,
   decorators: [
-    (Frame) => (
-      <DetailContext.Provider value={{ link: "https://example.com/projects/project-1/extensions/pstdio.planner" }}>
+    (Frame, { args }) => (
+      <DetailContext.Provider
+        value={{
+          link: `https://example.com/projects/project-1/extensions/${encodeURIComponent(args.extension.extensionId)}`,
+        }}
+      >
         <Frame />
       </DetailContext.Provider>
     ),
