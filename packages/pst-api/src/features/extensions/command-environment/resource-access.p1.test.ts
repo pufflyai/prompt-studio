@@ -37,7 +37,7 @@ test("a resource owner sees only host subjects, and a previous approval decision
  {id:"check",title:"Check access",ref:{kind:"command",id:"check"},run:(ctx,p)=>ctx.resources.checkAccess({id:p.id,type:"board",label:"forged"},p.operation,p.person)}
  ]}`,
     );
-    await app.deps.extensionService.enableInstalledSourceForProject({
+    const { instance } = await app.deps.extensionService.enableInstalledSourceForProject({
       projectId,
       sourcePath,
       sourceKind: "local_path",
@@ -95,6 +95,15 @@ test("a resource owner sees only host subjects, and a previous approval decision
     expect(await apply()).toMatchObject({ ok: true, value: true });
     active = false;
     expect(await check(human, "approve")).toMatchObject({ allowed: false });
+
+    // Disable the owner during the final membership renewal, while the caller still holds its runtime.
+    let renewals = 0;
+    app.deps.accountService.projectParticipant = () => async () => {
+      if (++renewals === 2) await app.deps.extensionService.setProjectExtensionEnabled(instance.id, false);
+      return { personId: "p1", deviceId: "d1" };
+    };
+    expect(await check(human, "approve")).toMatchObject({ allowed: false });
+    expect(renewals).toBe(2);
   } finally {
     await app.close();
     rmSync(root, { recursive: true, force: true });

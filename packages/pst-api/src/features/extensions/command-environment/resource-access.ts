@@ -66,7 +66,7 @@ export const createAccessCheck = (
     )
       return denied("Resource owner denied access.");
     // A slow owner check may span a project revocation or a provider replacement.
-    if (!(await verify(signal)) || (await deps.extensionRuntimeCatalog.get(projectId)).runtime !== runtime)
+    if (!(await verify(signal)) || deps.extensionRuntimeCatalog.readPublishedSnapshot(projectId)?.runtime !== runtime)
       return denied("Project or resource access changed.");
     signal?.throwIfAborted();
     return { allowed: true, participant: structuredClone(participant) };
