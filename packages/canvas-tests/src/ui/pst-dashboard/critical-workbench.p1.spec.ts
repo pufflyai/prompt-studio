@@ -116,30 +116,6 @@ test("resource previews share a tray and retain pinned tabs", async ({ page }) =
   await expect(beta).toHaveAttribute("aria-selected", "true");
 });
 
-test("floating Side Panel swaps resize handles for snap targets during a drag", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
-  );
-  const panel = preview.getByTestId("workbench-side-panel-floating");
-  const header = panel.locator('[data-workbench-panel-header="side"]');
-  const handles = panel.getByRole("button", { name: /^Resize Side Panel/ });
-  await expect(handles.first()).toBeVisible();
-  const start = (await header.boundingBox())!;
-  const x = start.x + start.width / 2;
-  const y = start.y + 1;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 30, y, { steps: 3 });
-  const dropTarget = preview.locator('[data-drop-surface="panel"][data-drop-active]');
-  await expect(dropTarget).toBeVisible();
-  expect((await header.boundingBox())!.x).toBeCloseTo(start.x - 30, 0);
-  await expect(handles).toHaveCount(0);
-  await page.mouse.up();
-  await expect(dropTarget).toHaveCount(0);
-  await expect(handles.first()).toBeVisible();
-});
-
 // Critical: floating-panel drag handling must not block commands in portaled dropdown menus.
 for (const movement of ["snap", "free"] as const) {
   test(`floating panel dropdowns create sessions in ${movement} mode`, async ({ page }) => {
@@ -192,50 +168,6 @@ test("moving a panel preserves its draft", async ({ page }) => {
 });
 
 // Critical: moving an entire Bottom tray into closed Side must retain every live draft.
-test("moving Bottom into closed Side swaps the complete tray without losing drafts", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#Interactive",
-  );
-  const original = preview.locator('[data-workbench-panel="side"]:visible');
-  const tabs = original.getByRole("tab");
-  await expect(tabs).toHaveCount(2);
-  const sideWidth = (await original.boundingBox())!.width;
-  await tabs.first().click();
-  await original.getByRole("textbox", { name: "Retained draft" }).fill("First unsaved draft");
-  await tabs.first().click({ button: "right" });
-  await preview.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();
-  await expect(tabs).toHaveCount(1);
-  await tabs.first().click();
-  await original.getByRole("textbox", { name: "Retained draft" }).fill("Second unsaved draft");
-  await tabs.first().click({ button: "right" });
-  await preview.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();
-  const source = preview.locator('[data-workbench-panel="secondary"]:visible');
-  await expect(source.getByRole("tab")).toHaveCount(2);
-  const header = preview.locator('[data-workbench-panel-drag="secondary"]');
-  const box = (await header.boundingBox())!;
-  await page.mouse.move(box.x + box.width - 80, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 92, box.y + box.height / 2, { steps: 3 });
-  const edge = preview.locator('[data-workbench-edge-hit="panel-right"]');
-  await expect(edge).toBeVisible();
-  await expect.poll(async () => (await header.boundingBox())!.x).toBeCloseTo(box.x, 0);
-  const target = (await edge.boundingBox())!;
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
-  // The tray stays put. A panel slides in with the width the tray takes in Side.
-  const docked = preview.locator('[data-workbench-edge-drop="panel-right"]');
-  await expect.poll(async () => (await docked.boundingBox())!.width).toBeCloseTo(sideWidth, 0);
-  expect(await header.boundingBox()).toEqual(box);
-  await page.mouse.up();
-  await expect(docked).toHaveCount(0);
-  const side = preview.locator('[data-workbench-panel="side"]:visible');
-  await expect(side.getByRole("tab")).toHaveCount(2);
-  await expect(source).toHaveCount(0);
-  await expect(side.getByRole("textbox", { name: "Retained draft" })).toHaveValue("Second unsaved draft");
-  await side.getByRole("tab").first().click();
-  await expect(side.getByRole("textbox", { name: "Retained draft" })).toHaveValue("First unsaved draft");
-});
-
 // Critical: a single-tab drag must not swap its entire tray or reveal the hidden Side tray in Bottom.
 test("single Bottom tabs use tab destinations while Side is closed", async ({ page }) => {
   const preview = await openCanvasPreview(

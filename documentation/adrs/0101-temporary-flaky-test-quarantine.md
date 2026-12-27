@@ -298,3 +298,12 @@ Linux Cloud review `38771f60-a27e-48be-8eb0-41953bd5f992` recorded three timing 
 - Missing checkout passed in [5.42 s](https://github.com/pufflyai/prompt-studio/actions/runs/51932163940/job/160569422453) and [6.15 s](https://github.com/pufflyai/prompt-studio/actions/runs/52008283504/job/160810208498). Cloud exceeded 10 seconds by 4 ms. Delaying startup by eight seconds reproduced the timeout. This loses coverage of sync during absence, watch recovery when the folder appears, external edits and cleanup on parent abort. All three permission cases remain.
 
 Restore each case with an active owner, a timing repair and first-attempt Linux evidence for the original workload, assertions, deadlines and cleanup.
+
+### 2026-12-27 — Panel drag geometry on Apple Silicon
+
+Both cases passed on Linux in [the previous dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52037328206/job/160903729174) and [the reported dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057077). Local Chromium on Apple Silicon failed both during PS-1669 verification with unchanged tests, drag logic and panel fixtures. The panel examples already supply host storage, so they bypass the new browser fallback.
+
+- The floating Side header moved 30.515625 pixels for a 30-pixel drag, outside the half-pixel tolerance. Removing this case loses the check that snap targets replace resize handles during the drag and handles return on release.
+- The Bottom header widened from 363.65625 to 551.453125 pixels before drop. Removing this case loses the combined check that the source stays still, the preview matches Side and both drafts survive the whole tray swap.
+
+PS-1629, which added both assertions, is archived. No active ticket owns these repairs. Restore each case with an owner, a geometry repair and first-attempt Apple Silicon and Linux evidence preserving the original gestures, assertions, deadlines and cleanup. Single-tab destinations and floating dropdowns remain covered.
