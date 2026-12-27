@@ -104,6 +104,11 @@ export interface RelatedResourceQuery extends Omit<ResourceAnchorQuery, "resourc
 }
 
 export interface ExtensionResourcesApi {
+  /** Check again just before acting. A previous decision confers no authority. */
+  checkAccess?(
+    resource: ResourceRef,
+    operation: import("./resource-access").ResourceOperation,
+  ): Promise<import("./resource-access").ResourceAccessDecision>;
   /** One indexed page of distinct shared project links, deduplicated across directions and selected resources. Maximum 100. Use workspace/session queries for private history. */
   queryRelated(input: RelatedResourceQuery): Promise<Page<ResourceRef>>;
   /** Resolve up to 100 references through enabled owners. Missing resources are omitted. */
