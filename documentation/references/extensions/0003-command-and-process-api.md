@@ -17,7 +17,7 @@ Commands are executable operations used by the CLI, dashboard menus, command pal
 
 Set `automation: true` on commands that your extension can submit as durable jobs through `ctx.automation.enqueue`. The host checks ownership and validates the declared parameters before accepting a job.
 
-From extension API 0.4.1, a command can set `copyResultToClipboard: true` to copy its successful text result when invoked from the dashboard. Return a string from `run`; other result types show an action error. The host starts the clipboard write during menu selection, before waiting for the command. Clipboard permission failures use the action's normal error surface. CLI and API calls return the text without changing a clipboard. It needs extension API 0.4.0 or later.
+From extension API 0.4.1, a command can set `copyResultToClipboard: true` to copy its successful text result when invoked from the dashboard. Return a string from `run`; other result types show an action error. The host starts the clipboard write during menu selection, before waiting for the command. Clipboard permission failures use the action's normal error surface. CLI and API calls return the text without changing a clipboard.
 
 ```ts
 import { defineCommand } from "@pstdio/sdk/extensions";
