@@ -1,4 +1,5 @@
 import type { LiveClientMessage, LiveServerMessage } from "pst-sync-contracts";
+import { resourceLivePrefix } from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import type { RateLimit } from "./rate-limit";
 
@@ -11,6 +12,9 @@ export const createLiveAdmission = (input: {
 }) => {
   let retryAt = 0;
   return (message: LiveClientMessage) => {
+    // Lossy updates cannot consume the reserve for durable requests or close a busy socket.
+    if (message.type === "publish" && message.topic.startsWith(resourceLivePrefix))
+      return message.payload.length <= 8192 && input.allow(input.deviceId, Math.ceil(input.limits.requestBurst / 2));
     const requestId = "requestId" in message ? message.requestId : undefined;
     if (requestId && Date.now() < retryAt) {
       input.close(1013);

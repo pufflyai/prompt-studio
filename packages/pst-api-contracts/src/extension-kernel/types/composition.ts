@@ -37,6 +37,7 @@ export interface ResourceKindDefinition extends ContributionDefinition<"resource
   readonly authorizeActivity?: CommandRef;
   /** Read-only owner command accepting ResourceAccessRequest. Only { allowed: true } permits an operation. */
   readonly authorizeAccess?: CommandRef;
+  readonly live?: import("../../resource-live").ResourceLiveDefinition;
   /** Return { text: string } with the current resource snapshot for an agent handoff. */
   readonly activityContext?: CommandRef;
   readonly prefix?: string | { readonly $prefix: "project" };

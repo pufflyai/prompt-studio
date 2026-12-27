@@ -99,6 +99,7 @@ export const createExtensionWebviewHostCapabilities = (adapters: ExtensionWebvie
     "resources.actions.register": capability("resources.actions.register", adapters.registerResourceAction),
     "commands.execute": capability("commands.execute", commandExecution(adapters)),
     "commands.query": capability("commands.query", adapters.commandQueries?.request.bind(adapters.commandQueries)),
+    "resources.live": capability("resources.live", adapters.liveResource),
     "commands.stream": capability("commands.stream", commandStreaming(adapters)),
     "commands.discover": capability("commands.discover", commandContracts?.discover),
     "controls.live": capability("controls.live", adapters.showLiveControls),

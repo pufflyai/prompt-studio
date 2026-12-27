@@ -1,0 +1,239 @@
+import {
+  type ResourceLiveDefinition,
+  type ResourceLiveFrame,
+  type ResourceLiveMessage,
+  type ResourceLiveResult,
+  type ResourceLiveUpdate,
+  type ResourceLiveValue,
+  resourceLiveMessageSchema,
+  validResourceMessage,
+} from "pst-api-contracts";
+import type { ResourceParticipant } from "pst-api-contracts/extension-kernel";
+import { openParticipantView, participantIdentity } from "../account/participant-identity";
+
+type Channel = { available(): boolean; send(frame: ResourceLiveFrame): Promise<boolean>; close(): void };
+type Connect = (
+  resource: string,
+  receive: (frame: ResourceLiveFrame, personId: string, deviceId: string) => void,
+  ready: () => void,
+) => Promise<Channel>;
+interface View {
+  participant: ResourceParticipant;
+  viewId: string;
+  state: ResourceLiveValue | null;
+  receive(update: ResourceLiveUpdate): void;
+  opened: number;
+  dirty: boolean;
+  sent: number;
+}
+interface Remote {
+  participant: ResourceParticipant;
+  viewId: string;
+  state: ResourceLiveValue | null;
+  seen: number;
+}
+interface Room {
+  definition: ResourceLiveDefinition;
+  views: Map<string, View>;
+  peers: Map<string, Remote>;
+  channel: Promise<Channel>;
+}
+interface Project {
+  rooms: Map<string, Room>;
+  connect: Connect;
+}
+const snapshot = (room: Room): ResourceLiveUpdate => {
+  const people = new Map<string, Extract<ResourceLiveUpdate, { kind: "snapshot" }>["people"][number]>();
+  for (const {
+    participant: { personId, deviceId, displayName },
+    viewId,
+    state,
+  } of room.peers.values()) {
+    const person = people.get(personId) ?? { personId, displayName, views: [] };
+    person.views.push({ deviceId, viewId, state });
+    people.set(personId, person);
+  }
+  return { kind: "snapshot", people: [...people.values()] };
+};
+const notify = (room: Room, update: ResourceLiveUpdate) => {
+  for (const view of room.views.values()) view.receive(update);
+};
+const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId: string) => {
+  const { viewId, message, at } = frame;
+  const now = Date.now();
+  if (Math.abs(now - at) > 15_000) return;
+  const key = JSON.stringify([personId, deviceId, viewId]);
+  if (message.kind === "leave") {
+    if (room.peers.delete(key)) notify(room, snapshot(room));
+    return;
+  }
+  if (!validResourceMessage(room.definition, message)) return;
+  const participant = participantIdentity(personId, deviceId, { kind: "human" });
+  if (message.kind === "event") {
+    if (now - at < 3000)
+      for (const view of room.views.values())
+        if (at >= view.opened) view.receive({ ...message, sender: { ...participant, viewId } });
+    return;
+  }
+  if (!room.peers.has(key) && room.peers.size >= 128) return;
+  room.peers.set(key, { participant, viewId, state: message.value, seen: now });
+  notify(room, snapshot(room));
+};
+const expirePeers = (room: Room, now: number) => {
+  const previous = room.peers.size;
+  for (const [key, peer] of room.peers) if (now - peer.seen >= 15000) room.peers.delete(key);
+  if (previous !== room.peers.size) notify(room, snapshot(room));
+};
+const closeProject = (project: Project) => {
+  for (const room of project.rooms.values()) {
+    room.peers.clear();
+    notify(room, { kind: "unavailable" });
+    room.views.clear();
+    void room.channel.then((channel) => channel.close()).catch(() => {});
+  }
+  project.rooms.clear();
+};
+export const createResourceLive = () => {
+  const projects = new Map<string, Project>();
+  const senders = new Map<
+    string,
+    { projectId: string; send: (message: ResourceLiveMessage) => Promise<ResourceLiveResult> }
+  >();
+  let remaining = 12;
+  let refill = Date.now();
+  const take = () => {
+    const now = Date.now();
+    if (now - refill >= 1000) {
+      remaining = 12;
+      refill = now;
+    }
+    if (!remaining) return false;
+    remaining--;
+    return true;
+  };
+  const send = async (room: Room, viewId: string, message: ResourceLiveFrame["message"]) => {
+    const channel = await room.channel;
+    if (message.kind !== "leave" && !room.views.has(viewId)) return false;
+    return channel.send({ version: 1, viewId, message, at: Date.now() }).catch(() => false);
+  };
+  const tick = () => {
+    const now = Date.now();
+    const due: Array<{ room: Room; view: View }> = [];
+    for (const project of projects.values())
+      for (const room of project.rooms.values()) {
+        expirePeers(room, now);
+        for (const view of room.views.values()) if (view.dirty || now - view.sent >= 5000) due.push({ room, view });
+      }
+    for (const { room, view } of due.sort((a, b) => a.view.sent - b.view.sent)) {
+      if (!take()) break;
+      view.sent = now;
+      view.dirty = false;
+      void send(room, view.viewId, { kind: "state", value: view.state })
+        .then((ok) => {
+          if (!ok) view.dirty = true;
+        })
+        .catch(() => {
+          view.dirty = true;
+        });
+    }
+  };
+  const timer = setInterval(tick, 100);
+  timer.unref();
+  const remove = (projectId: string, project: Project) => {
+    if (projects.get(projectId) !== project) return;
+    projects.delete(projectId);
+    for (const [id, sender] of senders) if (sender.projectId === projectId) senders.delete(id);
+    closeProject(project);
+  };
+  return {
+    bind(projectId: string, connect: Connect) {
+      const previous = projects.get(projectId);
+      if (previous) remove(projectId, previous);
+      const project: Project = { connect, rooms: new Map() };
+      projects.set(projectId, project);
+      return () => remove(projectId, project);
+    },
+    async open(input: {
+      projectId: string;
+      resource: string;
+      participant: ResourceParticipant;
+      definition: ResourceLiveDefinition;
+      receive: (update: ResourceLiveUpdate) => void;
+    }) {
+      const { projectId, resource, participant, definition, receive } = input;
+      const project = projects.get(projectId);
+      if (!project || senders.size >= 64) throw new Error("Live connection unavailable");
+      let current = project.rooms.get(resource);
+      if (!current) {
+        const room: Room = {
+          views: new Map(),
+          peers: new Map(),
+          definition,
+          channel: project.connect(
+            resource,
+            (...args) => accept(room, ...args),
+            () => {
+              for (const view of room.views.values()) view.dirty = true;
+            },
+          ),
+        };
+        current = room;
+        project.rooms.set(resource, room);
+      }
+      const room = current;
+      const { viewId } = openParticipantView(participant);
+      const token = crypto.randomUUID();
+      const view: View = { opened: Date.now(), participant, viewId, receive, state: null, sent: 0, dirty: true };
+      room.views.set(viewId, view);
+      const close = () => {
+        senders.delete(token);
+        if (!room.views.delete(viewId)) return;
+        const leaving = take() ? send(room, viewId, { kind: "leave" }) : Promise.resolve(false);
+        if (room.views.size) return;
+        project.rooms.delete(resource);
+        void leaving
+          .finally(async () => {
+            (await room.channel).close();
+          })
+          .catch(() => {});
+      };
+      const publish = async (message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
+        if (!room.views.has(viewId) || !(await room.channel).available() || !room.views.has(viewId))
+          return "unavailable";
+        const parsed = resourceLiveMessageSchema.safeParse(message);
+        if (
+          !parsed.success ||
+          !validResourceMessage(definition, parsed.data) ||
+          Buffer.byteLength(JSON.stringify(parsed.data)) > 3000
+        )
+          return "invalid";
+        if (parsed.data.kind === "state") {
+          view.state = parsed.data.value;
+          view.dirty = true;
+          return "sent";
+        }
+        if (!take()) return "limited";
+        return (await send(room, viewId, parsed.data)) ? "sent" : "unavailable";
+      };
+      senders.set(token, { projectId, send: publish });
+      try {
+        await room.channel;
+        if (!room.views.has(viewId)) throw new Error("Live connection closed");
+        if (room.peers.size) receive(snapshot(room));
+        return { token, viewId, close, send: publish };
+      } catch (error) {
+        close();
+        throw error;
+      }
+    },
+    async publish(projectId: string, token: string, message: ResourceLiveMessage) {
+      const sender = senders.get(token);
+      if (!sender || sender.projectId !== projectId) return "unavailable" as const;
+      return sender.send(message);
+    },
+    close() {
+      clearInterval(timer);
+      for (const [id, project] of projects) remove(id, project);
+    },
+  };
+};

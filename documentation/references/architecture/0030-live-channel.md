@@ -130,3 +130,27 @@ preserving these project, space and device boundaries.
 Native editors use one encrypted project presence topic derived from `space.documentId(["pstdio.native-document-presence", "v2"])` (with the array JSON-encoded before derivation). Its frames and sender/topic identity are authenticated by the live encryption envelope. Topic admission republishes current local participants. Presence delivery runs independently of held durable document work.
 
 Each shared socket resets retained server controls on every reconnect. Its local disconnect event distinguishes planned credential renewal from loss of connectivity. Renewal cancels old presence encryption/decryption but retains remote participant leases and active durable document jobs; a real disconnect clears remote presence and retires the owner attempt. Exact document hints and their admission catch-up use the same per-document workers, including after an owner retries.
+
+## Shared extension resources
+
+The first release covers resources already shared with authorized project members. See [invocation authority](../extensions/0030-invocation-authority.md) for grant ownership. The host checks a verified browser session, current team grant, read-only resource resolution and the owner’s `view`, `join-presence` and `broadcast` decisions. The host checks again on account changes and every five seconds. A stalled check expires after ten seconds. These leases convey no authority to run commands. Protected actions still check current access at execution.
+
+Declare `resolveMany`, `authorizeAccess` and `live` on the resource kind and request `resources.live` on its webview. A definition such as `live: { state: { x: "number", y: "number", selected: "strings" }, events: { highlight: { id: "string" } } }` requires exact fields. Values are finite numbers, booleans, strings up to 512 characters or arrays of up to 32 strings of 128 characters each. State fields may be null. The host refuses messages above 3,000 UTF-8 bytes.
+
+Use the SDK from the owning resource view after the user opts in.
+
+```ts
+import { openResourceLive } from "@pstdio/sdk/extensions";
+
+type View = { x: number, y: number, selected: string[] };
+type Events = { highlight: { id: string } };
+const live = openResourceLive<View, Events>(host, { visible: true, onUpdate });
+await live.state({ x: 24, y: 58, selected: ["card"] });
+await live.event("highlight", { id: "card" });
+await live.state(null);
+live.close();
+```
+
+The desktop client equivalent is `client.live.open({ resource, visible: true, onUpdate })`. Each snapshot replaces the remote roster, grouped by person with distinct device and view IDs. An event includes the verified sender and appears once to current subscribers. Use it only as a transient display hint. On `unavailable`, discard all remote data and continue editing locally. Sends report `sent` (accepted locally, delivery is best effort), `unavailable`, `invalid` or `limited`. Nothing queues for reconnect. Clear transient state on cancellation or refused edits and close when hidden, opted out or disposed. Never include chat drafts, form input or private data.
+
+Under RB 9.A.13 and RB 9.A.36 the existing project connection carries encrypted, memory-only frames. A versioned topic uses a keyed identifier for the canonical project, extension, resource kind and ID. The relay supplies the authenticated person and device separately. The host coalesces state every 100 ms, refreshes idle views after five seconds and expires peers after fifteen. A device shares twelve publications per second across its views. Resource publications leave half the relay burst available to ordinary traffic and drop under socket pressure. Saved positions travel only through ordinary record synchronization.

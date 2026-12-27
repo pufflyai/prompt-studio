@@ -4,6 +4,7 @@ import {
   publishResourceActivitySchema,
   resourceActivityQuerySchema,
   resourceLinkRefSchema,
+  resourceLiveMessageSchema,
 } from "pst-api-contracts";
 import { resourceKey } from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
@@ -54,6 +55,17 @@ const operations = (api: ReturnType<typeof createResourceActivityApi>) => ({
 });
 export const createResourceActivityRoutes = (deps: ExtensionsRouteDeps & Pick<RouteDeps, "nativeDocuments">) => {
   const routes = new OpenAPIHono<AppBindings>();
+  routes.post("/projects/:projectId/resource-live", async (c) => {
+    if (!c.get("invocationHuman") || c.req.header("x-pstdio-invocation-token") !== undefined)
+      return c.json("unavailable");
+    const body = z
+      .strictObject({ token: z.uuid(), message: resourceLiveMessageSchema })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json("invalid");
+    return c.json(
+      await deps.nativeDocuments.resources.publish(c.req.param("projectId"), body.data.token, body.data.message),
+    );
+  });
   routes.post("/projects/:projectId/resource-changes/:operation", async (c) => {
     try {
       const api = createResourceChanges(deps, c.req.param("projectId"), c.req.raw.signal);

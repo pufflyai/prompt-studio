@@ -4,6 +4,7 @@ import {
   type LiveServerMessage,
   liveClientMessageSchema,
   liveProtocolVersion,
+  resourceLivePrefix,
 } from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import type { DocumentChange } from "../storage/documents";
@@ -12,7 +13,7 @@ import { createLiveAdmission } from "./live-admission";
 import { createLiveCalls, liveKey } from "./live-calls";
 import type { RateLimit } from "./rate-limit";
 
-type Socket = Pick<ServerWebSocket, "send" | "close">;
+type Socket = Pick<ServerWebSocket, "send" | "close"> & Partial<Pick<ServerWebSocket, "getBufferedAmount">>;
 export interface LiveIdentity {
   projectKey: string;
   accountId: string;
@@ -133,6 +134,10 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
         registrations: new Set(),
         close,
         send(message) {
+          if (message.type === "event" && message.topic.startsWith(resourceLivePrefix)) {
+            if (!stopped && socket && !socket.getBufferedAmount?.()) socket.send(JSON.stringify(message));
+            return;
+          }
           // A slow consumer reconnects and reads documents; no payload queue is retained.
           if (!stopped && socket && socket.send(JSON.stringify(message)) <= 0) close(1013);
         },
@@ -159,7 +164,12 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
         const key = liveKey(message.spaceOwner, message.topic);
         for (const reader of members(identity.projectKey))
           if (reader !== connection && canRead(reader, message.spaceOwner) && reader.subscriptions.has(key))
-            reader.send({ ...message, type: "event", deviceId: identity.deviceId });
+            reader.send({
+              ...message,
+              type: "event",
+              deviceId: identity.deviceId,
+              ...(message.topic.startsWith(resourceLivePrefix) ? { personId: userOf(identity) } : {}),
+            });
       };
       const topicMessage = (message: Extract<LiveClientMessage, { topic: string }>) => {
         const key = liveKey(message.spaceOwner, message.topic);

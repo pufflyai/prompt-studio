@@ -5,6 +5,7 @@ import { commandExecuteBodySchema, resourceLinkRefSchema } from "pst-api-contrac
 import { sessionLogger } from "../../../lib/logger";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import { streamResourceActivity } from "../../activity/resource-activity-stream";
+import { streamResourceLive } from "../../activity/resource-live-stream";
 import type { RouteDeps } from "../../deps";
 import { prepareCommandSubscription } from "../../extensions/command-stream-subscription";
 import type { ExtensionsRouteDeps } from "../../extensions/deps";
@@ -49,6 +50,16 @@ export const subscribeSessionStreamRoute = createRoute({
               .object({
                 subscription_id: z.string().min(1),
                 workspace_files: z.object({ project_id: z.string().min(1), workspace_id: z.string().min(1) }).strict(),
+              })
+              .strict(),
+            z
+              .object({
+                subscription_id: z.string().min(1),
+                resource_live: z.strictObject({
+                  project_id: z.string().min(1),
+                  resource: resourceLinkRefSchema,
+                  visible: z.literal(true),
+                }),
               })
               .strict(),
             z
@@ -133,6 +144,14 @@ const retainSessionSubscription = (deps: SessionsRouteDeps, sessionId: string) =
   }
 };
 
+const liveSubscription = (
+  c: Context<AppBindings>,
+  deps: ExtensionsRouteDeps & Pick<RouteDeps, "nativeDocuments">,
+  input: Parameters<typeof streamResourceLive>[1],
+) => {
+  const owner = c.get("invocationHuman") && c.req.header("x-pstdio-invocation-token") === undefined;
+  return (sink: SessionEventSink) => (owner ? streamResourceLive(deps, input, sink) : sink.write("end", {}));
+};
 export const subscribeSessionStreamHandler = (
   deps: SessionsRouteDeps & ExtensionsRouteDeps & Pick<RouteDeps, "textEditing" | "nativeDocuments">,
   connections: SessionStreamConnections,
@@ -143,6 +162,14 @@ export const subscribeSessionStreamHandler = (
     if ("workspace_files" in input) {
       const started = connections.subscribe(connectionId, input.subscription_id, (sink) =>
         streamWorkspaceChanges(deps, input.workspace_files, sink, "files"),
+      );
+      return subscriptionResponse(c, connectionId, started);
+    }
+    if ("resource_live" in input) {
+      const started = connections.subscribe(
+        connectionId,
+        input.subscription_id,
+        liveSubscription(c, deps, input.resource_live),
       );
       return subscriptionResponse(c, connectionId, started);
     }
@@ -182,11 +209,7 @@ export const subscribeSessionStreamHandler = (
       return subscriptionResponse(c, connectionId, started);
     }
     if ("command" in input) {
-      const { authority, signal } = resolveHttpCommandAuthority(deps, c, input.command.project_id);
-      const prepared = await prepareCommandSubscription(deps, input.command, authority, signal);
-      if ("error" in prepared) return c.json({ error: prepared.error, code: prepared.code }, prepared.status);
-      const started = connections.subscribe(connectionId, input.subscription_id, prepared.run);
-      return subscriptionResponse(c, connectionId, started);
+      return subscribeCommand(c, deps, connections, connectionId, input.subscription_id, input.command);
     }
     const { subscription_id, session_id } = input;
     const started = connections.subscribe(connectionId, subscription_id, (sink) =>
@@ -220,4 +243,18 @@ export const unsubscribeSessionStreamHandler = (
     connections.unsubscribe(connectionId, subscriptionId);
     return c.body(null, 204);
   };
+};
+
+const subscribeCommand = async (
+  c: Context<AppBindings>,
+  deps: ExtensionsRouteDeps,
+  connections: SessionStreamConnections,
+  connectionId: string,
+  id: string,
+  command: Parameters<typeof prepareCommandSubscription>[1],
+) => {
+  const { authority, signal } = resolveHttpCommandAuthority(deps, c, command.project_id);
+  const prepared = await prepareCommandSubscription(deps, command, authority, signal);
+  if ("error" in prepared) return c.json({ error: prepared.error, code: prepared.code }, prepared.status);
+  return subscriptionResponse(c, connectionId, connections.subscribe(connectionId, id, prepared.run));
 };
