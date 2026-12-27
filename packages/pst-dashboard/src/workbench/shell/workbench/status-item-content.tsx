@@ -53,7 +53,13 @@ const enterTree = (event: KeyboardEvent<HTMLDivElement>) => {
   const rows = event.currentTarget.querySelectorAll<HTMLElement>(
     '[data-tree-list-focus-id]:not([aria-disabled="true"])',
   );
-  const row = Array.from(rows).find((row) => row.tabIndex === 0) ?? rows[event.key === "ArrowUp" ? rows.length - 1 : 0];
+  const viewport = rows[0]?.closest('[data-scope="scroll-area"][data-part="viewport"]')?.getBoundingClientRect();
+  const visible = Array.from(rows).filter((row) => {
+    if (!viewport) return true;
+    const rect = row.getBoundingClientRect();
+    return rect.top >= viewport.top && rect.bottom <= viewport.bottom;
+  });
+  const row = visible.find((row) => row.tabIndex === 0) ?? visible.at(event.key === "ArrowUp" ? -1 : 0);
   if (!row) return;
   event.preventDefault();
   row.focus();

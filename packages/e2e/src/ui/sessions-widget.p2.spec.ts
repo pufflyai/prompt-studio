@@ -139,7 +139,10 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     await trigger.click();
     await expect(widget).toBeFocused();
     await expect(row(0)).toBeInViewport();
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowDown");
+    await expect(widget.locator('[role="option"]:focus')).toBeInViewport();
+    await expect(row(0)).toBeInViewport();
+    await page.keyboard.press("End");
     await expect(row(0)).toBeFocused();
     await page.keyboard.press("Enter");
     const side = page.getByTestId("workbench-side-panel-attached");
