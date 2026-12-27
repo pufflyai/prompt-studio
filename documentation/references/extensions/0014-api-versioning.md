@@ -144,8 +144,8 @@ checks and new installs still reject unsupported API ranges.
 A page that needs an API version names it. Compare it with this table to find the first stable release that has it.
 
 API 0.4.2 adds collection-scoped index declarations with item-relative
-field paths and the SDK `readCollectionRecords` helper. Extensions using these
-must require `^0.4.2` and pin a supporting published SDK. Index declarations are
+field paths and the SDK `readCollectionRecords` helper. Both first shipped
+with API 0.5.0. Use `^0.5.0` for that release and pin a supporting SDK. Index declarations are
 installed before commands become available. See [storage](../sdk/0004-storage.md).
 
 API 0.5.0, released with 0.48.0, makes views using the new SDK collection-query
@@ -195,7 +195,7 @@ or later.
 The additive native-chat `browserDraft` option and `view.chat.browser-draft.v1`
 capability need API 0.5.1 or later.
 Existing `loadDraft` and `saveDraft` providers keep their behavior. Browser-draft
-consumers must require `^0.5.1`.
+consumers targeting the first supporting stable release use `^0.6.0`.
 
 Scoped query ownership and invalidation metadata, host-supplied webview query scope,
 command-backed shared editing, storage/session metadata observation and optional
@@ -650,7 +650,7 @@ their removal belongs to a separate coordinated breaking release.
 
 ## View-owned header controls (API 0.5.1)
 
-The optional `ViewContribution.header.view` adds a companion view for menu header controls in API 0.5.1. Existing declarations remain supported. Extensions using this field require `engines.pstdio: "^0.5.1"`. See [view-owned page and tab headers](0036-composed-views.md#view-owned-menu-headers).
+The optional `ViewContribution.header.view` adds a companion view for menu header controls in API 0.5.1. Existing declarations remain supported. For the first stable release with this field, set `engines.pstdio: "^0.6.0"`. See [view-owned page and tab headers](0036-composed-views.md#view-owned-menu-headers).
 
 API 0.5.1 also permits `viewMenus.side: "bottom"`. Menu sides define an initial layout preset; they do not restrict simultaneous menus on different edges. First-party tools group menus on the right, while extensions can choose other starting arrangements. User placement and open-state preferences override those defaults.
 
@@ -658,7 +658,7 @@ API 0.5.1 also permits `viewMenus.side: "bottom"`. Menu sides define an initial 
 
 `ctx.account.createTeam(name)` creates a team for the signed-in person. Webviews use the same method through `account.manage`. Account status includes `teamAccounts` and a mapping from visible team project IDs to their owning account IDs. Account selection changes the management view and project catalog. Pass the displayed sign-in identity as the second argument to reject a request if the sign-in changed.
 
-Extensions adopting these fields or commands require `^0.5.1` and a supporting published SDK.
+These fields and commands first shipped with API 0.6.0. Use `^0.6.0` for that release and a matching SDK.
 
 ## OAuth named connections (API 0.6.1)
 
@@ -793,7 +793,7 @@ Session alerts start on and silent. Each extension starts off. To try it, allow 
 
 REST OAuth connections can declare `flow: "device"` and a provider `setupUrl`.
 The start response can include a `userCode` for the user to enter in the browser.
-Require `^0.6.8` or later and use a supporting SDK. Earlier hosts assume every
+Use `^0.7.0` with a supporting preview host and SDK. Earlier hosts assume every
 REST OAuth connection uses a browser callback. See [Browser sign-in](./0033-connections.md#browser-sign-in-for-oauth).
 
 ## Workspace video reads (API 0.6.8)

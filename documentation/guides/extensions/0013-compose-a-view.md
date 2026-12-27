@@ -132,7 +132,11 @@ export const addArticle = defineCommand({
     url: params.text({ label: "URL", required: true }),
   },
   async run(ctx, { title, url }) {
-    const article: Article = { id: ctx.storage.ids.create(), title, url: new URL(url).href, read: false };
+    const address = new URL(url);
+    if (address.protocol !== "http:" && address.protocol !== "https:") {
+      throw new Error("Enter an HTTP or HTTPS article URL.");
+    }
+    const article: Article = { id: ctx.storage.ids.create(), title, url: address.href, read: false };
     await ctx.storage.records.commit({
       operationId: ctx.storage.ids.create(),
       edits: [{ recordId: ctx.storage.records.id(article.id), replace: article }],
@@ -350,7 +354,7 @@ Open the project in the dashboard and choose **Reading list**:
 
 1. The table shows both articles, and **Sites** lists one article for each site.
 2. Choose **Add article** and save a third one. The table and the panel both update.
-3. Right-click an unread article, or open the menu at the end of its row, and choose **Mark as read**.
+3. Right-click the article named by **Read next**, or open the menu at the end of its row, and choose **Mark as read**.
 4. **Read next** now names the next unread article.
 
 ## Rules that are easy to miss

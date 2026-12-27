@@ -10,7 +10,11 @@ export const addArticle = defineCommand({
     url: params.text({ label: "URL", required: true }),
   },
   async run(ctx, { title, url }) {
-    const article: Article = { id: ctx.storage.ids.create(), title, url: new URL(url).href, read: false };
+    const address = new URL(url);
+    if (address.protocol !== "http:" && address.protocol !== "https:") {
+      throw new Error("Enter an HTTP or HTTPS article URL.");
+    }
+    const article: Article = { id: ctx.storage.ids.create(), title, url: address.href, read: false };
     await ctx.storage.records.commit({
       operationId: ctx.storage.ids.create(),
       edits: [{ recordId: ctx.storage.records.id(article.id), replace: article }],

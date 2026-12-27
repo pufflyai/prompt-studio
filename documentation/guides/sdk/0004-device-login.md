@@ -1,6 +1,6 @@
 # Log in and sync cloud projects
 
-Log in once with Google, Microsoft or GitHub on each computer. Each computer becomes a device of your account and syncs your cloud projects. There is no step to connect each project. Projects you do not make cloud projects stay local.
+Log in once with Google or Microsoft (or GitHub from 0.54.0) on each computer. Each computer becomes a device of your account and syncs your cloud projects. There is no step to connect each project. Projects you do not make cloud projects stay local.
 
 ## Log in
 
@@ -10,7 +10,7 @@ Prompt Studio uses the hosted account service at `https://base.prompt.studio/acc
 pst login
 ```
 
-By default, `pst login` opens the first enabled provider in Google, Microsoft, GitHub order. Use `pst login --provider github` or `pst login --provider microsoft` to select one. Use the same provider on every device to reach the same account. The browser opens on the computer that runs the native host. Use `--open-browser=false` to open the printed URL yourself on that same computer. A remote host needs its own browser and loopback access; the dashboard does not forward this callback.
+By default, `pst login` opens the first enabled provider in Google, Microsoft, GitHub order. GitHub requires Prompt Studio 0.54.0 or later. Use `pst login --provider google` or `pst login --provider microsoft` to select one. Use the same provider on every device to reach the same account. The browser opens on the computer that runs the native host. Use `--open-browser=false` to open the printed URL yourself on that same computer. A remote host needs its own browser and loopback access; the dashboard does not forward this callback.
 
 For a self-hosted service, pass `pst login --manager https://accounts.example.test`, or set `PSTDIO_ACCOUNT_MANAGER_ORIGIN` in the host's environment before starting it. An explicit address takes precedence over the environment setting, which takes precedence over the hosted default. HTTPS addresses may include a path. The account service supplies the relay address after login.
 
@@ -88,7 +88,7 @@ await client.account.syncProject("PROJECT_ID");
 
 See [AccountClient](../../../packages/sdk/src/client/account.ts) for the exact methods and response types.
 
-`account.login(managerOrigin?, provider?)` uses the host's account service when the address is omitted. Pass an address to override it for that login and a provider name such as `"github"` as the second argument. `ctx.account.login()` and the webview account client use the same host setting.
+`account.login(managerOrigin?, provider?)` uses the host's account service when the address is omitted. Pass an address to override it for that login and a provider name such as `"google"` as the second argument. `ctx.account.login()` and the webview account client use the same host setting.
 
 `account.cancelLogin(id)` cancels a pending native login. `account.projectSyncStatus(projectId)` returns the project's sync `state` and whether all known content has been verified on this device.
 

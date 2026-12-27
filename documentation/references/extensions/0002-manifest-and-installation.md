@@ -4,7 +4,7 @@ Every extension is a package with a `package.json` manifest and an entry file. T
 
 ## Package Manifest
 
-Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.8" }` and `"pst": { "scope": "repo" }`.
+Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension targeting API 0.7 preview hosts can declare `"engines": { "pst": "^0.7.0" }` and `"pst": { "scope": "repo" }`.
 
 For a new release, **every** range in `engines.pst` must start at 0.6.8 or later. This includes each term separated by `||`. The registry rejects incompatible uploads, including prebuilt archives. Packaging leaves the manifest unchanged. The publisher can upload the exact same archive again to restore missing catalog details for an existing release. Changing any bytes requires a new version.
 
