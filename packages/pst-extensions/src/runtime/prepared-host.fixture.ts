@@ -8,12 +8,13 @@ import {
   preparedRevisionState,
   prepareExtensionRevision,
   readAcceptedRevision,
+  runsOnThisHost,
 } from "./prepared-revision";
 
 export interface PreparedHostObservation {
   host: { executable: string; executableMtimeMs: number; bunVersion: string; bunRevision: string };
   phases: { name: string; elapsedMs: number; state: "completed" | "failed" }[];
-  acceptedBefore?: { id: string; host: string } | null;
+  acceptedBefore?: { id: string; host: string; runnable: boolean } | null;
   prepared?: { id: string; host: string; entryPath: string };
   upgraded?: { id: string; host: string; entryPath: string; version: string };
   artifact?: { ino: number; mtimeMs: number; size: number };
@@ -50,15 +51,23 @@ const phase = async <T>(name: string, run: () => Promise<T>) => {
 try {
   const source = process.argv[2]!;
   const accepted = await phase("read-accepted", () => readAcceptedRevision(source));
-  observation.acceptedBefore = accepted ? { id: accepted.id, host: accepted.host } : null;
-  const prepared = await phase("prepare", () => prepareExtensionRevision(source));
-  observation.prepared = { id: prepared.id, host: prepared.host, entryPath: prepared.entryPath };
-  await phase("accept", () => acceptPreparedRevision(source, prepared));
+  observation.acceptedBefore = accepted
+    ? { id: accepted.id, host: accepted.host, runnable: runsOnThisHost(accepted) }
+    : null;
+  // A replaced host must recover the last adopted inputs through the loader.
+  // Preparing from the mutable source here would hide stale bundle execution.
+  const selected = accepted ?? (await phase("prepare", () => prepareExtensionRevision(source)));
+  if (!accepted) await phase("accept", () => acceptPreparedRevision(source, selected));
   const diagnostics: never[] = [];
   const loaded = await phase("load", () =>
-    loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: prepared }),
+    loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: selected }),
   );
-  if (!loaded || diagnostics.length) throw new Error(JSON.stringify(diagnostics));
+  const prepared = loaded?.preparedRevision;
+  if (!loaded || !prepared || diagnostics.length) throw new Error(JSON.stringify(diagnostics));
+  if (!runsOnThisHost(prepared) || (await readAcceptedRevision(source))?.id !== prepared.id) {
+    throw new Error("Loaded revision is not accepted for this host");
+  }
+  observation.prepared = { id: prepared.id, host: prepared.host, entryPath: prepared.entryPath };
   observation.value = await phase("execute", async () => loaded.definition.commands![0].run({} as never, {}));
   const artifact = statSync(prepared.entryPath);
   observation.artifact = { ino: artifact.ino, mtimeMs: artifact.mtimeMs, size: artifact.size };
