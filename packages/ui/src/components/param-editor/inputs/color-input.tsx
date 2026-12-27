@@ -9,6 +9,8 @@ interface ColorInputProps {
   defaultValue: string;
   name: string;
   onChange: (id: string, value: string) => void;
+  /** Each color on the way to the one `onChange` reports. */
+  onDraft?: (value: string) => void;
   description: string;
   readOnly?: boolean;
   hideLabel?: boolean;
@@ -74,6 +76,7 @@ export const ColorInput = (props: ColorInputProps) => {
 
   const handleChange = (newColor: string) => {
     setValue(newColor);
+    props.onDraft?.(newColor);
     scheduleChange(newColor);
   };
 
@@ -89,7 +92,7 @@ export const ColorInput = (props: ColorInputProps) => {
     const valueElement = (
       <ParamEditorReadOnlyValue>
         <Flex alignItems="center" gap="xs">
-          <Box boxSize="0.75rem" borderRadius="xs" bg={value} />
+          <Box boxSize="0.75rem" borderRadius="xs" borderWidth="1px" borderColor="fg.subtle" bg={value} />
           <Box as="span">{value}</Box>
         </Flex>
       </ParamEditorReadOnlyValue>
@@ -110,7 +113,7 @@ export const ColorInput = (props: ColorInputProps) => {
 
     return (
       <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {valueElement}
         </Flex>
@@ -169,7 +172,7 @@ export const ColorInput = (props: ColorInputProps) => {
           {picker}
         </Box>
       ) : (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <Flex alignItems="center" justifyContent="space-between" minHeight="var(--param-row-height, 2rem)" gap="xs">
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {picker}
         </Flex>

@@ -1,11 +1,12 @@
-import { Box, Button, HStack, Text, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
-import { LayoutDashboard, Pencil, Plus } from "lucide-react";
+import { Box, Button, Text, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
+import { Pencil, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { SelectionMenu } from "@/components/param-editor/inputs/selection-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { DashboardDisplaySettings } from "./dashboard-display-settings";
 import { DashboardGrid } from "./dashboard-grid";
+import { DashboardHeader } from "./dashboard-header";
 import { appendWidget, compactWidgets } from "./dashboard-layout";
 import {
   type DashboardDefinition,
@@ -80,7 +81,7 @@ function useAppliedDashboard(value: DashboardDefinition, editable: boolean) {
 }
 
 export function DashboardRenderer(props: DashboardRendererProps) {
-  const { value, sources, onChange, title = "Overview", actions, renderToolbar } = props;
+  const { value, sources, onChange, title = "Overview", actions, header, renderToolbar } = props;
   const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const container = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -171,77 +172,60 @@ export function DashboardRenderer(props: DashboardRendererProps) {
     requestAnimationFrame(() => (next ? widgetButton(next.id) : applyButton.current)?.focus());
   };
 
-  const controls = (
-    <Box css={styles.actions} role="group" aria-label="Dashboard controls">
-      {actions}
-      {editing ? (
-        <>
-          <SelectionMenu
-            triggerAriaLabel="Add widget"
-            triggerLabel={
-              <>
-                <Plus />
-                Add widget
-              </>
-            }
-            options={availableKinds}
-            selectedIds={[]}
-            multiSelect={false}
-            onToggle={add}
-            disabled={!availableKinds.length || applying}
-          />
-          <DashboardDisplaySettings
-            mode={mode}
-            disabled={applying}
-            onModeChange={(nextMode) => {
-              setSelectedId(null);
-              setDraft({ mode: nextMode, widgets: compactWidgets(widgets, nextMode) });
-            }}
-          />
-          {saveError && (
-            <Text role="alert" color="fg.error" textStyle="label/S/regular">
-              {saveError}
-            </Text>
-          )}
-          <HStack gap="xs" ml="auto">
-            <Button onClick={finishEditing} disabled={applying}>
-              Cancel
-            </Button>
-            <Button ref={applyButton} variant="primary" onClick={apply} disabled={applying}>
-              {saveError ? "Retry" : "Apply"}
-            </Button>
-          </HStack>
-        </>
-      ) : (
-        onChange && (
-          <Button ref={editButton} onClick={startEditing}>
-            <Pencil />
-            Edit dashboard
-          </Button>
-        )
-      )}
-    </Box>
-  );
+  const parts = {
+    actions,
+    edit: !editing && onChange && (
+      <Button ref={editButton} onClick={startEditing}>
+        <Pencil />
+        Edit dashboard
+      </Button>
+    ),
+    addWidget: editing && (
+      <SelectionMenu
+        triggerVariant="plain"
+        triggerAriaLabel="Add widget"
+        triggerLabel={
+          <>
+            <Plus />
+            Add widget
+          </>
+        }
+        options={availableKinds}
+        selectedIds={[]}
+        multiSelect={false}
+        onToggle={add}
+        disabled={!availableKinds.length || applying}
+      />
+    ),
+    display: editing && (
+      <DashboardDisplaySettings
+        mode={mode}
+        disabled={applying}
+        onModeChange={(nextMode) => {
+          setSelectedId(null);
+          setDraft({ mode: nextMode, widgets: compactWidgets(widgets, nextMode) });
+        }}
+      />
+    ),
+    error: saveError && (
+      <Text role="alert" color="fg.error" textStyle="label/S/regular">
+        {saveError}
+      </Text>
+    ),
+    cancel: editing && (
+      <Button onClick={finishEditing} disabled={applying}>
+        Cancel
+      </Button>
+    ),
+    apply: editing && (
+      <Button ref={applyButton} variant="primary" onClick={apply} disabled={applying}>
+        {saveError ? "Retry" : "Apply"}
+      </Button>
+    ),
+  };
   return (
     <Box ref={container} css={styles.root}>
-      {renderToolbar ? (
-        renderToolbar(controls)
-      ) : (
-        <Box css={styles.toolbar}>
-          <HStack gap="sm" minW="0">
-            <LayoutDashboard aria-hidden />
-            <Text as="h1" textStyle="heading/S">
-              {title}
-            </Text>
-            {editing && (
-              <Text textStyle="label/XS/regular" color="fg.muted">
-                Editing
-              </Text>
-            )}
-          </HStack>
-          {controls}
-        </Box>
-      )}
+      <DashboardHeader title={title} parts={parts} header={header} renderToolbar={renderToolbar} />
       <Box css={styles.body}>
         <ScrollArea flex="1" minH="0" minW="0">
           {(widgets.length > 0 || hiddenWidgets.length > 0) && (

@@ -5,6 +5,7 @@ import { registerArrangementCommands } from "./controllers/composition/arrangeme
 import { connectMainFullscreen } from "./controllers/fullscreen/main-fullscreen";
 import { registerKeyboardCommands } from "./controllers/keyboard/keyboard-registration";
 import { connectWorkbenchPageBreadcrumbs } from "./controllers/page-location/page-breadcrumbs";
+import { inAppMode } from "./controllers/page-location/page-location-modes";
 import type { createCoreLayoutCache } from "./controllers/page-runtime/workbench-layout-cache-input";
 import { connectModeLayoutCache } from "./controllers/page-runtime/workbench-layout-context";
 import { registerSidePanelPreferences } from "./controllers/side-panel/side-panel-preferences";
@@ -40,6 +41,22 @@ export const connectWorkbenchRuntime = (
     },
   );
   core.layout.registerMenuItem(workbenchCommandPaletteMenuPath, { commandId: "workbench.page.openDefault" });
+  const canLeaveMode = () => inAppMode(core.pages.store.getState());
+  core.commands.registerCommand(
+    {
+      id: "workbench.mode.leave",
+      get label() {
+        return workbenchText("leaveMode");
+      },
+      category: "Navigation",
+    },
+    {
+      execute: () => core.pageLocations.navigateToPreviousMode(),
+      isEnabled: canLeaveMode,
+      isVisible: canLeaveMode,
+    },
+  );
+  core.layout.registerMenuItem(workbenchCommandPaletteMenuPath, { commandId: "workbench.mode.leave" });
   const layout = connectModeLayoutCache(core, layoutCache);
   const breadcrumbSources = {
     breadcrumbs: core.breadcrumbs,

@@ -338,3 +338,27 @@ test("resource lists keep the status icon and semantic color supplied by the own
   expect(run.statusColor).toBe("fg.error");
   expect(run.statusIcon).toBe(CircleX);
 });
+
+test("text properties move out of the badges and into the row's own text", () => {
+  const text = (id: string, position?: "lead" | "title" | "end"): AttributeDescriptor => ({
+    id,
+    label: id,
+    type: { kind: "string" },
+    display: { kind: "text", position, width: position === "lead" ? 160 : undefined },
+  });
+  const [item, empty] = buildResourceListItems({
+    rows: [
+      { id: "1", title: "Launch", emphasized: true, attributes: { from: "Maya", preview: "Notes", time: "10:42" } },
+      { id: "2", title: "Receipt", attributes: {} },
+    ],
+    attributes: [text("from", "lead"), text("preview", "title"), text("time")],
+    settings: resourceListSettings({ columnGrouping: "none", displayProperties: ["from", "preview", "time"] }),
+    filter: { conjunction: "and", rules: [] },
+    sorts: [],
+    search: "",
+  });
+  expect(item).toMatchObject({ lead: { text: "Maya", width: 160 }, summary: "Notes", emphasized: true });
+  expect(item!.badges).toEqual([{ attributeId: "time", label: "10:42", plain: true }]);
+  // An empty column still aligns the titles.
+  expect(empty).toMatchObject({ lead: { text: "", width: 160 } });
+});

@@ -152,7 +152,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
           overscrollBehavior: "contain",
         }}
       >
-        <Stack gap="sm" minW="0">
+        <Stack gap="sm" minW="0" data-popover-fit-content>
           {pending.map((entry) => (
             <HStack key={entry.id.description} justify="space-between">
               <OperationProgressIndicator title={entry.title} />
@@ -172,6 +172,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
               status="error"
               title={entry.title}
               compact
+              w="full"
               onClose={() => dismissRecovery(entry.id)}
               closeLabel={translate("dismissAlert", { name: entry.title })}
             >

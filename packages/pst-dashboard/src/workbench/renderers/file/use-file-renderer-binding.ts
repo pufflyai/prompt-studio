@@ -2,6 +2,7 @@ import { type PageParams, type ResourceRef, resourceKey } from "@pstdio/sdk/exte
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import {
+  type FileRendererContent,
   getWorkbenchRenderers,
   type RegisteredFileRendererContribution,
   rendererReadKey,
@@ -19,6 +20,16 @@ import type { useFileRendererAuthority } from "./use-file-renderer-authority";
 
 const SAVE_DEBOUNCE_MS = 600;
 const describeError = (error: unknown) => (error instanceof Error ? error.message : workbenchText("fileLoadFailed"));
+
+// Orders reads and saves. Placements that show the same file share a read, so its start travels with the value.
+let sequence = 0;
+const readStart = new WeakMap<FileRendererContent, number>();
+const readFile = async (load: () => Promise<FileRendererContent> | FileRendererContent) => {
+  const start = ++sequence;
+  const content = await load();
+  readStart.set(content, start);
+  return content;
+};
 
 const fileRendererOwnerKey = (
   placement: WorkbenchPanelInstance | undefined,
@@ -91,6 +102,8 @@ export const useFileRendererBinding = (input: {
     // below reconciles it (unchanged content keeps the editor mounted).
     const cached = cache.read(cacheKey);
     let baseline = cached;
+    let savedAt = 0;
+    let rereadFor = 0;
     setLoaded(cached ? { ...cached, editorRevision: 1, loadKey } : null);
     const load = (reason: "refresh" | "retry" = "refresh") => {
       read.request(
@@ -98,10 +111,18 @@ export const useFileRendererBinding = (input: {
           queryKey: loadKey,
           queryScope: contributionRef.current.queryScope,
           sourceId: contributionId,
-          load: (signal) => contributionRef.current.load(resourceRef.current, signal, pageParamsRef.current),
+          load: (signal) =>
+            readFile(() => contributionRef.current.load(resourceRef.current, signal, pageParamsRef.current)),
           onValue: (next) => {
             if (cancelled || removed || retired) return;
             setError(null);
+            // This read can predate the text that was just saved. Showing it would undo what someone typed.
+            // One new read is enough: equal content keeps its first object, which looks older than the save.
+            if ((readStart.get(next) ?? savedAt) < savedAt && rereadFor !== savedAt) {
+              rereadFor = savedAt;
+              queueMicrotask(() => !cancelled && load());
+              return;
+            }
             const updateLoaded = acceptFileRendererLoad(next, loadKey, controller);
             if (!updateLoaded) return;
             baseline = next;
@@ -175,6 +196,7 @@ export const useFileRendererBinding = (input: {
             },
             accept(receipt) {
               baseline = receipt.content;
+              savedAt = ++sequence;
               if (baseline) cache.store(cacheKey, baseline, scope);
             },
           }),

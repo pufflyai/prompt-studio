@@ -3,40 +3,58 @@ import { createWorkbench } from "../../workbench-core";
 import { createResourceViewerFixture, viewerPage, viewerResource } from "./resource-viewer-test-fixture";
 import { viewerHostKey } from "./viewer-host-continuity";
 
-for (const operation of ["navigateToParent", "navigateToRootLevel"] as const)
-  for (const collection of [false, true]) {
-    test(`${operation} brings its resource from Side into Main; collection=${collection}`, async () => {
-      const { w, openSide, side } = createResourceViewerFixture({ collection });
-      w.pages.registerPage({
-        ...w.pages.getPage("other")!,
-        id: "child",
-        ref: viewerPage("child"),
-        path: "child",
-        parentId: "reader",
-      });
-      w.navigationTrees.registerContribution({
-        id: "child",
-        owner: viewerPage("child"),
-        sourceExtensionId: "example.readers",
-        declarationIndex: 0,
-        slot: "content",
-        getSections: () => [],
-      });
-      await openSide("a");
-      const host = viewerHostKey(w, side().instanceId);
-      await w.navigation.openPage({
-        page: viewerPage("child"),
-        parent: { kind: "page", page: viewerPage("reader"), resource: viewerResource("a") },
-      });
-      expect(w.pageLocations[operation]().ok).toBe(true);
-      const main = w.pages.getContent() ?? w.layout.getActivePanel("main")!;
-      expect(main.resource?.id).toBe("a");
-      expect(w.layout.listPanelInstances("side")).toHaveLength(0);
-      expect(viewerHostKey(w, "instanceId" in main ? main.instanceId : main.widgetId)).toBe(host);
-      w.pageLocations.goBack();
-      expect(w.pages.store.getState().activePageId).toBe(operation === "navigateToParent" ? "home" : "child");
+for (const collection of [false, true]) {
+  test(`navigateToParent brings its resource from Side into Main; collection=${collection}`, async () => {
+    const { w, openSide, side } = createResourceViewerFixture({ collection });
+    w.pages.registerPage({
+      ...w.pages.getPage("other")!,
+      id: "child",
+      ref: viewerPage("child"),
+      path: "child",
+      parentId: "reader",
     });
+    w.navigationTrees.registerContribution({
+      id: "child",
+      owner: viewerPage("child"),
+      sourceExtensionId: "example.readers",
+      declarationIndex: 0,
+      slot: "content",
+      getSections: () => [],
+    });
+    await openSide("a");
+    const host = viewerHostKey(w, side().instanceId);
+    await w.navigation.openPage({
+      page: viewerPage("child"),
+      parent: { kind: "page", page: viewerPage("reader"), resource: viewerResource("a") },
+    });
+    expect(w.pageLocations.navigateToParent().ok).toBe(true);
+    const main = w.pages.getContent() ?? w.layout.getActivePanel("main")!;
+    expect(main.resource?.id).toBe("a");
+    expect(w.layout.listPanelInstances("side")).toHaveLength(0);
+    expect(viewerHostKey(w, "instanceId" in main ? main.instanceId : main.widgetId)).toBe(host);
+    w.pageLocations.goBack();
+    expect(w.pages.store.getState().activePageId).toBe("home");
+  });
+}
+
+test("leaving an app reopens the resource shown in Main before it", async () => {
+  for (const collection of [false, true]) {
+    const { w, openMain } = createResourceViewerFixture({ collection });
+    w.modes.registerMode({ id: "app", chrome: { sidenav: false }, activate() {} });
+    w.pages.registerPage({
+      ...w.pages.getPage("other")!,
+      id: "app",
+      ref: viewerPage("app"),
+      path: "app",
+      modeId: "app",
+    });
+    await openMain("a");
+    w.pageLocations.navigate({ kind: "page", page: viewerPage("app") });
+    w.pageLocations.navigateToPreviousMode();
+    expect(w.modes.getActiveModeId()).toBe("project");
+    expect((w.pages.getContent() ?? w.layout.getActivePanel("main"))?.resource?.id).toBe("a");
   }
+});
 
 test("default-page navigation reclaims a moved resource-free singleton", () => {
   const w = createWorkbench({ defaultPage: viewerPage("home") });

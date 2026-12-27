@@ -31,6 +31,7 @@ export const createModeSidePanel = (
         (activeModeId ? modes.getMode(activeModeId)?.floatingPanels : undefined) ?? input.floatingPanels ?? "visible"
       );
     },
+    getPresentation: () => layout.getRegionSettings("side")?.presentation,
     onDidChangePolicy: modes.onDidChangeActive,
     initialMode: input.initialSidePanelMode,
     layout,

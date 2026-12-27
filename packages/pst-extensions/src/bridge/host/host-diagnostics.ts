@@ -1,4 +1,4 @@
-import type { WebviewCapabilityDiagnostic } from "../contract";
+import { redactFramePaths, type WebviewCapabilityDiagnostic } from "../contract";
 
 export const EXTENSION_HOST_LOG_PREFIX = "[pstdio.extension-host] ";
 
@@ -14,7 +14,7 @@ export interface ExtensionHostDiagnostic {
 }
 
 export const logExtensionHostDiagnostic = (diagnostic: ExtensionHostDiagnostic, write = console.info) => {
-  write(`${EXTENSION_HOST_LOG_PREFIX}${JSON.stringify(diagnostic)}`);
+  write(`${EXTENSION_HOST_LOG_PREFIX}${redactFramePaths(JSON.stringify(diagnostic))}`);
 };
 
 export const createWebviewDiagnostics = (

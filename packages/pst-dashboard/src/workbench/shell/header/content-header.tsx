@@ -8,8 +8,6 @@ import { menuHeaderPositions } from "../../model/controllers/panel-menus/menu-he
 import { ActionBarDragShield, SortableActionBarItem, useActionBarDrag } from "../action-bar/action-bar-drag";
 import { type ActionBarDropEdge, applyActionBarOrder } from "../action-bar/action-bar-order";
 import { useFloatingMenu } from "../panel-menu/floating-menu-context";
-import { resolvePanelMenuEntries } from "../panel-menu/panel-menu-entries";
-import { useWorkbenchPanelMenus } from "../panel-menu/use-panel-menu";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchActivePanel } from "../shared/use-workbench-active-panel";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -44,13 +42,10 @@ export const WorkbenchContentHeader = (props: {
   const menuPath = headerTrailingMenuPath(panel);
   const { items } = useWorkbenchHeaderItems(workbench, menuPath, placement);
   const groups = resolveWorkbenchHeaderActionGroups(items);
-  const menus = resolvePanelMenuEntries(workbench, panel);
-  const menuViews = useWorkbenchPanelMenus(workbench, panel);
   const defaults = [
     ...(header && !menuState.tabActions ? [{ id: "contribution", label: translate("viewControls") }] : []),
     ...groups.inlineItems.map((item) => ({ id: item.id, label: item.label })),
     ...(groups.overflowItems.length ? [{ id: "overflow", label: translate("moreHeaderActions") }] : []),
-    ...menus.map((entry) => ({ id: entry.id, label: entry.title })),
   ];
   const controls = applyActionBarOrder(defaults, settings.order);
   const move = (id: string, target: string, edge: ActionBarDropEdge) => {
@@ -117,7 +112,6 @@ export const WorkbenchContentHeader = (props: {
         >
           {horizontal ? <Box flex="1" touchAction="none" /> : null}
           {controls.map((control, index) => {
-            const menu = menus.find((entry) => entry.id === control.id);
             return (
               <SortableActionBarItem
                 key={control.id}
@@ -138,8 +132,6 @@ export const WorkbenchContentHeader = (props: {
                     workbench={workbench}
                     setPresence={setPresence}
                     panel={panel}
-                    menu={menu}
-                    menuView={menuViews.find((view) => view.region === menu?.region)}
                     id={control.id}
                     placement={placement}
                     menuPath={menuPath}

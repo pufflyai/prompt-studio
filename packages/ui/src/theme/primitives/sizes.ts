@@ -113,7 +113,7 @@ export const sizes = {
   "segmented-control-item-xs": { value: sp[250] },
   "tag-action-menu": { value: sp[2000] },
   "view-bar": { value: sp[500] },
-  "view-subheader": { value: "2.25rem" },
+  "view-subheader": { value: sp[500] },
 };
 
 export const borderWidths = {
@@ -129,6 +129,7 @@ export const radii = {
   md: { value: sp[150] },
   lg: { value: sp[200] },
   xl: { value: sp[400] },
-  full: { value: "100%" },
+  // A length, not a percentage: 100% draws an ellipse on anything that is not square.
+  full: { value: "9999px" },
   pill: { value: "9999px" },
 };

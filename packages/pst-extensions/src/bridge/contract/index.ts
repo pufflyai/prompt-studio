@@ -136,8 +136,13 @@ export {
   WEBVIEW_HOST_CAPABILITY_VERSION,
 } from "./capabilities";
 
+// Module import failures include the private frame URL in both messages and stacks.
+export const redactFramePaths = (value: string) =>
+  value.replaceAll(/\/\.pc\/frames\/[\w-]+/g, "/.pc/frames/[Redacted]");
+
 // encodeInto consumes whole code points and returns a UTF-16 index for slicing.
-export const clipClientErrorText = (value: string) => {
+export const clipClientErrorText = (text: string) => {
+  const value = redactFramePaths(text);
   if (value.length <= 2730) return value;
   const { read } = new TextEncoder().encodeInto(value, new Uint8Array(8192));
   return value.slice(0, read);

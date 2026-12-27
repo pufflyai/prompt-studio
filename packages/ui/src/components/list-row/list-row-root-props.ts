@@ -109,7 +109,10 @@ export const createListRowRootProps = (input: {
     px: "sm",
     py: input.verticalPadding,
     pl: input.paddingLeft,
-    borderRadius: input.variant === "full-width" || input.variant === "collection" ? "0" : "xs",
+    borderRadius:
+      (input.variant === "full-width" && !input.rowRole?.startsWith("menuitem")) || input.variant === "collection"
+        ? "0"
+        : "xs",
     ...(input.rowRole?.startsWith("menuitem") ? {} : createRowBackgroundProps(input)),
     cursor: input.variant === "empty-state" || input.isDisabled ? "default" : "pointer",
     overflow: "hidden",

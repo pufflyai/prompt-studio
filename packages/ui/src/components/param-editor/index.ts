@@ -26,6 +26,7 @@ export { ResourceInput } from "./inputs/resource-input";
 export { SegmentedInput } from "./inputs/segmented-input";
 export { SelectionInput } from "./inputs/selection-input";
 export { TextInput } from "./inputs/text-input";
+export { TokensInput } from "./inputs/tokens-input";
 export { VectorInput } from "./inputs/vector-input";
 export type { ParamEditorProps } from "./param-editor";
 export { ParamEditor } from "./param-editor";
@@ -62,6 +63,7 @@ export type {
   SelectionOption,
   SelectionParam,
   TextParam,
+  TokensParam,
   VectorParam,
   VectorValue,
 } from "./param-editor.types";

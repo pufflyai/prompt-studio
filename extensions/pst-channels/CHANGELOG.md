@@ -1,5 +1,14 @@
 # channels
 
+## 0.7.2
+
+_2026-12-26_
+
+### Patch Changes
+
+- 0720fbb: Resume pending Slack conversations after an extension reload, restart or connection loss without repeating accepted Supervisor requests.
+- 771a0d2: Keep Slack mentions queued when a harness reload interrupts Supervisor workspace setup. Recheck a busy provider before restarting the Slack connection.
+
 ## 0.7.1
 
 _2026-12-23_

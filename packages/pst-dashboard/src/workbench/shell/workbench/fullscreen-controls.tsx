@@ -7,6 +7,7 @@ import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { useWorkbenchRegionContent } from "./use-workbench-region-content";
+import { useWorkbenchPanels } from "./workbench-panel-toggles";
 
 export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
   const { t: translate } = useWorkbenchTranslation();
@@ -14,13 +15,15 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
   const active = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const allowed = useWorkbenchStore(workbench.modes.store, () => workbench.fullscreen.canEnter());
   const hasMain = useWorkbenchRegionContent(workbench, "main", { locationScoped: true });
+  // Without another panel to cover, fullscreen would change nothing.
+  const hasPanels = useWorkbenchPanels(workbench).length > 0;
   const exitRef = useRef<HTMLButtonElement>(null);
   const previous = useRef(active);
   useLayoutEffect(() => {
     if (previous.current && !active) exitRef.current?.focus({ preventScroll: true });
     previous.current = active;
   }, [active]);
-  if (!active && (!allowed || !hasMain)) return null;
+  if (!active && (!allowed || !hasMain || !hasPanels)) return null;
   const label = active ? translate("exitMainFullscreen") : translate("enterMainFullscreen");
   return (
     <Tooltip

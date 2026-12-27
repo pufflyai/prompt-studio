@@ -7,7 +7,7 @@ import { byContributionPriority, normalizeContributionMetadata } from "../../sha
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { ResourceRef } from "../resources/resource-registry";
-import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./renderer-registry";
+import type { WorkbenchRendererRegistry } from "./renderer-registry";
 import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export type ControlsRendererRegion = "main-right-menu" | "secondary" | "overlay";
@@ -49,6 +49,7 @@ export interface ControlsRendererContribution {
   layout?: ControlsRendererLayout;
   toolbarActions?: ViewToolbarAction[];
   defaultValues?: ControlValueMap;
+  density?: "compact";
 
   /** Load the control declarations + current values for the active resource. */
   executeQuery(
@@ -81,13 +82,6 @@ export interface ControlsRendererRefreshEvent extends QueryChangeEnvelope {
 
 export type ControlsRendererRefreshListener = (event: ControlsRendererRefreshEvent) => void;
 
-// The React layer supplies the rendering for a controls widget. Set once on
-// workbench mount via setControlsRendererImplementation so registerControlsRenderer
-// can auto-register a widget renderer with the same id.
-export type ControlsRendererImplementation = (
-  input: WorkbenchPanelRenderInput & { controlsRendererId: string },
-) => unknown;
-
 export interface CreateControlsRendererRegistryInput {
   rendererRegistry: WorkbenchRendererRegistry;
 }
@@ -95,7 +89,6 @@ export interface CreateControlsRendererRegistryInput {
 export interface ControlsRendererRegistry {
   controlsStore: WorkbenchStore<ControlsRendererStoreState>;
   registerControlsRenderer(contribution: ControlsRendererContribution, metadata?: ContributionMetadata): Disposable;
-  setControlsRendererImplementation(impl: ControlsRendererImplementation): void;
   getControlsRenderer(id: string): RegisteredControlsRendererContribution | undefined;
   listControlsRenderers(): RegisteredControlsRendererContribution[];
   refreshControlsRenderer(id: string, event?: QueryChangeEnvelope): void;
@@ -113,7 +106,6 @@ export const createControlsRendererRegistry = (
   });
 
   const refreshListeners = new Set<ControlsRendererRefreshListener>();
-  let implementation: ControlsRendererImplementation = () => null;
 
   const requireControlsRenderer = (id: string) => {
     const renderer = controlsStore.getState().renderers[id];
@@ -123,10 +115,6 @@ export const createControlsRendererRegistry = (
 
   return {
     controlsStore,
-
-    setControlsRendererImplementation(impl) {
-      implementation = impl;
-    },
 
     registerControlsRenderer(contribution, metadata) {
       const snapshot = controlsStore.getState();
@@ -145,12 +133,9 @@ export const createControlsRendererRegistry = (
         "registerControlsRenderer",
       );
 
-      // Auto-register a widget renderer with the same id; the React-side
-      // implementation looks up the contribution by id and renders the
-      // WorkbenchControlsView component.
       const rendererDisposable = rendererRegistry.registerRenderer({
         id: contribution.id,
-        render: (rendererInput) => implementation({ ...rendererInput, controlsRendererId: contribution.id }),
+        component: "controls",
       });
 
       return createDisposable(() => {

@@ -109,7 +109,7 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
       <>
         {boardColumns.length === 0 && props.renderLane?.(boardColumns)}
         {filterMessage}
-        <Box flex="1" minH="0">
+        <Box flex="1" minH="0" minW="0">
           {boardColumns.length > 0 ? (
             <KanbanRendererBoard
               manualOrder={props.manualOrder}

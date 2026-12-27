@@ -21,9 +21,16 @@ export const createMainFullscreen = (getCore: () => WorkbenchCore) => {
   });
   const sidePolicy = () => getCore().shell.getPanelPolicy("side");
   const canEnter = () => {
-    const modes = getCore().modes;
+    const { modes, shell } = getCore();
     const id = modes.getActiveModeId();
-    return !id || modes.getMode(id)?.canFullscreen !== false;
+    const mode = id ? modes.getMode(id) : undefined;
+    if (mode?.canFullscreen === false) return false;
+    // Main already fills the workbench when the mode has no panel beside it.
+    return (
+      mode?.chrome?.sidenav !== false ||
+      shell.getPanelPolicy("secondary").provided ||
+      shell.getPanelPolicy("side").provided
+    );
   };
   const exit = () => {
     if (!store.getState().active) return;

@@ -7,6 +7,7 @@ import {
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { runWorkbenchEffect } from "../../shared/workbench-effect";
 import type { createPageHistoryEntry } from "./page-location-history-entry";
+import type { ModeTrail } from "./page-location-modes";
 import { workbenchPageLocationsEqual } from "./page-location-normalization";
 import { refreshOpenPageInstances } from "./page-location-refresh";
 import type {
@@ -23,7 +24,7 @@ export const createPageLocationPublisher = <Value>(
     commitIndex(index: number, push: boolean): void;
     entry: ReturnType<typeof createPageHistoryEntry>;
     publish(): void;
-    rememberRootLevel(location: PageLocation): PageLocation | undefined;
+    modeTrail: Pick<ModeTrail, "next" | "remember">;
     rememberLocation(location: PageLocation): readonly RememberedWorkbenchPageLocation[];
   },
 ) => {
@@ -38,13 +39,14 @@ export const createPageLocationPublisher = <Value>(
     batchWorkbenchChanges(() => {
       const location = state.location;
       if (!location) throw new Error("Prepared page navigation has no location");
+      const previous = input.registry.store.getState();
+      const modeVisits = hooks.modeTrail.next(previous, state.activeModeId, history);
       const nextIndex = history === "push" ? hooks.getIndex() + 1 : hooks.getIndex();
       // Browser history is the commit boundary. Serialization and the browser write
       // can fail, so both precede changes to stores, placement owners, and caches.
-      if (history !== "none") input.browser[history](hooks.entry(projectId, location, nextIndex));
+      if (history !== "none") input.browser[history](hooks.entry(projectId, location, nextIndex, { modeVisits }));
       hooks.commitIndex(nextIndex, history === "push");
       beforePublish?.();
-      const previous = input.registry.store.getState();
       const passive =
         action === "updatePageParams" ||
         (action === "replayWorkbenchPageHistory" &&
@@ -55,12 +57,12 @@ export const createPageLocationPublisher = <Value>(
         action,
         operation,
       );
-      const rootLevel = hooks.rememberRootLevel(location);
+      const rootLevel = hooks.modeTrail.remember(location, modeVisits);
       const remembered = hooks.rememberLocation(location);
       runWorkbenchEffect(`page location cache for ${projectId}`, () =>
         input.persistence.save(projectId, { location, remembered, ...(rootLevel ? { rootLevel } : {}) }),
       );
-      if (history !== "none") hooks.publish();
+      hooks.publish();
       return { ok: true, location } as const;
     });
 };

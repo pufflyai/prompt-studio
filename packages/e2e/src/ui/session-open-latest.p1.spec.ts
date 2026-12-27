@@ -52,7 +52,7 @@ test("opens a session at its latest reply and keeps the reading position when re
   await viewport.evaluate((element) => element.setAttribute("data-e2e-retained", ""));
   const readingAt = await scrollTop();
   const another = await addSideNewSession(page);
-  await another.click({ button: "right" });
+  await another.click();
   await switchSession(page, "Another conversation");
   await expect(tab).toHaveAttribute("aria-selected", "false");
   await tab.click();
@@ -83,7 +83,7 @@ test("opens a session at its latest reply and keeps the reading position when re
   await expect.poll(gap).toBeGreaterThan(20);
   await side.getByRole("button", { name: "Close Long conversation", exact: true }).click();
   await expect(tab).toHaveCount(0);
-  await side.getByRole("tab", { name: "Another conversation", exact: true }).click({ button: "right" });
+  await side.getByRole("tab", { name: "Another conversation", exact: true }).click();
   await switchSession(page, "Long conversation");
   await expect(latestStep).toBeInViewport();
   await expect.poll(gap).toBeLessThanOrEqual(2);

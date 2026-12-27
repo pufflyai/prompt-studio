@@ -39,22 +39,41 @@ if (!project.ok) {
   throw new Error(`Could not open the preview checkout (HTTP ${project.status}).`);
 }
 
-function resolveStylesheet(method: string, url: URL, headers: Headers, response: Response) {
-  // The preview parent rejects redirects. Resolve only the API's own stylesheet
-  // alias within this exact webview grant, without making a network request.
+const framePrefix = "/.pc/frames/";
+const webviewPrefix = "/v1/extensions/webviews/";
+
+// Only the controller's read-only frame route may forward an opaque Origin.
+// The API verifies the signed scope on every request, including relative files.
+async function frame(request: Request, url: URL) {
+  const origin = request.headers.get("origin");
   if (
-    method === "GET" &&
-    response.status === 307 &&
-    /^\/v1\/extensions\/webviews\/[^/]+\/[^/]+\/[^/]+\/stylesheet$/.test(url.pathname)
-  ) {
-    const location = response.headers.get("location");
-    const target = location && URL.parse(location, local);
-    const prefix = url.pathname.replace(/\/stylesheet$/, "/assets/");
-    if (target && target.origin === local && target.pathname.startsWith(prefix)) {
-      return app.request(target.href, { headers });
-    }
-  }
-  return response;
+    (origin !== null && origin !== "null") ||
+    !["GET", "HEAD"].includes(request.method) ||
+    request.headers.has("upgrade")
+  )
+    return new Response("Invalid frame request", { status: 403 });
+  const path = url.pathname.slice(framePrefix.length);
+  const scope = path.split("/", 1)[0];
+  if (!scope || !/^[\w-]{43}$/.test(scope)) return new Response("Invalid frame scope", { status: 403 });
+  url.pathname = webviewPrefix + path;
+  const response = await app.fetch(
+    new Request(url, {
+      method: request.method,
+      headers: request.headers,
+      signal: request.signal,
+    }),
+  );
+  const headers = new Headers(response.headers);
+  headers.append("content-security-policy", "sandbox allow-scripts allow-forms allow-popups");
+  const location = headers.get("location");
+  if (location?.startsWith(`${webviewPrefix + scope}/`))
+    headers.set("location", framePrefix + location.slice(webviewPrefix.length));
+  else headers.delete("location");
+  const body =
+    tour && request.method === "GET" && response.ok && webviewRuntime.test(url.pathname)
+      ? addTracker(await response.text(), tour.frame)
+      : response.body;
+  return new Response(body, { status: response.status, headers });
 }
 
 Bun.serve({
@@ -65,6 +84,7 @@ Bun.serve({
   async fetch(request, server) {
     const url = new URL(request.url);
     if (url.origin !== local) return new Response("Invalid host", { status: 403 });
+    if (url.pathname.startsWith(framePrefix)) return frame(request, url);
     const origin = request.headers.get("origin");
     const headers = new Headers(request.headers);
     if (origin) {
@@ -80,11 +100,7 @@ Bun.serve({
     } else if (!["GET", "HEAD"].includes(request.method) || headers.has("upgrade"))
       return new Response("Missing origin", { status: 403 });
     if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/runtime/") || url.pathname === "/readyz") {
-      const response = await app.fetch(new Request(request, { headers }), server);
-      if (tour && request.method === "GET" && response.ok && webviewRuntime.test(url.pathname)) {
-        return new Response(addTracker(await response.text(), tour.frame), { headers: response.headers });
-      }
-      return resolveStylesheet(request.method, url, headers, response);
+      return app.fetch(new Request(request, { headers }), server);
     }
     if (tour && url.pathname === tourPath)
       return new Response(tour.script, {

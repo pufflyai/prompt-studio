@@ -44,6 +44,7 @@ function harness(
       },
       back() {},
       forward() {},
+      go: () => false,
       onPopState() {
         return { dispose() {} };
       },

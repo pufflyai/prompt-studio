@@ -2,26 +2,31 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { webviewBuildOptionsFor } from "./webview-build-options";
+import { pathToFileURL } from "node:url";
+import { buildExtensionWebview } from "./extension-webview-builder";
 
-test("preview webviews can load shared code from a data URL without relative chunks", async () => {
+test("relative image and font imports resolve under a scoped preview path regardless of source names", async () => {
   const root = mkdtempSync(join(tmpdir(), "preview-webview-"));
+  const outdir = join(root, "dist");
   try {
-    writeFileSync(join(root, "shared.ts"), "export const message = () => 'shared';");
-    const entrypoints = ["first", "second"].map((name) => {
-      const file = join(root, `${name}.ts`);
-      writeFileSync(file, 'import { message } from "./shared"; export default message();');
-      return file;
+    const names = ["Rock & Roll.jpg", "Inter[opsz,wght].woff2", "café @2x.jpg", "wave, blue.jpg"];
+    const imports = names.map((name, index) => {
+      writeFileSync(join(root, name), name);
+      return `import asset${index} from "./${name}";`;
     });
-    const options = webviewBuildOptionsFor("https://preview.example");
-    const build = await Bun.build({ ...options, entrypoints, naming: "[name].[ext]" });
-    const entries = build.outputs.filter((output) => output.kind === "entry-point");
-    expect(entries).toHaveLength(2);
-    for (const entry of entries) {
-      const url = `data:text/javascript;base64,${Buffer.from(await entry.text()).toString("base64")}`;
-      expect((await import(url)).default).toBe("shared");
+    const entryPath = join(root, "main.ts");
+    writeFileSync(entryPath, `${imports.join("\n")}\nexport default [${names.map((_, i) => `asset${i}`).join(",")}];`);
+    const build = await buildExtensionWebview({ entryPath, outdir, signal: new AbortController().signal });
+    expect(build.success).toBe(true);
+    const { default: files } = await import(pathToFileURL(join(outdir, "module.js")).href);
+    const base = "https://preview.example/.pc/frames/scope/view/assets/";
+    for (const [index, name] of names.entries()) {
+      const url = new URL(files[index], `${base}module.js`);
+      expect(url.href.startsWith(base)).toBe(true);
+      const file = url.href.slice(base.length);
+      expect(file).toMatch(/^[\w-]+\.(jpg|woff2)$/);
+      expect(await Bun.file(join(outdir, file)).text()).toBe(name);
     }
-    expect(webviewBuildOptionsFor().splitting).toBe(true);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -1,4 +1,4 @@
-import { type CommandDefinition, contributionRefId } from "@pstdio/sdk/extensions";
+import { type CommandDefinition, contributionRefId, type MenuContribution } from "@pstdio/sdk/extensions";
 import { canonicalCliPath, historicalCliPaths } from "pst-api-contracts/extension-host";
 import { normalizeCliPath } from "../../artifacts/path-normalization";
 import type { NormalizedExtension, RuntimeCliContribution, RuntimeCommandRecord } from "../../types/runtime";
@@ -9,6 +9,20 @@ import { normalizeCommandContracts } from "./command-contracts";
 import { contributionArray, uniqueContributions } from "./contribution-collection";
 import { asLocalizableString, isLocalizableString } from "./localizable";
 import { hasCompatibleSlotKind } from "./slot-kind";
+
+// Read declared legacy properties (including getters) and exclude private extension metadata.
+const legacyAction = (menu: MenuContribution): MenuContribution => ({
+  slot: menu.slot,
+  label: menu.label,
+  group: menu.group,
+  placement: menu.placement,
+  icon: menu.icon,
+  when: menu.when,
+  disabledWhen: menu.disabledWhen,
+  disabledReason: menu.disabledReason,
+  params: menu.params,
+  presentation: menu.presentation,
+});
 
 const splitCommandKey = (key: string) => key.split(".");
 
@@ -196,7 +210,7 @@ export const registerCommands = (
 
     const cli = normalizeCommandCli(ext, source, commandId, localId, command.cli, runtime, index.cliKeys);
 
-    const menus = (Array.isArray(command.menus) ? command.menus : []).filter((menu, index) => {
+    const legacy = (Array.isArray(command.menus) ? command.menus : []).filter((menu, index) => {
       if (!isRecord(menu)) return false;
       return hasCompatibleSlotKind({
         runtime,
@@ -226,7 +240,7 @@ export const registerCommands = (
       title: command.title,
       description: asLocalizableString(command.description),
       params,
-      menus: menus as RuntimeCommandRecord["menus"],
+
       palette: normalizeCommandPalette(command.palette),
       cli,
       automation: command.automation === true,
@@ -241,6 +255,8 @@ export const registerCommands = (
       run: command.run as RuntimeCommandRecord["run"],
     };
 
-    registerCommandRecord(record, runtime, index);
+    if (registerCommandRecord(record, runtime, index) && legacy.length) {
+      runtime.actionBindings[commandId] = legacy.map(legacyAction);
+    }
   }
 };

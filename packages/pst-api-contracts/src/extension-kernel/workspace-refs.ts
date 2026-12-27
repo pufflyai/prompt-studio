@@ -7,12 +7,14 @@ const view = (id: string): ViewRef => ({ kind: "view", extensionId, id });
 const command = (id: string): CommandRef => ({ kind: "command", extensionId, id });
 /** Public destinations owned by the bundled Workspaces provider. */
 export const workspacePages = {
+  /** @deprecated The page is gone. Run `workspaceCommands.create`, which opens a dialog. */
   create: page("create"),
   list: page("workspaces"),
   files: page("files"),
   workspace: page("workspace"),
   overview: page("overview"),
   history: page("history"),
+  /** @deprecated The page is gone. Run `workspaceCommands.rename` or `workspaceCommands.deleteEntry`. */
   form: page("action"),
   device: page("device"),
 };

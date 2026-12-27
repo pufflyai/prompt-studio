@@ -30,11 +30,16 @@ const createProject = async (request: APIRequestContext, root: string) => {
   expect(response.ok()).toBe(true);
   return (await response.json()) as { id: string };
 };
-const menuValues = (page: Page, name: string) =>
-  page
-    .getByRole("group", { name, exact: true })
-    .getByRole("menuitem")
-    .evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute("data-value"), label: node.textContent })));
+// Extension actions join the open menu when their query answers, beside those of the page's own document.
+const resourceActions = async (page: Page, name: RegExp) => {
+  const items = page.locator('[role="menu"][data-state="open"]').getByRole("menuitem", { name });
+  await expect(items).toHaveCount(2);
+  return items.evaluateAll((nodes) =>
+    nodes.map((node) => ({ id: node.getAttribute("data-value"), label: node.textContent })),
+  );
+};
+
+const openPageMenu = (page: Page) => page.locator("[data-view-location]:visible").click();
 
 test("Note actions share identity and rename the inactive subject across navigation and breadcrumbs", async ({
   page,
@@ -55,8 +60,7 @@ test("Note actions share identity and rename the inactive subject across navigat
     await firstRow.click();
     const route = page.url();
     await secondRow.click({ button: "right" });
-    const expected = await menuValues(page, "Note");
-    expect(expected).toHaveLength(2);
+    const expected = await resourceActions(page, /^(Rename note|Delete)$/);
     // Notes open as single pages, so the inactive note is renamed from its navigation row.
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
     const title = nav.getByRole("textbox", { name: "Title", exact: true });
@@ -75,8 +79,8 @@ test("Note actions share identity and rename the inactive subject across navigat
     await expect(page).toHaveURL(route);
     await renamed.click();
     await expect(breadcrumb.getByText("Renamed while inactive", { exact: true })).toBeVisible();
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-    expect(await menuValues(page, "Note")).toEqual(expected);
+    await openPageMenu(page);
+    expect(await resourceActions(page, /^(Rename note|Delete)$/)).toEqual(expected);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -100,11 +104,8 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
         url.pathname.endsWith("/artifacts/view") && url.searchParams.get("resource")?.includes(b.artifactId) === true,
     );
     const route = page.url();
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-    const commandActions = async () =>
-      (await menuValues(page, "Artifact")).filter(({ id }) => id?.startsWith("pstdio.artifacts.command."));
-    const expected = await commandActions();
-    expect(expected).toHaveLength(2);
+    await openPageMenu(page);
+    const expected = await resourceActions(page, /artifact…$/);
     await page.getByRole("menuitem", { name: "Rename artifact…", exact: true }).click();
     const name = page.getByRole("textbox", { name: "Artifact name", exact: true });
     await expect(name).toHaveValue("Artifact B");
@@ -119,8 +120,8 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Artifact B renamed");
     await expect(page).toHaveURL(route);
-    await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
-    expect(await commandActions()).toEqual(expected);
+    await openPageMenu(page);
+    expect(await resourceActions(page, /artifact…$/)).toEqual(expected);
     await page.keyboard.press("Escape");
     await execute(request, project.id, "artifacts", "rename-resource", {
       artifactId: b.artifactId,
