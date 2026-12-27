@@ -206,3 +206,51 @@ test("event bursts cannot starve the next state clear", async () => {
     manager.close();
   }
 });
+
+test("closing two views keeps their shared channel open until both leave messages finish", async () => {
+  const manager = createNativeSessionPresence({
+    deviceId: "a",
+    identity: async () => ({ label: "alias", deviceName: "device" }),
+  });
+  const first = Promise.withResolvers<void>();
+  const closed = Promise.withResolvers<void>();
+  const finished: string[] = [];
+  let slowView: string;
+  manager.resources.bind("p", async () => ({
+    available: () => true,
+    close() {
+      finished.push("closed");
+      closed.resolve();
+    },
+    async send(frame) {
+      if (frame.message.kind === "leave") {
+        if (frame.viewId === slowView) await first.promise;
+        finished.push(frame.viewId);
+      }
+      return true;
+    },
+  }));
+  const open = () =>
+    manager.resources.open({
+      projectId: "p",
+      resource: "board",
+      participant: { personId: "human", deviceId: "a", displayName: "alias", actor: { kind: "human" } },
+      definition: { state: { x: "number" }, events: {} },
+      receive: () => {},
+    });
+  try {
+    const a = await open();
+    const b = await open();
+    slowView = a.viewId;
+    a.close();
+    b.close();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(finished).toEqual([b.viewId]);
+    first.resolve();
+    await closed.promise;
+    expect(finished).toEqual([b.viewId, a.viewId, "closed"]);
+  } finally {
+    first.resolve();
+    manager.close();
+  }
+});

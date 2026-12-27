@@ -41,6 +41,7 @@ interface Room {
   admitted: ReturnType<typeof Promise.withResolvers<void>>;
   sequence: number;
   channel: Promise<Channel>;
+  leaves: Set<Promise<boolean>>;
 }
 interface Project {
   received: Room["received"];
@@ -197,6 +198,7 @@ export const createResourceLive = () => {
         const room: Room = {
           admitted,
           sequence: 0,
+          leaves: new Set(),
           resource,
           received: project.received,
           views: new Map(),
@@ -221,13 +223,18 @@ export const createResourceLive = () => {
       const close = () => {
         senders.delete(token);
         if (!room.views.delete(viewId)) return;
-        const leaving = take() ? send(room, viewId, { kind: "leave" }) : Promise.resolve(false);
+        if (take()) {
+          const leaving = send(room, viewId, { kind: "leave" });
+          room.leaves.add(leaving);
+          const done = () => room.leaves.delete(leaving);
+          void leaving.then(done, done);
+        }
         if (room.views.size) return;
         project.rooms.delete(resource);
-        void leaving
-          .finally(async () => {
-            (await room.channel).close();
-          })
+        // Concurrent leaves can finish out of order. Closing the channel drops any still being sealed.
+        void Promise.allSettled(room.leaves)
+          .then(() => room.channel)
+          .then((channel) => channel.close())
           .catch(() => {});
       };
       const publish = async (message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
