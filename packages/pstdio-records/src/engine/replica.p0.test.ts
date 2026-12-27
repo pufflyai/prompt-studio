@@ -218,6 +218,32 @@ describe("ordered merge and durable outcomes", () => {
     expect((await restored.outcome(second.id))?.status).toBe("synced");
   });
 
+  for (const [op, patch, value] of [
+    ["set", edit("r", { "/nested/text": "new" }), { nested: { text: "new" } }],
+    ["unset", { id: "r", kind: "test/item", unset: ["/nested/text"] }, {}],
+    ["parent", edit("r", { "/nested": "new" }), { nested: "new" }],
+    ["child", edit("r", { "/nested/text/title": "new" }), { nested: { text: { title: "new" } } }],
+  ] satisfies [string, Change, JsonObject][]) {
+    test(`folding after a text declaration is removed preserves a later plain ${op} through restart and ordering`, async () => {
+      const replica = open(undefined, "A", { foldThreshold: 1 });
+      const first = replica.saveValue("r", "test/item", { nested: { text: "draft" }, kept: true })!;
+      replica.store.registerKinds({ "test/item": {} });
+      const second = replica.save([patch]);
+      const expected = { ...value, kept: true };
+      expect(replica.store.get("r")?.val).toEqual(expected);
+      await replica.store.durable();
+      const dir = replica.store.opts.dir!;
+      replica.store.close();
+      const restored = open(dir);
+      restored.store.registerKinds({ "test/item": {} });
+      const saves = restored.store.pending().map((entry) => entry.save);
+      restored.applyBatches([{ seq: 1, device: "A", counter: 1, saves }]);
+      expect(restored.store.get("r")?.val).toEqual(expected);
+      expect((await restored.outcome(first.id))?.status).toBe("synced");
+      expect((await restored.outcome(second.id))?.status).toBe("synced");
+    });
+  }
+
   test("folded source outcomes wait for ordering and retain dropped edits durably", async () => {
     const r = open(undefined, "A", { foldThreshold: 1 });
     const first = r.save([edit("r", { "/title": "one" })]);
