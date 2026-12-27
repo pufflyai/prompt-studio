@@ -34,7 +34,7 @@ Navigation items and trees contribute to the default host sidebar, including in 
 
 ## Status details
 
-On `main` (planned for 0.46.0), a status bar item can declare `popover: details.ref`
+A status bar item can declare `popover: details.ref`
 alongside its `view` and `slot`. The dashboard advertises
 `status-bar-item.popover.v1`. Hosts without that capability reject the contribution.
 Both references must name registered views.
@@ -60,4 +60,4 @@ without retaining a live subscription while closed.
 
 The [workbench cookbook](../../guides/extensions/0002-workbench-cookbook.md) links working examples for editable pages, inspectors, shared panels, editor collections, provider refs, and webview lifecycle. See also [Contributions](0004-contribution-api.md), [Modes and layout](0009-modes-and-layout.md), and [Navigation and layout state](0010-navigation-and-layout-state.md).
 
-*Updated at: 2026-11-07*
+*Updated at: 2026-12-27*

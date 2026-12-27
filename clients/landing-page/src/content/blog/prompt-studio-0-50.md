@@ -43,7 +43,7 @@ Use **Show all** to compare agents, then open a usage forecast. The clip uses sa
 
 ## Add browser sign-in to an extension
 
-Extension authors can declare OAuth connections for REST APIs and MCP servers. Prompt Studio handles browser sign-in, and scheduled commands can use the authorized connection on the host where the user signed in. [OAuth settings](https://github.com/pufflyai/prompt-studio/pull/2576), [connection guide](https://github.com/pufflyai/prompt-studio/blob/d075131765153e7ede6fd0bb956a0be1038a6a8a/documentation/references/extensions/0003-command-and-process-api.md#browser-sign-in-for-oauth).
+Extension authors can declare OAuth connections for REST APIs and MCP servers. Prompt Studio handles browser sign-in, and scheduled commands can use the authorized connection on the host where the user signed in. [OAuth settings](https://github.com/pufflyai/prompt-studio/pull/2576), [connection guide](https://github.com/pufflyai/prompt-studio/blob/d075131765153e7ede6fd0bb956a0be1038a6a8a/documentation/references/extensions/0033-connections.md#browser-sign-in-for-oauth).
 
 Add a connection to an extension’s `connections` array to give its commands access to a specific MCP tool after sign-in.
 

@@ -183,4 +183,4 @@ published 0.44 SDK and removes everything deprecated in 0.44. Before that adopti
 workflow and safety checks using published dependencies. Do not use these syntax counts as release
 acceptance evidence.
 
-*Updated at: 2026-10-18*
+*Updated at: 2026-12-27*

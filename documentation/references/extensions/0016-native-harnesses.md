@@ -1,6 +1,6 @@
 # First-party native harness commands
 
-The harness extensions use the public command and mode contract introduced by [SDK PR #887](https://github.com/pufflyai/prompt-studio/pull/887). Merge and publish that SDK before updating their released dependency ranges. The SDK and shared composer ship separately from these provider implementations.
+The harness extensions use the public command and mode contract introduced by [SDK PR #887](https://github.com/pufflyai/prompt-studio/pull/887).
 
 ## Native mappings
 
@@ -32,7 +32,7 @@ OpenCode model discovery uses `api GET /api/model --standalone`. Standalone disc
 
 Provider extensions own CLI discovery and installation. Detection, model discovery, sessions, and sign-in must use the same executable and native credential storage.
 
-The unreleased extension API 0.3.0 adds optional `HarnessProvider.getAuthentication(ctx, { model })` and `authenticate(ctx, input, channel)`. Account state describes the selected model provider as `signed_in`, `signed_out`, `not_required`, or `unknown`, plus a catalog of providers and their native sign-in methods. Discovery never starts sign-in or returns credentials. Account status uses `GET /v1/agents/{agentId}/authentication`, separately from cached CLI availability.
+Extension API 0.3.0 adds optional `HarnessProvider.getAuthentication(ctx, { model })` and `authenticate(ctx, input, channel)`. Account state describes the selected model provider as `signed_in`, `signed_out`, `not_required`, or `unknown`, plus a catalog of providers and their native sign-in methods. Discovery never starts sign-in or returns credentials. Account status uses `GET /v1/agents/{agentId}/authentication`, separately from cached CLI availability.
 
 When no harness is available, the session background shows a warning and a link to Extensions, and hides the chat input. This checks all harnesses, rather than only the selected one. When the selected available harness reports that it is signed out, the background shows a sign-in empty state with a **Sign in** button. The input remains editable, but messages cannot be sent until sign-in is confirmed.
 
@@ -69,4 +69,4 @@ The current Codex protocol types come from 0.160.1. The original native integrat
 
 Legacy history identity migration and Claude literal slash input need isolated temporary workarounds. Their limits and removal criteria are in [ADR 0062](../../adrs/0062-temporary-codex-history-identity-migration.md) and [ADR 0063](../../adrs/0063-temporary-claude-literal-slash-input.md). Host-only attribution clearing retains [ADR 0122](../../adrs/0122-temporary-codex-shell-attribution-clearing.md). Question reply confirmation retains [ADR 0052](../../adrs/0052-temporary-codex-question-delivery-confirmation.md).
 
-*Updated at: 2026-11-05*
+*Updated at: 2026-12-27*

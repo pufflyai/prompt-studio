@@ -369,7 +369,7 @@ methods reach the host's handle in call order once it opens, without waiting for
 `exited` are the host's promises, and its output arrives as `Uint8Array` chunks. The handle's `id`
 is created in the worker, so it differs from the host's own id. The host still ends a terminal
 session when the call that opened it ends, and a spawned child when its
-[lifetime](0003-command-and-process-api.md#streaming-processes) ends. Harness contexts also reach
+[lifetime](0032-processes.md#streaming-processes) ends. Harness contexts also reach
 `targetFiles.readText`.
 
 `ids.create`, `records.id` (also inside
@@ -468,7 +468,7 @@ settings and enter the values you want to use.
 Locally changed code, a different origin, and names inherited from the launch environment
 need fresh permission after a source change. Grants saved before origin tracking remain tied
 to the exact source. The host stores grant metadata locally, outside synced project files. The extension requests a granted name per child with `envFromHost`; see
-[Host environment values](0003-command-and-process-api.md#host-environment-values).
+[Host environment values](0032-processes.md#host-environment-values).
 
 A grant controls which values reach a child. It does not limit file access: the extension and its
 children still run as your account and can read the same files you can.
@@ -740,4 +740,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-12-18*
+*Updated at: 2026-12-27*

@@ -5,14 +5,39 @@ export type Bookmark = { id: string; title: string; url: string; read: boolean }
 // The extension ID is "<publisher>.<name>" from package.json.
 export const bookmarksChanged = eventRef<{ ids: string[] }>({ extensionId: "acme.bookmarks", id: "changed" });
 
-export const bookmarkStore = (storage: ExtensionStorageApi) => storage.collection<Bookmark>("bookmarks");
+export async function readBookmarks(storage: ExtensionStorageApi) {
+  const records = await storage.records.list();
+  return records.map((record) => record.value as Bookmark);
+}
 
-export async function setRead(storage: ExtensionStorageApi, id: string, read: boolean) {
-  const store = bookmarkStore(storage);
-  const bookmark = await store.get(id);
-  if (!bookmark) throw new Error(`Bookmark not found: ${id}`);
-  const updated = { ...bookmark, read };
-  // update() only replaces an existing item. Unlike put(), it never brings back a deleted bookmark.
-  await store.update(id, updated);
+export async function createBookmark(storage: ExtensionStorageApi, input: { title: string; url: string }) {
+  const bookmark: Bookmark = { id: storage.ids.create(), ...input, read: false };
+  await storage.records.commit({
+    operationId: storage.ids.create(),
+    edits: [{ recordId: storage.records.id(bookmark.id), replace: bookmark }],
+  });
+  return bookmark;
+}
+
+// Without a value for read, this switches between read and unread.
+export async function setRead(storage: ExtensionStorageApi, id: string, read?: boolean) {
+  const recordId = storage.records.id(id);
+  const record = await storage.records.read(recordId);
+  if (!record.exists || record.deleted) throw new Error(`Bookmark not found: ${id}`);
+  const bookmark = record.value as Bookmark;
+  const updated = { ...bookmark, read: read ?? !bookmark.read };
+  // The save is refused if someone changed or deleted the bookmark after this code read it.
+  const saved = await storage.records.commitIfCurrent({
+    operationId: storage.ids.create(),
+    edits: [{ recordId, set: { "/read": updated.read }, expectedRevision: record.revision }],
+  });
+  if (!saved) throw new Error("The bookmark changed at the same time. Try again.");
   return updated;
+}
+
+export async function removeBookmarks(storage: ExtensionStorageApi, ids: string[]) {
+  await storage.records.commit({
+    operationId: storage.ids.create(),
+    edits: ids.map((id) => ({ recordId: storage.records.id(id), deleted: true })),
+  });
 }
