@@ -498,6 +498,70 @@ test("returning imported bases keep safe fields and retain conflicting paths thr
   expect(final.store.get("doc")?.val).toEqual({ ...peer.val, safe: true });
 });
 
+for (const mode of ["plain", "empty text", "conditional text", "collaborative text"]) {
+  test(`converted adoption preserves multi-record conflict outcomes for ${mode} saves`, async () => {
+    const local = make("A");
+    const kind = "test/item";
+    const original = mergeText([textEdit(undefined, "shared", 41)]).state;
+    const item = {
+      id: "doc",
+      kind,
+      rev: 0,
+      deleted: false,
+      val: { title: "before", body: "shared" },
+      stamps: { "/title": [0, "legacy"] as [number, string], "/body": [0, "legacy"] as [number, string] },
+      texts: { "/body": original },
+    };
+    local.store.commit({ puts: [{ ...item, canon: null, vdeleted: false }], meta: { legacy: { state: "converted" } } });
+    const edit: Change = { id: item.id, kind, set: { "/title": "local" } };
+    if (mode === "empty text") edit.text = {};
+    if (mode === "conditional text" || mode === "collaborative text")
+      edit.text = { "/body": textEdit(original, "shared local", 42) };
+    const group = local.save([edit, { id: "linked", kind, set: { "/doc": item.id } }], {
+      conditional: mode === "conditional text",
+    });
+    const peer = { ...item, val: { ...item.val, title: "peer" } };
+    expect(
+      local.tryAdoptConvertedPeer({
+        buckets,
+        refound: true,
+        upToSeq: 0,
+        upToPos: 0,
+        epoch: 1,
+        manifest: "peer",
+        pages: {},
+        devices: {},
+        records: [peer],
+      }),
+    ).toBe(true);
+    const partial = mode === "collaborative text";
+    expect(local.pendingCount()).toBe(partial ? 1 : 0);
+    await local.store.durable();
+    const dir = local.store.opts.dir!;
+    local.store.close();
+    const reopened = make("A", dir);
+    const conflicts = [{ id: item.id, path: "/title" }];
+    if (partial) {
+      reopened.applyBatches([
+        frame(
+          1,
+          "A",
+          1,
+          reopened.store.pending().map(({ save }) => save),
+        ),
+      ]);
+      expect(await reopened.outcome(group.id)).toMatchObject({ status: "synced", dropped: conflicts });
+      expect(reopened.store.get("linked")?.val).toEqual({ doc: item.id });
+      expect(reopened.store.get(item.id)?.val).toEqual({ title: "peer", body: "shared local" });
+    } else {
+      expect(await reopened.outcome(group.id)).toMatchObject({ status: "refused", conflicts });
+      expect(reopened.store.get("linked")).toBeUndefined();
+      expect(reopened.store.get(item.id)?.val).toEqual(peer.val);
+    }
+    expect(reopened.store.outcome(group.id)?.detail).toMatchObject({ save: group });
+  });
+}
+
 test("returning text merges only with a peer graph that includes the imported document history", async () => {
   const local = make("A");
   const kind = "test/item";
