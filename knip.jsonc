@@ -169,6 +169,7 @@
         "src/fixtures/{editing-session,document,mode,settings,file-download,render-highlights,background-webview}/view.ts",
         "src/fixtures/file-download/export-view.ts",
         "src/fixtures/panel-views/letter-{browser,reader,toolbar}.tsx",
+        "src/fixtures/live-board/src/view.tsx",
         "src/fixtures/public-text-editor/view.tsx"
       ],
       "project": ["playwright*.config.ts", "src/**/*.{ts,tsx}"],
