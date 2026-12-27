@@ -83,10 +83,14 @@ export const showRename = defineCommand({
   mutating: true,
   resourceMutation: { kind: "rename", resourceType: "workspace", idParam: "id", labelParam: "name" },
   params: {
-    id: params.text({ required: true, resolvedFrom: "resource" }),
+    id: params.text({ resolvedFrom: "resource" }),
     name: params.text({ required: true, label: "Name" }),
   },
-  run: (ctx, args) => renameWorkspace(ctx, args),
+  async run(ctx, args) {
+    const id = args.id ?? ctx.resource?.id;
+    if (!id) throw new Error("Choose a workspace.");
+    return renameWorkspace(ctx, { id, name: args.name });
+  },
 });
 export const showDelete = defineCommand({
   id: "show-delete",

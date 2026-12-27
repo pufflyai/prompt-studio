@@ -43,7 +43,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   const previousUrl = page.url();
   await page.getByRole("option", { name: "Skills", exact: true }).click();
   await expect(page).toHaveURL(/extensions\/pstdio.pstdio-skill-browser\/skill\?/);
-  const menu = page.getByRole("region", { name: "Skill details", exact: true });
+  const menu = page.getByRole("group", { name: "Skill details", exact: true });
   const menuContent = menu.frameLocator("iframe");
   const details = page.getByRole("button", { name: "Skill details", exact: true });
   await details.click();
@@ -57,7 +57,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
   await expect(page.getByText("Prompt Studio Skills", { exact: true })).toBeVisible();
   await page.getByRole("option", { name: skill.title, exact: true }).click();
-  if (skill.name !== first.name) await details.click();
+  // The next skill starts with the panel that was open.
   await expect(menuContent.getByText(skill.name, { exact: true })).toBeVisible();
   await menuContent.getByText("references", { exact: true }).click();
   await menuContent.getByText("pages.md", { exact: true }).click();

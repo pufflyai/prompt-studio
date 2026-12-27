@@ -52,7 +52,13 @@ test("renaming a workspace takes its new name from the host's dialog and stays w
     events: { emit: async () => {} },
   } as unknown as Parameters<typeof showRename.run>[0];
   await showRename.run(context, { id: "workspace", name: "Next" });
-  expect(renamed).toEqual([["workspace", { name: "Next" }]]);
+  // A list row sends its resource, which holds the only id the host knows for it.
+  expect(showRename.params?.id).not.toHaveProperty("required", true);
+  await showRename.run({ ...context, resource: { type: "workspace", id: "row" } } as typeof context, { name: "Last" });
+  expect(renamed).toEqual([
+    ["workspace", { name: "Next" }],
+    ["row", { name: "Last" }],
+  ]);
 });
 
 test("file deletion uses host confirmation and deletes only after explicit consent", async () => {
