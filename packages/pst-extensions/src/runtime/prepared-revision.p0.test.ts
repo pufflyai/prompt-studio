@@ -176,8 +176,10 @@ const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${versi
 test.each([
   "0.6.6",
   "0.6.3",
+  EXTENSION_API_VERSION,
 ])("the legacy provider rebuilds an adopted %s snapshot without activating an offline draft", async (version) => {
   const { source, previous, inherited } = await adoptOnPreviousHost(version);
+  await stopExtensionPreparation();
   writeFileSync(join(source, "value.txt"), "draft");
   writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
   expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();

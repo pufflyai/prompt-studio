@@ -138,7 +138,9 @@ export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | nu
     format === String(PREPARATION_FORMAT) &&
     (legacy || layout === String(SNAPSHOT_FORMAT)) &&
     !!api &&
-    /^0\.6\.\d+$/.test(api) &&
+    // Current hosts can differ only in their executable. Only 0.6 snapshots predate explicit layouts.
+    (/^0\.6\.\d+$/.test(api) ||
+      (!legacy && api === mode.apiVersion && (revision.extensionApiMode || mode.storage === "legacy"))) &&
     !!executable &&
     platform === process.platform &&
     arch === process.arch &&

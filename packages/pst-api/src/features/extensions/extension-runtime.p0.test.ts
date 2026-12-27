@@ -35,6 +35,21 @@ const writePackage = (root: string, name: string, fields: Record<string, unknown
   );
 };
 
+test("source compatibility alone cannot authorize a registry runtime for a newer host", async () => {
+  const root = makeExtension();
+  try {
+    writePackage(root, "legacy", { engines: { pstdio: "^0.6.7" } });
+    const archive = join(root, "legacy.tgz");
+    await Bun.write(archive, (await packExtensionSource(root)).bytes);
+    await expect(
+      prepareRegistryPublication(archive, root, { runtime: true, preview: true, extensionApiMode: legacyExtensionApi }),
+    ).rejects.toThrow("must explicitly support extension API 0.7.0");
+    expect(await Bun.file(join(root, "runtime.tgz")).exists()).toBe(false);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 describe("hashExtensionSource", () => {
   test("ignores files matched by the extension gitignore", () => {
     const root = makeExtension();
