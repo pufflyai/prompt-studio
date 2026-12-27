@@ -6,7 +6,7 @@
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.6 || ^0.7.0"
+    "pstdio": "^0.7.0"
   },
   "pstdio": {
     "scope": "user",
@@ -24,8 +24,8 @@
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "11.14.0",
     "@pstdio/pocketcoder-sdk": "0.11.1",
-    "@pstdio/sdk": "0.52.0-preview.sha-9b11ae4e8ebdc68fb4b7cc1fc1e43c10b1908c93",
-    "@pstdio/ui": "0.52.0-preview.sha-9b11ae4e8ebdc68fb4b7cc1fc1e43c10b1908c93",
+    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/ui": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
     "@tanstack/charts": "1.2.1",
     "@tanstack/react-query": "^5.90.21",
     "react": "19.2.4",

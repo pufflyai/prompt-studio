@@ -4,7 +4,7 @@ import { createPlannerTicket } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { enableCloudWorkspaceProvider } from "./helpers/cloud-workspace-provider";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { clickTicketGroupAction, openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 
 test("a plain-folder ticket creates a linked cloud workspace through its provider form", async ({ page, request }) => {
@@ -48,12 +48,10 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
       page,
       page.getByTestId("renderer-card").getByText("Cloud workspace ticket", { exact: true }),
     );
-    const sidenav = page.locator('[data-workbench-region="sidenav"]');
-    const ticketRow = sidenav.getByRole("option", { name: `${ticket.shorthand} ${ticket.title}`, exact: true });
-    await ticketRow.click({ button: "right" });
-    await expect(sidenav.getByRole("option", { name: "Project folder", exact: true })).toHaveCount(0);
-    await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
-    const dialog = page.frameLocator('iframe[title="Workspace action"]');
+    const links = await openTicketPanel(page);
+    await expect(links.getByRole("option", { name: "Project folder", exact: true })).toHaveCount(0);
+    await clickTicketGroupAction(links, "Workspaces", "Create workspace");
+    const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Test cloud workspace", { exact: true })).toBeVisible();
     const params = { source: "blank-documents", provider_id: "eu-small" };
     await dialog.getByRole("textbox", { name: "Source template" }).fill(params.source);
@@ -90,8 +88,7 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
       provider_capabilities_json: { files: "none", diff: false },
     });
     expect(workspace.provider_ref_json).toEqual({ version: 1, data: { environment: workspace.id, params } });
-    await expect(page.locator('iframe[title="Workspace action"]')).toBeHidden();
-    await page.getByRole("button", { name: "Back to project", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     await (await showSidenavEntry(page, "Workspaces")).click();
     await expect(
       page

@@ -3,14 +3,16 @@ import {
   definePage,
   defineStatusBarItem,
   defineView,
-  defineViewMenu,
   l10n,
   packageAsset,
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { hasFeatureFlags } from "./feature-flags/definitions";
 import { insightsPage, sessionsTable } from "./insights/view";
+import { treePresentation } from "./presentations";
+import { renderRuns } from "./rich-views";
 
 // Keep the original contribution IDs so saved status bar positions and tour targets still work.
 const devTools = defineView({
@@ -139,12 +141,12 @@ const runsPage = definePage({
   main: { kind: "view", view: runs.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
-const performanceTree = defineView({
+const performanceTree = defineComponentView({
   id: "performance-navigation",
   title: l10n("navigation.performance", "Performance"),
-  body: {
-    kind: "tree",
-    body: async () => [
+  presentation: treePresentation,
+  source: {
+    body: async (): Promise<import("@pstdio/sdk/extensions").TreeViewSection[]> => [
       {
         id: "performance",
         collapsible: false,
@@ -235,12 +237,12 @@ const storagePage = definePage({
   slots: [],
 });
 export const pages = [performancePage, comparePage, runsPage, healthPage, startupPage, storagePage, insightsPage];
-export const views = [
+export const views = (openInVscode: import("@pstdio/sdk/extensions").CommandRef) => [
   devTools,
   flagControls,
   trends,
   compare,
-  runs,
+  renderRuns(runs, runOptions.ref, openInVscode),
   runOptions,
   performanceTree,
   health,
@@ -257,4 +259,3 @@ export const navigationTrees = [
     resourceScope: "project",
   }),
 ];
-export const viewMenus = [defineViewMenu({ id: "run-options", owner: runs.ref, view: runOptions.ref, side: "right" })];

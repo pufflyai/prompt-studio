@@ -1,5 +1,7 @@
-import { type ControlGroup, type ControlParam, type ControlValueMap, defineView } from "@pstdio/sdk/extensions";
+import type { ControlGroup, ControlParam, ControlValueMap } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { needsLogin } from "../channel-state";
+import { controlsPresentation } from "../presentations";
 import type { Run } from "../schemas";
 import { agentSchema, type Channel, type RadarSettings, readSettings } from "../settings";
 import { changeSettings } from "../settings-lifecycle";
@@ -129,12 +131,12 @@ const applyValues = (settings: RadarSettings, values: ControlValueMap) => {
   };
 };
 
-export const settingsView = defineView({
+export const settingsView = defineComponentView({
   id: "settings",
   title: "Social radar settings",
   icon: "settings",
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents: [radarChanged],
     async query(ctx, { renderer }) {
       const settings = await readSettings(ctx.settings);

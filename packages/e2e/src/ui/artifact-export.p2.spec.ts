@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { folderProjectInput } from "../helpers/folder-project";
-import { inlineActions, openViewActions, viewAction } from "../helpers/view-actions";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 
@@ -93,12 +93,8 @@ test("exports the displayed saved version as an interactive offline HTML file an
       await openViewActions(page);
       await expect(viewAction(page, "Rename artifact…")).toBeVisible();
       await expect(viewAction(page, "Delete artifact…")).toBeVisible();
-      // Installed releases use the scoped resource action. Updated readers own the button.
-      if (await inlineActions(page).count()) {
-        await frame.getByRole("button", { name: "Export HTML", exact: true }).click();
-      } else {
-        await page.getByRole("menuitem", { name: "Export HTML", exact: true }).click();
-      }
+      await page.keyboard.press("Escape");
+      await frame.getByRole("button", { name: "Export HTML", exact: true }).click();
     };
     await exportDisplayedRevision();
     await expect(frame.getByText(/Export unavailable/)).toBeVisible();

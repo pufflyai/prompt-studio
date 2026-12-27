@@ -5,11 +5,10 @@ import {
   defineExtensionView,
   type ExtensionViewRenderContext,
   type ResourceRef,
-  registerWebviewResourceAction,
 } from "@pstdio/sdk/extensions";
 import { useScopedQueries, useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { AlertMessage, ChakraProvider, psTheme } from "@pstdio/ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { createArtifactQueries, createArtifactRevisionSelection } from "./artifact-queries";
 import type { ArtifactSummary } from "./artifacts";
@@ -65,46 +64,26 @@ const ArtifactsApp = (props: AppProps) => {
     }
   };
 
-  const exportLabel = context.t("reader.export", "Export HTML");
-  useEffect(() => {
-    if (!visible || !id || !content) return;
-    let active = true;
-    const action = registerWebviewResourceAction(
-      host,
-      {
-        resource: content.resource,
-        label: exportLabel,
-        icon: "download",
-      },
-      async (signal) => {
-        setActionError(undefined);
-        try {
-          const result = await client.commands.export({
-            url: content.url,
-            revisionId: content.revisionId,
-            theme: readPreviewTheme(),
-          });
-          signal.throwIfAborted();
-          if (result.html === undefined) throw new Error("The export did not return HTML.");
-          await client.files.download({
-            name: result.fileName,
-            data: new TextEncoder().encode(result.html),
-            mimeType: "text/html;charset=utf-8",
-          });
-        } catch (error) {
-          if (!signal.aborted) setActionError(String(error));
-          throw error;
-        }
-      },
-    );
-    void action.ready.catch((error) => {
-      if (active) setActionError(String(error));
-    });
-    return () => {
-      active = false;
-      void action.dispose().catch(() => {});
-    };
-  }, [client, content, exportLabel, host, id, visible]);
+  const exportHtml = async (signal: AbortSignal) => {
+    if (!content) return;
+    setActionError(undefined);
+    try {
+      const result = await client.commands.export({
+        url: content.url,
+        revisionId: content.revisionId,
+        theme: readPreviewTheme(),
+      });
+      signal.throwIfAborted();
+      if (result.html === undefined) throw new Error("The export did not return HTML.");
+      await client.files.download({
+        name: result.fileName,
+        data: new TextEncoder().encode(result.html),
+        mimeType: "text/html;charset=utf-8",
+      });
+    } catch (error) {
+      if (!signal.aborted) setActionError(String(error));
+    }
+  };
 
   const chooseRevision = async (revisionId: string) => {
     try {
@@ -130,6 +109,7 @@ const ArtifactsApp = (props: AppProps) => {
     body = (
       <ArtifactReader
         content={content}
+        onExport={visible ? exportHtml : undefined}
         readError={readError}
         revisions={items}
         selectedId={selected ?? content?.id ?? items[0]?.id}

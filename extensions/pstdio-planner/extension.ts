@@ -166,7 +166,6 @@ export default defineExtension({
   views: plannerUi.views,
   pages: plannerUi.pages,
   placements: plannerUi.placements,
-  viewMenus: plannerUi.viewMenus,
   resourceKinds: [ticketResourceKind],
   keybindings: [
     ...plannerShortcuts,

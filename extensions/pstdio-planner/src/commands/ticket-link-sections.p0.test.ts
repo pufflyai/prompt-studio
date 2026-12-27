@@ -181,3 +181,14 @@ test("a link type cannot collide with an unrelated ticket section id", () => {
   );
   expect(groups.map((group) => group.id)).toEqual(["files", "resource-type:file"]);
 });
+
+test("the ticket panel keeps empty sections that people can add to", () => {
+  const actions = [
+    { id: "create", label: "New file", command: { kind: "command" as const, id: "create-ticket-file" } },
+  ];
+  const sections = [
+    { id: "files", label: "Files", nodes: [], actions },
+    { id: "sessions", label: "Sessions", nodes: [] },
+  ];
+  expect(mergeTicketLinkSections(sections, []).map(({ id }) => id)).toEqual(["files"]);
+});

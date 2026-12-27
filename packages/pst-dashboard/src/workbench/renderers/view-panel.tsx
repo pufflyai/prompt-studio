@@ -1,9 +1,10 @@
 import { Box, IconButton, Text } from "@chakra-ui/react";
 import { Header, ScopedPopover as Popover, Portal, ResizableSplitLayout, Tooltip, useHostStorage } from "@pstdio/ui";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
-import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistration } from "../model";
+import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../model";
 import { WorkbenchIcon } from "../shell/shared/icon";
 import { useWorkbenchTranslation } from "../use-workbench-translation";
+import { SharedPanel } from "./shared-panel";
 import { type ViewPanelChild, viewPanelSize } from "./use-view-panels";
 
 const bodyMinPx = 240;
@@ -57,6 +58,13 @@ const ViewPanel = (
   const { child, binding, label } = props.panel;
   const { instance } = input;
   const viewId = binding.id;
+  const { resource } = instance;
+  // Documents of one resource open as separate views around the same panel.
+  const documents = Boolean(instance.viewId && getWorkbenchRenderers(input.workbench).getFileRenderer(instance.viewId));
+  const shareKey =
+    documents && resource && !nested && !overlaid
+      ? JSON.stringify([input.panel.region, instance.viewId, child.id, resource.type, resource.id])
+      : undefined;
   return (
     <Box
       data-view-panel={child.id}
@@ -72,23 +80,25 @@ const ViewPanel = (
     >
       {child.toggle === "floating" && <PanelTitle label={label} onClose={() => onClose(child)} />}
       <Box flex={overlaid ? "0 1 auto" : "1"} minH="0" {...(overlaid && { display: "flex", flexDirection: "column" })}>
-        {renderChild(binding, {
-          ...input,
-          sizing: overlaid ? "bounded-height" : input.sizing,
-          viewId,
-          statusBar: false,
-          instance: {
-            ...instance,
-            instanceId: `${instance.instanceId}:${child.id}`,
-            panelId: viewId,
+        <SharedPanel shareKey={shareKey} input={input}>
+          {renderChild(binding, {
+            ...input,
+            sizing: overlaid ? "bounded-height" : input.sizing,
             viewId,
-            viewPanelPath: [...(instance.viewPanelPath ?? []), child.id],
-            // Navigation, open state, and terminal lifetime follow the layout widget at any depth.
-            menuOwnerWidgetId: nested ? instance.menuOwnerWidgetId : instance.instanceId,
-            tab: undefined,
-          },
-          panel: { ...input.panel, id: viewId, rendererId: viewId },
-        })}
+            statusBar: false,
+            instance: {
+              ...instance,
+              instanceId: `${instance.instanceId}:${child.id}`,
+              panelId: viewId,
+              viewId,
+              viewPanelPath: [...(instance.viewPanelPath ?? []), child.id],
+              // Navigation, open state, and terminal lifetime follow the layout widget at any depth.
+              menuOwnerWidgetId: nested ? instance.menuOwnerWidgetId : instance.instanceId,
+              tab: undefined,
+            },
+            panel: { ...input.panel, id: viewId, rendererId: viewId },
+          })}
+        </SharedPanel>
       </Box>
     </Box>
   );

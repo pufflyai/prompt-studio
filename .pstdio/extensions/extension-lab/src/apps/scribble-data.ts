@@ -4,6 +4,8 @@ export type ScribbleBook = (typeof scribbleBooks)[number];
 export interface ScribbleDocument {
   id: string;
   title: string;
+  /** The title line as written, with the empty lines after it. */
+  heading?: string;
   icon: string;
   book: ScribbleBook;
   intro: string;

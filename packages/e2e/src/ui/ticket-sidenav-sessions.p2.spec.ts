@@ -2,7 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: APIRequestContext) => {
   const res = await request.get(`${apiBase}/v1/projects/query`);
@@ -48,7 +48,7 @@ test.describe("Ticket sidenav sessions", () => {
     projectId = project.id;
   });
 
-  test("lists a Refine ticket session in the open ticket's Sessions sidenav", async ({ page, request }) => {
+  test("lists a Refine ticket session in the open ticket's Sessions group", async ({ page, request }) => {
     const statuses = await getPlannerTicketStatuses(request, apiBase, projectId);
     const ticket = await createPlannerTicket(request, apiBase, projectId, {
       content: "Sidenav session proof",
@@ -65,16 +65,15 @@ test.describe("Ticket sidenav sessions", () => {
       await expect(ticketsNav).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 30_000 });
 
-    // Open the tickets board, then the ticket card — this reliably enters ticket level.
+    // Open the tickets board, then the ticket card.
     await ticketsNav.click();
     const card = page.getByTestId("renderer-card").filter({ hasText: "Sidenav session proof" }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await openTicketInMain(page, card);
 
-    // Ticket level renders the open ticket as a selected row in its own left sidenav.
-    const sidenav = page.locator('[data-workbench-region="sidenav"]');
-    await expect(sidenav.getByRole("option", { name: "Tickets", exact: true })).toHaveCount(0);
-    await expect(sidenav.getByRole("option", { name: new RegExp(ticket.shorthand) })).toBeVisible({ timeout: 15_000 });
+    // The project navigation stays in place. The ticket's sessions are in its panel.
+    await expect(ticketsNav).toBeVisible();
+    const panel = await openTicketPanel(page);
 
     // Create the ticket-anchored refine session while the ticket is open.
     const session = await executePlannerCommand<{ id: string }>(
@@ -95,17 +94,16 @@ test.describe("Ticket sidenav sessions", () => {
     );
     expect(session.id).toBeTruthy();
 
-    // The session must appear in the ticket-level left sidenav (scoped so we don't false-match the
-    // floating Side Panel or any "recent sessions" list elsewhere on the page).
-    const sessionRow = sidenav.getByText(`Refine ticket: ${ticket.shorthand}`);
+    // Scoped so we don't false-match the floating Side Panel or any "recent sessions" list.
+    const sessionRow = panel.getByText(`Refine ticket: ${ticket.shorthand}`);
     await expect(sessionRow).toBeVisible();
 
-    // Clicking it opens the session in the Side Panel and keeps the ticket in view (the ticket
-    // stays in its own sidenav — we did not navigate away to Sessions level).
+    // Clicking it opens the session in the Side Panel and keeps the ticket in view.
     await sessionRow.click();
     const sidePanel = page.getByTestId("workbench-side-panel-attached");
     await expect(sidePanel).toBeVisible();
     await expect(sidePanel.locator("[data-testid='content-editable'][contenteditable='true']")).toBeVisible();
-    await expect(sidenav.getByRole("option", { name: `${ticket.shorthand} Sidenav session proof` })).toBeVisible();
+    await expect(page).toHaveURL(/\/ticket\?resource=/);
+    await expect(panel).toBeVisible();
   });
 });

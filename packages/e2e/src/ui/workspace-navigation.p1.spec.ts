@@ -5,8 +5,8 @@ import { uiOrigin } from "../ui-server";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
-// Critical risk: workspace session navigation must keep its session controls and a visible way back to project tools.
-test("project files keep project navigation and workspaces open their own session navigation", async ({
+// Critical risk: an open workspace must show only its own sessions and keep the project tools within reach.
+test("project files and workspaces keep the project navigation, and a workspace lists its own sessions", async ({
   page,
   request,
 }) => {
@@ -57,13 +57,13 @@ test("project files keep project navigation and workspaces open their own sessio
       .first()
       .click();
     await expect(page).toHaveURL(/\/extensions\/pstdio\.workspaces\/workspace\?/);
-    const session = sidenav.getByRole("option", { name: "Workspace session", exact: true });
+    const main = page.getByRole("region", { name: "Main", exact: true });
+    await page.getByRole("tab", { name: "Related resources", exact: true }).click();
+    const session = main.getByRole("option", { name: "Workspace session" });
     await expect(session).toBeVisible();
-    await expect(sidenav.getByRole("option", { name: "Folder session", exact: true })).toHaveCount(0);
-    await expect(sidenav.getByRole("option", { name: "Workspaces", exact: true })).toHaveCount(0);
+    await expect(main.getByRole("option", { name: "Folder session" })).toHaveCount(0);
     await session.click();
     await expect(page.getByTestId("content-editable").filter({ visible: true }).last()).toBeEditable();
-    await sidenav.getByRole("button", { name: "Back to project", exact: true }).click();
     await expect(await showSidenavEntry(page, "Workspaces")).toBeVisible();
     await expect(sidenav.locator('[data-tree-list-node-id="workspace-sessions"]')).toHaveCount(0);
   } finally {

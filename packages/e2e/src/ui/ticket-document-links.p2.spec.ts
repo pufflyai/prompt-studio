@@ -4,6 +4,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketPanel } from "./helpers/open-ticket-in-main";
 import { isSessionUrl } from "./helpers/resource-actions";
 import { prepareDashboard } from "./helpers/workspace-files";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
@@ -41,7 +42,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
     await prepareDashboard(page, project.id);
     await page.goto(bodyLink.href);
     await expect(page.getByText("Saved body bytes", { exact: false }).first()).toBeVisible();
-    await page.getByRole("option", { name: "research.md", exact: true }).click();
+    await (await openTicketPanel(page)).getByRole("option", { name: "research.md", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`document=${file.id}`));
     await expect(page.getByText("Saved research bytes", { exact: false }).first()).toBeVisible();
     const fileUrl = new URL(fileLink.href, page.url()).href;
@@ -55,20 +56,18 @@ test("saved ticket document links survive copy, reload, history and rename", asy
     await page.goBack();
     await expect(page.getByText("Saved body bytes", { exact: false }).first()).toBeVisible();
     await page.goForward();
-    await expect(page.getByRole("option", { name: "research.md", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(
+      (await openTicketPanel(page)).getByRole("option", { name: "research.md", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
     await executePlannerCommand(request, apiBase, project.id, "update-ticket-file", {
       ticketId: ticket.id,
       fileId: file.id,
       name: "renamed.md",
     });
     await page.goto(fileUrl);
-    await expect(page.getByRole("option", { name: "renamed.md", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(
+      (await openTicketPanel(page)).getByRole("option", { name: "renamed.md", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Saved research bytes", { exact: false }).first()).toBeVisible();
     await executePlannerCommand(request, apiBase, project.id, "delete-ticket-file", {
       ticketId: ticket.id,

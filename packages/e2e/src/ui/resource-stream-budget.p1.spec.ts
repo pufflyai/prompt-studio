@@ -3,7 +3,7 @@ import { observeEventConnectionBudget } from "../helpers/event-connection-budget
 import { getPlannerTicket } from "../helpers/planner-api";
 import { createResourceStreamFixture } from "../helpers/resource-stream-fixture";
 import { expect, test } from "../scripts/playwright-test";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 import { prepareDashboard } from "./helpers/workspace-files";
 
 let fixture: Awaited<ReturnType<typeof createResourceStreamFixture>>;
@@ -142,11 +142,11 @@ test("retained tickets and files keep tools responsive while switching projects 
     await page.goBack();
   }
   await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: tickets[0]!.title }).first());
+  await openTicketPanel(page);
   for (let index = 0; index < 3; index++) {
     await page.getByRole("option", { name: `file-${index}.md`, exact: true }).click();
     await expect(page.locator('[contenteditable="true"]:visible').first()).toContainText(`Retained file ${index}`);
   }
-  await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Sessions", exact: true }).click();
   await page.getByRole("option", { name: "Budget session", exact: true }).click();
   await expect(page.getByRole("log")).toContainText("Budget session");

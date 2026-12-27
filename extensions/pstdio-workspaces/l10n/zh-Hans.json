@@ -5,5 +5,6 @@
   "action.create": "创建工作区",
   "sidebar.files": "文件",
   "sidebar.title": "项目工作区",
-  "sidebar.workspaces": "工作区"
+  "sidebar.workspaces": "工作区",
+  "params.workspaceType": "工作区类型"
 }

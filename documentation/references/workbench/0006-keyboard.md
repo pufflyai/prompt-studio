@@ -28,7 +28,7 @@ The shortcut reference uses the command palette's search layout and groups assig
 
 ## Navigation
 
-**Alt+Shift+Up** runs the Sidenav's **Back to project** action from nested ticket or session navigation. It returns to the last root-level page, with Home as the fallback. The action follows the active mode's name and appears only inside a navigation level. The chord works outside and inside shortcut mode and respects focused editor inputs.
+**Alt+Shift+Up** runs the Sidenav's **Back to project** action from nested session navigation. It returns to the last root-level page, with Home as the fallback. The action follows the active mode's name and appears only inside a navigation level. The chord works outside and inside shortcut mode and respects focused editor inputs.
 
 Enabled extensions contribute destinations to the Go group in shortcut mode. Use G → H for Home, G → S for Sessions, G → W for Workspaces, G → N for Notes, G → K for Tickets/Kanban, G → A for Pages, and G → T for Timeline. These destinations have no additional direct default chord. Choosing a destination completes the action and exits shortcut mode. Shared keys use numbered action choices. History keeps Alt+Shift+Left/Right; Back to project keeps Alt+Shift+Up. The command palette keeps Mod+P, which the Sidenav's Search row shows as its hint. Commands keep Alt+Shift+K, the Sidenav Alt+Shift+S, and settings Mod+,.
 

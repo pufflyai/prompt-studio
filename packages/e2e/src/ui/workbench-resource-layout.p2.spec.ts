@@ -81,14 +81,12 @@ test("keeps the mode's side panel preference across resources and reload", async
     const workspaceASize = await separator.getAttribute("aria-valuenow");
     expect(workspaceASize).not.toBeNull();
 
-    await page.getByRole("button", { name: "Back to project", exact: true }).click();
     await workspacesNavigation.click();
     await openWorkspace(page, workspaceB.workspace_shorthand);
     await expect(separator).toBeVisible();
     await expect(separator).toHaveAttribute("aria-valuenow", workspaceASize!);
     await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
 
-    await page.getByRole("button", { name: "Back to project", exact: true }).click();
     await workspacesNavigation.click();
     await openWorkspace(page, workspaceA.workspace_shorthand);
     await expect(page.getByRole("region", { name: "Side Panel" })).not.toBeVisible();
