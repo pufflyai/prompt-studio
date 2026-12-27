@@ -167,7 +167,6 @@ test("moving a panel preserves its draft", async ({ page }) => {
   ).toHaveValue("Keep this draft");
 });
 
-// Critical: moving an entire Bottom tray into closed Side must retain every live draft.
 // Critical: a single-tab drag must not swap its entire tray or reveal the hidden Side tray in Bottom.
 test("single Bottom tabs use tab destinations while Side is closed", async ({ page }) => {
   const preview = await openCanvasPreview(
