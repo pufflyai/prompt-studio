@@ -47,45 +47,61 @@ When the reviewed revision lacks sample data, make a disposable preview commit o
 1. In the preview commit only, add the sample sources and prepare them in [the preview script](../../../.pstdio/cloud/preview.ts). Before `createApp`, append the required extensions to the starter list. Build their dependencies first if using `skipInstall`. For a Shared board demo, include the actual board extension and the SDK it uses. A view ID in the tour cannot install a tool.
 2. After project creation, use the returned project ID to open the project and create sample records before serving requests. Fail startup if setup fails. For UI Canvas, build the sample with [the Canvas CLI](../../../packages/canvas/bin/pstdio-canvas.ts) into the project's `.pstdio/extension-storage/pstdio.canvas/build`. Enable the Sessions widget and import a completed conversation with synthetic messages using the [history importer](../../../packages/pst-api/src/features/sessions/imports/import-session.ts) as a reference. Opening saved history needs no harness. Creating a new session can start an agent.
 3. Send the root request to the sample's project page with its resource link. Use the generated project ID and the extension's resource identity. For Canvas, use the design link from the list command. Keep asset and API routes unchanged.
-4. Launch with the preview SHA. In a clean browser, wait for the design or board to load. Check that the first tip appears without any setup. For a session picker, target the enabled sample row and exclude disabled group headings. Check the transcript in Side while the design stays in Main.
+4. Check the preview SHA locally as described below, then launch it in Cloud. In a clean browser, wait for the design or board to load. Check that the first tip appears without any setup. For a session picker, target the enabled sample row and exclude disabled group headings. Check the transcript in Side while the design stays in Main.
 
 ### Run the Cloud template on loopback
 
-Use this check for a preview-only commit. The ordinary local launcher skips the Cloud setup script. Use two terminals with Bash, Bun and Node.js 24. Keep ports 18305 and 19305 free. Use only a trusted revision and synthetic data. This relay simulates the controller's frame handshake without Cloud authentication. Never expose it through a tunnel or bind it to a network interface.
+For a preview-only commit, run both the template and its relay **inside** a uniquely named Docker stack ([005.8.2–4](../../guidance/0005-testing.md#8-app-isolation-and-manual-validation)). The ordinary local demo uses Vite and skips the Cloud setup script. This check uses the same [isolated launcher](../../../scripts/dev/dev-isolated.ts) with a temporary Compose override. Only Docker publishes the dashboard and readiness ports on host loopback. Never expose this test relay through a tunnel.
 
-In terminal one, run this from the repository root. Replace `HEAD` with the preview SHA and set the absolute path to the same tour file you will send to Cloud. A temporary checkout keeps generated project files out of your workspace. The separate `PSTDIO_HOME` starts with empty installation state.
+Follow the [development prerequisites](0001-setup.md#prerequisites). From the repository root, run the blocks in order in a fresh Bash shell. Stop if a command fails. Set `ref` to the trusted preview SHA and `tour` to the same synthetic tour file you will use in Cloud. The launcher gives the stack its own `PSTDIO_HOME`. The source archive builds in the stack's disposable project volume.
 
-```sh
-bash <<'SH'
-  set -eu
-  ref=HEAD
-  tour=/tmp/tour.json
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  trap 'exit 130' INT TERM
-  mkdir "$tmp/repo"
-  git archive --output="$tmp/source.tar" "$ref"
-  tar -xf "$tmp/source.tar" -C "$tmp/repo"
-  cd "$tmp/repo"
-  export PSTDIO_HOME="$tmp/home" PORT=18305 WORKSPACE_PREVIEW_ORIGIN=https://preview.test
-  bun install --frozen-lockfile
-  bun run build -- --scope pst-dashboard --include-dependencies
-  encoded=$(bun -e 'import { encodeTours } from "./.pstdio/extensions/pstdio-dev/src/tour/model";
-    console.log(encodeTours(await Bun.file(Bun.argv.at(-1)).json()))' "$tour")
-  PSTDIO_PREVIEW_TOUR="$encoded" bun --conditions=source .pstdio/cloud/preview.ts
-SH
+```bash
+ref=HEAD
+tour=/tmp/tour.json
+name="tour-$(bun -e 'console.log(crypto.randomUUID())')"
+echo "$name"
+export PSTDIO_ISOLATED_AGENT_CREDENTIALS=0
+TOUR_INPUT=$(mktemp -d)
+export TOUR_INPUT
+export PSTDIO_ISOLATED_COMPOSE_FILE="$TOUR_INPUT/compose.yaml"
+git archive --output="$TOUR_INPUT/source.tar" "$ref"
+cp "$tour" "$TOUR_INPUT/tour.json"
+cat > "$PSTDIO_ISOLATED_COMPOSE_FILE" <<'YAML'
+services:
+  prompt-studio:
+    working_dir: /workspace/project
+    volumes:
+      - ${TOUR_INPUT}:/tour:ro
+    environment:
+      PORT: "18305"
+      WORKSPACE_PREVIEW_ORIGIN: https://preview.test
+      HOST_DASHBOARD_PORT: ${HOST_DASHBOARD_PORT:-0}
+    command:
+      - bash
+      - -ec
+      - |
+        unset PSTDIO_DEFAULT_EXTENSIONS PSTDIO_EXTENSION_SOURCE_ROOT
+        tar -xf /tour/source.tar
+        bun install --frozen-lockfile
+        bun run build -- --scope pst-dashboard --include-dependencies
+        encoded=$$(bun -e 'import { encodeTours } from "./.pstdio/extensions/pstdio-dev/src/tour/model";
+          console.log(encodeTours(await Bun.file("/tour/tour.json").json()))')
+        PSTDIO_PREVIEW_TOUR="$$encoded" bun --conditions=source .pstdio/cloud/preview.ts &
+        node /tour/relay.mjs &
+        wait -n
+YAML
 ```
 
-In terminal two, run the relay below. It forwards HTTP and WebSocket requests to `PORT`. Only the local browser origin maps to the synthetic Cloud host under `WORKSPACE_PREVIEW_ORIGIN`. The app still verifies signed frame paths.
+Create the relay input. The first listener maps the printed dashboard origin to a synthetic Cloud origin and handles the frame handshake. The app still verifies signed frame paths. The second listener only lets the launcher query the real seeded project with its per-run token.
 
-```sh
-node --input-type=module <<'JS'
+```bash
+cat > "$TOUR_INPUT/relay.mjs" <<'JS'
 import http from "node:http";
 import net from "node:net";
 
 const host = "127.0.0.1";
-const port = 18305;
-const browser = host + ":19305";
+const port = Number(process.env.PORT);
+const browser = host + ":" + process.env.HOST_DASHBOARD_PORT;
 const origin = "http://" + browser;
 const cloud = "https://" + "a".repeat(32) + "-web.preview.test";
 const frame = /^\/\.pc\/frames\/[\w-]{43}/;
@@ -127,11 +143,32 @@ relay.on("upgrade", (req, socket, head) => {
   socket.on("error", () => upstream.destroy());
   upstream.on("error", () => socket.destroy());
 });
-relay.listen(19305, host);
+relay.listen(5173, "0.0.0.0");
+
+http.createServer((req, res) => {
+  if (req.method !== "GET" || req.url !== "/v1/projects/query" ||
+      req.headers.authorization !== "Bearer " + process.env.PSTDIO_ISOLATED_API_TOKEN) {
+    return res.writeHead(403).end();
+  }
+  http.get({ host, port, path: req.url }, reply => {
+    res.writeHead(reply.statusCode, reply.headers);
+    reply.pipe(res);
+  }).on("error", () => res.writeHead(503).end());
+}).listen(19841, "0.0.0.0");
 JS
+bun run dev:isolated -- --name "$name"
 ```
 
-Once the app is listening, open `http://127.0.0.1:19305/` in a fresh browser session. Use the same address for browser automation. The upstream port rejects ordinary browser origins. Close the test tabs and press Ctrl+C in terminal two, then terminal one. The exit trap removes the temporary checkout and home. Keep the tour file for Cloud.
+Open the printed **Dashboard** URL in a fresh browser session. Its root takes you to the seeded page. Use that URL for browser automation. Leave the internal `PORT` private. This checks the tour and fixtures locally. Verify Cloud sign-in separately.
+
+After testing or a failed start, close the test tabs and stop only this stack. Keep the override until shutdown succeeds. If shutdown fails, retain the input directory and retry the same cleanup command.
+
+```bash
+if bun run dev:isolated -- --name "${name:?}" --down; then
+  rm -rf "${TOUR_INPUT:?}"
+  unset PSTDIO_ISOLATED_COMPOSE_FILE PSTDIO_ISOLATED_AGENT_CREDENTIALS TOUR_INPUT
+fi
+```
 
 ## Launch and check
 
@@ -143,13 +180,14 @@ bun run demo --tour /tmp/tour.json --ref HEAD --timeout-minutes 60
 
 Use the reviewed commit for a PR (004.1.12). Omit `--ref` to include working changes. Save the returned run and workspace IDs. Open the private preview through Cloud Control. The demo launcher checks the tour's format before provisioning, not its targets, and passes it separately from the commit. The workspace menu’s **Run preview** opens an unguided workspace for personal use. Always use `bun run demo` when preparing a review preview.
 
-For a local demo, choose a fresh name and use the working checkout.
+For an ordinary local demo without a Cloud setup script, use the working checkout. The local demo launcher passes the tour and unique name to `dev:isolated`.
 
 ```sh
-bun run demo --local --name my-demo --tour /tmp/tour.json
+name="demo-$(bun -e 'console.log(crypto.randomUUID())')"
+bun run demo --local --name "$name" --tour /tmp/tour.json
 ```
 
-Open the printed dashboard URL. When done, stop that stack with `bun run dev:isolated -- --name my-demo --down`. Ordinary isolated test runs still use [the development launcher](0001-setup.md).
+Open the printed dashboard URL. When done, stop that stack with `bun run dev:isolated -- --name "$name" --down`. Ordinary isolated test runs still use [the development launcher](0001-setup.md).
 
 Before sharing either demo, open it in a fresh browser session. Click each highlighted control. Verify that every tip points to the right element and that the expected result appears. Restart the tour from Dev tools, or run each tour under **Review tours**, and check that it works with the changes already applied. Restore any sample settings or data you changed, then reload and verify that the dismissed tour stays closed. Open a fresh browser session to check that the first tip appears again. Fix discrepancies and relaunch before handing it over.
 
