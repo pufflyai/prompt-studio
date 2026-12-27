@@ -95,12 +95,12 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
               <TreeViewport
                 scrollRef={scrollRef}
                 levelTransition={levelTransition}
+                deferRows={levelTransition.depth > 0 ? restore : undefined}
                 onScroll={(scrollTop) => {
                   if (!loading) presentation.update({ scrollTop });
                 }}
               >
                 <TreeViewBody
-                  deferRows={levelTransition.depth > 0}
                   restore={restore}
                   {...treeControls}
                   activeNodeId={activeNodeSelection}
