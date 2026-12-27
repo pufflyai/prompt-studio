@@ -145,7 +145,15 @@ export function ActivityView(props: ActivityViewProps) {
               {loading && <LoadingIndicator t={t} />}
               {feed.map((row) =>
                 "turns" in row ? (
-                  <Thread key={row.turns[0].threadId} turns={row.turns} view={props} />
+                  <Thread
+                    key={row.turns[0].threadId}
+                    turns={row.turns}
+                    view={props}
+                    onExpand={() => {
+                      // Revealing earlier messages is a request to read in place, even at the end of the feed.
+                      followsTail.current = false;
+                    }}
+                  />
                 ) : (
                   <Events key={`events-${row.actions[0].id}`} actions={row.actions} view={props} />
                 ),

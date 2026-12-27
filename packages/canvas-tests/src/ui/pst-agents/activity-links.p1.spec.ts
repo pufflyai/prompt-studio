@@ -7,6 +7,29 @@ const ticketPath = `/projects/planner-project/extensions/pstdio.planner/ticket?r
 const hostCalls = async (preview: FrameLocator) =>
   JSON.parse((await preview.getByLabel("Host calls").textContent()) ?? "[]") as { kind: string; value: unknown }[];
 
+test("expanding a long conversation keeps the revealed messages and header within reach", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowAndReturn",
+    undefined,
+    380,
+  );
+  const expand = preview.getByRole("button", { name: "Show 28 additional messages" });
+  const collapse = preview.getByRole("button", { name: "Collapse messages" });
+  const latest = preview.locator('[data-activity-item="later-13"]').last();
+  await expect(latest).toBeInViewport();
+  await expand.click();
+  await expect(preview.getByRole("button", { name: "Scroll to latest" })).toBeVisible();
+  await expect(collapse).toBeInViewport();
+  await expect(preview.locator('[data-activity-item="linked"][data-activity-part="prompt"]')).toBeInViewport();
+  await collapse.click();
+  await expect(latest).toBeInViewport();
+  await expand.press("Enter");
+  await expect(collapse).toBeFocused();
+  await expect(preview.getByRole("button", { name: "Scroll to latest" })).toBeVisible();
+  await expect(collapse).toBeInViewport();
+});
+
 // Critical risk: a ticket link in a Supervisor reply leaves the app or loses the reply on Back (PS-1542).
 test("a Supervisor reply opens a ticket in another project through the host and Back restores the reply", async ({
   page,

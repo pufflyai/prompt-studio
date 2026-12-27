@@ -150,13 +150,21 @@ function Message({
   );
 }
 
-export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityViewProps }) {
+interface ThreadProps {
+  turns: ActivityTurn[];
+  view: ActivityViewProps;
+  onExpand(): void;
+}
+
+export function Thread(props: ThreadProps) {
+  const { turns, view, onExpand } = props;
   const { t, onThread, onAction } = view;
   const [first] = turns;
   const [expansion, setExpansion] = useState<boolean>();
   const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus);
   const toggle = useRef<HTMLButtonElement>(null);
   const toggleMessages = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!expanded) onExpand();
     setExpansion(!expanded);
     // The control moves between the replies and the header. Keep keyboard focus on it.
     if (event.detail === 0) requestAnimationFrame(() => toggle.current?.focus());
@@ -221,9 +229,6 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
             ref={toggle}
             size="xs"
             width="full"
-            borderTopWidth="1px"
-            borderTopColor="border.subtle"
-            borderRadius="none"
             variant="ghost"
             type="button"
             aria-expanded={false}
