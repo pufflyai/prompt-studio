@@ -9,7 +9,7 @@ import { readAdmission } from "../store/outcomes";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
 import { partialDraft } from "./history";
-import type { OrderedPolicy } from "./ordered-policy";
+import { type OrderedPolicy, refuseOnConflict } from "./ordered-policy";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
 /** Invalid ordered input, distinct from failures reading or committing the store. */
@@ -51,11 +51,7 @@ const refusalFor = (save: Save, canon: Map<string, RecordState | undefined>) => 
     const refused: SaveOutcome = { status: "refused", code: "kind_conflict", conflicts: kinds };
     return refused;
   }
-  // ADR 0139 keeps a plain multi-record save atomic. Text must still converge across peers.
-  const plainGroup =
-    save.changes.some((change) => change.id !== save.changes[0].id) &&
-    !save.changes.some((change) => change.text && Object.keys(change.text).length);
-  if (save.conditional || plainGroup) {
+  if (refuseOnConflict(save)) {
     const hits = save.changes.flatMap((change) =>
       conflicts(canon.get(change.id), change, save).map((path) => ({ id: change.id, path })),
     );

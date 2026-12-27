@@ -4,6 +4,7 @@ import { matchesText } from "../core/text";
 import type { Change, RecordState } from "../core/types";
 import type { CommitBatch, PendingEntry } from "../store/types";
 import { coversImportedText } from "./converted-text";
+import { refuseOnConflict } from "./ordered-policy";
 import type { PageRecord } from "./state";
 
 export interface DivergentBase {
@@ -83,7 +84,7 @@ export const reconcilePending = (pending: PendingEntry[], bases: Map<string, Div
       continue;
     }
     if (save.supersedes?.length) return false;
-    if (save.conditional) {
+    if (refuseOnConflict(save)) {
       outcomes.push({ save: save.id, status: "refused", detail: { status: "refused", conflicts: dropped, save } });
     } else if (!changes.length) {
       outcomes.push({ save: save.id, status: "synced", detail: { status: "synced", dropped, save } });
