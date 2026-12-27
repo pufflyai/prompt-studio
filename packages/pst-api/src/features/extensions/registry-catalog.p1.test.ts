@@ -108,7 +108,7 @@ test("registry discovery and offline caches remain bound to the app-selected ext
       const version = new URL(request.url).searchParams.get("apiVersion")!;
       versions.push(version);
       return Response.json({
-        items: [{ id: version === "0.6.8" ? "alice.legacy" : "alice.records", displayName: version, description: "" }],
+        items: [{ id: `alice.sample-${versions.length}`, displayName: version, description: "" }],
         nextCursor: null,
       });
     },
@@ -118,9 +118,11 @@ test("registry discovery and offline caches remain bound to the app-selected ext
       loadRegistryCatalog(server.url.origin, legacyExtensionApi),
       loadRegistryCatalog(server.url.origin, recordsExtensionApi),
     ]);
-    expect(legacy.extensions.map((entry) => entry.extensionId)).toEqual(["alice.legacy"]);
-    expect(records.extensions.map((entry) => entry.extensionId)).toEqual(["alice.records"]);
-    expect(versions.sort()).toEqual(["0.6.8", "0.7.0"]);
+    expect(versions).toEqual(["0.7.0", "0.7.0"]);
+    expect([legacy, records].flatMap((page) => page.extensions.map((entry) => entry.extensionId)).sort()).toEqual([
+      "alice.sample-1",
+      "alice.sample-2",
+    ]);
     online = false;
     expect((await loadRegistryCatalog(server.url.origin, legacyExtensionApi)).extensions).toEqual(legacy.extensions);
     expect((await loadRegistryCatalog(server.url.origin, recordsExtensionApi)).extensions).toEqual(records.extensions);

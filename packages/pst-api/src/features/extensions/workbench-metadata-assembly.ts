@@ -127,6 +127,7 @@ export const assembleWorkbenchMetadata = async (
 
   return {
     ...metadata,
+    ...(deps.extensionApiMode.storage === "records" && { requiresSavedViewKind: true }),
     composition: await readProjectComposition(deps, projectId),
     diagnostics: [
       ...metadata.diagnostics,

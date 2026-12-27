@@ -227,6 +227,7 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
   let terminals: ReturnType<typeof registerWorkbenchExtensionTerminalRenderers> | undefined;
   const context: WorkbenchExtensionCommandContext = {
     ...input,
+    metadata: sourceInput.metadata,
     operations: input.queries ? getWorkbenchOperations(input.queries) : undefined,
     createCommandIds: declaredCreateCommandIds(sourceInput.metadata),
   };

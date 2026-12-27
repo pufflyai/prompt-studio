@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contributionPreviewRows } from "pst-api-contracts";
-import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { type ExtensionDiagnostic, loadExtensionPackage, normalizeExtensionSources } from "pst-extensions";
 import { packageSha256, readContributionPreview } from "pst-extensions/distribution";
 import { installExtensionSource } from "./install-extension-source";
@@ -18,7 +18,7 @@ export const prepareRegistryPublication = async (
     preview: true,
   },
 ) => {
-  const extensionApiMode = options.extensionApiMode ?? recordsExtensionApi;
+  const extensionApiMode = options.extensionApiMode ?? legacyExtensionApi;
   const stage = await mkdtemp(join(tmpdir(), "pstdio-publish-prepare-"));
   try {
     await mkdir(output, { recursive: true });

@@ -20,7 +20,7 @@ import { runWorkbenchCommandOperation } from "./workbench-command-operation";
 import { type CreateOperationFeedback, runCreateOperation } from "./workbench-create-operation";
 import { resolveWorkbenchResourceMutation, runResourceMutation } from "./workbench-resource-mutation";
 export interface WorkbenchExtensionCommandContext {
-  metadata?: Pick<WorkbenchExtensionMetadata, "commands">;
+  metadata?: Pick<WorkbenchExtensionMetadata, "commands" | "requiresSavedViewKind">;
   createCommandIds?: ReadonlySet<string>;
   operations?: WorkbenchOperations;
   executeCommand(commandId: string, body: CommandExecuteRequest, signal?: AbortSignal): Promise<unknown> | unknown;

@@ -4,7 +4,7 @@
 
 The opt-in [Records engine](../../adrs/0184-records-on-items-per-space.md) uses one encrypted stream per project space. The shared project space and each user's private space have separate replicas, SQLite files and relay documents. Extension ownership still controls access inside each space. A save is atomic within one space. Local changes become visible after durable commit, and offline edits stay queued until the relay accepts them.
 
-The pilot requires extension API 0.7 and [declared record kinds](../sdk/0004-storage.md). Existing homes use the released PGlite runtime and extension API 0.6.8. The last section below covers that runtime.
+The pilot requires extension API 0.7 and [declared record kinds](../sdk/0004-storage.md). Existing homes use the released PGlite runtime with extension API 0.7. The database provider selects the storage implementation. The last section below covers that runtime.
 
 ### How replicas converge
 

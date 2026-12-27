@@ -1,4 +1,4 @@
-import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, extensionApiIdentity, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   getExtensionApiVersionError,
   inspectExtensionLoadKey,
@@ -68,7 +68,10 @@ export const inspectWebviewSourceInWorker = async (input: {
     (await prepareExtensionRevision(input.sourcePath, {
       extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
     }));
-  const cacheKey = JSON.stringify([input.sourcePath, (input.extensionApiMode ?? legacyExtensionApi).apiVersion]);
+  const cacheKey = JSON.stringify([
+    input.sourcePath,
+    extensionApiIdentity(input.extensionApiMode ?? legacyExtensionApi),
+  ]);
   const cached = inspections.get(cacheKey);
   if (cached?.id === revision.id) return cached.loaded;
   const loaded = JSON.parse(

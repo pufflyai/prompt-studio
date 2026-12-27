@@ -3,7 +3,7 @@ import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/exten
 import { registrySourceRef } from "pst-extensions/distribution";
 import { createRegistryExtensionSource } from "./registry-extension-source";
 
-test("registry upgrades choose the latest release for their selected app API and keep the other line unavailable", async () => {
+test("both providers select the latest explicit 0.7 release and exclude older-only upgrades", async () => {
   const requests: string[] = [];
   const server = Bun.serve({
     port: 0,
@@ -32,9 +32,9 @@ test("registry upgrades choose the latest release for their selected app API and
     };
     const legacy = createRegistryExtensionSource({ release, extensionApiMode: legacyExtensionApi });
     const records = createRegistryExtensionSource({ release, extensionApiMode: recordsExtensionApi });
-    expect((await legacy.upgradeTarget(source))?.release.version).toBe("1.0.0");
+    expect((await legacy.upgradeTarget(source))?.release.version).toBe("2.0.0");
     expect((await records.upgradeTarget(source))?.release.version).toBe("2.0.0");
-    expect(await legacy.canUpgrade(current)).toBe(false);
+    expect(await legacy.canUpgrade(current)).toBe(true);
     expect(await records.canUpgrade(current)).toBe(true);
     expect(requests).toEqual(Array(4).fill("/api/alice/tool/versions"));
   } finally {

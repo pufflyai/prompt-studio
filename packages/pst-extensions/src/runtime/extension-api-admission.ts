@@ -1,5 +1,6 @@
-import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
-import { parseExtensionApiDeclaration, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { parseExtensionApiDeclaration } from "pst-api-contracts/extension-kernel";
+import { canLoadOnProvider } from "./host-api-compatibility";
 
 /**
  * Who compared `engines.pstdio` with `EXTENSION_API_VERSION`: the host that loads the
@@ -27,7 +28,8 @@ export const getExtensionApiVersionError = (
   declared: string,
   options: ExtensionApiOptions & { upgradable?: boolean } = {},
 ) => {
-  const version = (options.extensionApiMode ?? recordsExtensionApi).apiVersion;
+  const mode = options.extensionApiMode ?? legacyExtensionApi;
+  const version = mode.apiVersion;
   const minimums = parseExtensionApiDeclaration(declared);
   // Catalog builds that predate caret ranges are fixed by upgrading, not by editing their manifest.
   if (!minimums && options.upgradable) {
@@ -36,7 +38,7 @@ export const getExtensionApiVersionError = (
   if (!minimums) {
     return `Extension "${name}" declares engines.pstdio "${declared}". Declare caret ranges separated by "||", such as "^${version}".`;
   }
-  if (supportsExtensionApiVersion(declared, version)) return null;
+  if (canLoadOnProvider(declared, mode)) return null;
 
   // No term matched, so a term whose minimum is below the host must be on an older breaking line.
   const targetsOlderApi = minimums.every((minimum) => Bun.semver.order(minimum, version) < 0);

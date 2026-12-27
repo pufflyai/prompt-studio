@@ -14,6 +14,7 @@ import { acceptRendererPage } from "../../model/registries/renderers/renderer-pa
 import { WorkbenchIcon } from "../../public/react";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { createExtensionSlot, executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
+import { createCollectionViewsProvider } from "./collection-views-provider";
 import { viewComposition } from "./view-content";
 import { mapViewToolbarActions } from "./view-toolbar-actions";
 
@@ -122,7 +123,7 @@ const registerRenderer = (
       defaultSorts: record.defaultSorts,
       defaultViews: builtIns.views.map((view) => ({ ...view, title: localize(view.title, view.id) })),
       defaultActiveViewId: record.defaultActiveViewId,
-      viewsProvider: record.views?.kind ? adapter.createViewsProvider?.(record) : undefined,
+      viewsProvider: createCollectionViewsProvider(context, record, adapter),
       selectionMode: record.selectionMode,
       selectionActions: record.selectionActions?.map((action) => ({
         id: action.id,

@@ -38,9 +38,9 @@ afterEach(() => {
 });
 
 describe("extension API version declarations", () => {
-  test("the app provider admits its selected breaking API without sharing storage surfaces", () => {
+  test("both providers expose the current host API while only PGlite accepts older sources", () => {
     expect(readManifest("^0.6.6", { extensionApiMode: legacyExtensionApi }).manifest).not.toBeNull();
-    expect(readManifest("^0.7.0", { extensionApiMode: legacyExtensionApi }).manifest).toBeNull();
+    expect(readManifest("^0.7.0", { extensionApiMode: legacyExtensionApi }).manifest).not.toBeNull();
     expect(readManifest("^0.6.6", { extensionApiMode: recordsExtensionApi }).manifest).toBeNull();
     expect(readManifest("^0.7.0", { extensionApiMode: recordsExtensionApi }).manifest).not.toBeNull();
   });
@@ -68,7 +68,9 @@ describe("extension API version declarations", () => {
     `^0.6.2 || ^${nextPatch}`,
     "^0.6.6 || *",
   ])("does not bypass unsupported ranges: %s", (range) => {
-    expect(readManifest(range).manifest).toBeNull();
+    for (const extensionApiMode of [legacyExtensionApi, recordsExtensionApi]) {
+      expect(readManifest(range, { extensionApiMode }).manifest).toBeNull();
+    }
   });
 
   test("names this pst, not a host, when pst checks a source folder", () => {

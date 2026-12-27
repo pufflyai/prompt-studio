@@ -1,5 +1,5 @@
 import type { StorageLogDefinition, StorageTextDeclaration } from "pst-api-contracts/extension-host";
-import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import type { RecordKindDeclaration, RecordKindDeclarations } from "pst-api-contracts/extension-kernel";
 import { normalizeStorageReadModels } from "./storage-read-models";
 
@@ -117,7 +117,7 @@ const kinds = (input: unknown) => {
   return declarations;
 };
 
-export const normalizeStorageDeclaration = (input: unknown, mode: ExtensionApiMode = recordsExtensionApi) => {
+export const normalizeStorageDeclaration = (input: unknown, mode: ExtensionApiMode = legacyExtensionApi) => {
   if (input === undefined) return undefined;
   if (mode.storage === "records") {
     const value = object(input, ["kinds", "readModels"]);
