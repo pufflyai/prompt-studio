@@ -4,7 +4,7 @@ import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { cancelUpcoming, configureRoutine, dispatchOccurrence, pauseRoutine } from "./routines";
-import { planOpening, weeklyReview } from "./supervisor-defaults";
+import { planOpening, projectStatusCheck, weeklyReview } from "./supervisor-defaults";
 
 test("Monday follows the local calendar across daylight saving and UTC date boundaries", () => {
   expect(nextOccurrence("09:00", "Europe/Berlin", new Date("2026-03-23T08:00:00Z"), "weekly")).toBe(
@@ -18,13 +18,20 @@ test("Monday follows the local calendar across daylight saving and UTC date boun
   );
 });
 
+test("weekly reviews and four-hour project checks have distinct slots on winter Mondays", () => {
+  const after = new Date("2026-12-28T07:59:00Z");
+  const check = nextOccurrence(projectStatusCheck.time, projectStatusCheck.timezone, after, projectStatusCheck.cadence);
+  const review = nextOccurrence(weeklyReview.time, "Europe/Berlin", after, weeklyReview.cadence);
+  expect(review).not.toBe(check);
+});
+
 test("a new Supervisor can skip a weekly review, pause, resume and run it manually", async () => {
   const { ctx, agent, inputs } = await routineFixture();
   await ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
   const { records } = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id", "name"] });
   const entry = records.find(({ fields }) => fields.name === weeklyReview.name);
   const { routine, record } = await loadRoutine(ctx, String(entry?.fields.id));
-  expect(routine).toMatchObject({ cadence: "weekly", time: "09:00", enabled: true, agentId: agent.id });
+  expect(routine).toMatchObject({ cadence: "weekly", time: "09:20", enabled: true, agentId: agent.id });
   expect(await readRoutinePrompt(ctx.storage, record.asset)).toBe(weeklyReview.prompt);
   const { nextDueAt } = await cancelUpcoming(ctx, agent.id, routine.id, routine.nextDueAt);
   expect(nextDueAt).toBe(nextOccurrence(routine.time, routine.timezone, new Date(routine.nextDueAt), "weekly"));

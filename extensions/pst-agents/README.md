@@ -94,7 +94,7 @@ pst extensions check ./extensions/pst-agents
 
 ## Weekly memory and instruction review
 
-New Supervisors include **Review memories and instructions** every Monday at 09:00 in the time zone of the device that creates the profile. Setup through Activity leaves both default routines paused. CLI setup enables both. In **Supervisor → Routines**, you can edit the prompt, pause the review or run it now.
+New Supervisors include **Review memories and instructions** every Monday at 09:20 in the time zone of the device that creates the profile. Setup through Activity leaves both default routines paused. CLI setup enables both. In **Supervisor → Routines**, you can edit the prompt, pause the review or run it now.
 
 The prompt asks Supervisor to check the last seven days of conversations against project memory and instructions, identify stale or conflicting guidance and suggest consolidations in Activity for your approval. It asks for no edits or channel messages. This is an ordinary routine with the Supervisor’s existing permissions.
 
@@ -102,7 +102,7 @@ Updates preserve existing profiles. To add a Monday review to one of them, subst
 
 ```sh
 pst pstdio.agents routines create --agent-id project-agent --name 'Review memories and instructions' \
-  --cadence weekly --time 09:00 --timezone Europe/Berlin \
+  --cadence weekly --time 09:20 --timezone Europe/Berlin \
   --prompt 'Compare the last seven days of Supervisor conversations with project memory and instructions. Propose corrections and consolidations in Activity for owner approval. Do not edit anything or send channel messages.'
 ```
 

@@ -84,10 +84,10 @@ Use pst pstdio.agents recall and verify relevant user decisions in their source 
 
 Propose concise wording for each addition, consolidation, correction or removal. Identify the affected entry or instruction, explain why and cite the source without quoting private messages or secrets. Preserve standing constraints and flag uncertain decisions for the owner. If no changes are needed, say so briefly. Wait for explicit approval in a separate request before applying any changes.`,
   cadence: "weekly",
-  time: "09:00",
+  time: "09:20",
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   overlap: "skip",
 } as const;
 
 export const planOpening =
-  "First write one or two sentences saying what you will do, before you use any tools. Activity shows your opening and final reply. For extra updates use pst pstdio.agents activity post --message. Use pst pstdio.channels post --message for questions or urgent alerts when Slack is configured.\n\n";
+  "First write one or two sentences saying what you will do, before you use any tools. Activity shows your opening and final reply. For extra updates use pst pstdio.agents activity post --message. Unless the task is Activity-only or prohibits channel messages, use pst pstdio.channels post --message for questions or urgent alerts when Slack is configured.\n\n";
