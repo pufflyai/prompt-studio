@@ -1,6 +1,6 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { fieldKeys, joinPath } from "../core/paths";
-import { usesDocument } from "../core/query-shape";
+import { indexedMetadataPaths } from "../core/query-shape";
 import type { Json, KindSchema, WindowQuery } from "../core/types";
 import { visibleJson } from "./document-storage";
 import { jsonField, jsonPath, ownerOf, sqlLiteral } from "./registry";
@@ -50,12 +50,7 @@ const seek = (query: WindowQuery, order: string, where: string, filters: SQLQuer
 export const queryField = (field: string, definition?: KindSchema) => {
   if (field === "id") return "id";
   const pointer = joinPath(...fieldKeys(field));
-  if (
-    definition &&
-    !usesDocument(definition, pointer) &&
-    definition.indexes?.some((index) => index.some((key) => joinPath(...fieldKeys(key)) === pointer))
-  )
-    return jsonField(field);
+  if (indexedMetadataPaths(definition).includes(pointer)) return jsonField(field);
   return `json_extract(${visibleJson}, ${jsonPath(field)})`;
 };
 
