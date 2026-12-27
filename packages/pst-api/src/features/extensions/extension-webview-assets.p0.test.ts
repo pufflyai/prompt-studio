@@ -54,12 +54,10 @@ describe("extension webview asset routes", () => {
     const sourcePath = join(root, "extension");
     const cacheRoot = join(root, "cache");
     writeExtension(sourcePath, "./src/main.tsx");
-    mkdirSync(join(cacheRoot, "installed-lab", "pstdio.lab.view.labPage", "dist"), { recursive: true });
-    writeFileSync(
-      join(cacheRoot, "installed-lab", "pstdio.lab.view.labPage", "dist", "module.js"),
-      "console.log('managed');",
-    );
-
+    const dist = join(cacheRoot, "installed-lab", "pstdio.lab.view.labPage", "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(dist, "module.js"), "console.log('managed');");
+    writeFileSync(join(dist, "art.jpg"), "art");
     try {
       let loads = 0;
       let invalidate: (() => void) | undefined;
@@ -83,6 +81,10 @@ describe("extension webview asset routes", () => {
       expect(res.headers.get("content-type")).toContain("application/javascript");
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
       expect(await res.text()).toBe("console.log('managed');");
+      const image = await app.request(`${webviewBasePath}/assets/art.jpg`, { headers: { origin: "null" } });
+      expect(image.headers.get("content-type")).toBe("image/jpeg");
+      expect(image.headers.get("access-control-allow-origin")).toBe("null");
+      expect(await image.text()).toBe("art");
       appendFileSync(join(sourcePath, "extension.ts"), "\n// edited\n");
       invalidate!();
       await Promise.all(

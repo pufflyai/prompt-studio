@@ -22,15 +22,15 @@ The adapter restores the dependency's helpers when the make operation settles. I
 
 ## Limitations
 
-The adapter depends on appdmg's private callback interface. It is isolated in the desktop packaging code and loaded only while making a macOS DMG. The desktop sidecar already requires the native platform and architecture; the supported invocation makes one architecture per process. Overlapping make operations in one process are outside that support. Native regression coverage verifies the actual attachment lifetime. Hosted Intel and Apple Silicon builds must verify the complete DMG and ZIP outputs.
+The adapter depends on appdmg's private callback interface. It is isolated in the desktop packaging code and loaded only while making a macOS DMG. The desktop sidecar already requires the native platform and architecture; the supported invocation makes one architecture per process. Overlapping make operations in one process are outside that support. Hosted Intel and Apple Silicon builds must verify the complete DMG and ZIP outputs.
 
 ## Removal
 
-Remove the adapter and this temporary decision when the DMG dependency retains and detaches its image device through a supported API. Upgrade the dependency, run the native unmounted-volume regression, and verify complete DMG and ZIP builds on both macOS architectures before returning to the standard Forge maker.
+Remove the adapter and this temporary decision when the DMG dependency retains and detaches its image device through a supported API. Upgrade the dependency, restore and run the native unmounted-volume regression, and verify complete DMG and ZIP builds on both macOS architectures before returning to the standard Forge maker.
 
 ## References
 
 - PS-717 and PR #1089.
-- Native unmounted-volume regression: `clients/desktop/src/packaging/dmg-device-cleanup.p1.test.ts` (PS-937). It runs in the macOS DMG cleanup step of production CI.
+- [ADR 0101](0101-temporary-flaky-test-quarantine.md#2026-12-26--detaching-an-unmounted-disk-image) records why PS-1663 removed the native regression and what restoration requires.
 - [appdmg attachment and cleanup](https://github.com/LinusU/node-appdmg/blob/master/lib/hdiutil.js).
 - [Upstream missing-mount report](https://github.com/LinusU/node-appdmg/issues/229).

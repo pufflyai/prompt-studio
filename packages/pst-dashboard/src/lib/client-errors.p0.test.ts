@@ -29,3 +29,11 @@ test("the 8 KB limit never splits a multi-byte character", () => {
   expect(body.message).toBe(message);
   expect(new TextEncoder().encode(body.stack).length).toBeLessThanOrEqual(8192);
 });
+
+test("failed preview imports do not expose the frame grant in messages or stacks", () => {
+  const grant = "x".repeat(43);
+  const url = `https://preview.example/.pc/frames/${grant}/installed/view/assets/module.js`;
+  const body = clientErrorBody(new Error(`Failed to import ${url}`, { cause: new Error(url) }), "");
+  expect(JSON.stringify(body)).not.toContain(grant);
+  expect(body.message).toContain("/.pc/frames/[Redacted]/installed/view/assets/module.js");
+});

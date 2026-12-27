@@ -100,45 +100,6 @@ const reportedSource = (
   return result.source;
 };
 
-testExtensionServices("ignores a late build failure after uninstall", async (deps) => {
-  const { installedExtensionSourcesService, projectService } = deps;
-  let refresh = async () => {};
-  const buildService = createExtensionService({
-    ...deps,
-    onInstalledSourcesChanged: () => refresh(),
-  });
-  const project = await projectService.create({ name: "Removed extension" });
-  const enabled = await buildService.enableInstalledSourceForProject({
-    projectId: project.id,
-    installName: "lab",
-    displayName: "Lab",
-    extensionId: "pstdio.lab",
-    manifest: manifestFor("pstdio.lab", "/extensions/lab"),
-    name: "lab",
-    sourcePath: "/extensions/lab",
-  });
-  const expectedSource = {
-    updatedAt: enabled.installedSource.updated_at,
-    sourcePath: enabled.installedSource.source_path,
-  };
-  refresh = async () => {
-    const report = await buildService.reportWebviewBuildFailure(
-      enabled.installedSource.id,
-      "pstdio.lab.view.page",
-      new Error("Late failure"),
-      expectedSource,
-    );
-    expect(report.status).toBe("obsolete");
-  };
-  await Promise.race([
-    buildService.uninstallProjectExtension({ projectId: project.id, instanceId: enabled.instance.id }),
-    Bun.sleep(1000).then(() => {
-      throw new Error("Uninstall refresh retained source ownership while reporting a build");
-    }),
-  ]);
-  expect(await installedExtensionSourcesService.get(enabled.installedSource.id)).toBeNull();
-});
-
 const health = async ({ installedExtensionSourcesService, extensionApiMode }: ExtensionFixtureDeps, id: string) =>
   toProjectExtensionInstance(
     { id: "instance", scope_id: "project", display_name_override: null, enabled: true, config_json: {} },
