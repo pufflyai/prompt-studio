@@ -309,12 +309,12 @@ export const drainPending = async (
   replica: Replica,
   sendAndPull: (counter: number, saves: Save[]) => Promise<void>,
 ) => {
-  replica.online = !replica.meta().quarantined.length;
-  if (!replica.online) return;
+  // RB 9.A.35 keeps other updates flowing. Local authoring bounds conflict
+  // checks before the first gap, and only a complete replica can compact.
+  replica.online = true;
   replica.flush();
   await replica.store.durable();
-  // Each pull can discover a new gap even when it confirmed the last upload.
-  while (!replica.meta().quarantined.length) {
+  for (;;) {
     const pending = replica.store.pending().filter((entry) => entry.batch !== null);
     if (!pending.length) break;
     const counter = Math.min(...pending.map((entry) => entry.batch!));

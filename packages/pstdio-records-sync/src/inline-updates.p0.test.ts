@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createSyncSpace, sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
 import type { StateEnvelope } from "pst-sync-contracts";
-import { openStore, pos, Replica } from "pstdio-records";
+import { openStore, Replica } from "pstdio-records";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport } from "./asset-types";
 import * as decoder from "./decoder/budget";
@@ -19,13 +19,13 @@ const close: (() => void)[] = [];
 afterEach(() => {
   for (const work of close.splice(0).reverse()) work();
 });
-const setup = async () => {
+const setup = async (device = "reader") => {
   const dir = mkdtempSync(join(tmpdir(), "records-inline-"));
   close.push(() => rmSync(dir, { recursive: true, force: true }));
   const schema = { "test/item": {} };
   const store = openStore({ dir, schema });
   close.push(() => store.close());
-  const replica = new Replica({ store, device: "reader", schema });
+  const replica = new Replica({ store, device, schema });
   const space = await createSyncSpace({
     projectId: "project",
     spaceOwner: null,
@@ -70,7 +70,7 @@ const setup = async () => {
       store.close();
       const saved = openStore({ dir, schema });
       close.push(() => saved.close());
-      return new Replica({ store: saved, device: "reader", schema });
+      return new Replica({ store: saved, device, schema });
     },
   };
 };
@@ -444,56 +444,51 @@ test("canonical history quarantines an invalid edit and continues through the ne
   expect(reopened.store.count()).toBe(1);
 });
 
-test("a gap discovered after confirmation pauses the next batch through restart until repaired", async () => {
-  const { input, envelope, reopen } = await setup();
-  const { replica, relay, space, origin } = input;
-  const options = { space, origin, compact: false, access: async () => ({ token: "unused", expiresAt: "" }) };
-  const transport = new RelayTransport(replica, options);
-  replica.opts.maxBatchSaves = 1;
-  replica.saveValue("first", "test/item", { title: "confirmed" });
-  replica.saveValue("second", "test/item", { title: "pending" });
+test("after a gap, healthy updates sync without claiming to have seen the missing edit", async () => {
+  const { input, envelope, batch, reopen } = await setup();
+  const peer = (await setup("peer")).input.replica;
+  const later = {
+    ...batch,
+    counter: 2,
+    saves: [{ ...batch.saves[0], id: "next", changes: [{ id: "other", kind: "test/item", set: { "/value": 1 } }] }],
+  };
+  peer.applyBatches([
+    { ...batch, seq: 1 },
+    { ...later, seq: 2 },
+  ]);
+  const bad = await envelope({});
+  const next = await envelope(later);
+  input.relay.read = async () => ({
+    status: "updates",
+    state: null,
+    lastSequence: 2,
+    updates: [bad, { ...next, sequence: 2 }],
+    more: false,
+  });
+  await readRemote(input);
+  const local = reopen();
+  local.opts.maxBatchSaves = 1;
+  const transport = new RelayTransport(local, {
+    space: input.space,
+    origin: input.origin,
+    compact: false,
+    access: async () => ({ token: "unused", expiresAt: "" }),
+  });
+  local.save([{ id: "item", kind: "test/item", set: { "/value": "conflict" } }], { conditional: true });
+  local.saveValue("safe", "test/item", { value: "independent" });
   const posts: number[] = [];
-  await drainPending(replica, async (counter, saves) => {
+  await drainPending(local, async (counter, saves) => {
     posts.push(counter);
-    if (posts.length > 1) throw new Error("Uploaded through a gap");
-    const own = await envelope({ device: replica.device, counter, saves });
-    const invalid = await envelope({});
-    relay.read = async () => ({
-      status: "updates",
-      state: null,
-      lastSequence: 2,
-      updates: [own, { ...invalid, sequence: 2 }],
-      more: false,
-    });
-    await readRemote(input);
+    const update = { seq: 2 + counter, device: local.device, counter, saves };
+    peer.applyBatches([update]);
+    local.applyBatches([update]);
+    await local.store.durable();
   });
-  expect(transport.status().needsAttention).toBe(true);
-  expect(replica.online).toBe(false);
-  expect(posts).toEqual([1]);
-  const restarted = reopen();
-  const resumed = new RelayTransport(restarted, options);
-  await drainPending(restarted, async () => {
-    throw new Error("Retried before repair");
-  });
-  expect(restarted.online).toBe(false);
-  expect(restarted.pendingCount()).toBe(1);
-  restarted.adopt({
-    buckets: [],
-    records: [],
-    upToSeq: 2,
-    upToPos: pos(2, 0),
-    epoch: 1,
-    manifest: "repaired",
-    pages: {},
-    devices: { reader: 1 },
-  });
-  await drainPending(restarted, async (counter, saves) => {
-    posts.push(counter);
-    restarted.applyBatches([{ seq: 3, device: restarted.device, counter, saves }]);
-  });
-  expect(resumed.status().needsAttention).toBe(false);
   expect(posts).toEqual([1, 2]);
-  expect(restarted.pendingCount()).toBe(0);
+  expect(peer.store.get("item")?.val.value).toBe("accepted");
+  expect(peer.store.get("safe")?.val.value).toBe("independent");
+  expect(transport.status().needsAttention).toBe(true);
+  expect(local.meta().quarantined).toEqual([1]);
 });
 
 test("an unreadable upload leaves the local batch pending without reposting forever", async () => {
@@ -523,11 +518,5 @@ test("an unreadable upload leaves the local batch pending without reposting fore
   ).rejects.toThrow("unconfirmed");
   expect(posts).toBe(1);
   expect(transport.status().needsAttention).toBe(true);
-  expect(replica.online).toBe(false);
-  const restarted = reopen();
-  expect(restarted.pendingCount()).toBe(1);
-  await drainPending(restarted, async () => {
-    throw new Error("Retried an unconfirmed upload during quarantine");
-  });
-  expect(restarted.online).toBe(false);
+  expect(reopen().pendingCount()).toBe(1);
 });
