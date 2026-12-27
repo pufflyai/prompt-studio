@@ -2,6 +2,7 @@ import {
   defineExtension,
   defineNavigationItem,
   defineSkill,
+  l10n,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -16,20 +17,32 @@ import { canvasResources } from "./src/resources";
 // UI Canvas only shows what `pstdio-canvas` built, so an empty list says what to do about it.
 const emptyList = {
   ready: {
-    title: "No canvas files in this project",
-    description: "Add a .canvas.tsx file next to a component. Each named export is one frame.",
+    title: l10n("list.ready.title", "No canvas files in this project"),
+    description: l10n(
+      "list.ready.description",
+      "Add a .canvas.tsx file next to a component. Each named export is one frame.",
+    ),
   },
   missing: {
-    title: "Start the canvas watcher",
-    description: "Install @pstdio/canvas and keep bun x pstdio-canvas watch running, or ask an agent to.",
+    title: l10n("list.missing.title", "Start the canvas watcher"),
+    description: l10n(
+      "list.missing.description",
+      "Install @pstdio/canvas and keep bun x pstdio-canvas watch running, or ask an agent to.",
+    ),
   },
   unavailable: {
-    title: "UI Canvas needs the project's local folder",
-    description: "It reads the canvas build from the project folder on this computer, and this project has none.",
+    title: l10n("list.unavailable.title", "UI Canvas needs the project's local folder"),
+    description: l10n(
+      "list.unavailable.description",
+      "It reads the canvas build from the project folder on this computer, and this project has none.",
+    ),
   },
   unsupported: {
-    title: "Update @pstdio/canvas or UI Canvas",
-    description: "This build was written by a version of @pstdio/canvas that this UI Canvas cannot read.",
+    title: l10n("list.unsupported.title", "Update @pstdio/canvas or UI Canvas"),
+    description: l10n(
+      "list.unsupported.description",
+      "This build was written by a version of @pstdio/canvas that this UI Canvas cannot read.",
+    ),
   },
 };
 const tree = defineComponentView({

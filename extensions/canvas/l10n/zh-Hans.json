@@ -18,5 +18,13 @@
   "parameters.delete": "删除已保存的帧版本",
   "review.read": "读取动画审查",
   "review.update": "更新动画审查",
-  "review.playback": "控制动画播放"
+  "review.playback": "控制动画播放",
+  "list.ready.title": "此项目中没有画布文件",
+  "list.ready.description": "在组件旁添加 .canvas.tsx 文件。每个具名导出对应一个画框。",
+  "list.missing.title": "启动画布监视程序",
+  "list.missing.description": "安装 @pstdio/canvas 并保持 bun x pstdio-canvas watch 运行，或让智能体代为完成。",
+  "list.unavailable.title": "UI Canvas 需要项目的本地文件夹",
+  "list.unavailable.description": "UI Canvas 从此计算机上的项目文件夹读取画布构建，而此项目没有本地文件夹。",
+  "list.unsupported.title": "更新 @pstdio/canvas 或 UI Canvas",
+  "list.unsupported.description": "此构建由当前 UI Canvas 无法读取的 @pstdio/canvas 版本生成。"
 }

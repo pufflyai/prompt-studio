@@ -18,5 +18,13 @@
   "parameters.delete": "Radera en sparad bildruteversion",
   "review.read": "Läs animationsgranskningen",
   "review.update": "Uppdatera animationsgranskningen",
-  "review.playback": "Styr uppspelningen av animationen"
+  "review.playback": "Styr uppspelningen av animationen",
+  "list.ready.title": "Projektet har inga canvas-filer",
+  "list.ready.description": "Lägg till en .canvas.tsx-fil bredvid en komponent. Varje namngiven export blir en bildruta.",
+  "list.missing.title": "Starta canvas-bevakningen",
+  "list.missing.description": "Installera @pstdio/canvas och låt bun x pstdio-canvas watch vara igång, eller be en agent göra det.",
+  "list.unavailable.title": "UI Canvas behöver projektets lokala mapp",
+  "list.unavailable.description": "UI Canvas läser canvas-bygget från projektmappen på den här datorn, och projektet har ingen.",
+  "list.unsupported.title": "Uppdatera @pstdio/canvas eller UI Canvas",
+  "list.unsupported.description": "Bygget skapades med en version av @pstdio/canvas som den här versionen av UI Canvas inte kan läsa."
 }

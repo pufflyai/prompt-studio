@@ -18,5 +18,13 @@
   "parameters.delete": "刪除已儲存的影格版本",
   "review.read": "讀取動畫審查",
   "review.update": "更新動畫審查",
-  "review.playback": "控制動畫播放"
+  "review.playback": "控制動畫播放",
+  "list.ready.title": "此專案中沒有畫布檔案",
+  "list.ready.description": "在元件旁新增 .canvas.tsx 檔案。每個具名匯出對應一個畫框。",
+  "list.missing.title": "啟動畫布監看程式",
+  "list.missing.description": "安裝 @pstdio/canvas 並讓 bun x pstdio-canvas watch 持續執行，或請代理程式代為完成。",
+  "list.unavailable.title": "UI Canvas 需要專案的本機資料夾",
+  "list.unavailable.description": "UI Canvas 會從這部電腦上的專案資料夾讀取畫布建置，而此專案沒有本機資料夾。",
+  "list.unsupported.title": "更新 @pstdio/canvas 或 UI Canvas",
+  "list.unsupported.description": "此建置由目前的 UI Canvas 無法讀取的 @pstdio/canvas 版本產生。"
 }

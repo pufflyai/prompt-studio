@@ -18,5 +18,13 @@
   "parameters.delete": "保存済みのフレームバージョンを削除",
   "review.read": "アニメーションのレビューを読み取る",
   "review.update": "アニメーションのレビューを更新",
-  "review.playback": "アニメーションの再生を操作"
+  "review.playback": "アニメーションの再生を操作",
+  "list.ready.title": "このプロジェクトにはキャンバスファイルがありません",
+  "list.ready.description": "コンポーネントの隣に .canvas.tsx ファイルを追加してください。名前付きエクスポートごとに 1 つのフレームになります。",
+  "list.missing.title": "キャンバスの監視を開始してください",
+  "list.missing.description": "@pstdio/canvas をインストールして bun x pstdio-canvas watch を実行したままにするか、エージェントに依頼してください。",
+  "list.unavailable.title": "UI Canvas にはプロジェクトのローカルフォルダーが必要です",
+  "list.unavailable.description": "UI Canvas はこのコンピューター上のプロジェクトフォルダーからキャンバスのビルドを読み込みますが、このプロジェクトにはフォルダーがありません。",
+  "list.unsupported.title": "@pstdio/canvas または UI Canvas を更新してください",
+  "list.unsupported.description": "このビルドは、この UI Canvas では読み込めないバージョンの @pstdio/canvas で作成されています。"
 }

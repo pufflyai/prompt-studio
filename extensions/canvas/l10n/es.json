@@ -18,5 +18,13 @@
   "parameters.delete": "Eliminar una versión guardada del fotograma",
   "review.read": "Leer la revisión de la animación",
   "review.update": "Actualizar la revisión de la animación",
-  "review.playback": "Controlar la reproducción de la animación"
+  "review.playback": "Controlar la reproducción de la animación",
+  "list.ready.title": "No hay archivos de canvas en este proyecto",
+  "list.ready.description": "Añade un archivo .canvas.tsx junto a un componente. Cada exportación con nombre es un marco.",
+  "list.missing.title": "Inicia el observador de canvas",
+  "list.missing.description": "Instala @pstdio/canvas y mantén en ejecución bun x pstdio-canvas watch, o pídeselo a un agente.",
+  "list.unavailable.title": "UI Canvas necesita la carpeta local del proyecto",
+  "list.unavailable.description": "Lee la compilación de canvas de la carpeta del proyecto en este equipo, y este proyecto no tiene ninguna.",
+  "list.unsupported.title": "Actualiza @pstdio/canvas o UI Canvas",
+  "list.unsupported.description": "Esta compilación se creó con una versión de @pstdio/canvas que este UI Canvas no puede leer."
 }
