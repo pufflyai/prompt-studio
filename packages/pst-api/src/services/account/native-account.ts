@@ -28,6 +28,7 @@ import { admitPrivateProjects } from "./private-project-admission";
 import { createProjectCloudCatalog } from "./project-cloud-catalog";
 import { createProjectCopyStore } from "./project-copy-store";
 import { createProjectMembership } from "./project-membership";
+import { createProjectParticipant } from "./project-participant";
 import { createProjectPrivateData } from "./project-private-data";
 import { canPublishProjectExtensions } from "./project-publication-access";
 import { initialProjectSyncStatus, recoveringProjectSyncStatus } from "./project-sync-readiness";
@@ -303,6 +304,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     workspaceRequest: createNativeWorkspaceRequests({ current, manager: call, shutdown: shutdown.signal }),
     publisherIdentity: createPublisherIdentity(current, call),
     ...projectMembership,
+    projectParticipant: createProjectParticipant({ copies, readLogin, call }),
     privateData,
     ...nativeTeamActions(teams, membership, managed),
     managedProjectCopies: createManagedProjectCopies({ copies, login: readLogin, exists: input.projects.get }),

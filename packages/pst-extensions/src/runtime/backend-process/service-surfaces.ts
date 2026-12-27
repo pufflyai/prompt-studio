@@ -26,6 +26,7 @@ const mount = object(calls(...mountCalls));
 export const serviceSurfaces: Members = {
   resources: object(
     calls(
+      "checkAccess",
       "queryRelated",
       "observeChange",
       "resolveMany",

@@ -135,3 +135,45 @@ issuance and live sends remain unavailable there. This is a separate acceptance
 check from a healthy dashboard shell or an authenticated ordinary browser.
 
 *Updated at: 2026-12-11*
+
+## Check an action on a shared resource
+
+On main, extension API 0.7.0 adds `ctx.resources.checkAccess(resource, operation)`.
+The first release covers only resources already shared with authorized members
+of a Teams project. The team owner manages membership. Project members manage
+project grants through Teams. The account manager verifies the device and its
+current project grant online. A cached roster or an unexpired Relay credential
+cannot authorize a protected action. Ordinary local and offline saves are unchanged.
+
+The extension that owns the resource kind administers its action rules and
+declares two read-only command references on the kind. Its `resolveMany`
+confirms the resource exists. Its `authorizeAccess` receives a
+`ResourceAccessRequest` with the canonical resource, operation and participant.
+Return `{ allowed: true }` only for an action the participant can perform.
+Supported operations are `view`, `join-presence`, `broadcast`,
+`supply-agent-context` and `approve`. Keep the check free of side effects.
+Calling that command directly cannot grant access. The host supplies the
+identity and checks the project again after the owner responds.
+
+A `ResourceParticipant` separates the signed-in person's stable account ID,
+device ID and display alias. The actor is a human, an agent working on a
+specific request for that person, or an automation run. A
+`ResourceViewParticipant` also has a host-issued view ID. Use the person ID
+for grouping and the view ID for transient state. Never identify someone by
+alias, email, host name or fields from command parameters.
+
+Run the same check in the command applying the change, on the executing
+device, for every entry point. For example, after a person confirms a dialog,
+call the SDK helper immediately before writing the approval.
+
+```ts
+const participant = await requireResourceAccess(ctx.resources, card, "approve");
+await recordApproval(card.id, participant.personId);
+```
+
+The helper throws if the host lacks support or cannot verify access. Discard
+earlier decisions when retrying. Reject unverified callers. A successful check
+does not authorize another operation, transfer control of a device or expose
+private sessions. These checks cannot hide or retract records already distributed
+to project members. Private record distribution and custom roles remain outside
+this contract. See RB 1.A.3 and RB 6.A.32.

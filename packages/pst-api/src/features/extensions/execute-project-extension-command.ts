@@ -171,6 +171,7 @@ const executeCommand = async (
     signal?: AbortSignal;
     authoritySignal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
+    protectInputs?: boolean;
     expectedRuntime?: ExtensionRuntime;
     onChunk?: (chunk: JsonValue) => Promise<void>;
   },
@@ -229,6 +230,7 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        protectInputs: input.protectInputs,
         invocationAuthority: authority,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:

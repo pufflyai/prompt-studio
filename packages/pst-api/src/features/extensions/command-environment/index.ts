@@ -29,6 +29,7 @@ import { createDiagnosticsApi } from "./diagnostics";
 import { createExtensionFilesApi } from "./extension-files";
 import { createFilesApi } from "./files";
 import { createExtensionPackageFilesApi } from "./package-files";
+import { createAccessCheck } from "./resource-access";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
 import { createResourcesApi } from "./resources";
 import { createScopedHostApis } from "./scoped-host-apis";
@@ -60,6 +61,7 @@ export const createCommandEnvironment = (
   deps: ExtensionsRouteDeps,
   enabledSources: EnabledSource[],
   input: {
+    protectInputs?: boolean;
     invocationAuthority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
     artifactMounts?: RuntimeArtifactMount[];
     extensionId: string;
@@ -144,7 +146,15 @@ export const createCommandEnvironment = (
     });
 
     const apis = {
-      resources: createResourcesApi(deps, { ...input, signal: resourceSignal }),
+      resources: {
+        ...createResourcesApi(deps, { ...input, signal: resourceSignal }),
+        checkAccess: createAccessCheck(deps, {
+          projectId: input.projectId,
+          extensionId: input.extensionId,
+          signal: resourceSignal,
+          authority,
+        }),
+      },
       storage,
       account: createAccountApi(deps.accountService, input.projectId, signal, authority?.subject?.kind === "human"),
       artifacts: createArtifactsApi(
@@ -218,6 +228,7 @@ export const createCommandEnvironment = (
   };
   const hostApis = scopedHostApis();
   return {
+    protectInputs: input.protectInputs,
     invocationAuthority: input.invocationAuthority ?? deps.invocationAuthority?.anonymous(input.projectId),
     project: input.project,
     workspaceId: input.workspaceId,
