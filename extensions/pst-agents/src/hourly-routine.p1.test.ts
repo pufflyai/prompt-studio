@@ -16,9 +16,10 @@ test("legacy hourly checks advance one hour on the boundary and across a date ch
 test("new Supervisor gets a four-hour project check and skips survive edits and pause", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
-  const { records } = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
-  expect(records).toHaveLength(1);
-  const { routine, record } = await loadRoutine(ctx, String(records[0]!.fields.id));
+  const { records } = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id", "name"] });
+  expect(records).toHaveLength(2);
+  const check = records.find(({ fields }) => fields.name === projectStatusCheck.name);
+  const { routine, record } = await loadRoutine(ctx, String(check?.fields.id));
   expect(routine).toMatchObject({
     name: projectStatusCheck.name,
     cadence: "every-four-hours",
