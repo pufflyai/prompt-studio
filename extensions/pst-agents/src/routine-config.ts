@@ -65,9 +65,9 @@ export function nextOccurrence(time: string, timezone: string, after: Date, cade
   const windowHours = weekday ? 15 * 24 : 49;
   for (let minute = Math.floor(after.getTime() / 60_000) + 1, end = minute + windowHours * 60; minute < end; minute++) {
     const date = new Date(minute * 60_000);
-    // A local Monday can only fall on Sunday, Monday or Tuesday in UTC.
-    if (weekday && date.getUTCDay() >= 3 && date.getUTCDay() <= 6) {
-      minute += (7 - date.getUTCDay()) * 1440 - date.getUTCHours() * 60 - date.getUTCMinutes() - 1;
+    // Skip a day when the next 24 hours cannot include a local Monday.
+    if (weekday && date.getUTCDay() >= 3 && date.getUTCDay() <= 5) {
+      minute += 24 * 60 - 1;
       continue;
     }
     if (formatter.format(date) === time && (!weekday || weekday.format(date) === "Mon")) return date.toISOString();

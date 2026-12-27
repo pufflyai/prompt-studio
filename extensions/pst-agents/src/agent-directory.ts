@@ -49,7 +49,7 @@ export const ensureSupervisor = defineCommand({
       saved = await createAgent(
         ctx,
         { ...settingsSchema.parse({ harness }), identity: supervisorInstructions },
-        { startProjectCheck: false },
+        { startRoutines: false },
       );
     } catch (error) {
       if (!(await projectSupervisor(ctx.storage))) throw error;
