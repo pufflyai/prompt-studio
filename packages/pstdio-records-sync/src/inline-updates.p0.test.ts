@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createSyncSpace, sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
 import type { StateEnvelope } from "pst-sync-contracts";
-import { openStore, Replica } from "pstdio-records";
+import { openStore, pos, Replica } from "pstdio-records";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport } from "./asset-types";
 import * as decoder from "./decoder/budget";
@@ -444,6 +444,58 @@ test("canonical history quarantines an invalid edit and continues through the ne
   expect(reopened.store.count()).toBe(1);
 });
 
+test("a gap discovered after confirmation pauses the next batch through restart until repaired", async () => {
+  const { input, envelope, reopen } = await setup();
+  const { replica, relay, space, origin } = input;
+  const options = { space, origin, compact: false, access: async () => ({ token: "unused", expiresAt: "" }) };
+  const transport = new RelayTransport(replica, options);
+  replica.opts.maxBatchSaves = 1;
+  replica.saveValue("first", "test/item", { title: "confirmed" });
+  replica.saveValue("second", "test/item", { title: "pending" });
+  const posts: number[] = [];
+  await drainPending(replica, async (counter, saves) => {
+    posts.push(counter);
+    if (posts.length > 1) throw new Error("Uploaded through a gap");
+    const own = await envelope({ device: replica.device, counter, saves });
+    const invalid = await envelope({});
+    relay.read = async () => ({
+      status: "updates",
+      state: null,
+      lastSequence: 2,
+      updates: [own, { ...invalid, sequence: 2 }],
+      more: false,
+    });
+    await readRemote(input);
+  });
+  expect(transport.status().needsAttention).toBe(true);
+  expect(replica.online).toBe(false);
+  expect(posts).toEqual([1]);
+  const restarted = reopen();
+  const resumed = new RelayTransport(restarted, options);
+  await drainPending(restarted, async () => {
+    throw new Error("Retried before repair");
+  });
+  expect(restarted.online).toBe(false);
+  expect(restarted.pendingCount()).toBe(1);
+  restarted.adopt({
+    buckets: [],
+    records: [],
+    upToSeq: 2,
+    upToPos: pos(2, 0),
+    epoch: 1,
+    manifest: "repaired",
+    pages: {},
+    devices: { reader: 1 },
+  });
+  await drainPending(restarted, async (counter, saves) => {
+    posts.push(counter);
+    restarted.applyBatches([{ seq: 3, device: restarted.device, counter, saves }]);
+  });
+  expect(resumed.status().needsAttention).toBe(false);
+  expect(posts).toEqual([1, 2]);
+  expect(restarted.pendingCount()).toBe(0);
+});
+
 test("an unreadable upload leaves the local batch pending without reposting forever", async () => {
   const { input, envelope, reopen } = await setup();
   const { replica, relay, space, origin } = input;
@@ -471,5 +523,11 @@ test("an unreadable upload leaves the local batch pending without reposting fore
   ).rejects.toThrow("unconfirmed");
   expect(posts).toBe(1);
   expect(transport.status().needsAttention).toBe(true);
-  expect(reopen().pendingCount()).toBe(1);
+  expect(replica.online).toBe(false);
+  const restarted = reopen();
+  expect(restarted.pendingCount()).toBe(1);
+  await drainPending(restarted, async () => {
+    throw new Error("Retried an unconfirmed upload during quarantine");
+  });
+  expect(restarted.online).toBe(false);
 });
