@@ -36,7 +36,7 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
     await expect(editor).toContainText(body);
   };
   const renameSelected = async (title: string) => {
-    await openViewActions(page);
+    await openViewActions(page, "main", "Rename note");
     await viewAction(page, "Rename note").click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox").fill(title);

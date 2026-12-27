@@ -11,13 +11,16 @@ export const viewAction = (page: Page, name: string, region = "main") =>
     .getByRole("button", { name, exact: true })
     .or(page.locator('[role="menu"][data-state="open"]').getByRole("menuitem", { name, exact: true }));
 
-export const openViewActions = async (page: Page, region = "main") => {
+/** Opens the menu when the actions are in one. With a name, it opens unless that action is a button in the view. */
+export const openViewActions = async (page: Page, region = "main", name?: string) => {
+  const inline = name
+    ? inlineActions(page, region).and(page.getByRole("button", { name, exact: true }))
+    : inlineActions(page, region);
   const trigger = page.locator(
     region === "main"
       ? "[data-view-location]:visible"
       : `[data-workbench-panel-header="${region}"] [role="tab"][aria-selected="true"]`,
   );
   await inlineActions(page, region).or(trigger).first().waitFor();
-  if (!(await inlineActions(page, region).count()))
-    await trigger.click({ button: region === "main" ? "left" : "right" });
+  if (!(await inline.count())) await trigger.click({ button: region === "main" ? "left" : "right" });
 };
