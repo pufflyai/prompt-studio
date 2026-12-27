@@ -98,7 +98,7 @@ type ProjectPanelProps = WorkbenchProps & Pick<ReturnType<typeof useSidenavConte
 
 const WorkbenchContent = (props: ProjectPanelProps & { frameRef: RefObject<HTMLDivElement | null> }) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
+  const { workbench, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
   const active = useContext(ViewActivityContext);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
@@ -294,31 +294,33 @@ export const Workbench = (props: WorkbenchProps) => {
               <ViewEnvironment
                 workbench={props.workbench}
                 renderParamField={props.renderParamField}
-                onSidenavContextActionsChange=              {props.singleTab ? (
-                <WorkbenchSingleTab
-                  workbench={props.workbench}
-                  titleBar={props.titleBar}
-                  renderParamField={props.renderParamField}
-                  {...props.singleTab}
-                />
-              ) : (
-                <WorkbenchTabDragProvider workbench={props.workbench}>
-                  <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
-                    {props.catalogPending ? (
-                      <CatalogNavigation workbench={props.workbench} />
-                    ) : (
-                      <ProjectPanels {...props} contextActions={contextActions} />
-                    )}
-                    <WorkbenchCommandPaletteHost
-                      workbench={props.workbench}
-                      renderParamField={props.renderParamField}
-                    />
-                    <WorkbenchKeybindingDispatcher workbench={props.workbench} />
-                    <WorkbenchKeyboardLayer workbench={props.workbench} />
-                  </WorkbenchThemeScope>
-                </WorkbenchTabDragProvider>
-              )}
-</ViewEnvironment>
+                onSidenavContextActionsChange={props.singleTab ? undefined : onSidenavContextActionsChange}
+              >
+                {props.singleTab ? (
+                  <WorkbenchSingleTab
+                    workbench={props.workbench}
+                    titleBar={props.titleBar}
+                    renderParamField={props.renderParamField}
+                    {...props.singleTab}
+                  />
+                ) : (
+                  <WorkbenchTabDragProvider workbench={props.workbench}>
+                    <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
+                      {props.catalogPending ? (
+                        <CatalogNavigation workbench={props.workbench} />
+                      ) : (
+                        <ProjectPanels {...props} contextActions={contextActions} />
+                      )}
+                      <WorkbenchCommandPaletteHost
+                        workbench={props.workbench}
+                        renderParamField={props.renderParamField}
+                      />
+                      <WorkbenchKeybindingDispatcher workbench={props.workbench} />
+                      <WorkbenchKeyboardLayer workbench={props.workbench} />
+                    </WorkbenchThemeScope>
+                  </WorkbenchTabDragProvider>
+                )}
+              </ViewEnvironment>
             </UiScopeRoot>
           </WorkbenchThemeProvider>
         </HostStorageScope>
