@@ -95,14 +95,11 @@ export const drainModelRelation = (model: CompiledModel, statements: ModelStatem
   if (!work) return false;
   const sql = `SELECT item FROM ${modelTable(work.source)} WHERE ${modelValueSql("h", work.source_field)}=? AND item>? ORDER BY item LIMIT ?`;
   const edge = model.relations![work.relation];
+  const key = edge.membership === "containedBy" ? work.key : modelHash(work.key);
   const rows =
     edge.membership === "contains"
-      ? linkedRows(statements, work.source, work.source_field, modelHash(work.key), work.cursor)
-      : (statements.indexed(sql, [
-          edge.membership === "containedBy" ? work.key : modelHash(work.key),
-          work.cursor,
-          500,
-        ]) as { item: string }[]);
+      ? linkedRows(statements, work.source, work.source_field, key, work.cursor)
+      : (statements.indexed(sql, [key, work.cursor, 500]) as { item: string }[]);
   for (const { item } of rows)
     statements
       .get(`INSERT INTO rm_dirty VALUES(?,?,(SELECT generation FROM rm_clock WHERE id=1))

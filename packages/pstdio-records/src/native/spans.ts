@@ -25,7 +25,7 @@ interface MutableSpan {
   units: string[] | null;
 }
 
-const itemSpan = (item: Y.Item): MutableSpan => {
+const itemSpan = (item: Y.Item) => {
   const content = item.content;
   if (!(content instanceof Y.ContentString) && !(content instanceof Y.ContentDeleted))
     throw new NativeGraphError("Native text has unsupported content");
@@ -65,7 +65,7 @@ const coalesce = (input: MutableSpan[]) => {
     } else spans.push(span);
   }
   return Object.freeze(
-    spans.map((span): NativeSpan => Object.freeze({ ...span, units: span.units ? Object.freeze(span.units) : null })),
+    spans.map<NativeSpan>((span) => Object.freeze({ ...span, units: span.units ? Object.freeze(span.units) : null })),
   );
 };
 

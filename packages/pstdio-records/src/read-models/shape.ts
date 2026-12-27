@@ -3,7 +3,7 @@ import { ReadModelError } from "./errors";
 const invalid = (message: string): never => {
   throw new ReadModelError("model_input_invalid", message);
 };
-const object = (value: unknown): Record<string, unknown> => {
+const object = (value: unknown) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) invalid("Invalid model recipe object");
   return value as Record<string, unknown>;
 };
