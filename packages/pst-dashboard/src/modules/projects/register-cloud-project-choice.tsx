@@ -1,9 +1,15 @@
+import { LoadingState } from "@pstdio/ui";
+import { Suspense } from "react";
 import { getApiClient } from "@/lib/api";
 import { createDashboardResource } from "@/shared/app/resources";
+import { lazyPanel } from "@/shared/components/lazy-panel";
 import { isProjectWorkspaceAttached } from "@/shared/workspaces/workspace-state";
 import { standardResourceIcons, type WorkbenchModuleContext } from "@/workbench/public/index";
-import { CloudProjectChoice } from "./components/cloud-project-choice";
 import { findDashboardProject, mergeCloudProjectCatalog } from "./data/project-data";
+
+const CloudProjectChoice = lazyPanel(async () => ({
+  default: (await import("./components/cloud-project-choice")).CloudProjectChoice,
+}));
 
 const choiceOverlay = "dashboard-workbench.cloud-project-choice";
 
@@ -11,7 +17,14 @@ export const registerCloudProjectChoice = (ctx: WorkbenchModuleContext) => {
   ctx.views.registerView({
     id: choiceOverlay,
     title: "Cloud project",
-    body: { kind: "react", render: (input) => <CloudProjectChoice key={input.instance.resource?.id} input={input} /> },
+    body: {
+      kind: "react",
+      render: (input) => (
+        <Suspense fallback={<LoadingState />}>
+          <CloudProjectChoice key={input.instance.resource?.id} input={input} />
+        </Suspense>
+      ),
+    },
   });
   ctx.overlays.registerOverlay({
     id: choiceOverlay,

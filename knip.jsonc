@@ -271,6 +271,8 @@
     "packages/pst-dashboard": {
       "entry": [
         "scripts/build-workbench-browser-fixtures.ts",
+        // The icon sprite plugin injects this runtime module during the Vite build.
+        "src/lib/icon-sprite-registry.ts",
         "scripts/workbench-browser-fixtures.tsx",
         // Dashboard product modules use these Workbench entry points.
         "src/workbench/public/*.ts",
@@ -331,6 +333,7 @@
         "src/theme/index.ts",
         // The Canvas build loads these themes by absolute path.
         "src/theme/custom/vscode-theme.canvas-fixture.ts",
+        "src/components/kanban-renderer/contributions.ts",
         "src/components/{canvas,charts,dependency-timeline,keyframe-timeline,rich-text,chat-ui,diff-viewer,kanban-renderer,collection-view,command-form,param-editor,data-table,mermaid-renderer,terminal}/index.ts",
         "src/components/collection-view/model.ts",
         "src/components/diff-viewer/monaco-bundle.ts",

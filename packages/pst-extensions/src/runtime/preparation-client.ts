@@ -5,6 +5,7 @@ import { createPreparationWorkerSlots, type PreparationWorkerSlot } from "./prep
 import { runtimeHostKey } from "./runtime-cache";
 import { extensionUpgradeConcurrency } from "./upgrade-concurrency";
 
+export { preparationBuildConcurrency, runPreparationCommand, withPreparationBuildCommand } from "./preparation-command";
 export { PreparationUnavailableError } from "./preparation-error";
 export { extensionUpgradeConcurrency };
 export class PreparationStoppedError extends PreparationUnavailableError {

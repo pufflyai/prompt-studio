@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createExtensionService } from "../../services/extension-service";
 import { type ExtensionFixtureDeps, testExtensionServices } from "../../services/extension-services.test-fixture";
 import { writeExtension as writeSource } from "./default-extensions-test-fixtures";
+import { hashExtensionSource, loadExtensionSource } from "./extension-runtime";
 import { toProjectExtensionInstance } from "./project-extension-instance";
 import { syncRepoExtensionsForProject, syncRepoExtensionsForProjectFolder } from "./repo-extensions";
 
@@ -24,6 +25,44 @@ const repoFixture = (deps: ExtensionFixtureDeps, tempRoot: string) => {
 };
 const testRepo = (name: string, run: (f: ReturnType<typeof repoFixture>) => Promise<void>) =>
   testExtensionServices(name, (deps, root) => run(repoFixture(deps, root)));
+
+testRepo(
+  "repo discovery uses only the unchanged default validated for this install",
+  async ({ tempRoot, writeExtension, discovery, projectService, extensionService }) => {
+    const repoPath = join(tempRoot, "repo");
+    const targetPath = join(repoPath, ".pstdio", "extensions", "starter");
+    writeExtension(targetPath, "starter");
+    const loaded = await loadExtensionSource(targetPath, {
+      accepted: true,
+      extensionApiMode: discovery.extensionApiMode,
+    });
+    const revision = loaded.preparedRevision!;
+    const sourceHash = hashExtensionSource(targetPath);
+    const imports: string[] = [];
+    const discover = async (name: string, preparedRevision = revision) => {
+      const { id: projectId } = await projectService.create({ name });
+      const result = await syncRepoExtensionsForProject({
+        ...discovery,
+        repoPath,
+        projectId,
+        installedDefaults: new Map([[targetPath, { ...loaded, sourceHash, preparedRevision }]]),
+        loadExtension: async (path, options) => {
+          imports.push(name);
+          return loadExtensionSource(path, options);
+        },
+      });
+      expect(result.enabled).toEqual(["starter"]);
+      const [instance] = await extensionService.listProjectExtensionInstances(projectId);
+      expect(instance!.installedSource.manifest_json).toEqual(loaded.manifest);
+    };
+    await discover("fresh");
+    expect(imports).toEqual([]);
+    await discover("replaced", { ...revision, id: "superseded" });
+    writeFileSync(join(targetPath, "extra.txt"), "edited after installation");
+    await discover("edited");
+    expect(imports).toEqual(["replaced", "edited"]);
+  },
+);
 
 describe("syncRepoExtensionsForProject", () => {
   testRepo(

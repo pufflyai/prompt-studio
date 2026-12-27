@@ -19,6 +19,7 @@ import { getWorkbenchPanelMenuLabel } from "./use-panel-menu";
 type Presentation = "attached" | "floating";
 interface MenuHost {
   host: HTMLDivElement;
+  presented: boolean;
   slots: Partial<Record<Presentation, { node: HTMLDivElement; active: boolean }>>;
 }
 
@@ -29,7 +30,7 @@ const createMenuHosts = () => {
       for (const region of Object.values(regions)) {
         const host = document.createElement("div");
         host.style.display = "contents";
-        entries.set(region, { host, slots: {} });
+        entries.set(region, { host, presented: false, slots: {} });
       }
     }
   }
@@ -53,9 +54,10 @@ const createMenuHosts = () => {
       };
     },
     presentation(region: WorkbenchPanelMenuRegion) {
-      const slots = entries.get(region)?.slots;
-      if (slots?.floating?.active) return "floating";
-      return slots?.attached?.active ? "attached" : undefined;
+      const entry = entries.get(region);
+      if (!entry?.presented) return undefined;
+      if (entry.slots.floating?.active) return "floating";
+      return entry.slots.attached?.active ? "attached" : "retained";
     },
     attach(region: WorkbenchPanelMenuRegion, presentation: Presentation, node: HTMLDivElement | null) {
       const entry = entries.get(region);
@@ -77,6 +79,7 @@ const createMenuHosts = () => {
       const slot = entry?.slots[presentation];
       if (!entry || !slot || slot.active === active) return;
       slot.active = active;
+      if (active) entry.presented = true;
       present(entry);
       changed();
     },
@@ -110,7 +113,10 @@ const MenuViewPortal = (props: {
   const { region, entry, registry, workbench } = props;
   const parentActive = useContext(ViewActivityContext);
   const presentation = useSyncExternalStore(registry.subscribe, () => registry.presentation(region));
-  const active = Boolean(presentation);
+  // A slot can exist without ever having presented a menu. Once opened, keep
+  // the region mounted so moving or closing it preserves live guest state.
+  if (!presentation) return null;
+  const active = presentation !== "retained";
   const [panel, side] = region.split("-") as ["main" | "secondary" | "side", "left" | "right" | "bottom"];
   return createPortal(
     <ViewActivityContext value={parentActive && active}>

@@ -25,6 +25,7 @@ import { prepareRevision } from "./prepare-revision";
 import {
   acceptedRevisionPath,
   acceptPreparedRevision,
+  canRebuildAdoptedSource,
   inspectExtensionLoadKey,
   preparedCacheRoot,
   preparedRevisionState,
@@ -32,6 +33,7 @@ import {
   readAcceptedRevision,
   releaseBundleHost,
   releaseBundleManifest,
+  runsOnThisHost,
 } from "./prepared-revision";
 
 const roots: string[] = [];
@@ -174,17 +176,19 @@ const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${versi
 };
 
 test.each([
-  "0.6.6",
-  "0.6.3",
-  EXTENSION_API_VERSION,
-])("the legacy provider rebuilds an adopted %s snapshot without activating an offline draft", async (version) => {
-  const { source, previous, inherited } = await adoptOnPreviousHost(version);
+  ["0.6.6", "^0.6.6"],
+  ["0.6.3", "^0.6.3"],
+  [EXTENSION_API_VERSION, `^${EXTENSION_API_VERSION}`],
+  [EXTENSION_API_VERSION, "^0.6.7"],
+])("0.7 rebuilds an adopted %s snapshot for %s without activating an offline draft", async (version, range) => {
+  const { source, previous, inherited } = await adoptOnPreviousHost(version, fixture(range));
   await stopExtensionPreparation();
   writeFileSync(join(source, "value.txt"), "draft");
   writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
   expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
   const accepted = await readAcceptedRevision(source, legacyExtensionApi);
   expect(accepted?.id).toBe(inherited.id);
+  expect(runsOnThisHost(accepted)).toBe(false);
   const diagnostics: never[] = [];
   const loaded = await loadExtensionPackage({ path: source }, diagnostics, {
     preparedRevision: accepted!,
@@ -209,6 +213,25 @@ test("the legacy host keeps a locally compatible extension on its adopted 0.7 sn
   writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
   expect((await readAcceptedRevision(source, legacyExtensionApi))?.id).toBe(inherited.id);
   expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
+});
+
+test("same-API source recovery requires a matching explicit snapshot layout and an eligible local manifest", async () => {
+  const { previous, inherited } = await adoptOnPreviousHost(EXTENSION_API_VERSION);
+  const [format, layout, api, executable, platform, arch] = inherited.host.split(":");
+  const eligible = (...fields: string[]) =>
+    canRebuildAdoptedSource({ ...inherited, host: fields.join(":") }, legacyExtensionApi);
+  expect(canRebuildAdoptedSource(previous, legacyExtensionApi)).toBe(false);
+  expect(canRebuildAdoptedSource({ ...inherited, prebuiltRelease: true }, legacyExtensionApi)).toBe(false);
+  expect(eligible(format, api, executable, platform, arch)).toBe(false);
+  expect(eligible(format, "other-layout", api, executable, platform, arch)).toBe(false);
+  expect(eligible(format, layout, "0.7.1", executable, platform, arch)).toBe(false);
+  expect(eligible(format, layout, api, "", platform, arch)).toBe(false);
+  expect(eligible(format, layout, api, executable, platform, "other-arch")).toBe(false);
+  expect(eligible(format, layout, api, executable, platform, arch, "extra")).toBe(false);
+  for (const enginesPstdio of ["^0.6.8", "^0.6.7 || ^0.7.1"]) {
+    const manifest = { ...inherited.manifest, enginesPstdio };
+    expect(canRebuildAdoptedSource({ ...inherited, manifest }, legacyExtensionApi)).toBe(false);
+  }
 });
 
 test("rebundling unchanged 0.6 inputs keeps their verified install origin", async () => {

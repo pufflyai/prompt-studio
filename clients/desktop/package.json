@@ -8,7 +8,8 @@
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
-    "build": "bun run build:main && bun run build:preload && vite build && bun scripts/prerender-startup.tsx",
+    "build": "bun run build:main && bun run build:window",
+    "build:window": "bun run build:preload && vite build && bun scripts/prerender-startup.tsx",
     "build:main": "bun build src/main.ts --outfile dist/main.js --target node --format esm --external electron",
     "build:preload": "bun build src/preload.ts --outfile dist/preload.cjs --target node --format cjs --external electron",
     "build:sidecar": "bun scripts/build-sidecar.ts",
@@ -29,6 +30,7 @@
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "11.14.0",
     "@pstdio/ui": "workspace:*",
+    "lucide-react": "^0.564.0",
     "pstdio": "workspace:*",
     "pst-api-contracts": "workspace:*",
     "pst-diagnostics": "workspace:*",

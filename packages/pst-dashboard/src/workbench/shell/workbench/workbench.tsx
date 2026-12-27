@@ -1,11 +1,12 @@
 import { Flex } from "@chakra-ui/react";
 import { HostStorageScope, type ThemePreferenceStorage, UiScopeProvider, UiScopeRoot } from "@pstdio/ui";
-import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
+import { type ReactNode, type RefObject, useContext, useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { ViewEnvironment } from "../../renderers/view-content";
 import { WorkbenchCommandPaletteHost } from "../command-palette/command-palette-host";
 import type { CommandParamFieldRenderer } from "../command-palette/command-params-dialog";
+import { CatalogNavigation } from "../header/workbench-nav-chrome";
 import { WorkbenchKeyboardLayer } from "../keybindings/keyboard-layer";
 import { WorkbenchKeybindingDispatcher } from "../keybindings/workbench-keybinding-dispatcher";
 import { WorkbenchPanelMenuHosts } from "../panel-menu/panel-menu-hosts";
@@ -26,6 +27,7 @@ import { WorkbenchThemeScope } from "../theme/workbench-theme-scope";
 import { FullscreenKeyboard } from "./fullscreen-controls";
 import { WorkbenchOverlayLayer } from "./overlay-layer";
 import { CONTENT_MIN_SIZE_PX } from "./panel-default-sizes";
+import { InitialResourcePending, useInitialResource, WorkbenchChrome } from "./use-initial-resource";
 import { useSidenavContextActions } from "./use-sidenav-context-actions";
 import { useWorkbenchLayoutFlags } from "./use-workbench-layout-flags";
 import { WorkbenchArrangementFrame } from "./workbench-arrangement";
@@ -41,6 +43,8 @@ import {
 import { WorkbenchSingleTab } from "./workbench-single-tab";
 
 interface WorkbenchProps {
+  catalogPending?: boolean;
+  prioritizeResource?: boolean;
   /** The host renders WorkbenchPanelToggles and WorkbenchFullscreenToggle outside the navigation header. */
   panelControlsPlacement?: "nav" | "host";
   workbench: WorkbenchCore;
@@ -90,11 +94,11 @@ const resolveSidePanelSlot = (
   return mode === "closed" ? (host.parentElement ?? attached) : attached;
 };
 
-const WorkbenchContent = (
-  props: WorkbenchProps & Pick<ReturnType<typeof useSidenavContextActions>, "contextActions">,
-) => {
+type ProjectPanelProps = WorkbenchProps & Pick<ReturnType<typeof useSidenavContextActions>, "contextActions">;
+
+const WorkbenchContent = (props: ProjectPanelProps & { frameRef: RefObject<HTMLDivElement | null> }) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
+  const { workbench, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
   const active = useContext(ViewActivityContext);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
@@ -206,8 +210,8 @@ const WorkbenchContent = (
   );
 
   return (
-    <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
-      <Flex direction="column" h="full" minH="0" minW="0" position="relative" w="full">
+    <>
+      <Flex ref={props.frameRef} direction="column" h="full" minH="0" minW="0" position="relative" w="full">
         <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
         <Flex
           flex="1"
@@ -223,30 +227,46 @@ const WorkbenchContent = (
         >
           {contentFrame}
         </Flex>
-        <WorkbenchStatusBar
-          workbench={workbench}
-          systemOnly={fullscreen.active}
-          floating={!showStatus}
-          leftInset={panelLeftInset}
-        />
-        <WorkbenchFloatingSidePanel
-          workbench={workbench}
-          available={hasSidePanel}
-          contentSlotRef={setFloatingSidePanelSlot}
-          bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
-          header={sideHeader}
-        />
-        <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
-        <WorkbenchKeybindingDispatcher workbench={workbench} />
-        <WorkbenchKeyboardLayer workbench={workbench} />
+        <WorkbenchChrome>
+          <WorkbenchStatusBar
+            workbench={workbench}
+            systemOnly={fullscreen.active}
+            floating={!showStatus}
+            leftInset={panelLeftInset}
+          />
+        </WorkbenchChrome>
+        <WorkbenchChrome>
+          <WorkbenchFloatingSidePanel
+            workbench={workbench}
+            available={hasSidePanel}
+            contentSlotRef={setFloatingSidePanelSlot}
+            bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
+            header={sideHeader}
+          />
+        </WorkbenchChrome>
         <FullscreenKeyboard workbench={workbench} />
       </Flex>
       <ViewActivityContext value={active && sidePanelVisible}>
         <ViewPreviewContext value={sidePreview.previewing}>
-          <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+          <WorkbenchChrome>
+            <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+          </WorkbenchChrome>
         </ViewPreviewContext>
       </ViewActivityContext>
-    </WorkbenchThemeScope>
+    </>
+  );
+};
+
+const ProjectPanels = (props: ProjectPanelProps) => {
+  const { root, pending } = useInitialResource(Boolean(props.prioritizeResource));
+  return (
+    <InitialResourcePending value={pending}>
+      <WorkbenchPanelViewHosts workbench={props.workbench}>
+        <WorkbenchPanelMenuHosts workbench={props.workbench}>
+          <WorkbenchContent {...props} frameRef={root} />
+        </WorkbenchPanelMenuHosts>
+      </WorkbenchPanelViewHosts>
+    </InitialResourcePending>
   );
 };
 
@@ -285,11 +305,19 @@ export const Workbench = (props: WorkbenchProps) => {
                   />
                 ) : (
                   <WorkbenchTabDragProvider workbench={props.workbench}>
-                    <WorkbenchPanelViewHosts workbench={props.workbench}>
-                      <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                        <WorkbenchContent {...props} contextActions={contextActions} />
-                      </WorkbenchPanelMenuHosts>
-                    </WorkbenchPanelViewHosts>
+                    <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
+                      {props.catalogPending ? (
+                        <CatalogNavigation workbench={props.workbench} />
+                      ) : (
+                        <ProjectPanels {...props} contextActions={contextActions} />
+                      )}
+                      <WorkbenchCommandPaletteHost
+                        workbench={props.workbench}
+                        renderParamField={props.renderParamField}
+                      />
+                      <WorkbenchKeybindingDispatcher workbench={props.workbench} />
+                      <WorkbenchKeyboardLayer workbench={props.workbench} />
+                    </WorkbenchThemeScope>
                   </WorkbenchTabDragProvider>
                 )}
               </ViewEnvironment>

@@ -55,3 +55,12 @@ test("collection commands can evaluate saved view filters without loading render
   expect(inputs.some((path) => path.endsWith("collection-view-fields.ts"))).toBe(true);
   expect(inputs.filter((path) => path.endsWith(".tsx"))).toEqual([]);
 });
+
+test("kanban contributions can register badges and create commands without loading the board or list", async () => {
+  const inputs = Object.keys(await moduleInputs("src/components/kanban-renderer/contributions.ts"));
+  expect(inputs.some((path) => path.endsWith("kanban-renderer-helpers.ts"))).toBe(true);
+  expect(inputs.some((path) => path.endsWith("kanban-renderer-create-dialog.tsx"))).toBe(true);
+  expect(inputs.filter((path) => /\/(kanban-renderer(-board|-list)?|resource-list-renderer)\.tsx$/.test(path))).toEqual(
+    [],
+  );
+});

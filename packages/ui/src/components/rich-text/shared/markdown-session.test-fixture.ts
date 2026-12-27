@@ -29,6 +29,7 @@ export const markdownSessionFixture = async (records: boolean | "converted" = fa
   let holdParent: (() => Promise<void>) | undefined;
   let holdSubmit: (() => Promise<void>) | undefined;
   let failDraftCleanup = false;
+  let failPresence = false;
   let revision = 1;
   let memberId = "";
   const snapshot = () => ({
@@ -52,6 +53,8 @@ export const markdownSessionFixture = async (records: boolean | "converted" = fa
   };
   const host = {
     async call(_method: string, input: TextEditingRequest) {
+      if (input.operation === "presence" && failPresence)
+        throw Object.assign(new Error("Session closed"), { code: "session_closed", retryable: false });
       if (input.operation === "open") {
         memberId ||= input.memberId;
         if (input.pendingUpdate) {
@@ -119,6 +122,9 @@ export const markdownSessionFixture = async (records: boolean | "converted" = fa
     holdSubmit(handler?: () => Promise<void>) {
       holdSubmit = handler;
     },
+    failPresence(value: boolean) {
+      failPresence = value;
+    },
     failDraftCleanup() {
       failDraftCleanup = true;
     },
@@ -163,8 +169,11 @@ export const markdownSessionFixture = async (records: boolean | "converted" = fa
       for (const listener of listeners) listener(event);
     },
     async dispose() {
-      await session.close();
-      for (const value of documents) value.destroy();
+      try {
+        await session.close();
+      } finally {
+        for (const value of documents) value.destroy();
+      }
     },
   };
 };
