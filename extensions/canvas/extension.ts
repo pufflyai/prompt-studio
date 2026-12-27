@@ -3,22 +3,23 @@ import {
   defineNavigationItem,
   defineNavigationTree,
   defineSkill,
-  defineView,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { buildChanged, buildFiles, buildMount, readBuild } from "./src/build-mount";
 import { commands } from "./src/commands";
 import { canvasPage, canvasPanel, canvasResource, canvasView, homePage } from "./src/navigation";
 import { canvasTree } from "./src/navigation-tree";
+import { treePresentation } from "./src/presentations";
 import { canvasResources } from "./src/resources";
 
-const tree = defineView({
+const tree = defineComponentView({
   id: "canvases",
   title: "UI Canvas",
   icon: canvasResource.icon,
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     // The watcher's first build, and every added, renamed or removed canvas file, changes the list.
     refreshEvents: [buildChanged],
     body: async (ctx) => {

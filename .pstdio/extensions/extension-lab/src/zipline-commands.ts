@@ -1,7 +1,11 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import type { IssueStatus, ZiplineIssue } from "./apps/zipline-data";
-import { writeExampleState } from "./example-state";
-import { examplesChanged } from "./state-events";
+import { ziplineStatuses, ziplineTeams } from "./apps/zipline-attributes";
+import { isoDay, type ZiplineIssue } from "./apps/zipline-data";
+import { attributesOf } from "./apps/zipline-issues";
+import { readIssues, writeIssues } from "./zipline-history";
+import { issueResource } from "./zipline-refs";
+
+const optionsOf = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 
 export const createZiplineIssue = defineCommand({
   id: "zipline.issues.create",
@@ -11,35 +15,35 @@ export const createZiplineIssue = defineCommand({
     title: params.text({ required: true }),
     summary: params.text(),
     attributes: params.json<Record<string, unknown>>(),
-    status: params.select({ options: ["Backlog", "In progress", "Done"].map((value) => ({ value, label: value })) }),
+    status: params.select({ options: optionsOf(ziplineStatuses) }),
   },
   async run(ctx, input) {
     const title = input.title.trim();
     if (!title) throw new Error("An issue title is required");
     const attributes = input.attributes ?? {};
-    const selectedStatus = input.status ?? attributes.status;
-    const status = selectedStatus === "" || selectedStatus == null ? "Backlog" : selectedStatus;
-    if (!["Backlog", "In progress", "Done"].includes(String(status))) throw new Error("Unknown issue status");
+    const requested = input.status || attributes.status || "Backlog";
+    const status = ziplineStatuses.find((item) => item === requested);
+    if (!status) throw new Error("Unknown issue status");
+    const numbers = (await readIssues(ctx)).map(({ id }) => Number(/^ZIP-(\d{1,6})$/.exec(id)?.[1] ?? 0));
     const issue: ZiplineIssue = {
-      id: `ZIP-${ctx.storage.ids.create()}`,
+      id: `ZIP-${Math.max(...numbers) + 1}`,
       title,
       summary: input.summary?.trim() ?? "",
-      status: status as IssueStatus,
+      status,
       priority: "Medium",
-      team: typeof attributes.team === "string" ? attributes.team : "Product",
+      team: ziplineTeams.find((team) => team === attributes.team) ?? "Product",
       assignee: "Ari Park",
+      milestone: "candidate",
+      estimate: 3,
+      start: isoDay(0),
+      due: isoDay(7),
+      dependsOn: [],
     };
-    await writeExampleState(ctx.storage, "zipline", [
+    await writeIssues(ctx, [
       { path: ["issues", issue.id], value: { ...issue } },
       { path: ["statuses", issue.id], value: issue.status },
     ]);
-    await ctx.events.emit(examplesChanged, { name: "zipline" });
-    return {
-      id: issue.id,
-      title: issue.title,
-      resource: { type: "zipline.issue", id: issue.id, label: issue.title },
-      attributes: { status: issue.status, priority: issue.priority, team: issue.team, assignee: issue.assignee },
-    };
+    return { id: issue.id, title, resource: issueResource(issue, ctx), attributes: attributesOf(issue) };
   },
 });
 

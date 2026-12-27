@@ -1,5 +1,5 @@
 import { Box, Grid, type GridProps } from "@chakra-ui/react";
-import type { GuestHost, PageParamValue, ResourceRef } from "@pstdio/sdk/extensions";
+import type { GuestHost, PageParamValue } from "@pstdio/sdk/extensions";
 import {
   createThemePreferenceFromVsCodeTheme,
   ThemePreferenceProvider,
@@ -11,12 +11,10 @@ import { type ReactNode, useState } from "react";
 import boombox from "../../themes/boombox.json";
 import kiln from "../../themes/kiln.json";
 import marmalade from "../../themes/marmalade.json";
-import pigeon from "../../themes/pigeon.json";
-import scribble from "../../themes/scribble.json";
-import zipline from "../../themes/zipline.json";
+import observatory from "../../themes/observatory.json";
 import { type ExampleHost, type ExampleViewInput, ViewContext } from "../view-context";
 
-const themes = { boombox, kiln, marmalade, pigeon, scribble, zipline };
+const themes = { boombox, kiln, marmalade, observatory };
 const storage = { getItem: () => null, setItem: () => {} };
 
 /**
@@ -53,21 +51,20 @@ const createCanvasHost = (selection?: string): ExampleHost => {
   };
 };
 
-interface ExampleAppFrameProps extends Omit<GridProps, "children" | "resource"> {
+interface ExampleAppFrameProps extends Omit<GridProps, "children"> {
   name: keyof typeof themes;
   selection?: string;
-  resource?: ResourceRef;
   children(input: ExampleViewInput): ReactNode;
 }
 
 /** Lays out an example's real views with its own theme and sample data, as the host would. */
 export const ExampleAppFrame = (props: ExampleAppFrameProps) => {
-  const { name, selection, resource, children, ...grid } = props;
-  const [input] = useState<ExampleViewInput>(() => ({ host: createCanvasHost(selection), resource }));
+  const { name, selection, children, ...grid } = props;
+  const [input] = useState<ExampleViewInput>(() => ({ host: createCanvasHost(selection) }));
   const [theme] = useState(() =>
     createThemePreferenceFromVsCodeTheme({
       id: `pstdio.extension-lab.${name}`,
-      mode: name === "scribble" || name === "pigeon" ? "light" : "dark",
+      mode: "dark",
       theme: themes[name] as VsCodeColorTheme,
     }),
   );

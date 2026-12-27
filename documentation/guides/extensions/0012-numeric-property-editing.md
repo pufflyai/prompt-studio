@@ -28,6 +28,6 @@ When a control unmounts, a valid unfinished input completes through its captured
 
 Without `onPreview`, `NumberInput` retains the existing parameter-form behavior and `changeDelay`. Layout sizes belong in host preferences, separate from document changes and history (RB 6.A.13).
 
-Explore **Product/Extension Lab/Marmalade/Properties → PropertyEditing** and **InspectorGroups** in Canvas. These use synthetic data; host recovery and persistence require a real workspace.
+A native controls view needs none of this wiring: the host keeps the draft and reports a finished value. See Marmalade's [Properties view](../../../.pstdio/extensions/extension-lab/src/apps/marmalade/marmalade-properties-view.tsx).
 
 *Updated at: 2026-11-22*

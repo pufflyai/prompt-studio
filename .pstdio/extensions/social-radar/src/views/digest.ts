@@ -1,14 +1,15 @@
-import { defineView } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { buildDigestMarkdown } from "../digest-markdown";
+import { filePresentation } from "../presentations";
 import { readSettings } from "../settings";
 import { ideasOf, radarChanged, runsOf, threadsOf } from "../store";
 
-export const digestView = defineView({
+export const digestView = defineComponentView({
   id: "digest",
   title: "Digest",
   icon: "file-text",
-  body: {
-    kind: "file",
+  presentation: filePresentation,
+  source: {
     refreshEvents: [radarChanged],
     async load(ctx, { renderer }) {
       const id = renderer.resource?.id;

@@ -16,6 +16,32 @@ const container: ResourceRef = {
 };
 const volume: ResourceRef = { ...container, id: "volume", label: "Named volume", icon: "archive" };
 
+const noSessions = { project: { id: "project" }, sessions: { query: async () => ({ items: [], nextCursor: null }) } };
+
+test("lists each session of the workspace once, linked or not", async () => {
+  const session = (id: string) => ({ id, title: id, status: "completed", createdAt: "2026-12-01T10:00:00.000Z" });
+  const linked = { type: "session", extensionId: "pstdio", projectId: "project", id: "linked", label: "linked" };
+  const queries: unknown[] = [];
+  const ctx = {
+    project: { id: "project" },
+    sessions: {
+      query: async (query: unknown) => {
+        queries.push(query);
+        return { items: [session("linked"), session("started-here")], nextCursor: null };
+      },
+    },
+    resources: {
+      queryRelated: async () => ({ items: [linked], nextCursor: null }),
+      resolveOpenings: async () => [],
+      resolveMany: async () => [],
+    },
+  } as unknown as ExtensionContextBase;
+  const rows = await queryWorkspaceResources(ctx, workspace);
+  expect(queries).toMatchObject([{ workspaceId: "workspace" }]);
+  expect(rows.map(({ resource }) => resource?.id)).toEqual(["linked", "started-here"]);
+  expect(rows.map(({ attributes }) => attributes.resourceType)).toEqual(["session", "session"]);
+});
+
 test("opening project Files opens the file view by itself", () => {
   expect(files.main).toMatchObject({ kind: "view", view: fileView.ref });
   expect(files.slots).toEqual([]);
@@ -36,6 +62,7 @@ test("Related resources is reachable from the workspace views", () => {
 test("reads both link directions with pagination and keeps the owner-provided icons", async () => {
   const calls: unknown[] = [];
   const ctx = {
+    ...noSessions,
     resources: {
       queryRelated: async (query: { cursor?: string }) => {
         calls.push(query);
@@ -133,6 +160,7 @@ test("workspace links show status and mark only the effective external destinati
   const local = { kind: "page", page: { kind: "page", id: "preview" } };
   const href = { kind: "href", href: "https://example.org/run/42" };
   const ctx = {
+    ...noSessions,
     resources: {
       queryRelated: async () => ({ items: [volume, container] }),
       resolveOpenings: async () => [
@@ -154,6 +182,7 @@ test("workspace links show status and mark only the effective external destinati
 test("workspace links use a collapsible list group per distinct resource type", async () => {
   const items = [container, volume, { ...container, type: "build-result", id: "run" }];
   const ctx = {
+    ...noSessions,
     resources: {
       queryRelated: async () => ({ items, nextCursor: null }),
       resolveOpenings: async () => [],

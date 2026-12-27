@@ -11,15 +11,9 @@ import {
   renameNote,
 } from "./notes";
 import { noteResource, notesChanged, notesMount, noteTarget } from "./pages";
-import { noteActionsSlot } from "./resource-kinds";
 
 const requireWritable = async (ctx: Parameters<typeof notesFileAccess>[0]) => {
   if (!(await notesFileAccess(ctx)).writable) throw new Error("Notes are read-only.");
-};
-const noteMenu = {
-  slot: noteActionsSlot,
-  disabledWhen: { metadata: { writable: false } },
-  disabledReason: l10n("resources.readOnly", "Notes are read-only."),
 };
 export const resolveNoteCommand = defineCommand({
   id: "notes.resolve",
@@ -73,7 +67,6 @@ export const deleteNoteCommand = defineCommand({
   title: l10n("commands.deleteNote", "Delete note"),
   cli: { path: ["delete"] },
   mutating: true,
-  menus: [{ ...noteMenu, label: l10n("tree.actions.deleteNote", "Delete"), icon: "trash" }],
   params: {
     noteId: params.text({ label: l10n("params.noteId", "Note"), required: true, resolvedFrom: "resource" }),
   },
@@ -94,7 +87,6 @@ export const renameNoteCommand = defineCommand({
   title: l10n("commands.renameNote", "Rename note"),
   cli: { path: ["rename"] },
   mutating: true,
-  menus: [{ ...noteMenu, placement: "first", label: l10n("tree.actions.renameNote", "Rename note"), icon: "pencil" }],
   params: {
     noteId: params.text({ label: l10n("params.noteId", "Note"), required: true, resolvedFrom: "resource" }),
     title: params.text({ label: l10n("params.title", "Title"), required: true }),

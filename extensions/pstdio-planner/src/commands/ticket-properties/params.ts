@@ -154,5 +154,10 @@ export const buildTicketPropertiesControls = (input: TicketPropertiesInput) => {
     ...tags.map((tag) => tagParam(ticket, tag)),
   ];
 
-  return { params, readOnly: false as const };
+  return {
+    groups: [
+      { id: "properties", title: l10n("controls.ticketProperties.title", "Properties"), collapsible: true, params },
+    ],
+    readOnly: false as const,
+  };
 };

@@ -1,4 +1,4 @@
-import { defineCommand, params, type TreeAction } from "@pstdio/sdk/extensions";
+import { defineCommand, params } from "@pstdio/sdk/extensions";
 import { ticketsCollection } from "../data/collections";
 import { selectedDocumentFromResource } from "../data/document-selection";
 import { createTicketFile, deleteTicketFile, updateTicketFile } from "../data/file-operations";
@@ -25,30 +25,6 @@ const renameWithCurrentFileEnding = (name: string, currentName: string) => {
 
 const selectedTicketId = (ctx: { resource?: { type?: string; id?: string } }, commandParams: { ticketId?: string }) =>
   commandParams.ticketId ?? (ctx.resource?.type === "ticket" ? ctx.resource.id : undefined);
-
-export const fileContextMenuActions = (input: { ticketId: string; fileId: string; fileName: string }) => {
-  const actions: TreeAction[] = [
-    {
-      id: "rename",
-      label: "Rename",
-      icon: "Pencil",
-      command: renameTicketFileCommand.ref,
-      params: { ticketId: input.ticketId, fileId: input.fileId, name: input.fileName },
-      submitLabel: "Save",
-      input: {
-        name: params.text({ label: "File name", required: true, defaultValue: input.fileName }),
-      },
-    },
-    {
-      id: "delete",
-      label: "Delete",
-      icon: "Trash",
-      command: deleteTicketFileCommand.ref,
-      params: { ticketId: input.ticketId, fileId: input.fileId },
-    },
-  ];
-  return actions;
-};
 
 export const createTicketFileCommand = defineCommand({
   id: "create-ticket-file",

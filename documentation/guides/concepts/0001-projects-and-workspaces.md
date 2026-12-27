@@ -50,7 +50,7 @@ Remote environments are covered in [Local and remote work](0004-local-and-remote
 
 ## Files and Workspaces in the sidebar
 
-The bundled Workspaces extension adds a **Project Workspaces** group. **Files** opens the project folder directly. It has no Changes tab. **Workspaces** groups workspace rows by device: this device first, online devices by name, then offline devices by last seen. Choose Compact for an ungrouped list. Sessions appear inside a workspace’s own navigation when you open it; project Files keeps project navigation.
+The bundled Workspaces extension adds a **Project Workspaces** group. **Files** opens the project folder directly. It has no Changes tab. **Workspaces** groups workspace rows by device: this device first, online devices by name, then offline devices by last seen. Choose Compact for an ungrouped list. Opening a workspace keeps the project navigation. Its sessions are listed with its related resources.
 
 Each row shows its kind, short name, title, related ticket, type and creation date. Local workspaces offer Open, Open session, Rename and Delete when the provider supports them. Workspaces on another device open synced session history. Their files and execution actions remain on the owning device.
 

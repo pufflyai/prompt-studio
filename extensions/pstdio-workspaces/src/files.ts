@@ -1,20 +1,21 @@
 import type { WorkspaceFileEntry } from "@pstdio/sdk/api";
 import {
   defineCommand,
-  defineView,
   type ExtensionContextBase,
   params,
   type RendererContext,
   type ResourceRef,
-  type TreeAction,
   type TreeNode,
   workbenchCommands,
   workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { changed, refreshEvents } from "./events";
 import { loadSelectedAncestors } from "./file-selection";
 import { entryName, filePath, joinPath, parentPath, workspaceTarget } from "./model";
-import { workspaceCommands, workspaceFileDocument, workspacePages } from "./refs";
+import { filePresentation, treePresentation } from "./presentations";
+import { workspaceFileDocument, workspacePages } from "./refs";
+import { createAction, renderFileRow } from "./row-content";
 
 export const requireWorkspace = async (ctx: ExtensionContextBase, resource?: ResourceRef, id?: string) => {
   const workspace = await ctx.workspaces.get(id ?? resource?.id ?? "");
@@ -71,15 +72,6 @@ export const renameEntry = defineCommand({
       );
   },
 });
-const createAction = (parent: string, directory = false): TreeAction => ({
-  id: directory ? "create-directory" : "create-file",
-  label: directory ? "New folder" : "New file",
-  icon: directory ? "folder-plus" : "file-plus-2",
-  command: directory ? workspaceCommands.createDirectory : workspaceCommands.createFile,
-  params: { parent },
-  input: { name: { type: "text", label: directory ? "Folder name" : "File name", required: true } },
-  inputPresentation: { kind: "inline", field: "name", placement: "child" },
-});
 const fileNode = (
   workspace: Awaited<ReturnType<typeof requireWorkspace>>,
   projectId: string,
@@ -88,46 +80,6 @@ const fileNode = (
 ) => {
   const writable = workspace.capabilities?.files === "write";
   const directory = entry.type === "directory";
-  const actions: TreeAction[] = [
-    { id: "copy-relative", label: "Copy relative path", icon: "copy", copyText: entry.path },
-  ];
-  if (workspace.rootPath) {
-    const separator = workspace.rootPath.includes("\\") && !workspace.rootPath.includes("/") ? "\\" : "/";
-    actions.unshift({
-      id: "copy-path",
-      label: "Copy path",
-      icon: "copy",
-      copyText: `${workspace.rootPath.replace(/[/\\]+$/, "")}${separator}${entry.path.split("/").join(separator)}`,
-    });
-  }
-  actions.push({
-    id: "reveal",
-    label: "Reveal in Finder",
-    icon: "folder-open",
-    command: workbenchCommands.revealWorkspaceEntry,
-    params: { path: entry.path },
-    when: "workbench.desktop.canRevealFiles",
-  });
-  if (writable)
-    actions.push(
-      {
-        id: "rename",
-        label: "Rename",
-        icon: "pencil",
-        command: workspaceCommands.renameEntry,
-        params: { path: entry.path, name: entry.name },
-        input: { name: { type: "text", label: directory ? "Folder name" : "File name", required: true } },
-        inputPresentation: { kind: "inline", field: "name", placement: "replace" },
-      },
-      {
-        id: "delete",
-        label: directory ? "Delete folder" : "Delete file",
-        icon: "trash-2",
-        command: workspaceCommands.deleteEntry,
-        params: { path: entry.path },
-      },
-    );
-  if (directory && writable) actions.unshift(createAction(entry.path), createAction(entry.path, true));
   const fileTarget = () => {
     const target = workspaceTarget(workspace, projectId, { workspaceFilePath: entry.path });
     if (renderer.pageParams?.["workspace-view"] === "folder" && target.page === workspacePages.files)
@@ -142,7 +94,7 @@ const fileNode = (
     tone: entry.git_ignored ? ("muted" as const) : undefined,
     ...(directory ? { icon: "folder", collapsible: true } : { fileName: entry.name, target: fileTarget() }),
     selected: entry.path === filePath(renderer.resource),
-    contextMenuActions: actions,
+    ...renderFileRow(entry, writable, workspace.rootPath),
     canDrag: writable,
     canDrop: writable,
     metadata: { path: entry.path, type: entry.type },
@@ -160,12 +112,12 @@ const searchRoots = (entries: WorkspaceFileEntry[]) => {
   });
 };
 
-export const filesTree = defineView({
+export const filesTree = defineComponentView({
   id: "file-tree",
   title: "Files",
   icon: "files",
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     resourceKind: workbenchResourceKinds.workspace,
     searchable: true,
     searchPlaceholder: "Search files",
@@ -249,12 +201,12 @@ export const filesTree = defineView({
     },
   },
 });
-export const fileView = defineView({
+export const fileView = defineComponentView({
   id: "file",
   title: "Files",
   icon: "files",
-  body: {
-    kind: "file",
+  presentation: filePresentation,
+  source: {
     resourceKind: workbenchResourceKinds.workspace,
     saveMode: "manual",
     document: workspaceFileDocument,

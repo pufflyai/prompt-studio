@@ -8,8 +8,6 @@ import {
   definePage,
   definePlacement,
   defineStatusBarItem,
-  defineView,
-  defineViewMenu,
   l10n,
   packageAsset,
   viewDataEvents,
@@ -18,6 +16,7 @@ import {
   workbenchResourceKinds,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { sessionBrowser } from "./refs";
 import { act } from "./src/actions";
 import { askAgent } from "./src/ask-agent";
@@ -49,20 +48,22 @@ import {
   stop,
   switchConversation,
 } from "./src/navigation";
+import { actionBarPresentation, chatPresentation, treePresentation } from "./src/presentations";
 import { quotaAvailability } from "./src/quota-availability";
 import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
+import { renderConversation } from "./src/rich-views";
 import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
 import { composerControls, readSnapshot } from "./src/snapshot";
 import { conversationTab } from "./src/tab";
 import { watch } from "./src/watch";
 
 const draftKind = { kind: "resource-kind" as const, extensionId: "pstdio", id: "session-draft" };
-const conversation = defineView({
+const conversation = defineComponentView({
   id: "conversation",
   title: l10n("conversation.title", "Session"),
   icon: "message-circle",
-  body: {
-    kind: "chat",
+  presentation: chatPresentation,
+  source: {
     draftKey: "draft",
     browserDraft: {},
     initial: {
@@ -137,17 +138,18 @@ const draft = definePage({
   panelView: viewer.ref,
   slots: [],
 });
-const listHeader = defineView({
+const listHeader = defineComponentView({
   id: "list-header",
   title: l10n("sessions.actions", "Session actions"),
-  body: { kind: "actionBar", orientation: "horizontal", query: (_ctx, input) => browseHeader(input) },
+  presentation: actionBarPresentation,
+  source: { orientation: "horizontal", query: (_ctx, input) => browseHeader(input) },
 });
-const list = defineView({
+const list = defineComponentView({
   id: "list",
   title: l10n("sessions.title", "Sessions"),
   icon: "messages-circle",
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     searchable: true,
     searchPlaceholder: l10n("sessions.search", "Search sessions"),
     defaultExpandedNodeIds: ["workspace-sessions"],
@@ -159,13 +161,13 @@ const list = defineView({
   },
 });
 // Experiment behind the `sessions_widget_enabled` flag: global search covers sessions, so the widget has none.
-const widgetList = defineView({
+const widgetList = defineComponentView({
   id: "widget-list",
   title: l10n("sessions.title", "Sessions"),
   icon: "messages-circle",
   header: { view: listHeader.ref },
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     defaultExpandedNodeIds: ["workspace-sessions"],
     structure: [{ id: "sessions", collapsible: false }],
     refreshEvents: [viewDataEvents.sessionsChanged, sessionPinsChanged],
@@ -190,12 +192,12 @@ const sessionsStatus = defineStatusBarItem({
   // TODO(SDK): drop the cast once the released SDK types optional `view`, `label` and `activity`.
 } as unknown as Parameters<typeof defineStatusBarItem>[0]);
 
-const links = defineView({
+const links = defineComponentView({
   id: "linked-resources",
   title: l10n("links.related", "Related resources"),
   icon: "link",
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     body: listSessionLinks,
     refreshEvents: [
       viewDataEvents.resourceAnchorsChanged,
@@ -242,7 +244,7 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [conversation, list, widgetList, listHeader, links],
+  views: [renderConversation(conversation, links.ref), list, widgetList, listHeader, links],
   pages: [sessions, compose, session, draft],
   placements: [viewer],
   statusBarItems: [sessionsStatus],
@@ -270,7 +272,6 @@ export default defineExtension({
       resourceScope: "project",
     }),
   ],
-  viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
   commandPaletteResources: [search],
   resourcePresentations: [
     {

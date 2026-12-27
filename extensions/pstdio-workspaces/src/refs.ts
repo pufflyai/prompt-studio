@@ -4,14 +4,12 @@ const extensionId = "pstdio.workspaces";
 const page = (id: string): PageRef => ({ kind: "page", extensionId, id });
 const command = (id: string): CommandRef => ({ kind: "command", extensionId, id });
 export const workspacePages = {
-  create: page("create"),
   list: page("workspaces"),
   files: page("files"),
   folder: page("folder"),
   workspace: page("workspace"),
   overview: page("overview"),
   history: page("history"),
-  form: page("action"),
   device: page("device"),
 };
 export const workspaceCommands = {

@@ -2,14 +2,14 @@
   "name": "extension-lab",
   "version": "0.48.0",
   "displayName": "Extension Lab",
-  "description": "Six complete example tools built with public extension pages, resources, modes, and themes.",
+  "description": "Six complete example tools and two composed-view demos built with public extension pages, resources, modes, and themes.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "exports": {
     "./contracts": "./src/contracts.ts"
   },
   "engines": {
-    "pstdio": "^0.6.0 || ^0.7.0"
+    "pstdio": "^0.7.0"
   },
   "pstdio": {
     "scope": "repo"
