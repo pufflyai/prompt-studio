@@ -1,19 +1,25 @@
 import { expect, test } from "bun:test";
-import { recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { releaseExtensionApi } from "../release/extension-runtime-hosts";
 import { checkExtensionApiVersions } from "./verify-extension-api-version";
 
-test("the pre-cutover catalog rejects pilot-only tools even when the SDK exports the pilot API", () => {
-  expect(EXTENSION_API_VERSION).toBe(recordsExtensionApi.apiVersion);
+test("the shipping catalog follows main's API while Records remains opt-in", () => {
+  expect(releaseExtensionApi).toBe(legacyExtensionApi);
   expect(releaseExtensionApi.storage).toBe("legacy");
+  expect(releaseExtensionApi.apiVersion).toBe(EXTENSION_API_VERSION);
+  expect(recordsExtensionApi.apiVersion).toBe(EXTENSION_API_VERSION);
   const manifests = [
-    { file: "current", enginesPstdio: "^0.6.8" },
+    { file: "older", enginesPstdio: "^0.6.8" },
     { file: "dual", enginesPstdio: "^0.6.8 || ^0.7.0" },
-    { file: "pilot-only", enginesPstdio: "^0.7.0" },
+    { file: "current", enginesPstdio: "^0.7.0" },
+    { file: "future", enginesPstdio: "^0.7.1" },
   ];
-  expect(checkExtensionApiVersions(manifests)).toEqual([expect.stringContaining("pilot-only:")]);
-  expect(checkExtensionApiVersions(manifests, recordsExtensionApi.apiVersion)).toEqual([
+  const incompatible = [expect.stringContaining("older:"), expect.stringContaining("future:")];
+  expect(checkExtensionApiVersions(manifests)).toEqual(incompatible);
+  expect(checkExtensionApiVersions(manifests, recordsExtensionApi.apiVersion)).toEqual(incompatible);
+  expect(checkExtensionApiVersions(manifests, "0.6.8")).toEqual([
     expect.stringContaining("current:"),
+    expect.stringContaining("future:"),
   ]);
 });

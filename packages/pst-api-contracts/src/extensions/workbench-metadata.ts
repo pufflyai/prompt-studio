@@ -300,6 +300,8 @@ const workbenchExtensionAssetRecordSchema = z.object({
 });
 
 export const workbenchExtensionMetadataSchema = z.object({
+  /** Only the Records provider requires an extension-owned kind for saved views. */
+  requiresSavedViewKind: z.boolean().optional(),
   composition: projectCompositionSchema.optional(),
   projectSetups: z
     .array(z.object({ extensionId: z.string(), view: viewRefSchema, hiddenSetting: z.string().optional() }))

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, extensionApiIdentity, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import {
   createRegistryClient,
   type ExtensionCatalog,
@@ -32,7 +32,7 @@ const catalogEntry = (
 
 const inflight = new Map<string, Promise<ExtensionCatalog>>();
 const readRegistryCatalog = (registry: string, mode: ExtensionApiMode = legacyExtensionApi) => {
-  const key = JSON.stringify([registry, mode.apiVersion]);
+  const key = JSON.stringify([registry, extensionApiIdentity(mode)]);
   const active = inflight.get(key);
   if (active) return active;
   const load = (async () => {

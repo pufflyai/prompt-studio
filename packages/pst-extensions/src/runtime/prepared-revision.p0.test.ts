@@ -87,10 +87,7 @@ test("a host upgrade can replace incompatible acceptance while guarding compatib
 
 test("switching storage APIs on one host replaces only incompatible accepted revisions", async () => {
   const source = fixture();
-  const manifest = join(source, "package.json");
-  const pkg = await Bun.file(manifest).json();
-  pkg.engines.pstdio = `^${legacyExtensionApi.apiVersion} || ^${recordsExtensionApi.apiVersion}`;
-  writeFileSync(manifest, JSON.stringify(pkg));
+  expect(legacyExtensionApi.apiVersion).toBe(recordsExtensionApi.apiVersion);
   const previous = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   const current = await prepareExtensionRevision(source, { extensionApiMode: recordsExtensionApi });
   expect(previous.id).not.toBe(current.id);
@@ -116,11 +113,28 @@ test("a host rebuild preserves install provenance of the same preparation inputs
   expect((await readAcceptedRevision(source))?.verifiedInstall).toEqual(verifiedInstall);
 });
 
+test("a shipping 0.7 acceptance without a provider belongs only to PGlite", async () => {
+  const source = fixture();
+  const prior = await prepareExtensionRevision(source);
+  const shipped = { ...prior, extensionApiMode: undefined, prebuiltRelease: true };
+  await acceptPreparedRevision(source, shipped);
+  writeFileSync(join(dirname(prior.packagePath), releaseBundleManifest), JSON.stringify({ host: releaseBundleHost() }));
+  expect((await readAcceptedRevision(source))?.extensionApiMode).toEqual(legacyExtensionApi);
+  expect(await readAcceptedRevision(source, recordsExtensionApi)).toBeNull();
+  const diagnostics: ExtensionDiagnostic[] = [];
+  const rejected = await loadExtensionPackage({ path: source }, diagnostics, {
+    preparedRevision: shipped,
+    extensionApiMode: recordsExtensionApi,
+  });
+  expect(rejected?.definition.commands).toBeUndefined();
+  expect(diagnostics[0]?.code).toBe("extension_manifest_unsupported_api_version");
+});
+
 test("an inherited legacy release stays bound to its provider when accepted again", async () => {
   const source = fixture("^0.6.7");
   const previous = await prepareExtensionRevision(source, { extensionApiMode: legacyExtensionApi });
   await acceptPreparedRevision(source, previous);
-  const oldHost = releaseBundleHost(legacyExtensionApi).replace("0.6.8", "0.6.7");
+  const oldHost = releaseBundleHost(legacyExtensionApi).replace(EXTENSION_API_VERSION, "0.6.7");
   writeFileSync(join(dirname(previous.packagePath), releaseBundleManifest), JSON.stringify({ host: oldHost }));
   writeFileSync(
     acceptedRevisionPath(source),

@@ -20,6 +20,7 @@ import type {
   WorkbenchExtensionCommandContext,
 } from "../host/workbench-extension-command";
 import { collectionBadgeTarget } from "./collection-badge-navigation";
+import { createCollectionViewsProvider } from "./collection-views-provider";
 import type { WorkbenchExtensionKanbanRendererAdapter } from "./kanban-renderer-adapter";
 import { toWorkbenchBoardColumnConfig } from "./kanban-renderer-board-config";
 import {
@@ -310,7 +311,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
           defaultSettings: builtIns.settings,
           defaultFilter: record.defaultFilter,
           defaultSorts: record.defaultSorts,
-          viewsProvider: record.views?.kind ? adapter.createViewsProvider?.(record) : undefined,
+          viewsProvider: createCollectionViewsProvider(context, record, adapter),
           defaultViews: builtIns.views.map((view) => ({ ...view, title: localize(view.title, view.id) })),
           defaultActiveViewId: record.defaultActiveViewId,
           emptyTitle: localize(record.emptyTitle, ""),

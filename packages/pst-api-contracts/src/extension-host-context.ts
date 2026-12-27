@@ -11,6 +11,7 @@ import type {
   Struct,
   WorkspaceTypeProvider,
 } from "./extension-kernel";
+import { EXTENSION_API_VERSION } from "./extension-kernel/types/extension";
 import type { ExtensionResourcesApi as LegacyResourcesApi } from "./extension-kernel/types/resources";
 import type { ExtensionStorageApi as LegacyStorageApi } from "./extension-kernel/types/storage";
 import type { StorageLogDefinition } from "./extension-kernel/types/storage-logs";
@@ -37,10 +38,16 @@ export type {
 export type * from "./extension-kernel/types/storage-records";
 
 /** Chosen once by the app database provider. It is not an extension-declared capability. */
-export type ExtensionApiMode = { storage: "legacy"; apiVersion: "0.6.8" } | { storage: "records"; apiVersion: "0.7.0" };
+export const legacyExtensionApi = Object.freeze({ storage: "legacy", apiVersion: EXTENSION_API_VERSION } as const);
+export const recordsExtensionApi = Object.freeze({ storage: "records", apiVersion: EXTENSION_API_VERSION } as const);
+export type ExtensionApiMode = typeof legacyExtensionApi | typeof recordsExtensionApi;
 
-export const legacyExtensionApi = Object.freeze({ storage: "legacy", apiVersion: "0.6.8" } as const);
-export const recordsExtensionApi = Object.freeze({ storage: "records", apiVersion: "0.7.0" } as const);
+// The public API version does not identify a database provider. Never share a
+// prepared context or an accepted source across the private storage boundary.
+export const extensionApiIdentity = (mode: ExtensionApiMode) => `${mode.storage}:${mode.apiVersion}`;
+export const sameExtensionApi = (left: ExtensionApiMode | undefined, right: ExtensionApiMode) =>
+  left?.storage === right.storage && left.apiVersion === right.apiVersion;
+
 export const extensionContextApi = Symbol.for("pstdio.extensionContext.api");
 export const recordsContextData = Symbol.for("pstdio.records.contextData");
 export interface RecordsContextData {

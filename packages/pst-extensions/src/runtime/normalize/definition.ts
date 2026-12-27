@@ -194,8 +194,8 @@ export const validateExtensionDefinition = (
     // Source identity also identifies unchanged schedules across catalog refreshes.
     // Validate without replacing the loader-owned definition; storage opens apply defaults.
     storage = normalizeStorageDeclaration(source.definition.storage, source.extensionApiMode);
-    if (source.extensionApiMode?.storage !== "legacy" && source.definition.storageIndexes)
-      throw new Error("storageIndexes was replaced by storage.kinds in extension API0.7");
+    if (source.extensionApiMode?.storage === "records" && source.definition.storageIndexes)
+      throw new Error("Records uses storage.kinds instead of storageIndexes");
   } catch (error) {
     runtime.diagnostics.push(
       invalidCollectionDiagnostic(

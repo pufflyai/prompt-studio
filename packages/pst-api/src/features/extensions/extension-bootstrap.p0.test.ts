@@ -31,11 +31,7 @@ test.each(cases)("initial tool recovery preserves the %s release contract for %j
         version,
         main: "extension.ts",
         engines: {
-          pstdio: `^${
-            state === "different_api" && version === "1.0.0"
-              ? (mode.storage === "legacy" ? recordsExtensionApi : legacyExtensionApi).apiVersion
-              : mode.apiVersion
-          }`,
+          pstdio: state === "different_api" && version === "1.0.0" ? "^0.6.7" : `^${mode.apiVersion}`,
         },
       }),
     );

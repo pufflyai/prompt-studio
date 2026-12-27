@@ -1,5 +1,4 @@
-// The SDK preview can move ahead of the installed catalog. Before cutover,
-// all source tools must still load on the same host as the release bundles.
+// Verify catalog ranges against the shipping host, independent of the selected development provider.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";

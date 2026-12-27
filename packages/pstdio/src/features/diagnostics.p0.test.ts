@@ -64,7 +64,7 @@ test("offline diagnostics use the home's database and matching extension API wit
   try {
     mkdirSync(join(home, "pstdio.db"));
     const legacy = report("legacy.zip");
-    expect(legacy).toMatchObject({ databaseEngine: "pglite", apiVersion: "0.6.8" });
+    expect(legacy).toMatchObject({ databaseEngine: "pglite", apiVersion: "0.7.0" });
     rmSync(join(home, "pstdio.db"), { recursive: true });
     mkdirSync(join(home, ".pstdio-sqlite-home-v1"));
     const sqlite = report("sqlite.zip");

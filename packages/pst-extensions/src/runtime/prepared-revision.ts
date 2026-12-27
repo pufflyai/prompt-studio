@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
-import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi, sameExtensionApi } from "pst-api-contracts/extension-host";
+import { supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import { resolvePstHome } from "pst-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
+import { canLoadOnProvider } from "./host-api-compatibility";
 import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
 import { runtimeHostKey } from "./runtime-cache";
@@ -15,12 +16,13 @@ export const PREPARATION_FORMAT = 4;
 // Bump when the file layout of a prepared copy changes. Release bundles carry no layout,
 // so this stays out of their host and published bundles remain usable.
 export const SNAPSHOT_FORMAT = 2;
-export const preparationHostIdentity = () =>
-  [PREPARATION_FORMAT, SNAPSHOT_FORMAT, EXTENSION_API_VERSION, runtimeHostKey, process.platform, process.arch].join(
-    ":",
-  );
+export const preparationHostIdentity = (mode: ExtensionApiMode = legacyExtensionApi) => {
+  // Retain the shipping host's identity for existing PGlite snapshots.
+  const executable = mode.storage === "legacy" ? runtimeHostKey : `${runtimeHostKey}-${mode.storage}`;
+  return [PREPARATION_FORMAT, SNAPSHOT_FORMAT, mode.apiVersion, executable, process.platform, process.arch].join(":");
+};
 // A release runtime is compiled once for every executable sharing this identity.
-export const releaseBundleHost = (mode: ExtensionApiMode = recordsExtensionApi) =>
+export const releaseBundleHost = (mode: ExtensionApiMode = legacyExtensionApi) =>
   [PREPARATION_FORMAT, mode.apiVersion, Bun.version, Bun.revision, process.platform, process.arch].join(":");
 export const releaseBundleManifest = "release-bundle.json";
 export const revisionDigest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -28,7 +30,7 @@ export const revisionDigest = (value: string) => createHash("sha256").update(val
 // across revisions while leaving room within Windows' path limit.
 export const revisionId = (value: string) => revisionDigest(value).slice(0, 16);
 export const sourceRevisionId = (contentKey: string, mode: ExtensionApiMode) =>
-  revisionId(`${contentKey}:${preparationHostIdentity()}:${mode.apiVersion}`);
+  revisionId(`${contentKey}:${preparationHostIdentity(mode)}`);
 export const preparedCacheRoot = () => join(resolvePstHome(), "cache", "extension-revisions");
 export const acceptedRevisionPath = (sourcePath: string) =>
   join(preparedCacheRoot(), "accepted", `${revisionDigest(resolve(sourcePath))}.json`);
@@ -55,9 +57,12 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-// Both installed and newly downloaded runtimes need explicit support for the build
-// and target APIs. Matching just the previous 0.6 host does not grant Records access.
-export const compatibleReleaseHost = (host: string, enginesPstdio: string, target = releaseBundleHost()) => {
+const compatibleBundle = (
+  host: string,
+  enginesPstdio: string,
+  target: string,
+  acceptsTarget: typeof supportsExtensionApiVersion,
+) => {
   const actual = host.split(":");
   const expected = target.split(":");
   const builtFor = actual[1];
@@ -75,23 +80,26 @@ export const compatibleReleaseHost = (host: string, enginesPstdio: string, targe
 
   return (
     supportsExtensionApiVersion(enginesPstdio, builtFor) &&
-    supportsExtensionApiVersion(enginesPstdio, api) &&
+    acceptsTarget(enginesPstdio, api) &&
     Bun.semver.order(builtFor, api) <= 0
   );
 };
+
+// A new download always needs explicit support for the target API.
+export const compatibleReleaseHost = (host: string, enginesPstdio: string, target = releaseBundleHost()) =>
+  compatibleBundle(host, enginesPstdio, target, supportsExtensionApiVersion);
 
 // A release install has no dependency tree to rebuild from. Additive API updates can
 // keep its verified runtime, but format, Bun build, platform and architecture must match.
 export const runsOnThisHost = (
   revision: PreparedExtensionRevision | null,
-  mode: ExtensionApiMode = revision?.extensionApiMode ?? recordsExtensionApi,
+  mode: ExtensionApiMode = revision?.extensionApiMode ?? legacyExtensionApi,
 ) => {
   if (!revision) return false;
-  if (revision.extensionApiMode && revision.extensionApiMode.apiVersion !== mode.apiVersion) return false;
-  if (revision.host === preparationHostIdentity())
+  if (!sameExtensionApi(revision.extensionApiMode ?? legacyExtensionApi, mode)) return false;
+  if (revision.host === preparationHostIdentity(mode))
     return (
-      typeof revision.manifest?.enginesPstdio === "string" &&
-      supportsExtensionApiVersion(revision.manifest.enginesPstdio, mode.apiVersion)
+      typeof revision.manifest?.enginesPstdio === "string" && canLoadOnProvider(revision.manifest.enginesPstdio, mode)
     );
   if (!revision.prebuiltRelease) return false;
   try {
@@ -99,7 +107,9 @@ export const runsOnThisHost = (
     return (
       typeof bundle.host === "string" &&
       typeof revision.manifest.enginesPstdio === "string" &&
-      compatibleReleaseHost(bundle.host, revision.manifest.enginesPstdio, releaseBundleHost(mode))
+      compatibleBundle(bundle.host, revision.manifest.enginesPstdio, releaseBundleHost(mode), (declared) =>
+        canLoadOnProvider(declared, mode),
+      )
     );
   } catch {
     return false;
@@ -111,10 +121,10 @@ export const runsOnThisHost = (
 export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | null, mode: ExtensionApiMode) => {
   if (
     !revision ||
-    (revision.extensionApiMode && revision.extensionApiMode.apiVersion !== mode.apiVersion) ||
+    (revision.extensionApiMode && !sameExtensionApi(revision.extensionApiMode, mode)) ||
     revision.prebuiltRelease ||
     typeof revision.host !== "string" ||
-    revision.host === preparationHostIdentity()
+    revision.host === preparationHostIdentity(mode)
   )
     return false;
   // Through 0.50 the snapshot layout was implicit. Both layouts store the
@@ -135,7 +145,7 @@ export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | nu
     extra === undefined &&
     typeof declared === "string" &&
     supportsExtensionApiVersion(declared, api) &&
-    supportsExtensionApiVersion(declared, mode.apiVersion) &&
+    canLoadOnProvider(declared, mode) &&
     Bun.semver.order(api, mode.apiVersion) <= 0
   );
 };
@@ -170,14 +180,17 @@ export const rebuildAdoptedSource = async (
 
 // Inspecting an adopted source must not start a build or import disabled code.
 // The loader rebuilds an inherited snapshot when it actually needs its callbacks.
-export const readAcceptedRevision = async (sourcePath: string, mode: ExtensionApiMode = recordsExtensionApi) => {
+export const readAcceptedRevision = async (sourcePath: string, mode: ExtensionApiMode = legacyExtensionApi) => {
   try {
     const revision: PreparedExtensionRevision = JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
-    // Older pointers lack a provider. Preserve the selected API when completing
-    // webviews or restoring the same revision after a failed reload.
-    revision.extensionApiMode ??= mode;
-    if (canRebuildAdoptedSource(revision, mode)) return revision;
+    // A pre-provider pointer belongs to PGlite. A dual-range 0.6 source may
+    // be rebuilt for Records, but its original executable must never be reused.
+    if (canRebuildAdoptedSource(revision, mode)) {
+      revision.extensionApiMode ??= mode;
+      return revision;
+    }
     if (!runsOnThisHost(revision, mode)) return null;
+    revision.extensionApiMode ??= legacyExtensionApi;
     await Promise.all([
       access(revision.entryPath),
       access(join(revision.packagePath, "package.json")),

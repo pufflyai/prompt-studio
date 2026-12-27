@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { type ExtensionApiMode, recordsExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi, sameExtensionApi } from "pst-api-contracts/extension-host";
 import { withFileMutationLock } from "pst-paths";
 import { hashExtensionSource } from "../authoring/hash-extension-source";
 import { bundleEntry } from "./bundle-entry";
@@ -30,7 +30,7 @@ import { revisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path
 const readRevisionInputs = (
   sourcePath: string,
   apiProvider?: ExtensionApiProvider,
-  extensionApiMode: ExtensionApiMode = recordsExtensionApi,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
   const read = readPackageManifest(sourcePath, { apiProvider, extensionApiMode });
   if (!read.manifest || !read.entryPath)
@@ -121,7 +121,13 @@ export const prepareRevision = async (
   let cached: PreparedExtensionRevision | undefined;
   try {
     const descriptor: PreparedExtensionRevision = JSON.parse(readFileSync(descriptorPath, "utf8"));
-    if (descriptor.host === preparationHostIdentity() && existsSync(descriptor.entryPath)) cached = descriptor;
+    if (
+      descriptor.id === inputs.id &&
+      descriptor.host === preparationHostIdentity(inputs.extensionApiMode) &&
+      sameExtensionApi(descriptor.extensionApiMode ?? legacyExtensionApi, inputs.extensionApiMode) &&
+      existsSync(descriptor.entryPath)
+    )
+      cached = { ...descriptor, extensionApiMode: inputs.extensionApiMode };
   } catch {}
   if (cached) {
     try {
@@ -152,7 +158,7 @@ export const prepareRevision = async (
     if (after.id !== inputs.id) throw new Error(changedWhilePreparing);
     const revision: PreparedExtensionRevision = {
       id: inputs.id,
-      host: preparationHostIdentity(),
+      host: preparationHostIdentity(inputs.extensionApiMode),
       packagePath,
       entryPath,
       sourceHash: inputs.sourceHash,
@@ -185,7 +191,7 @@ export const acceptRevision = (
   expectedState?: string | null,
 ) => {
   // A failed reload may need to restore a still-unbuilt inherited pointer.
-  const mode = revision.extensionApiMode ?? recordsExtensionApi;
+  const mode = revision.extensionApiMode ?? legacyExtensionApi;
   const restoring = typeof expectedState === "string" && canRebuildAdoptedSource(revision, mode);
   if (!restoring && (!runsOnThisHost(revision) || !existsSync(revision.entryPath)))
     throw new Error("Prepared extension revision is unavailable or incompatible.");
@@ -200,7 +206,11 @@ export const acceptRevision = (
     // inputs match, so a locally edited replacement never inherits it.
     const verifiedInstall =
       revision.verifiedInstall ??
-      (revision.contentKey && current?.contentKey === revision.contentKey ? current.verifiedInstall : undefined);
+      (revision.contentKey &&
+      current?.contentKey === revision.contentKey &&
+      sameExtensionApi(current.extensionApiMode ?? legacyExtensionApi, mode)
+        ? current.verifiedInstall
+        : undefined);
     // Match readAcceptedRevision for this provider. A concurrently adopted
     // snapshot still participates even when it needs to be rebuilt first.
     if (!runsOnThisHost(current, mode) && !canRebuildAdoptedSource(current, mode)) current = null;

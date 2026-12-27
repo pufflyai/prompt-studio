@@ -86,6 +86,11 @@ export default {
       version: null,
     });
     expect(enabled.status).toBe(200);
+    const metadata = await request("/extensions/ui");
+    expect(metadata.status).toBe(200);
+    const ui = await metadata.json();
+    expect(Object.hasOwn(ui, "requiresSavedViewKind")).toBe(records);
+    expect(ui.requiresSavedViewKind === true).toBe(records);
     const result = await (
       await request(`/extensions/commands/${owner}.command.exercise/execute`, { params: {} })
     ).json();

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { normalizeStorageDeclaration } from "./storage";
 
 test("storage declarations normalize plain log names and preserve only explicit text fields", () => {
@@ -41,7 +41,7 @@ test("the Records API admits only owner-relative kind declarations", () => {
       },
     },
   };
-  expect(normalizeStorageDeclaration(declaration)).toEqual(declaration);
+  expect(normalizeStorageDeclaration(declaration, recordsExtensionApi)).toEqual(declaration);
   for (const invalid of [
     { logs: ["runs"] },
     { kinds: {}, records: {} },
@@ -58,6 +58,7 @@ test("the Records API admits only owner-relative kind declarations", () => {
       },
     },
   ])
-    expect(() => normalizeStorageDeclaration(invalid)).toThrow();
+    expect(() => normalizeStorageDeclaration(invalid, recordsExtensionApi)).toThrow();
   expect(() => normalizeStorageDeclaration(declaration, legacyExtensionApi)).toThrow();
+  expect(() => normalizeStorageDeclaration(declaration)).toThrow();
 });

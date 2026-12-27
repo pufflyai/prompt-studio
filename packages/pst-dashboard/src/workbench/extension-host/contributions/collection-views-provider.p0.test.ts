@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
 import { createWorkbench } from "../../model";
-import { registerWorkbenchExtensionDataTableRenderers } from "./data-table-renderer-contributions";
-import { registerWorkbenchExtensionKanbanRenderers } from "./kanban-renderer-contributions";
+import { registerWorkbenchExtensionContributions } from "../host/workbench-extension-host";
+import { emptyWorkbenchExtensionMetadata } from "./extension-contributions";
 
-test("only collections with an extension-owned saved-view kind subscribe to remote settings", () => {
+const savedViewSubscriptions = (requiresSavedViewKind?: boolean) => {
   const workbench = createWorkbench();
-  const context = { projectId: "demo", workbench, executeCommand: async () => [] };
   const subscribed: string[] = [];
   const adapter = {
     createViewsProvider(record: { id: string }) {
@@ -13,22 +12,38 @@ test("only collections with an extension-owned saved-view kind subscribe to remo
       return { getSnapshot: () => undefined, subscribe: () => () => {} };
     },
   };
-  const collection = (id: string) => ({ id, title: id, extensionId: "demo.tasks", queryHandlerId: `${id}.query` });
-  const views = { kind: "shared-views" };
-  registerWorkbenchExtensionDataTableRenderers(
-    context,
-    [collection("table"), { ...collection("shared-table"), views }],
-    adapter,
+  const views = (["dataTable", "kanban", "resourceList"] as const).flatMap((kind) =>
+    [kind, `shared-${kind}`].map((id) => ({
+      id,
+      localId: id,
+      title: id,
+      extensionId: "demo.tasks",
+      body: { kind, queryHandlerId: `${id}.query`, views: kind === id ? undefined : { kind: "shared-views" } },
+    })),
   );
-  registerWorkbenchExtensionKanbanRenderers(
-    context,
-    [
-      collection("board"),
-      { ...collection("list"), kind: "resourceList" },
-      { ...collection("shared-board"), views },
-      { ...collection("shared-list"), kind: "resourceList", views },
-    ],
-    adapter,
-  );
-  expect(subscribed).toEqual(["shared-table", "shared-board", "shared-list"]);
+  const registration = registerWorkbenchExtensionContributions({
+    projectId: "demo",
+    workbench,
+    executeCommand: async () => [],
+    metadata: { ...emptyWorkbenchExtensionMetadata, views, requiresSavedViewKind },
+    dataTableAdapter: adapter,
+    kanbanAdapter: adapter,
+  });
+  registration.dispose();
+  return subscribed.sort();
+};
+
+test("native views on the default host retain shared settings without a saved-view kind", () => {
+  expect(savedViewSubscriptions()).toEqual([
+    "dataTable",
+    "kanban",
+    "resourceList",
+    "shared-dataTable",
+    "shared-kanban",
+    "shared-resourceList",
+  ]);
+});
+
+test("Records only subscribes collections with an extension-owned saved-view kind", () => {
+  expect(savedViewSubscriptions(true)).toEqual(["shared-dataTable", "shared-kanban", "shared-resourceList"]);
 });

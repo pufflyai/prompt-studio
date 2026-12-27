@@ -2,8 +2,10 @@ import { join } from "node:path";
 import type { ExtensionSourceKind } from "@pstdio/sdk/extensions";
 import {
   type ExtensionApiMode,
+  extensionApiIdentity,
   type HostExtensionDefinition,
-  recordsExtensionApi,
+  legacyExtensionApi,
+  sameExtensionApi,
 } from "pst-api-contracts/extension-host";
 import { remapPackageAssets } from "../artifacts/remap-package-assets";
 import type { ExtensionDiagnostic } from "../types/runtime";
@@ -108,7 +110,7 @@ const loadDefinition = async (
 };
 
 // Synchronous authoring API. The running host uses inspectExtensionLoadKey in its worker.
-export const extensionLoadKey = (packagePath: string, extensionApiMode: ExtensionApiMode = recordsExtensionApi) => {
+export const extensionLoadKey = (packagePath: string, extensionApiMode: ExtensionApiMode = legacyExtensionApi) => {
   const unavailable = unavailableManifestLoadKey(packagePath, { extensionApiMode });
   if (unavailable) return unavailable;
   try {
@@ -119,9 +121,10 @@ export const extensionLoadKey = (packagePath: string, extensionApiMode: Extensio
 };
 
 const preparedApiError = (revision: PreparedExtensionRevision | undefined, mode: ExtensionApiMode) => {
-  const prepared = revision?.extensionApiMode;
-  return prepared && prepared.apiVersion !== mode.apiVersion
-    ? `Prepared extension targets API ${prepared.apiVersion}; this provider exposes ${mode.apiVersion}`
+  if (!revision || canRebuildAdoptedSource(revision, mode)) return null;
+  const prepared = revision.extensionApiMode ?? legacyExtensionApi;
+  return !sameExtensionApi(prepared, mode)
+    ? `Prepared extension targets API ${extensionApiIdentity(prepared)}; this provider exposes ${extensionApiIdentity(mode)}`
     : null;
 };
 
@@ -153,7 +156,7 @@ export const loadExtensionPackage = async (
   if (!manifest || !entryPath) return null;
 
   const sourceKind = pkg.sourceKind ?? "local_path";
-  const extensionApiMode = options.extensionApiMode ?? recordsExtensionApi;
+  const extensionApiMode = options.extensionApiMode ?? legacyExtensionApi;
   let definition: HostExtensionDefinition = {};
 
   // Incompatible tools keep their identity for recovery without importing their code.
