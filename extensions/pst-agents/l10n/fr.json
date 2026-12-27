@@ -70,6 +70,7 @@
   "routines.fourHours": "Toutes les quatre heures",
   "routines.twoHours": "Toutes les deux heures",
   "routines.hourly": "Toutes les heures",
+  "routines.weekly": "Tous les lundis",
   "routines.daily": "Chaque jour à",
   "routines.enabled": "Activée",
   "routines.paused": "En pause",
