@@ -234,7 +234,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     const reportError = (error: unknown) => {
       if (!mountFailed && isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
     };
-    const connect = ({ runtimeUrl, moduleUrl, styles, html }: FrameAssets) => {
+    const connect = ({ runtimeUrl, moduleUrl, styles }: FrameAssets) => {
       if (!isCurrent()) return;
       initializedRef.current = false;
       remoteRef.current = null;
@@ -243,8 +243,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
       // A sandboxed iframe without allow-same-origin posts messages with origin "null".
       // Leaving the iframe src attribute empty lets rimless validate the guest by
       // contentWindow identity while still loading the API-owned runtime document.
-      if (html !== undefined) iframe.srcdoc = html;
-      else iframe.contentWindow?.location.replace(runtimeUrl);
+      iframe.contentWindow?.location.replace(runtimeUrl);
 
       connection
         .then(async (conn) => {

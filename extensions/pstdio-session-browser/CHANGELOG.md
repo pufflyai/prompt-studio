@@ -1,5 +1,14 @@
 # pstdio-session-browser
 
+## 0.7.2
+
+_2026-12-26_
+
+### Patch Changes
+
+- f62b372: Show a clock or bot in Sessions when automation or another agent started the conversation.
+- b305722: Keep completed preview tours closed and failed views recoverable, keep dragged items solid and in line with their list while the others slide aside, and keep fixed tree rows still during drag and drop. Navigation groups, status widgets, project tabs and tools make room without covering each other. Carry a whole panel under the pointer while its neighbors slide aside, and put Navigation, Main and Side in any order from left to right. Edit queued messages directly in the chat input. Project mode now opens former bottom tabs in Side.
+
 ## 0.7.1
 
 _2026-12-23_

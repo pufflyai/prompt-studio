@@ -2,29 +2,24 @@
 
 Proposed: 2026-12-14
 
-Status: Proposed, pending a hosted preview run.
+Status: Superseded by scoped preview frames. Deployment requires a controller with frame support.
 
-## External limitation
+## Why the workaround failed
 
-The pinned workspace controller applies `frame-ancestors 'none'` to top-level
-preview responses. A sandboxed extension frame also has an opaque origin.
-Its module requests cannot use the preview session or the API's normal CORS
-response through this controller. Chrome reproduced a failed Home import.
+The original controller denied framing on every top-level preview response.
+The sandbox has an opaque origin, so its module imports cannot use the parent
+session cookie. Fetching the document, scripts and styles in the parent and
+passing them as inline data preserved isolation but lost the module base URL.
+Marmalade could fetch its script and still fail to resolve its artwork.
+Embedding images would leave relative script imports and CSS files broken.
 
-## Temporary workaround
+## Replacement
 
-Only the disposable project preview marks its dashboard to fetch the runtime,
-bundled entry module and styles through the existing same-origin preview grant.
-The host loads the runtime as a sandboxed srcdoc and passes modules and
-styles as data URLs. Only the guest imports the script, using a temporary
-object URL so an error stack cannot repeat the entire bundle in every frame.
-The preview builds each view as a single module. It groups shared dashboard
-scripts and queues fetches to leave capacity on the workspace relay. The iframe permissions and capability checks stay in place.
-This costs memory and cannot resolve arbitrary relative imports or extra assets
-from a data or object URL. Ordinary dashboard sessions keep the direct asset URLs.
+The authenticated dashboard requests a read-only controller path for one
+signed webview. The controller checks the preview grant and the API checks
+the webview signature. The guest navigates to the runtime document and loads
+ordinary ES modules. Stylesheet redirects stay under the same path so fonts,
+images and split chunks resolve from their actual locations.
 
-## Removal
-
-Once the controller supports authenticated sandbox frames and their module
-requests, verify Home and a second extension in a hosted preview. Remove the
-marker, asset conversion helpers and conditional frame initialization together.
+Keep preview URLs out of logs. Deploy the pinned controller before using
+this checkout for Cloud previews. See the [Cloud deployment guide](../../infra/helm/README.md).
