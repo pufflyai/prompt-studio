@@ -80,25 +80,13 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     const editor = page.locator(".monaco-editor").filter({ visible: true });
     await expect(editor).toBeVisible();
     await expect(page).toHaveURL(/document=README.md/);
-    const formRequested = Promise.withResolvers<void>();
-    const releaseForm = Promise.withResolvers<void>();
-    await page.route("**/*.command.read-form/execute", async (route) => {
-      formRequested.resolve();
-      await releaseForm.promise;
-      await route.continue();
-    });
-    try {
-      await openViewActions(page);
-      await viewAction(page, "Rename workspace").click();
-      await formRequested.promise;
-      const action = page.frameLocator('iframe[title="Workspace action"]');
-      await expect(action.getByText("Loading workspace…", { exact: true })).toBeVisible();
-      await action.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(page).toHaveURL(/document=README.md/);
-    } finally {
-      releaseForm.resolve();
-      await page.unrouteAll({ behavior: "wait" });
-    }
+    await openViewActions(page);
+    await viewAction(page, "Rename workspace").click();
+    const rename = page.getByRole("dialog");
+    await expect(rename.getByRole("textbox", { name: "Name" })).toBeVisible();
+    await rename.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(rename).toHaveCount(0);
+    await expect(page).toHaveURL(/document=README.md/);
     await expectWorkspaceDocument(page, "README.md");
     await expect(editor.locator(".view-lines")).toContainText("Workspace files e2e");
     const writes = () => commands.filter((id) => id.includes(".view.file.file.save/")).length;

@@ -52,7 +52,6 @@ test("file explorer updates externally and creates and confirms deletion over it
       await row.click({ button: "right" });
       await page.getByRole("menuitem", { name: "Delete file", exact: true }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
-      await expect(page.locator('iframe[title="Workspace action"]')).toHaveCount(0);
       await expect(
         page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).filter({ hasText: "Close" }),
       ).toBeVisible();
@@ -159,8 +158,8 @@ test("Files shows the tree beside the editor or one pane at a time on narrow scr
     await tree.locator('[data-tree-list-node-id="first.txt"]').click();
     await expect(editor).toBeVisible();
     await expect(tree).toBeHidden();
-    const back = page.getByRole("button", { name: "Back to Files", exact: true });
-    await expect(back).toHaveText("Back to Files");
+    // The switch in the view's row of controls leads back to the tree.
+    const back = page.getByRole("button", { name: "Files", exact: true });
     await expect(back).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 390, height: 780 });
     await expect(back).toBeInViewport({ ratio: 1 });
@@ -170,7 +169,7 @@ test("Files shows the tree beside the editor or one pane at a time on narrow scr
     await tree.locator('[data-tree-list-node-id="first.txt"]').click();
     await expect(editor).toBeVisible();
     await expect(tree).toBeHidden();
-    await page.getByRole("button", { name: "Back to Files", exact: true }).click();
+    await back.click();
     await tree.locator('[data-tree-list-node-id="second.txt"]').click();
     await expect(editor).toBeVisible();
     await expect(tree).toBeHidden();

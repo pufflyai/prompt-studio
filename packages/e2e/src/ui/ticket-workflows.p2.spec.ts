@@ -6,7 +6,7 @@ import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-a
 import { openViewActions, viewAction } from "../helpers/view-actions";
 import { type APIRequestContext, test as base, expect, type Page } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { clickTicketGroupAction, openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 
 const repoRoot = resolve(import.meta.dirname, "../../../..");
 const fakeHarness = "pstdio.workbench-fixture.harness.fake";
@@ -92,17 +92,12 @@ const openTicket = async (page: Page, projectId: string) => {
 test("refreshes ticket files after creating a file", async ({ page, fixture }) => {
   await openTicket(page, fixture.project.id);
   await expect(page.getByRole("tab", { name: "Ticket", exact: true })).toHaveCount(0);
-  await page
-    .locator('[data-workbench-region="sidenav"]')
-    .getByRole("option", {
-      name: new RegExp(fixture.ticket.shorthand),
-    })
-    .click({ button: "right" });
+  const panel = await openTicketPanel(page);
   const fileResponse = page.waitForResponse(
     (response) =>
       response.url().includes("command.create-ticket-file/execute") && response.request().method() === "POST",
   );
-  await page.getByRole("menuitem", { name: "New file", exact: true }).click();
+  await clickTicketGroupAction(panel, "Files", "New file");
   const file = (await (await fileResponse).json()).outcome.value as { name: string };
   await expect(page.getByRole("option", { name: file.name, exact: true })).toBeVisible();
   await page.getByRole("option", { name: file.name, exact: true }).click();
@@ -119,6 +114,7 @@ for (const action of ["Delete workspace"]) {
       { ticket: fixture.ticket.id, provider_id: "pstdio.worktree", params: { base: "HEAD" } },
     );
     await openTicket(page, fixture.project.id);
+    await openTicketPanel(page);
     const workspaceRow = page
       .getByRole("option")
       .filter({ has: page.getByText(workspace.workspace_shorthand, { exact: true }) });

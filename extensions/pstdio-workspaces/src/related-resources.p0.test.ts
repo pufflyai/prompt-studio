@@ -40,6 +40,7 @@ test("lists each session of the workspace once, linked or not", async () => {
   expect(queries).toMatchObject([{ workspaceId: "workspace" }]);
   expect(rows.map(({ resource }) => resource?.id)).toEqual(["linked", "started-here"]);
   expect(rows.map(({ attributes }) => attributes.resourceType)).toEqual(["session", "session"]);
+  expect(rows[1].resource?.metadata).toEqual({ status: "completed" });
 });
 
 test("opening project Files opens the file view by itself", () => {
