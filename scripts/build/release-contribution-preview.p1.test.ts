@@ -55,8 +55,7 @@ test("the shipping registry runtime and bundled starters use the shipping host's
     }));
     await Bun.write(join(temp, "extension.ts"), `
       export default {
-        storageIndexes: [{ name: "notes", fields: { title: { path: ["title"], type: "string" } },
-          orderBy: [{ field: "title", direction: "asc" }] }],
+        storage: { kinds: { notes: { indexes: [{ equality: ["title"], orderBy: ["position"] }] } } },
       };`);
     const { manifest, sha256, bytes } = await packExtension(temp);
     const artifacts = await buildRegistryReleaseArtifacts(
