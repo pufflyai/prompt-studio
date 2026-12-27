@@ -306,7 +306,9 @@ export const verify = async (pair: Pair) => {
     return sync.state === "synced" && sync.pendingItems === 0;
   });
   // Force another discovery after upload and observe through a complete fixture renewal period.
-  await request(pair, member, `/v1/account/projects/${pair.projectId}/retry`, {});
+  const retry = await request(pair, member, `/v1/account/projects/${pair.projectId}/retry`, {});
+  assert.ok([200, 400, 401, 403].includes(retry.status), `Unexpected rediscovery response: ${retry.status}`);
+  await evidence(pair, "removed member attempted rediscovery", { status: retry.status });
   const observeUntil = Date.now() + 30_000;
   do {
     await pause(2_000);
