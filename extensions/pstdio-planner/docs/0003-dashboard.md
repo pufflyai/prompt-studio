@@ -59,22 +59,11 @@ To find a ticket quickly, search for it in the command palette. Tickets have the
 
 ## Ticket page
 
-The ticket page has three parts: the ticket's sidebar, the editor, and the Properties panel.
+The ticket page shows the ticket's description, its Activity below it, and a floating **Properties** button. The project sidebar stays in place while you work on a ticket. Opening a ticket from the board shows the same page in the Side Panel.
 
-### Sidebar
+### Description and files
 
-The sidebar lists, from top to bottom:
-
-- The ticket itself. Select it to edit the ticket's description.
-- **Needs attention** collects ticket actions that need a person. It currently shows review requests and their open count. Select it to answer them while the sidebar stays visible. See [Needs attention](0006-review-requests.md).
-- The **Files** section lists extra Markdown files that belong to the ticket, and its image attachments. Choose **New file** to add a file. Right-click a file to rename or delete it. Images open in a read-only preview.
-- The **Sub-tickets** section appears when the ticket has sub-tickets.
-- The **Workspaces** section lists only workspaces explicitly linked to the ticket. The project folder appears only when linked. Tickets without linked workspaces hide this section. Choose **Create workspace** from the ticket menu to add one. See [Starting work](0002-starting-work.md#workspaces-on-a-ticket).
-- The **Sessions** section lists the agent sessions linked to the ticket, including implementation, review, refine, and sub-ticket sessions.
-
-### Editor
-
-The editor shows the document you selected in the sidebar: the description, a ticket file, or an image. Edit the description and ticket files there.
+Edit the description on the page. Open a ticket file from Properties to edit it in the same place, or select an image to preview it.
 
 Selecting a saved document puts it in the page URL. Open the menu after the ticket name in the header and choose **Copy link** to copy that URL. Reload, Back, and Forward restore that document. File links keep working after a rename. A deleted document shows an unavailable error.
 
@@ -82,7 +71,14 @@ Chat links to `.pstdio/extension-storage/pstdio.planner/tickets/<ticket>/ticket.
 
 ### Properties
 
-The Properties panel opens beside the editor. It shows the ticket's ID, its created and updated times, review links, status, dependencies, parent, and tags. It also shows the blocked reason when the ticket is blocked. Change the status and the tags here. You can also copy the ID from the panel.
+Select **Properties** to open a panel with everything that belongs to the ticket. Each group can be collapsed:
+
+- **Properties** shows the ticket's ID, its created and updated times, review links, status, dependencies, parent, and tags. It also shows the blocked reason when the ticket is blocked. Change the status and the tags here. You can also copy the ID.
+- **Needs attention** collects ticket actions that need a person. It currently shows review requests and their open count. See [Needs attention](0006-review-requests.md).
+- **Files** lists extra Markdown files that belong to the ticket, and its image attachments. Choose **New file** to add a file. Right-click a file to rename or delete it. While a file is open, the ticket itself is listed first, so you can go back to its description.
+- **Sub-tickets** appears when the ticket has sub-tickets.
+- **Workspaces** lists only workspaces explicitly linked to the ticket. The project folder appears only when linked. Choose **Create workspace** from the ticket menu to add one. See [Starting work](0002-starting-work.md#workspaces-on-a-ticket).
+- **Sessions** lists the agent sessions linked to the ticket, including implementation, review, refine, and sub-ticket sessions.
 
 ### Ticket actions
 
@@ -120,4 +116,4 @@ Archiving or deleting a ticket deletes linked workspaces once no active ticket u
 
 **Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. Failures are recorded in the archived ticket’s Activity. After a ticket is deleted, check the workspace list for any remaining folders and use `pst logs` to diagnose cleanup failures.
 
-*Updated at: 2026-12-17*
+*Updated at: 2026-12-27*

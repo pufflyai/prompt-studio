@@ -1,20 +1,22 @@
 import {
   defineNavigationTree,
-  defineView,
   l10n,
   type NavigationTarget,
   workbenchCommands,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { refreshEvents } from "./events";
 import { workspaceResource } from "./model";
-import { workspaceCommands, workspacePages } from "./refs";
+import { treePresentation } from "./presentations";
+import { workspacePages } from "./refs";
+import { renderWorkspaceRow } from "./row-content";
 
-export const sidebarView = defineView({
+export const sidebarView = defineComponentView({
   id: "sidebar",
   title: l10n("sidebar.title", "Project Workspaces"),
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     refreshEvents,
     defaultExpandedSectionIds: ["project-workspaces"],
     async body(ctx) {
@@ -48,14 +50,7 @@ export const sidebarView = defineView({
               canHide: true,
               canReorder: true,
               target: { kind: "page", page: workspacePages.list },
-              contextMenuActions: [
-                {
-                  id: "create-workspace",
-                  label: l10n("action.create", "Create workspace"),
-                  icon: "plus",
-                  command: workspaceCommands.create,
-                },
-              ],
+              ...renderWorkspaceRow(),
             },
           ],
         },

@@ -13,7 +13,7 @@ import { useTreeActionInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
 import { createTreeNavigator } from "./tree-navigator";
 import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
-import { useTreeViewState } from "./tree-presentation-state";
+import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
 import { useTreeWorkbenchContext } from "./tree-workbench-context";
 import { useTreeData } from "./use-tree-data";
@@ -221,6 +221,7 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
     childrenByNodeId,
   });
 
+  useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
   const levelTransition = useSidenavLevelTransition(workbench, isSidenav, loading || Boolean(treeState.loading));
 
   const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
@@ -260,7 +261,6 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
     visibilityOpen,
     setVisibilityOpen,
     presentation,
-    restore: { key: presentationKey, query, top: presentation.scrollTop },
     treeState,
     initial: !body.length && !header.length && !footer.length,
     error,

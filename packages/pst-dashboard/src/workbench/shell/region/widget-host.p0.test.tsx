@@ -11,7 +11,9 @@ describe("WorkbenchWidgetHost", () => {
     { title: "attached document", document: "summary", tree: false, auxiliary: false, activity: false },
     { title: "resource navigation", document: undefined, tree: true, auxiliary: false, activity: false },
     { title: "auxiliary view moved into Main", document: undefined, tree: false, auxiliary: true, activity: false },
-  ])("$title scopes Activity to the resource document", ({ document, tree, auxiliary, activity }) => {
+    { title: "placed under the document", document: undefined, placed: true, activity: true },
+    { title: "placed, with an attached document open", document: "summary", placed: true, activity: false },
+  ])("$title scopes Activity to the resource document", ({ document, tree, auxiliary, placed, activity }) => {
     const workbench = createWorkbench();
     workbench.modes.registerMode({ id: "project", label: "Project", activate() {} });
     workbench.resources.registerKind({
@@ -26,6 +28,9 @@ describe("WorkbenchWidgetHost", () => {
       body: tree
         ? { kind: "tree", getBody: () => [], getChildren: () => [] }
         : { kind: "react", render: () => <span>Document</span> },
+      ...(placed && {
+        content: { extensionId: "example.notes", children: [{ kind: "body" as const }, { kind: "activity" as const }] },
+      }),
     });
     workbench.views.registerView({
       id: "attention",

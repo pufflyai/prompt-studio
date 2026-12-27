@@ -2,14 +2,13 @@ import {
   accountEvents,
   defineCommand,
   definePage,
-  defineView,
   type Localizable,
   l10n,
   type PlacementTabPresentation,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { refresh } from "./commands";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import {
   cancelDeployedWorkspace,
   deployedName,
@@ -25,7 +24,6 @@ import {
   projectDeployedMachineResource,
   recordMachineAction,
 } from "./deployed-machine-resource";
-import { openDeployedPreview } from "./deployed-preview";
 import {
   deployedInstanceTarget,
   deployedMachineId,
@@ -35,7 +33,8 @@ import {
   workspaceMutationSignIn,
 } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
-import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
+import { filePresentation } from "./presentations";
+import { changed, deployedMachineKind } from "./resources";
 import { monitoringRangeParam } from "./workspace-monitoring-range";
 import { workspaceMonitoringDetailView } from "./workspace-monitoring-view";
 
@@ -103,7 +102,6 @@ export const stopDeployedWorkspace = defineCommand({
   cli: true,
   title: l10n("cloud-workspaces.stop-workspace", "Shut down workspace"),
   mutating: true,
-  menus: [{ slot: deployedMachineActionsSlot, icon: "square", when: { metadata: { canStop: true } } }],
   params: {
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), resolvedFrom: "resource" }),
     expectedCloudSignIn: expectedCloudSignInParam,
@@ -154,12 +152,12 @@ export const deployedMachineLogs = defineCommand({
 });
 
 function logView(id: string, title: Localizable<string>, read: typeof readTestOutput, empty: string) {
-  return defineView({
+  return defineComponentView({
     id,
     title,
     icon: "file",
-    body: {
-      kind: "file",
+    presentation: filePresentation,
+    source: {
       refreshEvents: [changed, accountEvents.changed],
       async load(ctx, { renderer }) {
         const machineId = deployedMachineId(renderer.resource?.id);
@@ -194,57 +192,7 @@ export const deployedWorkspaceLogsView = logView(
   "No logs yet",
 );
 
-const machineTab = (label: Localizable<string>) =>
-  ({
-    query(_ctx, { renderer }) {
-      const machineId = deployedMachineId(renderer.resource?.id);
-      const expectedCloudSignIn = workspaceMutationSignIn(renderer.resource);
-      return {
-        label,
-        menu: [
-          {
-            id: "actions",
-            rows: [
-              ...(renderer.resource?.metadata?.projectPreview === true && renderer.resource.id
-                ? [
-                    {
-                      id: "preview",
-                      label: openDeployedPreview.title,
-                      icon: "external-link",
-                      action: {
-                        kind: "command" as const,
-                        target: { command: openDeployedPreview.ref, params: { machineId: renderer.resource.id } },
-                      },
-                    },
-                  ]
-                : []),
-              ...(renderer.resource?.metadata?.canStop === true && machineId
-                ? [
-                    {
-                      id: "stop",
-                      label: l10n("cloud-workspaces.stop-workspace", "Shut down workspace"),
-                      icon: "square",
-                      action: {
-                        kind: "command" as const,
-                        target: {
-                          command: stopDeployedWorkspace.ref,
-                          params: { machineId, ...(expectedCloudSignIn && { expectedCloudSignIn }) },
-                        },
-                      },
-                    },
-                  ]
-                : []),
-              {
-                id: "refresh",
-                label: l10n("cloud-workspaces.refresh", "Refresh"),
-                action: { kind: "command" as const, target: { command: refresh.ref } },
-              },
-            ],
-          },
-        ],
-      };
-    },
-  }) satisfies PlacementTabPresentation;
+const machineTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
 
 export const deployedMachinePage = definePage({
   id: "deployed-machine",

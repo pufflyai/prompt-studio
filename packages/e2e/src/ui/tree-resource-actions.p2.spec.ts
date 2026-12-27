@@ -7,7 +7,7 @@ import {
 } from "../helpers/planner-api";
 import { type APIRequestContext, expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 import {
   createResourceActionsProject,
   expectResourceMenuItems,
@@ -48,22 +48,16 @@ test("tree menus act on an inactive sub-ticket and preserve the open ticket", as
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await sidenav.getByRole("option", { name: "Tickets", exact: true }).first().click();
     await openTicketInMain(page, page.getByTestId("renderer-card").getByText(parent.title, { exact: true }));
-    const parentRow = sidenav.getByRole("option", { name: `${parent.shorthand} ${parent.title}` });
-    const childRow = sidenav.getByRole("option", { name: `${child.shorthand} ${child.title}` });
-    await expect(parentRow).toBeVisible();
+    const panel = await openTicketPanel(page);
+    const childRow = panel.getByRole("option", { name: `${child.shorthand} ${child.title}` });
     const openedUrl = page.url();
 
-    await parentRow.click({ button: "right" });
-    await expectResourceMenuItems(page, ["Implement ticket", "Refine ticket", "Archive"]);
-    await expect(page.getByRole("menu")).toHaveCount(1);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
     await childRow.click({ button: "right" });
     await expectResourceMenuItems(page, ["Archive"]);
     await expect(page).toHaveURL(openedUrl);
     await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
     await expect(childRow).toHaveCount(0);
-    await expect(parentRow).toBeVisible();
+    await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toContainText(parent.title);
     await expect(page).toHaveURL(openedUrl);
     expect((await getPlannerTicket(request, apiBase, project.id, child.id))?.archived).toBe(true);
     expect((await getPlannerTicket(request, apiBase, project.id, parent.id))?.archived).toBe(false);
@@ -98,7 +92,8 @@ test("tree file menus rename and delete files while workspace menus delete the c
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await sidenav.getByRole("option", { name: "Tickets", exact: true }).first().click();
     await openTicketInMain(page, page.getByTestId("renderer-card").getByText(ticket.title, { exact: true }));
-    const fileRow = sidenav.getByRole("option", { name: "notes.md" });
+    const panel = await openTicketPanel(page);
+    const fileRow = panel.getByRole("option", { name: "notes.md" });
     await fileRow.click();
     await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toContainText(fileContent);
     await expect(fileRow).toHaveAttribute("aria-selected", "true");
@@ -111,12 +106,12 @@ test("tree file menus rename and delete files while workspace menus delete the c
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox").fill("summary");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
-    const renamedRow = sidenav.getByRole("option", { name: "summary.md" });
+    const renamedRow = panel.getByRole("option", { name: "summary.md" });
     await expect(renamedRow).toBeVisible();
     await expect(renamedRow).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(openedUrl);
 
-    const workspaceRow = sidenav.getByRole("option", { name: attempt.workspace.workspace_shorthand });
+    const workspaceRow = panel.getByRole("option", { name: attempt.workspace.workspace_shorthand });
     await workspaceRow.click({ button: "right" });
     await expectResourceMenuItems(page, ["Open terminal", "Rename workspace", "Delete workspace"]);
     await expect(page.getByRole("menu")).toHaveCount(1);
@@ -142,10 +137,6 @@ test("tree file menus rename and delete files while workspace menus delete the c
     // Deleting the open file returns the editor to the ticket body.
     await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toContainText(ticket.title);
     await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).not.toContainText(fileContent);
-    await expect(sidenav.getByRole("option", { name: `${ticket.shorthand} ${ticket.title}` })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     // Explicit handler navigation qualifies the destination with its project owner.
     const ticketUrl = new URL(openedUrl);
     ticketUrl.searchParams.delete("document");

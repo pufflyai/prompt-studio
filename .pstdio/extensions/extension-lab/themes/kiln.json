@@ -2,14 +2,14 @@
   "name": "kiln",
   "type": "dark",
   "colors": {
-    "editor.background": "#22252a",
-    "editor.foreground": "#eceef0",
-    "sideBar.background": "#292d32",
-    "panel.background": "#292d32",
-    "editorWidget.background": "#292d32",
-    "focusBorder": "#f7b279",
-    "button.background": "#f7b279",
-    "button.foreground": "#22252a"
+    "editor.background": "#282828",
+    "editor.foreground": "#e6e6e6",
+    "sideBar.background": "#303030",
+    "panel.background": "#303030",
+    "editorWidget.background": "#303030",
+    "focusBorder": "#6d9be0",
+    "button.background": "#4772b3",
+    "button.foreground": "#ffffff"
   },
   "pstdio": {
     "uiCore": {

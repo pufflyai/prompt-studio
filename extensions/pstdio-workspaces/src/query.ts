@@ -42,7 +42,8 @@ export const sessionRows = (sessions: ExtensionSession[], projectId: string): Re
       title: session.title || "Session",
       icon: presentation.icon,
       target,
-      resource: { ...target.resource!, ...presentation },
+      // Session actions read the status, for example to explain why a running one cannot be deleted.
+      resource: { ...target.resource!, ...presentation, metadata: { status: session.status } },
       attributes: { status: session.status, harness: session.agent ?? "", date: session.createdAt },
     };
   });

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { openOwnedViewMenu } from "../../model/controllers/panel-menus/open-view-menu";
 import { placesActivity } from "../../renderers/places-activity";
+import { viewPresentsResourceActivity } from "../region/resource-activity-presentation";
 import { useComposerReferences } from "../resource-links/composer-references";
 import { resourceActivityOutbox } from "./resource-activity-outbox";
 
@@ -29,7 +30,8 @@ export const useMarkdownActivity = (
   const menu =
     viewId &&
     workbench.viewMenus.listViewMenus().find((menu) => menu.ownerViewId === viewId && menu.purpose === "activity");
-  const inline = Boolean(viewId && placesActivity(workbench.views.getView(viewId)));
+  const view = viewId ? workbench.views.getView(viewId) : undefined;
+  const inline = placesActivity(view) && viewPresentsResourceActivity(workbench, view, resource);
   const activity = shared && resource && workbench.resources.getKind(resource.type, resource.extensionId)?.activity;
   const [allowed, setAllowed] = useState<ResourceRef>();
   useEffect(() => {

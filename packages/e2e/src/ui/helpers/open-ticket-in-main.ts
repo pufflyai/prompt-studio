@@ -20,6 +20,25 @@ export const openSelectedTicketInMain = (page: Page) =>
     await workbench.navigation.openTarget({ ...target, region: "main" });
   });
 
+/** Files, related tickets, workspaces and sessions are in the open ticket's Properties panel. */
+export const openTicketPanel = async (page: Page) => {
+  const main = page.locator('[data-workbench-panel="main"]');
+  // A retained page keeps its own hidden panel.
+  const panel = main.locator('[data-view-panel="ticket.properties"]').filter({ visible: true });
+  const open = main.getByRole("button", { name: "Properties", exact: true }).filter({ visible: true });
+  await expect(panel.or(open).first()).toBeVisible();
+  if (!(await panel.isVisible())) await open.click();
+  await expect(panel).toBeVisible();
+  return panel;
+};
+
+/** The group's buttons appear on hover, once the ticket's links have loaded. */
+export const clickTicketGroupAction = async (panel: Locator, group: string, name: string) => {
+  await expect(panel.getByRole("button", { name, exact: true, includeHidden: true })).toHaveCount(1);
+  await panel.getByText(group, { exact: true }).hover();
+  await panel.getByRole("button", { name, exact: true }).click();
+};
+
 export const openTicketInMain = async (page: Page, card: Locator) => {
   await card.click();
   const side = page.locator('[data-workbench-panel="side"]');

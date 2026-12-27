@@ -5,7 +5,8 @@ import type {
   RendererContext,
   ResourceRef,
 } from "@pstdio/sdk/extensions";
-import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineCommand, definePage, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { z } from "zod";
 import {
   agentSettingsView,
@@ -16,6 +17,7 @@ import {
 import { configure, identityUpdate, memoryApply, ownedAgent, selectedAgentId } from "./commands";
 import { type MemoryOperation, readMemory } from "./memory";
 import { activityPageReference } from "./navigation";
+import { controlsPresentation } from "./presentations";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
 import { runView } from "./run-review";
 import { runKind } from "./runs";
@@ -43,11 +45,11 @@ const agentParam = params.text({ resolvedFrom: "resource" });
 const currentRevision = (renderer: RendererContext) => z.string().parse(renderer.resource?.metadata?.revision);
 const resourceId = (renderer: RendererContext) => z.string().parse(renderer.resource?.id);
 
-const settingsView = defineView({
+const settingsView = defineComponentView({
   id: settingsPageId,
   title: l10n("agents.configuration", "Supervisor configuration"),
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
       if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
@@ -67,11 +69,11 @@ const settingsView = defineView({
   },
 });
 
-const identityView = defineView({
+const identityView = defineComponentView({
   id: identityPageId,
   title: l10n("agents.identity", "Instructions"),
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
       const { markdown } = await readIdentity(ctx.storage, agent.id, currentRevision(renderer));
@@ -102,11 +104,11 @@ const deletedEntryChoice = (id: string) => `deleted:${id}`;
 const newEntry = "newEntry";
 const reviewedRevision = "reviewedRevision";
 
-const memoryView = defineView({
+const memoryView = defineComponentView({
   id: memoryPageId,
   title: l10n("agents.memory", "Memory"),
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
       const revision = currentRevision(renderer);

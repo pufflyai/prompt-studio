@@ -2,34 +2,52 @@ import {
   type CommandContext,
   defineCommand,
   type JsonObject,
+  type JsonValue,
   l10n,
   params,
   type ResourceAnchor,
   workbenchCommands,
-  workbenchResourceKinds,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { selectionAfterDelete } from "./file-selection";
 import { requireWorkspace } from "./files";
 import { filePath, workspaceTarget } from "./model";
-import { workspacePages } from "./refs";
 
-const showForm = (ctx: CommandContext, operation: string, workspaceId?: string, path?: string) =>
-  ctx.navigation.open({
-    kind: "dialog",
-    page: workspacePages.form,
-    params: {
-      operation,
-      ...(workspaceId ? { "workspace-id": workspaceId } : {}),
-      ...(path ? { path } : {}),
-      ...(filePath(ctx.resource) ? { selected: filePath(ctx.resource)! } : {}),
-    },
-  });
-const mutableWhen = {
-  resourceType: [workbenchResourceKinds.workspace],
-  metadata: { workspaceReadOnly: false, workspaceIsDefault: false },
+const renameWorkspace = async (ctx: CommandContext, input: { id: string; name: string }) => {
+  const current = await requireWorkspace(ctx, undefined, input.id);
+  if (current.isDefault) throw new Error("The project folder cannot be renamed here.");
+  const workspace = await ctx.workspaces.rename(input.id, { name: input.name });
+  await ctx.events.emit(changed, {});
+  return workspace;
 };
+const createWorkspace = async (
+  ctx: CommandContext,
+  input: { providerId: string; params?: JsonObject; anchors?: ResourceAnchor[]; shorthandBase?: string },
+) => {
+  const { providerId, params: values, anchors, shorthandBase } = input;
+  const workspace = await ctx.workspaces.create({ providerId, params: values, anchors, shorthandBase });
+  await ctx.events.emit(changed, {});
+  ctx.navigation.open(workspaceTarget(workspace, ctx.project.id));
+  return workspace;
+};
+/** The host asks for the workspace type and its values before it runs this. */
+export const createForm = defineCommand({
+  id: "create-form",
+  title: l10n("page.create", "Create workspace"),
+  mutating: true,
+  params: {
+    workspace: params.workspace({ required: true, label: l10n("params.workspaceType", "Workspace type") }),
+    anchors: params.json({ resolvedFrom: "resource" }),
+    shorthandBase: params.text({ resolvedFrom: "resource" }),
+  },
+  run: (ctx, args) =>
+    createWorkspace(ctx, {
+      ...args.workspace,
+      anchors: args.anchors as ResourceAnchor[] | undefined,
+      shorthandBase: args.shorthandBase,
+    }),
+});
+
 export const showCreate = defineCommand({
   id: "show-create",
   title: "New workspace",
@@ -47,11 +65,13 @@ export const showCreate = defineCommand({
       return;
     }
     ctx.navigation.open({
-      kind: "dialog",
-      page: workspacePages.create,
-      params: {
-        ...(args.anchors ? { anchors: JSON.stringify(args.anchors) } : {}),
-        ...(args.shorthand_base ? { shorthand: args.shorthand_base } : {}),
+      kind: "command",
+      target: {
+        command: createForm.ref,
+        params: {
+          ...(args.anchors ? { anchors: args.anchors as JsonValue } : {}),
+          ...(args.shorthand_base ? { shorthandBase: args.shorthand_base } : {}),
+        },
       },
     });
   },
@@ -60,12 +80,16 @@ export const showRename = defineCommand({
   id: "show-rename",
   title: "Rename workspace",
   cli: true,
-  params: { id: params.text({ resolvedFrom: "resource" }) },
-  menus: [{ slot: workspaceSlots.headerOverflow, icon: "pencil", when: mutableWhen }],
+  mutating: true,
+  resourceMutation: { kind: "rename", resourceType: "workspace", idParam: "id", labelParam: "name" },
+  params: {
+    id: params.text({ resolvedFrom: "resource" }),
+    name: params.text({ required: true, label: "Name" }),
+  },
   async run(ctx, args) {
-    const workspace = await requireWorkspace(ctx, ctx.resource, args.id);
-    if (workspace.isDefault) throw new Error("The project folder cannot be renamed here.");
-    showForm(ctx, "rename", workspace.id);
+    const id = args.id ?? ctx.resource?.id;
+    if (!id) throw new Error("Choose a workspace.");
+    return renameWorkspace(ctx, { id, name: args.name });
   },
 });
 export const showDelete = defineCommand({
@@ -74,13 +98,6 @@ export const showDelete = defineCommand({
   mutating: true,
   resourceMutation: { kind: "remove", resourceType: "workspace", idParam: "id" },
   params: { id: params.text({ resolvedFrom: "resource" }) },
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "trash-2",
-      when: { ...mutableWhen, metadata: { ...mutableWhen.metadata, workspaceSupportsDelete: true } },
-    },
-  ],
   async run(ctx, args) {
     const id = args.id ?? ctx.resource?.id;
     if (!id) throw new Error("Choose a workspace.");
@@ -105,8 +122,7 @@ export const showDeleteEntry = defineCommand({
   params: { path: params.text({ required: true, resolvedFrom: "resource" }), confirmed: params.boolean() },
   async run(ctx, args) {
     const workspace = await requireWorkspace(ctx, ctx.resource);
-    // Older hosts and CLI presentation requests retain their existing confirmation path.
-    if (!args.confirmed) return showForm(ctx, "delete-entry", workspace.id, args.path);
+    if (!args.confirmed) throw new Error("Confirm deleting this entry.");
     await removeEntry.run(ctx, {
       workspaceId: workspace.id,
       path: args.path,
@@ -122,10 +138,7 @@ export const rename = defineCommand({
   mutating: true,
   params: { id: params.text({ required: true }), name: params.text({ required: true }) },
   async run(ctx, args) {
-    const current = await requireWorkspace(ctx, undefined, args.id);
-    if (current.isDefault) throw new Error("The project folder cannot be renamed here.");
-    const workspace = await ctx.workspaces.rename(args.id, { name: args.name });
-    await ctx.events.emit(changed, {});
+    const workspace = await renameWorkspace(ctx, args);
     ctx.navigation.open(workspaceTarget(workspace, ctx.project.id));
     return workspace;
   },
@@ -175,27 +188,5 @@ export const create = defineCommand({
     anchors: params.json<ResourceAnchor[]>(),
     shorthandBase: params.text(),
   },
-  async run(ctx, args) {
-    const workspace = await ctx.workspaces.create({
-      providerId: args.providerId,
-      params: args.params,
-      anchors: args.anchors,
-      shorthandBase: args.shorthandBase,
-    });
-    await ctx.events.emit(changed, {});
-    ctx.navigation.open(workspaceTarget(workspace, ctx.project.id));
-    return workspace;
-  },
-});
-export const readForm = defineCommand({
-  id: "read-form",
-  title: "Read workspace action",
-  cli: true,
-  params: { workspaceId: params.text() },
-  async run(ctx, args) {
-    return {
-      providers: await ctx.workspaces.listProviders(),
-      workspace: args.workspaceId ? await ctx.workspaces.get(args.workspaceId) : null,
-    };
-  },
+  run: (ctx, args) => createWorkspace(ctx, args),
 });

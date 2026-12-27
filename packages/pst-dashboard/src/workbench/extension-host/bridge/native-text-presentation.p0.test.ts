@@ -324,10 +324,7 @@ test("retained native reopening cannot replace a refused private draft and retri
   }
 });
 
-test.each([
-  "retry",
-  "resume",
-] as const)("%s replaces a disposed retained text connection and the replacement can save edits", async (action) => {
+test("Retry replaces a disposed retained text connection and the replacement can save edits", async () => {
   const f = fixture();
   const owner = createRetainedTextPresentation(f.connect);
   try {
@@ -341,7 +338,7 @@ test.each([
     await disconnected.promise;
     stop();
 
-    const recovered = await owner[action]();
+    const recovered = await owner.retry();
     expect(recovered).not.toBe(session);
     expect(owner.owns(recovered)).toBe(true);
     expect(recovered.getSnapshot().error).toBeUndefined();
