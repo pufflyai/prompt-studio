@@ -8,7 +8,7 @@ New conversations show **Pending** until their first turn starts. Empty saved co
 
 The **Sessions** entry in project navigation shows a **New activity** dot when a conversation has new activity since you last viewed it. The dot clears when the last unseen change is viewed or its session leaves the list.
 
-With the **Sessions widget** flag on (Dev tools → Flags), **Sessions** also appears in the status bar. Its popover lists pinned and recent sessions without search, opens them in the Side panel, and has **New session** in its header. G S opens it while the flag is on and the Sessions page while it is off.
+With the **Sessions widget** flag on (Dev tools → Flags), **Sessions** also appears in the status bar. Its popover lists pinned and recent sessions without search, opens them in the Side panel, and has **New session** in its header. In shortcut mode, G S opens the widget while the flag is on and the Sessions page while it is off. In the widget, use ↑ and ↓ to move between sessions, Enter to open one in the Side panel, and Escape to dismiss the widget.
 
 Choose **Copy session ID** from a saved session's menu to share its full Prompt Studio ID with another agent. This includes failed sessions. `pst pstdio.session-browser copy-id --session-id <id>` returns the same reference for agent callers.
 

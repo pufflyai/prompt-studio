@@ -58,6 +58,19 @@ test("the Sessions widget pins, unpins and opens sessions in Side and Main", asy
     // Dragging onto the empty Pinned group pins at once; dragging back onto history unpins.
     await row("Plan release").dragTo(popover.getByText("No pinned sessions", { exact: true }));
     await expect(popover.getByText("No pinned sessions", { exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+    await page.keyboard.press("Alt+Shift+Space");
+    await page.keyboard.press("g");
+    await page.keyboard.press("s");
+    await expect(popover).toBeFocused();
+    await expect(row("Plan release")).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await expect(row("Plan release")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(row("Research")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(row("Plan release")).toBeFocused();
     await row("Plan release").dragTo(popover.getByText("Today", { exact: true }));
     await expect(popover.getByText("No pinned sessions", { exact: true })).toBeVisible();
 
@@ -102,6 +115,11 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     const widget = page.getByRole("dialog", { name: "Sessions", exact: true });
     const row = (index: number) => widget.getByRole("option", { name: `History ${index}`, exact: true });
     await expect(row(54)).toBeInViewport();
+    await expect(widget).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(row(54)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(row(53)).toBeFocused();
     await expect(row(5)).not.toBeAttached();
     await row(54).hover();
     await page.mouse.wheel(0, 2000);
@@ -114,6 +132,18 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     await trigger.click();
     await expect(row(0)).toBeInViewport();
     await expect(widget.getByRole("button", { name: "New session", exact: true })).toBeInViewport();
+
+    // Reopen while the original keyboard target is outside the virtual window.
+    await trigger.click();
+    await expect(widget).toBeHidden();
+    await trigger.click();
+    await expect(widget).toBeFocused();
+    await expect(row(0)).toBeInViewport();
+    await page.keyboard.press("ArrowUp");
+    await expect(row(0)).toBeFocused();
+    await page.keyboard.press("Enter");
+    const side = page.getByTestId("workbench-side-panel-attached");
+    await expect(side.getByRole("tab", { name: "History 0", exact: true })).toBeVisible();
   } finally {
     expect((await setWidget(request, false)).ok()).toBe(true);
   }

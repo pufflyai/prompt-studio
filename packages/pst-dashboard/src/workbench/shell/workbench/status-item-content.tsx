@@ -1,7 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import { ScopedPopover as Popover, PopoverHeader, Portal, UiScopeActivity } from "@pstdio/ui";
 import { PopoverWidthContext } from "pst-extensions/bridge/host";
-import { type ReactNode, useContext, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useContext, useId, useRef, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { placesCollectionBar } from "../../renderers/collection-bar-parts";
@@ -41,6 +41,24 @@ const StatusTreeRead = ({
   return null;
 };
 
+// Enter the tree from the popover or its header. The list owns navigation once a row has focus.
+const enterTree = (event: KeyboardEvent<HTMLDivElement>) => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !event.currentTarget.contains(target)) return;
+  if (target.closest("[role=listbox],input,textarea,select,[contenteditable=true]")) return;
+
+  // A scrolled virtual list can have its tab stop outside the mounted rows.
+  const rows = event.currentTarget.querySelectorAll<HTMLElement>(
+    '[data-tree-list-focus-id]:not([aria-disabled="true"])',
+  );
+  const row = Array.from(rows).find((row) => row.tabIndex === 0) ?? rows[event.key === "ArrowUp" ? rows.length - 1 : 0];
+  if (!row) return;
+  event.preventDefault();
+  row.focus();
+};
+
 export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   const { workbench, placement, viewId, slot, open, onOpenChange, children } = props;
   const [width, setWidth] = useState(0);
@@ -52,6 +70,8 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
     title: workbench.views.getView(viewId)?.title,
   };
   const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
+  const content = useRef<HTMLDivElement>(null);
+  const tree = view?.body.kind === "tree";
   const headerViewId = view?.header?.viewId;
   // A view with a toolbar keeps its buttons there, and floating ones lie over the content.
   const hasControls =
@@ -70,6 +90,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
     <Popover.Root
       open={open}
       onOpenChange={(event) => onOpenChange(event.open)}
+      initialFocusEl={tree ? () => content.current : undefined}
       variant="widget"
       lazyMount={false}
       unmountOnExit={false}
@@ -85,8 +106,14 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
       <Portal>
         {/* A closed popover still lays out its iframe so it can report its height. */}
         <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
-          <Popover.Content w={width ? `${width}px` : undefined} aria-label={detail.title} hidden={false}>
             <ControlSlotProvider>
+          <Popover.Content
+            ref={content}
+            w={width ? `${width}px` : undefined}
+            aria-label={detail.title}
+            hidden={false}
+            onKeyDown={tree ? enterTree : undefined}
+          >
               {/* A view with controls of its own gets a titled header, like the panel tab it replaces. */}
               {headerViewId || hasControls ? (
                 <PopoverHeader
