@@ -3,6 +3,7 @@ import type { ResourceRef, TreeAction, WorkbenchCore } from "../../model";
 import { resolveCommandResourceParams } from "../../shell/command-palette/command-palette-params";
 import { createMenuItems } from "../../shell/menus/command-menu-items";
 import { resolveResourceActionMenu } from "../../shell/menus/resource-action-menu";
+import { actionsGroup } from "../../shell/menus/resource-actions";
 import type { TreeActionParamsRequest } from "./tree-actions";
 
 interface TreeResourceMenuInput {
@@ -29,7 +30,9 @@ export const mergeTreeResourceMenu = (input: TreeResourceMenuInput) => {
   const { workbench, resource, actions, treeItems, onCommandError, onRequestParams } = input;
   const menu = resolveResourceActionMenu(workbench, resource, onRequestParams);
   if (!menu) return treeItems;
-  const registered = new Map(workbench.layout.listMenuItems(menu.menuPath).map((item) => [item.id, item]));
+  const registered = new Map(
+    [...menu.inline, ...workbench.layout.listMenuItems(menu.menuPath)].map((item) => [item.id, item]),
+  );
   const visible = new Map(treeItems.map((item) => [item.id, item]));
   const inlineByMenuId = new Map<string, TreeAction>();
   const replaced = new Set<TreeListActionMenuItem>();
@@ -41,7 +44,7 @@ export const mergeTreeResourceMenu = (input: TreeResourceMenuInput) => {
       menu.onRequestParams(inline ? { ...request, inlineInput: inline.inlineInput, icon: inline.icon } : request, item);
     },
   }).map((item) => {
-    const shared = { ...item, group: item.group ?? menu.group };
+    const shared = { ...item, group: item.group ?? actionsGroup };
     const registration = registered.get(item.id);
     const schema = registration && workbench.commands.getCommand(registration.commandId)?.command.params;
     if (!registration || !schema) return shared;

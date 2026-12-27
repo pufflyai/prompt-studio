@@ -181,12 +181,9 @@ Use `resources.actions` with `{ operation: "list", resource }` to read the same 
 
 ### Live reader actions in native resource menus
 
-On `main`, API 0.5.0 adds `registerWebviewResourceAction(host, action, run)`.
-Declare `resources.actions.register` on the view. Pass its current resource,
-label and optional icon. The host adds the action to that reader's breadcrumb
-and tab resource menus, beside persistent resource commands such as Rename and
-Delete. It is scoped to the exact project, placement, extension and resource;
-it is omitted from other readers and unopened-resource menus.
+Render reader actions directly in your React view. The Pages reader places Export HTML beside Versions and calls `client.files.download` for the displayed revision. Marmalade calls `client.files.save` from its canvas. Cancel pending reads when the view changes resource or unmounts. Recheck cancellation before starting a file operation.
+
+**Compatibility for installed packages.** The host still accepts `registerWebviewResourceAction` with the `resources.actions.register` capability from API 0.5.0. These controls appear inside the reader content and remain scoped to its exact project, placement, extension and resource. When migrating a reader, remove the registration and its capability after moving the callback into the view.
 
 The returned `ready` promise reports registration errors. Await `dispose()` when
 the view unmounts or changes resource. The callback receives an `AbortSignal`;
@@ -194,23 +191,6 @@ check it after awaited work and before downloading or another external effect.
 The native action awaits completion and reports callback failures normally.
 Disconnect removes the action and rejects pending invocations. Invocations are
 never queued for a later frame. Declare `files.download` separately to export.
-
-```ts
-import { createWebviewClient, registerWebviewResourceAction } from "@pstdio/sdk/extensions";
-
-const action = registerWebviewResourceAction(host, {
-  resource,
-  label: "Export report",
-  icon: "download",
-}, async (signal) => {
-  const data = new TextEncoder().encode("Report contents");
-  signal.throwIfAborted();
-  await createWebviewClient(host).files.download({ name: "report.txt", data, mimeType: "text/plain" });
-});
-await action.ready;
-// Dispose when this reader's owner changes or unmounts.
-await action.dispose();
-```
 
 A reader can supply `choices: [{ id, label, selected?, disabled? }]` on the same
 registration to contribute a mutually exclusive group to that resource dropdown.
@@ -240,6 +220,23 @@ const stop = client.events.subscribe(accountEvents.projectSyncChanged, refresh);
 On `main`, API 0.4.2 adds `client.account.query(source)`, a readonly retained query for `{service:"status"}`, `{service:"projectSyncStatus", projectId}` or `{service:"devices", accountId, managerOrigin}`. Declare `account.read` and observe it with `useWebviewCommandQuery(query, useWebviewVisibility())`. The runtime identity guard owns status; project and device reads are fenced by account and server identity. Optional view cancellation preserves another reader and the mandatory guard. Publish the matching host and SDK before independent adoption.
 
 The dashboard delivers `accountEvents.projectSyncChanged` only to webviews of the project that changed.
+
+### Follow a controls view while values change
+
+A native controls view saves a value when someone finishes changing it. `client.controls.live(view, onEdits)` connects a webview to one of the same extension's controls views before that. Declare the `controls.live` capability on the webview.
+
+```ts
+const inspector = { kind: "view", id: "scene-inspector" } as const;
+const live = createWebviewClient(host).controls.live(inspector, (edits) => preview(edits));
+live.show({ opacity: 40 });
+live.close();
+```
+
+- `onEdits` receives every value someone is changing in the controls view, by control ID. It receives an empty map once those values are saved or dropped.
+- `show(values)` displays values on top of the saved ones in the controls view, for example during a drag on a canvas or during playback. It replaces what the previous call showed.
+- `close()` stops both directions. Call it when the webview unmounts.
+
+Nothing here is saved. The controls view saves through its `onValueChange`, and the webview through its own commands.
 
 ### Navigate from a webview
 

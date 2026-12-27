@@ -20,6 +20,8 @@ export interface WorkbenchCommandParamsRequest {
     };
   };
   label: string;
+  /** The confirm button. Without it the dialog says "Run", or "Save" for a rename. */
+  submitLabel?: string;
   action?: RegisteredMenuItem;
   args?: unknown;
   context?: WorkbenchCommandExecutionContext;

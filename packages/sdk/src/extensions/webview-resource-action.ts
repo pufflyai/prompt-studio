@@ -1,7 +1,7 @@
 import type { ResourceRef, WebviewResourceActionChoice } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 
-/** Adds a current-reader action to its native resource menus. Requires resources.actions.register.
+/** @deprecated Render the control in the reader with React. Older packages require resources.actions.register.
  * The host binds it to this exact view, resource and project; it disappears on disposal/disconnect.
  */
 export const registerWebviewResourceAction = (

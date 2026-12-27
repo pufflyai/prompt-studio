@@ -8,6 +8,8 @@ const summarizeMultiEnum = (values: string[], type: AttributeType) => {
 };
 
 export interface AttributeBadge {
+  /** Show the label as text without a badge. */
+  plain?: boolean;
   attributeId: string;
   attributeLabel?: string;
   label: string;

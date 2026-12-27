@@ -159,6 +159,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                 {
                   key: "delete",
                   label: "Delete view",
+                  destructive: true,
                   icon: <Icon as={Trash2} boxSize="0.875rem" />,
                   isDisabled: views.length === 1 || busy,
                   separatorBefore: true,
@@ -173,7 +174,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
       <Tabs.Root
         value={activeViewId}
         size="sm"
-        variant="subtle"
+        variant="pill"
         minW="0"
         overflow="hidden"
         onValueChange={(details) => {
@@ -222,6 +223,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
           aria-label="Add view"
           size="2xs"
           variant="ghost"
+          borderRadius="full"
           disabled={!viewsSource || busy}
           onClick={() => viewsSource && run(() => createView({ title: nextViewTitle(views), ...state }))}
         >

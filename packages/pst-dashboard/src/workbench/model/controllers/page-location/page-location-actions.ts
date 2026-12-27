@@ -1,8 +1,10 @@
 import type { NavigationTargetPage, PageLocation, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
 import { isWorkbenchProjectUrl, normalizePageParams } from "pst-api-contracts";
+import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import type { WorkbenchStore } from "../../shared/store/workbench-store";
 import type { createWorkbenchEvent } from "../../shared/workbench-event";
 import { eligibleDefaultPage } from "./default-page";
+import { inAppMode, isProjectMode, type ModeTrail } from "./page-location-modes";
 import { pageLocationTarget } from "./page-location-target";
 import type {
   CreateWorkbenchPageLocationControllerInput,
@@ -13,7 +15,7 @@ import type {
   WorkbenchPageLocationHistoryState,
   WorkbenchPageNavigationResult,
 } from "./page-location-types";
-import { isExplicitPageUrl } from "./page-url-resolver";
+import { isExplicitPageUrl, visitedProjectRoot } from "./page-url-resolver";
 
 interface PageLocationControllerActionsInput<Value> {
   input: CreateWorkbenchPageLocationControllerInput<Value>;
@@ -21,7 +23,7 @@ interface PageLocationControllerActionsInput<Value> {
   navigation: ReturnType<typeof createWorkbenchEvent<PageLocation>>;
   clearProject(projectId: string | undefined): void;
   resetHistory(): void;
-  rootLevelTarget(): ResolvedPageLocation;
+  modeTrail: Pick<ModeTrail, "projectTarget" | "leave">;
   clearMissingPage(): boolean;
   restore(
     projectId: string,
@@ -78,6 +80,28 @@ export const createPageLocationControllerActions = <Value>(
     }
     return result;
   };
+  // A target that cannot open leaves the empty project, never the current page's layout without a page.
+  const openTarget = (resolve: () => ResolvedPageLocation, historyOverride?: "push") => {
+    const { projectId, location } = input.registry.store.getState();
+    if (!projectId) return actions.fail("navigation", new Error("Cannot navigate before a project is active"));
+    let resolved: ResolvedPageLocation;
+    try {
+      resolved = resolve();
+    } catch (error) {
+      try {
+        if (actions.clearMissingPage()) input.activateLocation?.();
+      } catch (commitError) {
+        return actions.fail("navigation", commitError);
+      }
+      return actions.fail("navigation", error);
+    }
+    try {
+      const history = historyOverride ?? (actions.locationsEqual(location, resolved.location) ? "none" : "push");
+      return navigated(commitExplicit(projectId, resolved, history, "openPageLocation"));
+    } catch (error) {
+      return actions.fail("navigation", error);
+    }
+  };
   return {
     historyStore: actions.historyStore,
     onDidNavigate: navigation.subscribe,
@@ -98,8 +122,10 @@ export const createPageLocationControllerActions = <Value>(
         if (isExplicitPageUrl(input.browser.current().url, projectId)) {
           return actions.resolveUrl(projectId, input.browser.current())?.location;
         }
-        const saved = input.persistence.load(projectId);
-        if (saved) return saved.location ? actions.normalizeStored(saved.location).location : undefined;
+        const visitedRoot = visitedProjectRoot(input.browser.current(), projectId);
+        const saved = visitedRoot ? { modeId: visitedRoot.modeId } : input.persistence.load(projectId);
+        if (saved && "location" in saved && saved.location) return actions.normalizeStored(saved.location).location;
+        if (saved?.modeId) return undefined;
         const page = eligibleDefaultPage(input);
         return page ? actions.normalizeTarget({ kind: "page", page: page.ref }).location : undefined;
       } catch {
@@ -187,53 +213,22 @@ export const createPageLocationControllerActions = <Value>(
         return actions.fail("navigation", error);
       }
     },
-    navigateToDefaultPage() {
-      const { projectId } = input.registry.store.getState();
-      if (!projectId) return actions.fail("navigation", new Error("Cannot navigate before a project is active"));
-      const page = eligibleDefaultPage(input);
-      if (!page) {
-        if (actions.clearMissingPage()) input.activateLocation?.();
-        return actions.fail("navigation", new Error("The configured default page is unavailable"));
-      }
-      try {
-        return navigated(
-          commitExplicit(
-            projectId,
-            actions.normalizeTarget({ kind: "page", page: page.ref }),
-            "push",
-            "navigateDefaultPage",
-          ),
-        );
-      } catch (error) {
-        return actions.fail("navigation", error);
-      }
-    },
-    navigateToRootLevel() {
-      const current = input.registry.store.getState();
-      if (!current.projectId) {
-        return actions.fail("navigation", new Error("Cannot navigate before a project is active"));
-      }
-      let resolved: ResolvedPageLocation;
-      try {
-        resolved = actions.rootLevelTarget();
-      } catch (error) {
-        try {
-          if (actions.clearMissingPage()) input.activateLocation?.();
-        } catch (commitError) {
-          return actions.fail("navigation", commitError);
-        }
-        return actions.fail("navigation", error);
-      }
-      try {
-        const history = actions.locationsEqual(current.location, resolved.location) ? "none" : "push";
-        return navigated(commitExplicit(current.projectId, resolved, history, "navigateToRootLevelPageLocation"));
-      } catch (error) {
-        return actions.fail("navigation", error);
-      }
-    },
+    navigateToDefaultPage: () =>
+      openTarget(() => {
+        const page = eligibleDefaultPage(input);
+        if (!page) throw new Error("The configured default page is unavailable");
+        return actions.normalizeTarget({ kind: "page", page: page.ref });
+      }, "push"),
+    navigateToProject: () =>
+      batchWorkbenchChanges(() => {
+        if (!isProjectMode(input.registry.store.getState().activeModeId)) openTarget(actions.modeTrail.projectTarget);
+        input.registry.setNavigationLocation(null);
+      }),
+    navigateToPreviousMode: () => actions.modeTrail.leave(openTarget),
     closePlacement: actions.closePlacement,
     goBack() {
       if (actions.canGoBack()) input.browser.back();
+      else if (inAppMode(input.registry.store.getState())) actions.modeTrail.leave(openTarget);
     },
     goForward() {
       if (actions.canGoForward()) input.browser.forward();

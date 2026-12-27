@@ -35,7 +35,8 @@ export interface SelectionMenuProps {
   emptyText?: string;
   group?: SelectionGroup;
   fullWidth?: boolean;
-  triggerVariant?: "button" | "icon";
+  /** `plain` has no chevron and takes its look from the surrounding `ButtonPropsProvider`, to match a row of buttons. */
+  triggerVariant?: "button" | "plain" | "icon";
   triggerAriaLabel?: string;
   /** Labelling for the button trigger when its text alone does not name the choice, such as a settings row's label. */
   triggerProps?: { "aria-labelledby"?: string; "aria-describedby"?: string };
@@ -113,37 +114,45 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
     (option) => !option.disabled && (multiSelect || reselectable || !selectedIds.includes(option.id)),
   );
   const isDisabled = disabled || (!allowCustomValues && !canChangeValue && !canChangeGroup);
-  const trigger =
-    triggerVariant === "icon" ? (
+  const plainTrigger = {
+    icon: (
       <IconButton aria-label={triggerAriaLabel ?? "Open options"} size="2xs" variant="ghost" disabled={isDisabled}>
         {triggerLabel}
       </IconButton>
-    ) : (
-      <Button
-        {...triggerProps}
-        size={size}
-        borderWidth="1px"
-        borderStyle="solid"
-        borderColor="border"
-        disabled={isDisabled}
-        textStyle={size === "xs" ? "label/XS" : "label/S/regular"}
-        width={fullWidth ? "100%" : undefined}
-        minW="0"
-        maxW="full"
-        flexShrink={1}
-        _hover={{ bg: "bg.hover", borderColor: "border.accent-light" }}
-        _active={{ bg: "bg.active", borderColor: "border.accent-light" }}
-        _expanded={{ bg: "bg.active", borderColor: "border.accent-light" }}
-        _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
-      >
-        <Flex alignItems="center" justifyContent="space-between" gap="xs" minW="0" w={fullWidth ? "full" : undefined}>
-          <Flex alignItems="center" gap="xs" minW="0">
-            {triggerLabel}
-          </Flex>
-          <Icon as={ChevronDown} boxSize="3.5" flexShrink={0} />
-        </Flex>
+    ),
+    plain: (
+      <Button {...triggerProps} aria-label={triggerAriaLabel} size={props.size} disabled={isDisabled}>
+        {triggerLabel}
       </Button>
-    );
+    ),
+    button: undefined,
+  }[triggerVariant];
+  const trigger = plainTrigger ?? (
+    <Button
+      {...triggerProps}
+      size={size}
+      borderWidth="1px"
+      borderStyle="solid"
+      borderColor="border"
+      disabled={isDisabled}
+      textStyle={size === "xs" ? "label/XS" : "label/S/regular"}
+      width={fullWidth ? "100%" : undefined}
+      minW="0"
+      maxW="full"
+      flexShrink={1}
+      _hover={{ bg: "bg.hover", borderColor: "border.accent-light" }}
+      _active={{ bg: "bg.active", borderColor: "border.accent-light" }}
+      _expanded={{ bg: "bg.active", borderColor: "border.accent-light" }}
+      _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
+    >
+      <Flex alignItems="center" justifyContent="space-between" gap="xs" minW="0" w={fullWidth ? "full" : undefined}>
+        <Flex alignItems="center" gap="xs" minW="0">
+          {triggerLabel}
+        </Flex>
+        <Icon as={ChevronDown} boxSize="3.5" flexShrink={0} />
+      </Flex>
+    </Button>
+  );
 
   if (searchable || allowCustomValues || group) {
     const items: SearchableMenuItem[] = options.map((option) => ({

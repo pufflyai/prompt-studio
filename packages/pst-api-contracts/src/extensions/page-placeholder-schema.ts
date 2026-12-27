@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { localizableStringSchema } from "./common";
+import { actionLayoutSchema } from "./view-presentation";
 
 export const createPagePlaceholderBreadcrumbSchema = <Action extends z.ZodType>(action: Action) =>
   z
@@ -18,6 +19,7 @@ export const createPagePlaceholderBreadcrumbSchema = <Action extends z.ZodType>(
                     id: z.string(),
                     label: localizableStringSchema,
                     icon: z.string().optional(),
+                    actionLayout: actionLayoutSchema.optional(),
                     iconColor: z.string().optional(),
                     selected: z.boolean().optional(),
                     disabled: z.boolean().optional(),

@@ -1,6 +1,7 @@
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTreeOwner, TreeContext, WorkbenchModuleContext, WorkbenchPageContribution } from "../../model";
+import { placesActivity, placesResources } from "../../renderers/places-activity";
 import { WorkbenchResourceActivity } from "../../shell/resource-activity/resource-activity";
 import type { InternalRegisterWorkbenchExtensionContributionsInput } from "./workbench-extension-host-types";
 
@@ -68,11 +69,13 @@ export const registerResourcePageMenus = (input: InternalRegisterWorkbenchExtens
     if (!page.resource || page.main.kind !== "view") continue;
     const ownerViewId = workbench.views.getView(contributionRefId(page.main.view))?.id;
     if (!ownerViewId) continue;
-    disposables.push(...registerResources(workbench, page, ownerViewId, projectId));
+    if (!placesResources(workbench.views, workbench.views.getView(ownerViewId)))
+      disposables.push(...registerResources(workbench, page, ownerViewId, projectId));
     const hasActivity = page.resource.kinds.some(
       (ref) => workbench.resources.getKind(ref.id, ref.extensionId ?? page.ref.extensionId)?.activity,
     );
     if (!hasActivity || activityOwners.has(ownerViewId)) continue;
+    if (placesActivity(workbench.views.getView(ownerViewId))) continue;
     activityOwners.add(ownerViewId);
     const id = resourceActivityMenuId(ownerViewId);
     disposables.push(

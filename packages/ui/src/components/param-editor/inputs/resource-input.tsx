@@ -65,7 +65,13 @@ const FieldShell = (props: FieldShellProps) => {
   }
 
   return (
-    <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs" minW="0">
+    <Flex
+      alignItems="center"
+      justifyContent="space-between"
+      minHeight="var(--param-row-height, 2rem)"
+      gap="xs"
+      minW="0"
+    >
       <Box flexShrink={0}>{label}</Box>
       {control}
     </Flex>

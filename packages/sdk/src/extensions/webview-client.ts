@@ -19,6 +19,7 @@ import type { GuestHost } from "./define-extension-view";
 import { createWebviewAccountClient, type WebviewAccountClient } from "./webview-account-client";
 import { type ArtifactMountKey, artifactMountId } from "./webview-capabilities";
 import type { WebviewCommandQuery, WebviewCommandQueryOptions } from "./webview-command-query";
+import { createWebviewControlsClient, type WebviewControlsClient } from "./webview-controls-client";
 import { createWebviewEditingClient, type WebviewEditingClient } from "./webview-editing";
 import { createWebviewEventsClient, type WebviewEventsClient } from "./webview-events";
 import { createWebviewFilesClient, type WebviewFilesClient } from "./webview-files-client";
@@ -87,6 +88,7 @@ export type WebviewContractsClient = {
 };
 
 export type WebviewClient<TCommands, TSettings = undefined> = {
+  controls: WebviewControlsClient;
   editing: WebviewEditingClient;
   files: WebviewFilesClient;
   page: WebviewPageClient;
@@ -245,6 +247,7 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
       return createWebviewQueryClient(host, extensionId);
     },
     ...hostClient,
+    controls: createWebviewControlsClient(host, extensionId),
     editing,
     files: createWebviewFilesClient(host),
     page: createWebviewPageClient(host),

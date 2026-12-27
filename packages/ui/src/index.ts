@@ -139,6 +139,7 @@ export {
   ThemePreferenceSurface,
   useThemePreference,
 } from "@/utils/theme-preference";
+export { type CollectionBarSlots, CollectionBarSlotsContext } from "./components/collection-view/collection-view-bar";
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
 export { markdownLiteralRanges } from "./components/rich-text/shared/markdown-ast";
 export {
@@ -166,6 +167,7 @@ export {
   SettingsPage,
   type SettingsPageProps,
 } from "./components/settings/settings-page";
+export { ActionLayout, useBarBorder, ViewComposition, ViewLayout } from "./components/view-layout";
 export { HostStorageScope } from "./utils/host-storage";
 export { ScopedDialog, ScopedMenu, ScopedPopover, ScopedTooltip, useScopedMenu } from "./utils/scoped-overlays";
 export { TooltipPanel } from "./utils/scoped-tooltip";

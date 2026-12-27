@@ -85,7 +85,7 @@ export interface RuntimeCommandRecord {
   title: Localizable<string>;
   description?: Localizable<string>;
   params: ParamObjectSchema;
-  menus: MenuContribution[];
+
   palette: CommandPaletteContribution[];
   cli?: RuntimeCliContribution;
   automation: boolean;
@@ -234,6 +234,8 @@ export interface ExtensionDiagnostic {
 export interface ExtensionRuntime {
   extensions: NormalizedExtension[];
   commands: RuntimeCommandRecord[];
+  /** Compatibility for legacy command declarations only. */
+  actionBindings: Record<string, MenuContribution[]>;
   connections: RuntimeConnectionRecord[];
   privateHandlers: RuntimePrivateHandlerRecord[];
   middlewares: RuntimeMiddlewareRecord[];

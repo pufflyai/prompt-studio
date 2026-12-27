@@ -3,6 +3,7 @@ import type { MarkdownSelectionAnchor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { openOwnedViewMenu } from "../../model/controllers/panel-menus/open-view-menu";
+import { placesActivity } from "../../renderers/places-activity";
 import { useComposerReferences } from "../resource-links/composer-references";
 import { resourceActivityOutbox } from "./resource-activity-outbox";
 
@@ -28,10 +29,11 @@ export const useMarkdownActivity = (
   const menu =
     viewId &&
     workbench.viewMenus.listViewMenus().find((menu) => menu.ownerViewId === viewId && menu.purpose === "activity");
+  const inline = Boolean(viewId && placesActivity(workbench.views.getView(viewId)));
   const activity = shared && resource && workbench.resources.getKind(resource.type, resource.extensionId)?.activity;
   const [allowed, setAllowed] = useState<ResourceRef>();
   useEffect(() => {
-    if (!activity || !menu || !resource) return;
+    if (!activity || !(menu || inline) || !resource) return;
     let current = true;
     void activity.api.capabilities(resource).then(
       (capabilities) => {
@@ -44,9 +46,9 @@ export const useMarkdownActivity = (
     return () => {
       current = false;
     };
-  }, [activity, menu, resource]);
+  }, [activity, menu, inline, resource]);
 
-  if (!owner || !menu || !activity || !resource || allowed !== resource) return;
+  if (!owner || !(menu || inline) || !activity || !resource || allowed !== resource) return;
   const key = JSON.stringify([owner, document]);
   return {
     references,
@@ -65,7 +67,7 @@ export const useMarkdownActivity = (
         [],
         references,
       );
-      openOwnedViewMenu(workbench, owner, menu.id);
+      if (menu) openOwnedViewMenu(workbench, owner, menu.id);
     },
     registerReveal(reveal: Reveal) {
       let views = editors.get(workbench);

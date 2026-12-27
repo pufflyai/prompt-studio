@@ -1,7 +1,7 @@
 export type { CollectionFilterProps } from "./collection-filter";
 export { CollectionFilter } from "./collection-filter";
-export type { CollectionViewBarProps } from "./collection-view-bar";
-export { CollectionViewBar } from "./collection-view-bar";
+export type { CollectionBarSlots, CollectionViewBarProps } from "./collection-view-bar";
+export { CollectionBarSlotsContext, CollectionViewBar } from "./collection-view-bar";
 export { withTitleField } from "./collection-view-fields";
 export { filterRowsByView } from "./collection-view-filter";
 export { searchRows } from "./collection-view-search";

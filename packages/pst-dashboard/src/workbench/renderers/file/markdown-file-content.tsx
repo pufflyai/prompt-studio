@@ -1,4 +1,5 @@
-import { Box, Flex } from "@chakra-ui/react";
+import { Flex } from "@chakra-ui/react";
+import { ScrollArea } from "@pstdio/ui";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { ReactNode } from "react";
 import type { FileRendererContent } from "../../model";
@@ -74,7 +75,7 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
   return (
     <Flex ref={rendererRef} direction="column" h="full" minH="0" overflow="hidden" bg="bg">
       {positionNotice}
-      <Box flex="1" minH="0" overflowY="auto">
+      <ScrollArea flex="1" minH="0">
         <LazyMarkdownEditor
           key={editorKey}
           selectionToolbar={props.selectionToolbar}
@@ -88,7 +89,7 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
           onChange={editable ? onChange : undefined}
           onSourceSelection={props.onSourceSelection}
         />
-      </Box>
+      </ScrollArea>
       {errorNotice}
     </Flex>
   );

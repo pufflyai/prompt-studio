@@ -171,6 +171,7 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
       key: action.label,
       label: action.label,
       icon: action.icon,
+      actionLayout: action.actionLayout,
       onSelect: action.runOnSelect ? () => action.onSelect(cellContext) : undefined,
       onClick: action.runOnSelect ? undefined : () => action.onSelect(cellContext),
     })) ?? [];

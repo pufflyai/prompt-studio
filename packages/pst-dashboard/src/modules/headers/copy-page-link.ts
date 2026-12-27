@@ -1,12 +1,12 @@
 import { workbenchText } from "@/i18n/workbench-text";
-import { type WorkbenchModuleContext, workbenchBreadcrumbLocationMenuPath } from "@/workbench/public/index";
+import { type WorkbenchModuleContext, workbenchPageLocationMenuPath } from "@/workbench/public/index";
 
 const copyPageLinkCommandId = "dashboard.page.copyLink";
 const linkCopiedContextKey = "dashboard.page.linkCopied";
 const linkCopiedFeedbackMs = 2000;
 
 // The workbench writes every page location, including the selected document, into the browser URL.
-// That URL is the canonical link to where the user is, so the breadcrumb can share it on every page.
+// That URL is the canonical link to where the user is, so the page can share it from its content.
 // The menu stays open and the item itself confirms the copy, so no notification is needed. Both labels
 // share one item id, so the highlighted row keeps its place while its label changes.
 export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
@@ -28,13 +28,13 @@ export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
       },
     },
   );
-  ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
+  ctx.layout.registerMenuItem(workbenchPageLocationMenuPath, {
     id: copyPageLinkCommandId,
     commandId: copyPageLinkCommandId,
     closeOnSelect: false,
     when: `!${linkCopiedContextKey}`,
   });
-  ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
+  ctx.layout.registerMenuItem(workbenchPageLocationMenuPath, {
     id: copyPageLinkCommandId,
     commandId: copyPageLinkCommandId,
     label: workbenchText("linkCopied"),
