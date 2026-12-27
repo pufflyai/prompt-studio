@@ -91,8 +91,6 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
   let watcher: ChildProcess | undefined;
   try {
     writeProject(root, "Version 1");
-    // Install the mount before the watcher starts. There is still no manifest until the first build.
-    mkdirSync(join(root, ".pstdio", "extension-storage", "pstdio.canvas", "build"), { recursive: true });
     mkdirSync(join(root, "node_modules"));
     for (const name of ["react", "react-dom"])
       symlinkSync(join(import.meta.dirname, "../../node_modules", name), join(root, "node_modules", name), "dir");
@@ -109,10 +107,9 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     await expect(page.getByText("UI Canvas", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Components", { exact: true })).toHaveCount(0);
-    // Wait for the empty build subscription before starting the first and only build.
-    await expect(
-      page.frameLocator('iframe[title="UI Canvas"]:visible').locator("[data-ui-canvas-setup]"),
-    ).toBeVisible();
+    // Wait for the first read to finish before writing the first manifest. The mount may still be unavailable.
+    const empty = page.frameLocator('iframe[title="UI Canvas"]:visible');
+    await expect(empty.getByText(/Start the canvas watcher|UI Canvas needs the project's local folder/)).toBeVisible();
     watcher = spawn("bun", [join(repoRoot, "packages/canvas/bin/pstdio-canvas.ts"), "watch", "--root", root], {
       stdio: "inherit",
     });
