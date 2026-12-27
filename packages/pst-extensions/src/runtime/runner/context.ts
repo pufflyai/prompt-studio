@@ -15,10 +15,12 @@ import { contractRefId } from "@pstdio/sdk/extensions";
 import { qualifyNavigationTarget, queryChangeEnvelopeSchema } from "pst-api-contracts";
 import {
   canonicalExtensionId,
+  extensionApiIdentity,
   extensionContextApi,
   type HostCommandContext,
   type HostExtensionContext,
   legacyExtensionApi,
+  sameExtensionApi,
 } from "pst-api-contracts/extension-host";
 import type { ExtensionRuntime } from "../../types/runtime";
 import { canonicalNavigationOwners } from "../canonical-navigation-owners";
@@ -234,9 +236,9 @@ export const createContextFactory = (
   ) {
     const mode = env.extensionApiMode ?? legacyExtensionApi;
     const source = runtime.extensions.find((source) => source.id === canonicalExtensionId(ids.extensionId));
-    if (source?.extensionApiMode && source.extensionApiMode.apiVersion !== mode.apiVersion)
+    if (source?.extensionApiMode && !sameExtensionApi(source.extensionApiMode, mode))
       throw new Error(
-        `Extension ${ids.extensionId} requires API ${source.extensionApiMode.apiVersion}; this provider exposes ${mode.apiVersion}`,
+        `Extension ${ids.extensionId} requires API ${extensionApiIdentity(source.extensionApiMode)}; this provider exposes ${extensionApiIdentity(mode)}`,
       );
     const hostApis = scope ? env.withScope(scope, authority) : env;
     const origin = {

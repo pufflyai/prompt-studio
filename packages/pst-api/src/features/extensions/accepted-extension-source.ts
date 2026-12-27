@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, extensionApiIdentity, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { type PreparedExtensionRevision, readAcceptedRevision } from "pst-extensions";
 import type { LoadedExtension } from "./extension-runtime";
 
@@ -30,7 +30,7 @@ export const loadAcceptedExtensionSource = async (
   try {
     path = realpathSync(sourcePath);
   } catch {}
-  path = JSON.stringify([path, extensionApiMode.apiVersion]);
+  path = JSON.stringify([path, extensionApiIdentity(extensionApiMode)]);
   const accepted = await readAcceptedRevision(sourcePath, extensionApiMode);
   const key = revisionKey(accepted);
   const cached = loadedByPath.get(path);

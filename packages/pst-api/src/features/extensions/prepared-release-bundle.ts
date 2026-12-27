@@ -1,7 +1,7 @@
 import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type ExtensionApiMode, legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { type ExtensionApiMode, legacyExtensionApi, sameExtensionApi } from "pst-api-contracts/extension-host";
 import { type PreparedExtensionRevision, readPackageManifest } from "pst-extensions";
 import {
   compatibleReleaseHost,
@@ -65,7 +65,7 @@ export const exportPreparedReleaseBundle = async (revision: PreparedExtensionRev
 };
 
 const warmedRevisionId = (descriptor: ExtensionReleaseBundle, extensionApiMode: ExtensionApiMode) =>
-  revisionId(`warmed-release:${descriptor.sha256}:${preparationHostIdentity()}:${extensionApiMode.apiVersion}`);
+  revisionId(`warmed-release:${descriptor.sha256}:${preparationHostIdentity(extensionApiMode)}`);
 const revisionRoot = (id: string) => join(preparedCacheRoot(), "revisions", id);
 const warmedMetadata = (root: string) => join(root, "warmed-release.json");
 const warmedSource = (root: string) => join(root, "editable-source");
@@ -106,12 +106,13 @@ export const readWarmedExtensionRelease = async (
     if (
       metadata.sourceSha256 !== release.sha256 ||
       revision.id !== id ||
-      revision.host !== preparationHostIdentity() ||
-      revision.extensionApiMode?.apiVersion !== extensionApiMode.apiVersion ||
+      revision.host !== preparationHostIdentity(extensionApiMode) ||
+      !sameExtensionApi(revision.extensionApiMode ?? legacyExtensionApi, extensionApiMode) ||
       revision.manifest.id !== release.id ||
       revision.manifest.version !== release.version
     )
       return;
+    revision.extensionApiMode ??= legacyExtensionApi;
     await Promise.all([
       access(join(warmedSource(root), "package.json")),
       access(revision.entryPath),
@@ -149,10 +150,10 @@ export const importPreparedReleaseBundle = async (
   }
   if (!compatibleReleaseHost(bundle.descriptor.host, manifest.enginesPstdio, releaseBundleHost(extensionApiMode)))
     throw new Error("Extension runtime bundle is for a different host.");
-  const host = preparationHostIdentity();
+  const host = preparationHostIdentity(extensionApiMode);
   const id = warmOnly
     ? warmedRevisionId(bundle.descriptor, extensionApiMode)
-    : revisionId(`release:${bundle.descriptor.sha256}:${host}:${extensionApiMode.apiVersion}`);
+    : revisionId(`release:${bundle.descriptor.sha256}:${host}`);
   const root = revisionRoot(id);
   const packagePath = join(root, "package");
   const entryPath = join(packagePath, ".pstdio-release-runtime.mjs");

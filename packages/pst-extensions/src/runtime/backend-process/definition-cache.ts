@@ -38,7 +38,7 @@ export const readCachedDefinition = (revision: DefinitionRevision) => {
       cached.format === DEFINITION_FORMAT &&
       cached.revisionId === revision.id &&
       cached.host === revision.host &&
-      cached.host === preparationHostIdentity() &&
+      cached.host === preparationHostIdentity(revision.extensionApiMode) &&
       cached.entryPath === revision.entryPath;
     return trusted ? { definition: cached.definition } : undefined;
   } catch {

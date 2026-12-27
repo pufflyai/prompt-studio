@@ -31,11 +31,23 @@ test("source checks and accepted loads keep the selected host API through worker
       const check = await checkExtensionSource(source, root, { extensionApiMode: mode });
       expect(check.check.errorCount, JSON.stringify(check.check.diagnostics)).toBe(0);
       const opposite = mode.storage === "legacy" ? recordsExtensionApi : legacyExtensionApi;
-      const rejected = await checkExtensionSource(source, root, { extensionApiMode: opposite });
+      // Both hosts accept the same manifest, but cannot reuse one another's prepared code.
+      const independent = await checkExtensionSource(source, root, { extensionApiMode: opposite });
+      expect(independent.check.errorCount).toBe(0);
+      expect(independent.loaded?.preparedRevision?.extensionApiMode).toEqual(opposite);
+      expect(independent.loaded?.preparedRevision?.id).not.toBe(accepted.preparedRevision?.id);
+      const rejected = await checkExtensionSource(source, root, {
+        extensionApiMode: opposite,
+        preparedRevision: accepted.preparedRevision,
+      });
       expect(rejected.check.diagnostics).toContainEqual(
         expect.objectContaining({ code: "extension_manifest_unsupported_api_version", severity: "error" }),
       );
-      const incompatible = await loadExtensionSource(source, { accepted: true, extensionApiMode: opposite });
+      const incompatible = await loadExtensionSource(source, {
+        accepted: true,
+        extensionApiMode: opposite,
+        preparedRevision: accepted.preparedRevision,
+      });
       expect(incompatible.preparedRevision).toBeUndefined();
       expect(incompatible.diagnostics).toContainEqual(
         expect.objectContaining({ code: "extension_manifest_unsupported_api_version", severity: "error" }),
@@ -78,9 +90,18 @@ test("prebuilt package export, import and warm-cache admission retain the select
       );
       const opposite = mode.storage === "legacy" ? recordsExtensionApi : legacyExtensionApi;
       expect(await readWarmedExtensionRelease(bundle.descriptor, release, opposite)).toBeUndefined();
-      await expect(
-        importPreparedReleaseBundle(downloaded, source, hashExtensionSource(source), false, opposite),
-      ).rejects.toThrow("different host");
+      // The public archive is portable. Each provider admits it against the
+      // source manifest again and owns separate runtime and webview files.
+      const other = await importPreparedReleaseBundle(downloaded, source, hashExtensionSource(source), true, opposite);
+      expect(other.extensionApiMode).toEqual(opposite);
+      expect(other.id).not.toBe(revision.id);
+      expect(other.entryPath).not.toBe(revision.entryPath);
+      expect((await readWarmedExtensionRelease(bundle.descriptor, release, mode))?.preparedRelease.id).toBe(
+        revision.id,
+      );
+      expect((await readWarmedExtensionRelease(bundle.descriptor, release, opposite))?.preparedRelease.id).toBe(
+        other.id,
+      );
     }
   } finally {
     await stopExtensionPreparation();

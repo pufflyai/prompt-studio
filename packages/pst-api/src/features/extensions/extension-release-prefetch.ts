@@ -1,4 +1,4 @@
-import { legacyExtensionApi } from "pst-api-contracts/extension-host";
+import { extensionApiIdentity, legacyExtensionApi } from "pst-api-contracts/extension-host";
 import { releaseBundleHost, selectReleaseBundle } from "pst-extensions/distribution";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { ExtensionReleasePrefetchTarget } from "./warm-extension-release";
@@ -14,11 +14,10 @@ export const createExtensionReleasePrefetcher = (whenQuiet?: (run: () => void) =
   let disposed = false;
   let cancel: (() => void) | undefined;
   const prefetch = (target: ExtensionReleasePrefetchTarget) => {
-    const key = selectReleaseBundle(
-      target.release,
-      releaseBundleHost(target.extensionApiMode ?? legacyExtensionApi),
-    )?.sha256;
-    if (!key || disposed || running.size >= 2) return;
+    const mode = target.extensionApiMode ?? legacyExtensionApi;
+    const digest = selectReleaseBundle(target.release, releaseBundleHost(mode))?.sha256;
+    if (!digest || disposed || running.size >= 2) return;
+    const key = `${extensionApiIdentity(mode)}:${digest}`;
     if (!ready && whenQuiet) {
       if (pending.size < 2) pending.set(key, target);
       cancel ??= whenQuiet(() => {
@@ -33,7 +32,7 @@ export const createExtensionReleasePrefetcher = (whenQuiet?: (run: () => void) =
     void runExtensionPreparation("release.prefetch", target, {
       priority: "background",
       preserveActiveContinuation: true,
-      resources: [`release:${key}`],
+      resources: [`release:${digest}`],
     })
       .then(
         () => recent.set(key, Date.now() + refreshDelay),
