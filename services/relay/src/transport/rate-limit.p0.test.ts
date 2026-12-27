@@ -18,3 +18,25 @@ test("ephemeral traffic leaves the last device tokens for ordinary sync", () => 
   expect(allow("device")).toBe(true);
   expect(allow("device")).toBe(false);
 });
+
+test("resource controls and updates leave capacity in the same device bucket as sync", () => {
+  const allow = createRateLimit(5, 3, () => 0);
+  const replies: unknown[] = [];
+  const admit = createLiveAdmission({
+    deviceId: "d",
+    allow,
+    limits: { ...defaultRelayLimits, requestBurst: 3 },
+    send: (m) => replies.push(m),
+    close: () => {
+      throw new Error("sync disconnected");
+    },
+  });
+  for (let i = 0; i < 5; i++)
+    admit({ type: "subscribe", spaceOwner: null, topic: "resource_live_v1_topic", requestId: String(i) });
+  expect(replies).toHaveLength(4);
+  expect(allow("d")).toBe(true);
+  expect(allow("d")).toBe(true);
+});
+
+import { defaultRelayLimits } from "../limits";
+import { createLiveAdmission } from "./live-admission";

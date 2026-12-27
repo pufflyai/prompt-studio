@@ -11,7 +11,8 @@ test("encrypted views share the latest state but never replay events or infer id
     spaceOwner: null,
     keys: [{ generation: 1, secret: Buffer.alloc(32, 1).toString("base64url") }],
   });
-  const packets: LiveClientMessage[] = [];
+  const packets: LiveClientMessage[] = [],
+    replies: LiveClientMessage[] = [];
   const setup = (deviceId: string) => {
     const manager = createNativeSessionPresence({
       deviceId,
@@ -23,7 +24,7 @@ test("encrypted views share the latest state but never replay events or infer id
       deviceId,
       live: manager.live,
       send: (m) => {
-        if (deviceId === "a") packets.push(m);
+        (deviceId === "a" ? packets : replies).push(m);
         return true;
       },
       subscribe: (topic, ready) => {
@@ -50,6 +51,10 @@ test("encrypted views share the latest state but never replay events or infer id
   const changes: unknown[] = [],
     other: unknown[] = [];
   const deliver = async () => {
+    for (const frame of replies.splice(0)) {
+      if (frame.type === "publish")
+        await a.bridge.receive({ ...frame, type: "event", deviceId: "b", personId: "b-person" });
+    }
     for (const frame of packets.splice(0)) {
       if (frame.type !== "publish") throw new Error("unexpected control");
       expect(JSON.stringify(frame)).not.toContain("highlight");
@@ -67,18 +72,26 @@ test("encrypted views share the latest state but never replay events or infer id
     expect(other).toHaveLength(0);
     expect(await view.send({ kind: "event", name: "highlight", value: { id: 3 } })).toBe("invalid");
     expect(await view.send({ kind: "event", name: "highlight", value: { id: "card" } })).toBe("sent");
+    const late: unknown[] = [];
+    const previous = packets.slice();
+    await b.open("board", late);
     await deliver();
     expect(changes.at(-1)).toMatchObject({ kind: "event", name: "highlight", value: { id: "card" } });
-    const late: unknown[] = [];
-    await b.open("board", late);
-    expect(late.some((v) => !!v && typeof v === "object" && "kind" in v && v.kind === "event")).toBe(false);
+    const count = changes.length;
+    packets.push(...previous);
+    await deliver();
+    expect(changes).toHaveLength(count);
+    expect(JSON.stringify(late)).not.toContain("highlight");
     for (let x = 0; x < 100; x++) await view.send({ kind: "state", value: { x } });
     await Bun.sleep(250);
+    const older = packets.slice();
     expect(packets.length).toBeLessThan(6);
     await deliver();
     expect(JSON.stringify(changes.at(-1))).toContain('"x":99');
     await view.send({ kind: "state", value: null });
     await Bun.sleep(150);
+    await deliver();
+    packets.push(...older);
     await deliver();
     expect(JSON.stringify(changes.at(-1))).not.toContain('"x":99');
     view.close();
@@ -86,14 +99,70 @@ test("encrypted views share the latest state but never replay events or infer id
     await Bun.sleep(100);
     await deliver();
     expect(changes.at(-1)).toMatchObject({ kind: "snapshot", people: [] });
+    packets.push(...older);
+    await deliver();
+    expect(changes.at(-1)).toMatchObject({ kind: "snapshot", people: [] });
     expect(a.topics.size).toBe(1);
     b.bridge.clearSpace();
     expect(late.at(-1)).toEqual({ kind: "unavailable" });
+    b.bridge.setSpace(space);
+    const rejoined: unknown[] = [];
+    await b.open("board", rejoined);
+    packets.push(...previous);
+    await deliver();
+    expect(rejoined).toEqual([]);
     expect(await view.send({ kind: "event", name: "highlight", value: { id: "offline" } })).toBe("unavailable");
   } finally {
     await a.bridge.close();
     await b.bridge.close();
     a.manager.close();
     b.manager.close();
+  }
+});
+
+test("encrypted incoming values use the same UTF-8 byte limit as outgoing state", async () => {
+  const { sealLive } = await import("pst-sync/encryption");
+  const projectId = "p";
+  const space = await createSyncSpace({
+    projectId,
+    spaceOwner: null,
+    keys: [{ generation: 1, secret: Buffer.alloc(32, 1).toString("base64url") }],
+  });
+  const manager = createNativeSessionPresence({
+    deviceId: "b",
+    identity: async () => ({ label: "secret", deviceName: "private" }),
+  });
+  let address = "";
+  const bridge = createNativeDocumentLive({
+    projectId,
+    deviceId: "b",
+    live: manager.live,
+    send: () => true,
+    subscribe: (topic, ready) => {
+      if (topic.startsWith("resource_live_v1_")) address = topic;
+      queueMicrotask(ready);
+      return () => {};
+    },
+  });
+  bridge.setSpace(space);
+  const updates: unknown[] = [];
+  try {
+    const view = await manager.resources.open({
+      projectId,
+      resource: "board",
+      participant: { personId: "human", deviceId: "b", displayName: "alias", actor: { kind: "human" } },
+      definition: { state: { a: "string", b: "string", c: "string" }, events: {} },
+      receive: (update) => updates.push(update),
+    });
+    const content = "ä".repeat(512);
+    const message = { kind: "state", value: { a: content, b: content, c: content } } as const;
+    expect(await view.send(message)).toBe("invalid");
+    const frame = { version: 1, viewId: crypto.randomUUID(), sequence: 1, at: Date.now(), message };
+    const encrypted = await sealLive(space, "a", address, new TextEncoder().encode(JSON.stringify(frame)));
+    await bridge.receive({ ...encrypted, type: "event", personId: "peer", deviceId: "a" });
+    expect(updates).toHaveLength(0);
+  } finally {
+    await bridge.close();
+    manager.close();
   }
 });

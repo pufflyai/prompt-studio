@@ -22,7 +22,7 @@ interface View {
   viewId: string;
   state: ResourceLiveValue | null;
   receive(update: ResourceLiveUpdate): void;
-  opened: number;
+
   dirty: boolean;
   sent: number;
 }
@@ -36,6 +36,9 @@ interface Room {
   definition: ResourceLiveDefinition;
   views: Map<string, View>;
   peers: Map<string, Remote>;
+  received: Map<string, { state: number; event: number; seen: number; left: boolean }>;
+  admitted: ReturnType<typeof Promise.withResolvers<void>>;
+  sequence: number;
   channel: Promise<Channel>;
 }
 interface Project {
@@ -58,21 +61,37 @@ const snapshot = (room: Room): ResourceLiveUpdate => {
 const notify = (room: Room, update: ResourceLiveUpdate) => {
   for (const view of room.views.values()) view.receive(update);
 };
+// A leave is terminal for a view ID. Keep watermarks beyond the full acceptance window.
+const fresh = (room: Room, key: string, frame: ResourceLiveFrame) => {
+  const { message, sequence } = frame;
+  const current = room.received.get(key);
+  if (current?.left || (!current && room.received.size >= 256)) return false;
+  const mark = current ?? { state: 0, event: 0, left: false, seen: 0 };
+  const slot = message.kind === "event" ? "event" : "state";
+  if (sequence <= mark[slot]) return false;
+  mark[slot] = sequence;
+  mark.left = message.kind === "leave";
+  mark.seen = Date.now();
+  room.received.set(key, mark);
+  return true;
+};
 const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId: string) => {
   const { viewId, message, at } = frame;
   const now = Date.now();
   if (Math.abs(now - at) > 15_000) return;
   const key = JSON.stringify([personId, deviceId, viewId]);
+  if (message.kind !== "leave" && !validResourceMessage(room.definition, message)) return;
+  if (!fresh(room, key, frame)) return;
   if (message.kind === "leave") {
     if (room.peers.delete(key)) notify(room, snapshot(room));
     return;
   }
-  if (!validResourceMessage(room.definition, message)) return;
+
   const participant = participantIdentity(personId, deviceId, { kind: "human" });
   if (message.kind === "event") {
     if (now - at < 3000)
       for (const view of room.views.values())
-        if (at >= view.opened) view.receive({ ...message, sender: { ...participant, viewId } });
+        if (frame.recipients?.includes(view.viewId)) view.receive({ ...message, sender: { ...participant, viewId } });
     return;
   }
   if (!room.peers.has(key) && room.peers.size >= 128) return;
@@ -80,6 +99,7 @@ const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId
   notify(room, snapshot(room));
 };
 const expirePeers = (room: Room, now: number) => {
+  for (const [key, mark] of room.received) if (now - mark.seen > 31000) room.received.delete(key);
   const previous = room.peers.size;
   for (const [key, peer] of room.peers) if (now - peer.seen >= 15000) room.peers.delete(key);
   if (previous !== room.peers.size) notify(room, snapshot(room));
@@ -112,9 +132,11 @@ export const createResourceLive = () => {
     return true;
   };
   const send = async (room: Room, viewId: string, message: ResourceLiveFrame["message"]) => {
+    const sequence = ++room.sequence;
+    const recipients = message.kind === "event" ? Array.from(room.peers.values(), (peer) => peer.viewId) : undefined;
     const channel = await room.channel;
     if (message.kind !== "leave" && !room.views.has(viewId)) return false;
-    return channel.send({ version: 1, viewId, message, at: Date.now() }).catch(() => false);
+    return channel.send({ version: 1, sequence, recipients, viewId, message, at: Date.now() }).catch(() => false);
   };
   const tick = () => {
     const now = Date.now();
@@ -165,7 +187,11 @@ export const createResourceLive = () => {
       if (!project || senders.size >= 64) throw new Error("Live connection unavailable");
       let current = project.rooms.get(resource);
       if (!current) {
+        const admitted = Promise.withResolvers<void>();
         const room: Room = {
+          admitted,
+          sequence: 0,
+          received: new Map(),
           views: new Map(),
           peers: new Map(),
           definition,
@@ -173,7 +199,7 @@ export const createResourceLive = () => {
             resource,
             (...args) => accept(room, ...args),
             () => {
-              for (const view of room.views.values()) view.dirty = true;
+              admitted.resolve();
             },
           ),
         };
@@ -183,7 +209,7 @@ export const createResourceLive = () => {
       const room = current;
       const { viewId } = openParticipantView(participant);
       const token = crypto.randomUUID();
-      const view: View = { opened: Date.now(), participant, viewId, receive, state: null, sent: 0, dirty: true };
+      const view: View = { participant, viewId, receive, state: null, sent: 0, dirty: true };
       room.views.set(viewId, view);
       const close = () => {
         senders.delete(token);
@@ -201,12 +227,7 @@ export const createResourceLive = () => {
         if (!room.views.has(viewId) || !(await room.channel).available() || !room.views.has(viewId))
           return "unavailable";
         const parsed = resourceLiveMessageSchema.safeParse(message);
-        if (
-          !parsed.success ||
-          !validResourceMessage(definition, parsed.data) ||
-          Buffer.byteLength(JSON.stringify(parsed.data)) > 3000
-        )
-          return "invalid";
+        if (!parsed.success || !validResourceMessage(definition, parsed.data)) return "invalid";
         if (parsed.data.kind === "state") {
           view.state = parsed.data.value;
           view.dirty = true;
@@ -217,10 +238,10 @@ export const createResourceLive = () => {
       };
       senders.set(token, { projectId, send: publish });
       try {
-        await room.channel;
+        if ((await room.channel).available()) room.admitted.resolve();
         if (!room.views.has(viewId)) throw new Error("Live connection closed");
         if (room.peers.size) receive(snapshot(room));
-        return { token, viewId, close, send: publish };
+        return { token, viewId, close, send: publish, ready: room.admitted.promise };
       } catch (error) {
         close();
         throw error;

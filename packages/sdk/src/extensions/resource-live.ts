@@ -12,13 +12,13 @@ export const openResourceLive = <
   Events extends Record<string, ResourceLiveValue> = Record<string, ResourceLiveValue>,
 >(
   host: GuestHost,
-  input: { visible: true; onUpdate: (update: ResourceLiveUpdate) => void },
+  input: { visible: true; onUpdate: (update: ResourceLiveUpdate<State, Events>) => void },
 ) => {
   const id = crypto.randomUUID();
   let closed = false;
   const unavailable = () => "unavailable" as const;
   const off = host.onEvent("resources.live", (payload) => {
-    const event = payload as { id: string; update: ResourceLiveUpdate };
+    const event = payload as { id: string; update: ResourceLiveUpdate<State, Events> };
     if (!closed && event?.id === id) input.onUpdate(event.update);
   });
   const ready = host.call("resources.live", { operation: "open", id, visible: input.visible }).catch(unavailable);

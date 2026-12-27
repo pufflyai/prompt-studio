@@ -35,7 +35,7 @@ export const bindResourceChannel = (
       async send(frame) {
         if (!active || !admitted) return false;
         const bytes = new TextEncoder().encode(JSON.stringify(frame));
-        if (bytes.length > 4096) return false;
+        if (bytes.length > 9216) return false;
         const sealed = await sealLive(space, input.deviceId, topic, bytes);
         return active && input.send(sealed);
       },
@@ -46,10 +46,10 @@ export const bindResourceChannel = (
     async receive(message: Extract<LiveServerMessage, { type: "event" }>) {
       const { personId, deviceId, topic } = message;
       const receive = receivers.get(topic);
-      if (!receive || !personId || message.spaceOwner !== null || message.payload.length > 8192) return false;
+      if (!receive || !personId || message.spaceOwner !== null || message.payload.length > 14336) return false;
       try {
         const bytes = await openLive(space, message);
-        if (bytes.length > 4096 || receivers.get(topic) !== receive) return false;
+        if (bytes.length > 9216 || receivers.get(topic) !== receive) return false;
         const parsed = resourceLiveFrameSchema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
         if (!parsed.success) return false;
         receive(parsed.data, personId, deviceId);

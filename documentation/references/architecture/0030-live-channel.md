@@ -145,12 +145,13 @@ import { openResourceLive } from "@pstdio/sdk/extensions";
 type View = { x: number, y: number, selected: string[] };
 type Events = { highlight: { id: string } };
 const live = openResourceLive<View, Events>(host, { visible: true, onUpdate });
+// Send only from a user gesture after onUpdate receives { kind: "ready", viewId }.
 await live.state({ x: 24, y: 58, selected: ["card"] });
 await live.event("highlight", { id: "card" });
 await live.state(null);
 live.close();
 ```
 
-The desktop client equivalent is `client.live.open({ resource, visible: true, onUpdate })`. Each snapshot replaces the remote roster, grouped by person with distinct device and view IDs. An event includes the verified sender and appears once to current subscribers. Use it only as a transient display hint. On `unavailable`, discard all remote data and continue editing locally. Sends report `sent` (accepted locally, delivery is best effort), `unavailable`, `invalid` or `limited`. Nothing queues for reconnect. Clear transient state on cancellation or refused edits and close when hidden, opted out or disposed. Never include chat drafts, form input or private data.
+The desktop client equivalent is `client.live.open({ resource, visible: true, onUpdate })`. Each snapshot replaces the remote roster, grouped by person with distinct device and view IDs. An event includes the verified sender and targets the view IDs present in the sender’s roster. A newly connected peer must first announce its view. Sequence numbers suppress duplicate events and stale state, including delayed frames after a departure. Use it only as a transient display hint. On `unavailable`, discard all remote data and continue editing locally. Sends report `sent` (accepted locally, delivery is best effort), `unavailable`, `invalid` or `limited`. Nothing queues for reconnect. Clear transient state on cancellation or refused edits and close when hidden, opted out or disposed. Never include chat drafts, form input or private data.
 
 Under RB 9.A.13 and RB 9.A.36 the existing project connection carries encrypted, memory-only frames. A versioned topic uses a keyed identifier for the canonical project, extension, resource kind and ID. The relay supplies the authenticated person and device separately. The host coalesces state every 100 ms, refreshes idle views after five seconds and expires peers after fifteen. A device shares twelve publications per second across its views. Resource publications leave half the relay burst available to ordinary traffic and drop under socket pressure. Saved positions travel only through ordinary record synchronization.

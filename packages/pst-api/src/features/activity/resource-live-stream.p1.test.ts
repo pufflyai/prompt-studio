@@ -70,7 +70,10 @@ test("installed resource views discard posting tokens and release the channel af
           onAbort: () => {},
           sleep: Bun.sleep,
           write: async (event, data) => {
-            if (event === "live_ready") ready.resolve((data as { token: string }).token);
+            if (event === "live_ready") {
+              ready.resolve((data as { token: string }).token);
+              await new Promise<void>(() => {});
+            }
           },
         },
       );

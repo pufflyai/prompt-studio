@@ -17,6 +17,8 @@ export const resourceLiveMessageSchema = z.discriminatedUnion("kind", [
 export const resourceLiveFrameSchema = z.strictObject({
   version: z.literal(1),
   viewId: z.uuid(),
+  sequence: z.number().int().positive(),
+  recipients: z.array(z.uuid()).max(128).optional(),
   at: z.number().int().positive(),
   message: z.union([resourceLiveMessageSchema, z.strictObject({ kind: z.literal("leave") })]),
 });
@@ -24,19 +26,31 @@ export type ResourceLiveFrame = z.infer<typeof resourceLiveFrameSchema>;
 export type ResourceLiveMessage = z.infer<typeof resourceLiveMessageSchema>;
 export type ResourceLiveValue = z.infer<typeof value>;
 export type ResourceLiveResult = "sent" | "unavailable" | "invalid" | "limited";
-export type ResourceLiveUpdate =
+export type ResourceLiveUpdate<
+  State extends ResourceLiveValue = ResourceLiveValue,
+  Events extends Record<string, ResourceLiveValue> = Record<string, ResourceLiveValue>,
+> =
+  | { kind: "ready"; viewId: string }
   | { kind: "unavailable" }
   | {
       kind: "snapshot";
       people: Array<
         Pick<ResourceParticipant, "personId" | "displayName"> & {
-          views: Array<{ deviceId: string; viewId: string; state: ResourceLiveValue | null }>;
+          views: Array<{ deviceId: string; viewId: string; state: State | null }>;
         }
       >;
     }
-  | { kind: "event"; sender: ResourceViewParticipant; name: string; value: ResourceLiveValue };
+  | {
+      [Name in keyof Events & string]: {
+        kind: "event";
+        sender: ResourceViewParticipant;
+        name: Name;
+        value: Events[Name];
+      };
+    }[keyof Events & string];
 
 export const validResourceMessage = (definition: ResourceLiveDefinition, message: ResourceLiveMessage) => {
+  if (new TextEncoder().encode(JSON.stringify(message)).length > 3000) return false;
   if (message.value === null) return true;
   const fields = message.kind === "state" ? definition.state : definition.events[message.name];
   if (!fields || typeof fields !== "object" || Object.keys(message.value).length !== Object.keys(fields).length)

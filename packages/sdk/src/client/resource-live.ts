@@ -15,7 +15,7 @@ export const createResourceLiveClient = (
   open<
     State extends ResourceLiveValue = ResourceLiveValue,
     Events extends Record<string, ResourceLiveValue> = Record<string, ResourceLiveValue>,
-  >(input: { resource: ResourceRef; visible: true; onUpdate: (update: ResourceLiveUpdate) => void }) {
+  >(input: { resource: ResourceRef; visible: true; onUpdate: (update: ResourceLiveUpdate<State, Events>) => void }) {
     const { resource } = input;
     if (!input.visible || !resource.projectId || !resource.extensionId)
       throw new Error("Visible shared resource required");
@@ -26,6 +26,7 @@ export const createResourceLiveClient = (
     let retry: ReturnType<typeof setTimeout> | undefined;
     let subscription: { close(): void } | undefined;
     const reset = () => {
+      pending = undefined;
       token = undefined;
       viewId = undefined;
       subscription?.close();
@@ -43,14 +44,19 @@ export const createResourceLiveClient = (
             if (closed) return;
             if (event === "live_ready") {
               ({ token, viewId } = data as { token: string; viewId: string });
-            } else if (event === "live_update") input.onUpdate(data as ResourceLiveUpdate);
+              input.onUpdate({ kind: "ready", viewId });
+            } else if (event === "live_update") input.onUpdate(data as ResourceLiveUpdate<State, Events>);
             else if (event === "end") reset();
           },
         },
       );
     };
+    let pending: State | null | undefined;
+    let busy = false;
     const send = async (message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
       if (closed || !token) return "unavailable";
+      if (busy) return "limited";
+      busy = true;
       try {
         return await request<ResourceLiveResult>(`/v1/projects/${encodeURIComponent(projectId)}/resource-live`, {
           method: "POST",
@@ -58,6 +64,13 @@ export const createResourceLiveClient = (
         });
       } catch {
         return "unavailable";
+      } finally {
+        busy = false;
+        if (pending !== undefined) {
+          const value = pending;
+          pending = undefined;
+          void send({ kind: "state", value });
+        }
       }
     };
     connect();
@@ -65,7 +78,14 @@ export const createResourceLiveClient = (
       get viewId() {
         return viewId;
       },
-      state: (value: State | null) => send({ kind: "state", value }),
+      state: async (value: State | null): Promise<ResourceLiveResult> => {
+        if (closed || !token) return "unavailable";
+        if (busy) {
+          pending = value;
+          return "sent";
+        }
+        return send({ kind: "state", value });
+      },
       event: <Name extends keyof Events & string>(name: Name, value: Events[Name]) =>
         send({ kind: "event", name, value }),
       close() {

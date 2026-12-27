@@ -55,12 +55,13 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
   if (sink.aborted) return;
   const controller = new AbortController();
   const stopped = Promise.withResolvers<void>();
+  let close: (() => void) | undefined;
   const stop = () => {
+    close?.();
     controller.abort();
     stopped.resolve();
   };
   sink.onAbort(stop);
-  let close: (() => void) | undefined;
   let unwatch: (() => void) | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -90,7 +91,9 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
     expiry = setTimeout(stop, 10000);
     timer = setInterval(renew, 5000);
     unwatch = deps.accountService.watch(renew);
-    await sink.write("live_ready", { token: view.token, viewId: view.viewId });
+    await Promise.race([view.ready, stopped.promise]);
+    if (controller.signal.aborted) return;
+    void sink.write("live_ready", { token: view.token, viewId: view.viewId }).catch(stop);
     await stopped.promise;
   } catch {
     // Offline, local and revoked projects retain their local editing surface.

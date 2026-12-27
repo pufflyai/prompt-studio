@@ -239,6 +239,14 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
           const message = parse(data, limits, identity);
           if (typeof message === "number") return close(message);
           const requestId = "requestId" in message ? message.requestId : undefined;
+          if (
+            "topic" in message &&
+            message.topic.startsWith(resourceLivePrefix) &&
+            queued >= Math.ceil(limits.requestBurst / 2)
+          ) {
+            if (requestId) connection.send({ type: "control-result", requestId, retryAfterMs: 250 });
+            return;
+          }
           dispatchAdmitted(() => {
             if (!admit(message)) return;
             dispatch(message);

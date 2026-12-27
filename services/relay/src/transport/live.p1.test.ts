@@ -206,3 +206,40 @@ test("resource messages identify the signed-in person within a shared account an
   expect(reader.messages).toHaveLength(1);
   expect(sender.codes).toHaveLength(1);
 });
+
+test("a slow access check drops disposable publications before they fill the ordinary queue", async () => {
+  const gate = Promise.withResolvers<void>();
+  const hub = createLiveHub(
+    { ...defaultRelayLimits, requestBurst: 3 },
+    () => true,
+    async (_, dispatch) => {
+      await gate.promise;
+      dispatch();
+    },
+  );
+  const messages: unknown[] = [],
+    closes: number[] = [];
+  const socket = hub.connect({
+    deviceId: "a",
+    accountId: "account",
+    projectKey: "project",
+    expiresAt: new Date(Date.now() + 30000).toISOString(),
+  });
+  socket.open({
+    send: (data) => {
+      messages.push(JSON.parse(String(data)));
+      return 1;
+    },
+    close: (code) => {
+      closes.push(code!);
+    },
+  });
+  cleanup.push(socket.close);
+  for (let i = 0; i < 20; i++)
+    socket.message(JSON.stringify({ type: "publish", topic: "resource_live_v1_topic", payload, spaceOwner: null }));
+  socket.message(JSON.stringify({ type: "subscribe", topic, spaceOwner: null, requestId: "ordinary" }));
+  gate.resolve();
+  await Bun.sleep(5);
+  expect(closes).toEqual([]);
+  expect(messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
+});
