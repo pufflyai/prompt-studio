@@ -60,5 +60,6 @@ test("the Records API admits only owner-relative kind declarations", () => {
   ])
     expect(() => normalizeStorageDeclaration(invalid, recordsExtensionApi)).toThrow();
   expect(() => normalizeStorageDeclaration(declaration, legacyExtensionApi)).toThrow();
-  expect(() => normalizeStorageDeclaration(declaration)).toThrow();
+  expect(normalizeStorageDeclaration(declaration)).toEqual(declaration);
+  expect(() => normalizeStorageDeclaration({ logs: ["runs"] })).toThrow();
 });
