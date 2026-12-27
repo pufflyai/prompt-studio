@@ -309,10 +309,12 @@ export const drainPending = async (
   replica: Replica,
   sendAndPull: (counter: number, saves: Save[]) => Promise<void>,
 ) => {
-  replica.online = true;
+  replica.online = !replica.meta().quarantined.length;
+  if (!replica.online) return;
   replica.flush();
   await replica.store.durable();
-  for (;;) {
+  // Each pull can discover a new gap even when it confirmed the last upload.
+  while (!replica.meta().quarantined.length) {
     const pending = replica.store.pending().filter((entry) => entry.batch !== null);
     if (!pending.length) break;
     const counter = Math.min(...pending.map((entry) => entry.batch!));
