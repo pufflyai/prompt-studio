@@ -1,5 +1,9 @@
 import { useUiScope } from "@pstdio/ui";
-import { parseWebviewCapabilityDeclaration, WEBVIEW_HOST_CAPABILITY_VERSION } from "pst-extensions/bridge/contract";
+import {
+  parseWebviewCapabilityDeclaration,
+  redactFramePaths,
+  WEBVIEW_HOST_CAPABILITY_VERSION,
+} from "pst-extensions/bridge/contract";
 import { createWebviewDiagnostics, type ExtensionFrameProps } from "pst-extensions/bridge/host";
 import { useContext, useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -70,7 +74,7 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
     onError(nextError) {
       void reportClientError(nextError, view);
       diagnostics.onError(nextError);
-      update(false, nextError.message);
+      update(false, redactFramePaths(nextError.message));
     },
   } satisfies Pick<
     ExtensionFrameProps,
