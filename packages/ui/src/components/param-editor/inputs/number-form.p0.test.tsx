@@ -112,3 +112,33 @@ test("a rejected text keeps what is being typed and restores the saved text on l
   await act(async () => field().onBlur?.({}));
   expect(field().value).toBe("Poster");
 });
+
+test("leaving a text field after its delayed save keeps a newer value", async () => {
+  const saves: string[] = [];
+  const element = (saved: string) => (
+    <ChakraProvider value={psTheme}>
+      <TextInput
+        id="title"
+        name="Title"
+        description=""
+        defaultValue={saved}
+        changeDelay={1}
+        onChange={(_id, next) => saves.push(next)}
+      />
+    </ChakraProvider>
+  );
+  await act(async () => {
+    view = create(element("Poster"));
+  });
+  const field = () => view!.root.findByType("input").props;
+  await act(async () => {
+    field().onFocus?.({});
+    field().onChange({ target: { value: "Draft" } });
+    await Bun.sleep(10);
+  });
+  expect(saves).toEqual(["Draft"]);
+  await act(async () => view!.update(element("Changed elsewhere")));
+  await act(async () => field().onBlur?.({}));
+  expect(saves).toEqual(["Draft"]);
+  expect(field().value).toBe("Changed elsewhere");
+});

@@ -61,7 +61,11 @@ export const createModeTrail = (input: ModeTrailInput) => {
   const projectTarget = () => {
     const remembered = project && resolve(project);
     // Its page can have moved into an app since it was saved. Leaving that app would then lead back into it.
-    return remembered && isProjectMode(modeOf(remembered.location)) ? remembered : input.start();
+    if (remembered && isProjectMode(modeOf(remembered.location))) return remembered;
+    const first = input.start();
+    // A project can start in an app. Its empty root is then the only place outside of it.
+    if (!isProjectMode(modeOf(first.location))) throw new Error("The project has no page outside its apps");
+    return first;
   };
   const opens = (visit: ModeVisit) => !visit.location || Boolean(resolve(visit.location));
 

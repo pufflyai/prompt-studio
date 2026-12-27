@@ -120,7 +120,9 @@ export const clearMissingPage = <Value>(
     )
       return false;
   }
-  if (eligibleDefaultPage(input)) return false;
+  // A default page inside an app cannot stand in for the project the user is leaving that app for.
+  const defaultPage = eligibleDefaultPage(input);
+  if (defaultPage && (operation !== "push" || isProjectMode(defaultPage.modeId))) return false;
   return batchWorkbenchChanges(() => {
     const current = input.registry.store.getState();
     const state = internals.prepare.compose(current, {

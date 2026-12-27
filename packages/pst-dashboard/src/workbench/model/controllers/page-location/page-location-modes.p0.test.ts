@@ -109,6 +109,13 @@ for (const defaultPage of [undefined, ref("home")]) {
   });
 }
 
+test("a project that starts in an app still has a way out to its own navigation", () => {
+  const app = appFixture({ defaultPage: ref("paint") });
+  app.open("player");
+  app.core.pageLocations.navigateToProject();
+  expect(app.at()).toEqual(["project", undefined]);
+});
+
 test("the project and an app's back arrow return to the last project page, including one with its own Sidenav level", async () => {
   for (const id of ["tickets", "notes"]) {
     const app = appFixture({ defaultPage: ref("home") });

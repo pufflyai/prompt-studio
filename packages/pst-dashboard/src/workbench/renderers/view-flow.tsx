@@ -69,6 +69,8 @@ export const ViewFlow = ({ input, view, resource, parents, renderChild, children
         viewId: id,
         // Reads belong to a placement and this path, so views that share a page keep separate ones.
         viewPanelPath: [...(instance.viewPanelPath ?? []), id],
+        // Navigation and open state follow the layout widget at any depth.
+        menuOwnerWidgetId: parents.length ? instance.menuOwnerWidgetId : instance.instanceId,
         tab: undefined,
       },
       panel: { ...input.panel, id, rendererId: id },

@@ -151,6 +151,34 @@ test("a file view in a Panel opens with the tab that shows it", async () => {
   expect(renderer!.root.findAllByType("article")).toHaveLength(1);
 });
 
+test("an included file view opens with the tab that shows it", async () => {
+  const { workbench } = setup([{ kind: "body" }, { kind: "include", view: { kind: "view", id: "notes" } }]);
+  const editor = { kind: "view" as const, extensionId: "owner", id: "editor" };
+  workbench.views.registerView({
+    id: "owner.view.notes",
+    title: "Notes",
+    body: {
+      kind: "file",
+      saveMode: "manual",
+      load: () => ({ textEditor: editor, textDocument: { sourceId: "note", params: {} } }),
+    },
+  });
+  workbench.views.registerView({
+    id: "owner.view.editor",
+    title: "Editor",
+    body: { kind: "react", render: () => <article /> },
+  });
+  workbench.shellPlacements.registerPlacement({
+    id: "page",
+    item: { kind: "view", view: { kind: "view", id }, presence: "closed" },
+    region: "side",
+  });
+  workbench.shellPlacements.openPlacement({ placementId: "page", region: "side" });
+  await render(workbench, workbench.layout.listPanelInstances("side")[0]);
+  await act(async () => Bun.sleep(0));
+  expect(renderer!.root.findAllByType("article")).toHaveLength(1);
+});
+
 test("every view in a composition loads its own data, including one view shown in two Panels", async () => {
   const panel = (panelId: string, side: "left" | "right", view: string) =>
     ({ kind: "panel", id: panelId, side, defaultOpen: true, view: { kind: "view", id: view } }) as const;

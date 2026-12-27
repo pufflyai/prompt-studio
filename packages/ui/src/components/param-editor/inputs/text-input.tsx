@@ -43,7 +43,12 @@ export const TextInput = (props: TextInputProps) => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = null;
     if (props.changeDelay === 0) onChange(id, nextValue);
-    else timeoutRef.current = setTimeout(() => onChange(id, nextValue), props.changeDelay ?? 540);
+    else
+      timeoutRef.current = setTimeout(() => {
+        // Leaving the field later must not save this value again over a newer one.
+        timeoutRef.current = null;
+        onChange(id, nextValue);
+      }, props.changeDelay ?? 540);
   };
 
   useEffect(
