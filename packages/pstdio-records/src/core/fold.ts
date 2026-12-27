@@ -4,10 +4,13 @@ import type { Change, Save } from "./types";
 
 const overlap = (left: string, right: string) => left === right || isUnder(left, right) || isUnder(right, left);
 
-// A later edit inside a replaced object must preserve the other keys. Keep
-// both writes so the replacement and the leaf retain their own conflict bases.
-const editsReplacedObject = (previous: Change, change: Change) => {
+const requiresSeparateSave = (previous: Change, change: Change) => {
   const paths = [...(change.unset ?? []), ...Object.keys(change.set ?? {})];
+  // Replay applies text last within a change. If a text declaration was removed
+  // offline, folding a later plain edit into that change would reverse their order.
+  const text = Object.keys(previous.text ?? {});
+  if (text.length && paths.some((path) => text.some((field) => overlap(path, field)))) return true;
+  // A later edit inside a replaced object must preserve its siblings and conflict base.
   return paths.some((path) =>
     ancestors(path).some((parent) => {
       const value = previous.set?.[parent];
@@ -89,7 +92,7 @@ export const fold = (saves: Save[], device: string, nextId: () => string) => {
     // A competing create can have assigned this id a different kind while
     // we were offline. Preserve the outcome of each kind independently.
     const previous = records.get(change.id);
-    if (previous && (previous.change.kind !== change.kind || editsReplacedObject(previous.change, change))) flush();
+    if (previous && (previous.change.kind !== change.kind || requiresSeparateSave(previous.change, change))) flush();
     let target = records.get(change.id);
     if (!target) {
       target = {
