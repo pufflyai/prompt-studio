@@ -2,6 +2,7 @@ import { checkLimits, validateChanges } from "../core/limits";
 import type { Change, Save } from "../core/types";
 import type { StoreReadView } from "../store/store";
 import type { PendingEntry } from "../store/types";
+import { type CachedOutcomes, saveSequence } from "./admissions";
 import { completeTexts, validateKinds } from "./authoring";
 import type { SaveOptions } from "./replica";
 import { canonicalOf, pendingIndex, textStateOf, visible, withoutNoops } from "./state";
@@ -13,6 +14,7 @@ export const planLocalAuthor = (
   pending: PendingEntry[],
   input: Change[],
   options: SaveOptions & { at?: number } = {},
+  cached?: CachedOutcomes,
 ) => {
   const schema = read.schema;
   validateChanges(input, schema);
@@ -28,8 +30,15 @@ export const planLocalAuthor = (
     (!Number.isSafeInteger(options.base) || options.base < 0 || options.base > meta.appliedPos)
   )
     throw new Error("Invalid observed position");
+  let id = options.id;
+  let saveN = meta.saveN + 1;
+  if (id === undefined) {
+    const ids = saveSequence(read, device, meta.saveN, pending, cached);
+    id = changes.length ? ids.next() : ids.noop();
+    saveN = ids.saveN;
+  }
   const save: Save = {
-    id: options.id ?? `${device}:${changes.length ? meta.saveN + 1 : "noop"}`,
+    id,
     device,
     base: options.base ?? meta.appliedPos,
     changes,
@@ -45,5 +54,5 @@ export const planLocalAuthor = (
     return record ? [record] : [];
   });
   checkLimits(puts);
-  return { save, next, index, kinds, puts, meta };
+  return { save, next, index, kinds, puts, meta, saveN };
 };
