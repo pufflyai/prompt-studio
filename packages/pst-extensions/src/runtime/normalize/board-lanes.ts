@@ -41,7 +41,7 @@ const resolveLaneHandler = (runtime: Accumulator, extensionId: string, ref: z.in
     command.copyResultToClipboard ||
     command.stream ||
     command.cli ||
-    command.menus.length ||
+    runtime.actionBindings[command.id]?.length ||
     command.palette.length ||
     command.automation ||
     command.mutating

@@ -36,7 +36,7 @@ export const expectPackagedChatHistory = async (
     const newSession = side.getByRole("tab", { name: "New session", exact: true });
     await expect(openSession.or(newSession)).toBeVisible();
     if (await openSession.isVisible()) await openSession.click();
-    await newSession.click({ button: "right" });
+    await newSession.click();
     await switchSession(page, "Idle connection");
     await expect(replayTab).toHaveAttribute("aria-selected", "false");
     await expect(log).toBeAttached();

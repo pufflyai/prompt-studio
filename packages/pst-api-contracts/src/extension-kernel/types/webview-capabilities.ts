@@ -23,6 +23,7 @@ import type {
 import type { ExtensionAccountApi } from "./account";
 import type { CommandNotice, CommandOutcome } from "./commands";
 import type { ExtensionBlobRef } from "./context";
+import type { ControlValueMap } from "./control-declarations";
 import type { JsonObject, JsonValue } from "./json";
 import type { NavigationTarget } from "./navigation-target";
 import type { PageLocation, PageParamValue } from "./pages";
@@ -43,6 +44,7 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
   "commands.execute",
   "commands.query",
   "commands.stream",
+  "controls.live",
   "editing.session",
   "editing.text",
   "harnesses.read",
@@ -237,6 +239,18 @@ export interface WebviewResourceActionChoice {
   disabled?: boolean;
 }
 
+/** Values that a view shows in one of its extension's controls views before they are saved. */
+export interface WebviewControlsLiveParams {
+  view: string;
+  values: ControlValueMap;
+}
+
+/** What someone is changing in that controls view. Empty once every change is saved or taken back. */
+export interface WebviewControlsLiveEvent {
+  view: string;
+  edits: ControlValueMap;
+}
+
 export interface WebviewHostCapabilityParams {
   "performance.read": PerformanceReadRequest;
   "performance.control": PerformanceControlRequest;
@@ -266,6 +280,7 @@ export interface WebviewHostCapabilityParams {
   "commands.execute": WebviewCommandsExecuteParams;
   "commands.query": WebviewCommandQueryRequest;
   "commands.stream": WebviewCommandsStreamParams;
+  "controls.live": WebviewControlsLiveParams;
   "editing.session": WebviewEditingSessionParams;
   "editing.text": TextEditingRequest;
   "page.params.update": WebviewPageParamsUpdateParams;
@@ -313,6 +328,7 @@ export interface WebviewHostCapabilityResults {
   "commands.execute": { outcome: CommandOutcome };
   "commands.query": WebviewCommandQuerySnapshot | undefined;
   "commands.stream": { operation: "start" | "cancel" | "ack"; accepted: true };
+  "controls.live": void;
   "editing.session": WebviewEditingSnapshot | undefined;
   "editing.text": TextEditingResult;
   "page.params.update": { location: PageLocation };

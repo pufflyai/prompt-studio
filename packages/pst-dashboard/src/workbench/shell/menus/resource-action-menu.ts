@@ -1,5 +1,6 @@
 import type { RegisteredResourceKind, ResourceRef, WorkbenchCoreContributionContext } from "../../model";
 import { resourceContextMenuPath } from "../../model";
+import { viewActions } from "../../renderers/view-actions";
 import type { ResolveMenuEntriesInput } from "./menu-entries";
 
 // Resolves the current resource and its context menu once, so native cards and
@@ -13,9 +14,11 @@ export const resolveResourceActionMenu = (
   const current = kind?.resolve ? kind.resolve(subject) : subject;
   const resource = current ? workbench.resources.preview.resolve(current) : undefined;
   if (!resource) return undefined;
+  const menuPath = resourceContextMenuPath(resource.type);
   return {
     workbench,
-    menuPath: resourceContextMenuPath(resource.type),
+    menuPath,
+    inline: viewActions(workbench, { resource }),
     context: { resource },
     onRequestParams: onRequestParams ?? (({ request }) => workbench.commandPalette.requestParams(request)),
     group: { id: `resource:${resource.extensionId ?? "pstdio"}:${resource.type}`, label: kind?.label ?? resource.type },
@@ -46,6 +49,7 @@ export const subscribeResourceActionChanges = (workbench: WorkbenchCoreContribut
         listener();
       },
     ),
+    workbench.views.store.subscribeSelector((state) => state.views, listener),
     workbench.commands.store.subscribeSelector((state) => state.commands, listener),
     workbench.context.store.subscribeSelector((state) => state.values, listener),
     workbench.layout.menuStore.subscribeSelector((state) => state.itemsByPath, listener),

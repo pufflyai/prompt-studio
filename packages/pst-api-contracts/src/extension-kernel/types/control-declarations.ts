@@ -41,6 +41,21 @@ export interface TextControl extends BaseControl {
   type: "text";
   defaultValue: string;
   singleLine?: boolean;
+  /** Starting height of a field with several lines. Defaults to 3. */
+  rows?: number;
+  /** Drop the visible label. Text fields show the name as their placeholder. */
+  hideLabel?: boolean;
+}
+
+/** Several short values in one field, each shown as a bubble, such as the people a message goes to. */
+export interface TokensControl extends BaseControl {
+  type: "tokens";
+  defaultValue: string[];
+  /** Marks bubbles that are not of this kind. The view still decides what it accepts. */
+  format?: "email";
+  placeholder?: string;
+  /** Drop the visible label. An empty field shows the name as its placeholder. */
+  hideLabel?: boolean;
 }
 
 export interface MarkdownControl extends BaseControl {
@@ -190,11 +205,15 @@ export interface ActionOption {
   name: string;
   icon?: string;
   disabled?: boolean;
+  /** Fill the button of the action people come here for. Use it once. */
+  primary?: boolean;
 }
 
 /** Compact command set rendered as an action button row. */
 export interface ActionsControl extends BaseControl {
   type: "actions";
+  /** Drop the visible label when the buttons explain themselves. */
+  hideLabel?: boolean;
   defaultValue?: string;
   options: ActionOption[];
 }
@@ -238,6 +257,7 @@ export type ControlParam =
   | NumberControl
   | BooleanControl
   | TextControl
+  | TokensControl
   | MarkdownControl
   | SelectionControl
   | DateControl

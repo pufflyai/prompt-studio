@@ -44,9 +44,11 @@ export const registerWebviewPanels = (
   return input.metadata.panels.flatMap((panel) => {
     if (!panel.webview) return [];
     const webview = toBridgeWebviewConfig(panel.webview);
+    const content = metadata.views.find((v) => v.id === panel.id)?.content;
     return [
       input.workbench.views.registerView({
         id: panel.id,
+        ...(content && { content: { extensionId: panel.extensionId, children: content } }),
         header: panel.headerViewId ? { viewId: panel.headerViewId } : undefined,
         title: text(panel.title, panel.id),
         icon: panel.icon,

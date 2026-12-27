@@ -57,4 +57,27 @@ describe("DashboardRenderer public component", () => {
     expect(html).toMatch(/aria-label="Page actions" role="toolbar">.*Edit dashboard/s);
     expect(html).not.toContain("Default toolbar title");
   });
+
+  test("draws the parts of its header where the caller puts them", () => {
+    const html = renderToString(
+      <ChakraProvider value={psTheme}>
+        <DashboardRenderer
+          title="Store"
+          value={value}
+          sources={sources}
+          onChange={() => {}}
+          header={({ title, edit, apply }) => (
+            <>
+              {edit}
+              <i>between</i>
+              {title}
+              {apply}
+            </>
+          )}
+        />
+      </ChakraProvider>,
+    );
+    expect(html).toMatch(/aria-label="Dashboard controls".*Edit dashboard.*between.*Store/s);
+    expect(html).not.toContain("Apply");
+  });
 });

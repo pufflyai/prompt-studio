@@ -34,7 +34,13 @@ const exampleTracks: KeyframeTrack[] = [
     ],
   },
 ];
-const Example = (props: { readOnly?: boolean; empty?: boolean; duration?: number; startTime?: number }) => {
+const Example = (props: {
+  readOnly?: boolean;
+  empty?: boolean;
+  duration?: number;
+  startTime?: number;
+  timeUnit?: "frames";
+}) => {
   const [tracks, setTracks] = useState(props.empty ? [] : exampleTracks);
   const [time, setTime] = useState(props.startTime ?? 0.4);
   const [playing, setPlaying] = useState(false);
@@ -52,6 +58,7 @@ const Example = (props: { readOnly?: boolean; empty?: boolean; duration?: number
         onPlayingChange={setPlaying}
         duration={props.duration ?? 2}
         framesPerSecond={25}
+        timeUnit={props.timeUnit}
         tracks={tracks}
         onTracksChange={props.readOnly ? undefined : setTracks}
         currentTime={time}
@@ -69,6 +76,11 @@ export const ReadOnly: CanvasFrame = { id: "components-media-keyframe-timeline--
 export const Empty: CanvasFrame = { id: "components-media-keyframe-timeline--empty", args: { empty: true } };
 export const Long: CanvasFrame = { id: "components-media-keyframe-timeline--long", args: { duration: 20 } };
 
+export const Frames: CanvasFrame = {
+  id: "components-media-keyframe-timeline--frames",
+  args: { duration: 5, timeUnit: "frames" },
+};
+
 export const Overrun: CanvasFrame = { id: "components-media-keyframe-timeline--overrun", args: { startTime: 2.5 } };
 
-export const KeyframeTimelineExamples = createExamples(meta, { Animation, ReadOnly, Empty, Long, Overrun });
+export const KeyframeTimelineExamples = createExamples(meta, { Animation, ReadOnly, Empty, Long, Frames, Overrun });

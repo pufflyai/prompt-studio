@@ -8,4 +8,5 @@ export type {
   KeyframeTimelineProps,
   KeyframeTrack,
   TimelineMarker,
+  TimelineTimeUnit,
 } from "./keyframe-timeline.types";

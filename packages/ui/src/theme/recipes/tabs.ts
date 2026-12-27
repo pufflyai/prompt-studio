@@ -136,6 +136,18 @@ export const tabsSlotRecipe = defineSlotRecipe({
       },
     },
     variant: {
+      // Saved views switch what one page shows. Their round shape keeps them apart from tabs, which switch pages.
+      pill: {
+        trigger: {
+          px: "sm",
+          borderRadius: "full",
+          borderWidth: "1px",
+          borderColor: "border.subtle",
+          _selected: { borderColor: "transparent" },
+          // A bubble holds text alone. The drop that aligns a label with an icon would push it off center.
+          "& [data-tab-label]": { layerStyle: "none", top: "0" },
+        },
+      },
       subtle: {
         trigger: {
           borderRadius: "var(--tabs-trigger-radius)",

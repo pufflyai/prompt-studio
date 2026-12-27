@@ -24,6 +24,7 @@ const prunePresentations = (workbench: WorkbenchCore) => {
   for (const key of inactive.slice(0, Math.max(0, inactive.length - 128))) map.delete(key);
 };
 export const useTreePresentationState = (workbench: WorkbenchCore, key: string) => {
+  const read = () => states.get(workbench)?.get(key) ?? empty;
   const snapshot = useSyncExternalStore(
     (listener) => {
       let subscriptions = listeners.get(workbench);
@@ -50,7 +51,8 @@ export const useTreePresentationState = (workbench: WorkbenchCore, key: string) 
         queueMicrotask(() => prunePresentations(workbench));
       };
     },
-    () => states.get(workbench)?.get(key) ?? empty,
+    read,
+    read,
   );
   const update = (patch: Partial<typeof empty>) => {
     let map = states.get(workbench);

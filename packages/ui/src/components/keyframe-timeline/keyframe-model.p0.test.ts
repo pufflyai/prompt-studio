@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { editKeyframe, moveLoopBoundary, sampleTrack, selectedKeyframe, snapTime } from "./keyframe-model";
+import { editKeyframe, moveLoopBoundary, sampleTrack, selectedKeyframe, snapTime, timeLabel } from "./keyframe-model";
 
 const track = {
   id: "opacity",
@@ -62,4 +62,9 @@ test("a positive animation shorter than one frame retains valid loop endpoints",
   const range = { start: 0, end: 0.01 };
   expect(moveLoopBoundary(range, "start", 1, 0.01, 25)).toEqual(range);
   expect(moveLoopBoundary(range, "end", -1, 0.01, 25)).toEqual(range);
+});
+
+test("a timeline can count in frames instead of timecode", () => {
+  expect(timeLabel(2.5, 24)).toBe("0:02:12");
+  expect(timeLabel(2.5, 24, "frames")).toBe("60");
 });
