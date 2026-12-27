@@ -1,6 +1,7 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { ExtensionDetail } from "./extension-detail";
+import { DetailContext } from "./extensions-dialog-header";
 
 const extension: ProjectExtensionInstance = {
   id: "planner-instance",
@@ -11,6 +12,8 @@ const extension: ProjectExtensionInstance = {
   installName: "pstdio-planner",
   name: "pstdio-planner",
   displayName: "Project Planner",
+  author: { kind: "publisher", publisher: "pstdio" },
+  processEnvironment: ["PROJECT_TOOLS_PATH"],
   version: "0.7.0",
   description: "Tickets, proposals and planning loops. Contributes the ticket board and planner views.",
   sourcePath: "/repo/.pstdio/extensions/pstdio-planner",
@@ -30,7 +33,7 @@ const metadata = {
       id: "planner.createTicket",
       extensionId: "pstdio.planner",
       title: "Create ticket",
-      cliPath: "tickets create",
+      cliPath: "pstdio.planner create-ticket",
     },
     { id: "planner.refineTicket", extensionId: "pstdio.planner", title: "Refine ticket" },
   ],
@@ -69,6 +72,13 @@ const meta: CanvasMeta<typeof ExtensionDetail> = {
   title: "Product/Settings/Extensions/Installed extension",
   component: ExtensionDetail,
   fullscreen: true,
+  decorators: [
+    (Frame) => (
+      <DetailContext.Provider value={{ link: "https://example.com/projects/project-1/extensions/pstdio.planner" }}>
+        <Frame />
+      </DetailContext.Provider>
+    ),
+  ],
   args: {
     extension,
     metadata,
@@ -220,4 +230,15 @@ export const IncompatibleLocalSource: Story = {
   },
 };
 
-export const ExportAboveDangerZone: Story = { args: { onExport: () => undefined } };
+export const ManageInstallation: Story = {
+  args: {
+    onExport: noop,
+    extension: {
+      ...extension,
+      scope: "global",
+      visibility: "public",
+      sourcePath: "~/.pstdio/extensions/pstdio.planner",
+    },
+    registry: { url: "https://base.prompt.studio/psx", extensionId: extension.extensionId },
+  },
+};

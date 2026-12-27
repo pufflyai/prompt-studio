@@ -25,6 +25,18 @@ const reviewChange = async (page: Page, alert: Locator) => {
   return page.getByRole("dialog", { name: "Recover changes" });
 };
 
+const requestDataDeletion = async (page: Page, detail: Locator) => {
+  await detail.getByTestId("extension-manage").click();
+  await page.getByTestId("extension-delete").click();
+  const confirmDelete = page.getByRole("dialog", { name: "Delete extension?" });
+  const deleteData = confirmDelete.getByRole("checkbox", { name: /Also delete this extension/ });
+  await deleteData.press("Space");
+  await expect(deleteData).toBeChecked();
+  const deleteButton = confirmDelete.getByRole("button", { name: "Delete", exact: true });
+  await deleteButton.click();
+  return { confirmDelete, deleteButton };
+};
+
 const askAgent = async (page: Page, review: Locator, instructions: string) => {
   await review.getByRole("textbox", { name: "Additional instructions (optional)" }).fill(instructions);
   await review.getByRole("button", { name: "Ask agent" }).click();
@@ -417,13 +429,7 @@ test("keeps install retries and toggle progress attached to their controls acros
   await expect(installedRow.getByTestId("extension-row-upgrade")).toHaveCount(0);
 
   await installedRow.press("Enter");
-  await detail.getByTestId("extension-delete").click();
-  const confirmDelete = page.getByRole("dialog", { name: "Delete extension?" });
-  const deleteData = confirmDelete.getByRole("checkbox", { name: /Also delete this extension/ });
-  await deleteData.press("Space");
-  await expect(deleteData).toBeChecked();
-  const deleteButton = confirmDelete.getByRole("button", { name: "Delete", exact: true });
-  await deleteButton.click();
+  const { confirmDelete, deleteButton } = await requestDataDeletion(page, detail);
   await expect.poll(() => deletions.length).toBe(1);
   expect(new URL(deletions[0]!.request().url()).searchParams.get("deleteUserData")).toBe("true");
   await expect(deleteButton).toBeDisabled();
