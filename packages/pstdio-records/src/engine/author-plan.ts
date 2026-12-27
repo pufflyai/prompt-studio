@@ -4,7 +4,7 @@ import type { NativeEvidenceFiles } from "../native/evidence-files";
 import { NativeOverlay } from "../native/metadata";
 import type { StoreReadView } from "../store/store";
 import type { PendingEntry } from "../store/types";
-import { admissionEntry, checkAdmission, withAdmission } from "./admissions";
+import { admissionEntry, type CachedOutcomes, checkAdmission, withAdmission } from "./admissions";
 import { planLocalAuthor } from "./local-author";
 import { planBatches } from "./ordered";
 import type { OrderedPolicy } from "./ordered-policy";
@@ -40,7 +40,7 @@ export const planAuthoredSave = (
       device,
       [{ seq: meta.appliedSeq + 1, device, counter, saves: [save] }],
       authored.next,
-      { saveN: meta.saveN + 1, counter },
+      { saveN: authored.saveN, counter },
       policy,
       { overlay: native, evidence },
     )!;
@@ -85,7 +85,7 @@ export const planAuthoredSave = (
       localSave: save,
       puts: authored.puts,
       ...(replaced ? { pendingReplace: authored.next } : { pendingAdd: [save] }),
-      meta: { saveN: meta.saveN + 1 },
+      meta: { saveN: authored.saveN },
       ...(options.admission && { outcomes: [admissionEntry(save.id, options.admission)] }),
     },
     value: state,
@@ -101,9 +101,10 @@ export const planReplicaSave = (
   immediate: boolean,
   policy?: OrderedPolicy,
   evidence?: NativeEvidenceFiles,
+  cached?: CachedOutcomes,
 ) => {
-  checkAdmission(read, options.id, options.admission);
-  const authored = planLocalAuthor(read, device, pending, input, options);
+  checkAdmission(read, pending, options.id, options.admission);
+  const authored = planLocalAuthor(read, device, pending, input, options, cached);
   if (authored.save.changes.length)
     return planAuthoredSave(read, device, authored, options, immediate, policy, evidence);
   const state: AuthoredState = {

@@ -3,6 +3,7 @@ import { applyVisible } from "../core/merge";
 import { type RecordState, type Save, seqOf } from "../core/types";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type PendingEntry } from "../store/types";
+import { type CachedOutcomes, saveSequence } from "./admissions";
 import { type Adoption, canonicalChange, planAdoption } from "./adoption";
 import { type DivergentBase, reconcilePending, verifiedBase } from "./converted-pending";
 import type { OrderedPolicy } from "./ordered-policy";
@@ -77,6 +78,7 @@ const planConvertedBase = (
   device: string,
   pending: PendingEntry[],
   policy?: OrderedPolicy,
+  cached?: CachedOutcomes,
 ) => {
   const target = adoptionTarget(store, input, device);
   if (!target) return false;
@@ -85,7 +87,7 @@ const planConvertedBase = (
   const additions: PendingEntry[] = [];
   const recoverLocal: Save[] = [];
   const bases = new Map<string, DivergentBase>();
-  let saveN = meta.saveN;
+  const ids = saveSequence(store, device, meta.saveN, pending, cached);
   for (const row of store.scanAll()) {
     const local = canonicalOf(row);
     const peer = remote.get(row.id);
@@ -94,7 +96,7 @@ const planConvertedBase = (
       if (change === false) return false;
       if (!change) continue;
       const save: Save = {
-        id: `${device}:${++saveN}`,
+        id: ids.next(),
         device,
         base: 0,
         changes: [change],
@@ -111,7 +113,7 @@ const planConvertedBase = (
     if (!local || !peer || local.kind !== peer.kind || !verifiedBase(local)) return false;
     if (touched.has(local.id)) bases.set(local.id, { local, peer });
   }
-  return { additions, recoverLocal, saveN, bases };
+  return { additions, recoverLocal, saveN: ids.saveN, bases };
 };
 
 export const planConvertedPeer = (
@@ -120,8 +122,9 @@ export const planConvertedPeer = (
   device: string,
   before: PendingEntry[],
   policy?: OrderedPolicy,
+  cached?: CachedOutcomes,
 ) => {
-  const converted = planConvertedBase(store, input, device, before, policy);
+  const converted = planConvertedBase(store, input, device, before, policy, cached);
   if (!converted) return false;
   for (const { save, batch } of before) {
     if (batch !== null || save.device !== device) return false;

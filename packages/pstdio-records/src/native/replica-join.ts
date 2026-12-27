@@ -1,3 +1,4 @@
+import type { CachedOutcomes } from "../engine/admissions";
 import { planJoin } from "../engine/adoption";
 import type { Store } from "../store/store";
 import { BUCKETS, type PendingEntry } from "../store/types";
@@ -21,6 +22,7 @@ const joinNativeReplica = async (
   observed: NativeJoinTarget,
   signal: AbortSignal,
   install: () => void,
+  cached?: CachedOutcomes,
 ) => {
   const descriptor = {
     format: "native-join-intent/v1",
@@ -60,7 +62,7 @@ const joinNativeReplica = async (
           const overlay = new NativeOverlay(read);
           prepared?.install(overlay);
           const retained = planRetainNativePending(read, { reason: "join", ...observed }, overlay);
-          const batch = planJoin(read, device, retained.remaining);
+          const batch = planJoin(read, device, retained.remaining, cached);
           const stages = overlay.patch();
           return {
             batch: {
@@ -95,12 +97,13 @@ export const prepareReplicaJoin = (
   observed: NativeJoinTarget | undefined,
   signal: AbortSignal | undefined,
   install: () => void,
+  cached?: CachedOutcomes,
 ) => {
   if (!hasNativeTransitionState(store)) {
-    store.reset(planJoin(store, device, pending));
+    store.reset(planJoin(store, device, pending, cached));
     install();
     return;
   }
   if (!observed) throw new Error("Native join requires its observed nonempty target stream");
-  return joinNativeReplica(store, device, files, observed, signal ?? new AbortController().signal, install);
+  return joinNativeReplica(store, device, files, observed, signal ?? new AbortController().signal, install, cached);
 };

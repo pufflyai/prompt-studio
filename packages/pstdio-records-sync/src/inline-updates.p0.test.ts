@@ -4,12 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSyncSpace, sealBlob, sealState, sealUpdate } from "pst-sync/encryption";
 import { createDocumentRelay } from "pst-sync/relay";
+import type { StateEnvelope } from "pst-sync-contracts";
 import { openStore, Replica } from "pstdio-records";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport } from "./asset-types";
 import * as decoder from "./decoder/budget";
 import { InvalidRecordsPayloadError } from "./decoder/errors";
-import { publishLatestState } from "./latest-state";
+import { adoptLatestState, publishLatestState } from "./latest-state";
 import { drainPending, RelayTransport } from "./relay-transport";
 import { applyInlineUpdate, readRemote } from "./remote-reader";
 import { encode } from "./wire";
@@ -304,6 +305,74 @@ test("catch-up counts a referenced batch toward the durable tail and never charg
   expect(replica.meta().tailBytes).toBe(bytesRead);
   expect((await readRemote({ ...input, replica, relay })).bytesRead).toBe(0);
   expect(replica.meta().tailBytes).toBe(bytesRead);
+});
+
+test("a restored older epoch at the same head cannot replace confirmed edits or pending drafts", async () => {
+  const { input, batch, envelope, reopen } = await setup();
+  const { replica, relay } = input;
+  const pages = new Map<string, Uint8Array<ArrayBuffer>>();
+  const states: StateEnvelope[] = [];
+  relay.blobs.put = async (id, bytes) => {
+    pages.set(id, new Uint8Array(bytes));
+  };
+  relay.blobs.get = async (id) => pages.get(id)!;
+  relay.replace = async (state) => {
+    states.push(state);
+    return true;
+  };
+  await applyInlineUpdate(input, await envelope(batch));
+  expect(await publishLatestState(input, null)).toBe(true);
+  expect(replica.meta()).toMatchObject({ epoch: 0, appliedSeq: 1 });
+  // The survivor founds a replacement on an empty relay, then confirms a new sequence one.
+  expect(await publishLatestState(input, null, true)).toBe(true);
+  const confirmed = await envelope({
+    ...batch,
+    saves: [
+      { ...batch.saves[0], id: "confirmed", changes: [{ id: "next", kind: "test/item", set: { "/value": "new" } }] },
+    ],
+  });
+  await applyInlineUpdate(input, confirmed);
+  replica.save([{ id: "item", kind: "test/item", set: { "/draft": "pending" } }], { conditional: true });
+  await replica.store.durable();
+  expect(replica.meta()).toMatchObject({ epoch: 1, appliedSeq: 1 });
+  expect(replica.store.get("next")?.val.value).toBe("new");
+  expect(replica.pendingCount()).toBe(1);
+  const snapshot = (copy: Replica) => ({
+    meta: copy.meta(),
+    rows: [...copy.store.scanAll()],
+    pending: copy.store.pending(),
+  });
+  const before = snapshot(replica);
+  let head = states[0]!;
+  const state = () => ({
+    ...head,
+    byteLength: Buffer.from(head.payload, "base64").length,
+    createdAt: confirmed.createdAt,
+    deviceId: "other",
+  });
+  relay.read = async () => ({
+    status: "updates",
+    state: state(),
+    lastSequence: 1,
+    updates: [],
+    more: false,
+  });
+  let downloads = 0;
+  relay.state = async () => {
+    downloads++;
+    return Buffer.from(head.payload, "base64");
+  };
+  await expect(readRemote(input)).rejects.toThrow("Relay canonical epoch moved backward");
+  expect(snapshot(replica)).toEqual(before);
+  const saved = reopen();
+  const restarted = { ...input, replica: saved };
+  await expect(readRemote(restarted)).rejects.toThrow("Relay canonical epoch moved backward");
+  expect(downloads).toBe(0);
+  await expect(adoptLatestState(restarted, state(), true)).rejects.toThrow("Relay canonical epoch moved backward");
+  expect(snapshot(saved)).toEqual(before);
+  head = states[1]!;
+  await readRemote(restarted);
+  expect(snapshot(saved)).toEqual(before);
 });
 
 test("a complete replica repairs an authenticated state missing a batch at the same head even after compacting", async () => {
