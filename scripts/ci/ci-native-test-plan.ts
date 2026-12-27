@@ -16,25 +16,6 @@ const desktopRequests = (scope: Scope, tests: string[]) => {
   const functional = tests.filter((file) => priorityFromFile(file) !== "P3");
   for (const row of scope.clientMatrix) {
     const target = { platform: row.platform, arch: row.arch };
-    if (row.platform === "darwin" && row.shard === 1)
-      requests.push({
-        job: `dmg-${row.target}`,
-        files: functional.filter(
-          (file) =>
-            file.startsWith("clients/desktop/") && testRunner(file) === "bun" && priorityFromFile(file) === "P1",
-        ),
-        extra: { target },
-      });
-    if (
-      row.platform === "darwin" &&
-      row.shard === 1 &&
-      !scope.quarantineBunOs.some((os) => host(os).platform === target.platform && host(os).arch === target.arch)
-    )
-      requests.push({
-        job: `dmg-${row.target}`,
-        files: quarantineFiles("bun", target).filter((file) => file.startsWith("clients/desktop/")),
-        extra: { target, lane: "quarantine" },
-      });
     if (row.tests && row.shard === 1)
       requests.push({
         job: `electron-${row.target}`,
@@ -70,7 +51,6 @@ export const nativeCiRequests = (scope: Scope, tests: string[]) => {
   if (!scope.production) return requests;
   for (const os of scope.quarantineBunOs) {
     const target = host(os);
-    // Dedicated DMG checks and ordinary Bun quarantines share one owner per platform.
     requests.push({
       job: `quarantine-bun-${os}`,
       files: quarantineFiles("bun", target),

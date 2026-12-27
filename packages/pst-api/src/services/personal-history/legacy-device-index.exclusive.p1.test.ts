@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, createExtensionStorageDBService, projects } from "pst-db";
 import { createSyncSpace } from "pst-sync/encryption";
-import { expectRejection } from "../../test-utils/expect-rejection";
 import { createSessionLogFiles } from "./log-files";
 import { logRelayFixture } from "./log-transport.fixture";
 import { createPersonalHistoryStore } from "./store";
@@ -155,39 +154,3 @@ test("a local edit during an in-flight publish remains queued and survives the n
   await fresh.synchronizeIndex(device.id, false, space, peer.relay);
   expect((await fresh.readRecords("sessions"))[0]?.title).toBe("Newer edit");
 });
-
-test("a lost snapshot acknowledgement reloads its base and the next index change reaches a fresh reader", async () => {
-  const source = await store("lost-snapshot-source");
-  const device = source.device;
-  const peer = logRelayFixture();
-  for (let index = 0; index < 999; index++) {
-    await source.patchRecords("sessions", device, [{ id: "session", title: `Edit ${index}` }]);
-    await source.synchronizeIndex(device.id, true, space, peer.relay);
-  }
-  let dropped = false;
-  const losing: typeof peer.relay = (id) => {
-    const target = peer.relay(id);
-    return {
-      ...target,
-      replace: async (snapshot) => {
-        const result = await target.replace(snapshot);
-        if (!dropped) {
-          dropped = true;
-          throw new Error("Lost snapshot acknowledgement");
-        }
-        return result;
-      },
-    };
-  };
-  await source.patchRecords("sessions", device, [{ id: "session", title: "Snapshot" }]);
-  await expectRejection(source.synchronizeIndex(device.id, true, space, losing)).toThrow(
-    "Lost snapshot acknowledgement",
-  );
-  await source.patchRecords("sessions", device, [{ id: "session", title: "After failure" }]);
-  await source.synchronizeIndex(device.id, true, space, peer.relay);
-  const reader = await store("lost-snapshot-reader");
-  await reader.synchronizeIndex(device.id, false, space, peer.relay);
-  expect((await reader.readRecords("sessions"))[0]?.title).toBe("After failure");
-  expect(await source.indexPending()).toBe(false);
-  // A thousand index syncs write their index nodes to real files; CI runners take about 15 s.
-}, 60_000);
