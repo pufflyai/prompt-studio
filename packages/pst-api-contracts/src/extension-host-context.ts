@@ -11,7 +11,7 @@ import type {
   Struct,
   WorkspaceTypeProvider,
 } from "./extension-kernel";
-import { EXTENSION_API_VERSION } from "./extension-kernel/types/extension";
+import { EXTENSION_API_VERSION } from "./extension-kernel/types/extension.ts";
 import type { ExtensionResourcesApi as LegacyResourcesApi } from "./extension-kernel/types/resources";
 import type { ExtensionStorageApi as LegacyStorageApi } from "./extension-kernel/types/storage";
 import type { StorageLogDefinition } from "./extension-kernel/types/storage-logs";
