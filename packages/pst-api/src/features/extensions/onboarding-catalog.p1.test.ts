@@ -6,7 +6,6 @@ import { expectRejection } from "../../test-utils/expect-rejection";
 import { testProjectHome } from "../../test-utils/test-project-home";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
 import { writeExtension } from "./default-extensions-test-fixtures";
-import { loadExtensionSource } from "./extension-runtime";
 
 testProjectHome(
   "Onboarding reuses enabled tools, excludes retired members and leaves private harnesses disabled",
@@ -56,9 +55,14 @@ testProjectHome(
           body: JSON.stringify({ params }),
         });
       if (mode.storage === "legacy") {
-        const loaded = await loadExtensionSource(sourcePath, { extensionApiMode: mode });
-        expect(loaded.diagnostics).toContainEqual(
-          expect.objectContaining({ code: "extension_manifest_unsupported_api_version" }),
+        const { runtime } = await deps.extensionRuntimeCatalog.get(project.id);
+        expect(runtime.diagnostics).toContainEqual(
+          expect.objectContaining({
+            extensionId: "pstdio.onboarding",
+            code: "invalid_contribution_collection",
+            severity: "error",
+            metadata: { key: "storage" },
+          }),
         );
         expect((await request("read")).status).toBe(404);
         expect(deps.extensionInstallations.list()).toEqual([]);

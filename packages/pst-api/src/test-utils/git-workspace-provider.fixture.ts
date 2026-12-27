@@ -12,8 +12,8 @@ afterAll(async () => {
   legacySource = undefined;
 });
 
-// Once Workspaces uses Records for saved views, only its Git provider still
-// speaks the old host API. Exercise the same provider without the new views.
+// Both hosts accept API 0.7. The full Workspaces extension declares Records
+// saved views, so PGlite exercises its unmodified Git provider in isolation.
 const legacyProvider = async () => {
   if (legacySource) return legacySource;
   const root = await mkdtemp(join(tmpdir(), "legacy-git-provider-"));
@@ -48,14 +48,8 @@ const legacyProvider = async () => {
 };
 
 export const enableGitWorkspaceProvider = async (handle: Pick<EndpointApp, "app" | "deps">, projectId: string) => {
-  const mode = handle.deps.extensionApiMode;
-  const installed = JSON.parse(await readFile(join(workspaces, "package.json"), "utf8"));
-  const sourcePath =
-    mode.storage === "legacy" && !Bun.semver.satisfies(mode.apiVersion, installed.engines.pstdio)
-      ? await legacyProvider()
-      : workspaces;
-  const manifest =
-    sourcePath === workspaces ? installed : JSON.parse(await readFile(join(sourcePath, "package.json"), "utf8"));
+  const sourcePath = handle.deps.extensionApiMode.storage === "legacy" ? await legacyProvider() : workspaces;
+  const manifest = JSON.parse(await readFile(join(sourcePath, "package.json"), "utf8"));
   const response = await handle.app.request(`/v1/projects/${projectId}/extensions/installed/workspaces/enable`, {
     method: "POST",
     headers: { "content-type": "application/json" },

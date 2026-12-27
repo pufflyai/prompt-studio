@@ -56,15 +56,21 @@ testProjectHome("lists core extension templates and skills as extension-backed r
       templates: Array<{ localId: string; extensionId: string }>;
       templateTypes: Array<{ localId: string; label: string; commands?: Record<string, string> }>;
     };
-    const legacyIncompatible = mode.storage === "legacy";
-    if (legacyIncompatible) {
-      expect(planner.diagnostics).toContainEqual(
-        expect.objectContaining({ code: "extension_manifest_unsupported_api_version" }),
+    expect(planner.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    if (mode.storage === "legacy") {
+      // Both hosts admit API 0.7. Only Records can register Planner's storage kinds.
+      const { runtime } = await handle.deps.extensionRuntimeCatalog.get(project.id);
+      expect(runtime.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: "invalid_contribution_collection",
+          severity: "error",
+          extensionId: "pstdio.planner",
+          metadata: { key: "storage" },
+        }),
       );
       expect(metadata.templates.some((template) => template.extensionId === "pstdio.planner")).toBe(false);
       expect(metadata.templateTypes.some((type) => type.localId === "ticket")).toBe(false);
     } else {
-      expect(planner.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       expect(
         metadata.templates.some(
           (template) => template.localId === "implement-ticket" && template.extensionId === "pstdio.planner",
@@ -92,7 +98,7 @@ testProjectHome("lists core extension templates and skills as extension-backed r
         (skill: { install_name?: string; name: string; source_kind: string }) =>
           skill.name === "create-ticket" && skill.source_kind === "extension" && skill.install_name === "planner",
       ),
-    ).toBe(!legacyIncompatible);
+    ).toBe(mode.storage === "records");
 
     expect(
       skills.some(
