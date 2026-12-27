@@ -57,7 +57,7 @@ export const applyPending = (db: Database, batch: CommitBatch, documents: Docume
       );
   }
   for (const save of batch.pendingAdd ?? [])
-    db.query("INSERT OR IGNORE INTO pending (id, save, batch) VALUES (?, ?, NULL)").run(
+    db.query("INSERT INTO pending (id, save, batch) VALUES (?, ?, NULL)").run(
       save.id,
       JSON.stringify(documents.storeSave(save)),
     );
