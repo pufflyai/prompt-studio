@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** The name of a group of rows, with a chevron after it when the group can be collapsed. */
-export const SectionHeading = ({ label, icon, expanded }: { label: string; icon?: ReactNode; expanded?: boolean }) => {
+export const SectionHeading = ({ label, icon, expanded }: { label?: string; icon?: ReactNode; expanded?: boolean }) => {
   const chevron = useRecipe({ key: "treeChevron" });
   return (
     <HStack gap="1" flex="1" minW="0">
