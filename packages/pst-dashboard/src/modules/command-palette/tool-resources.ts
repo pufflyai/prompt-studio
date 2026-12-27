@@ -1,4 +1,5 @@
-import { isLocalizedString } from "@pstdio/sdk/extensions";
+import { contributionRefId, isLocalizedString, sessionBrowser } from "@pstdio/sdk/extensions";
+import { sessionsWidgetId } from "@/shared/workbench/page-navigation";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
 type WorkbenchPage = ReturnType<WorkbenchModuleContext["pages"]["listPages"]>[number];
@@ -28,7 +29,15 @@ export const registerToolResources = (ctx: WorkbenchModuleContext) => {
         .map(({ page, title }) => ({
           resource: { type: "tool", id: page.id, label: title, icon: page.icon },
           group: "Tools",
-          activate: () => ctx.pageLocations.navigate({ kind: "page", page: page.ref }),
+          activate: () => {
+            if (
+              page.id === contributionRefId(sessionBrowser.pages.sessions) &&
+              ctx.statusBar.canOpenItem(sessionsWidgetId)
+            ) {
+              return ctx.statusBar.openItem(sessionsWidgetId);
+            }
+            return ctx.pageLocations.navigate({ kind: "page", page: page.ref });
+          },
         })),
   });
   return [kind, provider];

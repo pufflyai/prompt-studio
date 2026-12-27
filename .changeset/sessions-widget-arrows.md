@@ -2,4 +2,4 @@
 "pstdio": patch
 ---
 
-Use the Up and Down arrow keys as soon as you open the Sessions widget, then press Enter to open a session in the Side panel.
+Choose Sessions in the command palette to open the enabled widget, then use Up, Down and Enter to open a conversation in the Side panel.

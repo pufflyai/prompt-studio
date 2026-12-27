@@ -151,3 +151,42 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     expect((await setWidget(request, false)).ok()).toBe(true);
   }
 });
+
+test("the command palette opens Sessions in the widget when enabled and on the page when disabled", async ({
+  page,
+  request,
+}) => {
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Sessions palette" }),
+  });
+  expect(response.ok()).toBe(true);
+  const project = await response.json();
+  const chooseSessions = async () => {
+    await page.keyboard.press("Alt+Shift+K");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("textbox").fill("Sessions");
+    await palette.getByRole("option", { name: "Sessions", exact: true }).click();
+    await expect(palette).toBeHidden();
+  };
+  expect((await setWidget(request, true)).ok()).toBe(true);
+  try {
+    await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+    await page.goto(`/projects/${project.id}`);
+    await expect(
+      page.locator("[data-status-bar-item='pstdio.session-browser.status-bar-item.sessions']"),
+    ).toBeVisible();
+    const origin = page.url();
+    await chooseSessions();
+    const widget = page.getByRole("dialog", { name: "Sessions", exact: true });
+    await expect(widget).toBeFocused();
+    await expect(page).toHaveURL(origin);
+    await page.keyboard.press("Escape");
+    await expect(widget).toBeHidden();
+  } finally {
+    expect((await setWidget(request, false)).ok()).toBe(true);
+  }
+  const sidenav = page.locator('[data-workbench-region="sidenav"]');
+  await expect(sidenav.getByRole("option", { name: "Sessions", exact: true })).toBeVisible();
+  await chooseSessions();
+  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+});
