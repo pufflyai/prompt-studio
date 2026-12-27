@@ -9,7 +9,7 @@ import { mergeActivity } from "./ui/model";
 const plan =
   "If you will act on this message, first write one or two sentences saying what you will do, before you use any tools. Prompt Studio posts them to Slack right away, and your final answer follows as a new reply.\n";
 
-const namedPlan = (name: string) => `${plan}[slack-sender=${Buffer.from(name).toString("base64url")}]\n`;
+const namedPlan = (name: string) => `[slack-sender=${Buffer.from(name).toString("base64url")}]\n${plan}`;
 
 const user = (requestId: string, text: string) => ({
   id: requestId,
@@ -89,7 +89,7 @@ test("Activity shows channel messages without Slack instructions and keeps unans
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
-      user("first", `${plan}Release status?`),
+      user("first", `${plan}[slack-sender=U2Ft]\nRelease status?`),
       answer("result", "Ready"),
       user(
         "second",
@@ -110,7 +110,7 @@ test("Activity shows channel messages without Slack instructions and keeps unans
   });
   const turns = mergeActivity([], items);
   expect(turns.map((turn) => [turn.markdown, turn.answer?.text])).toEqual([
-    ["Release status?", "Ready"],
+    ["[slack-sender=U2Ft]\nRelease status?", "Ready"],
     ["Thanks", undefined],
     ["What changed?", undefined],
   ]);
