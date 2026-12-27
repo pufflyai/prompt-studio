@@ -32,6 +32,49 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+test("repair cannot make a conditional save observe a skipped edit", async () => {
+  const local = make("A");
+  const peer = make("C");
+  const initial = remote(1, [{ id: "item", kind: "test/item", set: { "/title": "first" } }]);
+  const skipped = remote(2, [{ id: "item", kind: "test/item", set: { "/title": "unseen" } }], pos(1, 0));
+  const later = remote(3, [{ id: "other", kind: "test/item", set: { "/value": 1 } }]);
+  peer.applyBatches([initial, skipped, later]);
+  local.applyBatches([initial]);
+  local.store.commit({ meta: { joined: true, appliedSeq: 2, quarantined: [2] } });
+  local.applyBatches([later]);
+  const change = { id: "item", kind: "test/item", set: { "/title": "mine" } };
+  const draft = local.save([change], { conditional: true });
+  const explicit = local.save([{ ...change, pbase: { "/title": pos(3, 0) } }], {
+    conditional: true,
+    base: pos(3, 0),
+  });
+  expect(draft.base).toBe(pos(2, 0) - 1);
+  expect(explicit.base).toBe(draft.base);
+  expect(explicit.changes[0].pbase?.["/title"]).toBe(draft.base);
+  local.adopt({
+    buckets,
+    records: pages(peer),
+    upToSeq: 3,
+    upToPos: pos(3, 0),
+    epoch: 1,
+    manifest: "complete",
+    pages: {},
+    devices: { B: 3 },
+  });
+  expect(local.meta().quarantined).toEqual([]);
+  local.applyBatches([
+    frame(
+      4,
+      "A",
+      1,
+      local.store.pending().map((entry) => entry.save),
+    ),
+  ]);
+  expect((await local.outcome(draft.id))?.status).toBe("refused");
+  expect((await local.outcome(explicit.id))?.status).toBe("refused");
+  expect(local.store.get("item")?.val.title).toBe("unseen");
+});
+
 test("empty creates keep their author across separately ordered conditional deletes and restart", async () => {
   const a = make("A");
   const created = a.saveValue("empty", "test/item", {})!;
