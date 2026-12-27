@@ -61,6 +61,7 @@ export const createCommandEnvironment = (
   deps: ExtensionsRouteDeps,
   enabledSources: EnabledSource[],
   input: {
+    ownerApproval?: boolean;
     protectInputs?: boolean;
     invocationAuthority?: import("pst-api-contracts/extension-kernel").InvocationAuthority;
     artifactMounts?: RuntimeArtifactMount[];
@@ -218,7 +219,12 @@ export const createCommandEnvironment = (
       },
       ...createScopedHostApis(
         deps,
-        { ...input, source: enabledSource.installedSource, extensionOwner },
+        {
+          ...input,
+          ownerApproval: input.ownerApproval || authority?.subject?.kind === "human",
+          source: enabledSource.installedSource,
+          extensionOwner,
+        },
         { connections, terminal },
         runtimeDeps,
         scope,

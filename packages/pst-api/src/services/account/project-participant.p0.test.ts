@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createProjectParticipant } from "./project-participant";
+import { createProjectParticipant, createSessionApprovalCheck } from "./project-participant";
 
 test("the manager must still admit the original team grant and device on every check", async () => {
   const login = {
@@ -11,6 +11,7 @@ test("the manager must still admit the original team grant and device on every c
     email: "private@example.test",
   };
   let current = login;
+  let grantId = "grant";
   let accepted = true;
   const queries: unknown[] = [];
   const participant = createProjectParticipant({
@@ -23,7 +24,7 @@ test("the manager must still admit the original team grant and device on every c
           accountId: "team",
           deviceId: "device",
           userId: "person",
-          grantId: "grant",
+          grantId,
         },
       ],
     },
@@ -44,7 +45,22 @@ test("the manager must still admit the original team grant and device on every c
     }),
   );
   accepted = true;
+  grantId = "replacement";
+  expect(await check()).toBeNull();
   current = { ...login, accountId: "new-person", token: "new-token" };
   expect(await check()).toBeNull();
   expect(await participant("local")()).toBeNull();
+});
+
+test("team approvals need a verified owner and a fresh grant while local projects still work offline", async () => {
+  let active = true;
+  const check = createSessionApprovalCheck(
+    { teamProjects: async () => [{ projectId: "shared", accountId: "team", managerOrigin: "https://manager.test" }] },
+    () => async () => (active ? { personId: "person", deviceId: "device" } : null),
+  );
+  expect(await check("shared", false)).toBe(false);
+  expect(await check("shared", true)).toBe(true);
+  active = false;
+  expect(await check("shared", true)).toBe(false);
+  expect(await check("local", false)).toBe(true);
 });
