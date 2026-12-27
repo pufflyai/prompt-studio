@@ -33,6 +33,7 @@ for (const outcome of ["available", "removed", "navigate", "resource", "switch",
         onPopState: () => ({ dispose() {} }),
         back() {},
         forward() {},
+        go: () => false,
       },
     });
     w.modes.registerMode({ id: "project", activate() {} });
