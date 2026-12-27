@@ -302,6 +302,7 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     await editor.press("ArrowLeft");
     await editor.press("ArrowRight");
     await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(editor).toHaveAttribute("contenteditable", "false");
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(page.getByText(message, { exact: true })).toBeHidden();
     await verifyNativePublicTextEditor(page, "Original text");
