@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { Client } from "pg";
+import { createDocumentRelay } from "pst-sync/relay";
+import { publishLatestState } from "./latest-state";
 import { openCluster, recordsFixture, until } from "./relay.fixture";
+import { readRemote } from "./remote-reader";
 
 const fixture = recordsFixture();
 beforeAll(() => fixture.initialize());
@@ -133,3 +136,55 @@ for (const mode of ["same-epoch", "no-state-backward", "state-disappeared"] as c
       await cluster.close();
     }
   });
+
+test("quarantine recovery preserves a later deletion through compaction and a fresh join", async () => {
+  const cluster = await openCluster(fixture, 1);
+  const publisher = cluster.devices[0]!;
+  try {
+    publisher.replica.saveValue("ticket", "test/ticket", { title: "before" });
+    await cluster.settle();
+    expect(await publisher.link.buildLatestState()).toBe(true);
+    const base = publisher.replica.meta().manifest;
+    // The next state covers a different bucket and reuses the original ticket page.
+    publisher.replica.saveValue("other", "test/ticket", { title: "recovered" });
+    await cluster.settle();
+    await publisher.link.disconnect();
+    const writer = await cluster.add();
+    writer.replica.save([{ id: "ticket", kind: "test/ticket", del: true }]);
+    await writer.link.synchronize();
+    const reader = await cluster.add(false);
+    const address = {
+      origin: cluster.server.url.origin,
+      space: cluster.space,
+      documentId: await cluster.space.documentId("records-v2"),
+      signal: AbortSignal.timeout(30_000),
+    };
+    const relay = createDocumentRelay({
+      ...address,
+      token: async () => cluster.context.token,
+      protocolVersion: 2,
+      documentFormat: 2,
+    });
+    // Only the reader misses sequence two. It still applies the deletion at three.
+    const read = async (after: number) => {
+      const result = await relay.read(after);
+      if (result.status === "updates")
+        for (const update of result.updates) if (update.sequence === 2) update.payload = "AA==";
+      return result;
+    };
+    await readRemote({ ...address, relay: { ...relay, read }, replica: reader.replica });
+    expect(reader.replica.meta()).toMatchObject({ appliedSeq: 3, manifest: base, quarantined: [2] });
+    expect(reader.replica.store.get("ticket")?.deleted).toBe(true);
+
+    expect(await publishLatestState({ ...address, relay, replica: publisher.replica }, base)).toBe(true);
+    expect(publisher.replica.meta().pages).toMatchObject(reader.replica.meta().pages);
+    expect(await reader.link.buildLatestState()).toBe(true);
+    expect(reader.replica.meta()).toMatchObject({ appliedSeq: 3, manifestUpTo: 3, quarantined: [] });
+    const fresh = await cluster.add();
+    expect(fresh.replica.store.get("other")?.val.title).toBe("recovered");
+    expect(fresh.replica.store.get("ticket")?.deleted).toBe(true);
+    expect(cluster.errors).toEqual([]);
+  } finally {
+    await cluster.close();
+  }
+}, 60_000);
