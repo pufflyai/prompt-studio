@@ -162,8 +162,10 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
         workbench={workbench}
         projectId={projectId}
         extension={extension}
-        // A read can finish after an upgrade the inventory has not shown yet.
-        releasedAt={release.data?.version === extension.version ? release.data?.publishedAt : undefined}
+        // A read can finish after an upgrade the inventory has not shown yet; a failed refresh shows no date.
+        releasedAt={
+          !release.error && release.data?.version === extension.version ? release.data?.publishedAt : undefined
+        }
         metadata={contributions}
         unavailableHarnesses={unavailableExtensionHarnesses(
           extension,

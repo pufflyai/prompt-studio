@@ -60,7 +60,7 @@ test("an available registry extension shows when its offered version was release
     settingsPanels: [],
     diagnostics: [],
   };
-  const render = (publishedAt?: string) =>
+  const render = (publishedAt?: string, contributionsError?: string) =>
     renderToStaticMarkup(
       <ChakraProvider value={psTheme}>
         <AvailableExtensionDetail
@@ -79,6 +79,7 @@ test("an available registry extension shows when its offered version was release
             registry: { url: "https://registry.example", extensionId: "alice.notes" },
           }}
           metadata={{ ...metadata, publishedAt }}
+          contributionsError={contributionsError}
           loadingContributions={false}
           onInstall={() => {}}
         />
@@ -91,4 +92,6 @@ test("an available registry extension shows when its offered version was release
   const undated = render();
   expect(undated).toContain("v1.1.0");
   expect(undated).not.toContain("extension-released");
+  // A failed refresh keeps the cached metadata, but PSX could not confirm the release.
+  expect(render("2026-12-04T12:00:00.000Z", "PSX is unavailable.")).not.toContain("extension-released");
 });
