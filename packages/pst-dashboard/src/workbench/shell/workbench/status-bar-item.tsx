@@ -190,6 +190,7 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
       workbench={workbench}
       placement={placement}
       viewId={popoverId}
+      shown={shown}
       slot={registered.slot}
       open={shown && !isDragging && open}
       onOpenChange={setOpen}

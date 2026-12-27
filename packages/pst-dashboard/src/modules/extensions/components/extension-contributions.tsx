@@ -1,10 +1,8 @@
-import { Code, HStack, Icon, IconButton, Kbd, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Stack, Text } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
 import {
   Bot,
-  Check,
   Command,
-  Copy,
   FileCode,
   LayoutDashboard,
   ListTree,
@@ -16,12 +14,13 @@ import {
   Terminal,
 } from "lucide-react";
 import { contributionPreviewRows, type PublicContributionRows } from "pst-api-contracts";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ExtensionStringResolver, resolveLocalizableString } from "@/shared/extensions/extension-localization";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import type { WorkbenchCore } from "@/workbench/public/index";
+import { ContributionSection } from "./contribution-section";
 import { ExtensionShortcutContributions } from "./extension-shortcut-contributions";
+import { CopyValue } from "./extension-source";
 
 export interface ContributionRecordRow {
   id: string;
@@ -29,8 +28,6 @@ export interface ContributionRecordRow {
   meta?: string;
   /** CLI invocation rendered as copyable code instead of plain meta text. */
   cli?: string;
-  /** Keyboard chord rendered as kbd chips instead of plain meta text. */
-  keys?: string;
 }
 
 interface ContributionGroup {
@@ -68,83 +65,53 @@ export const buildContributionGroups = (
     rows: rows.map((row) => ({ ...row, title: resolveString(row.title, extensionId) || row.id })),
   }));
 
-const GroupLabel = (props: { icon: LucideIcon; label: string; count: number }) => {
-  const { icon: GroupIcon, label, count } = props;
-  return (
-    <HStack gap="2xs" paddingTop="md" paddingBottom="2xs">
-      <Icon boxSize="3.5" color="fg.subtle">
-        <GroupIcon />
-      </Icon>
-      <Text textStyle="label/XS/medium" color="fg.subtle" textTransform="uppercase" letterSpacing="0.06em">
-        {label}
-      </Text>
-      <Text textStyle="label/XS" color="fg.subtle">
-        {count}
-      </Text>
-    </HStack>
-  );
-};
+interface RecordListProps {
+  records: ContributionRecordRow[];
+}
 
-const CopyCliButton = (props: { command: string }) => {
-  const { command } = props;
+const RecordList = (props: RecordListProps) => {
+  const { records } = props;
   const { t } = useTranslation("projects");
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(command);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
-
   return (
-    <IconButton
-      variant="ghost"
-      size="2xs"
-      aria-label={t("projectSettings.extensionsPanel.detail.copyCommand")}
-      onClick={copy}
-      data-testid="extension-cli-copy"
-    >
-      {copied ? <Check size={12} /> : <Copy size={12} />}
-    </IconButton>
-  );
-};
+    <Stack as="ul" gap="0" listStyleType="none">
+      {records.map((record, index) => (
+        <Stack
+          key={`${record.id}-${index}`}
+          as="li"
+          direction={{ base: "column", md: "row" }}
+          align={{ base: "start", md: "center" }}
+          px="xs"
+          py="sm"
+          gap={{ base: "2xs", md: "md" }}
+          borderBottomWidth="1px"
+          borderColor="border.subtle"
+          _last={{ borderBottomWidth: "0" }}
+        >
+          <Stack gap="3xs" flex="1" minW="0" maxW="full">
+            <Text overflowWrap="anywhere" textStyle="label/S/medium">
+              {record.title}
+            </Text>
+            {record.meta && (
+              <Text textStyle="label/XS" color="fg.muted" overflowWrap="anywhere">
+                {record.meta}
+              </Text>
+            )}
+          </Stack>
 
-const chordKeys = (chord: string) => chord.split("+").map((key) => key.trim());
-
-const RecordRow = (props: { record: ContributionRecordRow; endContent?: React.ReactNode }) => {
-  const { record, endContent } = props;
-  return (
-    <HStack gap="md" minH="7" data-testid="extension-contribution-row">
-      <Text textStyle="label/S/regular" w="240px" flexShrink="0" truncate>
-        {record.title}
-      </Text>
-      <Text textStyle="label/XS" fontFamily="mono" color="fg.muted" w="280px" flexShrink="0" truncate>
-        {record.id}
-      </Text>
-      <HStack gap="2xs" flex="1" minW="0">
-        {record.cli && (
-          <>
-            <Code textStyle="label/XS">{record.cli}</Code>
-            <CopyCliButton command={record.cli} />
-          </>
-        )}
-        {!record.cli && (
-          <Text textStyle="label/XS" color="fg.subtle" truncate>
-            {record.meta ?? ""}
-          </Text>
-        )}
-      </HStack>
-      {record.keys && (
-        <HStack gap="shortcut-key-gap" flexShrink="0">
-          {chordKeys(record.keys).map((key) => (
-            <Kbd key={key} size="sm">
-              {key}
-            </Kbd>
-          ))}
-        </HStack>
-      )}
-      {endContent}
-    </HStack>
+          {record.cli && (
+            <HStack gap="xs" minW="0" maxW="full">
+              <Text as="code" textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
+                {record.cli}
+              </Text>
+              <CopyValue
+                label={t("projectSettings.extensionsPanel.detail.copyFor", { name: record.title })}
+                value={record.cli}
+              />
+            </HStack>
+          )}
+        </Stack>
+      ))}
+    </Stack>
   );
 };
 
@@ -162,32 +129,37 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
   const resolveString = props.resolveString ?? resolveLocalizableString;
   const groups = buildContributionGroups(metadata, extensionId, resolveString, props.preview);
 
+  const declared =
+    props.preview?.shortcuts ?? metadata?.keybindings?.filter((record) => record.extensionId === extensionId) ?? [];
   return (
-    <Stack gap="0">
-      <ExtensionShortcutContributions
-        workbench={props.workbench}
-        metadata={metadata}
-        preview={props.preview}
-        extensionId={extensionId}
-      />
-      {groups.map((group) => (
-        <Stack key={group.key} gap="0">
-          <GroupLabel
+    <Stack as="section" gap="xs">
+      <Text as="h2" textStyle="label/L/medium">
+        {t("projectSettings.extensionsPanel.detail.included")}
+      </Text>
+      <Stack gap="0">
+        {groups.map((group) => (
+          <ContributionSection
+            key={group.key}
             icon={group.icon}
             label={t(`projectSettings.extensionsPanel.detail.contributionKinds.${group.key}`)}
             count={group.rows.length}
-          />
-          {group.rows.map((record, index) => (
-            <RecordRow key={`${record.id}-${index}`} record={record} />
-          ))}
-        </Stack>
-      ))}
-
-      {groups.length === 0 && !props.preview?.shortcuts.length && (
-        <Text textStyle="label/XS" color="fg.muted" paddingTop="xs">
-          {t("projectSettings.extensionsPanel.detail.noContributions")}
-        </Text>
-      )}
+            summary={group.rows
+              .slice(0, 3)
+              .map((row) => row.title)
+              .join(", ")}
+          >
+            <Box ps={{ base: "0", md: "2xl" }} pb="sm">
+              <RecordList records={group.rows} />
+            </Box>
+          </ContributionSection>
+        ))}
+        <ExtensionShortcutContributions workbench={props.workbench} declared={declared} extensionId={extensionId} />
+        {!groups.length && !declared.length && (
+          <Text textStyle="label/XS" color="fg.muted" paddingTop="xs">
+            {t("projectSettings.extensionsPanel.detail.noContributions")}
+          </Text>
+        )}
+      </Stack>
     </Stack>
   );
 };

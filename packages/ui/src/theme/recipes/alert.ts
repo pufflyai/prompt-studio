@@ -48,6 +48,8 @@ export const alertSlotRecipe = defineSlotRecipe({
     },
     title: {
       textStyle: "label/M/medium",
+      // A fractional title height can trap the next wheel gesture at the bottom in Chromium.
+      lineHeight: "round(up, 1.5em, 1px)",
       py: "0.5",
       overflowWrap: "anywhere",
       whiteSpace: "pre-wrap",

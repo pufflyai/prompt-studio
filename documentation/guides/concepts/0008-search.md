@@ -22,6 +22,6 @@ Press **Enter** for the next match, **Shift+Enter** for the previous match, or *
 
 ## Add your tool to search
 
-An extension lists its items with the `commandPaletteResources` contribution; its commands appear with their labels and shortcut hints. See [Contributions](../../references/extensions/0004-contribution-api.md#contribution-surfaces) and [Commands and processes](../../references/extensions/0003-command-and-process-api.md).
+An extension lists its items with the `commandPaletteResources` contribution; its commands appear with their labels and shortcut hints. See [Contributions](../../references/extensions/0004-contribution-api.md#contribution-surfaces) and [Commands](../../references/extensions/0003-command-and-process-api.md).
 
-*Updated at: 2026-11-20*
+*Updated at: 2026-12-27*

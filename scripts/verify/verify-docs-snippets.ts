@@ -6,6 +6,7 @@ import { join, relative, resolve } from "node:path";
 // example must appear in the guide, so a reader who copies each block gets the tested code.
 export const DOCUMENTED_EXAMPLES = [
   { guide: "documentation/guides/extensions/0001-authoring.md", example: "infra/local/extensions/bookmarks" },
+  { guide: "documentation/guides/extensions/0013-compose-a-view.md", example: "infra/local/extensions/reading-list" },
 ];
 
 // Tests and installed or generated files are not part of what a reader types.

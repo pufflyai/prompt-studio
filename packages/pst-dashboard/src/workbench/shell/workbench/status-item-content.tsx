@@ -1,8 +1,10 @@
 import { Box } from "@chakra-ui/react";
 import { ScopedPopover as Popover, PopoverHeader, Portal, UiScopeActivity } from "@pstdio/ui";
 import { PopoverWidthContext } from "pst-extensions/bridge/host";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useId, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
+import { toPanelInstance } from "../../model/registries/layout/panel-api";
+import { useTreeRead } from "../../renderers/tree/use-tree-read";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -13,10 +15,29 @@ interface StatusItemPopoverProps {
   placement: WorkbenchWidgetPlacement;
   viewId: string;
   slot: WorkbenchStatusBarSlot;
+  shown: boolean;
   open: boolean;
   onOpenChange(open: boolean): void;
   children: ReactNode;
 }
+
+// Share the finite root read with the popover. Only the open tree mounts rows and loads more pages.
+const StatusTreeRead = ({
+  workbench,
+  placement,
+  viewId,
+}: Pick<StatusItemPopoverProps, "workbench" | "placement" | "viewId">) => {
+  useTreeRead(
+    workbench,
+    viewId,
+    placement.resource,
+    viewId,
+    undefined,
+    `status-tree:${useId()}`,
+    toPanelInstance(placement),
+  );
+  return null;
+};
 
 export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   const { workbench, placement, viewId, slot, open, onOpenChange, children } = props;
@@ -30,6 +51,11 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   };
   const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
   const headerViewId = view?.header?.viewId;
+  const active = useContext(ViewActivityContext);
+  const tree = view?.body.kind === "tree" && !view.body.searchable;
+  // Mount with the warm snapshot on first open, then let Activity retain scroll and loaded pages.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   return (
     <Popover.Root
       open={open}
@@ -43,6 +69,9 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
       }}
     >
       {children}
+      {active && props.shown && tree ? (
+        <StatusTreeRead workbench={workbench} placement={detail} viewId={viewId} />
+      ) : null}
       <Portal>
         {/* A closed popover still lays out its iframe so it can report its height. */}
         <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
@@ -78,13 +107,15 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
               <ViewActivityContext value={open}>
                 <UiScopeActivity active={open}>
                   <PopoverWidthContext value={setWidth}>
-                    <WorkbenchWidgetHost
-                      workbench={workbench}
-                      region="main"
-                      statusBar
-                      placement={detail}
-                      sizing="bounded-height"
-                    />
+                    {opened || !tree ? (
+                      <WorkbenchWidgetHost
+                        workbench={workbench}
+                        region="main"
+                        statusBar
+                        placement={detail}
+                        sizing="bounded-height"
+                      />
+                    ) : null}
                   </PopoverWidthContext>
                 </UiScopeActivity>
               </ViewActivityContext>

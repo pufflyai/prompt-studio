@@ -7,7 +7,7 @@ more. Planner tickets, ticket statuses, and ticket tags belong to the Planner
 extension. Reach them through extension commands or the `pst pstdio.planner` commands,
 not through a core client group.
 
-Install the `@pstdio/sdk` version that matches the Prompt Studio app you call, such as `bun add @pstdio/sdk@0.43.1`. A newer SDK can include methods that your app's API does not answer yet. Updating the SDK does not update the app. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions). The [method reference](../../references/sdk/0003-api.md#release-availability) marks the methods that are not in the current stable release.
+Install the `@pstdio/sdk` version that matches the Prompt Studio app you call, such as `bun add @pstdio/sdk@0.53.0`. A newer SDK can include methods that your app's API does not answer yet. Updating the SDK does not update the app. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions). The [method reference](../../references/sdk/0003-api.md#release-availability) says which release the listed methods need.
 
 ## Creating a Client
 
@@ -52,7 +52,7 @@ runtime records its address as `origin` and its access token as `token` in `$PST
 The client is organized by resource type:
 
 ```ts
-client.assets; // Immutable asset uploads and reads (from the release after 0.43.x)
+client.assets; // Immutable asset uploads and reads
 client.resources; // Links between resources
 client.views; // Shared board views
 client.projects; // Project CRUD
@@ -64,11 +64,11 @@ client.agents; // Harness availability and models
 client.extensions; // Extension installation, checks, command execution, and metadata
 client.settings; // Global settings
 client.sync; // SSE sync helpers
-client.runtime; // Browser login links and, from the release after 0.43.x, environment identity
+client.runtime; // Browser login links and environment identity
 ```
 
 Session and workspace results share the extension context's camelCase fields. For example, read
-`session.workspaceId` and `workspace.rootPath`. Snake-case aliases remain deprecated through 0.44.
+`session.workspaceId` and `workspace.rootPath`. The snake-case aliases are deprecated.
 Create a workspace with `client.workspaces.create(projectId, { providerId: "pstdio.worktree", params: { base: "main" } })`.
 
 Processes that hold the descriptor token can sign a browser in with `client.runtime.createBrowserLogin()`. It returns
@@ -77,7 +77,7 @@ in the browser. Do not forward the descriptor token into renderer JavaScript.
 
 Collection reads return `{ items, nextCursor: string | null }`. Follow the cursor with the same scope
 and filters until it is null. See [client conventions](../../references/extensions/0023-client-conventions.md)
-for ordering, limits and the deprecated 0.44 adapters.
+for ordering, limits and deprecated adapters.
 
 ## Projects
 
@@ -132,10 +132,10 @@ const conversation = await client.sessions.getConversation(sessionId);
 ```
 
 `query` returns `{ items, nextCursor }`. `iterate` reads each page on demand; breaking the loop
-does not fetch another page. Both accept the [command query filters](../../references/extensions/0003-command-and-process-api.md#sessions),
+does not fetch another page. Both accept the [command query filters](../../references/extensions/0035-sessions.md#sessions),
 including status arrays, archive state, workspace and inclusive timestamp bounds. An empty status array matches nothing.
 Pass `{ signal }` as the third argument to cancel a query or stop iteration, including during a cached page.
-The unpaged `list` method and `GET /v1/sessions` are deprecated through 0.44.
+The unpaged `list` method and `GET /v1/sessions` are deprecated.
 
 The paged HTTP route is `GET /v1/projects/:projectId/sessions`. It uses camelCase query names,
 comma-separated statuses, and paired `anchorType`/`anchorId` fields. `anchorExtensionId` and
@@ -241,4 +241,4 @@ A cloud project that came from another device starts without a folder. `client.p
 
 `client.projects.folder(projectId)` returns `{ path, gitRemote }`: the folder on this device, or `null`, and the Git remote recorded for the project. Before the project has a folder, `client.projects.chooseFolder(projectId, { path, clone })` can attach a chosen checkout instead. With `clone: true` it clones `gitRemote` into a new folder; with `clone: false` it uses an existing folder and checks that it holds the same repository. The path may start with `~/`.
 
-*Updated at: 2026-11-12*
+*Updated at: 2026-12-27*

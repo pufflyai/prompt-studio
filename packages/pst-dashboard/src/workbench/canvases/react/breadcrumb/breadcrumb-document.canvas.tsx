@@ -6,7 +6,7 @@ import { WorkbenchBreadcrumbView } from "../../../shell/breadcrumb/breadcrumb-vi
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 
 const DocumentBreadcrumb = () => {
-  const [width, setWidth] = useState<"full" | "60" | "24" | "16">("full");
+  const [width, setWidth] = useState<"full" | "80" | "28" | "4.5rem">("full");
   const [workbench] = useState(() => {
     const w = createWorkbench();
     const ref = (id: string) => ({ kind: "page" as const, extensionId: "story", id });
@@ -72,13 +72,13 @@ const DocumentBreadcrumb = () => {
     <WorkbenchThemeProvider>
       <Stack align="start">
         <Stack direction="row" flexWrap="wrap">
-          <Button size="xs" variant="outline" onClick={() => setWidth("60")}>
+          <Button size="xs" variant="outline" onClick={() => setWidth("80")}>
             Narrow breadcrumb
           </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("24")}>
+          <Button size="xs" variant="outline" onClick={() => setWidth("28")}>
             Narrow to parent
           </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("16")}>
+          <Button size="xs" variant="outline" onClick={() => setWidth("4.5rem")}>
             Narrow to parent icon
           </Button>
           <Button size="xs" variant="outline" onClick={() => setWidth("full")}>

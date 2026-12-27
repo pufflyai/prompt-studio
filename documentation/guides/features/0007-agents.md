@@ -41,7 +41,7 @@ To connect another agent, write a harness extension and declare it with `defineH
 - [Run agents](../getting-started/0004-run-agents.md) installs an agent and starts a session.
 - [Agents and harnesses](../concepts/0003-agents.md) explains what the host and the harness each do.
 - [CLI sessions](../../references/cli/0006-sessions.md) lists every session command.
-- [Commands and processes](../../references/extensions/0003-command-and-process-api.md#sessions) describes `ctx.sessions`.
+- [Agent sessions](../../references/extensions/0035-sessions.md#sessions) describes `ctx.sessions`.
 - [Codex harness source](../../../extensions/harness-codex/src/harness.ts) shows a full harness.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-27*

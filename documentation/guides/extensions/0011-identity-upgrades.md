@@ -1,6 +1,6 @@
 # First-party extension identity upgrades
 
-On `main`, after 0.47.0, the coordinated extension API 0.5.0 release introduces shorter first-party owners such as `pstdio.notes`, `pstdio.planner` and `pstdio.reports`. The host must ship before separately released extensions adopt these names. See [ADR 0145](../../adrs/0145-first-party-extension-identities.md).
+Extension API 0.5.0, released with Prompt Studio 0.48.0, introduced shorter first-party owners such as `pstdio.notes`, `pstdio.planner` and `pstdio.reports`. See [ADR 0145](../../adrs/0145-first-party-extension-identities.md).
 
 ## Commands and refs
 
@@ -34,4 +34,4 @@ Existing typed event subscribers receive one matching refresh notice under their
 
 Invocation aliases can retire only in a later breaking API release. Historical storage and transport decoding remains for the lifetime of supported persisted data.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-27*

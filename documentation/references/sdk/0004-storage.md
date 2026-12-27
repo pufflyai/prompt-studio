@@ -4,11 +4,7 @@ Save related records together and read the sync state of each save.
 
 ## Availability
 
-`ctx.storage.records`, `ctx.storage.assets`, `ctx.storage.migrate`, and `ctx.storage.readLegacy` are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x. `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them. In 0.43.1, `get`, `set`, `delete`, and `collection` are the supported storage methods and are not deprecated.
-
-An extension that uses these methods needs a Prompt Studio app from that release. Updating `@pstdio/sdk` alone gives you the types but not the host methods. See [App, SDK, and extension API versions](../extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
-
-The outcome `state` field, optional `expectedRevision`, and the deprecation of the conflict members are on `main`. They ship in the release after 0.44.0. On 0.44.0, read `status` and pass `expectedRevision` on every edit.
+Prompt Studio 0.53.0 has every method on this page. Updating `@pstdio/sdk` alone gives you the types but not the host methods. See [App, SDK, and extension API versions](../extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
 ## Ownership and durability
 
@@ -31,7 +27,6 @@ an extension cannot manufacture an acceptance checkpoint.
 
 ### IDs, positions and migration identity
 
-These additive APIs are on `main` and ship in the release after 0.44.0.
 The [storage declarations](../../../packages/pst-api-contracts/src/extension-kernel/types/storage.ts)
 define their exact types.
 
@@ -100,8 +95,7 @@ extension command.
 
 ### Indexed queries
 
-The query and batch methods are additive APIs on `main`, planned for 0.46.
-They require an updated host as well as SDK types. Existing `list()` still returns
+The query and batch methods need extension API 0.3 or later. Existing `list()` still returns
 the complete list; it does not become a paged response.
 
 Declare query fields, filters and ordering in `defineExtension({ storageIndexes: [...] })`.
@@ -219,7 +213,7 @@ floating-point representation. This is scalar text, not a cell formatter: date
 labels, custom display labels, and diff summaries need their provider's matching
 rules. `contains` keeps its existing string and string-array behavior.
 
-On unreleased API 0.5.0, `overlaps` tests whether a string-array field contains any
+`overlaps`, added in API 0.5.0, tests whether a string-array field contains any
 requested member, and `containsAll` tests every requested member. Duplicates do
 not change membership. Missing and null arrays fail both predicates; negation
 includes those records. Both predicates accept one string array, so a large
@@ -256,7 +250,7 @@ all declared fields. Use `readMany` when complete selected records are needed.
 
 The page limit defaults to 100 and accepts up to 500. The host exposes these
 bounds as `storageLimits.queryLimit` and `storageLimits.queryDefaultLimit`.
-Unreleased API 0.5.0 also accepts `limit: 0` for a revision-only check: it validates
+API 0.5.0 and later also accept `limit: 0` for a revision-only check: it validates
 the index, fields, predicate, revision and cursor, then returns no records and a
 null cursor without selecting resource rows. SQL filters and sorts before the
 limit and field materialization. Sorting uses the definition's order, with nulls
@@ -285,8 +279,7 @@ installation can retry it. Normal reads never perform this backfill.
 
 ### Bounded selection across relationships
 
-The following additions require the host and SDK containing the PS-236 query
-support. Their presence in documentation does not imply that support has shipped.
+The additions in this section need API 0.5.0 or later.
 
 `records.query` accepts an `orderBy` override of at most eight declared scalar
 fields. The database sorts the matching set before selecting the page. An empty
@@ -485,7 +478,7 @@ group limits; keep structured records small and use files for file content.
 
 ## Size limits
 
-Records hold small structured data. From extension API 0.3, planned for 0.46, the
+Records hold small structured data. Since extension API 0.3, the
 host refuses a save that is over either limit:
 
 | Limit | Size | What counts |
@@ -560,9 +553,8 @@ separate contract.
 
 ## Asset collection
 
-A supporting host and SDK expose optional `storage.assets.collect({ cursor?, limit? })`.
-Check that `collect` exists before calling it on an older host. This additive method
-is on the development branch and requires the host and SDK release containing it.
+The optional `storage.assets.collect({ cursor?, limit? })` needs API 0.6.6 or later.
+Check that `collect` exists before calling it, because older hosts do not have it.
 Each response has `examined`, `removed`, and `nextCursor`. Check `blocked` first,
 then continue with a non-null cursor. The default limit is 50, with an accepted
 range of 1 through 100.
@@ -588,8 +580,7 @@ See the [asset guide](../../guides/sdk/0002-assets.md#reclaim-unreachable-assets
 `createMemoryStorage({ kv?, collections? })` from `@pstdio/sdk/testing` uses the
 same record rules. Seeds are ready before the first read. Each
 instance has an isolated owner. It is an in-memory test adapter and provides no
-relay acknowledgment. Real database tests cover durable process restart. In
-`@pstdio/sdk` 0.43.1, `createMemoryStorage()` takes no options and has no records.
+relay acknowledgment. Real database tests cover durable process restart.
 
 The optional `workbenchId`, `extensionId`, and `deviceId` settings let tests use the
 same logical owner on different devices. Without them, each store has a random
@@ -627,6 +618,6 @@ existing publication write permissions.
 
 ## Private device data
 
-The unreleased `ctx.storage.private` text store keeps extension-owned private data outside synced project records and recovery. Conversion seals writes and requires verified owner settlement even when the extension is absent. Read the [private storage and conversion contract](../extensions/0031-private-project-data.md) before adoption. Method presence does not qualify an older host, a production install, or Agents `USER.md`.
+The `ctx.storage.private` text store keeps extension-owned private data outside synced project records and recovery. Conversion seals writes and requires verified owner settlement even when the extension is absent. Read the [private storage and conversion contract](../extensions/0031-private-project-data.md) before adoption. Method presence does not qualify an older host, a production install, or Agents `USER.md`.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-27*

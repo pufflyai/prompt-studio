@@ -8,7 +8,7 @@ Before 0.44 ships, record every deprecated export, manifest key, bridge capabili
 flag, HTTP path and compatibility branch, with its replacement, last caller, data conversion and
 removal release. Use export graphs and real registrations; string matching misses runtime aliases.
 
-[API versioning](../../references/extensions/0014-api-versioning.md) and the API report now cover
+[API versioning](../extensions/0014-api-versioning.md) and the API report now cover
 all eight public SDK entries: `/extensions`, `/extensions/react`, `/testing`, `/data`, `/prompts`,
 `/client`, `/api` and `/resources`. Deprecated aliases remain available through 0.44. The `/hooks`
 entry is host-only. PRD 0012 (`documentation/requirements/platform/0012-align-extension-api-shapes.md` in the repository)
@@ -83,4 +83,4 @@ Acceptance checks:
 
 Delete tests for removed paths. Repeat the prototype tasks against real adapters before adoption.
 
-*Updated at: 2026-10-18*
+*Updated at: 2026-12-27*

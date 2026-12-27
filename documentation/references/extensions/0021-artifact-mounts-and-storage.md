@@ -2,8 +2,6 @@
 
 Store extension data through owned records, assets, allocated files, and constrained artifact mounts.
 
-`ctx.storage.records`, `ctx.storage.assets`, and the `.publishers/<publisher>/` file root are on `main` and in `0.44.0-nightly` builds. They ship in the release after 0.43.x; `@pstdio/sdk` 0.43.1 and the 0.43.1 app do not have them. On 0.43.x, use `get`, `set`, `delete`, and `collection`, which are not deprecated there, and `ctx.extensionFiles` writes under `.pstdio/ext/<publisher>.<name>/`. See [storage availability](../sdk/0004-storage.md#availability).
-
 `ctx.storage.records` saves related records as one durable group using the revisions
 their caller observed. It supports shared text/list/map operations, JSON, immutable
 asset references, tombstones, durable outcomes, and retained conflict resolution.
@@ -22,7 +20,7 @@ Use `ctx.extensionFiles` or artifact mounts for these files. See
 [extension file storage](../../guides/extensions/0009-allocated-extension-files.md) for draft
 locations and how to move files from older layouts.
 
-Artifact mounts are constrained to the extension's full-ID root under each repo's extension storage directory. Prompt Studio 0.46 does not move or read files under the earlier `<package-name>/` root:
+Artifact mounts are constrained to the extension's full-ID root under each repo's extension storage directory. Prompt Studio does not move or read files under the earlier `<package-name>/` root:
 
 The first mount-path segment cannot be `.publishers`, including case variants.
 That segment stays reserved from the API 0.2 allocated-file layout.
@@ -133,4 +131,4 @@ export const reindexBoards = defineHook({
 
 The decision is recorded in [ADR 0069](../../adrs/0069-host-owned-artifact-mount-watching.md).
 
-*Updated at: 2026-10-25*
+*Updated at: 2026-12-27*

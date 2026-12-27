@@ -68,6 +68,7 @@ export const executeExtensionCommandHandler = (
         commandId,
         body,
         authority,
+        ownerBrowser: Boolean(c.get("invocationHuman") && c.req.header("x-pstdio-invocation-token") === undefined),
         authoritySignal: signal,
         signal: signal ? AbortSignal.any([c.req.raw.signal, signal]) : c.req.raw.signal,
       });

@@ -35,6 +35,7 @@ import { EventBus } from "./features/sync/event-bus";
 import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
 import { nativeAccountFile } from "./services/account/native-account";
+import { nativeParticipantLabel } from "./services/account/participant-identity";
 import { withPrivateWorkspaceRoot } from "./services/account/private-project-location";
 import { createNativeDocumentService } from "./services/native-documents/documents";
 import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./services/native-documents/file-source";
@@ -83,7 +84,7 @@ const registerAppRuntime = (
 
 const nativePresenceIdentity = async (account: ReturnType<typeof createAppAccount>["accountService"]) => {
   const { login } = await account.status();
-  return { label: (login?.email ?? "Local editor").slice(0, 64), deviceName: hostname().slice(0, 64) };
+  return nativeParticipantLabel(login);
 };
 
 const createAppNativeDocuments = (
