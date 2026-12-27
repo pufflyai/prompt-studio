@@ -34,6 +34,8 @@ This guide uses `renderView`. See [Compose native views](../../references/extens
 
 Create a folder `~/reading-list` with a `src` folder in it. Every block with a file name on this page is a complete file from the [maintained Reading list example](../../../infra/local/extensions/reading-list/extension.ts).
 
+Create `package.json` in `~/reading-list`.
+
 ```json file=package.json
 {
   "name": "reading-list",
@@ -63,6 +65,8 @@ Create a folder `~/reading-list` with a `src` folder in it. Every block with a f
 }
 ```
 
+In the same folder, create `tsconfig.json` to enable JSX.
+
 ```json file=tsconfig.json
 {
   "compilerOptions": {
@@ -87,6 +91,8 @@ Run `bun install` in the folder.
 ## 2. Write the data and commands
 
 These files know nothing about buttons or panels. That is the main idea: a command says what happens, and the view decides where people find it.
+
+Create `src/articles.ts` to describe an article and read the saved list.
 
 ```ts file=src/articles.ts
 import {
@@ -118,6 +124,8 @@ export const articleResource = (article: Article, ctx: Pick<ExtensionContextBase
 ```
 
 `articleKind` tells Prompt Studio that an article is a thing people can act on. `articleResource` describes one article. Its `metadata` holds the facts that an action may need to check.
+
+Create `src/commands.ts` to add articles and mark them as read.
 
 ```ts file=src/commands.ts
 import { defineCommand, params } from "@pstdio/sdk/extensions";
@@ -168,11 +176,13 @@ export const markRead = defineCommand({
 });
 ```
 
-`resolvedFrom: "resource"` fills in `articleId` from the row that someone clicked. The parameter name must be the resource kind followed by `Id`. On the command line, people pass `--article-id`.
+When someone chooses **Mark as read**, `resolvedFrom: "resource"` fills in `articleId` from the selected row. Prompt Studio checks for a matching metadata value first. This example has no `articleId` in its metadata, so the name `articleId` picks up the ID of the `article` resource. On the command line, pass `--article-id`.
 
 ## 3. Declare the views
 
 The example has two tables. The second one becomes the panel.
+
+Create `src/views.ts` to define both tables and the page that opens the reading list.
 
 ```ts file=src/views.ts
 import { defineNavigationItem, definePage, defineView, workbenchModes } from "@pstdio/sdk/extensions";
@@ -260,7 +270,7 @@ export const readingList = renderView(articleTable, (body) => (
 
 `body` is the table. Include it exactly once. `subject="view"` means the action belongs to the whole view, not to one row. The button's label is the command's title, and it opens a form for the command's parameters.
 
-Now add the rest:
+Create `src/presentation.tsx` with the complete template below. It includes the button from the smaller example.
 
 ```tsx file=src/presentation.tsx
 import {
@@ -315,7 +325,7 @@ What each element does:
 
 Put controls and panels before `{body}`. Elements after it go below the body, so a panel's button moves to a bar at the bottom.
 
-Register the composed view. Use `readingList` in `views` instead of `articleTable`. The page still points to `articleTable.ref`, because composing a view keeps its ID.
+Create `extension.ts` in `~/reading-list` to register the composed view. Use `readingList` in `views` instead of `articleTable`. The page still points to `articleTable.ref`, because composing a view keeps its ID.
 
 ```ts file=extension.ts
 import { defineExtension } from "@pstdio/sdk/extensions";

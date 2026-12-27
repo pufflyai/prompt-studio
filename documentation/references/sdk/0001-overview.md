@@ -18,6 +18,7 @@ Install the SDK version that matches your Prompt Studio app, such as `bun add @p
 | --- | --- |
 | `@pstdio/sdk/extensions` | Contribution helpers, typed refs, command and renderer contexts, storage contracts, and the webview client |
 | `@pstdio/sdk/extensions/keyboard` | Keyboard forwarding for managed webviews and nested frames |
+| `@pstdio/sdk/extensions/components` | JSX helpers such as `renderView`, `Action` and `Live` for [composed views](../../guides/extensions/0013-compose-a-view.md). Requires a preview SDK and host with extension API 0.7.0. Stable 0.53.0 lacks this entry. |
 | `@pstdio/sdk/extensions/react` | React Query hooks for webviews: `useCommandQuery` and `useCommandMutation` |
 | `@pstdio/sdk/client` | The HTTP client for the Prompt Studio API: `createClient` and `PstdioApiError` |
 | `@pstdio/sdk/api` | HTTP request and response types |
@@ -30,7 +31,7 @@ Install the SDK version that matches your Prompt Studio app, such as `bun add @p
 `requireRepoFiles` from `/data` is also deprecated. The pure
 frontmatter, draft-layout, name-resolution and prompt-rendering helpers remain supported.
 
-Every entry except `@pstdio/sdk/extensions/react` works without React. That entry needs the optional peer dependencies `react` (19) and `@tanstack/react-query` (5). The type declarations include every type they reference, so they also type-check with `skipLibCheck: false`.
+Both `@pstdio/sdk/extensions/components` and `@pstdio/sdk/extensions/react` need React 19. The webview hooks in `@pstdio/sdk/extensions/react` also need `@tanstack/react-query` 5. The type declarations include every type they reference, so they also type-check with `skipLibCheck: false`.
 
 The [method reference](0003-api.md) lists the client groups and what each entry exports.
 
