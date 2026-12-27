@@ -27,7 +27,7 @@ export const requireThread = async (ctx: ExtensionContextBase, id: string) => {
 const runTime = (run: Run) =>
   new Date(run.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const runDate = (run: Run) => new Date(run.startedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-/** The Sidenav row says "Today"; stored and shared labels keep the date, so they do not go stale. */
+/** The run list says "Today"; stored and shared labels keep the date, so they do not go stale. */
 export const runLabel = (run: Run, now = new Date()) => {
   const today = new Date(run.startedAt).toDateString() === now.toDateString();
   return `${today ? "Today" : runDate(run)} · ${runTime(run)}`;

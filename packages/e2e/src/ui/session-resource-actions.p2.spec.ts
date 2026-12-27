@@ -216,7 +216,12 @@ test("archive keeps saved data, returns to the list, and rolls back failed saves
   await rejectCommand(page, "archive", b.id, "Archive unavailable. Try again.");
   await page.getByRole("button", { name: "Archive session", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Archive unavailable");
-  await expect(sessionRow(page, b.title)).toBeVisible();
+  // The open dialog hides the page from assistive technology, not from view.
+  await expect(
+    page
+      .locator('[data-workbench-region="main"]')
+      .getByRole("option", { name: b.title, exact: true, includeHidden: true }),
+  ).toBeVisible();
   await page.unroute(commandRoute("archive"));
   await page.getByRole("button", { name: "Archive session", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();

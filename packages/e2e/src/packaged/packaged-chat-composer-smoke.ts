@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { isSessionChatAction, sessionChatActionRoute } from "../helpers/session-chat-actions";
+import { sessionListPath, sessionRow } from "../helpers/session-list";
 import { logTestPhase } from "../scripts/log-test-phase";
 import type { ComposerFixture } from "./packaged-chat-composer-fixture";
 import { verifyChatFilePreview } from "./packaged-chat-file-preview";
@@ -226,8 +227,8 @@ export const expectPackagedChatComposer = async (
       last_request_started: null,
       last_request_ended: null,
     });
-    await page.goto(`${baseUrl}/projects/${project.id}/sessions`);
-    await page.getByRole("option", { name: "Idle connection", exact: true }).click();
+    await page.goto(`${baseUrl}${sessionListPath(project.id)}`);
+    await sessionRow(page, "Idle connection").click();
     await expect(page.locator(".ai-message__root")).toHaveCount(0);
     await editor.fill("First idle-session message");
     await expect(send).toBeEnabled();

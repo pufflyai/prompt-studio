@@ -341,7 +341,7 @@ export const TicketWorkspaceBackJourney: Story = {
   name: "Ticket linked workspace and back",
   render: () => <SidenavStory open={openTicketPage} />,
 };
-// Session mode: global collections stay fixed above an expanded Sessions group with inline creation.
+// The Sessions page keeps the project navigation in place.
 export const SessionMode: Story = {
   id: "dashboard-sidenav--session-mode",
   render: () => <SidenavStory open={(workbench) => void openSessionsPage(workbench)} />,

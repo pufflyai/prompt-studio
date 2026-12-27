@@ -4,11 +4,11 @@ import { testContext, testManifest } from "./test-build";
 
 const foundations = "src/foundations.canvas.tsx";
 
-test("falls back to the first built canvas when the requested canvas was removed", async () => {
+test("a removed canvas is reported as gone instead of opening another one", async () => {
   const { ctx } = await testContext();
   const result = await commands["canvas.read"].run(ctx, { canvas: "src/removed.canvas.tsx" });
   expect(result.status).toBe("ready");
-  expect(result.canvas?.id).toBe(foundations);
+  expect(result.canvas).toBeUndefined();
 });
 
 test("opens a moved canvas by its source path and shares the saved layout with its original ID", async () => {

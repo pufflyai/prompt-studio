@@ -18,7 +18,7 @@ import { layoutChanged } from "../events";
 import { FrameHostContext } from "../frames/frame-loader";
 import { readLayout, sameThemes } from "../layout";
 import { createLayoutSession } from "../layout-session";
-import { canvasPage, canvasTarget } from "../navigation";
+import { canvasPage } from "../navigation";
 import { createDeviceView } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
@@ -125,7 +125,7 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
 
 type CanvasRead = { status: BuildStatus | "ready"; canvas?: CanvasDefinition; message?: string };
 
-const useCanvasBuild = (host: GuestHost, id: string | undefined, visible: boolean) => {
+const useCanvasBuild = (host: GuestHost, id: string, visible: boolean) => {
   const [read, setRead] = useState<CanvasRead>();
   useEffect(() => {
     // A retained frame keeps its draft, but its calling viewer cannot read after navigation away.
@@ -155,30 +155,13 @@ const useCanvasBuild = (host: GuestHost, id: string | undefined, visible: boolea
 
 interface CanvasPaneProps {
   host: GuestHost;
-  id?: string;
+  id: string;
   visible: boolean;
-  selected: boolean;
 }
 
-const CanvasPane = ({ host, id, visible, selected }: CanvasPaneProps) => {
+const CanvasPane = ({ host, id, visible }: CanvasPaneProps) => {
   const read = useCanvasBuild(host, id, visible);
   const canvas = read?.canvas;
-  const fallback = canvas && canvas.id !== id ? canvas : undefined;
-  const [navigationError, setNavigationError] = useState("");
-  useEffect(() => {
-    if (!visible || !selected || !fallback) return;
-    let active = true;
-    const client = createWebviewClient<typeof commands>(host);
-    setNavigationError("");
-    void client.navigation.open(canvasTarget(fallback.id, fallback.name)).catch((error) => {
-      if (active) setNavigationError(String(error));
-    });
-    return () => {
-      active = false;
-    };
-  }, [fallback, host, selected, visible]);
-  if (fallback && navigationError) return <BuildNotice status="error" message={navigationError} />;
-  if (fallback) return <BuildNotice status={selected ? "loading" : "removed"} />;
   if (!read) return <BuildNotice status="loading" />;
   if (read.status !== "ready") return <BuildNotice status={read.status} message={read.message} />;
   if (!canvas) return <BuildNotice status="removed" />;
@@ -187,24 +170,14 @@ const CanvasPane = ({ host, id, visible, selected }: CanvasPaneProps) => {
   return <ConnectedCanvas key={frames} canvas={canvas} host={host} visible={visible} />;
 };
 
-const RecentCanvases = ({
-  host,
-  id,
-  selected,
-  visible,
-}: {
-  host: GuestHost;
-  id: string;
-  selected: boolean;
-  visible: boolean;
-}) => {
+const RecentCanvases = ({ host, id, visible }: CanvasPaneProps) => {
   const [recent, setRecent] = useState([id]);
   if (recent.at(-1) !== id) setRecent([recent[recent.length - 1], id]);
 
   // Keep DOM order stable on a return visit. Moving an iframe can restart its document.
   return [...recent].sort().map((source) => (
     <Box key={source} display={source === id ? "block" : "none"} h="full" minH="0">
-      <CanvasPane host={host} id={source} visible={visible && source === id} selected={source === id && selected} />
+      <CanvasPane host={host} id={source} visible={visible && source === id} />
     </Box>
   ));
 };
@@ -221,34 +194,24 @@ export const CanvasRoot = (props: RootProps) => {
     current.pageLocation?.page.extensionId === "pstdio.canvas" ||
     (current.resource?.type === "canvas" &&
       (!current.resource.extensionId || current.resource.extensionId === "pstdio.canvas"));
-  // The shared placement receives empty resource props after Back to project. Keep its last
+  // The shared placement receives empty resource props on other pages. Keep its last
   // Canvas context mounted until another Canvas context replaces it, preserving preview drafts.
   const retained = useRef(current);
   if (ownsContext) retained.current = current;
   const location = retained.current.pageLocation;
   const onDesign = location?.page.extensionId === "pstdio.canvas" && location.page.id === canvasPage.id;
   const id = retained.current.resource?.id ?? (onDesign ? location.resource?.id : undefined);
-  // A retained view keeps its own page location after the person leaves, so only a visible view
-  // may replace a removed canvas; a hidden one would pull the person back from another page.
   const visible = useWebviewVisibility() && ownsContext;
-  const active =
-    visible &&
-    location?.page.extensionId === "pstdio.canvas" &&
-    location.page.id === canvasPage.id &&
-    location.resource?.id === id;
   return (
     <CanvasThemeContext value={theme}>
       <CanvasThemeProvider>
-        {id ? (
+        {id && (
           <RecentCanvases
             key={retained.current.resource?.projectId ?? location?.resource?.projectId}
             host={host}
             id={id}
-            selected={active}
             visible={visible}
           />
-        ) : (
-          <CanvasPane host={host} visible={visible} selected={active} />
         )}
       </CanvasThemeProvider>
     </CanvasThemeContext>

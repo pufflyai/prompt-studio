@@ -27,7 +27,11 @@ test("the UI Canvas page lists each grouped canvas and links to it", async () =>
   const view = extension.views.find((view) => view.ref.id === listId)!;
   if (view.body.kind !== "tree") throw new Error("UI Canvas must list its canvases as a tree");
   const sections = await view.body.body(ctx);
-  expect(sections[0].nodes.map((node) => node.label)).toEqual(["Components", "Design System"]);
+  // The page must show canvases at once, not only closed folders.
+  expect(sections).toMatchObject([
+    { label: "Components", defaultExpanded: true },
+    { label: "Design System", defaultExpanded: true },
+  ]);
   const resources = sections.flatMap((section) => leaves(section.nodes));
   expect(resources.map((node) => node.resource!.id).sort()).toEqual(
     testManifest()

@@ -218,6 +218,14 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
       await design(name).click();
       await expect(page).toHaveURL(/canvases\/design/);
     };
+    // Search moves straight between designs, so one viewer serves them.
+    const switchDesign = async (name: string) => {
+      await page.getByRole("option", { name: "Search", exact: true }).click();
+      const search = page.getByRole("dialog");
+      await search.getByRole("textbox").fill(name);
+      await search.getByText(name, { exact: true }).first().click();
+      await expect(search).toBeHidden();
+    };
     await expect(main.getByText("Start the canvas watcher", { exact: true })).toBeVisible();
     watcher = spawn("bun", [join(repoRoot, "packages/canvas/bin/pstdio-canvas.ts"), "watch", "--root", root], {
       stdio: "inherit",
@@ -228,7 +236,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
     await expect(main.getByRole("tablist")).toHaveCount(0);
     const viewerDocument = await viewer.locator("html").elementHandle();
-    await openDesign("Secondary");
+    await switchDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
     await expect(main.getByRole("tablist")).toHaveCount(0);
     // The same live viewer owns the shared asset cache, while each example has its own sandbox.
@@ -242,15 +250,15 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await viewerDocument.dispose();
     await viewer.locator("[data-canvas-select]:visible").click();
     await frame.getByRole("textbox", { name: "Preview note" }).fill("Keep this draft");
-    await openDesign("Button");
+    await switchDesign("Button");
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
-    await openDesign("Secondary");
+    await switchDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Keep this draft");
-    await openDesign("Third");
+    await switchDesign("Third");
     await expect(frame.getByRole("button", { name: "Third design" })).toBeVisible();
     await expect(viewer.locator("iframe[data-frame-ready]")).toHaveCount(2);
     await expect(viewer.locator('iframe[data-frame-story^="src/button.canvas.tsx#"]')).toHaveCount(0);
-    await openDesign("Secondary");
+    await switchDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Keep this draft");
     // Button was evicted. Leave during its next asset request and reopen the design.
     const loading = Promise.withResolvers<void>();
@@ -265,7 +273,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
       { times: 1 },
     );
     try {
-      await openDesign("Button");
+      await switchDesign("Button");
       await loading.promise;
       await home.click();
       await expect(page).not.toHaveURL(/canvases/);
@@ -286,6 +294,11 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await openDesign("Secondary");
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
     await frame.getByRole("textbox", { name: "Preview note" }).fill("Draft across project navigation");
+    // The list replaces the design in Main; another design must not discard this one's draft.
+    await openDesign("Button");
+    await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
+    await openDesign("Secondary");
+    await expect(frame.getByRole("textbox", { name: "Preview note" })).toHaveValue("Draft across project navigation");
     const designViewer = await page.locator('iframe[title="UI Canvas"]:visible').elementHandle();
     const retainedDesign = await designViewer!.contentFrame();
     await designViewer!.dispose();

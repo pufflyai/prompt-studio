@@ -80,12 +80,6 @@ test("the Sessions page uses the provider's project list and scopes linked resou
   expect(await linkedTickets("first")).toEqual(["ticket-first"]);
   openSessionsPage(workbench, { type: "session", extensionId: "pstdio", id: "second" });
   expect(await linkedTickets("second")).toEqual(["ticket-second"]);
-  expect(
-    (await treeViewSections(workbench, sessionList))
-      .flatMap((section) => section.nodes)
-      .filter((node) => node.resource?.type === "session" && !node.pinnedOnly)
-      .map((node) => node.label),
-  ).toEqual(["Existing session"]);
   workbench.navigationTrees.registerContribution({
     id: "extension.session-actions",
     owner: { kind: "mode", id: "project", extensionId: "pstdio" },

@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, release, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
+import { sessionListPath, sessionRow } from "../helpers/session-list";
 import { launchMemoryDesktop, memoryRequest, prepareMemoryExtensions, readMemoryRuntime } from "./desktop-memory-app";
 import { sampleDesktopMemory } from "./desktop-memory-samples";
 
@@ -119,8 +120,8 @@ try {
   metadata.messages = conversation.messages.length;
   await activePage.goto(`${runtime.origin}/projects/${project.id}/sessions`);
   const openConversation = async () => {
-    await navigate(activePage, `/projects/${project.id}/sessions`);
-    await activePage.getByRole("option", { name: "Memory conversation", exact: true }).click();
+    await navigate(activePage, sessionListPath(project.id));
+    await sessionRow(activePage, "Memory conversation").click();
     await activePage.locator('[data-testid="content-editable"][contenteditable="true"]:visible').waitFor();
   };
   await openConversation();

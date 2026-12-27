@@ -45,7 +45,7 @@ export const commands = {
       return read(false).catch(() => read(true));
     },
   }),
-  // The view reads one canvas, or the first one when none is chosen, with the build's state.
+  // The view reads one canvas with the build's state. A removed canvas has none.
   "canvas.read": defineCommand({
     id: "canvas.read",
     title: l10n("command.readCanvas", "Read canvas"),
@@ -55,7 +55,7 @@ export const commands = {
       if (build.status !== "ready") return { status: build.status };
       const { manifest } = build;
       if (!manifest.canvases.length) return { status: "empty" as const };
-      const entry = findCanvasEntry(manifest, input.canvas) ?? manifest.canvases[0];
+      const entry = findCanvasEntry(manifest, input.canvas);
       return { status: "ready" as const, canvas: entry && toCanvas(manifest, entry) };
     },
   }),

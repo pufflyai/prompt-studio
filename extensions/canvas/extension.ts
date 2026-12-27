@@ -42,13 +42,20 @@ const tree = defineComponentView({
     refreshEvents: [buildChanged],
     body: async (ctx) => {
       const build = await readBuild(buildFiles(ctx));
+      const nodes = canvasTree(ctx.projectId, build.status === "ready" ? build.manifest.canvases : []);
+      const groups = nodes.filter((node) => node.children);
+      const ungrouped = nodes.filter((node) => !node.children);
       return [
-        {
-          id: "canvases",
-          collapsible: false,
-          emptyState: emptyList[build.status],
-          nodes: canvasTree(ctx.projectId, build.status === "ready" ? build.manifest.canvases : []),
-        },
+        ...(ungrouped.length || !groups.length
+          ? [{ id: "canvases", collapsible: false, emptyState: emptyList[build.status], nodes: ungrouped }]
+          : []),
+        ...groups.map(({ id, label, children = [] }) => ({
+          id,
+          label,
+          collapsible: true,
+          defaultExpanded: true,
+          nodes: children,
+        })),
       ];
     },
   },

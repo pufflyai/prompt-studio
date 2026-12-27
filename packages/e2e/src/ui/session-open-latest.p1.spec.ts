@@ -1,4 +1,5 @@
 import { folderProjectInput } from "../helpers/folder-project";
+import { openSessionList, sessionRow } from "../helpers/session-list";
 import { fakeHarnessId, switchSession } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
@@ -93,7 +94,8 @@ test("opens a session at its latest reply and keeps the reading position when re
   await expect.poll(gap).toBeGreaterThan(20);
   await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
   await expect(viewport).toBeHidden();
-  await page.getByRole("option", { name: "Another conversation", exact: true }).click();
+  await openSessionList(page);
+  await sessionRow(page, "Another conversation").click();
   const link = page
     .locator('[data-workbench-panel="main"]')
     .getByRole("link", { name: /long conversation/i })

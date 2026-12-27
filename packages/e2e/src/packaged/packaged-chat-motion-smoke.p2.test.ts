@@ -1,4 +1,5 @@
 // Includes replay chunks, cached history, file navigation through reload and Back, and panel motion.
+
 import { expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -7,6 +8,7 @@ import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { e2eExtensions } from "../default-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
+import { sessionListPath, sessionRow } from "../helpers/session-list";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import {
@@ -87,9 +89,9 @@ for (const kind of ["streaming", "panels"] as const) {
           localStorage.setItem("onboarding-complete", "true");
           localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
         }, project.id);
-        await page.goto(`${started.baseUrl}/projects/${project.id}/sessions`);
+        await page.goto(`${started.baseUrl}${sessionListPath(project.id)}`);
         phase("dashboard opened");
-        await page.getByRole("option", { name: "Idle connection", exact: true }).click();
+        await sessionRow(page, "Idle connection").click();
         if (kind === "streaming") {
           await expectPackagedStreamingMotion(page, started.baseUrl, headers, folder, replaySessionId);
           phase("streaming and retained history checked");
