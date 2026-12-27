@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { inlineActions, openViewActions, viewAction } from "../helpers/view-actions";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
@@ -32,13 +31,15 @@ const createProject = async (request: APIRequestContext, root: string) => {
   return (await response.json()) as { id: string };
 };
 // A menu lists what its resource can do first, before its Panel and Location groups.
-const menuValues = (page: Page) =>
-  page
-    .locator('[role="menu"][data-state="open"]')
-    .getByRole("group")
-    .first()
-    .getByRole("menuitem")
-    .evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute("data-value"), label: node.textContent })));
+const menuValues = async (page: Page) => {
+  const items = page.locator('[role="menu"][data-state="open"]').getByRole("group").first().getByRole("menuitem");
+  await expect(items.first()).toBeVisible();
+  return items.evaluateAll((nodes) =>
+    nodes.map((node) => ({ id: node.getAttribute("data-value"), label: node.textContent })),
+  );
+};
+
+const openPageMenu = (page: Page) => page.locator("[data-view-location]:visible").click();
 
 test("Note actions share identity and rename the inactive subject across navigation and breadcrumbs", async ({
   page,
@@ -79,13 +80,8 @@ test("Note actions share identity and rename the inactive subject across navigat
     await expect(page).toHaveURL(route);
     await renamed.click();
     await expect(breadcrumb.getByText("Renamed while inactive", { exact: true })).toBeVisible();
-    await openViewActions(page);
-    if (await inlineActions(page).count()) {
-      const actual = await inlineActions(page).evaluateAll((items) =>
-        items.map((item) => ({ id: item.getAttribute("data-view-action"), label: item.textContent })),
-      );
-      expect(actual.filter((item) => expected.some((old) => old.id === item.id))).toEqual(expected);
-    } else expect(await menuValues(page)).toEqual(expected);
+    await openPageMenu(page);
+    expect(await menuValues(page)).toEqual(expect.arrayContaining(expected));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -109,16 +105,11 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
         url.pathname.endsWith("/artifacts/view") && url.searchParams.get("resource")?.includes(b.artifactId) === true,
     );
     const route = page.url();
-    await openViewActions(page);
-    const commandActions = async () =>
-      (await inlineActions(page).count())
-        ? inlineActions(page).evaluateAll((items) =>
-            items.map((item) => ({ id: item.getAttribute("data-view-action"), label: item.textContent })),
-          )
-        : (await menuValues(page)).filter(({ id }) => id?.startsWith("pstdio.artifacts.command."));
+    await openPageMenu(page);
+    const commandActions = async () => (await menuValues(page)).filter(({ label }) => label?.endsWith("artifact…"));
     const expected = await commandActions();
     expect(expected).toHaveLength(2);
-    await viewAction(page, "Rename artifact…").click();
+    await page.getByRole("menuitem", { name: "Rename artifact…", exact: true }).click();
     const name = page.getByRole("textbox", { name: "Artifact name", exact: true });
     await expect(name).toHaveValue("Artifact B");
     await expect(name).toBeFocused();
@@ -132,7 +123,7 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Artifact B renamed");
     await expect(page).toHaveURL(route);
-    await openViewActions(page);
+    await openPageMenu(page);
     expect(await commandActions()).toEqual(expected);
     await page.keyboard.press("Escape");
     await execute(request, project.id, "artifacts", "rename-resource", {

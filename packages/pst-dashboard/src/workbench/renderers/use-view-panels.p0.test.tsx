@@ -148,16 +148,50 @@ test("panel choices survive a reload and a change of page scope, while narrow ch
   expect(open()).toEqual(["right"]);
 });
 
-test("the next resource starts with the panel people just opened, and each keeps its own later choice", async () => {
+test("the next resource starts with the panel people last opened, in any page scope and without changing other tabs", async () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  } as Storage;
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+  try {
+    const workbench = createWorkbench();
+    const panels = [panel("properties", "right")];
+    const show = (instanceId: string) => render({ workbench, panels, instanceId });
+    await show("ticket");
+    // Another tab of this view records its choice while this one stays open.
+    storage.setItem("view-panels-open:files", JSON.stringify({ properties: true }));
+    await show("ticket");
+    expect(open()).toEqual([]);
+    await act(async () => current.toggle(panels[0]!));
+    // Main keeps saved choices for each resource.
+    await act(async () => workbench.panelMenuState.setPersistenceScope("page/resource/file"));
+    await show("file");
+    expect(open()).toEqual(["properties"]);
+    await act(async () => current.toggle(panels[0]!));
+    expect(open()).toEqual([]);
+  } finally {
+    if (before) Object.defineProperty(globalThis, "localStorage", before);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
+
+test("closing the tree beside a file keeps it where no file is open", async () => {
   const workbench = createWorkbench();
-  const panels = [panel("properties", "right")];
-  const show = (instanceId: string) => render({ workbench, panels, instanceId });
-  await show("ticket");
-  await act(async () => current.toggle(panels[0]!));
-  await show("file");
-  expect(open()).toEqual(["properties"]);
+  workbench.views.registerView({
+    id: "files",
+    title: "Files",
+    body: { kind: "file", documentKey: () => "file", load: () => ({}) },
+  });
+  const panels = [panel("tree", "left", true)];
+  await render({ workbench, panels, file: "src/app.ts" });
+  await resize(1000);
   await act(async () => current.toggle(panels[0]!));
   expect(open()).toEqual([]);
-  await show("ticket");
-  expect(open()).toEqual(["properties"]);
+  await render({ workbench, panels });
+  expect(open()).toEqual(["tree"]);
+  await act(async () => current.toggle(panels[0]!));
+  expect(open()).toEqual([]);
 });

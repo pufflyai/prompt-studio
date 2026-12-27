@@ -1,4 +1,5 @@
 import { resourceKey, type ViewContribution } from "@pstdio/sdk/extensions";
+import { useHostStorage } from "@pstdio/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { getWorkbenchRenderers, type ResourceRef, type WorkbenchPanelRenderInput } from "../model";
 import { viewPanelStatePrefix } from "../model/controllers/panel-menus/panel-menu-state-controller";
@@ -79,6 +80,24 @@ const useFileSelection = (
   }, [workbench, fileMode, file, resourceId, reset]);
 };
 
+/** The panels people last opened or closed in a view. The next resource there starts with them, in any page scope. */
+const useLastPanels = (viewId: string, shown: string) => {
+  const storage = useHostStorage() ?? globalThis.localStorage;
+  const key = `view-panels-open:${viewId}`;
+  const read = (): Record<string, boolean> => {
+    try {
+      return JSON.parse(storage?.getItem(key) ?? "{}");
+    } catch {
+      return {};
+    }
+  };
+  // Only a starting point: a choice made in another tab must not change the panels of this one.
+  const [start, setStart] = useState(() => ({ shown, open: read() }));
+  if (start.shown !== shown) setStart({ shown, open: read() });
+  const remember = (open: Record<string, boolean>) => storage?.setItem(key, JSON.stringify({ ...read(), ...open }));
+  return [start.open, remember] as const;
+};
+
 /** Which of a view's panels are open: one per edge, or one in total while the view is narrow. */
 export const useViewPanels = (
   input: WorkbenchPanelRenderInput,
@@ -98,16 +117,17 @@ export const useViewPanels = (
   useFileSelection(workbench, fileMode, file, resource?.id, setChoice);
 
   const savedId = (panel: ViewPanelChild) => `${viewPanelStatePrefix(instance.instanceId)}${viewId}:${panel.id}`;
-  // Going from one resource to the next in a view keeps the panel people just opened or closed.
-  const latestId = (panel: ViewPanelChild) => `${viewPanelStatePrefix("latest")}${viewId}:${panel.id}`;
-  const chosenId = (panel: ViewPanelChild) => JSON.stringify([savedId(panel), resourceKey(instance.resource)]);
-  const defaults = fittingDefaults(panels, Number.POSITIVE_INFINITY).slice(0, fitting);
   // Without a file, a workspace file view has only its tree to offer.
   const onlyTree = workspaceFiles && !file;
+  const chosenId = (panel: ViewPanelChild) =>
+    JSON.stringify([savedId(panel), resourceKey(instance.resource), onlyTree]);
+  const [last, remember] = useLastPanels(viewId, JSON.stringify([instance.instanceId, resourceKey(instance.resource)]));
+  const defaults = fittingDefaults(panels, Number.POSITIVE_INFINITY).slice(0, fitting);
   const requested = (panel: ViewPanelChild) => {
     if (narrow) return choice === undefined ? onlyTree && panel.defaultOpen : choice === panel.id;
-    const byDefault = defaults.includes(panel) || (onlyTree && panel.defaultOpen);
-    return chosen[chosenId(panel)] ?? saved[savedId(panel)] ?? saved[latestId(panel)] ?? byDefault;
+    // Closing the tree beside a file does not close it where it is all there is.
+    if (onlyTree && panel.defaultOpen) return chosen[chosenId(panel)] ?? true;
+    return chosen[chosenId(panel)] ?? saved[savedId(panel)] ?? last[panel.id] ?? defaults.includes(panel);
   };
   const open: ViewPanelChild[] = [];
   for (const panel of panels) {
@@ -124,7 +144,8 @@ export const useViewPanels = (
       ...previous,
       ...Object.fromEntries(peers.map((peer) => [chosenId(peer), peer === next])),
     }));
-    for (const id of [savedId, latestId]) workbench.panelMenuState.setSelection(peers.map(id), next && id(next));
+    workbench.panelMenuState.setSelection(peers.map(savedId), next && savedId(next));
+    remember(Object.fromEntries(peers.map((peer) => [peer.id, peer === next])));
   };
   // A workspace's file tree chooses the document, so it takes the whole view. Other panels float over the body.
   return { ref, narrow, overlaid: narrow && !fileMode, open, toggle };
