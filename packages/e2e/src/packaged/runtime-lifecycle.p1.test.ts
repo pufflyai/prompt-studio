@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { TEST_TIMEOUT } from "../cli/timeouts";
 import { logTestPhase } from "../scripts/log-test-phase";
@@ -101,7 +101,7 @@ describe("packaged runtime lifecycle", () => {
   );
 
   test(
-    "finishes a first start that was stopped while it unpacked its database",
+    "finishes a first start interrupted after SQLite begins writing its database",
     async () => {
       const home = createRuntimeHome();
       const env = createRuntimeEnv(home);
@@ -116,19 +116,18 @@ describe("packaged runtime lifecycle", () => {
         children.push(child);
         return child;
       };
-      // Wait for database payload, including the staged engine target. Ownership metadata
-      // is written before unpacking starts and must not trigger the interruption.
-      const writesDatabase = () =>
-        readdirSync(home, { recursive: true }).some((entry) =>
-          /^pstdio\.db(?:\.staging[\\/]target)?(?:\.restoring)?[\\/]/.test(String(entry)),
-        );
-
       const first = startRuntime();
       const firstExited = new Promise((resolve) => first.once("exit", resolve));
-      while (!writesDatabase() && first.exitCode === null) await Bun.sleep(1);
-      expect(first.exitCode).toBeNull();
+      // Wait for a write past the 32-byte WAL header. The home marker and writer lock
+      // can exist before SQLite has written any database pages.
+      const wal = join(home, "app.db-wal");
+      while ((statSync(wal, { throwIfNoEntry: false })?.size ?? 0) <= 32) {
+        if (first.exitCode !== null || first.signalCode !== null)
+          throw new Error("Runtime exited before writing SQLite");
+        await Bun.sleep(1);
+      }
       // The desktop stops a runtime this way when its startup deadline passes.
-      first.kill("SIGKILL");
+      expect(first.kill("SIGKILL")).toBe(true);
       await firstExited;
 
       const retry = startRuntime();
