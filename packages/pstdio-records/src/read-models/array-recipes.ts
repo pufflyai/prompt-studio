@@ -1,5 +1,5 @@
 import { resolveSelectedValues } from "pst-sync-contracts";
-import type { Json, JsonObject } from "../core/types";
+import type { Json } from "../core/types";
 import { ReadModelError } from "./errors";
 import type { ModelField } from "./types";
 
@@ -16,7 +16,7 @@ export const modelStringList = (
 };
 
 export const modelSelections = (current: Json | undefined, changes: Json | undefined, mode?: "members") => {
-  const object = (value: Json | undefined): JsonObject =>
+  const object = (value: Json | undefined) =>
     value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const legacy = object(current);
   const selected = object(changes);

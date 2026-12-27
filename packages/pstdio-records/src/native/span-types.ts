@@ -14,7 +14,7 @@ export interface NativeSpan {
   readonly units: readonly string[] | null;
 }
 
-export const nativeId = (id: { client: number; clock: number } | null): NativeClockId =>
+export const nativeId = (id: { client: number; clock: number } | null) =>
   id ? Object.freeze([id.client, id.clock] as const) : null;
 export const sameNativeIdentity = (left: NativeClockId, right: NativeClockId) =>
   left === right || (left !== null && right !== null && left[0] === right[0] && left[1] === right[1]);

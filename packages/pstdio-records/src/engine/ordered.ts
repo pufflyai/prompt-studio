@@ -19,7 +19,7 @@ export class InvalidRecordUpdateError extends Error {
   }
 }
 
-const validateUpdate = <T>(work: () => T): T => {
+const validateUpdate = <T>(work: () => T) => {
   try {
     return work();
   } catch (error) {

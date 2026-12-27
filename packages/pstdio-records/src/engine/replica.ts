@@ -281,8 +281,9 @@ export class Replica {
       const next = planBatches(read, this.device, batches, this.pendingList, extraMeta, this.opts.orderedPolicy, {
         evidence: this.opts.nativeEvidence,
       });
+      const outcome = next && admitted ? next.outcomes.get(admitted.id) : undefined;
       return {
-        batch: next ? withAdmission(next.batch, admitted, admitted ? next.outcomes.get(admitted.id) : undefined) : {},
+        batch: next ? withAdmission(next.batch, admitted, outcome) : {},
         value: next,
       };
     });

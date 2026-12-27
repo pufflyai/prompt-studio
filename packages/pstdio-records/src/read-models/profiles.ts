@@ -300,7 +300,7 @@ export class ModelProfiles {
     });
   }
 
-  private async build(bundle: CompiledBundle, spec: ProfileSpec, signal: AbortSignal): Promise<ProfileWitness> {
+  private async build(bundle: CompiledBundle, spec: ProfileSpec, signal: AbortSignal) {
     for (;;) {
       this.check(signal);
       const generations = await this.generations(spec, signal);

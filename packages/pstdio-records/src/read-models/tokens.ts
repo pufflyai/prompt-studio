@@ -11,7 +11,7 @@ export class ModelTokens {
     return `${body}.${signature}`;
   }
 
-  open<T>(kind: string, token: string): T {
+  open<T>(kind: string, token: string) {
     if (typeof token !== "string") throw new ReadModelError("model_input_invalid", "Invalid opaque model token");
     const [body, signature, extra] = token.split(".");
     if (!body || !signature || extra !== undefined)
