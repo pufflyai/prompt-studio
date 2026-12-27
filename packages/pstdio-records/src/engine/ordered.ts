@@ -8,7 +8,7 @@ import { observeNativeOrdered } from "../native/ordered";
 import { readAdmission } from "../store/outcomes";
 import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
-import { partialDraft } from "./history";
+import { authoredDraft, partialDraft } from "./history";
 import { type OrderedPolicy, refuseOnConflict } from "./ordered-policy";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
@@ -159,7 +159,10 @@ const applyOrderedSave = (context: OrderedContext, save: Save, position: number)
 
 const recordLocalResult = (context: OrderedContext, save: Save, outcome: SaveOutcome) => {
   const ids = [save.id, ...(save.supersedes ?? [])];
-  if (save.legacyCreate) {
+  // Synthetic local-only contributions use item recovery. A guarded authored
+  // creation still owns its operation receipt and the user's original draft.
+  const original = save.legacyCreate && authoredDraft(context.store.outcome(save.id));
+  if (save.legacyCreate && !original) {
     context.outcomes.set(save.id, outcome);
     if (outcome.status !== "synced") context.recoverLocal.push(save);
     return;
@@ -170,8 +173,8 @@ const recordLocalResult = (context: OrderedContext, save: Save, outcome: SaveOut
     const result = partial ? { ...outcome, dropped: [...partial.dropped, ...(outcome.dropped ?? [])] } : outcome;
     context.outcomes.set(id, result);
     const clean = result.status === "synced" && !result.dropped?.length;
-    const draft = partial?.save ?? { ...save, supersedes: undefined };
-    if (clean && !readAdmission(stored?.detail)) continue;
+    const draft = original ?? partial?.save ?? { ...save, supersedes: undefined };
+    if (clean && !original && !readAdmission(stored?.detail)) continue;
     context.durableOutcomes.delete(id);
     context.durableOutcomes.set(id, {
       save: id,
