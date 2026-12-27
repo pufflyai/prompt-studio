@@ -94,6 +94,20 @@ function messageContent(prompt: string) {
 
 type Turn = ReturnType<typeof splitHistoryTurns>[number];
 
+function submissionHashes(user: Turn[number]) {
+  const raw = user.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("\n");
+  const prompts = new Set([raw, submittedPrompt(user)]);
+  for (const prompt of [...prompts]) {
+    for (const prefix of [planOpening, previousPlanOpening]) {
+      if (prompt.startsWith(prefix)) prompts.add(prompt.slice(prefix.length));
+    }
+  }
+  return Promise.all([...prompts].map(hash));
+}
+
 function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
   const requests = new Map(runs.filter((run) => run.requestId).map((run) => [run.requestId, run]));
   const hasUnconfirmed = runs.some((item) => !item.requestId);
@@ -102,17 +116,7 @@ function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
     const requestId = queuedId ?? user.sender?.requestId ?? user.harnessRequestId;
     let run = requestId ? requests.get(requestId) : undefined;
     if (!run && runs.length && (!requestId || hasUnconfirmed)) {
-      const raw = user.parts
-        .filter((part) => part.type === "text")
-        .map((part) => part.text)
-        .join("\n");
-      const prompts = new Set([raw, submittedPrompt(user)]);
-      for (const prompt of [...prompts]) {
-        for (const prefix of [planOpening, previousPlanOpening]) {
-          if (prompt.startsWith(prefix)) prompts.add(prompt.slice(prefix.length));
-        }
-      }
-      const digests = await Promise.all([...prompts].map(hash));
+      const digests = await submissionHashes(user);
       run = runs.find(
         (item) => (!requestId || !item.requestId) && !seen.has(item.id) && digests.includes(String(item.promptHash)),
       );
