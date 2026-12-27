@@ -158,7 +158,8 @@ identity and checks the project again after the owner responds.
 A `ResourceParticipant` separates the signed-in person's stable account ID,
 device ID and display alias. The actor is a human, an agent working on a
 specific request for that person, or an automation run. A
-`ResourceViewParticipant` also has a host-issued view ID. Use the person ID
+`ResourceViewParticipant` adds a host-issued view ID. PS-1671 defines the identity
+contract. PS-1672 binds it to the lifetime of a live subscription. Use the person ID
 for grouping and the view ID for transient state. Never identify someone by
 alias, email, host name or fields from command parameters.
 
