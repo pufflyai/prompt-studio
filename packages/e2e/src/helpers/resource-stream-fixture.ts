@@ -39,6 +39,9 @@ export const createResourceStreamFixture = async (request: APIRequestContext, ba
     const [sourceProject, destinationProject] = await Promise.all(projectsPending);
     const projects = [sourceProject, destinationProject];
     const projectId = sourceProject.id;
+    // Finish default tool setup before starting the harness. A later refresh
+    // can replace the active harness and dispose the command stream frame.
+    await request.post(`/v1/projects/${projectId}/open`, { failOnStatusCode: true });
     await installProjectFixture(request, "harness", projectId, new URL(baseURL).origin);
     const enabled = await request.post(`/v1/projects/${projectId}/extensions/installed/stream-fixture/enable`, {
       data: {
