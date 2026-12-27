@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDocumentRelay } from "pst-sync/relay";
-import { LocalOrderer } from "pstdio-records";
+import { LocalOrderer, textEdit } from "pstdio-records";
 import { prepareConvertedSpace } from "./cutover";
 import { openCluster, recordsFixture } from "./relay.fixture";
 
@@ -74,30 +74,35 @@ test("a lagging or skipped owner never founds, publishes or loses pending work",
   }
 }, 60_000);
 
-test("a lost founding reply resumes from the exact published state without sending pending work twice", async () => {
-  const { cluster, replica, converted, owner } = await setup();
-  try {
-    const { space, server, context } = cluster;
-    const documentId = await space.documentId("records-v2");
-    const input = { origin: server.url.origin, space, documentId, signal: new AbortController().signal };
-    const token = async () => context.token;
-    const relay = createDocumentRelay({ ...input, token, protocolVersion: 2, documentFormat: 2 });
-    const result = await prepareConvertedSpace(
-      {
-        ...input,
-        replica,
-        relay: {
-          ...relay,
-          replace: async (envelope) => {
-            if (!(await relay.replace(envelope))) throw new Error("expected first publication");
-            throw new Error("reply lost");
-          },
+const loseFoundingReply = async ({ cluster, replica, converted }: Awaited<ReturnType<typeof setup>>) => {
+  const { space, server, context } = cluster;
+  const documentId = await space.documentId("records-v2");
+  const input = { origin: server.url.origin, space, documentId, signal: new AbortController().signal };
+  const token = async () => context.token;
+  const relay = createDocumentRelay({ ...input, token, protocolVersion: 2, documentFormat: 2 });
+  const result = await prepareConvertedSpace(
+    {
+      ...input,
+      replica,
+      relay: {
+        ...relay,
+        replace: async (envelope) => {
+          if (!(await relay.replace(envelope))) throw new Error("expected first publication");
+          throw new Error("reply lost");
         },
       },
-      token,
-    ).catch((error) => error);
-    expect(result).toMatchObject({ message: "reply lost" });
-    expect(replica.meta().legacy).toMatchObject({ ...converted, foundingStateId: expect.any(String) });
+    },
+    token,
+  ).catch((error) => error);
+  expect(result).toMatchObject({ message: "reply lost" });
+  expect(replica.meta().legacy).toMatchObject({ ...converted, foundingStateId: expect.any(String) });
+};
+
+test("a lost founding reply resumes from the exact published state without sending pending work twice", async () => {
+  const local = await setup();
+  const { cluster, replica, owner } = local;
+  try {
+    await loseFoundingReply(local);
     expect(replica.pendingCount()).toBe(1);
     await cluster.restart(0);
     expect(owner.replica.meta().legacy).toBeNull();
@@ -107,6 +112,65 @@ test("a lost founding reply resumes from the exact published state without sendi
     await cluster.close();
   }
 }, 60_000);
+
+for (const scenario of ["new note", "tail collision", "page collision", "unknown ancestor", "later local edit"]) {
+  test(`a lost founding reply with a pending text creation and a compacted peer handles ${scenario}`, async () => {
+    const local = await setup();
+    const { cluster, replica, owner } = local;
+    try {
+      const admission = { fingerprint: "create-note", result: { id: "note" } };
+      const save = replica.save(
+        [{ id: "note", kind: "test/ticket", text: { "/body": textEdit(undefined, "local text") } }],
+        { id: "create-note", admission },
+      );
+      if (scenario === "later local edit") replica.saveValue("note", "test/ticket", { body: "edited again" });
+      await loseFoundingReply(local);
+      const peer = await cluster.add();
+      const writePeerNote = () => peer.replica.saveValue("note", "test/ticket", { body: "peer text" });
+      if (scenario === "page collision") writePeerNote();
+      else peer.replica.saveValue("another", "test/ticket", { title: "remote" });
+      await peer.link.synchronize();
+      expect(await peer.link.buildLatestState()).toBe(true);
+      if (scenario === "tail collision") {
+        writePeerNote();
+        await peer.link.synchronize();
+      }
+      if (scenario === "unknown ancestor") {
+        peer.replica.saveValue("another", "test/ticket", { title: "second compaction" });
+        await peer.link.synchronize();
+        expect(await peer.link.buildLatestState()).toBe(true);
+      }
+
+      const before = replica.store.pending();
+      await cluster.restart(0);
+      if (scenario !== "new note" && scenario !== "tail collision") {
+        expect(owner.link.status().needsAttention).toBe(true);
+        expect(owner.replica.store.pending()).toEqual(before);
+        expect(owner.replica.meta().legacy).not.toBeNull();
+        expect(owner.replica.admission(save.id)).toEqual(admission);
+        return;
+      }
+      expect(owner.replica.meta().legacy).toBeNull();
+      await cluster.settle();
+      const history = await cluster.relayHistory();
+      await cluster.restart(0);
+      expect(await cluster.relayHistory()).toEqual(history);
+      expect(owner.replica.pendingCount()).toBe(0);
+      expect(owner.replica.admission(save.id)).toEqual(admission);
+      const collision = scenario === "tail collision";
+      const fresh = await cluster.add();
+      for (const device of [owner, peer, fresh])
+        expect(device.replica.store.get("note")?.val.body).toBe(collision ? "peer text" : "local text");
+      if (collision) {
+        expect(await owner.replica.outcome(save.id)).toMatchObject({ status: "refused", code: "already_exists" });
+        expect(owner.replica.store.outcome(save.id)?.detail).toMatchObject({ save });
+      } else expect(await owner.replica.outcome(save.id)).toMatchObject({ status: "synced" });
+      expect(cluster.errors).toEqual([]);
+    } finally {
+      await cluster.close();
+    }
+  }, 60_000);
+}
 
 test("a different founding state never turns a returning device's stale copy into new edits", async () => {
   const { cluster, replica, link } = await setup();

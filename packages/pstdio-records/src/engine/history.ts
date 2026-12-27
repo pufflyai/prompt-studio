@@ -22,6 +22,10 @@ export const retainedOutcome = (store: Pick<Store, "outcome">, id: string) => {
   return stored.detail as SaveOutcome;
 };
 
+export const authoredDraft = (stored: ReturnType<Store["outcome"]>) => {
+  if (stored?.status === "authored") return (stored.detail as { save?: Save }).save;
+};
+
 export const partialDraft = (stored: ReturnType<Store["outcome"]>) => {
   if (stored?.status !== "authored") return;
   const detail = stored.detail as { legacyDropped?: SaveOutcome["dropped"]; save?: Save };
@@ -36,7 +40,7 @@ export const unconfirmedOutcomes = (store: Pick<Store, "outcome" | "staged">, se
     const native = !!readNative(store, "native-carrier", entry.save.id, entry.save.id);
     for (const id of [entry.save.id, ...(entry.save.supersedes ?? [])]) {
       drafts.delete(id);
-      drafts.set(id, { save: partialDraft(store.outcome(id))?.save ?? draft, native });
+      drafts.set(id, { save: authoredDraft(store.outcome(id)) ?? draft, native });
       if (drafts.size > 10000) drafts.delete(drafts.keys().next().value!);
     }
   }

@@ -40,8 +40,8 @@ const resumeFoundation = async (input: StateInput, legacy: ConvertedSpace, state
   // A crash can leave the founder's durable adoption ahead of marker cleanup.
   // Normal catch-up will read any newer peer compaction once the marker is cleared.
   if (meta.epoch === 1 && legacy.foundingStateId && meta.manifest === legacy.foundingStateId) return true;
-  // A previous attempt can have won the CAS but lost its reply. A different
-  // foundation must pass the full converted-peer check before adopting its pages.
+  // The attempt alone does not prove publication. Even a direct successor must
+  // authenticate its base and pass the converted-peer checks before adoption.
   if (state.stateId !== legacy.foundingStateId) return adoptLatestState(input, state, "converted-peer");
   return adoptLatestState(input, state, true);
 };
