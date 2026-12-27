@@ -213,8 +213,7 @@ When an extension opens a Core session, qualify its resource as
 `{ type: "session", extensionId: "pstdio", projectId: ctx.projectId, id }`, including
 when using the deprecated Core panel placement. The bridge qualifies an authored
 bare `{ type: "session", id }` to the authoring extension; it does not imply Core
-ownership. Native Sessions validates that identity. Existing consumers that relied
-on the legacy viewer ignoring owner identity must migrate their references.
+ownership. Native Sessions validates that identity.
 
 Use `ctx.sessions.getExecutionState` for availability: local sessions work while
 signed out, online remote owners retain follow-up, question, approval, queue and

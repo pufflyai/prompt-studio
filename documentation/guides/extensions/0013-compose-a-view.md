@@ -257,7 +257,11 @@ Each row in `articleTable` has a `resource`. Without it, Prompt Studio does not 
 
 ## 4. Compose the page
 
-Start with the smallest template. It adds one button above the table:
+The template grows in five small steps. Read them first, then copy the complete file at the end. The pictures use sample articles.
+
+### Add a button
+
+The smallest template adds one button above the table:
 
 ```tsx
 export const readingList = renderView(articleTable, (body) => (
@@ -270,7 +274,86 @@ export const readingList = renderView(articleTable, (body) => (
 
 `body` is the table. Include it exactly once. `subject="view"` means the action belongs to the whole view, not to one row. The button's label is the command's title, and it opens a form for the command's parameters.
 
-Create `src/presentation.tsx` with the complete template below. It includes the button from the smaller example.
+![Add article button in its own row above the reading list table.](../../images/compose-a-view-one-button.png)
+
+### Share one row with the filters
+
+Now the button has a row of its own, and search and filters sit in a second row. Bring them together:
+
+```tsx
+<Filters />
+<Spacer />
+<Action subject="view" variant="primary" command={addArticle.ref} icon="plus" />
+{body}
+```
+
+`Filters` moves search, filters and display settings into the row. `Spacer` pushes everything after it to the right.
+
+![Search, filter and display buttons on the left of the row, Add article on the right.](../../images/compose-a-view-toolbar.png)
+
+### Add an action to each article
+
+Use the resource kind as the subject:
+
+```tsx
+<Action
+  subject={articleKind.ref}
+  command={markRead.ref}
+  icon="check"
+  when={{ metadata: { read: false } }}
+/>
+```
+
+The command appears in the menu of every article. `when` compares the article's `metadata`, so **Mark as read** shows only for unread articles.
+
+The action belongs to the article, not to this table. Other views in your extension that show articles get it too, so declare it once.
+
+![Menu on the Bun SQLite row with the Mark as read action.](../../images/compose-a-view-row-action.png)
+
+### Put a panel beside the table
+
+```tsx
+<Panel
+  id="sites"
+  view={siteTable.ref}
+  side="right"
+  defaultOpen
+  size={{ defaultPx: 260, minPx: 180 }}
+/>
+```
+
+`Panel` shows another view beside the body and adds a button to open and close it. `defaultOpen` opens it the first time. People can close it and change its width, and Prompt Studio remembers their choice.
+
+![Sites table open in a panel to the right of the reading list, with its highlighted button in the row above.](../../images/compose-a-view-panel.png)
+
+### Follow the data
+
+```tsx
+<Live refreshEvents={[articlesChanged]}>
+  {async (ctx) => {
+    const next = (await readArticles(ctx.storage)).find((article) => !article.read);
+    if (!next) return null;
+    return (
+      <Section id="next">
+        <NavigationAction
+          id="open-next"
+          label={`Read next: ${next.title}`}
+          icon="arrow-up-right"
+          action={{ kind: "href", href: next.url }}
+        />
+      </Section>
+    );
+  }}
+</Live>
+```
+
+`Live` runs again when an event in `refreshEvents` arrives. Use it for content that depends on your data. It returns `Section` elements with `NavigationAction` elements inside. Returning `null` shows nothing.
+
+![Read next link with the title of the first unread article, beside Add article.](../../images/compose-a-view-live.png)
+
+### The complete file
+
+Create `src/presentation.tsx` with all five parts.
 
 ```tsx file=src/presentation.tsx
 import {
@@ -314,14 +397,6 @@ export const readingList = renderView(articleTable, (body) => (
   </>
 ));
 ```
-
-What each element does:
-
-- **`Filters`** moves search, filters and display settings into this row. Without it, they stay in the table's own bar.
-- **`Spacer`** pushes everything after it to the right.
-- **`Action` with a resource kind** adds the command to the menu of every article. `when` compares the article's `metadata`, so **Mark as read** shows only for unread articles.
-- **`Panel`** shows another view beside the body. `defaultOpen` opens it the first time. People can close it and change its width, and Prompt Studio remembers their choice.
-- **`Live`** runs again when an event in `refreshEvents` arrives. Use it for content that depends on your data. It returns `Section` elements with `NavigationAction` elements inside. Returning `null` shows nothing.
 
 Put controls and panels before `{body}`. Elements after it go below the body, so a panel's button moves to a bar at the bottom.
 

@@ -7,10 +7,11 @@ project deliberately tracks a specific extension's files.
 
 Use `ctx.extensionFiles` for allocated extension files. Use declared artifact mounts
 for view access and change events. Both stay inside the full-ID directory, so
-publishers with the same package name keep separate data. Prompt Studio does
-not move or read the earlier `<package-name>/` and `.publishers/<publisher>/` folders.
-Read the
-[API 0.2 migration guide](0009-allocated-extension-files.md) before upgrading.
+publishers with the same package name keep separate data.
+
+Windows reserves some names, even before a dot. A publisher such as `con.notes`
+uses the folder `_con.notes`. Let the host return paths instead of building them.
+
 Use `ctx.storage.records` for shared structured project data. Keep the revision a
 caller read and save related records with one grouped commit. Use
 `ctx.storage.assets` for immutable referenced bytes. Read the
@@ -45,30 +46,5 @@ published URL and pass it when publishing a new revision.
 Use the absolute `path` and `filesPath` returned by ticket and report commands. Put
 implementation and review evidence in report files. Do not invent another top-level
 `.pstdio/artifacts/`, `.pstdio/prototypes/`, or extension-specific data folder.
-
-## Move existing local files
-
-Prompt Studio 0.46.0 introduced the full-ID folders. Follow these steps only for files
-from an earlier release.
-
-Stop commands that write these files before moving them. Preserve unsaved drafts and
-evidence. Move each old directory into its owner's directory, creating the destination
-parent first. If a destination already exists, compare and merge its files without
-overwriting either copy.
-
-| Old project path | New project path |
-| --- | --- |
-| `.pstdio/font-editor/config.json` | `.pstdio/extension-storage/pstdio.font-editor/config.json` |
-| `.pstdio/tickets/` | `.pstdio/extension-storage/pstdio.planner/tickets/` |
-| `.pstdio/reports/` | `.pstdio/extension-storage/pstdio.reports/reports/` |
-| `.pstdio/ticket-identity-migration/` | `.pstdio/extension-storage/pstdio.planner/ticket-identity-migration/` |
-| `.pstdio/artifacts/` | `.pstdio/extension-storage/pstdio.artifacts/drafts/` |
-| `.pstdio/prototypes/` | `.pstdio/extension-storage/pstdio.artifacts/prototypes/` |
-| `.pstdio/extension-storage/<name>/` | `.pstdio/extension-storage/<publisher>.<name>/` |
-
-The updated extensions no longer read the old project paths. Prompt Studio does not
-move them for you; each extension starts fresh in its full-ID folder. Update local scripts and saved file
-links that use an old path. Refresh installed agent skills from their updated sources.
-Published artifact URLs and saved ticket and report identities stay valid.
 
 *Updated at: 2026-12-27*

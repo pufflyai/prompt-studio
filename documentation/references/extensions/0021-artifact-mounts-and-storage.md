@@ -17,10 +17,10 @@ Existing `ctx.storage.files`, collection attachments, and webview file calls rem
 Keep every extension-owned project file under `.pstdio/extension-storage/<publisher>.<name>/`,
 including configuration, caches, drafts, prototypes, evidence, and migration backups.
 Use `ctx.extensionFiles` or artifact mounts for these files. See
-[extension file storage](../../guides/extensions/0009-allocated-extension-files.md) for draft
-locations and how to move files from older layouts.
+[extension file storage](../../guides/extensions/0008-extension-storage.md) for draft
+locations.
 
-Artifact mounts are constrained to the extension's full-ID root under each repo's extension storage directory. Prompt Studio does not move or read files under the earlier `<package-name>/` root:
+Artifact mounts are constrained to the extension's full-ID root under each repo's extension storage directory.
 
 The first mount-path segment cannot be `.publishers`, including case variants.
 That segment stays reserved from the API 0.2 allocated-file layout.

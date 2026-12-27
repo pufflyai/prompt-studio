@@ -56,7 +56,7 @@ Workspaces always live in `$PST_HOME/workspaces`.
 | -------- | ------- | ------- |
 | `PSTDIO_API_TOKEN` | token from `runtime.json` | Bearer token for authenticated requests to the runtime. |
 | `PST_ACCOUNT_MANAGER_ORIGIN` | `https://base.prompt.studio/accounts` | HTTPS account service address used by `pst login`. Set it before starting the host. `--manager` overrides it for one login. |
-| `PST_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. [Migrate old catalog settings](../extensions/0002-manifest-and-installation.md#migrate-a-custom-catalog) before restarting. |
+| `PST_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. See [Use a private registry](../extensions/0002-manifest-and-installation.md#use-a-private-registry). |
 | `PST_DEFAULT_EXTENSIONS` | Home, Sessions, Onboarding and Prompt Studio Skills | JSON array, or `{ "defaultExtensions": [...] }`. Extensions to install and enable for new projects. Each one installs in the scope its `pstdio.scope` declares. `[]` installs none. |
 | `PST_AUTOMATION_RUNS_PER_MINUTE` | `60` | New automation runs accepted per minute, for each caller and project. |
 | `PST_EVENT_BUS_BUFFER_SIZE` | service default | Optional positive integer. How many recent sync events the runtime keeps for replay. |

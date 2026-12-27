@@ -18,8 +18,6 @@ The extension API is the contract between your extension and Prompt Studio. It h
 
 These steps are tested with exactly these versions. If `pst --version` prints another version, find its extension API in [Versions in current releases](../../references/extensions/0014-api-versioning.md#versions-in-current-releases). Then use the SDK with the same number as your `pst`, and declare the matching API version in `package.json`.
 
-If you followed the earlier tutorial, keep your saved links. The first time you open the table or run a command in each project, the extension moves the old bookmarks into records and keeps their IDs and read status.
-
 ## Before you start
 
 You need:
@@ -144,45 +142,29 @@ export type Bookmark = { id: string; title: string; url: string; read: boolean }
 // The extension ID is "<publisher>.<name>" from package.json.
 export const bookmarksChanged = eventRef<{ ids: string[] }>({ extensionId: "acme.bookmarks", id: "changed" });
 
-const keyPrefix = "bookmark:";
-
-async function bookmarkRecords(storage: ExtensionStorageApi) {
-  await storage.migrate(1, async (_, migration) => {
-    await migration.moveCollection("bookmarks", { keyPrefix });
-  });
-  return storage.records;
-}
-
 export async function readBookmarks(storage: ExtensionStorageApi) {
-  const records = await bookmarkRecords(storage);
-  const bookmarks: Bookmark[] = [];
-  for (const record of await records.list()) {
-    const bookmark = record.value as Bookmark;
-    if (bookmark?.id && record.recordId === records.id(keyPrefix + bookmark.id)) bookmarks.push(bookmark);
-  }
-  return bookmarks;
+  const records = await storage.records.list();
+  return records.map((record) => record.value as Bookmark);
 }
 
 export async function createBookmark(storage: ExtensionStorageApi, input: { title: string; url: string }) {
-  const records = await bookmarkRecords(storage);
   const bookmark: Bookmark = { id: storage.ids.create(), ...input, read: false };
-  await records.commit({
+  await storage.records.commit({
     operationId: storage.ids.create(),
-    edits: [{ recordId: records.id(keyPrefix + bookmark.id), replace: bookmark }],
+    edits: [{ recordId: storage.records.id(bookmark.id), replace: bookmark }],
   });
   return bookmark;
 }
 
 // Without a value for read, this switches between read and unread.
 export async function setRead(storage: ExtensionStorageApi, id: string, read?: boolean) {
-  const records = await bookmarkRecords(storage);
-  const recordId = records.id(keyPrefix + id);
-  const record = await records.read(recordId);
+  const recordId = storage.records.id(id);
+  const record = await storage.records.read(recordId);
   if (!record.exists || record.deleted) throw new Error(`Bookmark not found: ${id}`);
   const bookmark = record.value as Bookmark;
   const updated = { ...bookmark, read: read ?? !bookmark.read };
   // The save is refused if someone changed or deleted the bookmark after this code read it.
-  const saved = await records.commitIfCurrent({
+  const saved = await storage.records.commitIfCurrent({
     operationId: storage.ids.create(),
     edits: [{ recordId, set: { "/read": updated.read }, expectedRevision: record.revision }],
   });
@@ -193,17 +175,15 @@ export async function setRead(storage: ExtensionStorageApi, id: string, read?: b
 export async function removeBookmarks(storage: ExtensionStorageApi, ids: string[]) {
   // A save must change at least one record, and name each record once.
   if (ids.length === 0) return;
-  const records = await bookmarkRecords(storage);
-  await records.commit({
+  await storage.records.commit({
     operationId: storage.ids.create(),
-    edits: [...new Set(ids)].map((id) => ({ recordId: records.id(keyPrefix + id), deleted: true })),
+    edits: [...new Set(ids)].map((id) => ({ recordId: storage.records.id(id), deleted: true })),
   });
 }
 ```
 
 - `ctx.storage` is storage that Prompt Studio keeps for this extension in the current project. Another project gets its own empty storage.
-- `storage.migrate(1, ...)` runs the [collection migration](../../references/extensions/0018-data-migrations.md#move-a-collection-to-records) once per project. It moves each old bookmark to a key starting with `bookmark:`. New bookmarks use the same prefix.
-- `records.id(key)` turns a key into a full record address. `records.list()` also returns bookkeeping records, so the loop keeps only entries whose address matches the bookmark ID.
+- `storage.records` holds small JSON values. `records.id(key)` turns your key into the full address of a record. `records.list()` returns every saved record of the extension in this project. This extension only saves bookmarks, so it needs no filter.
 - `records.commit` saves a group of edits together, or none of them. `replace` sets the whole value and `deleted: true` deletes it. Each save has its own `operationId`, so repeating the same save does not apply it twice.
 - `records.commitIfCurrent` saves only if the record still has the revision you read. It returns `null` when another person or agent changed the record first. Use it when the new value depends on the old one.
 - `set: { "/read": true }` changes one field and leaves the others alone.

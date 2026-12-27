@@ -1,8 +1,7 @@
-# Typed client contracts in 0.44
+# Typed client contracts
 
-Use this reference when the project has the published 0.44 SDK. Keep extension adoption in a
-separate PR from SDK changes. Declare the supported extension API range after checking the
-published SDK, then typecheck and install the extension against that package.
+Use the typed webview client from the SDK. Typecheck and install the extension against the published
+SDK version it declares.
 
 ## Choose the typed method
 

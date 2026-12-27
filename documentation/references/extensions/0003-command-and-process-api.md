@@ -214,6 +214,15 @@ for the complete rejection. `getCommandValue(outcome)` provides the same throwin
 The SDK `execute` result retains the old optional fields for source compatibility.
 New code narrows `outcome.ok` or `outcome.status` before reading variant-specific fields.
 
+## Navigation and removal
+
+Return ordinary data from a command. A returned navigation target opens nothing, and a returned value does not report that something was deleted. Use these two calls instead:
+
+- Call `ctx.navigation.open(target)` in a command or an interaction callback to open a page or panel. The host opens it only after the run succeeds in the dashboard. A run without a dashboard, such as one from the CLI, does not move anyone's dashboard.
+- Call `await ctx.resources.removed(resource)` after you delete a resource. Every connected client then learns about the removal, even if the command fails later. Still handle missing resources, and save edits with an update-only write, so a late save cannot bring deleted data back.
+
+There is one exception. If a command run from the dashboard returns `{ type: "session", id }` and requests no navigation, the dashboard opens that session.
+
 ## Resource mutation previews
 
 A command can declare `resourceMutation` for a dashboard resource rename or removal. It names the resource type and the parameter containing its ID. A rename also names the parameter containing the new label.
@@ -288,23 +297,5 @@ Use `ctx.automation.enqueue({ command, input, key })` for work that lasts longer
 Diagnostics should include the extension id when known, the source path, and project/repo context where relevant. If the entry module fails to import, the package still loads with empty contributions and an `extension_import_failed` diagnostic so the dashboard can show the package identity and error.
 
 Warnings are actionable even when the extension still loads. For example, `extension_icon_unknown` means a contribution named an icon the host does not ship; the contribution loads, but the dashboard shows a fallback icon. Composition errors such as `invalid_placement` (a placement has an invalid shape) and `invalid_page_slot` (a page slot has an invalid shape) drop the invalid contribution and keep the rest of the extension loading. `invalid_view_content` drops one composed action, panel or `Live` and keeps the view and its other controls. Invalid declarations report the extension, contribution, field path, and expected contract. Nested unknown fields are rejected.
-
-## Migrating from older API versions
-
-Before `0.1.0`, the extension API used `1.0.0-alpha.N` versions. An extension written for an older alpha needs these changes. See [API versioning](0014-api-versioning.md) for the current scheme.
-
-### Changes in 1.0.0-alpha.12
-
-Native-history harnesses must implement `recoverMessages(ctx, { knownMessages, nativeMessages, cwd, workspace })`. Return `{ kind: "recovered", messages }`. Returning `{ kind: "conflict", category }` makes the host continue from the saved conversation, so prefer the saved side inside a harness instead of returning a conflict. A failed native read must throw; returning `[]` declares a successful empty history. Use the SDK's pure ordered-history helpers and keep provider-specific comparisons in the harness.
-
-Every harness event sink now provides `getMessages()`. Full-snapshot providers must read it after asynchronous polling and compose any harness-generated metadata before synchronously publishing the replacement. Root replacements remain authoritative. When a snapshot cannot be composed safely, a provider must leave the readable messages unchanged.
-
-### Changes in 1.0.0-alpha.14
-
-Navigation and resource removal use explicit context APIs. The host no longer interprets a command's returned value as a navigation target or a deletion report. Return ordinary data to the caller.
-
-- Call `ctx.navigation.open(target)` from commands and interaction callbacks. Table and kanban row activation callbacks return void. Navigation still uses the existing target types and dispatcher, applies only after successful UI execution, and does not affect dashboards during headless execution.
-- After deleting data, call `await ctx.resources.removed(resource)`. This reports the committed removal to every connected client, independently of command success. Keep missing-resource handling and update-only writes so a stale save cannot recreate deleted data.
-- Remove imports of the workbench's `toWorkbenchNavigationTargetResult` and `isExtensionNavigationTarget` aliases. Use the SDK's `isNavigationTarget` for explicit target validation and `toWorkbenchNavigationTarget` when adapting a target to the workbench.
 
 *Updated at: 2026-12-27*

@@ -300,14 +300,10 @@ destination in `error.details` for step 3 below. Retry only after approval.
    changes to the chosen folder require fresh review. For an upload, use the
    same files you inspected. Keep the same install name throughout.
 
-### Migrate a custom catalog
+### Use a private registry
 
-Remove `PSTDIO_EXTENSION_CATALOG`, `PSTDIO_SIGNED_EXTENSION_CATALOG` and
-`PSTDIO_EXTENSION_CATALOG_TRUST_FILE` from the host environment. Remove legacy
-Git values of `PSTDIO_EXTENSION_RELEASE_REF`. For a private PSX registry, set
-`PSTDIO_EXTENSION_RELEASE_REF=psx:https://your-registry.example` before restarting
-the host. Without an override, the host uses public PSX. Legacy selectors block
-catalog operations until corrected. Installed tools remain usable.
+Set `PSTDIO_EXTENSION_RELEASE_REF=psx:https://your-registry.example` in the host
+environment, then restart the host. Without it, the host uses public PSX.
 
 Publish packages to PSX or share them directly by folder or GitHub URL.
 Use full IDs for [CLI installs](../cli/0011-extensions.md#install-and-update).
