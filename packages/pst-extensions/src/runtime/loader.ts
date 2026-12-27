@@ -125,7 +125,7 @@ const preparedApiError = (revision: PreparedExtensionRevision | undefined, mode:
   if (!revision || canRebuildAdoptedSource(revision, mode)) return null;
   const prepared = revision.extensionApiMode ?? legacyExtensionApi;
   return !sameExtensionApi(prepared, mode)
-    ? `Prepared extension targets API ${extensionApiIdentity(prepared)}; this provider exposes ${extensionApiIdentity(mode)}`
+    ? `Prepared extension targets API ${extensionApiIdentity(prepared)}; this provider exposes ${extensionApiIdentity(mode)}. Review the source and use Reload to accept it.`
     : null;
 };
 

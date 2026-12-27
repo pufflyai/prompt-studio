@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi, sameExtensionApi } from "pst-api-contracts/extension-host";
+import {
+  type ExtensionApiMode,
+  legacyExtensionApi,
+  recordsExtensionApi,
+  sameExtensionApi,
+} from "pst-api-contracts/extension-host";
 import { withFileMutationLock } from "pst-paths";
 import { hashExtensionSource } from "../authoring/hash-extension-source";
 import { bundleEntry } from "./bundle-entry";
@@ -213,7 +218,10 @@ export const acceptRevision = (
         : undefined);
     // Match readAcceptedRevision for this provider. A concurrently adopted
     // snapshot still participates even when it needs to be rebuilt first.
-    if (!runsOnThisHost(current, mode) && !canRebuildAdoptedSource(current, mode)) current = null;
+    // A provider conversion names the exact old acceptance it rebuilt. Keep
+    // that pointer in the comparison without authorizing its executable.
+    const replacing = mode.storage === "records" && expectedState && preparedRevisionState(current) === expectedState;
+    if (!replacing && !runsOnThisHost(current, mode) && !canRebuildAdoptedSource(current, mode)) current = null;
     if (
       expectedState !== undefined &&
       preparedRevisionState(current) !== expectedState &&

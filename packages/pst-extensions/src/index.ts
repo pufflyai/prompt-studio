@@ -140,6 +140,7 @@ export {
   preparedRevisionState,
   prepareExtensionRevision,
   readAcceptedRevision,
+  readRevisionForActivation,
 } from "./runtime/prepared-revision";
 export { createReadBoundary } from "./runtime/read-boundary";
 export { workbenchIconNames } from "./runtime/workbench-icon-names";

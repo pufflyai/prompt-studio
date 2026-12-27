@@ -2,13 +2,19 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi, sameExtensionApi } from "pst-api-contracts/extension-host";
+import {
+  type ExtensionApiMode,
+  legacyExtensionApi,
+  recordsExtensionApi,
+  sameExtensionApi,
+} from "pst-api-contracts/extension-host";
 import { supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 import { resolvePstHome } from "pst-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { canLoadOnProvider } from "./host-api-compatibility";
 import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
+import { PreparationUnavailableError } from "./preparation-error";
 import { runtimeHostKey } from "./runtime-cache";
 
 // Bump when runtime bundling, or revision/webview formats change.
@@ -118,10 +124,9 @@ export const runsOnThisHost = (
 
 // A new executable must rebundle local code. Use the last adopted copy, because
 // the editable folder can contain changes the user has not reloaded.
-export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | null, mode: ExtensionApiMode) => {
+const compatibleSourceSnapshot = (revision: PreparedExtensionRevision | null, mode: ExtensionApiMode) => {
   if (
     !revision ||
-    (revision.extensionApiMode && !sameExtensionApi(revision.extensionApiMode, mode)) ||
     revision.prebuiltRelease ||
     typeof revision.host !== "string" ||
     revision.host === preparationHostIdentity(mode)
@@ -151,6 +156,10 @@ export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | nu
   );
 };
 
+export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | null, mode: ExtensionApiMode) =>
+  (!revision?.extensionApiMode || sameExtensionApi(revision.extensionApiMode, mode)) &&
+  compatibleSourceSnapshot(revision, mode);
+
 export const rebuildAdoptedSource = async (
   sourcePath: string,
   previous: PreparedExtensionRevision,
@@ -159,7 +168,8 @@ export const rebuildAdoptedSource = async (
   // An unchanged installation can retain its verified origin. Check the original
   // inputs again after preparation so an edit during the build cannot be adopted.
   const key = previous.contentKey && sourceRevisionId(previous.contentKey, extensionApiMode);
-  const unchanged = key && (await inspectExtensionLoadKey(sourcePath, extensionApiMode)) === key;
+  const sameProvider = sameExtensionApi(previous.extensionApiMode ?? legacyExtensionApi, extensionApiMode);
+  const unchanged = sameProvider && key && (await inspectExtensionLoadKey(sourcePath, extensionApiMode)) === key;
   const inputs = unchanged ? sourcePath : previous.packagePath;
   // Absolute imports can still resolve outside a snapshot. Never run their new
   // contents under the adopted identity or grant them its verified origin.
@@ -169,9 +179,10 @@ export const rebuildAdoptedSource = async (
   const prepared = await prepareExtensionRevision(inputs, { priority: "requested", extensionApiMode });
   if (prepared.contentKey !== previous.contentKey) throw new Error(changed);
   // Never publish a partial set. Missing outputs go through initial webview completion.
-  const files = Object.values(previous.webviews ?? {}).map((view) => access(join(view.distDir, "module.js")));
+  const priorViews = sameProvider ? previous.webviews : undefined;
+  const files = Object.values(priorViews ?? {}).map((view) => access(join(view.distDir, "module.js")));
   const webviews = await Promise.all(files).then(
-    () => previous.webviews,
+    () => priorViews,
     () => undefined,
   );
   const revision = { ...prepared, sourceHash: previous.sourceHash, webviews };
@@ -179,11 +190,18 @@ export const rebuildAdoptedSource = async (
   return revision;
 };
 
-// Inspecting an adopted source must not start a build or import disabled code.
-// The loader rebuilds an inherited snapshot when it actually needs its callbacks.
-export const readAcceptedRevision = async (sourcePath: string, mode: ExtensionApiMode = recordsExtensionApi) => {
+const readPointer = async (sourcePath: string): Promise<PreparedExtensionRevision | null> => {
   try {
-    const revision: PreparedExtensionRevision = JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
+    return JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
+  } catch {
+    return null;
+  }
+};
+
+// Inspecting an adopted source must not start a build or import disabled code.
+const inspectAcceptance = async (revision: PreparedExtensionRevision | null, mode: ExtensionApiMode) => {
+  if (!revision) return null;
+  try {
     // A pre-provider pointer belongs to PGlite. A dual-range 0.6 source may
     // be rebuilt for Records, but its original executable must never be reused.
     if (canRebuildAdoptedSource(revision, mode)) {
@@ -202,6 +220,29 @@ export const readAcceptedRevision = async (sourcePath: string, mode: ExtensionAp
     return null;
   }
 };
+export const readAcceptedRevision = async (sourcePath: string, mode: ExtensionApiMode = recordsExtensionApi) =>
+  inspectAcceptance(await readPointer(sourcePath), mode);
+
+// Only activation may move adopted inputs from PGlite to Records. Never let a
+// provider change turn an installed extension into a first import of the live tree.
+export const readRevisionForActivation = async (sourcePath: string, mode: ExtensionApiMode) => {
+  const prior = await readPointer(sourcePath);
+  if (!prior || mode.storage !== "records" || prior.extensionApiMode?.storage === "records")
+    return inspectAcceptance(prior, mode);
+  if (compatibleSourceSnapshot(prior, mode)) {
+    try {
+      return await rebuildAdoptedSource(sourcePath, prior, mode);
+    } catch (error) {
+      if (error instanceof PreparationUnavailableError) throw error;
+    }
+  }
+  // Release installs have no rebuildable dependency tree. An evicted or
+  // changed snapshot is equally unsafe. Keep the provider mismatch visible
+  // to the loader so it reports Reload without importing either executable.
+  prior.extensionApiMode ??= legacyExtensionApi;
+  return prior;
+};
+
 export const prepareExtensionRevision = async (
   sourcePath: string,
   options: PreparationOptions & { apiProvider?: ExtensionApiProvider; extensionApiMode?: ExtensionApiMode } = {},

@@ -5,6 +5,7 @@ import {
   prepareExtensionRevision,
   readAcceptedRevision,
   readPackageManifestMetadata,
+  readRevisionForActivation,
 } from "pst-extensions";
 import { hashRevisionSource } from "pst-extensions/revision-dependencies";
 import { runExtensionPreparation } from "./extension-preparation";
@@ -52,7 +53,7 @@ export const inspectWebviewSourceInWorker = async (input: {
   sourcePath: string;
   extensionApiMode?: ExtensionApiMode;
 }) => {
-  const accepted = await readAcceptedRevision(input.sourcePath, input.extensionApiMode ?? legacyExtensionApi);
+  const accepted = await readRevisionForActivation(input.sourcePath, input.extensionApiMode ?? legacyExtensionApi);
   if (!accepted) {
     const { manifest } = readPackageManifestMetadata(input.sourcePath);
     if (
