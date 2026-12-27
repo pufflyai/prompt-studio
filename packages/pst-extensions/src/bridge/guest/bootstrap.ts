@@ -8,7 +8,6 @@ import { normalizeRuntimeError } from "../normalize-error";
 import { createThemeApplier } from "./apply-theme";
 import { createGuestHost, createPropsStore, type ExtensionViewModule } from "./define-extension-view";
 import { installEscapeForwarder } from "./escape-forwarder";
-import { importViewModule } from "./import-view-module";
 import { availableKeyboardShortcuts } from "./keyboard-owner";
 import { installKeyboardShortcuts } from "./keyboard-shortcuts";
 import { installModifierForwarder } from "./modifier-forwarder";
@@ -124,7 +123,7 @@ const start = async () => {
   };
   const viewLifecycle = createViewLifecycle(async (message: InitMessage) => {
     injectStyles(message.styles);
-    const module = (await importViewModule(message.moduleUrl)) as {
+    const module = (await import(/* @vite-ignore */ message.moduleUrl)) as {
       default?: ExtensionViewModule;
     } & Partial<ExtensionViewModule>;
     const view = module.default ?? (module.mount ? (module as ExtensionViewModule) : undefined);
