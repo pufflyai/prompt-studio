@@ -53,9 +53,13 @@ const EditableTable = lazy(async () => ({
   default: (await import("@/components/data-table/edit-mode-data-table")).EditModeDataTable,
 }));
 
+// The dashboard reports window errors through its redacting client-error handler.
+const reportTableError =
+  typeof globalThis.reportError === "function" ? (error: Error) => globalThis.reportError(error) : undefined;
+
 // Keep the Lexical node and its focus target mounted. Only the cell controls can suspend.
 export const LazyMarkdownTable = (props: DataTableProps) => (
-  <ErrorBoundary fallback={<TablePreview table={props} />}>
+  <ErrorBoundary onError={reportTableError} fallback={<TablePreview table={props} />}>
     <Suspense fallback={<TableLoading table={props} />}>
       <EditableTable {...props} />
     </Suspense>

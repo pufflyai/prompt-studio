@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { act } from "react-test-renderer";
 import { labelOf, renderWithFocus } from "@/test-utils/keyboard";
@@ -7,6 +7,8 @@ import { LazyMarkdownTable } from "./lazy-markdown-table";
 
 test("a failed Markdown table keeps a bounded first page visible without changing the source", async () => {
   await import("@/components/data-table/edit-mode-data-table");
+  const failure = new Error("Table controls unavailable");
+  using report = spyOn(globalThis, "reportError").mockImplementation(() => {});
   const data = Array.from({ length: 500 }, (_, id) => ({ id, owner: `Owner ${id}` }));
   const view = await renderWithFocus(
     <ChakraProvider value={psTheme}>
@@ -18,13 +20,15 @@ test("a failed Markdown table keeps a bounded first page visible without changin
           onColumnsChange: () => {},
           onDataChange: () => {},
           renderHeader: () => {
-            throw new Error("Table controls unavailable");
+            throw failure;
           },
         }}
       />
     </ChakraProvider>,
   );
   try {
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls[0][0]).toBe(failure);
     expect(view.byRole("alert")).toHaveLength(1);
     const cells = view.byTag("td");
     expect(cells).toHaveLength(30);
