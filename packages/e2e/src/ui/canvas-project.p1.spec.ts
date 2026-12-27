@@ -91,6 +91,8 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
   let watcher: ChildProcess | undefined;
   try {
     writeProject(root, "Version 1");
+    // Install the mount before the watcher starts. There is still no manifest until the first build.
+    mkdirSync(join(root, ".pstdio", "extension-storage", "pstdio.canvas", "build"), { recursive: true });
     mkdirSync(join(root, "node_modules"));
     for (const name of ["react", "react-dom"])
       symlinkSync(join(import.meta.dirname, "../../node_modules", name), join(root, "node_modules", name), "dir");
