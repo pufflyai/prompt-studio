@@ -112,7 +112,7 @@ Resource pages need real resources; the smoke test does not open them. For the [
 - Edit the heading and details, then Apply. The preview changes. Reset from the preview; the inspector updates too.
 - Switch resources while a read is running and after saving. Each resource shows its own settings.
 - Leave the page and come back. Saved settings remain.
-- Resize Main and its attached menus. The preview stays inside Main, the toolbar stays reachable, and scrolling stays inside the content. Check light and dark themes.
+- Resize Main and its attached panels. The preview stays inside Main, the toolbar stays reachable, and scrolling stays inside the content. Check light and dark themes.
 
 ## Changed packaged files
 

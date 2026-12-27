@@ -1,5 +1,5 @@
 import { Box, Center } from "@chakra-ui/react";
-import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
+import { resourceKey } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import type { ReactNode } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
@@ -20,7 +20,7 @@ import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { WorkbenchResourceActivity } from "../resource-activity/resource-activity";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { presentsResourceActivity } from "./resource-activity-presentation";
+import { viewPresentsResourceActivity } from "./resource-activity-presentation";
 import { WorkbenchWidgetContents } from "./widget-contents";
 
 interface WorkbenchWidgetHostProps {
@@ -123,11 +123,7 @@ const widgetFrameSizing = (props: WorkbenchWidgetHostProps, view?: RegisteredWor
 export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement } = props;
-  // A contribution can be replaced without changing its retained placement.
-  const widget = useWorkbenchStore(
-    workbench.layout.store,
-    () => props.widget ?? workbench.layout.getWidget(placement.contributionId),
-  );
+  const widget = props.widget ?? workbench.layout.getWidget(placement.contributionId);
   const viewId = props.viewId ?? placement.viewId;
   const view = viewId ? workbench.views.getView(viewId) : undefined;
   const rendererId = view?.id ?? widget?.rendererId ?? "";
@@ -145,13 +141,7 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
     resource ? workbench.resources.getKind(resource.type, resource.extensionId)?.activity : undefined,
   );
   const showsActivity = useWorkbenchStore(workbench.pages.store, () =>
-    presentsResourceActivity(
-      resource,
-      view?.body.kind,
-      workbench.pages.listPages(),
-      view?.id,
-      (ref) => workbench.views.getView(contributionRefId(ref))?.id,
-    ),
+    viewPresentsResourceActivity(workbench, view, resource),
   );
 
   if (!widget && !view) {

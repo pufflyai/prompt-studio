@@ -11,7 +11,7 @@ import {
   expectResourceMenuItems as expectMenuItems,
   prepareResourceActionsDashboard as prepareDashboard,
 } from "./helpers/resource-actions";
-import { leaveSidenavLevel, showSidenavEntry } from "./helpers/sidenav-navigation";
+import { showSidenavEntry } from "./helpers/sidenav-navigation";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
 test("shows the same ticket and workspace actions on rows and in open views", async ({ page, request }) => {
@@ -41,13 +41,7 @@ test("shows the same ticket and workspace actions on rows and in open views", as
     const ticketCard = page.locator('[data-testid="renderer-card"]:visible').filter({ hasText: ticket.title }).first();
     await expect(ticketCard).toBeVisible({ timeout: 30_000 });
     await openTicketPageInMain(page, request, project.id, ticket.id);
-    await expect(
-      sidenav.getByRole("option", {
-        name: `${ticket.shorthand} ${ticket.title}`,
-        exact: true,
-      }),
-    ).toBeVisible();
-    await leaveSidenavLevel(page);
+    await expect(page).toHaveURL(/\/ticket\?resource=/);
     const workspacesNavigation = await showSidenavEntry(page, "Workspaces");
     await workspacesNavigation.click();
     const ticketsNavigation = sidenav.getByRole("option", { name: "Tickets", exact: true }).first();
@@ -60,13 +54,7 @@ test("shows the same ticket and workspace actions on rows and in open views", as
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Implement ticket", exact: true })).toBeHidden();
     await openTicketPageInMain(page, request, project.id, ticket.id);
-    await expect(
-      sidenav.getByRole("option", {
-        name: `${ticket.shorthand} ${ticket.title}`,
-        exact: true,
-      }),
-    ).toBeVisible();
-    await leaveSidenavLevel(page);
+    await expect(page).toHaveURL(/\/ticket\?resource=/);
     await workspacesNavigation.click();
     await expect(ticketsNavigation).toBeVisible();
     await ticketsNavigation.click();
@@ -93,11 +81,6 @@ test("shows the same ticket and workspace actions on rows and in open views", as
     await updateResponse;
     await expect(bugMenuItem).toBeHidden();
     await openTicketPageInMain(page, request, project.id, ticket.id);
-    const selectedTicketRow = sidenav.getByRole("option", {
-      name: `${ticket.shorthand} ${ticket.title}`,
-      exact: true,
-    });
-    await expect(selectedTicketRow).toBeVisible();
     await expect(nativePublicTextEditor(page)).toContainText("Keep actions beside resources");
     await openViewActions(page);
     for (const name of ["Implement ticket", "Refine ticket", "Break into sub-tickets"])
@@ -105,7 +88,6 @@ test("shows the same ticket and workspace actions on rows and in open views", as
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Implement ticket", exact: true })).toBeHidden();
 
-    await leaveSidenavLevel(page);
     await workspacesNavigation.click();
     const workspaceRow = page
       .getByRole("region", { name: "Main", exact: true })

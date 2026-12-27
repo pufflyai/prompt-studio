@@ -1,8 +1,8 @@
 import { definePage, l10n, type PageSlot, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
 import { fileView } from "./files";
-import { workspaceCommands, workspaceFileDocument } from "./refs";
+import { workspaceFileDocument } from "./refs";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
-import { actionView, changesView, historyView, summaryView, workspacesView } from "./views";
+import { changesView, historyView, summaryView, workspacesView } from "./views";
 
 const mode = workbenchModes.project;
 const resource = { kinds: [workbenchResourceKinds.workspace] };
@@ -37,19 +37,6 @@ export const workspaces = definePage({
     tab: {
       query: () => ({
         label: workspaceListTitle,
-        menu: [
-          {
-            id: "workspaces",
-            rows: [
-              {
-                id: "create-workspace",
-                label: l10n("action.create", "Create workspace"),
-                icon: "plus",
-                action: { kind: "command", target: { command: workspaceCommands.create } },
-              },
-            ],
-          },
-        ],
       }),
     },
   },
@@ -122,33 +109,6 @@ export const history = definePage({
     },
     relatedResourcesSlot,
   ],
-});
-export const action = definePage({
-  id: "action",
-  title: "Workspace action",
-  path: "action",
-  mode,
-  parent: workspaces.ref,
-  params: {
-    operation: { type: "string" },
-    "workspace-id": { type: "string" },
-    path: { type: "string" },
-    selected: { type: "string" },
-    anchors: { type: "string" },
-    shorthand: { type: "string" },
-  },
-  main: { kind: "view", view: actionView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
-});
-export const createPage = definePage({
-  id: "create",
-  title: l10n("page.create", "Create workspace"),
-  path: "create",
-  mode,
-  parent: workspaces.ref,
-  params: { anchors: { type: "string" }, shorthand: { type: "string" } },
-  main: { kind: "view", view: actionView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
 });
 export const devicePage = definePage({
   id: "device",

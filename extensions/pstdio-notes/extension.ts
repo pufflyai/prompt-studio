@@ -14,6 +14,7 @@ import { documents } from "./src/mounts";
 import { editor, note, notePage, notesPage, notesViewer } from "./src/pages";
 import { resolveNotePathCommand } from "./src/resolve-note-path";
 import { noteResources } from "./src/resources";
+import { renderNote } from "./src/rich-views";
 import { noteText } from "./src/text-source";
 import { notesTree, notesTreeNavigation } from "./src/tree";
 
@@ -31,7 +32,7 @@ export default defineExtension({
   textSources: [noteText],
   resourceKinds: [note],
   commandPaletteResources: [noteResources],
-  views: [editor, notesTree],
+  views: [renderNote(editor), notesTree],
   pages: [notesPage, notePage],
   placements: [notesViewer],
   commands: [

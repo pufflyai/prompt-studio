@@ -2,7 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
   const response = await request.get(`${apiBase}/v1/projects/query`);
@@ -34,7 +34,7 @@ const prepareDashboard = async (page: import("@playwright/test").Page, projectId
   await page.goto(`/projects/${projectId}/tickets`);
 };
 
-test("reopens the Main right menu from a single-resource page", async ({ page, request }) => {
+test("reopens a panel that was resized away on a single-resource page", async ({ page, request }) => {
   test.setTimeout(30_000);
   await deleteAllProjects(request);
   const project = await createProject(request);
@@ -51,20 +51,9 @@ test("reopens the Main right menu from a single-resource page", async ({ page, r
   const ticketLink = page.getByRole("link", { name: `${ticket.shorthand} Reopen ticket details` });
   await expect(ticketLink).toBeVisible();
 
-  const pageControls = page.locator('[data-view-companions="main"]');
-  const rightMenu = page.getByRole("region", { name: "Main right menu", exact: true });
-  const opener = pageControls.getByRole("button", { name: "Open Main right menu: Activity", exact: true });
-  const closer = pageControls.getByRole("button", { name: "Close Main right menu: Activity", exact: true });
-  await opener.click();
-  await expect(rightMenu).toBeVisible();
-  await expect(closer).toHaveAttribute("aria-expanded", "true");
-
-  await page.getByRole("separator", { name: "Resize Activity", exact: true }).press("Home");
-  await expect(rightMenu).toBeHidden();
-  await opener.click();
-
-  await expect(rightMenu).toBeVisible();
-  await expect(page.getByRole("menu", { name: "Main right menu controls" })).toHaveCount(0);
-  await expect(closer).toHaveAttribute("aria-expanded", "true");
+  const properties = await openTicketPanel(page);
+  await page.getByRole("separator", { name: "Resize Properties", exact: true }).press("Home");
+  await expect(properties).toBeHidden();
+  await openTicketPanel(page);
   await expect(ticketLink).toBeVisible();
 });

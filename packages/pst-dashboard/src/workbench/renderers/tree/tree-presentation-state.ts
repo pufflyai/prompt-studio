@@ -131,17 +131,6 @@ export const useTreeScrollRestoration = (
 ) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: Restore on owner or query changes and after loading, never in response to the scroll being saved.
   useLayoutEffect(() => {
-    if (scroll.current) {
-      scroll.current.scrollTop = top;
-      return;
-    }
-    // A cached child can mount before React attaches the parent viewport ref.
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled && scroll.current) scroll.current.scrollTop = top;
-    });
-    return () => {
-      cancelled = true;
-    };
+    if (scroll.current) scroll.current.scrollTop = top;
   }, [scroll, key, query, loading]);
 };

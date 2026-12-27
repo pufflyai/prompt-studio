@@ -4,9 +4,7 @@ import {
   type PlacementRef,
   params,
   type ResourceRef,
-  sessionSlots,
   viewDataEvents,
-  workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "../refs";
 import { draftResource, isProjectSessionResource, sessionResource, sessionTarget } from "./resource";
@@ -99,7 +97,6 @@ export const rename = defineCommand({
   id: "rename",
   title: l10n("commands.rename", "Rename session"),
   cli: true,
-  menus: [{ slot: sessionSlots.headerOverflow, group: "session", icon: "pencil" }],
   params: {
     sessionId: params.text({ required: true, resolvedFrom: "resource" }),
     title: params.text({ required: true, label: l10n("actions.sessionName", "Session name") }),
@@ -112,7 +109,6 @@ export const rename = defineCommand({
 });
 export const archive = defineCommand({
   id: "archive",
-  menus: [{ slot: sessionSlots.headerOverflow, group: "session", icon: "archive" }],
   title: l10n("commands.archive", "Archive session"),
   description: l10n(
     "actions.archiveExplanation",
@@ -127,20 +123,6 @@ export const archive = defineCommand({
 });
 export const remove = defineCommand({
   id: "delete",
-  menus: ["in_progress", "awaiting_input", "queued", "completed", "failed", "cancelled", "disconnected"].map(
-    (status) => ({
-      slot: sessionSlots.headerOverflow,
-      group: "session",
-      icon: "trash-2",
-      when: { resourceType: [workbenchResourceKinds.session], metadata: { status } },
-      ...(["in_progress", "awaiting_input", "queued"].includes(status)
-        ? {
-            disabledWhen: { metadata: { status } },
-            disabledReason: l10n("actions.stopBeforeDelete", "Stop active or queued work before deleting."),
-          }
-        : {}),
-    }),
-  ),
   title: l10n("commands.delete", "Delete session"),
   description: l10n(
     "actions.deleteExplanation",
@@ -188,13 +170,6 @@ export const stop = defineCommand({
   id: "stop",
   title: l10n("commands.stop", "Stop session"),
   cli: true,
-  menus: ["in_progress", "awaiting_input", "queued"].map((status) => ({
-    slot: sessionSlots.headerPrimary,
-    ...(status === "in_progress"
-      ? { icon: "pause", label: l10n("actions.interruptResponse", "Interrupt response") }
-      : { icon: "square" }),
-    when: { metadata: { status } },
-  })),
   params: { sessionId: params.text({ required: true, resolvedFrom: "resource" }) },
   run: (ctx, input) => ctx.sessions.stop(input.sessionId),
 });

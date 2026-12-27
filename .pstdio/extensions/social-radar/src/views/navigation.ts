@@ -1,5 +1,7 @@
-import { defineView, type NavigationTarget, type TreeNode, workbenchPanels } from "@pstdio/sdk/extensions";
+import { type NavigationTarget, type TreeNode, workbenchPanels } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { commands } from "../commands";
+import { treePresentation } from "../presentations";
 import { isNewPost, type Run, type Thread } from "../schemas";
 import { readSettings } from "../settings";
 import { channelNames } from "../sites";
@@ -68,11 +70,11 @@ const runNode = (run: Run, threads: Thread[], names: Record<string, string>, pro
   };
 };
 
-export const radarTree = defineView({
+export const radarTree = defineComponentView({
   id: "radar-navigation",
   title: "Social radar",
-  body: {
-    kind: "tree",
+  presentation: treePresentation,
+  source: {
     refreshEvents: [radarChanged],
     defaultExpandedSectionIds: ["runs"],
     async body(ctx) {

@@ -380,11 +380,11 @@ test("main shortcuts navigate and open creation forms", { tag: "@smoke" }, async
   await page.keyboard.press("c");
   await page.keyboard.press("w");
   causalEvidence.mark("workspace-shortcut:dispatched");
-  const workspaceForm = page.frameLocator('iframe[title="Workspace action"]');
-  await expect(page.getByRole("dialog", { name: "Create workspace", exact: true })).toBeVisible();
+  const workspaceForm = page.getByRole("dialog", { name: "Create workspace", exact: true });
+  await expect(workspaceForm).toBeVisible();
   causalEvidence.mark("workspace-dialog:visible");
   await workspaceForm.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.locator('iframe[title="Workspace action"]')).not.toBeVisible();
+  await expect(workspaceForm).not.toBeVisible();
   await page.getByRole("button", { name: "Help", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
   const reference = page.getByRole("dialog").last();

@@ -48,7 +48,12 @@ const sessionNode = (session: TicketSession): TreeNode => {
   return {
     id: `session-${session.id}`,
     label: session.title,
-    resource: { ...resource, ...presentation },
+    resource: {
+      ...resource,
+      ...presentation,
+      // Preserve the published Planner tooltip when moving to the SDK with humanized labels.
+      iconLabel: session.status.includes("_") ? `Session status: ${session.status}` : presentation.iconLabel,
+    },
     icon: presentation.icon,
     iconColor: presentation.iconColor,
     target: resourceLinkTarget({

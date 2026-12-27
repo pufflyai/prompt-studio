@@ -4,12 +4,13 @@ import {
   type ControlsQueryResult,
   commandRef,
   defineSettingsPanel,
-  defineView,
   eventRef,
   l10n,
   params,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { controlsPresentation } from "./presentations";
 
 const extensionId = "pstdio.channels";
 const query = commandRef<{ input: unknown }, ControlsQueryResult>({ extensionId, id: "settings-query" });
@@ -95,12 +96,12 @@ export const settingsActions = [
   { id: "remove-source", icon: "Trash2", label: l10n("sources.remove", "Remove source"), command: removeSource },
 ] as const;
 
-export const channelSettings = defineView({
+export const channelSettings = defineComponentView({
   id: "settings",
   title: "Slack",
   icon: "Slack",
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents: [
       eventRef({ extensionId, id: "changed" }),
       eventRef({ extensionId: "pstdio.agents", id: "changed" }),

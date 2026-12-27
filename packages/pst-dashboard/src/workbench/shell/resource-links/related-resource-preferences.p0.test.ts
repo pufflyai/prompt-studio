@@ -235,6 +235,35 @@ test("closing a background automatic tab keeps the user's selected pin on return
   s.controller.dispose();
 });
 
+test("a tab chosen while a related tab resolves stays open", async () => {
+  const s = setup([opening("related")]);
+  const binding = {
+    view: { kind: "view", id: "document" },
+    kinds: [{ kind: "resource-kind", id: "document" }],
+    cardinality: "many",
+  } as const;
+  s.workbench.shellPlacements.registerPlacement({ id: "chosen", region: "side", item: { kind: "binding", binding } });
+  const resolving = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const resolve = s.service.resolve;
+  s.service.resolve = async (resources) => {
+    resolving.resolve();
+    await release.promise;
+    return resolve(resources);
+  };
+  const opened = s.controller.open(s.source);
+  await resolving.promise;
+  s.workbench.shellPlacements.openPlacement({
+    placementId: "chosen",
+    resource: ref("document", "chosen"),
+    open: "preview",
+  });
+  release.resolve();
+  await opened;
+  expect(s.workbench.layout.listPanelInstances("side").map((panel) => panel.resource?.id)).toEqual(["chosen"]);
+  s.controller.dispose();
+});
+
 test("a manual panel closure keeps an in-flight related tab hidden", async () => {
   const s = setupPage("side");
   s.workbench.shell.setRegionOpen("side", true);

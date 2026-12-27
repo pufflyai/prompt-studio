@@ -77,7 +77,7 @@ test("the global workspace action uses declared cloud parameters without a repos
     await row.click();
     await page.getByText(hostname(), { exact: true }).filter({ visible: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
-    const dialog = page.frameLocator('iframe[title="Workspace action"]');
+    const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox", { name: "Environment image" }).fill("documents");
     await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
     await expect(page).toHaveURL(/extensions\/pstdio.workspaces\/overview/);
@@ -129,7 +129,7 @@ harnessTest(
       await (await showSidenavEntry(page, "Workspaces")).click();
       await page.getByText(hostname(), { exact: true }).filter({ visible: true }).click({ button: "right" });
       await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();
-      const dialog = page.frameLocator('iframe[title="Workspace action"]');
+      const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "main", exact: true }).click();
       await dialog.getByRole("menuitem", { name: "feature/base", exact: true }).click();
       await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();

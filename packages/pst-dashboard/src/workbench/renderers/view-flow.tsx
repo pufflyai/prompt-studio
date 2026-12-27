@@ -9,6 +9,7 @@ import {
   type WorkbenchPanelRenderInput,
   type WorkbenchRendererRegistration,
 } from "../model";
+import { viewPresentsResourceActivity } from "../shell/region/resource-activity-presentation";
 import { WorkbenchResourceActivity } from "../shell/resource-activity/resource-activity";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
 
@@ -46,6 +47,10 @@ export const ViewFlow = ({ input, view, resource, parents, renderChild, children
   const { workbench, instance, visible } = input;
   const binding = useWorkbenchStore(workbench.resources.store, () =>
     resource ? workbench.resources.getKind(resource.type, resource.extensionId)?.activity : undefined,
+  );
+  // An attached file shares its owner's resource, but the discussion belongs to the owner's own text.
+  const showsActivity = useWorkbenchStore(workbench.pages.store, () =>
+    viewPresentsResourceActivity(workbench, view, resource),
   );
   const content = view?.content;
   if (!view || !content?.children.some(({ kind }) => flowKinds.includes(kind))) return children;
@@ -95,7 +100,8 @@ export const ViewFlow = ({ input, view, resource, parents, renderChild, children
         if (child.kind === "activity")
           return (
             resource &&
-            binding && (
+            binding &&
+            showsActivity && (
               <WorkbenchResourceActivity
                 key={resourceKey(resource)}
                 workbench={workbench}

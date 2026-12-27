@@ -2,14 +2,15 @@ import {
   defineCommand,
   definePage,
   defineResourceKind,
-  defineView,
   type PageRef,
   params,
   type ResourceRef,
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { cleanupPreview } from "./isolation-commands";
+import { controlsPresentation } from "./presentations";
 import { findPreviewResource, previewResourceRef, previewResourceType } from "./preview-records";
 
 const stopPreviewAction = (generation: string) => `stop:${generation}`;
@@ -47,11 +48,11 @@ export const isolatedPreviewResource = defineResourceKind({
 
 export const isolatedPreviewResourceCommands = [resolvePreviewResources];
 
-export const isolatedPreviewResourceView = defineView({
+export const isolatedPreviewResourceView = defineComponentView({
   id: "isolated-preview-resource",
   title: "Isolated preview resource",
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents: [viewDataEvents.resourceAnchorsChanged, viewDataEvents.resourcesChanged],
     async query(ctx, { renderer }) {
       const match = await findPreviewResource(ctx, renderer.resource);

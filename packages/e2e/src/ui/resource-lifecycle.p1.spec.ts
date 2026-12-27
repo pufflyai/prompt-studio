@@ -99,7 +99,7 @@ test("remote deletion closes a clean dashboard while keeping another dashboard's
       await dashboard.goto(`${apiBase}/projects/${project.id}/extensions/pstdio.planner/tickets`);
       await dashboard.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click();
       const side = dashboard.locator('[data-workbench-panel="side"]');
-      await expect(side.getByTestId("content-editable")).toContainText(ticket.title);
+      await expect(side.getByRole("textbox", { name: "", exact: true })).toContainText(ticket.title);
       await openSelectedTicketInMain(dashboard);
       await expect(nativePublicTextEditor(dashboard)).toContainText(ticket.title);
     }

@@ -3,7 +3,6 @@ import {
   defineCommand,
   type ExtensionWorkspace,
   type JsonObject,
-  l10n,
   params,
   type ResourceAnchor,
   sessionBrowser,
@@ -14,7 +13,6 @@ import { renderOwnedTemplate } from "../data/template-store";
 import { plannerOwnerFor, readTicketParentLookup, ticketResourceIdentity } from "../data/ticket-resource-hierarchy";
 import { withTicketTagIds } from "../data/ticket-tags";
 import type { Ticket } from "../data/types";
-import { ticketMenuSlots } from "../resource-kinds";
 
 export const openActionSession = (
   ctx: Pick<CommandContext, "navigation">,
@@ -208,13 +206,6 @@ export const createWorkspaceCommand = defineCommand({
 export const refineTicketCommand = defineCommand({
   id: "refine-ticket",
   title: "Refine ticket",
-  menus: [
-    {
-      slot: ticketMenuSlots.headerOverflow,
-      label: l10n("kanbanRenderers.tickets.rowActions.refineTicket", "Refine ticket"),
-      icon: "sparkles",
-    },
-  ],
   params: {
     ...selectedTicketParams,
     template: {
@@ -268,7 +259,6 @@ export const proposalRefinedCommand = defineCommand({
 export const approveProposalCommand = defineCommand({
   id: "approve-proposal",
   title: "Approve proposal",
-  menus: [{ slot: ticketMenuSlots.headerOverflow, icon: "check" }],
   params: {
     ticket: selectedTicketParams.ticket,
   },
@@ -287,13 +277,6 @@ export const approveProposalCommand = defineCommand({
 export const breakIntoSubTicketsCommand = defineCommand({
   id: "break-into-sub-tickets",
   title: "Break into sub-tickets",
-  menus: [
-    {
-      slot: ticketMenuSlots.headerOverflow,
-      label: l10n("kanbanRenderers.tickets.rowActions.breakIntoSubTickets", "Break into sub-tickets"),
-      icon: "list-tree",
-    },
-  ],
   params: {
     ...ticketActionParams,
     template: {

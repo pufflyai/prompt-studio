@@ -1,7 +1,6 @@
 import { createExampleStore } from "../example-store";
 import { exampleDefaults } from "../state-defaults";
 import { kilnFrameRate, sampleKilnPlayback } from "./kiln-animation";
-import type { KilnVector } from "./kiln-data";
 
 const stateStore = createExampleStore("kiln", exampleDefaults.kiln);
 let snapshot = stateStore.getState();
@@ -39,37 +38,3 @@ export const kilnStore = {
     };
   },
 };
-
-export const kilnObjectState = (state: typeof snapshot, id: string) =>
-  state.objects[id] ?? exampleDefaults.kiln.objects[id];
-
-/** Moves the object on the first frame, or keys its position at the current frame, as the showcase does. */
-export const keyKilnPosition = (objectId: string, position: KilnVector) => {
-  kilnStore.setState((state) => {
-    const object = kilnObjectState(state, objectId);
-    const frame = snapshot.frame;
-    return {
-      ...state,
-      frame,
-      playing: false,
-      objects: {
-        ...state.objects,
-        [objectId]:
-          frame === 1
-            ? { ...object, position }
-            : {
-                ...object,
-                positionKeys: [...object.positionKeys.filter((key) => key.frame !== frame), { frame, position }].sort(
-                  (a, b) => a.frame - b.frame,
-                ),
-              },
-      },
-    };
-  });
-};
-
-export const setKilnColor = (objectId: string, color: string) =>
-  kilnStore.setState((state) => ({
-    ...state,
-    objects: { ...state.objects, [objectId]: { ...kilnObjectState(state, objectId), color } },
-  }));
