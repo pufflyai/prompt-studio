@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi, JsonObject } from "@pstdio/sdk/extensions";
 import type { ScribbleDocument } from "./apps/scribble-data";
-import { labRows } from "./lab-records";
-import { saveScribbleFields, scribblePageFields } from "./scribble-page-record";
+import { assertSaved, labRows } from "./lab-records";
+import { saveScribbleFields, scribbleKey, scribblePageFields } from "./scribble-page-record";
 import { createScribbleDocument } from "./scribble-pages-state";
 import { applyStateChanges, type StateChange } from "./state-changes";
 import { documentMarkdown, exampleDefaults } from "./state-defaults";
@@ -38,6 +38,15 @@ export const readScribblePageEntries = async (storage: ExtensionStorageApi) => {
 export const updateScribblePageFields = async (storage: ExtensionStorageApi, id: string, fields: JsonObject) => {
   await migrateExampleStorage(storage);
   await saveScribbleFields(storage, [{ id, fields }]);
+};
+
+export const deleteScribblePageRecord = async (storage: ExtensionStorageApi, id: string) => {
+  assertSaved(
+    await storage.records.commit({
+      operationId: storage.records.ids.create(),
+      edits: [{ kind: "scribble.page", id: scribbleKey(storage, id), delete: true }],
+    }),
+  );
 };
 
 export const readScribbleState = async (storage: ExtensionStorageApi) => {

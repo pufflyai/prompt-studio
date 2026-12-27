@@ -5,7 +5,7 @@ import { observeTreeRows } from "../helpers/tree-continuity";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { enableCloudWorkspaceProvider } from "./helpers/cloud-workspace-provider";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 
 test("a ticket keeps selection and document context while its workspaces preview in Side", async ({
   page,
@@ -70,16 +70,17 @@ test("a ticket keeps selection and document context while its workspaces preview
     }, projectId!);
     const board = `/projects/${projectId}/extensions/pstdio.planner/tickets`;
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
-    const body = sidenav.getByRole("option", { name: `${ticket.shorthand} Workspace selection`, exact: true });
-    const file = sidenav.getByRole("option", { name: "plan.md", exact: true });
-    const rootRow = sidenav.getByRole("option", { name: "Project folder", exact: true });
-    const linkedRow = sidenav.getByRole("option", { name: linkedWorkspace.workspace_shorthand, exact: true });
+    const links = page.locator('[data-view-panel="ticket.properties"]').filter({ visible: true });
+    const body = links.getByRole("option", { name: `${ticket.shorthand} Workspace selection`, exact: true });
+    const file = links.getByRole("option", { name: "plan.md", exact: true });
+    const rootRow = links.getByRole("option", { name: "Project folder", exact: true });
+    const linkedRow = links.getByRole("option", { name: linkedWorkspace.workspace_shorthand, exact: true });
     await page.goto(board);
     const card = page.getByTestId("renderer-card").filter({ hasText: "Workspace selection" });
     await openTicketInMain(page, card.getByText("Workspace selection", { exact: true }));
-    await expect(body).toHaveAttribute("aria-selected", "true");
-    const finishObservingRows = await observeTreeRows(sidenav, [
-      body,
+    await openTicketPanel(page);
+    await expect(rootRow).toBeVisible();
+    const finishObservingRows = await observeTreeRows(page.locator("body"), [
       file,
       rootRow,
       sidenav.getByRole("option", { name: "Search", exact: true }),
@@ -95,13 +96,12 @@ test("a ticket keeps selection and document context while its workspaces preview
     await rootRow.click();
     await expect(sideTab("Files")).toHaveAttribute("aria-selected", "true");
     await rootFiles;
-    await expect(body).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect(rootRow).toHaveAttribute("aria-selected", "false");
     await expect(breadcrumb).toContainText(ticket.shorthand);
-    await sidenav.getByRole("option", { name: "Workspace conversation", exact: true }).click();
+    await links.getByRole("option", { name: "Workspace conversation", exact: true }).click();
     await expect(page.locator('[data-workbench-region="side"]')).toBeVisible();
     await expect(sideTab("Workspace conversation")).toHaveAttribute("aria-selected", "true");
-    await expect(body).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "Hide Side Panel" }).click();
     expect(await finishObservingRows()).toEqual([]);
     await linkedRow.click();
@@ -111,10 +111,9 @@ test("a ticket keeps selection and document context while its workspaces preview
         .locator('[data-workbench-region="side"]')
         .getByText(linkedWorkspace.name ?? linkedWorkspace.workspace_shorthand, { exact: true }),
     ).toBeVisible();
-    await expect(body).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect(breadcrumb).toContainText(ticket.shorthand);
-    const finishObservingProjectRows = await observeTreeRows(sidenav, [body, file, rootRow]);
+    const finishObservingProjectRows = await observeTreeRows(links, [file, rootRow]);
     await file.click();
     await expect(file).toHaveAttribute("aria-selected", "true");
     // Previewing a workspace keeps the open ticket document selected.
@@ -123,7 +122,7 @@ test("a ticket keeps selection and document context while its workspaces preview
     await expect(file).toHaveAttribute("aria-selected", "true");
     await expect(rootRow).toHaveAttribute("aria-selected", "false");
     await body.click();
-    await expect(body).toHaveAttribute("aria-selected", "true");
+    await expect(body).toHaveCount(0);
     await expect(file).toHaveAttribute("aria-selected", "false");
     expect(await finishObservingProjectRows()).toEqual([]);
   } finally {

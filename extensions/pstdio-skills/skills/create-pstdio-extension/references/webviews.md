@@ -45,6 +45,10 @@ Saved-change events remain invalidation signals. Use `session.refresh(read)` to 
 
 See [Local editing sessions](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#local-editing-sessions) and Extension Lab's `src/example-store.ts`. Publish the SDK and host support before adopting this pattern in a separately released extension.
 
+## Follow a native controls view
+
+Declare `controls.live` and call `client.controls.live(view, onEdits)` to keep a canvas and a native controls view in step before anything is saved. Preview the values that `onEdits` receives, drop the preview when it receives an empty map, and call `show(values)` while the canvas itself changes. Save through the controls view's `onValueChange` and your own commands. See Extension Lab's `src/apps/kiln-inspector-link.ts`.
+
 ## Keep browser and backend dependencies separate
 
 The extension definition and command handlers run on the backend. The webview entry runs in the browser. Keep shared IDs, types, and pure data in a small module; keep React, DOM code, styles, and browser-only libraries out of backend imports. Use type-only imports for command inference so handlers are not bundled into the browser.

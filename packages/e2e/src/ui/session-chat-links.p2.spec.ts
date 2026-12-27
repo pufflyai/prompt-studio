@@ -77,10 +77,10 @@ test("opens chat workspace files and restores selected documents through history
     // Workspace file links preview beside the conversation and keep it in Main.
     const side = page.locator('[data-workbench-panel="side"]');
     const main = page.locator('[data-workbench-panel="main"]');
-    const sideTree = page.getByRole("region", { name: "Side left menu", exact: true });
-    // The preview's Files menu reveals and selects the previewed document.
+    const sideTree = side.locator('[data-view-panel="file-tree"]').filter({ visible: true });
+    // The preview's Files panel reveals and selects the previewed document.
     const expectSideTreeSelection = async (name: string) => {
-      await side.getByRole("button", { name: "Back to Files", exact: true }).click();
+      await side.getByRole("button", { name: "Files", exact: true }).click();
       await expect(sideTree.getByRole("option", { name, exact: true })).toHaveAttribute("aria-selected", "true");
     };
     await source.focus();
@@ -92,7 +92,7 @@ test("opens chat workspace files and restores selected documents through history
     await page.reload();
     await expect(side.locator(".monaco-editor .view-lines")).toContainText("chatLinkedFile");
     await expectSideTreeSelection("app.ts");
-    // A row in the preview's Files menu opens beside the conversation as well.
+    // A row in the preview's Files panel opens beside the conversation as well.
     await sideTree.getByRole("option", { name: "README.md", exact: true }).click();
     await expect(side.locator(".monaco-editor .view-lines:visible")).toContainText(/Workspace\s+README/);
     await expect(page).toHaveURL(isSessionUrl(project.id, session.id));

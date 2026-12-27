@@ -60,13 +60,13 @@ const finish = (id: string) => {
   seen.mark(id);
   sendTours();
 };
-const start = (tour: Tour & { id: string }) => {
+const start = (tour: Tour & { id: string }, requested = false) => {
   run++;
   rememberFocus();
   document.addEventListener("focusin", rememberFocus, true);
   root.render(
     <ChakraProvider value={psTheme}>
-      <PreviewTour key={run} tour={tour} onClose={() => finish(tour.id)} />
+      <PreviewTour key={run} tour={tour} requested={requested} onClose={() => finish(tour.id)} />
     </ChakraProvider>,
   );
 };
@@ -84,7 +84,7 @@ window.addEventListener("message", (event) => {
   if (!trigger) return;
   trigger.click();
   trigger.focus({ preventScroll: true });
-  start(tour);
+  start(tour, true);
 });
 // The widget may have requested its list before this listener loaded.
 sendTours();

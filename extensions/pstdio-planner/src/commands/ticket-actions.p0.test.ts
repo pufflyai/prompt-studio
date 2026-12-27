@@ -169,7 +169,6 @@ describe("proposal comments", () => {
   });
 
   test("approve proposal records approval in activity", async () => {
-    expect(approveProposalCommand.menus).toHaveLength(1);
     const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
     const resolutions: unknown[] = [];

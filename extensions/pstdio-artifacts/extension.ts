@@ -14,6 +14,7 @@ import { artifactShortcuts } from "./src/keyboard";
 import { sites } from "./src/mounts";
 import { artifact, detail, library, view } from "./src/pages";
 import { artifactResources } from "./src/resources";
+import { renderArtifact } from "./src/rich-views";
 
 export default defineExtension({
   storage: { kinds: artifactKinds },
@@ -31,7 +32,7 @@ export default defineExtension({
   artifactMounts: [sites],
   resourceKinds: [artifact],
   commandPaletteResources: [artifactResources],
-  views: [view],
+  views: [renderArtifact(view)],
   pages: [library, detail],
   keybindings: [
     ...artifactShortcuts,

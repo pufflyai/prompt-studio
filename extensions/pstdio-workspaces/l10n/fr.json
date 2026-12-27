@@ -20,5 +20,6 @@
   "command.relatedOpenings": "Ressources liées à l’espace de travail",
   "workspace.git": "Arbre de travail Git",
   "params.base": "Branche de départ",
-  "params.detached-base": "HEAD sélectionne la révision actuelle (sans branche)."
+  "params.detached-base": "HEAD sélectionne la révision actuelle (sans branche).",
+  "params.workspaceType": "Type d’espace de travail"
 }

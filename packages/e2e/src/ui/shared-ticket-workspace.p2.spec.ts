@@ -3,7 +3,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketInMain, openTicketPanel } from "./helpers/open-ticket-in-main";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 
 test("ticket work opens a shared non-Git folder and loads files without Git requests", async ({ page, request }) => {
@@ -54,17 +54,15 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
     await page.unroute(providerRoute);
     await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
     await openTicketInMain(page, page.getByTestId("renderer-card").getByText("Plain folder ticket", { exact: true }));
-    const sidenav = page.locator('[data-workbench-region="sidenav"]');
-    await expect(
-      sidenav.getByRole("option", { name: `${ticket.shorthand} ${ticket.title}`, exact: true }),
-    ).toBeVisible();
-    const projectFolder = sidenav.getByRole("option", { name: "Project folder", exact: true });
+    const panel = await openTicketPanel(page);
+    const projectFolder = panel.getByRole("option", { name: "Project folder", exact: true });
     await expect(projectFolder).toHaveCount(0);
     await executePlannerCommand(request, uiOrigin, projectId!, "link", { id: ticket.id, workspace: workspace.id });
     await page.reload();
+    await openTicketPanel(page);
     await expect(projectFolder).toBeVisible();
-    await sidenav.getByText("Workspaces", { exact: true }).hover();
-    await expect(sidenav.getByRole("button", { name: "Create workspace", exact: true })).toHaveCount(0);
+    await panel.getByText("Workspaces", { exact: true }).hover();
+    await expect(panel.getByRole("button", { name: "Create workspace", exact: true })).toHaveCount(0);
     await projectFolder.click();
     const side = page.locator('[data-workbench-region="side"]');
     const sideFiles = side.getByRole("region", { name: "Files", exact: true });

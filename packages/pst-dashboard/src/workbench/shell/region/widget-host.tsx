@@ -1,5 +1,5 @@
 import { Box, Center } from "@chakra-ui/react";
-import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
+import { resourceKey } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import type { ReactNode } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
@@ -20,7 +20,7 @@ import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { WorkbenchResourceActivity } from "../resource-activity/resource-activity";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { presentsResourceActivity } from "./resource-activity-presentation";
+import { viewPresentsResourceActivity } from "./resource-activity-presentation";
 import { WorkbenchWidgetContents } from "./widget-contents";
 
 interface WorkbenchWidgetHostProps {
@@ -145,13 +145,7 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
     resource ? workbench.resources.getKind(resource.type, resource.extensionId)?.activity : undefined,
   );
   const showsActivity = useWorkbenchStore(workbench.pages.store, () =>
-    presentsResourceActivity(
-      resource,
-      view?.body.kind,
-      workbench.pages.listPages(),
-      view?.id,
-      (ref) => workbench.views.getView(contributionRefId(ref))?.id,
-    ),
+    viewPresentsResourceActivity(workbench, view, resource),
   );
 
   if (!widget && !view) {

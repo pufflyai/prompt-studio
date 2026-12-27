@@ -2,7 +2,6 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { instancesFor } from "./instances";
 import { createMachineLifecycle, lifecycleInputParams } from "./machine-lifecycle";
 import { providerParams } from "./machines";
-import { machineActionsSlot } from "./resources";
 import { machineTarget } from "./table-commands";
 
 const inputParams = {
@@ -42,7 +41,6 @@ export function createMachineLifecycleActions(getInstances = instancesFor) {
       "Launch a fresh machine. Its files and conversation start empty.",
     ),
     mutating: true,
-    menus: [{ slot: machineActionsSlot, icon: "rotate-cw" }],
     params: inputParams,
     async run(ctx, input) {
       const result = await lifecycle.relaunchMachine.run(ctx, { ...input, ...sourceTarget(input.machineId) });
@@ -58,7 +56,6 @@ export function createMachineLifecycleActions(getInstances = instancesFor) {
       "Restore the latest ready checkpoint into a new machine.",
     ),
     mutating: true,
-    menus: [{ slot: machineActionsSlot, icon: "play", when: { metadata: { canResume: true } } }],
     params: { ...inputParams, templateVersion: providerParams.templateVersion },
     async run(ctx, input) {
       const result = await lifecycle.resumeMachine.run(ctx, { ...input, ...sourceTarget(input.machineId) });

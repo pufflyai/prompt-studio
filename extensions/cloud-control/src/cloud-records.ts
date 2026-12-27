@@ -1,5 +1,5 @@
 import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
-import type { ExtensionStorageApi, JsonObject, RecordView } from "@pstdio/sdk/extensions";
+import { type ExtensionStorageApi, type JsonObject, type RecordView, savedViewsKind } from "@pstdio/sdk/extensions";
 import { recoveryModel } from "./testing/run-recovery";
 
 const queueKind = { indexes: [{ equality: ["released"] }] };
@@ -14,6 +14,7 @@ const queues = {
 export const cloudStorage = {
   kinds: {
     ...queues,
+    view: savedViewsKind,
     runs: {
       upgrade: { prefix: "run:" },
       text: ["/command", "/summary/tail", "/summary/error", "/pendingError"],
@@ -24,7 +25,7 @@ export const cloudStorage = {
   readModels: [recoveryModel],
 } as const;
 
-type CloudKind = keyof typeof cloudStorage.kinds;
+type CloudKind = Exclude<keyof typeof cloudStorage.kinds, "view">;
 export async function cloudSlot({ records }: ExtensionStorageApi, kind: CloudKind, key: string) {
   const id =
     kind === "settings" || kind === "runs"

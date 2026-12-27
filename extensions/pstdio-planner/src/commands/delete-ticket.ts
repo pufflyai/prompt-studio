@@ -3,7 +3,6 @@ import {
   defineCommand,
   defineHook,
   type ExtensionContextBase,
-  l10n,
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
@@ -13,7 +12,6 @@ import { deleteTicketBlobs } from "../data/ticket-file-content";
 import { ticketDeletionState, ticketRecords } from "../data/ticket-records";
 import { queueTicketWrite } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged } from "../events";
-import { ticketMenuSlots } from "../resource-kinds";
 import { ticketRefFromCommandContext } from "./ticket-command-ref";
 
 import { deleteUnusedLinkedWorkspaces } from "./ticket-workspace-cleanup";
@@ -124,14 +122,6 @@ export const deleteTicketCommand = defineCommand({
   resourceMutation: { kind: "remove", resourceType: "ticket", idParam: "id" },
   title: "Delete ticket",
   cli: { examples: ["pst pstdio.planner delete-ticket --id PS-1"] },
-  menus: [
-    {
-      slot: ticketMenuSlots.headerOverflow,
-      label: l10n("kanbanRenderers.tickets.rowActions.delete", "Delete"),
-      icon: "trash",
-      placement: "last",
-    },
-  ],
   async run(ctx, commandParams) {
     const ref = ticketRefFromCommandContext(ctx, commandParams);
     if (ctx.source === "dashboard") {

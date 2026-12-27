@@ -22,8 +22,9 @@ import {
   plannerOwnerFor,
   ticketResourceReference,
 } from "../data/ticket-resource-hierarchy";
+import { renderFileRow } from "../row-content";
 import { isImageAttachment } from "../utils/is-image-attachment";
-import { createTicketFileCommand, fileContextMenuActions } from "./ticket-files";
+import { createTicketFileCommand } from "./ticket-files";
 import { readTicketTreeData } from "./ticket-files-tree-data";
 import { mergeTicketLinkSections, ticketLinkTypeNodes, ticketRelationshipSections } from "./ticket-link-sections";
 import { buildSessionsSection } from "./ticket-sessions-tree";
@@ -102,14 +103,18 @@ export const listTicketFilesTree = async (
     id: "ticket",
     collapsible: false,
     nodes: [
-      {
-        id: TICKET_BODY_DOCUMENT,
-        label: ticketDisplayTitle(ticket),
-        icon: TICKET_RESOURCE_ICON,
-        resource: ticketResource,
-        target: ticketPageTarget(ticketResource),
-        selected: selectedDocument === TICKET_BODY_DOCUMENT,
-      },
+      // From a file or the requests, the way back to the ticket's own text.
+      ...(selectedDocument === TICKET_BODY_DOCUMENT
+        ? []
+        : [
+            {
+              id: TICKET_BODY_DOCUMENT,
+              label: ticketDisplayTitle(ticket),
+              icon: TICKET_RESOURCE_ICON,
+              resource: ticketResource,
+              target: ticketPageTarget(ticketResource),
+            },
+          ]),
       ...(summary && [TICKET_BODY_DOCUMENT, REVIEW_REQUESTS_DOCUMENT].includes(selectedDocument)
         ? [reviewRequestsNode]
         : []),
@@ -123,7 +128,7 @@ export const listTicketFilesTree = async (
       icon: "FileText",
       target: ticketFileTarget(ticketResource, file),
       selected: selectedDocument === file.id,
-      contextMenuActions: fileContextMenuActions({ ticketId, fileId: file.id, fileName: file.name }),
+      ...renderFileRow(ticketId, file.id, file.name),
     })),
     // Image attachments open read-only in the editor's image preview.
     ...(ticket.attachments ?? []).filter(isImageAttachment).map((attachment) => ({

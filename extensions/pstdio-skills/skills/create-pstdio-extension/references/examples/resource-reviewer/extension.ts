@@ -3,9 +3,9 @@ import {
   defineExtension,
   defineNavigationItem,
   definePage,
+  defineReactView,
   defineResourceKind,
   defineView,
-  defineViewMenu,
   l10n,
   type NavigationTarget,
   packageAsset,
@@ -13,17 +13,15 @@ import {
 } from "@pstdio/sdk/extensions";
 import { catalog, getItem } from "./catalog";
 import { commands } from "./commands";
+import { renderPreview } from "./content";
 import { inspector } from "./inspector";
 
 const itemKind = defineResourceKind({ id: "review-item", label: l10n("item.label", "Review item"), icon: "file" });
-const preview = defineView({
+const preview = defineReactView({
   id: "preview",
   title: l10n("preview.title", "Preview"),
-  body: {
-    kind: "webview",
-    entry: packageAsset("./preview-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute"],
-  },
+  entry: packageAsset("./preview-entry.tsx", import.meta.url),
+  capabilities: ["commands.execute"],
 });
 const rootPage = definePage({
   id: "root",
@@ -92,11 +90,7 @@ export default defineExtension({
   commands: Object.values(commands),
   resourceKinds: [itemKind],
   pages: [rootPage, page],
-  views: [preview, tree, inspector],
-  viewMenus: [
-    defineViewMenu({ id: "items", owner: preview.ref, view: tree.ref, side: "left" }),
-    defineViewMenu({ id: "properties", owner: preview.ref, view: inspector.ref, side: "right" }),
-  ],
+  views: [renderPreview(preview, tree.ref, inspector.ref), tree, inspector],
   navigationItems: [
     defineNavigationItem({
       id: "reviewer",

@@ -1,6 +1,8 @@
 import { defineView, packageAsset } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { deviceGroupAttribute } from "./device-groups";
 import { refreshEvents } from "./events";
+import { controlsPresentation, resourceListPresentation } from "./presentations";
 import { listSessions, queryWorkspaces, sessionRows } from "./query";
 import { workspaceCommands } from "./refs";
 
@@ -9,12 +11,12 @@ const grouped = {
   displayProperties: ["id", "tickets", "type", "date"],
   showChildren: false,
 };
-export const workspacesView = defineView({
+export const workspacesView = defineComponentView({
   id: "workspaces",
   title: "Workspaces",
   icon: "folder-git-2",
-  body: {
-    kind: "resourceList",
+  presentation: resourceListPresentation,
+  source: {
     views: { kind: "view" },
     refreshEvents,
     query: (ctx) => queryWorkspaces(ctx),
@@ -35,11 +37,11 @@ export const workspacesView = defineView({
     },
   },
 });
-export const historyView = defineView({
+export const historyView = defineComponentView({
   id: "history",
   title: "Session history",
-  body: {
-    kind: "resourceList",
+  presentation: resourceListPresentation,
+  source: {
     views: { kind: "view" },
     refreshEvents,
     hideToolbar: true,
@@ -66,20 +68,11 @@ export const changesView = defineView({
     capabilities: ["commands.execute", "commands.query", "preferences.get", "preferences.set", "page.params.update"],
   },
 });
-export const actionView = defineView({
-  id: "action",
-  title: "Workspace action",
-  body: {
-    kind: "webview",
-    entry: packageAsset("./action-view.tsx", import.meta.url),
-    capabilities: ["commands.execute", "commands.query", "navigation.open", "placement.close"],
-  },
-});
-export const summaryView = defineView({
+export const summaryView = defineComponentView({
   id: "summary",
   title: "Workspace",
-  body: {
-    kind: "controls",
+  presentation: controlsPresentation,
+  source: {
     refreshEvents,
     async query(ctx, { renderer }) {
       const workspace = await ctx.workspaces.get(renderer.resource?.id ?? "");

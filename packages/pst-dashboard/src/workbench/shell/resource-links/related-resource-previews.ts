@@ -80,11 +80,18 @@ export const registerRelatedResourcePreviews = (
         current,
       });
       if (!current()) return;
+      // Someone can choose another tab while the targets resolve. Their tab stays.
+      const latest = preferences.openings(resource, defaults, redirectedBottom);
+      const chosen = new Set(
+        latest
+          .filter((entry, index) => resourceKey(entry.resource) !== resourceKey(openings[index]?.resource))
+          .map((entry) => entry.region),
+      );
       openingPreviews = true;
       try {
         preferences.run(() => {
           for (const { entry, target } of resolved) {
-            if (current() && available(entry.resource))
+            if (current() && available(entry.resource) && !chosen.has(entry.region))
               opener.open(target, resource, entry, preferences.shouldReveal(resource, entry));
           }
         });

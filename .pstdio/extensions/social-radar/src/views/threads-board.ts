@@ -1,10 +1,11 @@
-import {
-  defineView,
-  type KanbanRendererAttributeDescriptor,
-  type KanbanRendererSavedView,
-  type KanbanRendererSettings,
+import type {
+  KanbanRendererAttributeDescriptor,
+  KanbanRendererSavedView,
+  KanbanRendererSettings,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { commands } from "../commands";
+import { kanbanPresentation } from "../presentations";
 import { radarItems, threadSummaries } from "../radar-records";
 import { type Idea, isNewPost, type Thread } from "../schemas";
 import { readSettings } from "../settings";
@@ -82,12 +83,12 @@ const ideaCount = (thread: Thread, ideas: Idea[]) => {
   return plural(count, "reply idea");
 };
 
-export const threadsBoard = defineView({
+export const threadsBoard = defineComponentView({
   id: "threads",
   title: "Threads",
   icon: "list",
-  body: {
-    kind: "kanban",
+  presentation: kanbanPresentation,
+  source: {
     views: { kind: "view" },
     defaultSettings: settings,
     defaultViews: [

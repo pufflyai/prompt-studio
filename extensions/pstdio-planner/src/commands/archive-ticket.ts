@@ -1,4 +1,4 @@
-import { defineCommand, type ExtensionContextBase, l10n, params, type RecordModelWindow } from "@pstdio/sdk/extensions";
+import { defineCommand, type ExtensionContextBase, params, type RecordModelWindow } from "@pstdio/sdk/extensions";
 import { linkedWorkspacePage } from "../data/linked-workspaces";
 import { migratePlannerStorage } from "../data/migrate-storage";
 import { findStoredTicket } from "../data/resolve";
@@ -9,7 +9,6 @@ import { inBatches } from "../data/ticket-selection";
 import { withTicketTagIds } from "../data/ticket-tags";
 import { queueTicketWrite, queueTicketWrites } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged, plannerTicketsChanged } from "../events";
-import { ticketMenuSlots } from "../resource-kinds";
 import { ticketRefFromCommandContext } from "./ticket-command-ref";
 import {
   cleanupTicketWorkspacesCommand,
@@ -24,15 +23,6 @@ export const archiveTicketCommand = defineCommand({
   mutating: true,
   title: "Archive ticket",
   cli: { examples: ["pst pstdio.planner archive-ticket --id PS-1"] },
-  menus: [
-    {
-      slot: ticketMenuSlots.headerOverflow,
-      label: l10n("kanbanRenderers.tickets.rowActions.archive", "Archive"),
-      icon: "archive",
-      placement: "last",
-      when: { metadata: { archived: false } },
-    },
-  ],
   async run(ctx, commandParams) {
     const existing = await findStoredTicket(ctx, ticketRefFromCommandContext(ctx, commandParams));
     if (!existing) return null;

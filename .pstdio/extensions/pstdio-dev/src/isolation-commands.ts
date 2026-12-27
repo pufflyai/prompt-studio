@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { defineCommand, type ExtensionContextBase, params, workspaceSlots } from "@pstdio/sdk/extensions";
+import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
 import {
   ensurePreviewBuilder,
   getPreviewDockerTarget,
@@ -174,7 +174,6 @@ export const openInIsolationCommand = defineCommand({
   id: "workspace.open-in-isolation",
   title: "Open workspace in isolation",
   cli: true,
-  menus: [{ slot: workspaceSlots.headerOverflow, label: "Open in isolation", icon: "container" }],
   params: { workspaceId: params.text({ label: "Workspace ID" }) },
   async run(ctx, args) {
     const workspaceId = workspaceIdFrom(ctx, args);
@@ -236,7 +235,6 @@ export const stopIsolationCommand = defineCommand({
   id: "workspace.stop-isolation",
   title: "Stop workspace isolation",
   cli: true,
-  menus: [{ slot: workspaceSlots.headerOverflow, label: "Stop isolation", icon: "square" }],
   params: { workspaceId: params.text({ label: "Workspace ID" }) },
   async run(ctx, args) {
     const workspaceId = workspaceIdFrom(ctx, args);

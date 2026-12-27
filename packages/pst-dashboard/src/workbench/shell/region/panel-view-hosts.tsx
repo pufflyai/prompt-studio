@@ -29,6 +29,7 @@ import {
 import { getActivePlacement } from "../../model/registries/layout/layout-operations";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
+import { SharedPanelProvider } from "../../renderers/shared-panel";
 import { ControlSlotProvider } from "../header/control-slot";
 import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements";
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
@@ -359,8 +360,10 @@ export const WorkbenchPanelViewHosts = (props: { workbench: WorkbenchCore; child
     <PanelViewContext value={registry}>
       <Box ref={parking} display="none" aria-hidden="true" inert />
       <ControlSlotProvider>
-        {children}
-        <ProjectViewHosts key={projectId} workbench={workbench} slots={slots} />
+        <SharedPanelProvider projectId={projectId}>
+          {children}
+          <ProjectViewHosts key={projectId} workbench={workbench} slots={slots} />
+        </SharedPanelProvider>
       </ControlSlotProvider>
     </PanelViewContext>
   );

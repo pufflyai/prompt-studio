@@ -1,0 +1,19 @@
+{
+  "name": "observatory",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#0f1424",
+    "editor.foreground": "#e8ecf8",
+    "sideBar.background": "#151b2f",
+    "panel.background": "#151b2f",
+    "editorWidget.background": "#1a2138",
+    "focusBorder": "#7fc8f8",
+    "button.background": "#7fc8f8",
+    "button.foreground": "#0f1424"
+  },
+  "pstdio": {
+    "uiCore": {
+      "fontFamily": ["Onest", "sans-serif"]
+    }
+  }
+}

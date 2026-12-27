@@ -8,7 +8,7 @@ import {
   sessionEvents,
 } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
-import { navigationItems, navigationTrees, pages, viewMenus, views } from "./src/pages";
+import { navigationItems, navigationTrees, pages, views } from "./src/pages";
 import { radarKinds } from "./src/radar-records";
 import { sessionEnded } from "./src/run-lifecycle";
 import { settingProperties } from "./src/settings";
@@ -53,7 +53,6 @@ export default defineExtension({
   settings: { properties: settingProperties },
   views,
   pages,
-  viewMenus,
   navigationItems,
   navigationTrees,
   resourceKinds: [threadResource, runResource, settingsSection, channelResource],

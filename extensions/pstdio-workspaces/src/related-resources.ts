@@ -1,5 +1,4 @@
 import {
-  defineView,
   type ExtensionContextBase,
   l10n,
   type NavigationTarget,
@@ -10,6 +9,9 @@ import {
   resourceKey,
   viewDataEvents,
 } from "@pstdio/sdk/extensions";
+import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { resourceListPresentation } from "./presentations";
+import { sessionRows } from "./query";
 
 const opensBesideWorkspace = (target: NavigationTargetPage | NavigationTargetPanel) =>
   target.resource && (!target.region || target.region === "side");
@@ -58,15 +60,30 @@ export const queryWorkspaceResources = async (ctx: ExtensionContextBase, workspa
     }
     cursor = nextCursor ?? undefined;
   } while (cursor);
+  // A session names the workspace it runs in, without a link between the two. The project folder can hold
+  // thousands, so this lists only the latest page.
+  const sessions = await ctx.sessions.query({ workspaceId: workspace.id, limit: 100 });
+  const listed = new Set(rows.map(({ id }) => id));
+  for (const { resource, ...row } of sessionRows(sessions.items, ctx.project.id)) {
+    const id = resourceKey(resource!);
+    if (!listed.has(id))
+      rows.push({
+        id,
+        title: relatedTitle(resource!, row.target),
+        icon: row.icon,
+        resource,
+        attributes: { owner: resource!.extensionId, resourceType: resource!.type },
+      });
+  }
   return rows;
 };
 
-export const relatedResourcesView = defineView({
+export const relatedResourcesView = defineComponentView({
   id: "related-resources",
   title: relatedResourcesTitle,
   icon: "link",
-  body: {
-    kind: "resourceList",
+  presentation: resourceListPresentation,
+  source: {
     views: { kind: "view" },
     refreshEvents: [
       viewDataEvents.resourceAnchorsChanged,

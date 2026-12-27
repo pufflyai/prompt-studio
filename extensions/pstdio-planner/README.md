@@ -12,7 +12,7 @@ pst extensions add pstdio-planner
 
 Agents publish implementation and independent review outcomes to the ticket’s core Activity feed.
 
-Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, and Notes. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
+The ticket's Properties group linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, and Notes. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
 
 
 ## What Planner adds

@@ -7,9 +7,11 @@ import type {
   RecordOutcome,
   WebviewEditingChange,
 } from "@pstdio/sdk/extensions";
+import { savedViewsKind } from "@pstdio/sdk/extensions";
 import { exampleNames } from "./state-defaults";
 
 export const labKinds = {
+  view: savedViewsKind,
   example: { upgrade: { prefix: "example:" } },
   "scribble.page": { upgrade: { prefix: "scribble.page:" }, text: ["/content", "/title"] },
   "scribble.pages": { upgrade: { prefix: "scribble.pages" } },

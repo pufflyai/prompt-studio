@@ -6,6 +6,8 @@ import { followTarget } from "./target";
 
 interface PreviewTourProps {
   tour: Tour;
+  /** Someone asked for the tour, so its first tip shows even where its control is missing. */
+  requested?: boolean;
   onClose: () => void;
 }
 
@@ -16,12 +18,14 @@ interface TipProps extends PreviewTourProps {
 }
 
 function Tip(props: TipProps) {
-  const { tour, index, advance, focusCard, onClose } = props;
+  const { tour, index, advance, focusCard, requested, onClose } = props;
   const step = tour.steps[index];
   const next = tour.steps[index + 1];
   const [anchor, setAnchor] = useState<Rect | null>(null);
   const [problem, setProblem] = useState("");
   const [canAdvance, setCanAdvance] = useState(false);
+  // The tour starts where its first control is. On any other page it waits out of sight.
+  const waits = index === 0 && !requested;
   useEffect(() => {
     let wait: number;
     const stop = followTarget(step, (event) => {
@@ -34,13 +38,13 @@ function Tip(props: TipProps) {
       }
       setAnchor(event.rect);
       if (event.rect) setProblem("");
-      else wait = window.setTimeout(() => setProblem(step.recovery ?? step.action), index === 0 ? 12000 : 1500);
+      else if (!waits) wait = window.setTimeout(() => setProblem(step.recovery ?? step.action), 1500);
     });
     return () => {
       clearTimeout(wait);
       stop();
     };
-  }, [step, index, advance]);
+  }, [step, waits, advance]);
 
   useEffect(() => {
     if (!next) return;

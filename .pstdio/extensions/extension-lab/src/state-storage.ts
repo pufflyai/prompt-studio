@@ -6,9 +6,10 @@ import { exampleNames } from "./state-defaults";
 export const exampleRecordId = (storage: ExtensionStorageApi, name: string) => labKey(storage, `example:${name}`);
 export const storedChangeField = (key: string) => `/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
 
-// A draft, outgoing message or issue can contain arbitrarily long text. Keep each edited path independent.
+// Drafts, messages, issues, briefs and dashboard definitions can be large. Keep each edited path independent.
 export const storedChange = async (storage: ExtensionStorageApi, { path, value }: WebviewEditingChange) => {
-  if (["draft", "sent", "issues", "comments"].includes(path[0])) return snapshot(storage, { path, value });
+  if (["draft", "sent", "issues", "comments", "brief", "dashboard"].includes(path[0]))
+    return snapshot(storage, { path, value });
   return { path, value };
 };
 

@@ -90,7 +90,7 @@ describe("ticket files tree workspace commands", () => {
       })),
     );
 
-    expect(sections.map((section) => section.id)).toEqual(["ticket", "workspaces"]);
+    expect(sections.map((section) => section.id)).toEqual(["files", "workspaces"]);
     expect(sections.find((section) => section.id === "workspaces")).toMatchObject({
       id: "workspaces",
       label: expect.anything(),
@@ -192,7 +192,7 @@ describe("ticket files tree workspace commands", () => {
     ]);
   });
 
-  test("keeps workspace creation on the ticket when its empty group is hidden", async () => {
+  test("keeps the empty Workspaces group, where a workspace can be created", async () => {
     const storage = plannerStorage();
     const ticket = await createTicketCommand.run(...(await workspaceArgs({ storage, params: { title: "Ticket" } })));
     const sections = await listTicketFilesTreeCommand.run(
@@ -202,8 +202,8 @@ describe("ticket files tree workspace commands", () => {
         overrides: { workspaces: { list: async () => [] } },
       })),
     );
-    expect(sections.map((section) => section.id)).toEqual(["ticket"]);
-    expect(sections[0].nodes[0].contextMenuActions).toContainEqual(
+    expect(sections.map((section) => section.id)).toEqual(["files", "workspaces"]);
+    expect(sections[1].actions).toContainEqual(
       expect.objectContaining({
         id: "create-workspace",
         command: createWorkspaceCommand,
