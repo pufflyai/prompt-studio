@@ -181,7 +181,9 @@ See [Workbench composition](0008-contextual-workbench-composition.md) and [Modes
 
 ## Controls layout
 
-A native controls view stacks its fields for reading and filling in. Add `density: "compact"` to the source for a tool's properties beside a canvas: fields are lower, sliders sit beside their number, and read-only values sit beside their name.
+A native controls view stacks its fields for reading and filling in. The options in this section need extension API 0.7.0 or later, which is not in a stable release yet.
+
+Add `density: "compact"` to the source for a tool's properties beside a canvas: fields are lower, sliders sit beside their number, and read-only values sit beside their name.
 
 - `rows` on a text field with several lines sets its starting height.
 - `hideLabel` on a text field shows the name as the placeholder instead. On an actions field it removes the label.
