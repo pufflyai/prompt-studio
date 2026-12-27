@@ -25,12 +25,8 @@ export const onlyModelMemberUses = (where: ModelPredicate | undefined, field: st
   );
 };
 
-interface RangeUses {
-  fanouts: number;
-  postings: number;
-}
 const combineUses = (union: boolean, left: number, right: number) => (union ? Math.max(left, right) : left + right);
-const memberRangeUses = (where: ModelPredicate): RangeUses => {
+const memberRangeUses = (where: ModelPredicate) => {
   if ("any" in where || "all" in where) {
     const union = "any" in where;
     const uses = { fanouts: 0, postings: 0 };

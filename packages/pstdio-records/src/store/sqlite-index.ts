@@ -247,10 +247,11 @@ export class SqliteIndex {
       return { id: row.id, val: JSON.parse(row.val), rev: row.rev };
     });
     const last = rows.at(-1);
-    const next: Cursor | null =
-      hasMore && last
-        ? [query.orderBy && query.orderBy !== "id" ? (valueAt(last.val, query.orderBy) ?? null) : last.id, last.id]
-        : null;
+    let next: Cursor | null = null;
+    if (hasMore && last) {
+      const value = query.orderBy && query.orderBy !== "id" ? (valueAt(last.val, query.orderBy) ?? null) : last.id;
+      next = [value, last.id];
+    }
     const result: WindowResult = { rows, next, at: this.meta().appliedPos };
     if (query.count) result.total = (this.stmt(plan.countSql).get(...plan.filters) as { n: number }).n;
     return result;

@@ -46,7 +46,7 @@ export class DocumentStorage extends DocumentFiles {
     return { val, canon, texts: data.texts };
   }
 
-  storeSave(save: Save): StoredSave {
+  storeSave(save: Save) {
     return save.changes.some((change) => change.text && Object.keys(change.text).length)
       ? { documentFile: this.write(save) }
       : save;

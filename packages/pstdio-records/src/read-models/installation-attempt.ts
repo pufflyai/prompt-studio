@@ -27,7 +27,7 @@ export class ModelInstallationAttempt {
     private readonly checkAdmitted: () => void,
   ) {}
 
-  private current(expected: ModelInstallationRow): ModelInstallationRow {
+  private current(expected: ModelInstallationRow) {
     const row = this.journal.row(expected.owner, expected.bundle);
     if (
       !row ||
