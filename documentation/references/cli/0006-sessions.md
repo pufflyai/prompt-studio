@@ -74,7 +74,7 @@ pst sessions create --prompt "Review this workspace" --workspace-id WS-1
 
 Other create options are `--title`, `--project-id`, `--attach` (repeat it for more files), and `--original-session-id` (the session that started this one).
 
-### Run on another device (unreleased)
+### Run on another device
 
 For a Cloud project, `--device <device-id>` starts the session on one of your online devices. Read IDs with `pst devices list`. Workspace IDs and shorthands are resolved on the selected device.
 
@@ -163,4 +163,4 @@ pst sessions list --anchor-type ticket --anchor-id <ticket-id>
 
 The HTTP `GET /sessions` endpoint accepts `created_from`, `created_to`, `updated_from`, `anchor_type` and `anchor_id`. It still returns an array, now ordered newest first. Items include `workspace_id` and nullable `usage_json` token totals. Extension commands use the same database filters through `ctx.sessions.query()`.
 
-*Updated at: 2026-11-05*
+*Updated at: 2026-12-27*

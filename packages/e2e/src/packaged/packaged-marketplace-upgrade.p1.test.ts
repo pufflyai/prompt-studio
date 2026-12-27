@@ -301,7 +301,8 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
     await installedRow.click();
     phase("local source verified; planner selected for reinstall");
 
-    await detail.getByTestId("extension-delete").click();
+    await detail.getByTestId("extension-manage").click();
+    await page.getByTestId("extension-delete").click();
     const dialog = page.getByRole("dialog").last();
     await dialog.getByRole("button", { name: "Delete", exact: true }).click();
     const marketplaceRow = page

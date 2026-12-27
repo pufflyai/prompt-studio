@@ -1,11 +1,11 @@
 import { Box, IconButton, Text } from "@chakra-ui/react";
-import { Header, ScopedPopover as Popover, Portal, ResizableSplitLayout, Tooltip, useHostStorage } from "@pstdio/ui";
+import { Header, ScopedPopover as Popover, Portal, ResizableSplitLayout, Tooltip } from "@pstdio/ui";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../model";
 import { WorkbenchIcon } from "../shell/shared/icon";
 import { useWorkbenchTranslation } from "../use-workbench-translation";
 import { SharedPanel } from "./shared-panel";
-import { type ViewPanelChild, viewPanelSize } from "./use-view-panels";
+import { useViewPanelStorage, type ViewPanelChild, viewPanelSize } from "./use-view-panels";
 
 const bodyMinPx = 240;
 const separatorPx = 1;
@@ -106,8 +106,7 @@ const ViewPanel = (
 
 /** Each panel keeps the width the user gave it, wherever its view opens. */
 const usePanelWidth = (viewId: string, panel: ViewPanelChild) => {
-  // Hosts without their own storage keep component state in the browser, as `HostStorageProvider` describes.
-  const storage = useHostStorage() ?? globalThis.localStorage;
+  const storage = useViewPanelStorage();
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const key = `view-panel-width:${viewId}:${panel.id}`;
   const width = chosen[key] ?? (Number(storage?.getItem(key)) || viewPanelSize(panel).defaultPx);

@@ -26,7 +26,7 @@ The required `key` is unique within the extension, project, and command. Repeati
 
 ## Delayed execution
 
-Pass the optional ISO timestamp `notBefore` beside `command`, `input` and `key` in `ctx.automation.enqueue`.
+`ctx.automation.enqueue` accepts an optional ISO timestamp `notBefore` (API 0.5.0 or later). It belongs beside `command`, `input` and `key`:
 
 ```ts
 await ctx.automation.enqueue({
@@ -39,7 +39,7 @@ await ctx.automation.enqueue({
 
 The host stores the deadline with the input and leaves the run `queued` until then. Repeating an idempotency key requires the same deadline. `get` and `list` expose `notBefore` when present. Cancellation removes the pending wake-up without executing the command. If the host stops before the deadline, the extension must schedule the work again when the host returns. A clock adjustment cannot dispatch a run before its deadline. Extensions must validate their own current domain state again when a delayed command runs.
 
-Publish the supporting host and SDK before adopting delayed enqueue in separately released extensions. An SDK update alone does not upgrade the host.
+An SDK update alone does not upgrade the host.
 
 ## Refreshing a view
 
@@ -64,4 +64,4 @@ Cancellation aborts `ctx.signal` and waits for command cleanup. A cancelled work
 - The host keeps up to 1,000 runs. It evicts the oldest finished runs when it needs space and expires them after 24 hours. Keys can be reused after eviction.
 
 
-*Updated at: 2026-12-26*
+*Updated at: 2026-12-27*

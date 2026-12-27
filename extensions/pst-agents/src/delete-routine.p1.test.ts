@@ -12,7 +12,10 @@ async function setup() {
   const f = await routineFixture();
   const { ctx, agent } = f;
   const list = async () => (await routinesList.run(ctx, { agentId: agent.id })).items;
-  const routine = (await list()).find((item) => item.name === projectStatusCheck.name)!;
+  const initial = await list();
+  const routine = initial.find((item) => item.name === projectStatusCheck.name)!;
+  const review = initial.find((item) => item.id !== routine.id)!;
+  await uiCommandMap["routines.delete"].run(ctx, { routineId: review.id, expectedRevision: review.revision });
   const remove = (expectedRevision = routine.revision) =>
     uiCommandMap["routines.delete"].run(ctx, { routineId: routine.id, expectedRevision });
   return { ...f, list, routine, remove };

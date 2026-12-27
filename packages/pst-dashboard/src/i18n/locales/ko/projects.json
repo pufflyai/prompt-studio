@@ -168,14 +168,9 @@
         "back": "확장",
         "sourcePath": "소스 폴더",
         "configure": "설정 열기",
-        "tabs": {
-          "contributions": "기여"
-        },
         "noContributions": "이 확장은 기여를 선언하지 않습니다.",
         "noSettings": "이 확장은 설정을 선언하지 않습니다.",
         "dangerZone": "위험 구역",
-        "deleteHint": "이 확장의 파일을 삭제하고 프로젝트에서 제거합니다.",
-        "copyCommand": "명령 복사",
         "contributionKinds": {
           "harnesses": "하니스",
           "commands": "명령",
@@ -189,13 +184,26 @@
           "themes": "테마",
           "navigationItems": "탐색 항목",
           "commandPaletteResources": "명령 팔레트 리소스",
-          "workspaceTypes": "작업 공간 유형"
+          "workspaceTypes": "작업 공간 유형",
+          "navigationTrees": "탐색 트리"
         },
-        "deleteHintShared": "이 확장의 파일을 삭제합니다. 이 확장을 사용하는 모든 프로젝트에서 제거됩니다.",
-        "exportTitle": "내보내기",
-        "exportHint": "공유할 수 있도록 이 확장 기능을 ZIP 파일로 다운로드합니다.",
-        "exportAction": "확장 기능 내보내기",
-        "exportFailed": "확장 기능을 내보낼 수 없습니다"
+        "exportFailed": "확장 기능을 내보낼 수 없습니다",
+        "projectAccess": "프로젝트 접근",
+        "capabilities": "웹뷰 기능",
+        "environment": "요청한 환경 변수",
+        "included": "포함된 기능",
+        "source": "소스",
+        "extensionId": "확장 프로그램 ID",
+        "registry": "레지스트리",
+        "linkedFolder": "연결된 폴더",
+        "copyField": "{{field}} 복사",
+        "copyFor": "{{name}} 명령 복사",
+        "copied": "복사됨",
+        "done": "완료",
+        "manage": "설치 관리",
+        "exportZip": "ZIP으로 내보내기",
+        "disableInstead": "여기에서만 사용을 중지하려면 이 프로젝트에서 끄세요.",
+        "alreadyDisabled": "이 프로젝트에서 이미 꺼져 있습니다."
       },
       "toggleAriaLabel": "{{name}} 전환",
       "toggleErrorTitle": "확장 업데이트 실패",

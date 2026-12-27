@@ -20,8 +20,8 @@ For a new extension, follow the public walkthrough first: [Write an extension](h
    - Use `resourceKinds` for domain identity. Compose resource actions inside the owning view with `renderView` and `Action`.
    - Use `views` for table, board, tree, controls, file, and webview bodies; `pages` for routed screens; `navigationItems` and `navigationTrees` for the sidebar; `Panel` inside `renderView` for attached content and `placements` for mode-wide panels. Choose with [Pages and panels](references/pages.md).
    - Use templates, skills, themes, and file icon themes for packaged static assets.
-   - Use a groupable single-select field for ordinary swimlanes. For a companion row above a board, see [Contribution API](https://prompt.studio/docs/references/extensions/contribution-api/) and the [offline rules](references/extension-api.md#board-lanes).
-   - For workflow states on a board, return enum attributes from the collection query and own the editor through commands and a settings panel. Do not add `statuses` contributions; they are deprecated in 0.43.x and removed on `main`. See [Workflow status migration](https://prompt.studio/docs/references/extensions/workflow-status-migration/).
+   - Use a groupable single-select field for ordinary swimlanes. For a companion row above a board, see [Tables and boards](https://prompt.studio/docs/references/extensions/tables-and-boards/#board-swimlanes) and the [offline rules](references/extension-api.md#board-lanes).
+   - For workflow states on a board, return enum attributes from the collection query and own the editor through commands and a settings panel. See [Workflow states](https://prompt.studio/docs/references/extensions/workflow-states/).
    - Add harnesses and workspace types only for a new agent or workspace provider.
    - Start from a typechecked example in [Examples](references/examples.md).
 4. **Store data in the right place.** Structured data goes in `ctx.storage`; extension-owned files go under `.pstdio/extension-storage/<publisher>.<name>/`. Read [Storage results and writes](references/extension-api.md#storage-results-and-writes) and [Storage and workspace APIs](references/host-storage-and-workspaces.md). Save first, then emit the change event, then return the saved value.
@@ -31,7 +31,7 @@ For a new extension, follow the public walkthrough first: [Write an extension](h
    - For files such as images, logs and generated HTML, use `ctx.storage.files` (blobs), `ctx.extensionFiles`, or a declared artifact mount. Keep only the file's ID or path in the record. Do not split one large value across many records to fit under the limits. See [Keep records small](references/host-storage-and-workspaces.md#keep-records-small).
 5. **Wire native actions and navigation.** Toolbar, row, and selection actions call commands. Row and selection actions pass `rowId` or `rowIds`; `onRowActivate` receives the `row`. See [Native actions](references/native-actions.md) and [Table and board actions](references/extension-api.md#table-and-board-actions-receive-ids-activation-receives-the-row). Request navigation with `ctx.navigation.open(target)` and give every target an explicit page or panel.
 6. **Use a webview only when native views cannot express the content.** Read [Webviews](references/webviews.md).
-   For typed clients, host props, structured errors, query refresh, outcomes, and resource pages, read [Client contracts](references/client-contracts.md). These are SDK 0.44 APIs on `main`; check the installed SDK before you use them.
+   For typed clients, host props, structured errors, query refresh, outcomes, and resource pages, read [Client contracts](references/client-contracts.md).
 7. **Implement the smallest useful change.**
    - Keep identity in `package.json`. Export one default `defineExtension({ ... })` from `extension.ts`.
    - Use `packageAsset("./path", import.meta.url)` for every shipped file. Keep paths inside the package.

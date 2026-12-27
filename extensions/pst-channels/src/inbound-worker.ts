@@ -103,7 +103,7 @@ const getAdmission = async (
   if (!files) return null;
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
 
-  const { text, attachments } = await slackRequest(ctx, event, files, planOpening);
+  const { text, attachments } = await slackRequest(ctx, event, files, planOpening, !!binding.agentTarget);
   const join = await steering(ctx.storage, event);
   if (!(await allow())) return null;
   // Receipt recovery, Slack audience verification and the live binding

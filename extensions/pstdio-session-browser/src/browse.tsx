@@ -67,17 +67,15 @@ function starterTag(session: ExtensionSession) {
     return [{ id: "agent", icon: "bot", label: "", tooltip: "Started by another agent" }];
 }
 
-const sessionNodes = async (
+const sessionNodes = (
   ctx: ExtensionContextBase,
   sessions: Awaited<ReturnType<typeof ctx.sessions.query>>["items"],
   pinned: boolean,
   side: boolean,
 ) => {
-  const pins = await readSessionPins(ctx, sessions);
   const nodes: TreeNode[] = [];
   let date = "";
   for (const session of sessions) {
-    if (pins.get(session.id) !== pinned) continue;
     const activityDate = sessionActivityDate(session);
     const day = activityDate.toLocaleDateString(undefined, {
       dateStyle: "medium",
@@ -114,34 +112,40 @@ const sessionNodes = async (
   }
   return nodes;
 };
-const queryPage = async (
-  ctx: ExtensionContextBase,
-  input: TreeRendererQueryParams,
-  widget: boolean,
-  cursor?: string,
-) => {
-  const workspaceId = input.renderer.resource?.type === "workspace" ? input.renderer.resource.id : undefined;
-  const page = await ctx.sessions.query({
+const sessionScope = (input: TreeRendererQueryParams) => ({
+  workspaceId: input.renderer.resource?.type === "workspace" ? input.renderer.resource.id : undefined,
+  filter: input.filter?.trim() || undefined,
+});
+
+const queryPage = (ctx: ExtensionContextBase, input: TreeRendererQueryParams, cursor?: string) => {
+  const { workspaceId, filter } = sessionScope(input);
+  return ctx.sessions.query({
     limit: 50,
     orderBy: "lastActivity",
     workspaceId,
-    search: input.filter?.trim() || undefined,
+    search: filter,
     ...(cursor ? { cursor } : {}),
   });
-  const nodes = await sessionNodes(ctx, page.items, false, widget || Boolean(workspaceId));
-  return { nodes, workspaceId, nextCursor: page.nextCursor ?? undefined };
 };
 export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererPageParams, widget = false) => {
+  const scope = sessionScope(input);
+  const side = widget || Boolean(scope.workspaceId);
   if (input.cursor.startsWith("pinned:")) {
-    const workspaceId = input.renderer.resource?.type === "workspace" ? input.renderer.resource.id : undefined;
-    const page = await readPinnedSessions(ctx, workspaceId, input.filter?.trim(), input.cursor.slice(7));
+    const page = await readPinnedSessions(ctx, { ...scope, cursor: input.cursor.slice(7) });
     return {
-      nodes: await sessionNodes(ctx, page.items, true, widget || Boolean(workspaceId)),
+      nodes: sessionNodes(ctx, page.items, true, side),
       nextCursor: page.nextCursor ? `pinned:${page.nextCursor}` : undefined,
     };
   }
-  const { nodes, nextCursor } = await queryPage(ctx, input, widget, input.cursor);
-  return { nodes, nextCursor };
+  const page = await queryPage(ctx, input, input.cursor);
+  const pins = await readSessionPins(ctx, page.items);
+  const nodes = sessionNodes(
+    ctx,
+    page.items.filter((session) => !pins.get(session.id)),
+    false,
+    side,
+  );
+  return { nodes, nextCursor: page.nextCursor ?? undefined };
 };
 // Dropping next to a pinned session pins or reorders the dragged one there; dropping anywhere
 // outside Pinned, including the empty tree background, unpins it.
@@ -193,9 +197,13 @@ export const browse = async (
   input: TreeRendererQueryParams,
   widget = false,
 ): Promise<TreeViewSection[]> => {
-  const { nodes, workspaceId, nextCursor } = await queryPage(ctx, input, widget);
-  const pinned = await readPinnedSessions(ctx, workspaceId, input.filter?.trim());
-  const pinnedNodes = await sessionNodes(ctx, pinned.items, true, widget || Boolean(workspaceId));
+  const scope = sessionScope(input);
+  const { workspaceId } = scope;
+  const side = widget || Boolean(workspaceId);
+  const pinned = await readPinnedSessions(ctx, { ...scope, history: queryPage(ctx, input) });
+  const nextCursor = pinned.historyCursor;
+  const nodes = sessionNodes(ctx, pinned.history, false, side);
+  const pinnedNodes = sessionNodes(ctx, pinned.items, true, side);
   const hasHistory = Boolean(nodes.length || nextCursor || pinnedNodes.length || pinned.nextCursor);
   const history: TreeNode[] =
     pinnedNodes.length && !nodes.length && !nextCursor

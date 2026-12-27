@@ -71,26 +71,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
     c.header("cache-control", "no-store");
     return c.json(await service.publisherIdentity(c.req.raw.signal), 200);
   });
-  routes.openapi(
-    createRoute({
-      method: "post",
-      path: "/account/projects/{id}/devices/{deviceId}/commands",
-      tags,
-      request: {
-        params: params.extend({ deviceId: z.string().min(1) }),
-        body: { required: true, ...json(deviceCommandSchema) },
-      },
-      responses: {
-        ...responses,
-        413: { description: "The encoded remote command exceeds 64 MiB.", ...json(z.object({ error: z.string() })) },
-      },
-    }),
-    async (c) => {
-      const { id, deviceId } = c.req.valid("param");
-      const result: unknown = await service.sendDeviceCommand(id, deviceId, c.req.valid("json"), c.req.raw.signal);
-      return c.json(result, 200);
-    },
-  );
+  registerDeviceCommands(routes, service);
   routes.openapi(
     createRoute({
       method: "post",
@@ -255,4 +236,34 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
   );
   registerCloudProjectRoutes(routes, service);
   return routes;
+};
+
+const registerDeviceCommands = (routes: OpenAPIHono<AppBindings>, service: ReturnType<typeof createNativeAccount>) => {
+  routes.openapi(
+    createRoute({
+      method: "post",
+      path: "/account/projects/{id}/devices/{deviceId}/commands",
+      tags,
+      request: {
+        params: params.extend({ deviceId: z.string().min(1) }),
+        body: { required: true, ...json(deviceCommandSchema) },
+      },
+      responses: {
+        ...responses,
+        413: { description: "The encoded remote command exceeds 64 MiB.", ...json(z.object({ error: z.string() })) },
+      },
+    }),
+    async (c) => {
+      const { id, deviceId } = c.req.valid("param");
+      const command = c.req.valid("json");
+      if (
+        command.type === "session.approve" &&
+        command.input.decision === "approve" &&
+        (!c.get("invocationHuman") || c.req.header("x-pstdio-invocation-token") !== undefined)
+      )
+        return c.json({ error: "Verified owner approval required." }, 400);
+      const result: unknown = await service.sendDeviceCommand(id, deviceId, command, c.req.raw.signal);
+      return c.json(result, 200);
+    },
+  );
 };

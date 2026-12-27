@@ -25,7 +25,7 @@ test("context destinations keep independent side tabs for the same agent", async
 test("Activity shows the next three enabled routines in order", async () => {
   const { ctx, agent } = await routineFixture();
   const initial = await ctx.storage.records.query({ kind: "routines", limit: 100 });
-  const routines = [await readRoutine(ctx, String(initial.rows[0]!.value.id))];
+  const routines = await Promise.all(initial.rows.map(({ value }) => readRoutine(ctx, String(value.id))));
   for (const time of ["22:00", "03:45", "16:00", "09:20", "10:00"]) {
     routines.push(
       await createRoutine(ctx, { agentId: agent.id, name: `Task ${time}`, time, timezone: "UTC", prompt: "Review" }),

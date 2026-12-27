@@ -167,7 +167,12 @@ export const createCommonCommandApis = (
       },
       ...createScopedHostApis(
         deps,
-        { ...input, source: enabledSource.installedSource, extensionOwner },
+        {
+          ...input,
+          ownerApproval: input.ownerApproval || authority?.subject?.kind === "human",
+          source: enabledSource.installedSource,
+          extensionOwner,
+        },
         { connections, terminal },
         runtimeDeps,
         scope,

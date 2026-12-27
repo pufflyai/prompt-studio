@@ -140,7 +140,7 @@ test("new configuration refuses executable-check input without saving a routine"
     } as never),
   ).rejects.toThrow();
   expect(
-    (await f.ctx.storage.records.query({ kind: "routines", limit: 100 })).rows.map((row) => row.value.name),
-  ).toEqual(["Check project status"]);
+    (await f.ctx.storage.records.query({ kind: "routines", limit: 100 })).rows.map((row) => row.value.name).sort(),
+  ).toEqual(["Check project status", "Review memories and instructions"]);
   expect(f.processes()).toBe(0);
 });

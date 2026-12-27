@@ -51,6 +51,7 @@ const withSessionOwnership = (terminal: ExtensionTerminalApi, scope: InvocationS
 export const createScopedHostApis = (
   deps: ExtensionsRouteDeps,
   input: {
+    ownerApproval?: boolean;
     project: ExtensionProjectContext;
     extensionId: string;
     projectId: string;
@@ -93,6 +94,7 @@ export const createScopedHostApis = (
 
   return {
     sessions: createSessionsApi(deps, {
+      ownerApproval: input.ownerApproval,
       extensionId: input.extensionId,
       projectId: input.projectId,
       project: input.project,

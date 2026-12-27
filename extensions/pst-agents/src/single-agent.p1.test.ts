@@ -192,7 +192,7 @@ test("Activity creates Supervisor once with project defaults and leaves checks p
   expect((await readIdentity(f.storage, id!)).markdown).toBe(supervisorInstructions);
   expect((await f.storage.records.query({ kind: "agents", limit: 100 })).rows).toHaveLength(1);
   const checks = await f.storage.records.query({ kind: "routines", limit: 100 });
-  expect(checks.rows.map((row) => row.value.enabled)).toEqual([false]);
+  expect(checks.rows.map((row) => row.value.enabled)).toEqual([false, false]);
 });
 
 test("setup rejects configurations that cannot launch from the project folder", async () => {

@@ -43,7 +43,7 @@ export const ExtensionDetailControls = (props: ExtensionDetailControlsProps) => 
       {(extension.canUpgrade || extension.hasPublishedAlternative || upgradeAction) && (
         <ExtensionActionButton
           variant="primary"
-          size="2xs"
+          size="sm"
           onAction={onUpgrade}
           action={upgradeAction}
           onDismiss={onDismissUpgrade}
@@ -59,7 +59,7 @@ export const ExtensionDetailControls = (props: ExtensionDetailControlsProps) => 
       {showReload && (
         <Button
           variant="primary"
-          size="2xs"
+          size="sm"
           onClick={onReload}
           loading={reloading}
           disabled={sourceDisabled}

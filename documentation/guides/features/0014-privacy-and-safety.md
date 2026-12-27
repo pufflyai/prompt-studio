@@ -36,8 +36,8 @@ Mark a command with `automation: true` only when your extension needs to enqueue
 ## Learn more
 
 - [Extensions](../concepts/0002-extensions.md#trust) explains what an installed extension can access.
-- [Named connections](../../references/extensions/0003-command-and-process-api.md#named-connections) shows a full `defineConnection` example.
+- [Named connections](../../references/extensions/0033-connections.md#named-connections) shows a full `defineConnection` example.
 - [Webviews and storage](../../references/extensions/0005-webview-and-storage-api.md#host-context-and-capability-errors) covers capability errors.
 - [Manifest and installation](../../references/extensions/0002-manifest-and-installation.md#trust) describes how extensions are installed and loaded.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-27*

@@ -185,6 +185,7 @@ test.describe
       await localRow.click();
       await expect(page.getByTestId("extension-detail")).toBeVisible();
       const heldReads = await holdProjectExtensionReads(page);
+      await page.getByTestId("extension-manage").click();
       await page.getByTestId("extension-delete").click();
       const dialog = page.getByRole("dialog").last();
       const deleteResponse = page.waitForResponse(

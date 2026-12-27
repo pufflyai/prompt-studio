@@ -4,7 +4,7 @@ Every extension is a package with a `package.json` manifest and an entry file. T
 
 ## Package Manifest
 
-Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension that only targets these hosts can declare `"engines": { "pst": "^0.6.8" }` and `"pst": { "scope": "repo" }`.
+Hosts with the short manifest syntax accept `engines.pst` and the matching `pst` settings block. To opt in, use `engines.pst` alone for the host API range. For example, an extension targeting API 0.7 preview hosts can declare `"engines": { "pst": "^0.7.0" }` and `"pst": { "scope": "repo" }`.
 
 For a new release, **every** range in `engines.pst` must start at 0.6.8 or later. This includes each term separated by `||`. The registry rejects incompatible uploads, including prebuilt archives. Packaging leaves the manifest unchanged. The publisher can upload the exact same archive again to restore missing catalog details for an existing release. Changing any bytes requires a new version.
 
@@ -300,14 +300,10 @@ destination in `error.details` for step 3 below. Retry only after approval.
    changes to the chosen folder require fresh review. For an upload, use the
    same files you inspected. Keep the same install name throughout.
 
-### Migrate a custom catalog
+### Use a private registry
 
-Remove `PSTDIO_EXTENSION_CATALOG`, `PSTDIO_SIGNED_EXTENSION_CATALOG` and
-`PSTDIO_EXTENSION_CATALOG_TRUST_FILE` from the host environment. Remove legacy
-Git values of `PSTDIO_EXTENSION_RELEASE_REF`. For a private PSX registry, set
-`PSTDIO_EXTENSION_RELEASE_REF=psx:https://your-registry.example` before restarting
-the host. Without an override, the host uses public PSX. Legacy selectors block
-catalog operations until corrected. Installed tools remain usable.
+Set `PSTDIO_EXTENSION_RELEASE_REF=psx:https://your-registry.example` in the host
+environment, then restart the host. Without it, the host uses public PSX.
 
 Publish packages to PSX or share them directly by folder or GitHub URL.
 Use full IDs for [CLI installs](../cli/0011-extensions.md#install-and-update).
@@ -369,7 +365,7 @@ methods reach the host's handle in call order once it opens, without waiting for
 `exited` are the host's promises, and its output arrives as `Uint8Array` chunks. The handle's `id`
 is created in the worker, so it differs from the host's own id. The host still ends a terminal
 session when the call that opened it ends, and a spawned child when its
-[lifetime](0003-command-and-process-api.md#streaming-processes) ends. Harness contexts also reach
+[lifetime](0032-processes.md#streaming-processes) ends. Harness contexts also reach
 `targetFiles.readText`.
 
 `ids.create`, `records.id` (also inside
@@ -477,7 +473,7 @@ settings and enter the values you want to use.
 Locally changed code, a different origin, and names inherited from the launch environment
 need fresh permission after a source change. Grants saved before origin tracking remain tied
 to the exact source. The host stores grant metadata locally, outside synced project files. The extension requests a granted name per child with `envFromHost`; see
-[Host environment values](0003-command-and-process-api.md#host-environment-values).
+[Host environment values](0032-processes.md#host-environment-values).
 
 A grant controls which values reach a child. It does not limit file access: the extension and its
 children still run as your account and can read the same files you can.
@@ -749,4 +745,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-12-18*
+*Updated at: 2026-12-27*

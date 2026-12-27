@@ -1511,7 +1511,7 @@ test("Activity lists queued wakes alongside routines by local due time and remov
   const f = await fixture();
   const read = async () => (await activityList.run(f.ctx, { agentId: f.agent.id })).upcoming;
   const routines = await read();
-  expect(routines).toHaveLength(1);
+  expect(routines).toHaveLength(2);
   // Jobs on other devices can fill the first page in creation order.
   for (let i = 0; i < 100; i++)
     f.jobs.set(`other-${i}`, { id: `other-${i}`, status: "queued", notBefore: f.task.at } as AutomationRun);
@@ -1529,5 +1529,5 @@ test("Activity lists queued wakes alongside routines by local due time and remov
   const last = { id: later.wakeId, kind: "wake" as const, title: f.task.prompt, dueAt: later.notBefore! };
   expect(await read()).toEqual([waiting, first, ...routines, last].sort((a, b) => a.dueAt.localeCompare(b.dueAt)));
   await cancelScheduledWake.run(f.ctx, { wakeId: soon.wakeId });
-  expect(await read()).toEqual([waiting, ...routines, last]);
+  expect(await read()).toEqual([waiting, ...routines, last].sort((a, b) => a.dueAt.localeCompare(b.dueAt)));
 });

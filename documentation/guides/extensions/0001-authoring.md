@@ -78,7 +78,7 @@ Create `package.json`:
     "lint": "bun check"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.43.1"
+    "@pstdio/sdk": "0.53.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
@@ -540,6 +540,6 @@ describes allocation, current identities, aliases, and change events available o
 
 ## Project Home on main
 
-The default `pstdio.home` extension owns the project home presentation. It uses public session/workspace queries, webview commands and navigation. Prompt Studio directly configures its ordinary Home page as the project default. If Home is disabled or uninstalled, the dashboard uses its existing empty-panel UI. See [dashboard commands and session ordering](../../references/extensions/0004-contribution-api.md#dashboard-commands-and-session-ordering-api-031-on-main).
+The default `pstdio.home` extension owns the project home presentation. It uses public session/workspace queries, webview commands and navigation. Prompt Studio directly configures its ordinary Home page as the project default. If Home is disabled or uninstalled, the dashboard uses its existing empty-panel UI. See [dashboard commands and session ordering](../../references/extensions/0039-project-setup.md#dashboard-commands-and-session-ordering).
 
 *Updated at: 2026-12-15*

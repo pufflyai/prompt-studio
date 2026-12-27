@@ -1,7 +1,7 @@
 import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
-import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
+import { isInterval, nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
 import { retainRoutineReply } from "./routine-report";
 import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
@@ -37,7 +37,7 @@ function nextScheduledTime(
   )
     return routine.nextDueAt;
   // Switching interval length must never bring the next check forward over cancelled runs.
-  if (routine.cadence && routine.cadence !== "daily" && cadence && cadence !== "daily")
+  if (isInterval(routine.cadence) && isInterval(cadence))
     return nextOccurrence(
       time,
       timezone,
@@ -63,7 +63,7 @@ export async function configureRoutine(
     name: input.name ?? routine.name,
     overlap: input.overlap ?? routine.overlap,
   });
-  if (settings.cadence !== "daily" && (settings.time !== routine.time || settings.timezone !== routine.timezone))
+  if (isInterval(settings.cadence) && (settings.time !== routine.time || settings.timezone !== routine.timezone))
     throw new Error(
       "An interval routine has no daily time or time zone. Keep its saved schedule when editing the prompt.",
     );

@@ -12,6 +12,7 @@ import { createRecordFilesApi } from "./blobs";
 import type { createCommonCommandApis } from "./common-apis";
 import { createRecordsResourcesApi } from "./records-resources";
 import { createRecordsStorageApi } from "./records-storage";
+import { createAccessCheck } from "./resource-access";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
 import { resourceReadSignal } from "./resource-read-signal";
 import { createSessionActions } from "./session-actions";
@@ -57,6 +58,7 @@ export const createRecordsCommandEnvironment = (options: {
         signal: scope?.signal,
       }),
     });
+    const signal = resourceReadSignal(scope);
     const result = {
       ...apis,
       sessions: {
@@ -70,7 +72,15 @@ export const createRecordsCommandEnvironment = (options: {
         }),
       },
       storage,
-      resources: createRecordsResourcesApi(deps, { ...input, signal: resourceReadSignal(scope) }, access),
+      resources: {
+        ...createRecordsResourcesApi(deps, { ...input, signal }, access),
+        checkAccess: createAccessCheck(deps, {
+          projectId: input.projectId,
+          extensionId: input.extensionId,
+          signal,
+          authority,
+        }),
+      },
     };
     return input.resourceLinksReadOnly ? restrictResourceLinkMutations(result) : result;
   };

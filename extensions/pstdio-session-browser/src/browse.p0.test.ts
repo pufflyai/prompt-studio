@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { projectRecordId } from "@pstdio/sdk/data";
 import { makeCommandContext } from "@pstdio/sdk/testing";
-import { browse, browsePage, pinDroppedSession, search } from "./browse";
+import { browse, browsePage, browseWidget, pinDroppedSession, search } from "./browse";
 import { sessionNickname } from "./session-nickname";
 import { setSessionPinned } from "./session-pins";
 import { sessionStorage } from "./session-storage.test-fixture";
@@ -342,4 +342,40 @@ test("pinned sessions reorder by drop position and unpin when dragged out of Pin
   await pinDroppedSession(ctx, { renderer, source: await row("a"), target: history[0]!, position: "inside" });
   await pinDroppedSession(ctx, { renderer, source: await row("b"), target: await row("c"), position: "before" });
   expect(await pinnedIds()).toEqual(["d"]);
+});
+
+test("the widget reuses recent sessions and resolves older pins in one bounded query in saved order", async () => {
+  const storage = sessionStorage();
+  const project = storage;
+  await project.records.commit({
+    operationId: project.records.ids.create(),
+    edits: ["old", "recent", "older", "removed"].map((id, order) => ({
+      kind: "pin",
+      id: projectRecordId("proj-1", `pin:${id}`),
+      replace: { pinnedSessionId: id, order, pinned: true },
+    })),
+  });
+  const session = (id: string) => ({ id, title: id, status: "completed", updatedAt: new Date().toISOString() });
+  const queries: string[][] = [];
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      sessions: {
+        query: async (input) => {
+          if (!input?.ids) return { items: [session("new"), session("recent")] as never, nextCursor: "more" };
+          queries.push(input.ids);
+          return { items: [session("older"), session("old")] as never, nextCursor: null };
+        },
+        get: async () => {
+          throw new Error("Opening the widget waited for a single session");
+        },
+      },
+    },
+  });
+  const [pinned, history] = await browseWidget(ctx, { renderer: { rendererId: "widget-list" } });
+  expect(queries).toEqual([["old", "older", "removed"]]);
+  expect(pinned!.nodes.map((node) => node.id)).toEqual(["old", "recent", "older"]);
+  expect(history!.nodes.filter((node) => node.resource).map((node) => node.id)).toEqual(["new"]);
+  expect(history!.nextCursor).toBe("more");
 });

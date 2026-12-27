@@ -136,16 +136,54 @@ export const pinSession = defineCommand({
   },
   run: setSessionPinned,
 });
-export const readPinnedSessions = async (
-  ctx: ExtensionContextBase,
-  workspaceId?: string,
-  filter?: string,
-  cursor?: string,
-) => {
-  const { pins, nextCursor } = await readPinPage(ctx.storage, cursor);
-  const sessions = await Promise.all(pins.map((pin) => ctx.sessions.get(pin.sessionId)));
+
+const comparePins = (left: Pin, right: Pin) => {
+  const a = left.order ?? Infinity;
+  const b = right.order ?? Infinity;
+  if (a !== b) return a - b;
+  if (left.sessionId === right.sessionId) return 0;
+  return left.sessionId < right.sessionId ? -1 : 1;
+};
+
+interface PinQuery {
+  workspaceId?: string;
+  filter?: string;
+  cursor?: string;
+  history?: ReturnType<ExtensionContextBase["sessions"]["query"]>;
+}
+
+export const readPinnedSessions = async (ctx: ExtensionContextBase, input: PinQuery = {}) => {
+  const storage = ctx.storage;
+  const [page, history] = await Promise.all([readPinPage(storage, input.cursor), input.history]);
+  const sessions = new Map(history?.items.map((session) => [session.id, session]));
+  const indexed = new Set(page.pins.map((pin) => pinKey(ctx, pin.sessionId)));
+  // One snapshot for both sections. Each page contributes at most 50 of the 100 allowed keys.
+  const keys = new Set(indexed);
+  for (const id of sessions.keys()) keys.add(pinKey(ctx, id));
+  const records = keys.size ? await storage.records.getMany([...keys]) : [];
+  const saved = records.flatMap((row) => {
+    if (row?.kind !== "pin" || row.value.pinned !== true || typeof row.value.pinnedSessionId !== "string") return [];
+    return [
+      {
+        recordId: row.id,
+        sessionId: row.value.pinnedSessionId,
+        order: typeof row.value.order === "number" ? row.value.order : undefined,
+      },
+    ];
+  });
+  const pinned = new Set(saved.map((pin) => pin.sessionId));
+  // A concurrent pin can already be in the history batch. With multiple pages it belongs on its own page.
+  const complete = !input.cursor && !page.nextCursor;
+  const pins = saved.filter((pin) => complete || indexed.has(pin.recordId)).sort(comparePins);
+  const ids = pins.map((pin) => pin.sessionId).filter((id) => !sessions.has(id));
+  if (ids.length) {
+    const missing = await ctx.sessions.query({ ids, limit: ids.length });
+    for (const session of missing.items) sessions.set(session.id, session);
+  }
+  const { workspaceId, filter } = input;
   return {
-    items: sessions
+    items: pins
+      .map((pin) => sessions.get(pin.sessionId))
       .filter((session) => session != null)
       .filter(
         (session) =>
@@ -153,6 +191,8 @@ export const readPinnedSessions = async (
           (!workspaceId || session.workspaceId === workspaceId) &&
           (!filter || session.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase())),
       ),
-    nextCursor,
+    nextCursor: page.nextCursor ?? undefined,
+    history: history?.items.filter((session) => !pinned.has(session.id)) ?? [],
+    historyCursor: history?.nextCursor ?? undefined,
   };
 };
