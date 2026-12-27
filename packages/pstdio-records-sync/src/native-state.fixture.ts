@@ -18,7 +18,12 @@ import {
 } from "pstdio-records";
 
 /** This relay case owns its real Core/file setup; only its prepared signing capability is injected. */
-export const nativeStateFixture = async (scope: { projectId: string; spaceKey: string; device: string }) => {
+export const nativeStateFixture = async (scope: {
+  projectId: string;
+  spaceKey: string;
+  device: string;
+  changes?: Save["changes"];
+}) => {
   const root = await mkdtemp(join(tmpdir(), "records-native-relay-"));
   const schema = { "example/item": { text: ["/body"] } };
   const binding: NativeFieldBinding = {
@@ -103,7 +108,14 @@ export const nativeStateFixture = async (scope: { projectId: string; spaceKey: s
       draftUUID: crypto.randomUUID(),
     });
     const update = textEdit(opened.state, "abcA", opened.context.writer.clientID);
-    const ready = await engine.submit({ admission, context: opened.context, signer, memberSequence: 1, update });
+    const ready = await engine.submit({
+      admission,
+      context: opened.context,
+      signer,
+      memberSequence: 1,
+      update,
+      changes: scope.changes,
+    });
     if (ready.kind !== "ready") throw new Error("Expected the ordinary native relay carrier");
     return {
       root,

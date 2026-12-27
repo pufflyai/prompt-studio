@@ -5,15 +5,17 @@ import type { RecordAssetCacheCleanup, ScopedAssetDescriptor } from "./asset-typ
 import { assetUseKey, batchAssetUses, pageAssetUses, scopedAssetDescriptorSchema } from "./asset-wire";
 
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
-function* metadata(store: Store, type: InternalAssetMetadata["type"]) {
+function* inventory<T extends { owner: string; operation: string }>(read: (after?: [string, string]) => T[]) {
   let after: [string, string] | undefined;
   while (true) {
-    const page = store.assetMetadataPage(type, after);
+    const page = read(after);
     if (!page.length) return;
     yield* page;
     after = [page.at(-1)!.owner, page.at(-1)!.operation];
   }
 }
+const metadata = (store: Store, type: InternalAssetMetadata["type"]) =>
+  inventory((after) => store.assetMetadataPage(type, after));
 const retainedAssets = (store: Store) => {
   const keys = new Set<string>();
   const add = (uses: Parameters<typeof assetUseKey>[0][]) => {
@@ -24,6 +26,14 @@ const retainedAssets = (store: Store) => {
     if (row.canon) add(pageAssetUses([{ ...row, val: row.canon }]));
   }
   add(batchAssetUses(store.pending().map((entry) => entry.save)));
+  // A stream replacement removes native saves from the send queue but keeps their original atomic edits.
+  for (const { value } of inventory((after) => store.nativeMetadataInventoryPage("native-carrier", after))) {
+    if (value.type !== "native-carrier" || value.phase !== "retained") continue;
+    const original = store.nativeRetainedPending(value.id);
+    // A file-only recovery body cannot prove which attachments are safe to delete here.
+    if (!original) return undefined;
+    add(batchAssetUses([original.save]));
+  }
   for (const draft of store.retainedAssetDrafts()) add(batchAssetUses([draft]));
   for (const stage of store.retainedAssetStages())
     add(stage.assets.map((asset) => ({ ownerId: stage.ownerId, asset: assetSchema.parse(asset) })));
@@ -42,8 +52,10 @@ interface RetentionPlan {
   removedTransfers: number;
 }
 const retentionPlan = (store: Store) => {
+  const retained = retainedAssets(store);
+  if (!retained) return undefined;
   const plan: RetentionPlan = {
-    retained: retainedAssets(store),
+    retained,
     pages: new Set(Object.values(store.meta().pages)),
     pageBlobs: new Set(),
     keptCipher: new Set(),

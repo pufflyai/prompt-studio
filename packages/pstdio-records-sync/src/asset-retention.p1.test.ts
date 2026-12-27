@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { LocalOrderer, openStore, Replica, type Save } from "pstdio-records";
+import { BUCKETS, LocalOrderer, openStore, Replica, type Save } from "pstdio-records";
 import { assetMetadataEntry, internalAssetOwner } from "./asset-metadata";
 import { createRecordsAssetReferences } from "./asset-references";
 import { pruneRecordAssetMetadata } from "./asset-retention";
 import type { ScopedAssetDescriptor } from "./asset-types";
+import { nativeStateFixture } from "./native-state.fixture";
 
 const asset = (key: string) => ({ sha256: key.repeat(64), byteLength: 3, mediaType: "text/plain" });
 const reference = (key: string, version = key): ScopedAssetDescriptor => ({
@@ -79,6 +80,59 @@ test("drained asset pruning preserves canonical pages, pending, staging and reta
     expect(store.staged(internalAssetOwner("page-assets", ""), "old-page")).toBeUndefined();
   } finally {
     store.close();
+  }
+});
+
+test("refounding keeps the attachment of a retained native save while pruning unrelated assets", async () => {
+  const kept = { ...reference("a"), ownerId: "example" };
+  const unused = { ...reference("b"), ownerId: "example" };
+  const source = await nativeStateFixture({
+    projectId: "project",
+    spaceKey: "shared",
+    device: "device",
+    changes: [{ id: "linked", kind: "example/item", set: { "/file": { $asset: kept.asset } } }],
+  });
+  const { replica, store } = source;
+  try {
+    const references = createRecordsAssetReferences(store);
+    await references.set(kept, null);
+    await references.set(unused, null);
+    const { saves } = await source.assign();
+    replica.online = false;
+    replica.orderer = null;
+    const buckets = Array.from({ length: BUCKETS }, (_, bucket) => bucket);
+    await replica.adopt({
+      buckets,
+      records: buckets.flatMap((bucket) => replica.pageRecords(bucket)),
+      upToSeq: 0,
+      upToPos: 0,
+      epoch: replica.meta().epoch + 1,
+      manifest: "replacement",
+      pages: {},
+      devices: {},
+      refound: true,
+    });
+    expect(store.get("linked")).toBeUndefined();
+    expect(store.pending()).toEqual([]);
+    expect(store.nativeRetainedPending(saves[0]!.id)?.save).toEqual(saves[0]);
+    const removed: string[] = [];
+    const result = await pruneRecordAssetMetadata(store, async ({ assets }) => {
+      removed.push(...assets.map((item) => item.sha256));
+    });
+    expect(removed).toEqual([unused.encrypted.sha256]);
+    expect(result.removedVersions).toBe(1);
+    expect(await references.get(kept.ownerId, kept.asset)).toEqual(kept);
+    expect(await references.get(unused.ownerId, unused.asset)).toBeUndefined();
+
+    // Simulate an unavailable original. Its retained identity still prevents destructive pruning.
+    store.idx.db.query("DELETE FROM pending WHERE id = ?").run(saves[0]!.id);
+    const skipped = await pruneRecordAssetMetadata(store, async () => {
+      throw new Error("Cannot prune without the retained body");
+    });
+    expect(skipped.skipped).toBe(true);
+    expect(await references.get(kept.ownerId, kept.asset)).toEqual(kept);
+  } finally {
+    await source.close();
   }
 });
 
