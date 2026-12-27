@@ -138,7 +138,13 @@ test("team project access is explicit and revocation rotates only the affected s
     expect(afterDeviceRemovalB.project).toHaveLength(2);
     expect(afterDeviceRemovalB.personal).toEqual([...morganB.personal, { generation: 2, secret: expect.any(String) }]);
     expect((await (await keys(alex.token, "project-b")).json()).personal).toEqual(projectBBefore.personal);
+    const departingGrant = await grantIdFor(morgan.token, "project-b");
+    expect(departingGrant).toBeString();
     expect((await request(morgan.token, `${team}/leave`, {})).status).toBe(200);
+    expect((await renew(morgan.token, "project-b", departingGrant)).status).toBe(401);
+    expect(
+      (await request(morgan.token, `/v1/workbenches/project-b/keys${query}&grantId=${departingGrant}`)).status,
+    ).toBe(401);
     expect((await renew(morgan.token, "project-b")).status).toBe(401);
     expect((await (await keys(alex.token, "project-b")).json()).project).toHaveLength(3);
     expect((await (await keys(alex.token, "project-a")).json()).project).toHaveLength(3);
@@ -167,6 +173,16 @@ test("team project access is explicit and revocation rotates only the affected s
     expect((await request(morgan.token, staleKeys)).status).toBe(404);
     expect((await grant("project-b", morgan.accountId, false)).status).toBe(200);
 
+    expect((await grant("project-b", casey.accountId, true)).status).toBe(200);
+    const removedGrant = await grantIdFor(casey.token, "project-b");
+    expect(removedGrant).toBeString();
+    expect((await renew(casey.token, "project-b", removedGrant)).status).toBe(200);
+    const removedKeys = `/v1/workbenches/project-b/keys${query}&grantId=${removedGrant}`;
+    expect((await request(casey.token, removedKeys)).status).toBe(200);
+    expect((await request(alex.token, `${team}/members/${casey.accountId}/remove`, {})).status).toBe(200);
+    expect((await renew(casey.token, "project-b", removedGrant)).status).toBe(401);
+    expect((await request(casey.token, removedKeys)).status).toBe(401);
+
     await manager.restore("restore-before-revocation", beforeRevocation);
     const reopen = async (id: string, subject?: string) =>
       manager.reconcile({
@@ -182,7 +198,7 @@ test("team project access is explicit and revocation rotates only the affected s
     expect((await renew(morganAfterRestore.token, "project-a")).status).toBe(401);
     expect((await renew(morganAfterRestore.token, "project-b")).status).toBe(401);
     const alexAfterRestore = await manager.registerDevice({ accountId: alex.accountId, ...deviceProfile() });
-    expect((await (await keys(alexAfterRestore.token, "project-b")).json()).project).toHaveLength(5);
+    expect((await (await keys(alexAfterRestore.token, "project-b")).json()).project).toHaveLength(6);
   } finally {
     await Promise.all([manager.close(), authentication.close()]);
   }

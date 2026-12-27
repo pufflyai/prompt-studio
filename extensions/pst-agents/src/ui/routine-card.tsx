@@ -1,6 +1,7 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { type Ref, useId, useLayoutEffect, useRef, useState } from "react";
+import type { Routine } from "../routine-config";
 import type { Translate } from "./shared";
 
 const Delete = resolveIconComponent("trash-2");
@@ -32,7 +33,7 @@ export function AddRoutine({
 
 interface RoutineCardProps {
   routine: {
-    cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
+    cadence?: Routine["cadence"];
     name: string;
     time: string;
     timezone: string;
@@ -84,6 +85,7 @@ export function RoutineCard(props: RoutineCardProps) {
     hourly: t("routines.hourly", "Every hour"),
     "every-two-hours": t("routines.twoHours", "Every two hours"),
     "every-four-hours": t("routines.fourHours", "Every four hours"),
+    weekly: `${t("routines.weekly", "Every Monday")} · ${routine.time} · ${routine.timezone}`,
     daily: `${t("routines.daily", "Daily")} · ${routine.time} · ${routine.timezone}`,
   };
   const schedule = schedules[routine.cadence ?? "daily"];

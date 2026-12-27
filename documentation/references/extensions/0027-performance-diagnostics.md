@@ -1,6 +1,6 @@
 # Device performance diagnostics
 
-Status: Published in `@pstdio/sdk` 0.46 previews. The first-party Prompt Studio Performance Monitoring extension (`extensions/pstdio-performance`) is the reference consumer.
+The first-party Prompt Studio Performance Monitoring extension (`extensions/pstdio-performance`) is the reference consumer.
 
 The device host owns monitoring state and collection. An extension uses `createWebviewClient(host).performance` from `@pstdio/sdk/extensions`. It does not access Electron, start process probes, or keep another enabled preference.
 
@@ -18,7 +18,7 @@ Use `await client.performance.retain()` to hold capture ownership while your mon
 
 `setEnabled(boolean)` controls the existing device preference. `pauseExtension(installedExtensionId)` and `resumeExtension(installedExtensionId)` use the host's paused-view state, which the snapshot reports as `pausedExtensionIds`. They do not stop backend commands or sessions.
 
-On `main`, API 0.4.2 adds `client.performance.query()` under `performance.read`. It returns the readonly retained snapshot of the same window controller and collector. Observe it with `useWebviewCommandQuery(query, useWebviewVisibility())`; hiding a view releases optional sampling observation. Accepted `null` means monitoring is off, while initial failure remains unread with an error and failed refresh retains accepted data. Capture ownership still uses `retain()`. Existing `snapshot()` and `subscribe()` stay supported. Publish the matching host and SDK before separately released consumers adopt `query()`.
+`client.performance.query()` (API 0.4.2) works under `performance.read`. It returns the readonly retained snapshot of the same window controller and collector. Observe it with `useWebviewCommandQuery(query, useWebviewVisibility())`; hiding a view releases optional sampling observation. Accepted `null` means monitoring is off, while initial failure remains unread with an error and failed refresh retains accepted data. Capture ownership still uses `retain()`. Existing `snapshot()` and `subscribe()` stay supported.
 
 ## Developer settings
 
@@ -52,7 +52,7 @@ These are gaps in the published API, not choices of the Performance Monitoring e
 
 ## Backend operation instrumentation
 
-The host publishes bounded operation metadata to the process-local Node `diagnostics_channel` named `pstdio.diagnostics.operation` while it has subscribers. Extension backends run in their own workers, which do not see this channel. A verified monitoring extension installed from the configured registry collects these events, together with a profile of the API process, through [`ctx.diagnostics.capture`](0003-command-and-process-api.md#host-diagnostics). The capture subscribes only while it runs. Opening a monitoring view does not subscribe. These backend events are separate from the device snapshot and its sanitized recordings.
+The host publishes bounded operation metadata to the process-local Node `diagnostics_channel` named `pstdio.diagnostics.operation` while it has subscribers. Extension backends run in their own workers, which do not see this channel. A verified monitoring extension installed from the configured registry collects these events, together with a profile of the API process, through [`ctx.diagnostics.capture`](0032-processes.md#host-diagnostics). The capture subscribes only while it runs. Opening a monitoring view does not subscribe. These backend events are separate from the device snapshot and its sanitized recordings.
 
 The event has `kind`, `startedAt` in UTC, and `durationMs`. Host database events also have `id`, optional `parentId`, an optional `origin` with `kind`, `name`, `id` and `projectId`, and a bounded `caller` stack. Command origins identify the canonical command, request origins use the matched route pattern, and instrumented background owners use a static task name. Capture the origin before asynchronous queueing so concurrent callers retain their own identity.
 
@@ -62,4 +62,4 @@ The event has `kind`, `startedAt` in UTC, and `durationMs`. Host database events
 
 Subscribers must bound their own retention and handle malformed events without throwing. Host captures retain the latest 60 seconds subject to a 1,000-event and 512 KiB limit and export the dropped-event count. Raw backend evidence can include source paths and runtime identifiers and stays in its protected local capture store. See the [armed recording commands](../../../extensions/pstdio-performance/README.md#for-agents) for collecting and exporting a spike.
 
-*Updated at: 2026-11-23*
+*Updated at: 2026-12-27*

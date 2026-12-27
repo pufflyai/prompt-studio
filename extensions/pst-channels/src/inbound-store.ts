@@ -274,7 +274,9 @@ const eventReceipt = async (storage: ExtensionStorageApi, message: SlackMessage,
   if (generation === undefined) return { edits: [] };
   const key = sha([message.teamId, message.appId, message.eventId]);
   const receipt = await storage.records.read(storage.records.id(`received/${key}`));
-  const digest = sha([JSON.stringify(message)]);
+  // Profile changes and failed lookups do not change the Slack event being replayed.
+  const { senderName: _senderName, ...payload } = message;
+  const digest = sha([JSON.stringify(payload)]);
   const prior = schemaValue<{ schema: 1; digest: string }>(receipt);
   if (prior) return { decision: prior.digest === digest ? ("persisted" as const) : ("ignored" as const) };
   return {

@@ -20,6 +20,7 @@ import { ExtensionDetail } from "./extension-detail";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 
 interface ExtensionDetailContainerProps {
+  registry?: { url: string; extensionId: string };
   projectId: string | undefined;
   action?: ExtensionActionState;
   sourceChanging?: boolean;
@@ -153,6 +154,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   return (
     <>
       <ExtensionDetail
+        registry={props.registry}
         exporting={exporting}
         onExport={projectId ? () => void handleExport() : undefined}
         workbench={workbench}
@@ -196,7 +198,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
           setDeleteUserData(false);
         }}
         onDelete={handleUninstall}
-        confirmDisabled={props.sourceChanging}
+        confirmDisabled={props.sourceChanging || Boolean(extension.sourceRestriction)}
         headline={t("projectSettings.extensionsPanel.deleteConfirm.headline")}
         notificationText={t(
           extension.scope === "global"
@@ -206,6 +208,12 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
         )}
         buttonText={t("projectSettings.extensionsPanel.deleteConfirm.button")}
       >
+        {!extension.choiceRestriction &&
+          t(
+            extension.enabled
+              ? "projectSettings.extensionsPanel.detail.disableInstead"
+              : "projectSettings.extensionsPanel.detail.alreadyDisabled",
+          )}
         {errorNotice}
         <Checkbox checked={deleteUserData} onCheckedChange={(details) => setDeleteUserData(details.checked === true)}>
           {t("projectSettings.extensionsPanel.deleteConfirm.deleteDataLabel")}

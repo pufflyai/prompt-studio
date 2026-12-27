@@ -1,8 +1,7 @@
-# Typed client contracts in 0.44
+# Typed client contracts
 
-Use this reference when the project has the published 0.44 SDK. Keep extension adoption in a
-separate PR from SDK changes. Declare the supported extension API range after checking the
-published SDK, then typecheck and install the extension against that package.
+Use the typed webview client from the SDK. Typecheck and install the extension against the published
+SDK version it declares.
 
 ## Choose the typed method
 
@@ -71,8 +70,6 @@ unchanged.
 Use resources for links. Use a named file handle when the published storage API supports it.
 Check the published storage types before migrating draft files.
 
-The 0.44 release retains old calls and fields. Remove aliases only after every caller adopts the
-published replacement and the next breaking release permits removal. Check the
-[removal inventory](https://github.com/pufflyai/prompt-studio/blob/main/documentation/references/extensions/0020-api-0-3-removal-inventory.md)
-and [release plan](https://github.com/pufflyai/prompt-studio/blob/main/documentation/references/extensions/0024-simplification-release-plan.md)
-before changing compatibility behavior.
+Old calls and fields stay available until a breaking release removes them. Before you change
+compatibility behavior, check which release has which API in
+[API versioning](https://prompt.studio/docs/references/extensions/api-versioning/#versions-in-current-releases).
