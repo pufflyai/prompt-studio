@@ -1,6 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { restoreDocumentFields, separateDocumentFields, visibleStates } from "../core/document-fields";
-import type { RecordState, Save } from "../core/types";
+import { isUnder } from "../core/paths";
+import { indexedMetadataPaths } from "../core/query-shape";
+import type { JsonObject, KindSchema, RecordState, Save } from "../core/types";
 import { decodeTexts } from "./codec";
 import { DocumentFiles } from "./document-files";
 
@@ -15,6 +17,14 @@ type StoredSave = Save | { documentFile: string };
 /** Hydrate only selected rows. Metadata predicates and seeks continue to use items.val directly. */
 export const visibleJson = "CASE WHEN typeof(texts)='text' THEN document_value(val,texts) ELSE val END";
 
+// Keep the document file authoritative. Mirror just the fields needed by SQLite expression indexes.
+const indexValue = (value: JsonObject, fields: DocumentData["fields"], paths: string[]) => {
+  const projection: Record<string, string> = {};
+  for (const [path, text] of Object.entries(fields))
+    projection[path] = paths.some((index) => path === index || isUnder(path, index)) ? text : "";
+  return JSON.stringify(restoreDocumentFields(value, projection));
+};
+
 export class DocumentStorage extends DocumentFiles {
   constructor(path: string, db: Database) {
     super(path, db);
@@ -22,15 +32,21 @@ export class DocumentStorage extends DocumentFiles {
       const data: DocumentData = this.read(ref);
       return JSON.stringify(restoreDocumentFields(JSON.parse(val), data.fields));
     });
+    db.function("document_index_value", { directOnly: true }, (val: string, ref: string, paths: string) => {
+      const data: DocumentData = this.read(ref);
+      return indexValue(JSON.parse(val), data.fields, JSON.parse(paths));
+    });
   }
 
-  split(record: RecordState) {
+  split(record: RecordState, definition?: KindSchema) {
     const visible = separateDocumentFields(record.val, visibleStates(record));
     const texts = record.texts ?? {};
     const canonical = record.canon ? separateDocumentFields(record.canon, texts) : undefined;
     const external = Object.keys(texts).length || Object.keys(visible.fields).length;
     return {
-      val: JSON.stringify(visible.value),
+      val: external
+        ? indexValue(visible.value, visible.fields, indexedMetadataPaths(definition))
+        : JSON.stringify(visible.value),
       canon: canonical ? JSON.stringify(canonical.value) : null,
       texts: external ? this.write({ fields: visible.fields, canonical: canonical?.fields, texts }) : null,
     };

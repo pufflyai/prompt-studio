@@ -9,6 +9,8 @@ const bundle = () => ({
       kinds: ["planner/ticket"],
       fields: {
         aliases: { type: "array", path: ["aliases"] },
+        title: { type: "string", path: ["title"] },
+        status: { type: "string", role: "key", path: ["status"] },
         count: { type: "number", derive: { kind: "expression", expression: { literal: 1 } } },
       },
     },
@@ -98,22 +100,31 @@ test("array overlap is not silently admitted as an unrelated maintained scalar c
   expect(failure(condition)).toMatchObject({ code: "model_input_invalid" });
 });
 
-test("conditional review sums retain their scalar boundary rather than acquire an unprepared array predicate", () => {
+const conditionalSum = (when: unknown) => {
   const definition = bundle();
-  const metric = {
+  return {
     ...definition,
     plans: {
       all: {
         ...definition.plans.all,
-        summaries: {
-          count: {
-            metrics: {
-              count: { operation: "sum", field: "count", when: { field: "aliases", op: "overlaps", value: ["old"] } },
-            },
-          },
-        },
+        summaries: { count: { metrics: { count: { operation: "sum", field: "count", when } } } },
       },
     },
   };
+};
+
+test("conditional review sums refuse unprepared array predicates", () => {
+  const metric = conditionalSum({ field: "aliases", op: "overlaps", value: ["old"] });
   expect(failure(metric)).toMatchObject({ code: "model_shape_unsupported" });
+});
+
+test("conditional sums check presence only on stored scalar fields, including nested predicates", () => {
+  for (const op of ["missing", "empty", "notEmpty"]) {
+    for (const field of ["title", "aliases"]) {
+      const predicate = { field, op };
+      for (const when of [predicate, { not: { any: [predicate] } }])
+        expect(failure(conditionalSum(when))).toMatchObject({ code: "model_shape_unsupported" });
+    }
+    expect(failure(conditionalSum({ field: "status", op }))).toBeUndefined();
+  }
 });

@@ -205,3 +205,52 @@ test("a killed writer leaves the previous document and draft intact until their 
   expect(recovered.store.get("id")?.val.body).toBe("saved draft");
   expect(recovered.store.pending().map((entry) => entry.save)).toEqual([first]);
 });
+
+test("former text fields become seekable metadata without losing unindexed documents", async () => {
+  const author = open();
+  author.orderer = new LocalOrderer();
+  const values = { body: "Zulu", nested: { "a/b": "kept outside" } };
+  author.saveValue("a", kind, values);
+  author.saveValue("b", kind, { body: "Alpha" });
+  await author.store.durable();
+  const indexed = { [kind]: { indexes: [["body"]] } };
+  const query = { kind, orderBy: "/body", limit: 1 };
+  const check = (r: Replica) => {
+    expect(r.store.get("a")?.val.body).toBe("Zulu");
+    expect(r.store.query({ kind, where: { body: "Zulu" }, limit: 2 }).rows.map((row) => row.id)).toEqual(["a"]);
+    const first = r.store.query(query);
+    expect(first.rows.map((row) => row.id)).toEqual(["b"]);
+    expect(r.store.query({ ...query, after: first.next! }).rows.map((row) => row.id)).toEqual(["a"]);
+    expect(r.store.countMatching({ kind, groupBy: "body" })).toEqual({ Alpha: 1, Zulu: 1 });
+    expect(r.store.idx.explain(query).join(" ")).toContain("ixk_");
+    expect(r.store.idx.db.query("SELECT val FROM items WHERE id='a'").get()).toEqual({
+      val: expect.not.stringContaining("kept outside"),
+    });
+  };
+  author.store.registerKinds(indexed);
+  check(author);
+  author.save([{ id: "a", kind, set: { "/title": "updated" } }]);
+  await author.store.durable();
+  check(author);
+  author.store.close();
+  const restarted = open(roots[0], indexed);
+  check(restarted);
+  restarted.store.registerKinds({ [kind]: { indexes: [["/nested/a~1b"]] } });
+  expect(restarted.store.countMatching({ kind, where: { "nested.a/b": "kept outside" } })).toBe(1);
+  expect(
+    restarted.store.idx.db.query("SELECT json_extract(val, '$.body') AS body FROM items WHERE id='a'").get(),
+  ).toEqual({ body: "" });
+  expect(restarted.store.get("a")?.val).toMatchObject(values);
+});
+
+test("failed metadata promotion leaves the previous declaration and index intact", async () => {
+  const author = open();
+  author.orderer = new LocalOrderer();
+  author.saveValue("a", kind, { title: "before", body: "required" });
+  await author.store.durable();
+  const root = `${author.store.path}.documents`;
+  writeFileSync(join(root, readdirSync(root)[0]), "damaged");
+  expect(() => author.store.registerKinds({ [kind]: { indexes: [["body"]] } })).toThrow();
+  expect(author.store.kinds()).toEqual(schema);
+  expect(author.store.idx.explain({ kind, orderBy: "title", limit: 1 }).join(" ")).toContain("ixk_");
+});
