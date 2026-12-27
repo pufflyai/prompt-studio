@@ -3,7 +3,6 @@ import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdi
 import { type MouseEvent, useRef, useState } from "react";
 import { type PlannerChange, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
-import { ActivityTimeline, TimelineEvent } from "./activity-timeline";
 import type { ActivityTurn, ActivityViewProps } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import { activityStatus, isTyping } from "./status";
@@ -49,9 +48,9 @@ function Stamp({ at }: { at: string | number }) {
 export function Events({ actions, view }: { actions: PlannerChange[]; view: ActivityViewProps }) {
   const { t, linkHandler } = view;
   return (
-    <ActivityTimeline>
+    <Activity.Timeline gap="0">
       {actions.map((action) => (
-        <TimelineEvent
+        <Activity.Event
           key={action.id}
           icon={ChangeIcon && <ChangeIcon size="1.15em" />}
           iconColor="fg.muted"
@@ -73,9 +72,9 @@ export function Events({ actions, view }: { actions: PlannerChange[]; view: Acti
           ) : (
             action.summary
           )}
-        </TimelineEvent>
+        </Activity.Event>
       ))}
-    </ActivityTimeline>
+    </Activity.Timeline>
   );
 }
 

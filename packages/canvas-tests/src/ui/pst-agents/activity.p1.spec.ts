@@ -16,6 +16,8 @@ test("narrow Supervisor Activity keeps schedule controls, hidden messages and mu
   const rows = await schedule.locator(".chakra-timeline__item").evaluateAll((items) =>
     items.map((item) => {
       const title = item.querySelector<HTMLElement>("span[title]")!;
+      const start = title.firstElementChild as HTMLElement;
+      const end = title.lastElementChild as HTMLElement;
       const rect = (selector: string) => item.querySelector(selector)!.getBoundingClientRect();
       const button = rect("button");
       return {
@@ -23,7 +25,13 @@ test("narrow Supervisor Activity keeps schedule controls, hidden messages and mu
         buttonHeight: button.height,
         right: button.right,
         width: window.innerWidth,
-        truncated: title.scrollWidth > title.clientWidth && getComputedStyle(title).textOverflow === "ellipsis",
+        truncated: start.scrollWidth > start.clientWidth && getComputedStyle(start).textOverflow === "ellipsis",
+        name: title.title,
+        fullText: title.textContent,
+        visibleEnd:
+          end.scrollWidth <= end.clientWidth &&
+          end.getBoundingClientRect().right <= title.getBoundingClientRect().right &&
+          end.textContent,
         indicator: rect(".chakra-timeline__indicator").top,
         end: rect(".chakra-timeline__separator").bottom,
       };
@@ -32,6 +40,8 @@ test("narrow Supervisor Activity keeps schedule controls, hidden messages and mu
   expect(rows.filter((row) => row.truncated).length).toBeGreaterThanOrEqual(2);
   expect(rows.some((row) => !row.truncated)).toBe(true);
   for (const [index, row] of rows.entries()) {
+    expect(row.fullText).toContain(row.name);
+    if (row.truncated) expect(row.visibleEnd).toBe(row.name.slice(-5));
     expect(row.height).toBe(row.buttonHeight);
     expect(row.right).toBeLessThanOrEqual(row.width);
     expect(row.right).toBeCloseTo(rows[0].right);
