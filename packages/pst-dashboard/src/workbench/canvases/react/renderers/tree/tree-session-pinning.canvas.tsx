@@ -1,5 +1,6 @@
 import { Box, Button } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
+import { HostStorageProvider } from "@pstdio/ui";
 import { useState } from "react";
 import { createWorkbench, type TreeNode } from "../../../../model/index";
 import { WorkbenchTreeView } from "../../../../renderers/tree/tree-view";
@@ -100,6 +101,7 @@ export default {
 } satisfies CanvasMeta;
 
 export const SessionWidgetKeyboard = () => {
+  const [storage] = useState(() => ({ getItem: () => null, setItem: () => {} }));
   const [workbench] = useState(() => {
     const example = createFixture(1, true);
     example.views.registerView({
@@ -126,7 +128,9 @@ export const SessionWidgetKeyboard = () => {
   return (
     <WorkbenchThemeProvider>
       <Box h="24rem" display="flex" alignItems="end">
-        <WorkbenchStatusBar workbench={workbench} />
+        <HostStorageProvider storage={storage}>
+          <WorkbenchStatusBar workbench={workbench} />
+        </HostStorageProvider>
       </Box>
     </WorkbenchThemeProvider>
   );
