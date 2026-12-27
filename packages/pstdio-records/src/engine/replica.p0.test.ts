@@ -244,6 +244,46 @@ describe("ordered merge and durable outcomes", () => {
     });
   }
 
+  for (const child of ["set", "unset"]) {
+    test.each(["set", "unset"])(`folding keeps a child ${child} when a later parent %s conflicts`, async (parent) => {
+      const r = open(undefined, "A", { foldThreshold: 1 });
+      r.applyBatches([batch(1, "B", [edit("r", { "/a/b": 0 })])]);
+      const first = r.save([
+        child === "set" ? edit("r", { "/a/b": 1 }) : { id: "r", kind: "test/item", unset: ["/a/b"] },
+      ]);
+      const second = r.save([
+        parent === "set" ? edit("r", { "/a": 2 }) : { id: "r", kind: "test/item", unset: ["/a"] },
+      ]);
+      r.applyBatches([batch(2, "B", [edit("r", { "/a/c": 3 })])]);
+      r.applyBatches([{ seq: 3, device: "A", counter: 1, saves: r.store.pending().map((entry) => entry.save) }]);
+      expect(r.store.get("r")?.val).toEqual({ a: child === "set" ? { b: 1, c: 3 } : { c: 3 } });
+      expect(await r.outcome(first.id)).toEqual({ status: "synced" });
+      expect((await r.outcome(second.id))?.dropped).toEqual([{ id: "r", path: "/a" }]);
+    });
+  }
+
+  test("folding retains a child unset within a change whose parent replacement conflicts", async () => {
+    const r = open(undefined, "A", { foldThreshold: 1 });
+    r.applyBatches([batch(1, "B", [edit("r", { "/a/b": 0 })])]);
+    const first = r.save([{ ...edit("r", { "/a": 2 }), unset: ["/a/b"] }]);
+    r.save([edit("r", { "/other": 1 })]);
+    r.applyBatches([batch(2, "B", [edit("r", { "/a/c": 3 })])]);
+    r.applyBatches([{ seq: 3, device: "A", counter: 1, saves: r.store.pending().map((entry) => entry.save) }]);
+    expect(r.store.get("r")?.val).toEqual({ a: { c: 3 }, other: 1 });
+    expect((await r.outcome(first.id))?.dropped).toEqual([{ id: "r", path: "/a" }]);
+  });
+
+  test("folding keeps the accepted write before a same-field edit at an older base", async () => {
+    const r = open(undefined, "A", { foldThreshold: 1 });
+    r.applyBatches([batch(1, "B", [edit("r", { "/a": 0 })])]);
+    const first = r.save([edit("r", { "/a": 1 })]);
+    const second = r.save([edit("r", { "/a": 2 })], { base: 0 });
+    r.applyBatches([{ seq: 2, device: "A", counter: 1, saves: r.store.pending().map((entry) => entry.save) }]);
+    expect(r.store.get("r")?.val).toEqual({ a: 2 });
+    expect(await r.outcome(first.id)).toEqual({ status: "synced" });
+    expect(await r.outcome(second.id)).toEqual({ status: "synced" });
+  });
+
   test("folded source outcomes wait for ordering and retain dropped edits durably", async () => {
     const r = open(undefined, "A", { foldThreshold: 1 });
     const first = r.save([edit("r", { "/title": "one" })]);
