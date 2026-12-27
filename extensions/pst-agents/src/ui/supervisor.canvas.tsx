@@ -41,7 +41,20 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       createdAt: new Date(Date.now() - (8 - index * 4) * 3600000).toISOString(),
       markdown: "",
       answer: { text, createdAt: Date.now() - (8 - index * 4) * 3600000, truncated: false },
-      actions: [],
+      actions: index
+        ? [
+            {
+              id: "tags",
+              summary: "Updated PS-148 · Tags",
+              createdAt: new Date(Date.now() - 90 * 60000).toISOString(),
+            },
+            {
+              id: "priority",
+              summary: "Updated PS-148 · Priority",
+              createdAt: new Date(Date.now() - 85 * 60000).toISOString(),
+            },
+          ]
+        : [],
       status: "completed" as const,
       startsSession: !index,
       canReply: true,
@@ -54,6 +67,10 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       actor: { name: "You" },
       createdAt: new Date(Date.now() - 24 * 60000).toISOString(),
       markdown: "Review the open tickets and pick the next issue.",
+      opening: { id: "start", text: "I’ll check the queue." },
+      posts: ["Three issues are ready.", "One affects the dashboard.", "I found a reproduction."].map(
+        (text, index) => ({ id: String(index), text, sentTo: { kind: "activity" as const } }),
+      ),
       answer: {
         createdAt: Date.now() - 23 * 60000,
         text: "**PS-148** was the next priority. I moved it to Active and linked the investigation notes.",
@@ -142,7 +159,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
     />
   );
   return (
-    <Stack direction="row" gap="0" h="100dvh">
+    <Stack direction="row" gap="0" minW="0" h="100dvh">
       <Box flex="1" minW="0">
         {feed}
       </Box>

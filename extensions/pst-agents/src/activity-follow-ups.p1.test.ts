@@ -3,7 +3,7 @@ import { activityAnswers } from "./activity-answers";
 import { activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
-import { routineFixture } from "./routine.test-fixture";
+import { plannerActivity, routineFixture } from "./routine.test-fixture";
 import { mergeActivity } from "./ui/model";
 
 const plan =
@@ -64,7 +64,9 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
     expect(input?.anchor?.id).toBe(agentId);
     return { items: [{ ...session, id: first.sessionId, createdAt: root.createdAt }], nextCursor: null };
   };
+  ctx.sessions.listActivity = async (id) => plannerActivity(id);
   const page = await activitySessions.run(ctx, { agentId });
+  expect(page.items[0].actions).toMatchObject([{ id: "change", href: expect.stringContaining("ticket/ticket-id") }]);
   const { items } = await activityList.run(ctx, { agentId, threadId: root.id });
   const turns = mergeActivity(items, page.items);
   expect(turns.map((row) => [row.markdown, row.answer?.text])).toEqual([

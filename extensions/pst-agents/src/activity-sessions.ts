@@ -6,7 +6,13 @@ import {
   submittedPrompt,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
+import {
+  activityConversation,
+  conversationTurns,
+  finalAnswer,
+  readSessionActions,
+  readTurnReceipt,
+} from "./activity-details";
 import { readPosts } from "./activity-post";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
@@ -209,11 +215,15 @@ export const activitySessions = defineCommand({
     });
     const items = await Promise.all(
       page.items.map(async (session) => {
-        const turns = await linkedTurns(ctx, agent.id, session);
+        const [turns, actions] = await Promise.all([
+          linkedTurns(ctx, agent.id, session),
+          readSessionActions(ctx, session.id),
+        ]);
         return {
           id: session.id,
           sessionId: session.id,
           turns: turns ?? [],
+          actions,
           unavailable: !turns,
           target: activitySessionTarget(ctx, session),
         };

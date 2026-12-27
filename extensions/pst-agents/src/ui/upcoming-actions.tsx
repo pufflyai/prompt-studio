@@ -1,5 +1,6 @@
 import { Button, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
-import { Activity, ScopedPopover as Popover, Portal, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { ScopedPopover as Popover, Portal, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { ActivityTimeline, TimelineEvent } from "./activity-timeline";
 import type { Translate } from "./shared";
 
 export interface UpcomingAction {
@@ -28,19 +29,20 @@ export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsP
   if (!actions.length) return null;
   const title = t("agents.upcomingActions", "Upcoming actions");
   return (
-    <Activity.Timeline gap="xs" aria-label={title}>
+    <ActivityTimeline aria-label={title}>
       {actions.map((action) => {
         const wake = action.kind === "wake";
         const cancel = wake ? t("agents.cancelWake", "Cancel wake") : t("agents.cancelRun", "Cancel this run");
         const when = format.format(new Date(action.dueAt));
         return (
-          <Activity.Event
+          <TimelineEvent
             key={action.id + action.dueAt}
             icon={Clock && <Icon as={Clock} boxSize="icon-xs" />}
             iconColor="fg.muted"
             alignItems="center"
+            singleLine
           >
-            <Text as="span" color="fg" overflowWrap="anywhere">
+            <Text as="span" color="fg" flex="1" minW="0" truncate title={action.title}>
               {wake && (
                 <Text as="span" color="fg.muted">
                   {t("agents.wakeLabel", "One-time wake")} ·{" "}
@@ -48,7 +50,7 @@ export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsP
               )}
               {action.title}
             </Text>
-            <HStack as="span" gap="xs" minW="0">
+            <HStack as="span" gap="xs" flexShrink={0}>
               <time dateTime={action.dueAt}>{when}</time>
               <Popover.Root lazyMount unmountOnExit positioning={{ placement: "top-end" }}>
                 <Tooltip content={cancel}>
@@ -98,9 +100,9 @@ export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsP
                 </Portal>
               </Popover.Root>
             </HStack>
-          </Activity.Event>
+          </TimelineEvent>
         );
       })}
-    </Activity.Timeline>
+    </ActivityTimeline>
   );
 }

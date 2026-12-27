@@ -19,7 +19,7 @@ import {
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
-import { routineFixture } from "./routine.test-fixture";
+import { plannerActivity, routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun, refreshRun, runKind } from "./runs";
 import { scheduledWakeCompletionHook } from "./scheduled-wake-replies";
@@ -1484,6 +1484,7 @@ test("Activity shows a scheduled reply and its accepted request survives loss of
   expect(await retryScheduledWake.run(f.ctx, { wakeId: run.id })).toMatchObject(expected);
   expect(await scheduleWake.run(f.ctx, f.task)).toMatchObject(expected);
   expect(f.enqueued).toHaveLength(1);
+  f.ctx.sessions.listActivity = async (id) => plannerActivity(id);
   const reply = "**Which release should I prepare?**";
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
@@ -1493,7 +1494,13 @@ test("Activity shows a scheduled reply and its accepted request survives loss of
     messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
   });
   expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
-    { actor: { name: f.agent.name }, isAutomated: true, markdown: "", answer: { text: reply } },
+    {
+      actions: [{ id: "change" }],
+      actor: { name: f.agent.name },
+      isAutomated: true,
+      markdown: "",
+      answer: { text: reply },
+    },
   ]);
 });
 
