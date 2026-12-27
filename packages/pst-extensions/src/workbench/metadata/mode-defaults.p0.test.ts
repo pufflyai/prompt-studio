@@ -31,6 +31,7 @@ test("publishes qualified mode theme and chrome references through the metadata 
     defaultTheme: theme.ref,
     floatingPanels: "hidden",
     canFullscreen: false,
+    singleHeader: true,
     chrome: { sidenav: view.ref, nav: false, activity: false },
     regionSettings: { sidenav: { size: { defaultPx: 240 }, collapsible: false } },
   });
@@ -54,6 +55,7 @@ test("publishes qualified mode theme and chrome references through the metadata 
   await rm(packagePath, { recursive: true, force: true });
   expect(metadata.modes[0]).toMatchObject({
     canFullscreen: false,
+    singleHeader: true,
     floatingPanels: "hidden",
     defaultTheme: { extensionId: "example.notes", kind: "theme", id: "paper" },
     chrome: { sidenav: { extensionId: "example.notes", kind: "view", id: "navigation" }, nav: false, activity: false },

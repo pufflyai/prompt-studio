@@ -43,6 +43,28 @@ test("preserves declared selection in a tree without navigation targets", () => 
   ).toBe("start");
 });
 
+test("preserves declared selection on rows that run commands inside a page", () => {
+  const select = (id: string) => ({ kind: "command" as const, commandId: "drawing.select", args: { id } });
+  const page = { kind: "page", extensionId: "author.drawing", id: "drawing" } as const;
+  const resource = { type: "drawing", id: "sketch" };
+  const input = {
+    sections: [
+      {
+        id: "layers",
+        nodes: [
+          { id: "title", label: "Title", target: select("title") },
+          { id: "card", label: "Card", target: select("card"), selected: true },
+        ],
+      },
+    ],
+    childrenByNodeId: {},
+    activeLocation: { page, resource },
+    activeResource: resource,
+  };
+  // The drawing can select a layer after the person last clicked another row.
+  expect(resolveTreeListSelection({ ...input, selectedNodeId: "title" })).toBe("card");
+});
+
 test("page-slot rows follow the active tab when they share a page", () => {
   const page = { kind: "page", extensionId: "author.radar", id: "radar" } as const;
   const sections: TreeViewSection[] = [

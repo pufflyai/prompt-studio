@@ -6,6 +6,7 @@ export const supportedControls = {
   number: { id: "count", name: "Count", type: "number", defaultValue: 2 },
   boolean: { id: "enabled", name: "Enabled", type: "boolean", defaultValue: true },
   text: { id: "title", name: "Title", type: "text", defaultValue: "Notes" },
+  tokens: { id: "to", name: "To", type: "tokens", defaultValue: ["ari@example.com"], format: "email" },
   markdown: { id: "body", name: "Body", type: "markdown", defaultValue: "# Notes" },
   selection: {
     id: "status",

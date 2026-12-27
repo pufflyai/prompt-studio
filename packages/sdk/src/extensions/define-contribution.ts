@@ -67,11 +67,11 @@ type ExactOptions<Definition, Contract> = unknown extends Contract
                 : Definition
         : never
       : never;
-type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition, Contract>;
+export type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition, Contract>;
 
 type ViewDefinition = Omit<ViewContribution, "ref">;
 
-const createView = (definition: ViewDefinition) => {
+export const createView = (definition: ViewDefinition) => {
   const body = definition.body;
   if (body.kind !== "kanban" && body.kind !== "resourceList" && body.kind !== "dataTable")
     return defineContribution("view")(definition);
@@ -87,7 +87,22 @@ export const defineView = createView as <const Definition extends ViewDefinition
     ? { body: Definition["body"] & { queryMode?: "paged" | "static" } }
     : unknown);
 
+type ReactViewDefinition = Omit<ViewDefinition, "body"> &
+  Pick<Extract<ViewDefinition["body"], { kind: "webview" }>, "entry" | "capabilities">;
+
+/** React entries use the normal isolated asset and capability checks. No React import in extension services. */
+export const defineReactView = <const Definition extends ReactViewDefinition>(
+  definition: NoExtraFields<Definition, ReactViewDefinition>,
+) => {
+  const { entry, capabilities, ...view } = definition;
+  return defineContribution("view")({
+    ...view,
+    body: { kind: "webview" as const, entry, ...(capabilities ? { capabilities } : {}) },
+  });
+};
+
 type ViewMenuDefinition = Omit<ViewMenuContribution, "ref">;
+/** @deprecated Compose the controls inside renderView. */
 export const defineViewMenu = defineContribution("view-menu") as <const Definition extends ViewMenuDefinition>(
   definition: NoExtraFields<Definition, ViewMenuDefinition>,
 ) => Definition & ContributionDefinition<"view-menu">;
@@ -104,6 +119,10 @@ export const defineResourceKind = defineContribution("resource-kind") as <
   definition: NoExtraFields<Definition, ResourceKindDefinitionInput>,
 ) => Definition & ContributionDefinition<"resource-kind">;
 
+/**
+ * @deprecated For a resource kind of this extension, a session or a workspace, compose Action inside renderView
+ * with the resource as its subject. Projects and public slots of other extensions still need this reference.
+ */
 export const resourceMenuSlotRef = (resourceKind: ResourceKindRef, id: string) =>
   defineSlot(
     resourceKind.extensionId

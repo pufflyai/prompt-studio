@@ -12,11 +12,10 @@ Contributions are what an extension adds to Prompt Studio. This page lists every
 | `hooks`                                           | Event observers that run after a product event is emitted.                                        |
 | `schedules`                                       | Cron-driven command invocation.                                                                   |
 | `views`                                           | Reusable webview, tree, file, controls, chat, terminal, table, and Kanban bodies.                                  |
-| `viewMenus`                                       | View bodies attached as menus owned by another view.                                               |
 | `pages`                                           | Routed screens with resource constraints, Main presentation, and extra panel slots.                                 |
 | `placements`                                      | Mode-wide static views or resource bindings.                                                        |
 | `navigationItems`, `navigationTrees`              | Explicit actions and Sidenav trees owned by a mode or page.                                        |
-| `resourceKinds`                                   | Domain resource identity, labels, icons, menus, and hierarchy.                                     |
+| `resourceKinds`                                   | Domain resource identity, labels, icons and hierarchy.                                     |
 | `resourceHierarchyProviders`                      | Domain parent lookup for resources. Page targets supply breadcrumb destinations.                                   |
 | `statusBarItems`                                  | Views in the host status bar with device-local user order and alignment.                 |
 | `statuses`                                        | Deprecated workflow providers; use query-owned enums and an extension settings panel.                     |
@@ -61,6 +60,13 @@ The default opens when there is no explicit destination or valid saved location.
 A missing, disabled, or resource-bound default leaves the existing empty workbench.
 Extension management and other available navigation remain usable. The public
 `workbenchCommands.openDefaultPage` command opens the configured default explicitly.
+
+A mode that hides the project Sidenav needs its own way out. Give it a control that
+runs `workbenchCommands.leaveMode`. The command returns to where the user was before
+the mode: the last location in the previous app mode, or the last page in the project
+mode. Without one it opens the default page, or the empty project when no default is
+available. Users can also click the project name in the header. Both ways out work after
+a reload and when the mode was opened by its URL.
 
 Each `resourceOpeners` entry binds a fully qualified resource kind to an ordinary
 page or command. An opener command reads `ctx.resource` and returns a normal page,
@@ -243,7 +249,7 @@ Dashboard UI contributions have one ownership model:
 - a placement owns a shared mode panel with a static-view or resource-binding item
 - a navigation item uses a typed action instead of encoded route or command fields
 - a navigation tree adds a tree view to a mode or page in the shared Sidenav
-- a view menu references its owner view and menu view
+- a `Panel` inside a rendered view references its child view
 - status-bar and settings contributions reference views; they do not duplicate view bodies
 
 Local ids are explicit. The runtime normalizes them as
@@ -303,7 +309,7 @@ documents within one ticket. The declaration stays on the node when trees are co
 and their IDs are scoped. While its resource or page is active, it takes precedence
 over saved row selection and automatic page or resource matching. A contextual parent
 tree's declared document selection does not override the open workspace.
-Rows without a resource or navigation target keep their declared selection.
+Rows without a resource or a page or panel target, such as rows that run a command, keep their declared selection.
 
 Set `tooltip` to show text while the pointer rests on a row or the row has keyboard focus, such as the full path of a file whose row shows only its name. `iconTooltip` shows text only over the row icon. Use one of the two on a row, not both.
 
@@ -317,23 +323,107 @@ Tree rows use `resource` as their action subject and `target` as their normal-cl
 a row resolves the registered actions for its resource kind and adds its `contextMenuActions`. The command and
 any parameter dialog keep the clicked resource as their context, even when another resource is open.
 
-Declare resource operations once through a menu slot on the resource kind. The same contributions appear in navigation, tab, and breadcrumb resource menus. Owner-only slots keep their existing access rules; public slots accept other extensions' contributions. The host preserves the subject for visibility, parameters, confirmation, and execution. A command can have several distinct menu contributions with different parameters.
+### Compose actions and panels
 
-Use `disabledWhen` with the same subject conditions as `when` to keep an unavailable action visible. Supply a localized `disabledReason` for its explanation. For example, `disabledWhen: { metadata: { writable: false } }` disables a note mutation when its owner reports read-only access. The command must still check current permissions before writing.
+Write commands and queries without importing React. Compose their controls inside the view that owns the content. The extension exports the rendered view in `views`. There is no separate menu or panel list.
 
-### Custom menu sections
+```tsx
+import { Action, Panel, renderView } from "@pstdio/sdk/extensions/components";
 
-Use placement `tab` presentation for view-specific navigation or controls. It supplements resource actions and does not choose the action subject. A group has `id`, an optional localized `label`, and `rows`. Tab controls follow custom groups; breadcrumbs add location actions instead.
+const ticketEditor = renderView(editor, body => (
+  <>
+    <Action subject={ticket.ref} command={archive.ref} icon="archive"
+      when={{ metadata: { archived: false } }} />
+    {body}
+    <Panel id="ticket.properties" view={properties.ref} side="right" />
+  </>
+));
 
-```ts
-menu: [{
-  id: "documents",
-  label: l10n("menus.documents", "Documents"),
-  rows: [newDocumentRow, switchDocumentRow, viewAllDocumentsRow],
-}]
+export default defineExtension({
+  views: [ticketEditor, properties],
+  commands: [archive],
+  resourceKinds: [ticket],
+});
 ```
 
-Use custom rows for view-specific controls and navigation. Move resource operations to resource-owned slots rather than copying them into each menu.
+A panel opens at 320 pixels. Give it a `size`, such as `size={{ defaultPx: 220, minPx: 160, maxPx: 400 }}`, when its content needs another width. A width that the user sets is kept. `defaultOpen` opens a panel only while the view keeps at least 320 pixels for its body, in the order you declare the panels. Users can still open the others. A panel that shows a tree and does not open by default has no button while its tree is empty.
+
+The buttons for panels and actions sit in the header. For a canvas or another view that fills its space, `toggle="floating"` on `Panel` and `placement="floating"` on `Action` put them over the body instead. A panel's button floats at the panel's side and actions float at the right. While a panel is open, its button is hidden and the panel shows its name with a close button.
+
+```tsx
+<Panel id="layers" view={layers.ref} side="left" defaultOpen toggle="floating" />
+<Action subject="view" command={create.ref} icon="plus" placement="floating" />
+```
+
+In a narrow view, an open panel lies over the body.
+
+Include the body exactly once. Use `subject="view"` for a control scoped to this view, `subject="selection"` for selected text, and a resource kind for controls on that resource and its rows. Resource checks use the clicked row. Requests keep that resource through the parameter dialog. Use `disabledWhen={{ metadata: { writable: false } }}` and a localized `disabledReason` to explain read-only access. Commands must check current permissions before writing.
+
+`Action` accepts resource kinds of its own extension, plus `workbenchResourceKinds.session` and `workbenchResourceKinds.workspace`. It does not accept `workbenchResourceKinds.project` or another extension's resource kind. Keep `menus` for commands on those resources, including public menu slots of other extensions.
+
+The template is read once, when the extension loads. Use elements, fragments and conditions. Your own wrapper components are not rendered, so call them as functions. Text outside an element fails the import. If a composed action, panel or `Live` fails validation when the extension registers, the host drops only that element. It reports `invalid_view_content` with the field path and the command, panel or resource kind.
+
+An optional `Action` child function can arrange the icon and label with fragments, `Row` and `Column`. The host accepts a bounded, serializable layout. Put arbitrary DOM and hooks in an isolated React entry. Neither the command nor the data source needs to know how the action appears.
+
+### Views and filters in the same row
+
+A board, list or table shows a bar with its saved views, search, filters and display settings. Place `Views` and `Filters` to put them in the view's own row, beside its actions. `Filters` also holds search and display settings. `Spacer` pushes the controls after it to the end of the row, and `variant="primary"` gives the main action a filled button.
+
+```tsx
+import { Action, Filters, renderView, Spacer, Views } from "@pstdio/sdk/extensions/components";
+
+const workspaces = renderView(list, body => (
+  <>
+    <Filters />
+    <Views />
+    <Spacer />
+    <Action subject="view" variant="primary" command={createWorkspace.ref} icon="plus" />
+    {body}
+  </>
+));
+```
+
+Place each at most once. A part that you leave out stays in the collection's bar. The host drops `Views` and `Filters` from other kinds of view and reports `invalid_view_content`.
+
+### Activity under a document
+
+Place `Activity` after the body to show the comments and changes of the open resource under it. The body and its Activity scroll as one page. Declare `activity` on the resource kind first.
+
+```tsx
+import { Activity, renderView } from "@pstdio/sdk/extensions/components";
+
+const note = renderView(editor, body => (
+  <>
+    {body}
+    <Activity />
+  </>
+));
+```
+
+A view that places `Activity` has no Activity button in its header. Use it once per view.
+
+### Several views in one panel
+
+Place `Include` before or after the body to show another view of your extension for the same resource. They scroll as one page. For example, a properties panel can list the resource's links under its fields:
+
+```tsx
+import { Include, renderView } from "@pstdio/sdk/extensions/components";
+
+const details = renderView(properties, body => (
+  <>
+    {body}
+    <Include view={links.ref} />
+  </>
+));
+```
+
+A view whose panel includes a tree has no separate Resources button. The host drops an `Include` of the view itself or of another extension's view and reports `invalid_view_content`.
+
+### Live content
+
+Place `Live` inside `renderView` for data-dependent controls. Its async child receives the resource and may return `Section` and `NavigationAction` elements. The view owns this query wherever it mounts. Only the title and indicator belong in the tab. Render tree and collection row controls with `renderTreeRow` and `renderGroup` in the row presentation. `renderGroup` rejects `iconColor` and `selected` because group menus cannot show them. The existing row wire format stays compatible. Keep query and storage helpers free of UI imports.
+
+Older installed packages can still supply `menus`, `menuSlots`, `defineViewMenu` and `viewMenus` during deprecation. Remove these declarations as each view migrates. New code should register controls separately only for resources that `Action` does not accept.
 
 The host refreshes the tree after a section or row action runs. An action command calls
 `ctx.navigation.open(target)` to move the page, for example back to the ticket body after deleting an open
@@ -348,7 +438,7 @@ Right-clicking the background or a plain navigation row still opens the customiz
 current host capability data, including default-workspace restrictions, when resolving their actions.
 
 The owner can be a mode or page ref. A mode-owned tree adds sections to that mode's navigation. A page-owned
-`content` tree starts a [Sidenav level](#sidenav-levels) instead. The Sidenav renders one tree with pinned
+`content` tree starts a [Sidenav level](#sidenav-levels) instead, which is deprecated. The Sidenav renders one tree with pinned
 `header` and `footer` slots and one scrolling `content` slot.
 
 On `main` (API 0.4.0), a navigation tree can declare `optionalOwner: true` when its page or mode
@@ -360,18 +450,6 @@ Missing local owners and missing pages/modes in a present foreign extension rema
 Missing local views, missing views in a present provider, and references to non-tree views also remain errors.
 Without the corresponding opt-in, missing owners and views retain their existing validation errors.
 
-
-Inside a command declaration, use a typed menu slot and limit visibility with `when`. Import `workspaceSlots` and `workbenchResourceKinds` from `@pstdio/sdk/extensions`:
-
-```ts
-menus: [
-  {
-    slot: workspaceSlots.headerOverflow,
-    label: "Run review",
-    when: { resourceType: [workbenchResourceKinds.workspace] },
-  },
-];
-```
 
 Workspace resources use the host project mode. Target workspace actions with
 `workbenchResourceKinds.workspace`; the SDK does not export a host workspace mode.
@@ -495,15 +573,7 @@ alongside its `body`. The toolbar is another declared view, using a native body 
 a bounded webview. Header references must name an available view and cannot form
 cycles.
 
-Pages place these controls and `viewMenus` openers in their existing page header.
-Tabs alone get a separate menu header, hidden when its effective contributions
-are empty. Users can dock a tab's menu header at any edge and reorder controls
-by dragging or using Alt + arrow keys. Menu icons are rightmost by default.
-Narrow panels keep their header; only menu content floats. Popovers align with
-the parent content's right edge (left for left-positioned menus), hug their
-contents, and scroll within the parent's height. Menus have no extra title or
-close button; each edge displays one selected menu. Tab strips retain their
-bottom separator and whole-panel controls.
+The header hosts a declared companion such as a search field. Put actions and panel toggles inside the owning view. Breadcrumbs and tabs present navigation and page identity.
 
 The companion header inherits its owning live instance’s resource, project,
 workspace and page context. Switching tabs shows the selected instance’s header;
@@ -520,22 +590,117 @@ Webview popovers and dialogs cannot escape their iframe. Header controls that
 need a larger surface should open a declared single-view page with
 `navigation.open({ kind: "dialog", page })`; the host owns the modal, and the
 content can close it with `placement.close`. A native `actionBar` body is also available for host-rendered buttons
-and menus. Menu sides are an initial layout preset, not a permission: menus on
-different edges can always remain open together. First-party tools group menus
-on the right by default, except Files in Files/Workspaces, which opens left. Extensions can declare different `viewMenus.side`
-arrangements, including several initially open edges. Menus sharing one edge
-use that edge's selected content pane. User placement and open-state choices
-win over the initial arrangement.
-
-Drag empty menu-header space to change its placement; drag a button to reorder
-it within the header. Narrow panels keep a real header with ordinary controls
-and shrinking search fields. Only menu content floats; the header and its
-actions never become a bubble tray.
+and menus inside a view. For an attached view, pass `side="left"` or `side="right"` on its `Panel` element.
 
 Resource pages with navigation expose only their own page navigation as a
 Resources menu when tabbed. Standalone pages continue to use the routed project
 navigation. Focusing an auxiliary tab does not replace that navigation; its
 resource, expansion, selection, search and scroll remain bound to its owner.
+
+## Compose a view in React
+
+### Compose native views
+
+Use `@pstdio/sdk/extensions/components` in a React 19 extension. Keep data reads and operations in ordinary TypeScript modules. In a separate TSX module, use `composeView` to arrange live React elements. Connect the two at registration with `defineComponentView`. Keep the old view ID, title, header, source callbacks and settings to preserve navigation, saved views and actions.
+
+```tsx
+// presentation.tsx
+import { composeView, Row } from "@pstdio/sdk/extensions/components"
+
+export const itemsPresentation = composeView(
+  "kanban",
+  ({ toolbar, content, dialog }) => <>{content}{toolbar}{dialog}</>,
+  ({ heading, title, properties }) => <><Row>{heading}{title}</Row>{properties}</>,
+)
+```
+
+```ts
+// views.ts
+import { defineComponentView } from "@pstdio/sdk/extensions/components"
+import { itemsPresentation } from "./presentation"
+import { queryItems, attributes, moveItem } from "./items-board"
+
+export const items = defineComponentView({
+  id: "items",
+  title: "Items",
+  presentation: itemsPresentation,
+  source: { query: queryItems, queryMode: "paged", initialPageSize: 50, attributes, onMove: moveItem },
+})
+```
+
+The example puts the toolbar below the content and the heading beside the title. In the layout callback, use each part exactly once. Compose fragments, `Row` and `Column` in pure functions. The optional second callback for a board controls the contents of a card. Omit it for the default card. Existing `defineView` declarations keep their default layouts.
+
+| View | Parts in default order |
+| --- | --- |
+| `kanban` | `toolbar`, `content`, `dialog` |
+| Board card | `heading`, `title`, `properties` |
+| `resourceList` | `toolbar`, `content`, `dialog` |
+| `dataTable` | `toolbar`, `content`, `pagination` |
+| `tree` | `header`, `navigation`, `search`, `notice`, `nodes`, `footer`, `dialogs` |
+| `controls` | `notice`, `actions`, `fields`, `footer` |
+| `file` | `header`, `editor` |
+| `chat` | `transcript`, `composer` |
+| `terminal` | `unavailable`, `session` |
+| `actionBar` | `actions`, `notice` |
+
+The extension evaluates the layout once at declaration time. The host validates part names and groups before mounting live components. Each layout can have up to 32 nodes and five nested groups. Only the structure travels with view metadata. The host retains input focus, keyboard and drag handling, document saves, chat streams and terminal sessions. Parts can be empty, for example when the terminal is unavailable or the user has hidden a toolbar.
+
+Use the isolated entry below for hooks, custom DOM, per-record logic or custom event handlers. Both approaches can read the same data through existing extension callbacks or authorized commands.
+
+### Compose a custom component in an isolated view
+
+Use `defineReactView` from `@pstdio/sdk/extensions` to register the entry module. Register its result in `views` and use its `ref` in a page or placement as usual. The host checks the same package asset and capabilities as for `defineView` with `kind: "webview"`. Existing declarations keep working. No extension JSX executes in the workbench.
+
+```ts
+import { defineReactView, packageAsset } from "@pstdio/sdk/extensions"
+
+export const itemsView = defineReactView({
+  id: "items",
+  title: "Items",
+  entry: packageAsset("./items.tsx", import.meta.url),
+  capabilities: ["commands.query"],
+})
+```
+
+Export a React component with `createReactView` in the entry module. Install matching React and React DOM versions and the `@tanstack/react-query` peer in your extension. The board example also uses `@chakra-ui/react` and `@pstdio/ui`. The SDK mounts one root per view, subscribes to host props, and releases subscriptions and queries on unmount. The component receives `host`, the current `props`, `files`, `page`, `locale` and `t`. Host prop updates preserve local state. Key state specific to a resource by that resource's identity.
+
+In this example, the extension's `useItems` hook calls an authorized command using the webview client and supplies board props. The command can read an indexed source with `defineCollectionSource`. The hook maps the results into rows, actions and paging controls. The view imports no storage code. Scope the storage key to the project and view.
+
+```tsx
+import "@pstdio/ui/style.css"
+import { Stack } from "@chakra-ui/react"
+import { createReactView } from "@pstdio/sdk/extensions/react"
+import { ChakraProvider, psTheme } from "@pstdio/ui"
+import { Board } from "@pstdio/ui/kanban-renderer"
+import { useItems } from "./use-items"
+
+export default createReactView(({ host, props }) => {
+  const board = useItems(host, props.projectId)
+  return (
+    <ChakraProvider value={psTheme}>
+      <Board {...board} renderCard={(row, body) => <article aria-label={row.title}>{body}</article>}>
+        {({ toolbar, content, dialog }) => (
+          <Stack height="full" minH="0" gap="0" overflow="hidden">
+            {toolbar}
+            {content}
+            {dialog}
+          </Stack>
+        )}
+      </Board>
+    </ChakraProvider>
+  )
+})
+```
+
+Give custom layouts a bounded, flexible content area for scrolling. Render each part once. The default layout works without children. Use `useBoardParts(board)` to place the same parts directly in your own component. The `renderCard` callback runs only for mounted cards, inside the existing keyboard, drag, context menu and activation controls. Returning the provided body preserves the default badges and editing controls. The third argument to `renderCard` contains the live `heading`, `title` and `properties` elements. For custom layouts, `BoardFrame` provides the bounded scroll container and `BoardCardBody` renders card parts in the requested order.
+
+| Component | Import from | Available parts |
+| --- | --- | --- |
+| `Board` | `@pstdio/ui/kanban-renderer` | `toolbar`, `content`, `dialog` |
+| `ResourceList` | `@pstdio/ui/kanban-renderer` | `toolbar`, `content`, `dialog` |
+| `DataTable` | `@pstdio/ui/data-table` | `toolbar`, `content`, `pagination` in display and edit modes |
+
+Compose these with other components such as `TreeList` or `SettingsGroup` from `@pstdio/ui`. Existing `KanbanRenderer` and `ResourceListRenderer` imports retain their behavior. A standalone React component does not register a collection or migrate a saved view. Keep the existing collection declaration for workbench discovery and saved-view identity.
 
 ## Native view toolbar actions
 
@@ -845,9 +1010,22 @@ Groups without source resources are absent, so their Add actions are also absent
 
 Rows reuse kanban shorthand (`attributes.id`), property chips, badges, dates and resource menus. Each row can declare an optional icon and navigation target. The Display menu offers Grouping, then Sub-grouping, Sub-grouping 2 and so on (added with **Add sub-grouping**), Child rows (Show or Hide), ordering and visible properties. `defaultViews` uses `ResourceListRendererSettings`: `columnGrouping`, `displayProperties` and optional `subGroupings` and `showChildren`. The host persists these alongside the filter and sorts using the existing collection-view store. Its wire settings also contain the fixed `viewMode: "list"` and `rowGrouping: "none"` fields.
 
+Give an attribute `display: { kind: "text", position, width }` to show plain text instead of a badge. In a list, `position: "lead"` makes a column before the title, `"title"` puts muted text after the title, and `"end"`, the default, puts it at the end of the row. `width` sets the column width in pixels. A board shows the text with the card's other properties. Set `emphasized: true` on a row or card that should stand out, such as an unread message.
+
 See the [example extension](../../../packages/pst-dashboard/src/workbench/canvases/examples/onboarding/extensions/resource-list-extension.ts) and the **ResourceList** onboarding Canvas preview. The shared list skeleton and empty state cover first load and empty queries. `queryMode: "paged"`, refresh events, toolbar actions, row actions and activation callbacks follow the kanban contracts.
 
+## Controls layout
+
+A native controls view stacks its fields for reading and filling in. Add `density: "compact"` to the source for a tool's properties beside a canvas: fields are lower, sliders sit beside their number, and read-only values sit beside their name.
+
+- `rows` on a text field with several lines sets its starting height.
+- `hideLabel` on a text field shows the name as the placeholder instead. On an actions field it removes the label.
+- `primary` on an action option fills its button. Use it once, for the action people come for.
+- A `tokens` field holds a list of short texts and shows each as a bubble. Enter or a comma completes one. With `format: "email"` a space completes one too, and an entry that is not an address is marked. Check the addresses again when you use them.
+
 ## Sidenav levels
+
+> **Deprecated.** Do not give a page its own `content` tree in new extensions. Keep the project navigation in place: own its rows with the mode, list a page's items in its main view, and show what belongs to one resource inside its view with [`<Panel>` or `<Include>`](#compose-actions-and-panels). Existing trees keep working for now. Tickets and workspaces no longer use one.
 
 A page-owned content navigation tree starts a sidenav level. Its sections replace the mode content while that page or any child location is open. The nearest owner in the page location parent chain wins, so levels can nest. Pages with only header or footer trees do not start a level.
 
@@ -964,7 +1142,7 @@ A level page without a declared parent, such as Notes, has nothing outside the l
 
 For example, Notes contributes one mode-owned navigation item opening its Notes page. Its note-list tree is owned by that page. Notes are top-level rows in a section with a New note action. A compound target opens the Notes page and pins the chosen note panel; the location remains in the Notes level. To add sections at the main level, own them with the mode instead of a page.
 
-Session commands contributed through `sessionSlots.headerPrimary` or `sessionSlots.headerOverflow` also appear in shared session resource menus. Session tree rows must set `resource` explicitly, even when `target.resource` already names the session. Visibility and execution use the clicked session; opening a different resource first is not required. Open session panel remains a host command for other callers; it is not contributed to session item menus. Session tab and current-page breadcrumb menus add the Sessions group with New session, Switch session, and View all sessions. Switch session opens a scoped resource search modal.
+The conversation view composes its session controls in JSX. Session rows set `resource` explicitly. Visibility and execution use the clicked session. New session and Switch session are in the menu of the conversation's tab. Switch session opens a scoped resource search.
 
 ## Queued conversation requests
 
@@ -1162,4 +1340,4 @@ The old `workbenchPages.sessions`, `session`, `newSession`, `sessionComposer`, `
 
 Resource mutation commands can act on another provider's canonical resource. When the invoking resource matches the declared mutation type and resolved ID in the selected project, native optimistic previews and write serialization preserve that resource's identity. Without a matching subject, the command's own extension identity remains the default. This changes presentation ownership only; the command service still enforces its normal permissions and scope.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-26*

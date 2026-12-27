@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { activityActor, activityChangeSummary, activityTime, discussionSession } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
@@ -255,7 +256,7 @@ const ActivityEntries = (props: {
             </Activity.Comment>
           ),
         )}
-      {!controller.items.length && !controller.error && <EmptyState title={translate("noActivity")} py="md" />}
+      {!controller.items.length && !controller.error && <EmptyState size="sm" title={translate("noActivity")} />}
     </Activity.Feed>
   );
 };
@@ -268,7 +269,10 @@ export const WorkbenchResourceActivity = (props: {
   ownerInstanceId?: string;
 }) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, binding, resource, visible } = props;
+  const { workbench, binding, visible } = props;
+  const projectId = useWorkbenchStore(workbench.pages.store, (state) => state.projectId);
+  // A link can leave out the project. Activity is read by project, so it falls back to the open one.
+  const resource = props.resource.projectId ? props.resource : { ...props.resource, projectId };
   const controller = useResourceActivity(workbench, binding, resource, visible);
   const history = useActivityHistory(controller.items, Boolean(controller.cursor), visible, () =>
     controller.refresh(true),
@@ -284,7 +288,7 @@ export const WorkbenchResourceActivity = (props: {
         {!props.menu ? (
           <>
             <Separator />
-            <Activity.Header />
+            {controller.items.length > 0 && <Activity.Header />}
           </>
         ) : null}
         {error && (

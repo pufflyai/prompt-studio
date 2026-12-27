@@ -3,11 +3,7 @@ import { HostStorageScope, type ThemePreferenceStorage, UiScopeProvider, UiScope
 import { type ReactNode, type RefObject, useContext, useLayoutEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
-import { installWorkbenchControlsRenderer } from "../../renderers/controls/install-controls-renderer";
-import { installWorkbenchDataTableRenderer } from "../../renderers/data-table/install-data-table-renderer";
-import { installWorkbenchFileRenderer } from "../../renderers/file/install-file-renderer";
-import { installWorkbenchKanbanRenderer } from "../../renderers/kanban/install-kanban-renderer";
-import { installWorkbenchTreeRenderer } from "../../renderers/tree/install-tree-renderer";
+import { ViewEnvironment } from "../../renderers/view-content";
 import { WorkbenchCommandPaletteHost } from "../command-palette/command-palette-host";
 import type { CommandParamFieldRenderer } from "../command-palette/command-params-dialog";
 import { CatalogNavigation } from "../header/workbench-nav-chrome";
@@ -83,18 +79,6 @@ const createSidePanelHost = () => {
   return host;
 };
 
-const installPanelRenderers = (
-  workbench: WorkbenchCore,
-  renderParamField: CommandParamFieldRenderer | undefined,
-  onSidenavContextActionsChange?: ReturnType<typeof useSidenavContextActions>["onSidenavContextActionsChange"],
-) => {
-  installWorkbenchTreeRenderer(workbench, { renderParamField, onSidenavContextActionsChange });
-  installWorkbenchKanbanRenderer(workbench, { renderParamField });
-  installWorkbenchDataTableRenderer(workbench, { renderParamField });
-  installWorkbenchFileRenderer(workbench);
-  installWorkbenchControlsRenderer(workbench, { renderParamField });
-};
-
 const presentSidePanelMode = (mode: "attached" | "closed" | "floating", fullscreen: boolean, sideOpen: boolean) => {
   if (!fullscreen) return mode;
   return sideOpen ? "floating" : "closed";
@@ -110,12 +94,12 @@ const resolveSidePanelSlot = (
   return mode === "closed" ? (host.parentElement ?? attached) : attached;
 };
 
-const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivElement | null> }) => {
+type ProjectPanelProps = WorkbenchProps & Pick<ReturnType<typeof useSidenavContextActions>, "contextActions">;
+
+const WorkbenchContent = (props: ProjectPanelProps & { frameRef: RefObject<HTMLDivElement | null> }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, renderParamField, titleBar, panelControlsPlacement, keepTitleBarInFullscreen = false } = props;
   const active = useContext(ViewActivityContext);
-  const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
-  installPanelRenderers(workbench, renderParamField, onSidenavContextActionsChange);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [sidePanelHost] = useState(createSidePanelHost);
@@ -181,7 +165,7 @@ const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivE
         sidenav: (
           <ViewActivityContext value={active && sidenavVisible}>
             <ViewPreviewContext value={sidenavPreview.previewing}>
-              <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
+              <WorkbenchSidenav workbench={workbench} contextActions={props.contextActions} />
             </ViewPreviewContext>
           </ViewActivityContext>
         ),
@@ -273,7 +257,7 @@ const WorkbenchContent = (props: WorkbenchProps & { frameRef: RefObject<HTMLDivE
   );
 };
 
-const ProjectPanels = (props: WorkbenchProps) => {
+const ProjectPanels = (props: ProjectPanelProps) => {
   const { root, pending } = useInitialResource(Boolean(props.prioritizeResource));
   return (
     <InitialResourcePending value={pending}>
@@ -287,7 +271,7 @@ const ProjectPanels = (props: WorkbenchProps) => {
 };
 
 export const Workbench = (props: WorkbenchProps) => {
-  if (props.singleTab) installPanelRenderers(props.workbench, props.renderParamField);
+  const { contextActions, onSidenavContextActionsChange } = useSidenavContextActions(props.workbench);
   const active = useWorkbenchStore(props.workbench.activation.store, (state) => state.active);
   const themePreferences = useWorkbenchThemePreferences(props.workbench);
   const mode = useWorkbenchStore(props.workbench.modes.store, (state) =>
@@ -307,7 +291,10 @@ export const Workbench = (props: WorkbenchProps) => {
             themeStorage={props.themeStorage}
           >
             <UiScopeRoot>
-              {props.singleTab ? (
+              <ViewEnvironment
+                workbench={props.workbench}
+                renderParamField={props.renderParamField}
+                onSidenavContextActionsChange=              {props.singleTab ? (
                 <WorkbenchSingleTab
                   workbench={props.workbench}
                   titleBar={props.titleBar}
@@ -320,7 +307,7 @@ export const Workbench = (props: WorkbenchProps) => {
                     {props.catalogPending ? (
                       <CatalogNavigation workbench={props.workbench} />
                     ) : (
-                      <ProjectPanels {...props} />
+                      <ProjectPanels {...props} contextActions={contextActions} />
                     )}
                     <WorkbenchCommandPaletteHost
                       workbench={props.workbench}
@@ -331,6 +318,7 @@ export const Workbench = (props: WorkbenchProps) => {
                   </WorkbenchThemeScope>
                 </WorkbenchTabDragProvider>
               )}
+</ViewEnvironment>
             </UiScopeRoot>
           </WorkbenchThemeProvider>
         </HostStorageScope>

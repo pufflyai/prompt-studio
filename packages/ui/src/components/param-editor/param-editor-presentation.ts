@@ -10,6 +10,7 @@ export const isParamEditorGrowingControl = (param: Param) => {
   switch (param.type) {
     case "text":
     case "markdown":
+    case "tokens":
     case "fileUpload":
     case "property":
       return true;

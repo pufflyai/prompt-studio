@@ -1,7 +1,7 @@
 import { IconButton, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { type RendererContext, resourceKey } from "@pstdio/sdk/extensions";
-import { ReorderSettle, ReorderTarget, reorderPreview, ScrollArea, Tooltip } from "@pstdio/ui";
+import { ReorderSettle, ReorderTarget, reorderPreview, ScrollArea, Tooltip, ViewLayout } from "@pstdio/ui";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
@@ -210,54 +210,59 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
             buttons[next]?.focus();
           }}
         >
-          {items.map((item, index) => (
-            <SortableActionBarItem
-              key={item.id}
-              id={item.id}
-              reorderable={reorderable}
-              horizontal={horizontal}
-              shift={shift(index)}
-              gap="xs"
-            >
-              {"items" in item ? (
-                <ActionBarMenuButton
-                  item={item}
-                  workbench={workbench}
+          <ViewLayout
+            name="actionBar"
+            parts={{
+              actions: items.map((item, index) => (
+                <SortableActionBarItem
+                  key={item.id}
+                  id={item.id}
+                  reorderable={reorderable}
                   horizontal={horizontal}
-                  tabIndex={item.id === tabStop ? 0 : -1}
-                  reorderShortcuts={reorderShortcuts}
-                  onFocus={() => setFocused(item.id)}
-                  available={available}
-                  run={run}
-                  resourceActions={resourceActions}
-                />
-              ) : (
-                <Tooltip
-                  positioning={{ placement: horizontal ? "bottom" : "right" }}
-                  content={
-                    <WorkbenchShortcutHint workbench={workbench} action={item.action} includeLayers>
-                      {item.label}
-                    </WorkbenchShortcutHint>
-                  }
+                  shift={shift(index)}
+                  gap="xs"
                 >
-                  <IconButton
-                    aria-label={item.label}
-                    aria-keyshortcuts={reorderShortcuts}
-                    aria-pressed={item.selected}
-                    variant={item.selected ? "subtle" : "ghost"}
-                    size="xs"
-                    disabled={!available(item)}
-                    tabIndex={item.id === tabStop ? 0 : -1}
-                    onFocus={() => setFocused(item.id)}
-                    onClick={() => run(item)}
-                  >
-                    <WorkbenchIcon name={item.icon ?? "Circle"} />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </SortableActionBarItem>
-          ))}
-          {read.error ? <RendererReadNotice error={read.error} retry={() => void read.retry()} /> : null}
+                  {"items" in item ? (
+                    <ActionBarMenuButton
+                      item={item}
+                      workbench={workbench}
+                      horizontal={horizontal}
+                      tabIndex={item.id === tabStop ? 0 : -1}
+                      reorderShortcuts={reorderShortcuts}
+                      onFocus={() => setFocused(item.id)}
+                      available={available}
+                      run={run}
+                      resourceActions={resourceActions}
+                    />
+                  ) : (
+                    <Tooltip
+                      positioning={{ placement: horizontal ? "bottom" : "right" }}
+                      content={
+                        <WorkbenchShortcutHint workbench={workbench} action={item.action} includeLayers>
+                          {item.label}
+                        </WorkbenchShortcutHint>
+                      }
+                    >
+                      <IconButton
+                        aria-label={item.label}
+                        aria-keyshortcuts={reorderShortcuts}
+                        aria-pressed={item.selected}
+                        variant={item.selected ? "subtle" : "ghost"}
+                        size="xs"
+                        disabled={!available(item)}
+                        tabIndex={item.id === tabStop ? 0 : -1}
+                        onFocus={() => setFocused(item.id)}
+                        onClick={() => run(item)}
+                      >
+                        <WorkbenchIcon name={item.icon ?? "Circle"} />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </SortableActionBarItem>
+              )),
+              notice: read.error ? <RendererReadNotice error={read.error} retry={() => void read.retry()} /> : null,
+            }}
+          />
         </Stack>
       </ScrollArea>
       {drag.activeId ? <ActionBarDragShield /> : null}

@@ -76,7 +76,7 @@ test("boot without the configured default restores the mode's shared panels", ()
   const first = modePanelFixture(undefined, true, [], "");
   registerDrafts(first);
   first.w.modes.setActiveMode("alpha");
-  first.w.pageLocations.navigateToRootLevel();
+  first.w.pageLocations.navigateToProject();
   expect(first.w.modes.getActiveModeId()).toBe("alpha");
   openDraft(first);
   first.w.shell.setRegionOpen("side", true);
@@ -99,7 +99,7 @@ test("an unavailable default restores only the selected project's shared panels"
   const fixture = modePanelFixture(undefined, true, [], "");
   registerDrafts(fixture);
   fixture.w.modes.setActiveMode("alpha");
-  fixture.w.pageLocations.navigateToRootLevel();
+  fixture.w.pageLocations.navigateToProject();
   openDraft(fixture);
   fixture.w.shell.setRegionOpen("side", true);
 
@@ -190,7 +190,7 @@ test("Back and Forward restore ordinary tools and an unavailable default without
   core.pageLocations.boot("p1");
   for (const id of ["one", "two"])
     core.pageLocations.navigate({ kind: "page", page: { kind: "page", extensionId: "example", id } });
-  core.pageLocations.navigateToRootLevel();
+  core.pageLocations.navigateToDefaultPage();
   expect(core.pages.store.getState().location).toBeUndefined();
   expect(browser.current().url).toBe("/projects/p1");
   core.pageLocations.goBack();

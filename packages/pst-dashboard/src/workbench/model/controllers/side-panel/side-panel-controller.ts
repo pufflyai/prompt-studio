@@ -10,6 +10,10 @@ export interface WorkbenchSidePanelController {
   canFloat(): boolean;
   getMode(): WorkbenchSidePanelMode;
   setMode(mode: WorkbenchSidePanelMode): void;
+  /** Opens a closed panel. In a mode with its own presentation, the panel returns docked or floating as the user left it. */
+  open(): void;
+  /** How often someone closed the panel. A panel that closes because its last content went away does not count. */
+  getCloseCount(): number;
   onDidChange(listener: WorkbenchSidePanelChangeListener): Disposable;
 }
 
@@ -17,6 +21,7 @@ export interface CreateWorkbenchSidePanelControllerInput {
   layout: Pick<LayoutModel, "getLayout" | "setSidePanelMode" | "store">;
   validateMode?(mode: WorkbenchSidePanelMode): void;
   getFloatingPanels?(): "visible" | "hidden";
+  getPresentation?(): "attached" | "floating" | undefined;
   onDidChangePolicy?(listener: () => void): Disposable;
   initialMode?: WorkbenchSidePanelMode;
 }
@@ -29,15 +34,26 @@ export const createWorkbenchSidePanelController = (input: CreateWorkbenchSidePan
   const defaultPresentation = input.initialMode === "attached" ? "attached" : "floating";
   const getMode = () => {
     const side = input.layout.getLayout().regions.side;
-    return side.visible ? resolveMode(side.presentation ?? defaultPresentation) : "closed";
+    return side.visible ? resolveMode(side.presentation ?? input.getPresentation?.() ?? defaultPresentation) : "closed";
+  };
+
+  let closeCount = 0;
+  const setMode = (mode: WorkbenchSidePanelMode) => {
+    input.validateMode?.(mode);
+    if (mode === "closed") closeCount += 1;
+    input.layout.setSidePanelMode(resolveMode(mode));
   };
 
   return {
     canFloat,
     getMode,
-    setMode: (mode: WorkbenchSidePanelMode) => {
-      input.validateMode?.(mode);
-      input.layout.setSidePanelMode(resolveMode(mode));
+    setMode,
+    getCloseCount: () => closeCount,
+    open: () => {
+      if (getMode() !== "closed") return;
+      const preferred = input.getPresentation?.();
+      const last = preferred && input.layout.getLayout().regions.side.presentation;
+      setMode(resolveMode(last ?? preferred ?? "attached"));
     },
     onDidChange(listener: WorkbenchSidePanelChangeListener) {
       let current = getMode();

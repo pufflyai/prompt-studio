@@ -9,10 +9,10 @@ export const fonts = {
 };
 
 export const fontSizes = {
-  "2xs": { value: "0.5rem" }, // 8px
-  xs: { value: "0.625rem" }, // 10px
-  sm: { value: "0.75rem" }, // 12px
-  md: { value: "0.875rem" }, // 14px
+  "2xs": { value: "0.5625rem" }, // 9px
+  xs: { value: "0.6875rem" }, // 11px
+  sm: { value: "0.8125rem" }, // 13px
+  md: { value: "0.9375rem" }, // 15px
   lg: { value: "1rem" }, // 16px
   xl: { value: "1.125rem" }, // 18px
   "2xl": { value: "1.25rem" }, // 20px

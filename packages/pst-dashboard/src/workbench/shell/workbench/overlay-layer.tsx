@@ -6,6 +6,7 @@ import { workbenchText } from "@/workbench/model/shared/localization";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { getWorkbenchRenderers, type WorkbenchCore, type WorkbenchWidgetPlacement } from "../../model";
 import { toPanelContribution, toPanelInstance } from "../../model/registries/layout/panel-api";
+import { ViewContent } from "../../renderers/view-content";
 import { getSettingsResourceTitle } from "../settings/settings-resources";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -226,14 +227,17 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
   const pageLayout = resolvePageDialogLayout(pageDialog, workbench.views.getView(placement.viewId ?? "")?.body.kind);
 
   const body = renderer ? (
-    (renderer.render({
-      workbench,
-      panel: toPanelContribution(widget),
-      instance: toPanelInstance(placement),
-      refresh: () => undefined,
-      sizing: pageLayout.sizing,
-      visible: open && active,
-    }) as ReactNode)
+    <ViewContent
+      binding={renderer}
+      input={{
+        workbench,
+        panel: toPanelContribution(widget),
+        instance: toPanelInstance(placement),
+        refresh: () => undefined,
+        sizing: pageLayout.sizing,
+        visible: open && active,
+      }}
+    />
   ) : (
     <WorkbenchOverlayFallback label={translate("rendererMissing", { name: widget.rendererId })} />
   );

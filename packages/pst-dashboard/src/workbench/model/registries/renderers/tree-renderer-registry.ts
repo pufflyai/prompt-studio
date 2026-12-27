@@ -5,7 +5,6 @@ import type {
   CreateTreeRendererRegistryInput,
   RegisteredTreeRendererContribution,
   TreeRendererContribution,
-  TreeRendererImplementation,
   TreeRendererRefreshListener,
   TreeRendererRegistry,
   TreeRendererState,
@@ -67,7 +66,6 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
   });
 
   const refreshListeners = new Set<TreeRendererRefreshListener>();
-  let implementation: TreeRendererImplementation = () => null;
 
   const requireTree = (id: string) => {
     const tree = treeStore.getState().trees[id];
@@ -123,10 +121,6 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
   const registry: TreeRendererRegistry = {
     treeStore,
 
-    setTreeRendererImplementation(impl) {
-      implementation = impl;
-    },
-
     registerTreeRenderer(view, metadata) {
       const snapshot = treeStore.getState();
       if (snapshot.trees[view.id]) throw new Error(`Tree renderer already registered: ${view.id}`);
@@ -150,12 +144,9 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
         "registerTreeRenderer",
       );
 
-      // Auto-register a widget renderer with the same id so widgets can place
-      // this tree via rendererId: view.id. The render fn calls the React-side
-      // implementation supplied through setTreeRendererImplementation.
       const rendererDisposable = rendererRegistry.registerRenderer({
         id: view.id,
-        render: (rendererInput) => implementation({ ...rendererInput, treeId: view.id }),
+        component: "tree",
       });
 
       return createDisposable(() => {

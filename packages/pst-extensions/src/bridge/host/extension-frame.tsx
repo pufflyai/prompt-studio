@@ -20,6 +20,7 @@ import { createWebviewHostProps } from "../contract/host-props";
 import { normalizeRuntimeError } from "../normalize-error";
 import { callFrameCapability, frameSizeCallbacks } from "./frame-capability";
 import { createFrameConnectionLifetime } from "./frame-connection-lifetime";
+import { createFrameDocument } from "./frame-document";
 import type { HostEventPublisher } from "./host-event-publisher";
 import { extensionIframeAllow } from "./iframe-permissions";
 import { type FrameAssets, withFrameAssets } from "./preview-assets";
@@ -108,9 +109,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const sizingRef = useFrameSizing(sizing, initializedRef, remoteRef);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
-  // The connection belongs to one browsing context. Navigation keeps the iframe's
-  // WindowProxy, so a different contentWindow means the runtime document is gone.
-  const connectedWindowRef = useRef<Window | null>(null);
+  const documentRef = useRef<ReturnType<typeof createFrameDocument> | null>(null);
   const frameCurrentRef = useRef<() => boolean>(() => false);
   const connectionLifetimeRef = useRef<ReturnType<typeof createFrameConnectionLifetime> | null>(null);
   const propsRef = useRef(createWebviewHostProps(extensionProps));
@@ -148,11 +147,10 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
 
     // Reinserting the iframe (a DOM move without moveBefore, or StrictMode's dev-only
     // remount of a moved host) replaces its browsing context with about:blank because
-    // the src attribute is empty. This can happen before the runtime finishes loading,
-    // so compare browsing contexts instead of counting loads. Remount a fresh iframe
-    // and connection when the context changed.
+    // the src attribute is empty. Remount a fresh iframe and connection when the
+    // runtime document is gone.
     const onFrameLoad = () => {
-      if (iframeRef.current !== iframe || iframe.contentWindow === connectedWindowRef.current) return;
+      if (iframeRef.current !== iframe || !documentRef.current?.replacedOnLoad(iframe.contentWindow)) return;
       lifecycleRef.current.onRestart?.();
       setFrameEpoch((epoch) => epoch + 1);
     };
@@ -164,9 +162,9 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     };
 
     const connectedWindow = iframe.contentWindow;
-    if (connectedWindow === connectedWindowRef.current) return releaseFrame;
+    if (documentRef.current?.window === connectedWindow) return releaseFrame;
     connectionLifetimeRef.current?.dispose();
-    connectedWindowRef.current = connectedWindow;
+    documentRef.current = createFrameDocument(connectedWindow);
     const isCurrent = () =>
       iframe.isConnected && iframeRef.current === iframe && iframe.contentWindow === connectedWindow;
     frameCurrentRef.current = isCurrent;

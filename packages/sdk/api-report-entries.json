@@ -1,6 +1,7 @@
 [
   "extensions",
   "extensions/react",
+  "extensions/components",
   "extensions/keyboard",
   "testing",
   "testing/bun",

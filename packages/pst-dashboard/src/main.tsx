@@ -1,7 +1,7 @@
 import "./react-scan-bootstrap";
 import "@pstdio/ui/style.css";
 
-import { ErrorBoundary, HostStorageProvider } from "@pstdio/ui";
+import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { restoreDashboardLocalePreference } from "@/i18n/config";
@@ -33,6 +33,7 @@ import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workb
 import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shared/app/page-location-browser";
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
+import { DashboardErrorBoundary } from "@/shared/components/dashboard-error-boundary";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { WebviewErrorContext } from "@/workbench/public/extensions";
 import { keepSubmittedLabelsIn } from "@/workbench/public/index";
@@ -177,13 +178,14 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, sync: ReturnT
   root.render(
     <StrictMode>
       <HostStorageProvider storage={storage}>
-        <WorkbenchThemeProvider>
-          <ErrorBoundary onError={(error, info) => showDashboardFailure(error, info.componentStack)}>
-            <WebviewErrorContext.Provider value={reportClientError}>
-              <SyncProvider sync={sync}>{renderWindow()}</SyncProvider>
-            </WebviewErrorContext.Provider>
-          </ErrorBoundary>
-        </WorkbenchThemeProvider>
+        <DashboardErrorBoundary
+          storage={storage}
+          onError={(error, info) => showDashboardFailure(error, info.componentStack)}
+        >
+          <WebviewErrorContext.Provider value={reportClientError}>
+            <SyncProvider sync={sync}>{renderWindow()}</SyncProvider>
+          </WebviewErrorContext.Provider>
+        </DashboardErrorBoundary>
       </HostStorageProvider>
     </StrictMode>,
   );

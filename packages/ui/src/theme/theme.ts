@@ -52,6 +52,7 @@ import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { switchSlotRecipe } from "./recipes/switch";
 import { tabsSlotRecipe } from "./recipes/tabs";
 import { tagSlotRecipe } from "./recipes/tag";
+import { tagsInputSlotRecipe } from "./recipes/tags-input";
 import { terminalSessionNoticeRecipe } from "./recipes/terminal-session-notice";
 import { textareaRecipe } from "./recipes/textarea";
 import { timelineSlotRecipe } from "./recipes/timeline";
@@ -126,6 +127,7 @@ const config = defineConfig({
       scrollArea: scrollAreaSlotRecipe,
       queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,
+      tagsInput: tagsInputSlotRecipe,
       checkbox: checkboxSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,

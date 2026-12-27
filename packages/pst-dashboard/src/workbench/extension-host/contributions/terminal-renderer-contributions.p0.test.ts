@@ -25,15 +25,16 @@ const metadata: WorkbenchExtensionMetadata = {
       localId: "shell",
       extensionId: "example.console",
       title: "Shell",
+      presentation: { kind: "terminal", layout: ["session", "unavailable"] },
       body: { kind: "terminal", sessionHandlerId: `${viewId}.terminal.session` },
     },
   ],
 };
 
 const nativeView = (w: WorkbenchCore) => {
-  const element = getWorkbenchRenderers(w)
-    .getRenderer(viewId)!
-    .render({ workbench: w } as WorkbenchPanelRenderInput) as { props: { nativeView: { ownerId: string } } };
+  const element = getWorkbenchRenderers(w).getRenderer(viewId)!.render!({
+    workbench: w,
+  } as WorkbenchPanelRenderInput) as { props: { nativeView: { ownerId: string } } };
   return element.props.nativeView;
 };
 
@@ -49,6 +50,7 @@ test("native terminals survive movement and retain an unconfirmed stop after clo
   };
   let registration = registerWorkbenchExtensionContributions(input);
   expect(w.views.getView(viewId)?.body.kind).toBe("terminal");
+  expect(w.views.getView(viewId)?.presentation).toEqual(metadata.views[0]?.presentation);
   w.modes.registerMode({ id: "project", panels: ["main", "secondary", "side"], activate() {} });
   w.pageLocations.setProject("project");
   w.shellPlacements.registerPlacement({
@@ -249,7 +251,7 @@ test("failed shared registration invalidates newly created owners and retains ex
   let captured: (() => unknown) | undefined;
   const unsubscribe = workbench.views.store.subscribe(() => {
     const renderer = getWorkbenchRenderers(workbench).getRenderer(added.id);
-    if (renderer) captured = () => renderer.render({ workbench } as WorkbenchPanelRenderInput);
+    if (renderer) captured = () => renderer.render!({ workbench } as WorkbenchPanelRenderInput);
   });
   try {
     expect(() =>
@@ -275,9 +277,7 @@ test("a replaced terminal owner keys a fresh panel session", async () => {
   const input = { workbench, projectId: "project", metadata, terminalRendererOwners: owners, executeCommand() {} };
   let registration = registerWorkbenchExtensionContributions(input);
   const element = () =>
-    getWorkbenchRenderers(workbench)
-      .getRenderer(viewId)!
-      .render({ workbench } as WorkbenchPanelRenderInput) as {
+    getWorkbenchRenderers(workbench).getRenderer(viewId)!.render!({ workbench } as WorkbenchPanelRenderInput) as {
       key: string;
       props: { nativeView: { ownerId: string } };
     };
@@ -404,7 +404,7 @@ test("unopened project terminal owners release observation and keep only bounded
     const registration = registerWorkbenchExtensionContributions({ ...input, projectId: `project-${index}` });
     if (index === 0) {
       const renderer = getWorkbenchRenderers(workbench).getRenderer(viewId)!;
-      firstRender = () => renderer.render({ workbench } as WorkbenchPanelRenderInput);
+      firstRender = () => renderer.render!({ workbench } as WorkbenchPanelRenderInput);
     }
     registration.dispose();
   }
@@ -446,7 +446,7 @@ test("failed pending admissions in departed projects release watchers and restor
       });
       if (!index) {
         const renderer = getWorkbenchRenderers(workbench).getRenderer(viewId)!;
-        firstRender = () => renderer.render({ workbench } as WorkbenchPanelRenderInput);
+        firstRender = () => renderer.render!({ workbench } as WorkbenchPanelRenderInput);
       }
       outcomes.push(
         workbench.terminal
