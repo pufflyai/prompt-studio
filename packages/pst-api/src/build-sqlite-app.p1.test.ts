@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeUpgradeHome } from "pst-db/test-fixtures";
 import { createApp } from "./app";
 import { resolveAppConfig } from "./app-config";
 import { productionAppDependencies } from "./app-extension-services";
@@ -93,7 +94,7 @@ test("the default SQLite API protects its routes, creates a folder project and r
     else process.env.PSTDIO_EXPERIMENTAL_SQLITE = previous;
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previousHome;
-    rmSync(home, { recursive: true, force: true });
+    await removeUpgradeHome(home);
   }
 });
 
@@ -171,6 +172,6 @@ test("SQLite API startup finishes a committed switch but leaves an uncommitted P
     else process.env.PSTDIO_EXPERIMENTAL_SQLITE = previous;
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previousHome;
-    rmSync(home, { recursive: true, force: true });
+    await removeUpgradeHome(home);
   }
 }, 30000);

@@ -1,9 +1,10 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdtemp, rename, rm } from "node:fs/promises";
+import { mkdtemp, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { journals, seedReleasedCore } from "./released-core.fixture";
+import { removeUpgradeHome } from "./remove-upgrade-home.fixture";
 import { stageSqliteCore } from "./stage-core";
 
 for (const journal of journals)
@@ -26,7 +27,7 @@ for (const journal of journals)
       }
       expect(await Bun.file(join(home, "app.db")).exists()).toBe(false);
     } finally {
-      await rm(home, { recursive: true, force: true });
+      await removeUpgradeHome(home);
     }
   }, 30000);
 
@@ -57,7 +58,7 @@ test("a 100k upgrade resumes committed pages after repeated process death with t
     expect(resumed.fingerprints).toEqual(clean.fingerprints);
     expect((await stageSqliteCore(restart)).writes).toBe(0);
   } finally {
-    await rm(home, { recursive: true, force: true });
+    await removeUpgradeHome(home);
   }
 }, 120000);
 
@@ -77,6 +78,6 @@ test("the verified SQLite switch retains the released inbox export after removin
     const archive = Bun.file(join(home, "pstdio.db-migration-exports", "notifications.jsonl"));
     expect(JSON.parse(await archive.text())).toMatchObject({ title: "Released inbox" });
   } finally {
-    await rm(home, { recursive: true, force: true });
+    await removeUpgradeHome(home);
   }
 }, 30000);

@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdtemp, rename, rm } from "node:fs/promises";
+import { mkdtemp, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectCollectionItemId } from "@pstdio/sdk/data";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
-import { scaleRow } from "pst-db/test-fixtures";
+import { removeUpgradeHome, scaleRow } from "pst-db/test-fixtures";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
 import { createConnectionSecretStore } from "../../features/extensions/default-connection-secret-store";
@@ -117,6 +117,6 @@ for (const count of [1000, 10000, 100000])
       await verifyConvertedCredential(home, credentialRef, credentialValue);
       expect(fingerprint(home, count, home)).toBe(expected);
     } finally {
-      await rm(home, { recursive: true, force: true });
+      await removeUpgradeHome(home);
     }
   }, 300000);

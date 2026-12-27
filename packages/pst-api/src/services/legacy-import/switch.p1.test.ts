@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb } from "pst-db";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
+import { removeUpgradeHome } from "pst-db/test-fixtures";
 import { openStore } from "pstdio-records";
 import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
 import { convertSqliteHome } from "./preferences";
@@ -18,7 +19,7 @@ const temporary = async (run: (home: string) => Promise<void>, size?: number) =>
     await fixture(home, false, false, size);
     await run(home);
   } finally {
-    await rm(home, { recursive: true, force: true });
+    await removeUpgradeHome(home);
   }
 };
 const digest = async (file: string) =>
