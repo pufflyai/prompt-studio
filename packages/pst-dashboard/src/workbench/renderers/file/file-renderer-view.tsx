@@ -5,7 +5,7 @@ import { preloadCodeEditor } from "@pstdio/ui/diff";
 import { preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { codeLanguageFor, createNativeDocumentKey, pickFileKind } from "pst-api-contracts";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredFileRendererContribution,
@@ -21,6 +21,7 @@ import {
 import { boundedResource, setWorkbenchSelection } from "../../model/workbench-context";
 import { useMarkdownActivity } from "../../shell/resource-activity/markdown-activity";
 import { useOpenPlacementIds } from "../../shell/shared/use-open-placement-ids";
+import { createLazyPanel } from "../lazy-panel";
 import { usePageParams } from "../use-page-params";
 import { useWorkbenchReadNotice } from "../use-workbench-read-notice";
 import { getNativeMarkdownConnection, getPublicMarkdownConnection } from "./file-renderer-connections";
@@ -35,11 +36,9 @@ import { useFileRendererAuthority } from "./use-file-renderer-authority";
 import { useFileRendererBinding } from "./use-file-renderer-binding";
 import { openWorkbenchPageLink } from "./workbench-page-link";
 
-const ResourceMarkdownSelectionActions = lazy(() =>
-  import("../../shell/resource-activity/markdown-selection-actions").then((module) => ({
-    default: module.ResourceMarkdownSelectionActions,
-  })),
-);
+const ResourceMarkdownSelectionActions = createLazyPanel(async () => ({
+  default: (await import("../../shell/resource-activity/markdown-selection-actions")).ResourceMarkdownSelectionActions,
+}));
 
 interface WorkbenchFileRendererViewProps {
   workbench: WorkbenchCore;

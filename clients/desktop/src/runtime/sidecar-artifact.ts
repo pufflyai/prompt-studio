@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { type BigIntStats, existsSync, readFileSync, statSync } from "node:fs";
+import { type BigIntStats, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -57,6 +57,7 @@ type SidecarManifest = {
 
 const parseManifest = (path: string) => {
   try {
+    if (!statSync(path).isFile()) throw new Error("invalid file type");
     const bytes = readFileSync(path);
     const value = JSON.parse(bytes.toString("utf8")) as Partial<SidecarManifest>;
     if (
@@ -90,13 +91,24 @@ const readBinaryVersion = async (path: string, signal?: AbortSignal) => {
 
 const fileIdentity = (stat: BigIntStats) => [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
 
+const requireRegularBinary = (stat: Pick<BigIntStats, "isFile">) => {
+  if (!stat.isFile()) {
+    throw new DesktopSidecarError("invalid_permissions", "The packaged runtime must be a regular file.");
+  }
+};
+
 const readBinaryChecksum = async (path: string, signal?: AbortSignal) => {
   signal?.throwIfAborted();
   const hash = createHash("sha256");
-  const file = await open(path, "r");
+  // An installer can replace the path between the check and open. A pipe must
+  // never leave cancellation waiting for a writer, even during early verification.
+  requireRegularBinary(statSync(path));
+  const file = await open(path, process.platform === "win32" ? "r" : constants.O_RDONLY | constants.O_NONBLOCK);
   let pending: Promise<{ bytesRead: number }> | undefined;
   try {
-    const identity = fileIdentity(await file.stat({ bigint: true }));
+    const stat = await file.stat({ bigint: true });
+    requireRegularBinary(stat);
+    const identity = fileIdentity(stat);
     // Queue exactly one read while hashing the previous chunk. Keep both buffers bounded.
     let current = Buffer.allocUnsafe(1024 * 1024);
     let next = Buffer.allocUnsafe(current.length);
@@ -212,7 +224,9 @@ const validate = async (
     );
   }
 
-  if (input.platform !== "win32" && (statSync(binaryPath).mode & 0o111) === 0) {
+  const binary = statSync(binaryPath);
+  requireRegularBinary(binary);
+  if (input.platform !== "win32" && (binary.mode & 0o111) === 0) {
     throw new DesktopSidecarError(
       "invalid_permissions",
       "The packaged runtime is not executable. Reinstall Prompt Studio Desktop.",

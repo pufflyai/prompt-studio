@@ -37,7 +37,7 @@ test("cached rows restore scroll when their parent viewport attaches after the c
   }
 });
 
-test("scrolling deferred rows cannot overwrite the next cached tree's offset", () => {
+test("deferred rows stay inert and preserve scroll until the owner and query match", () => {
   const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const before = env.IS_REACT_ACT_ENVIRONMENT;
   env.IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,26 +48,28 @@ test("scrolling deferred rows cannot overwrite the next cached tree's offset", (
     ["notes", 375],
     ["tickets", 128],
   ]);
-  const commits: string[] = [];
-  const view = (key: string) => (
+  const commits: { scope: string; shown: string; inert: boolean }[] = [];
+  const view = (key: string, query = "") => (
     <ChakraProvider value={psTheme}>
       <Profiler
         id="tree"
         onRender={() => {
           if (!tree) return;
-          const shown = tree.root.findByType("strong").children[0];
-          commits.push(`${key}:${shown}`);
-          if (shown !== key)
+          const row = tree.root.findByType("button");
+          const scope = key + query;
+          const shown = row.children.join("");
+          commits.push({ scope, shown, inert: Boolean(row.parent?.props.inert) });
+          if (shown !== scope)
             tree.root.findByType(ScrollArea).props.viewportProps.onScroll?.({ currentTarget: { scrollTop: 700 } });
         }}
       >
         <TreeViewport
           scrollRef={scrollRef}
           levelTransition={levelTransition}
-          deferRows={{ key, query: undefined }}
+          deferRows={{ key, query }}
           onScroll={(top) => offsets.set(key, top)}
         >
-          <strong>{key}</strong>
+          <button type="button">{key + query}</button>
         </TreeViewport>
       </Profiler>
     </ChakraProvider>
@@ -77,7 +79,10 @@ test("scrolling deferred rows cannot overwrite the next cached tree's offset", (
       tree = create(view("notes"));
     });
     act(() => tree!.update(view("tickets")));
-    expect(commits).toContain("tickets:notes");
+    act(() => tree!.update(view("tickets", " open")));
+    expect(commits).toContainEqual({ scope: "tickets", shown: "notes", inert: true });
+    expect(commits).toContainEqual({ scope: "tickets open", shown: "tickets", inert: true });
+    expect(commits.at(-1)).toEqual({ scope: "tickets open", shown: "tickets open", inert: false });
     expect(offsets.get("tickets")).toBe(128);
     tree!.root.findByType(ScrollArea).props.viewportProps.onScroll({ currentTarget: { scrollTop: 88 } });
     expect(offsets.get("tickets")).toBe(88);

@@ -80,6 +80,7 @@ const returnToNoteWithLateCaretReply = async (
     await note.click();
     await page.keyboard.type(" buffered");
     await expect(editor).toContainText(" buffered");
+    const buffered = await editor.innerText();
     expect(await original?.evaluate((element) => element.isConnected && element === document.activeElement)).toBe(true);
     expect(transitions).toEqual([]);
     const lateReply = page.waitForResponse(
@@ -95,6 +96,7 @@ const returnToNoteWithLateCaretReply = async (
     await expect(
       page.getByRole("region", { name: "Main", exact: true }).getByRole("button", { name: "Retry", exact: true }),
     ).toHaveCount(0);
+    return buffered;
   } finally {
     releaseCaret.resolve();
     releaseBackend.resolve();
@@ -342,14 +344,10 @@ test("keeps note titles independent of the body and renames them through the con
       if (request.url().includes("pstdio.notes.view.note-editor.file.load/execute")) documentReads.push(request.url());
     });
     let body = "Body text with a different name";
+    const notePath = join(repoRoot, ".pstdio/extension-storage/pstdio.notes/documents", note.id, "content.md");
+    const readBody = () => readFileSync(notePath, "utf8").replace(/^---\n[\s\S]*?\n---\n\n?/, "");
     await editor.fill(body);
-    await expect
-      .poll(
-        () =>
-          readFileSync(`${repoRoot}/.pstdio/extension-storage/pstdio.notes/documents/${note.id}/content.md`, "utf8"),
-        { timeout: 15_000 },
-      )
-      .toContain(body);
+    await expect.poll(readBody, { timeout: 15_000 }).toBe(body);
     await expect(row).toHaveAttribute("aria-selected", "true");
     await expectOpenNote(page, note.title);
 
@@ -387,22 +385,17 @@ test("keeps note titles independent of the body and renames them through the con
     await page.keyboard.press("Escape");
 
     // Critical: returning must accept input immediately, even while the backend is stalled.
-    await returnToNoteWithLateCaretReply(
+    body = await returnToNoteWithLateCaretReply(
       page,
       project.id,
       sidebar.getByRole("option", { name: "Home", exact: true }),
       row,
     );
-    await expect(editor).toContainText(" buffered");
+    await expect.poll(readBody, { timeout: 15_000 }).toBe(body);
+    await expect(editor).toHaveText(body);
     body += " after returning";
     await editor.fill(body);
-    await expect
-      .poll(
-        () =>
-          readFileSync(`${repoRoot}/.pstdio/extension-storage/pstdio.notes/documents/${note.id}/content.md`, "utf8"),
-        { timeout: 15_000 },
-      )
-      .toContain(body);
+    await expect.poll(readBody, { timeout: 15_000 }).toBe(body);
 
     mountedEditor = await editor.elementHandle();
     documentReads.length = 0;

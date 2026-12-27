@@ -1,6 +1,6 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { LoadingState, ViewComposition } from "@pstdio/ui";
-import { createContext, lazy, type ReactNode, Suspense, useContext, useLayoutEffect } from "react";
+import { createContext, type ReactNode, Suspense, useContext, useLayoutEffect } from "react";
 import {
   getWorkbenchRenderers,
   rendererReadKey,
@@ -21,10 +21,12 @@ import { WorkbenchTreeView } from "./tree/tree-view";
 const WorkbenchControlsView = createLazyPanel(async () => ({
   default: (await import("./controls/controls-view")).WorkbenchControlsView,
 }));
-const Board = lazy(() => import("./kanban/kanban-view").then((m) => ({ default: m.WorkbenchKanbanView })));
-const ResourceList = lazy(() =>
-  import("./resource-list/resource-list-view").then((m) => ({ default: m.WorkbenchResourceListView })),
-);
+const Board = createLazyPanel(async () => ({
+  default: (await import("./kanban/kanban-view")).WorkbenchKanbanView,
+}));
+const ResourceList = createLazyPanel(async () => ({
+  default: (await import("./resource-list/resource-list-view")).WorkbenchResourceListView,
+}));
 
 interface ViewOptions {
   renderParamField?: CommandParamFieldRenderer;

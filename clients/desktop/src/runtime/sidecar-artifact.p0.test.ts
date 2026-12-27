@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -210,4 +211,17 @@ test("cancelled startup cannot launch a verified sidecar", async () => {
   await verification.prepare();
   await expect(verification.resolve(AbortSignal.abort())).rejects.toThrow();
   expect(executed).toBe(false);
+});
+
+test.skipIf(process.platform === "win32")("a packaged pipe cannot stall verification or launch", async () => {
+  const { binaryPath, resourcesPath } = createArtifact();
+  rmSync(binaryPath);
+  execFileSync("mkfifo", [binaryPath]);
+  chmodSync(binaryPath, 0o755);
+  const input = { resourcesPath, platform, arch: "x64", appVersion: "0.25.2" } as const;
+  const verification = createSidecarVerification(input);
+  await verification.prepare();
+  const invalid = expect.objectContaining({ code: "invalid_permissions" });
+  await expect(verification.resolve(new AbortController().signal)).rejects.toThrow(invalid);
+  await expect(validateSidecarArtifact(input)).rejects.toThrow(invalid);
 });

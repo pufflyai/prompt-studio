@@ -42,6 +42,7 @@ export const TreeViewport = ({
       }}
     >
       <Box
+        inert={!current}
         w="full"
         minW="0"
         flex="1 0 auto"
