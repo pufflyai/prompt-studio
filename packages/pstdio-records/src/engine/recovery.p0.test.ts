@@ -352,6 +352,46 @@ test("returning peers keep their copy on text ancestry, local-only or pending id
   expect(reopened.store.pending().map((entry) => entry.save.base)).toEqual([0, 0]);
 });
 
+test("a compacted creation without a final receipt retains its original converted text draft", async () => {
+  const local = make("A");
+  local.store.commit({ meta: { legacy: { state: "converted", foundingStateId: "foundation" } } });
+  const admission = { fingerprint: "create-note" };
+  const draft = local.save([{ id: "note", kind: "test/item", text: { "/body": textEdit(undefined, "only here") } }], {
+    id: "create-note",
+    admission,
+  });
+  const peer = {
+    buckets,
+    records: [],
+    refound: true,
+    epoch: 1,
+    manifest: "peer",
+    baseStateId: "foundation",
+    upToSeq: 1,
+    upToPos: pos(1, 0),
+    pages: {},
+    devices: { B: 1 },
+  };
+  expect(local.tryAdoptConvertedPeer(peer)).toBe(true);
+  local.store.commit({ pendingAssign: { ids: [draft.id], counter: 1 } });
+  await local.store.durable();
+  const dir = local.store.opts.dir!;
+  local.store.close();
+  const restarted = make("A", dir);
+  restarted.adopt({
+    ...peer,
+    refound: false,
+    manifest: "compacted",
+    upToSeq: 2,
+    upToPos: pos(2, 0),
+    devices: { A: 1, B: 1 },
+  });
+  await restarted.store.durable();
+  expect(restarted.pendingCount()).toBe(0);
+  expect(await restarted.outcome(draft.id)).toBeUndefined();
+  expect(restarted.store.outcome(draft.id)?.detail).toEqual({ status: "unconfirmed", admission, save: draft });
+});
+
 test("returning local-only items join once, recover conflicts outside SQLite and never overwrite a later creation", async () => {
   const local = make("A");
   local.orderer = new LocalOrderer();

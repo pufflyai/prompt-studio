@@ -71,7 +71,12 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
   const meta = replica.meta();
   if (manifest.epoch < meta.epoch) throw new Error("Relay canonical epoch moved backward");
   const mine = meta.pages;
-  const changed = buckets.filter((bucket) => refound || manifest.pages[String(bucket)] !== mine[String(bucket)]);
+  // Tail updates can change a bucket without changing its last published page ID.
+  // Restore that base before adoption clears dirty flags and replays the tail.
+  const dirty = new Set(meta.dirty);
+  const changed = buckets.filter(
+    (bucket) => refound || dirty.has(bucket) || manifest.pages[String(bucket)] !== mine[String(bucket)],
+  );
   const records: PageRecord[] = [];
   // Bound both the physical request count and the number of decoded pages retained per wave.
   for (let index = 0; index < changed.length; index += 16) {
@@ -90,6 +95,7 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
     buckets: changed,
     records,
     manifest: state.stateId,
+    baseStateId: state.baseStateId,
     relayStateId: state.stateId,
     refound: !!refound,
   };
