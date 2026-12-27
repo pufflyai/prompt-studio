@@ -112,13 +112,14 @@ replace that gate.
 
 ## Relay restore boundary
 
-Canonical history is immutable within an epoch. A joined replica rejects an
-authoritative head that moved backward in the same authenticated epoch. A
-nonempty stream without the replica's previously known state also fails closed:
-it provides no authenticated epoch for replacing that canonical prefix. The
-reader retains canonical data, cursor and pending edits, and blocks uploads
-across restart until the known history returns or a different authenticated
-epoch is adopted. A truly empty relay can still be founded by a complete survivor.
+Canonical history is immutable within an epoch. A joined replica rejects any
+older authenticated epoch, even if its head sequence is equal or higher.
+Within the same epoch it rejects a head that moved backward. A nonempty
+stream missing the replica's previously known state cannot authenticate a
+replacement epoch, so the reader rejects it too. The reader retains canonical
+data, cursor and pending edits, and blocks uploads across restarts until the
+known history returns or a newer authenticated epoch is adopted. A complete
+survivor can still found a new epoch on an empty relay.
 
 Head and state metadata cannot detect a same-epoch rollback after its tail has
 regrown past the device's accepted head while retaining the same state. Restore

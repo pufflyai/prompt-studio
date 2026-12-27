@@ -1,5 +1,5 @@
 import { openBlob, openSummary, openUpdate, UnreadableSyncData } from "pst-sync/encryption";
-import type { ReadResult, StoredUpdate } from "pst-sync-contracts";
+import type { ReadResult, StateInfo, StoredUpdate } from "pst-sync-contracts";
 import { InvalidRecordUpdateError, type Meta, type OrderedBatch } from "pstdio-records";
 import { collectBatchAssetUses } from "./asset-wire";
 import { InvalidRecordsPayloadError } from "./decoder/errors";
@@ -39,11 +39,16 @@ const requireKnownStream = (meta: Meta, result: ReadResult) => {
   if (meta.joined && meta.appliedSeq > result.lastSequence) throw new Error("Relay canonical head moved backward");
 };
 
+const readStateSummary = async (input: StateInput, state: StateInfo) => {
+  const summary = summarySchema.parse(decode(await openSummary(input.space, input.documentId, state)));
+  if (summary.upToSeq !== state.through) throw new Error("State summary position mismatch");
+  // Only a newer foundation can reset the sequence. A backup may have an equal or longer tail.
+  if (summary.epoch < input.replica.meta().epoch) throw new Error("Relay canonical epoch moved backward");
+  return summary;
+};
+
 const joinObservedStream = async (input: StateInput, result: ReadResult) => {
-  const observed = result.state
-    ? summarySchema.parse(decode(await openSummary(input.space, input.documentId, result.state)))
-    : undefined;
-  if (observed && observed.upToSeq !== result.state!.through) throw new Error("State summary position mismatch");
+  const observed = result.state ? await readStateSummary(input, result.state) : undefined;
   await input.replica.prepareJoin(
     {
       epoch: observed?.epoch ?? 0,
@@ -101,12 +106,11 @@ const alignState = async (input: StateInput, result: ReadResult) => {
     return true;
   }
   if (!result.state) return false;
-  const summary = summarySchema.parse(decode(await openSummary(input.space, input.documentId, result.state)));
-  if (summary.upToSeq !== result.state.through) throw new Error("State summary position mismatch");
+  const summary = await readStateSummary(input, result.state);
 
   // The join-intent marker can survive an interrupted initial download. Only a
   // previously accepted canonical position/epoch can be rebased as an old stream.
-  const refound = meta.joined && (meta.epoch > 0 || meta.appliedSeq > 0) && summary.epoch !== meta.epoch;
+  const refound = meta.joined && (meta.epoch > 0 || meta.appliedSeq > 0) && summary.epoch > meta.epoch;
   if (await repairMissingBatches(input, result, meta, summary)) return true;
   const repairsQuarantine = meta.quarantined.some((sequence) => sequence <= result.state!.through);
   // A founded state can contain every record at sequence zero. A fresh replica at

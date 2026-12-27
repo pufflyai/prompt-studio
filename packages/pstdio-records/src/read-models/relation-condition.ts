@@ -1,3 +1,4 @@
+import { compareQueryStrings } from "pst-sync-contracts";
 import type { Json } from "../core/types";
 import { ReadModelError } from "./errors";
 import type { ModelRelatedTest } from "./relation-types";
@@ -6,6 +7,10 @@ import { modelHash } from "./values";
 
 const orderedCondition = (operation: string, actual: Json | undefined, expected: Json) => {
   if (actual == null || expected == null || typeof actual !== typeof expected) return false;
+  if (typeof actual === "string" && typeof expected === "string") {
+    actual = compareQueryStrings(actual, expected);
+    expected = 0;
+  }
   if (operation === "gt") return actual > expected;
   if (operation === "gte") return actual >= expected;
   if (operation === "lt") return actual < expected;

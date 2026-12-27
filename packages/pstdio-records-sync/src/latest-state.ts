@@ -68,7 +68,9 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
   );
   input.signal.throwIfAborted();
   if (manifest.upToSeq !== state.through) throw new Error("State position mismatch");
-  const mine = replica.meta().pages;
+  const meta = replica.meta();
+  if (manifest.epoch < meta.epoch) throw new Error("Relay canonical epoch moved backward");
+  const mine = meta.pages;
   const changed = buckets.filter((bucket) => refound || manifest.pages[String(bucket)] !== mine[String(bucket)]);
   const records: PageRecord[] = [];
   // Bound both the physical request count and the number of decoded pages retained per wave.
