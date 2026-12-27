@@ -1,0 +1,33 @@
+{
+  "name": "live-board",
+  "version": "1.0.0",
+  "displayName": "Shared board",
+  "description": "An independently installed live resource example.",
+  "publisher": "example",
+  "private": true,
+  "type": "module",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.7.0"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@chakra-ui/react": "3.32.0",
+    "@emotion/react": "^11.0.0",
+    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/ui": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@tanstack/react-query": "^5.90.21",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zod": "^4.1.12",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "6.0.2"
+  }
+}

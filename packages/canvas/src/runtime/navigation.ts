@@ -48,8 +48,9 @@ export const installFrameNavigation = (send: (message: Omit<FrameMessage, "proto
   );
   document.addEventListener(
     "keydown",
-    () => {
+    (event) => {
       interacted = true;
+      if (event.key === "Escape") send({ type: "escape" });
     },
     true,
   );
@@ -84,9 +85,24 @@ export const installFrameNavigation = (send: (message: Omit<FrameMessage, "proto
     },
     true,
   );
+  let pointerFrame = 0;
+  let x = 0,
+    y = 0;
+  document.addEventListener("pointerleave", () => {
+    cancelAnimationFrame(pointerFrame);
+    pointerFrame = 0;
+    send({ type: "pointer-leave" });
+  });
   document.addEventListener(
     "pointermove",
     (event) => {
+      x = event.clientX;
+      y = event.clientY;
+      if (!pointerFrame)
+        pointerFrame = requestAnimationFrame(() => {
+          pointerFrame = 0;
+          send({ type: "pointer", x, y });
+        });
       if (pan?.id !== event.pointerId) return;
       event.preventDefault();
       event.stopPropagation();

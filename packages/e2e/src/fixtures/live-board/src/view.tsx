@@ -1,0 +1,161 @@
+import "@pstdio/ui/style.css";
+import { Button, Text } from "@chakra-ui/react";
+import { createWebviewClient, defineExtensionView, type GuestHost, openResourceLive } from "@pstdio/sdk/extensions";
+import { ChakraProvider, psTheme } from "@pstdio/ui";
+import {
+  type BoardEvents,
+  type BoardState,
+  Canvas,
+  type CanvasPoint,
+  LiveBoard,
+  type LiveBoardAdapter,
+  zoomCanvas,
+} from "@pstdio/ui/canvas";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import type { commands } from "../extension";
+
+const size = { width: 160, height: 80 };
+const Board = ({ host }: { host: GuestHost }) => {
+  const viewport = useRef<HTMLDivElement>(null);
+  const client = useMemo(() => createWebviewClient<typeof commands>(host), [host]);
+  const [saved, accept] = useState<CanvasPoint>();
+  const [draft, preview] = useState<CanvasPoint>();
+  const [notice, announce] = useState("");
+  const [camera, move] = useState({ x: 0, y: 0, zoom: 1 });
+  const gesture = useRef<CanvasPoint | undefined>(undefined);
+  const current = useRef({ saved, draft, camera });
+  current.current = { saved, draft, camera };
+  const listeners = useRef(new Set<() => void>());
+  const board = useMemo<LiveBoardAdapter>(
+    () => ({
+      read() {
+        const { camera, draft } = current.current;
+        return {
+          camera,
+          selected: "card",
+          width: viewport.current?.clientWidth ?? 0,
+          height: viewport.current?.clientHeight ?? 0,
+          drag: draft && { id: "card", ...draft },
+        };
+      },
+      bounds(id) {
+        const point = current.current.saved;
+        return id === "card" && point ? { ...point, ...size } : undefined;
+      },
+      subscribe(listener) {
+        listeners.current.add(listener);
+        return () => listeners.current.delete(listener);
+      },
+      previewCamera(next) {
+        current.current.camera = next;
+        move(next);
+      },
+      cancelDrag() {
+        gesture.current = undefined;
+        preview(undefined);
+      },
+    }),
+    [],
+  );
+  useEffect(() => {
+    const stream = client.streams.watch();
+    let active = true;
+    const consume = async () => {
+      for await (const card of stream) if (active) accept(card);
+    };
+    void consume().catch(() => {
+      if (active) announce("Cannot load saved card");
+    });
+    return () => {
+      active = false;
+      void stream.cancel();
+    };
+  }, [client]);
+  useEffect(() => {
+    const changed = () => {
+      for (const listener of listeners.current) listener();
+    };
+    const observer = new ResizeObserver(changed);
+    if (viewport.current) observer.observe(viewport.current);
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key === "Escape") board.cancelDrag();
+    };
+    window.addEventListener("keydown", cancel);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", cancel);
+    };
+  }, [board]);
+  useEffect(() => {
+    for (const listener of listeners.current) listener();
+  });
+  const open = useCallback<Parameters<typeof LiveBoard>[0]["open"]>(
+    (onUpdate) => openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate }),
+    [host],
+  );
+  const point = draft ?? saved;
+  return (
+    <Canvas
+      ref={viewport}
+      position="relative"
+      width="100%"
+      height="100vh"
+      zoom={camera.zoom}
+      maxZoom={4}
+      onZoom={(change) => move(zoomCanvas(camera, change, { minZoom: 0.25, maxZoom: 4 }))}
+      onPan={(delta) => move({ ...camera, x: camera.x + delta.x, y: camera.y + delta.y })}
+    >
+      {point && (
+        <Button
+          data-canvas-control
+          position="absolute"
+          left={`${camera.x + point.x * camera.zoom}px`}
+          top={`${camera.y + point.y * camera.zoom}px`}
+          width={`${size.width}px`}
+          height={`${size.height}px`}
+          transformOrigin="top left"
+          transform={`scale(${camera.zoom})`}
+          touchAction="none"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            gesture.current = { x: e.clientX - point.x * camera.zoom, y: e.clientY - point.y * camera.zoom };
+          }}
+          onPointerMove={(e) => {
+            const start = gesture.current;
+            if (start) preview({ x: (e.clientX - start.x) / camera.zoom, y: (e.clientY - start.y) / camera.zoom });
+          }}
+          onPointerCancel={board.cancelDrag}
+          onLostPointerCapture={board.cancelDrag}
+          onPointerUp={() => {
+            if (!gesture.current || !draft) return;
+            board.cancelDrag();
+            announce("Saving");
+            void client.commands.save(draft).then(
+              () => announce("Saved"),
+              () => announce("Save refused"),
+            );
+          }}
+        >
+          Review card
+        </Button>
+      )}
+      <LiveBoard viewport={viewport} board={board} open={open} />
+      <Text position="absolute" bottom="sm" left="sm" role="status">
+        {notice}
+      </Text>
+    </Canvas>
+  );
+};
+export default defineExtensionView({
+  render({ mount, host }) {
+    const root = createRoot(mount);
+    root.render(
+      <ChakraProvider value={psTheme}>
+        <Board host={host} />
+      </ChakraProvider>,
+    );
+    return () => root.unmount();
+  },
+});
