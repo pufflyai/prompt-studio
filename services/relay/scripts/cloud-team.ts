@@ -21,19 +21,37 @@ const runtime = createRelayRuntime({
   S3_SECRET_ACCESS_KEY: config.objectSecret,
   RELAY_ACCESS_TRUST_FILE: `${directory}/trust.json`,
 });
-const server = startRelay(
-  {
-    hostname: "0.0.0.0",
-    port: 8444,
-    tls: { cert: Bun.file(`${directory}/ca.pem`), key: Bun.file(`${directory}/key.pem`) },
+const listen = () =>
+  startRelay(
+    {
+      hostname: "0.0.0.0",
+      port: 8444,
+      tls: { cert: Bun.file(`${directory}/ca.pem`), key: Bun.file(`${directory}/key.pem`) },
+    },
+    runtime,
+  );
+let server: ReturnType<typeof listen> | undefined = listen();
+// Only the operator in this disposable owner's private directory can interrupt the real TLS listener.
+const control = Bun.serve({
+  unix: `${directory}/relay-control.sock`,
+  async fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    if (path === "/disconnect" && server) {
+      await server.stop(true);
+      server = undefined;
+    } else if (path === "/connect" && !server) {
+      server = listen();
+    } else return new Response(null, { status: 409 });
+    return Response.json({ ok: true });
   },
-  runtime,
-);
+});
 let closing = false;
 const close = async () => {
   if (closing) return;
   closing = true;
-  await server.stop(true);
+  await control.stop();
+  await server?.stop(true);
   await runtime.close();
 };
 process.once("SIGTERM", () => {
