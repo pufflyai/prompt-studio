@@ -129,7 +129,7 @@ export class NativeEngine {
     }
   }
 
-  private async expose(input: NativeContextOperation, kind: "snapshot" | "resume"): Promise<NativeExposureResult> {
+  private async expose(input: NativeContextOperation, kind: "snapshot" | "resume") {
     const operation = this.operations.begin([input.context.lineageId], input.admission.signal);
     const owned = { ...input, context: structuredClone(input.context) };
     try {
@@ -151,7 +151,7 @@ export class NativeEngine {
               operation.signal,
               kind,
             )
-          : await unavailableNative(
+          : await unavailableNative<NativeExposureResult>(
               this.input.replica.store,
               this.input.finalize,
               { operation: kind, binding: owned.context.binding, admission: owned.admission, recordIds: [] },

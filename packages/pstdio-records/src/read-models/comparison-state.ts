@@ -123,7 +123,7 @@ export class ComparisonState {
     return head;
   }
 
-  node(gen: string, id: number | null): DictionaryNode | null {
+  node(gen: string, id: number | null) {
     if (id === null) return null;
     const node = this.statements
       .get("SELECT * FROM rm_dictionary_nodes WHERE gen=? AND id=?")
