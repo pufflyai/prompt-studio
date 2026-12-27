@@ -3,7 +3,13 @@ import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { type ExtensionApiMode, legacyExtensionApi, recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { createAutomationDBService, createDb } from "pst-db";
-import { prepareExtensionRevision, stopExtensionPreparation } from "pst-extensions";
+import {
+  acceptPreparedRevision,
+  preparedRevisionState,
+  prepareExtensionRevision,
+  readAcceptedRevision,
+  stopExtensionPreparation,
+} from "pst-extensions";
 import { convertSqliteHome } from "../../services/legacy-import/preferences";
 import type { AppBindings } from "../../types";
 
@@ -277,6 +283,7 @@ export const convertAutomationHome = async (root: string, deviceId: string) => {
   const startedAt = Date.now();
   const installedSourcePath = writeAutomationExtension(root, recordsExtensionApi);
   try {
+    const previous = await readAcceptedRevision(installedSourcePath, legacyExtensionApi);
     const preparedRevision = await prepareExtensionRevision(installedSourcePath, {
       extensionApiMode: recordsExtensionApi,
     });
@@ -287,6 +294,11 @@ export const convertAutomationHome = async (root: string, deviceId: string) => {
       projects: [],
       release: "0.53.0",
       extensionUpgrades: [{ installedSourcePath, preparedRevision }],
+    });
+    // Conversion reads the replacement's record kinds. The installer must still
+    // adopt that exact command revision after the database switch succeeds.
+    await acceptPreparedRevision(installedSourcePath, preparedRevision, {
+      expectedState: preparedRevisionState(previous),
     });
     return join(home, "backups", `sqlite-upgrade-${startedAt}`, "automation-runs.jsonl");
   } finally {
