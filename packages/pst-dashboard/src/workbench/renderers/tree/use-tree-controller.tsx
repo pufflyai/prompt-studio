@@ -154,7 +154,7 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
       noticeTitle: props.visible === false ? undefined : treeRenderer?.title,
       // Collapsed navigation rows otherwise issue their extension commands
       // while the editor is still waiting for its first text session.
-      enabled: !(initialResourcePending && isSidenav),
+      enabled: props.visible !== false && !(initialResourcePending && isSidenav),
     });
   const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);

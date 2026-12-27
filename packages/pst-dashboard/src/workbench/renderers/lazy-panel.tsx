@@ -1,6 +1,7 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { ErrorBoundary } from "@pstdio/ui";
-import { createElement, type FunctionComponent, lazy } from "react";
+import { createElement, type FunctionComponent, lazy, useContext } from "react";
+import { ClientErrorContext } from "../client-error-context";
 import { useWorkbenchTranslation } from "../use-workbench-translation";
 
 const PanelFailure = () => {
@@ -21,8 +22,9 @@ export const createLazyPanel = <Props extends object>(
 ) => {
   const Panel = lazy(load);
   return function LazyPanel(props: Props) {
+    const report = useContext(ClientErrorContext);
     return (
-      <ErrorBoundary onError={onError} fallback={<PanelFailure />}>
+      <ErrorBoundary onError={onError ?? ((error) => report(error))} fallback={<PanelFailure />}>
         {createElement(Panel, props)}
       </ErrorBoundary>
     );

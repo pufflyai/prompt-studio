@@ -30,9 +30,8 @@ import { createDashboardProjectSelectionPersistence } from "@/shared/app/project
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardErrorBoundary } from "@/shared/components/dashboard-error-boundary";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
-import { WebviewErrorContext } from "@/workbench/public/extensions";
 import { keepSubmittedLabelsIn } from "@/workbench/public/index";
-import { WorkbenchThemeProvider } from "@/workbench/public/react";
+import { ClientErrorContext, WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
@@ -183,9 +182,9 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: Dash
           storage={storage}
           onError={(error, info) => showDashboardFailure(error, info.componentStack)}
         >
-          <WebviewErrorContext.Provider value={reportClientError}>
+          <ClientErrorContext.Provider value={reportClientError}>
             <SyncProvider sync={sync}>{renderWindow()}</SyncProvider>
-          </WebviewErrorContext.Provider>
+          </ClientErrorContext.Provider>
         </DashboardErrorBoundary>
       </HostStorageProvider>
     </StrictMode>,

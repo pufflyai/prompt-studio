@@ -3,6 +3,7 @@ import { ChakraProvider, ErrorBoundary, psTheme } from "@pstdio/ui";
 import { Suspense } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import i18n from "@/i18n";
+import { ClientErrorContext, createLazyPanel } from "@/workbench/public/react";
 import { lazyPanel } from "./lazy-panel";
 
 test("a cached import failure stays local across visits with no ineffective retry or editor remount", async () => {
@@ -54,6 +55,42 @@ test("a cached import failure stays local across visits with no ineffective retr
   } finally {
     await act(async () => root?.unmount());
     await i18n.changeLanguage(language);
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("a failed workbench renderer reports through the dashboard without replacing the editor", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const reports: unknown[] = [];
+  const chunk = Promise.withResolvers<never>();
+  const Panel = createLazyPanel(() => chunk.promise);
+  const failure = new TypeError("Renderer offline");
+  let root!: ReactTestRenderer;
+  try {
+    await act(async () => {
+      root = create(
+        <ChakraProvider value={psTheme}>
+          <ClientErrorContext
+            value={(error, view) => {
+              reports.push([error, view]);
+            }}
+          >
+            <input defaultValue="editor" />
+            <Suspense fallback={null}>
+              <Panel />
+            </Suspense>
+          </ClientErrorContext>
+        </ChakraProvider>,
+      );
+    });
+    const input = root.root.findByType("input");
+    await act(async () => chunk.reject(failure));
+    expect(root.root.findByType("input")).toBe(input);
+    expect(reports).toEqual([[failure, undefined]]);
+  } finally {
+    await act(async () => root?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });

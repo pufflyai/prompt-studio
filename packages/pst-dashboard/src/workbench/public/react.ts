@@ -1,3 +1,4 @@
+export { ClientErrorContext } from "../client-error-context";
 export type { WorkbenchPanelRenderInput } from "../model";
 export { WorkbenchDataTableView } from "../renderers/data-table/lazy-data-table-view";
 export type {
