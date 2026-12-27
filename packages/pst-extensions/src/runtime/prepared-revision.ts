@@ -123,14 +123,16 @@ export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | nu
     format === String(PREPARATION_FORMAT) &&
     (legacy || layout === String(SNAPSHOT_FORMAT)) &&
     !!api &&
-    /^0\.6\.\d+$/.test(api) &&
     !!executable &&
     platform === process.platform &&
     arch === process.arch &&
     extra === undefined &&
     typeof declared === "string" &&
     Bun.semver.satisfies(EXTENSION_API_VERSION, "^0.7.0") &&
-    supportsExtensionApiVersion(declared, api) &&
+    // A replacement on the same API can inherit local tools admitted through
+    // 0.6.7 compatibility. Only 0.6 snapshots predate explicit layouts.
+    ((!legacy && api === EXTENSION_API_VERSION) ||
+      (/^0\.6\.\d+$/.test(api) && supportsExtensionApiVersion(declared, api))) &&
     canLoadExtensionOnHost(declared, EXTENSION_API_VERSION)
   );
 };

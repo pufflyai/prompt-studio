@@ -1,5 +1,6 @@
 import { Box, Button, Heading, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, LogoLoader, resolveIconComponent, ScrollArea, WindowTitleBar } from "@pstdio/ui";
+import { EmptyState, LogoLoader, ScrollArea, WindowTitleBar } from "@pstdio/ui";
+import { CircleAlert } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
 import { CopyStartupDiagnosticsButton } from "./copy-startup-diagnostics-button";
@@ -32,8 +33,6 @@ const desktopActions: DesktopLifecycleActions = {
   retryRuntime: () => window.promptStudioDesktop.retryRuntime(),
 };
 
-const RecoveryIcon = resolveIconComponent("circle-alert");
-
 const useDesktopState = (initialState: DesktopState) => {
   const [state, setState] = useState(initialState);
   useEffect(() => observeDesktopStartupState(window.promptStudioDesktop, setState), []);
@@ -64,7 +63,7 @@ const RecoveryState = (props: {
         role="alert"
         title="Prompt Studio needs attention"
         description={state.error.message}
-        icon={<Icon as={RecoveryIcon} color="fg.error" aria-hidden="true" />}
+        icon={<Icon as={CircleAlert} color="fg.error" aria-hidden="true" />}
       >
         <HStack gap="xs" flexWrap="wrap" justify="center">
           {availableActions.has("retry") && (

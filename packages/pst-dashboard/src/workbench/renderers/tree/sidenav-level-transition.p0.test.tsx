@@ -39,6 +39,7 @@ test("a level slide waits for the new rows, plays once, and ignores animations b
     // Rows that are already loaded slide back immediately.
     act(() => tree!.update(<Probe depth={0} loading={false} />));
     expect(transition?.direction).toBe("leave");
+    expect(transition?.depth).toBe(0);
 
     // A media preference change must cancel the current slide and any queued one.
     act(() => tree!.update(<Probe depth={0} loading={false} reduced />));

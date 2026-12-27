@@ -7,6 +7,7 @@ import type { ExtensionWebviewBuilder } from "./extension-webview-builder";
 export type WebviewBuildReport = "reported" | "source-changed" | "obsolete";
 
 export type CreateExtensionWebviewBuildManagerInput = {
+  whenQuiet?: (run: () => void) => () => void;
   buildWebview?: ExtensionWebviewBuilder;
   listInstalledSources: () => Promise<InstalledSourceWithManifest[]>;
   /** Reads one installed source. Without it, each lookup scans the list. */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import i18n from "./config";
 import { SUPPORTED_I18N_CODES } from "./languages";
-import resources from "./resources";
+import { englishResources } from "./resources";
 
 const messages = (value: unknown, prefix = ""): [string, string][] => {
   if (!value || typeof value !== "object") return [];
@@ -24,10 +24,12 @@ const expectPluralCoverage = (lng: string, ns: string, key: string, source: stri
 
 describe("dashboard i18n resources", () => {
   for (const lng of SUPPORTED_I18N_CODES) {
-    test(`${lng} covers every dashboard message and interpolation variable`, () => {
-      for (const [ns, english] of Object.entries(resources.en!)) {
-        expect(resources[lng]?.[ns]).toBeDefined();
-        const catalog = new Map(messages(resources[lng]![ns]!));
+    test(`${lng} covers every dashboard message and interpolation variable`, async () => {
+      await i18n.reloadResources([lng], Object.keys(englishResources));
+      for (const [ns, english] of Object.entries(englishResources)) {
+        const translation = i18n.getResourceBundle(lng, ns);
+        expect(translation).toBeDefined();
+        const catalog = new Map(messages(translation));
         for (const [key, source] of messages(english)) {
           if (key.endsWith("_one")) continue;
           if (key.endsWith("_other")) {

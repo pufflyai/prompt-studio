@@ -6,11 +6,11 @@ import {
 } from "pst-extensions/bridge/contract";
 import { createWebviewDiagnostics, type ExtensionFrameProps } from "pst-extensions/bridge/host";
 import { useContext, useState } from "react";
+import { ClientErrorContext } from "../../client-error-context";
 import type { WorkbenchCore } from "../../model";
 import { viewerBindingKey } from "../../model/controllers/resource-viewers/viewer-captures";
 import { useWebviewKeyboardShortcuts } from "../../shell/keybindings/use-webview-keyboard-shortcuts";
 import { useWebviewObservation } from "../../shell/resource-changes/webview-observation";
-import { WebviewErrorContext } from "./client-error-context";
 
 type FrameLifecycleInput = Pick<ExtensionFrameProps, "capabilities" | "onKeyboardEvent" | "view" | "visible"> & {
   workbench?: WorkbenchCore;
@@ -31,7 +31,7 @@ const initialLifecycle = (editorKey: string | undefined) => ({
 
 export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
   const { workbench, resource, visible, observeAfterReady, view } = input;
-  const reportClientError = useContext(WebviewErrorContext);
+  const reportClientError = useContext(ClientErrorContext);
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(workbench);
   // An old async save must never call through the new document's host.

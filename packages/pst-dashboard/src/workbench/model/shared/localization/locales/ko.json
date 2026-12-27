@@ -184,6 +184,7 @@
   "selectedEditorUnavailable": "선택한 텍스트 편집기를 사용할 수 없음",
   "connectDocumentFailed": "문서에 연결하지 못했습니다.",
   "viewLoadFailed": "이 보기를 불러오지 못했습니다",
+  "viewLoadRecovery": "작업 내용을 저장한 다음 Prompt Studio를 새로고침하여 다시 시도하세요.",
   "copyLink": "링크 복사",
   "openInSidePanel": "사이드 패널에서 열기",
   "loadingShort": "불러오는 중",

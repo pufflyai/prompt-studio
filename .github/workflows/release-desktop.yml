@@ -575,15 +575,20 @@ jobs:
           test -n "$DEB"
           dpkg-deb --info "$DEB"
           sudo apt-get install -y "$PWD/$DEB"
+          bun clients/desktop/scripts/verify-linux-installation.ts
           test "$(pst --version)" = '${{ inputs.version }}'
           sudo dpkg -i "$DEB"
+          bun clients/desktop/scripts/verify-linux-installation.ts
           test "$(pst --version)" = '${{ inputs.version }}'
           sudo apt-get purge -y prompt-studio
+          test ! -e /var/lib/prompt-studio/sidecar.verified
           test ! -L /usr/bin/pst
           sudo ln -s /bin/true /usr/bin/pst
           sudo apt-get install -y "$PWD/$DEB"
+          bun clients/desktop/scripts/verify-linux-installation.ts
           test "$(readlink /usr/bin/pst)" = /bin/true
           sudo apt-get purge -y prompt-studio
+          test ! -e /var/lib/prompt-studio/sidecar.verified
           test "$(readlink /usr/bin/pst)" = /bin/true
           sudo rm /usr/bin/pst
 
