@@ -4,7 +4,7 @@ import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, ViewLayout } from "@pstdio/ui";
 import { resolveParamEditorValues } from "@pstdio/ui/param-editor";
 import { controlValuesSchema } from "pst-api-contracts";
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
