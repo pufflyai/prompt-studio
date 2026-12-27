@@ -66,7 +66,10 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
   let timer: ReturnType<typeof setInterval> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { definition, participant, verify } = await authorize(deps, input, controller.signal);
+    expiry = setTimeout(stop, 10000);
+    const access = await Promise.race([authorize(deps, input, controller.signal), stopped.promise]);
+    if (!access) return;
+    const { definition, participant, verify } = access;
     controller.signal.throwIfAborted();
     const view = await deps.nativeDocuments.resources.open({
       projectId: input.project_id,
@@ -89,6 +92,7 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
         checking = false;
       }, stop);
     };
+    clearTimeout(expiry);
     expiry = setTimeout(stop, 10000);
     timer = setInterval(renew, 5000);
     unwatch = deps.accountService.watch(renew);

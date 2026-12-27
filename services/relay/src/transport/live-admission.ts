@@ -13,7 +13,9 @@ export const createLiveAdmission = (input: {
   // Resource controls retry without consuming the ordinary sync reserve or closing its socket.
   const admitResource = (message: LiveClientMessage) => {
     if (message.type === "publish" && message.payload.length > 14336) return false;
-    if (input.allow(input.deviceId, Math.ceil(input.limits.requestBurst / 2))) return true;
+    // A single-token bucket must be shared, since it can never refill above one.
+    const burst = input.limits.requestBurst;
+    if (input.allow(input.deviceId, burst === 1 ? 0 : Math.ceil(burst / 2))) return true;
     if ("requestId" in message && message.requestId)
       input.send({ type: "control-result", requestId: message.requestId, retryAfterMs: 250 });
     return false;

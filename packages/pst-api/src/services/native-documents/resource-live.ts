@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   type ResourceLiveDefinition,
   type ResourceLiveFrame,
@@ -22,7 +23,8 @@ interface View {
   viewId: string;
   state: ResourceLiveValue | null;
   receive(update: ResourceLiveUpdate): void;
-
+  shared?: ResourceLiveValue | null;
+  close(): void;
   dirty: boolean;
   sent: number;
 }
@@ -48,21 +50,42 @@ interface Project {
   rooms: Map<string, Room>;
   connect: Connect;
 }
-const snapshot = (room: Room): ResourceLiveUpdate => {
+const snapshot = (room: Room, self: View): ResourceLiveUpdate => {
   const people = new Map<string, Extract<ResourceLiveUpdate, { kind: "snapshot" }>["people"][number]>();
-  for (const {
-    participant: { personId, deviceId, displayName },
-    viewId,
-    state,
-  } of room.peers.values()) {
+  const add = (
+    { personId, deviceId, displayName }: ResourceParticipant,
+    viewId: string,
+    state: ResourceLiveValue | null,
+  ) => {
     const person = people.get(personId) ?? { personId, displayName, views: [] };
     person.views.push({ deviceId, viewId, state });
     people.set(personId, person);
-  }
+  };
+  for (const peer of room.peers.values()) add(peer.participant, peer.viewId, peer.state);
+  for (const view of room.views.values())
+    if (view !== self && view.shared !== undefined) add(view.participant, view.viewId, view.shared);
   return { kind: "snapshot", people: [...people.values()] };
 };
-const notify = (room: Room, update: ResourceLiveUpdate) => {
-  for (const view of room.views.values()) view.receive(update);
+const refresh = (room: Room, except?: View) => {
+  for (const view of room.views.values())
+    if (view !== except && view.shared !== undefined) view.receive(snapshot(room, view));
+};
+const retire = (room: Room) => {
+  for (const view of room.views.values()) view.shared = undefined;
+  for (const view of room.views.values()) view.receive({ kind: "unavailable" });
+};
+const shareState = (room: Room, view: View) => {
+  if (view.shared === undefined || view.shared === view.state) return;
+  view.shared = view.state;
+  refresh(room, view);
+};
+// The relay excludes the publishing connection. Deliver only to siblings present now.
+const shareEvent = (room: Room, view: View, message: Extract<ResourceLiveMessage, { kind: "event" }>) => {
+  const siblings = [...room.views.values()].filter((other) => other !== view && other.shared !== undefined);
+  for (const sibling of siblings)
+    if (room.views.has(sibling.viewId))
+      sibling.receive({ ...message, sender: { ...view.participant, viewId: view.viewId } });
+  return siblings.length > 0;
 };
 // A leave is terminal for a view ID. Keep watermarks beyond the full acceptance window.
 const fresh = (room: Room, key: string, frame: ResourceLiveFrame) => {
@@ -86,7 +109,7 @@ const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId
   if (message.kind !== "leave" && !validResourceMessage(room.definition, message)) return;
   if (!fresh(room, key, frame)) return;
   if (message.kind === "leave") {
-    if (room.peers.delete(key)) notify(room, snapshot(room));
+    if (room.peers.delete(key)) refresh(room);
     return;
   }
 
@@ -99,7 +122,7 @@ const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId
   }
   if (!room.peers.has(key) && room.peers.size >= 128) return;
   room.peers.set(key, { participant, viewId, state: message.value, seen: now });
-  notify(room, snapshot(room));
+  refresh(room);
 };
 const expireWatermarks = (project: Project, now: number) => {
   for (const [key, mark] of project.received) if (now - mark.seen > 31000) project.received.delete(key);
@@ -107,12 +130,12 @@ const expireWatermarks = (project: Project, now: number) => {
 const expirePeers = (room: Room, now: number) => {
   const previous = room.peers.size;
   for (const [key, peer] of room.peers) if (now - peer.seen >= 15000) room.peers.delete(key);
-  if (previous !== room.peers.size) notify(room, snapshot(room));
+  if (previous !== room.peers.size) refresh(room);
 };
 const closeProject = (project: Project) => {
   for (const room of project.rooms.values()) {
     room.peers.clear();
-    notify(room, { kind: "unavailable" });
+    retire(room);
     room.views.clear();
     void room.channel.then((channel) => channel.close()).catch(() => {});
   }
@@ -157,6 +180,7 @@ export const createResourceLive = () => {
       if (!take()) break;
       view.sent = now;
       view.dirty = false;
+      shareState(room, view);
       void send(room, view.viewId, { kind: "state", value: view.state })
         .then((ok) => {
           if (!ok) view.dirty = true;
@@ -191,8 +215,15 @@ export const createResourceLive = () => {
     }) {
       const { projectId, resource, participant, definition, receive } = input;
       const project = projects.get(projectId);
-      if (!project || senders.size >= 64) throw new Error("Live connection unavailable");
+      if (!project) throw new Error("Live connection unavailable");
       let current = project.rooms.get(resource);
+      if (current && !isDeepStrictEqual(current.definition, definition)) {
+        // An upgraded owner can open a new frame before the previous runtime's next renewal.
+        retire(current);
+        for (const view of current.views.values()) view.close();
+        current = undefined;
+      }
+      if (senders.size >= 64) throw new Error("Live connection unavailable");
       if (!current) {
         const admitted = Promise.withResolvers<void>();
         const room: Room = {
@@ -218,8 +249,6 @@ export const createResourceLive = () => {
       const room = current;
       const { viewId } = openParticipantView(participant);
       const token = crypto.randomUUID();
-      const view: View = { participant, viewId, receive, state: null, sent: 0, dirty: true };
-      room.views.set(viewId, view);
       const close = () => {
         senders.delete(token);
         if (!room.views.delete(viewId)) return;
@@ -229,7 +258,10 @@ export const createResourceLive = () => {
           const done = () => room.leaves.delete(leaving);
           void leaving.then(done, done);
         }
-        if (room.views.size) return;
+        if (room.views.size) {
+          if (view.shared !== undefined) refresh(room);
+          return;
+        }
         project.rooms.delete(resource);
         // Concurrent leaves can finish out of order. Closing the channel drops any still being sealed.
         void Promise.allSettled(room.leaves)
@@ -237,6 +269,8 @@ export const createResourceLive = () => {
           .then((channel) => channel.close())
           .catch(() => {});
       };
+      const view: View = { participant, viewId, receive, state: null, sent: 0, dirty: true, close };
+      room.views.set(viewId, view);
       const publish = async (message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
         if (!room.views.has(viewId) || !(await room.channel).available() || !room.views.has(viewId))
           return "unavailable";
@@ -249,13 +283,19 @@ export const createResourceLive = () => {
         }
         // Even 64 idle views can refresh within their lease under continuous event traffic.
         if (!take(8)) return "limited";
-        return (await send(room, viewId, parsed.data)) ? "sent" : "unavailable";
+        const local = shareEvent(room, view, parsed.data);
+        const sent = await send(room, viewId, parsed.data);
+        return sent || local ? "sent" : "unavailable";
       };
       senders.set(token, { projectId, send: publish });
       try {
         if ((await room.channel).available()) room.admitted.resolve();
         if (!room.views.has(viewId)) throw new Error("Live connection closed");
-        if (room.peers.size) receive(snapshot(room));
+        void room.admitted.promise.then(() => {
+          if (!room.views.has(viewId)) return;
+          view.shared = null;
+          if (room.views.size > 1 || room.peers.size) refresh(room);
+        });
         return { token, viewId, close, send: publish, ready: room.admitted.promise };
       } catch (error) {
         close();

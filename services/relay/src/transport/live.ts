@@ -85,12 +85,12 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
   const notify = (project: string) => {
     for (const follower of members(project)) {
       for (const [key, previous] of follower.followers) {
+        const [spaceOwner, topic] = JSON.parse(key);
         const active = [...members(project)].some(
-          (reader) => !sameDevice(reader, follower) && reader.subscriptions.has(key),
+          (reader) => !sameDevice(reader, follower) && subscriptionsFor(reader, topic).has(key),
         );
         if (active === previous) continue;
         follower.followers.set(key, active);
-        const [spaceOwner, topic] = JSON.parse(key);
         follower.send({ type: "subscribers", spaceOwner, topic, active });
       }
     }
@@ -200,7 +200,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
         if (message.type === "unfollow") connection.followers.delete(key);
         if (message.type === "follow") {
           const active = [...members(identity.projectKey)].some(
-            (reader) => !sameDevice(reader, identity) && reader.subscriptions.has(key),
+            (reader) => !sameDevice(reader, identity) && subscriptionsFor(reader, message.topic).has(key),
           );
           connection.followers.set(key, active);
           connection.send({ type: "subscribers", spaceOwner: message.spaceOwner, topic: message.topic, active });

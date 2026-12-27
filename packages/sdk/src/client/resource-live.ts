@@ -97,6 +97,8 @@ const createSender = (
     const controller = new AbortController();
     current = controller;
     active.add(controller);
+    // A healthy session stream does not guarantee that a POST will finish.
+    const deadline = setTimeout(() => controller.abort(), 2000);
     const { token, message } = work;
     try {
       const result = await request<ResourceLiveResult>(`/v1/projects/${encodeURIComponent(projectId)}/resource-live`, {
@@ -108,6 +110,7 @@ const createSender = (
     } catch {
       work.resolve("unavailable");
     } finally {
+      clearTimeout(deadline);
       release(controller);
     }
   };

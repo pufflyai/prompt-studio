@@ -98,13 +98,17 @@ test("encrypted views share the latest state but never replay events or infer id
     second.close();
     await Bun.sleep(100);
     await deliver();
+    expect(changes.at(-1)).toMatchObject({
+      kind: "snapshot",
+      people: [{ personId: "b-person", views: [{ viewId: lateReader.viewId }] }],
+    });
+    lateReader.close();
     expect(changes.at(-1)).toMatchObject({ kind: "snapshot", people: [] });
     packets.push(...older);
     await deliver();
     expect(changes.at(-1)).toMatchObject({ kind: "snapshot", people: [] });
     expect(a.topics.size).toBe(1);
     firstReader.close();
-    lateReader.close();
     const reopened: unknown[] = [];
     await b.open("board", reopened);
     packets.push(...older);
@@ -251,6 +255,88 @@ test("closing two views keeps their shared channel open until both leave message
     expect(finished).toEqual([b.viewId, a.viewId, "closed"]);
   } finally {
     first.resolve();
+    manager.close();
+  }
+});
+
+test("opening a changed live definition retires incompatible views and their posting tokens", async () => {
+  const manager = createNativeSessionPresence({
+    deviceId: "a",
+    identity: async () => ({ label: "alias", deviceName: "device" }),
+  });
+  const updates: unknown[] = [];
+  manager.resources.bind("p", async () => ({
+    available: () => true,
+    close() {},
+    send: async () => true,
+  }));
+  const open = (field: "number" | "string") =>
+    manager.resources.open({
+      projectId: "p",
+      resource: "board",
+      participant: { personId: "human", deviceId: "a", displayName: "alias", actor: { kind: "human" } },
+      definition: { state: { x: field }, events: {} },
+      receive: (update) => updates.push(update),
+    });
+  try {
+    const original = await open("number");
+    const peer = await open("number");
+    expect(updates.at(-1)).toMatchObject({ kind: "snapshot" });
+    updates.length = 0;
+    const replacement = await open("string");
+    expect(updates).toEqual([{ kind: "unavailable" }, { kind: "unavailable" }]);
+    expect(await manager.resources.publish("p", original.token, { kind: "state", value: { x: 1 } })).toBe(
+      "unavailable",
+    );
+    expect(await peer.send({ kind: "state", value: { x: 1 } })).toBe("unavailable");
+    original.close();
+    expect(await replacement.send({ kind: "state", value: { x: "new" } })).toBe("sent");
+    expect(await replacement.send({ kind: "state", value: { x: 2 } })).toBe("invalid");
+  } finally {
+    manager.close();
+  }
+});
+
+test("sibling views share state and one-time events without echoing or replaying them", async () => {
+  const manager = createNativeSessionPresence({
+    deviceId: "a",
+    identity: async () => ({ label: "alias", deviceName: "device" }),
+  });
+  manager.resources.bind("p", async () => ({
+    available: () => true,
+    close() {},
+    send: async () => true,
+  }));
+  const open = (updates: unknown[]) =>
+    manager.resources.open({
+      projectId: "p",
+      resource: "board",
+      participant: { personId: "human", deviceId: "a", displayName: "alias", actor: { kind: "human" } },
+      definition: { state: { x: "number" }, events: { highlight: {} } },
+      receive: (update) => updates.push(update),
+    });
+  const a: unknown[] = [],
+    b: unknown[] = [],
+    c: unknown[] = [];
+  try {
+    const first = await open(a);
+    const second = await open(b);
+    await first.send({ kind: "state", value: { x: 5 } });
+    await Bun.sleep(150);
+    expect(b.at(-1)).toMatchObject({
+      people: [{ personId: "human", views: [{ viewId: first.viewId, state: { x: 5 } }] }],
+    });
+    expect(a.at(-1)).toMatchObject({ people: [{ views: [{ viewId: second.viewId }] }] });
+    expect(await first.send({ kind: "event", name: "highlight", value: {} })).toBe("sent");
+    expect(b.at(-1)).toMatchObject({ kind: "event", name: "highlight", sender: { viewId: first.viewId } });
+    expect(JSON.stringify(a)).not.toContain("highlight");
+    const late = await open(c);
+    expect(JSON.stringify(c)).not.toContain("highlight");
+    expect(c.at(-1)).toMatchObject({ people: [{ personId: "human", views: [{}, {}] }] });
+    first.close();
+    late.close();
+    expect(b.at(-1)).toEqual({ kind: "snapshot", people: [] });
+  } finally {
     manager.close();
   }
 });

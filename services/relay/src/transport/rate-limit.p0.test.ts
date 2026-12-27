@@ -40,3 +40,23 @@ test("resource controls and updates leave capacity in the same device bucket as 
 
 import { defaultRelayLimits } from "../limits";
 import { createLiveAdmission } from "./live-admission";
+
+test("a one-token burst can admit a resource control after a refill", () => {
+  let time = 0;
+  const allow = createRateLimit(1, 1, () => time);
+  const admit = createLiveAdmission({
+    deviceId: "d",
+    allow,
+    limits: { ...defaultRelayLimits, requestBurst: 1, requestsPerSecond: 1 },
+    send() {},
+    close() {
+      throw new Error("sync disconnected");
+    },
+  });
+  const request = { type: "subscribe", spaceOwner: null, topic: "resource_live_v1_topic", requestId: "one" } as const;
+  expect(allow("d")).toBe(true);
+  expect(admit(request)).toBe(false);
+  time = 1000;
+  expect(admit(request)).toBe(true);
+  expect(admit(request)).toBe(false);
+});

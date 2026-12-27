@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -79,6 +79,26 @@ test("installed resource views discard posting tokens and release the channel af
         },
       );
     await run("private");
+    const participant = app.deps.accountService.projectParticipant;
+    const checking = Promise.withResolvers<AbortSignal | undefined>();
+    const pending = Promise.withResolvers<null>();
+    app.deps.accountService.projectParticipant = () => async (signal) => {
+      checking.resolve(signal);
+      return pending.promise;
+    };
+    jest.useFakeTimers();
+    try {
+      const stalled = run("shared");
+      const signal = await checking.promise;
+      jest.advanceTimersByTime(10_000);
+      expect(signal?.aborted).toBe(true);
+      await stalled;
+      expect(count).toBe(0);
+    } finally {
+      jest.useRealTimers();
+      pending.resolve(null);
+      app.deps.accountService.projectParticipant = participant;
+    }
     expect(count).toBe(0);
     const running = run("shared");
     const token = await Promise.race([

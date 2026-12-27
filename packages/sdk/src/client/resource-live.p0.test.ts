@@ -113,3 +113,39 @@ test("many live views share two HTTP slots and abort on replacement or disposal"
   expect(signals.every((signal) => signal.aborted)).toBe(true);
   expect(await Promise.all(pending)).not.toContain("sent");
 });
+
+test("stalled live requests time out and release both slots for queued state", async () => {
+  const { createRequest } = await import("./request");
+  let calls = 0;
+  const request = createRequest({
+    baseUrl: "http://localhost",
+    fetch: (async (_url: string, init: RequestInit) => {
+      if (++calls > 2) return Response.json("sent");
+      const signal = init.signal!;
+      return new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    }) as typeof fetch,
+  });
+  let receive!: (event: string, data: unknown) => void;
+  const client = createResourceLiveClient(request, {
+    subscribe: (_: unknown, listener: { onEvent: typeof receive }) => {
+      receive = listener.onEvent;
+      return { close() {} };
+    },
+  } as never);
+  const views = ["a", "b", "c"].map((id) => {
+    const view = client.open({
+      visible: true,
+      resource: { projectId: "project", type: "board", id, extensionId: "tools.board" },
+      onUpdate: () => {},
+    });
+    receive("live_ready", { token: id, viewId: id });
+    return view;
+  });
+  try {
+    const pending = views.map((view) => view.state({ x: 1 }));
+    expect(calls).toBe(2);
+    expect(await Promise.all(pending)).toEqual(["unavailable", "unavailable", "sent"]);
+  } finally {
+    for (const view of views) view.close();
+  }
+});

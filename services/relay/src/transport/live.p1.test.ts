@@ -256,3 +256,17 @@ test("a retiring resource slot cannot disconnect a document subscriber at capaci
   expect(reader.codes).toEqual([]);
   expect(reader.messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
 });
+
+test("resource followers see existing readers and subsequent departures and arrivals", () => {
+  const { connect } = fixture();
+  const follower = connect("follower");
+  const reader = connect("reader");
+  const address = { spaceOwner: null, topic: "resource_live_v1_opaque123456" };
+  reader.send({ type: "subscribe", ...address });
+  follower.send({ type: "follow", ...address });
+  expect(follower.messages.pop()).toMatchObject({ type: "subscribers", active: true });
+  reader.send({ type: "unsubscribe", ...address });
+  expect(follower.messages.pop()).toMatchObject({ type: "subscribers", active: false });
+  reader.send({ type: "subscribe", ...address });
+  expect(follower.messages.pop()).toMatchObject({ type: "subscribers", active: true });
+});
