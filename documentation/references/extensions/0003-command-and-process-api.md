@@ -214,6 +214,13 @@ for the complete rejection. `getCommandValue(outcome)` provides the same throwin
 The SDK `execute` result retains the old optional fields for source compatibility.
 New code narrows `outcome.ok` or `outcome.status` before reading variant-specific fields.
 
+## Navigation and removal
+
+Return ordinary data from a command. The host does not read a returned value as a page to open or as a report that something was deleted. Use these two calls instead:
+
+- Call `ctx.navigation.open(target)` in a command or an interaction callback to open a page or panel. The host opens it only after the run succeeds in the dashboard. A run without a dashboard, such as one from the CLI, does not move anyone's dashboard.
+- Call `await ctx.resources.removed(resource)` after you delete a resource. Every connected client then learns about the removal, even if the command fails later. Still handle missing resources, and save edits with an update-only write, so a late save cannot bring deleted data back.
+
 ## Resource mutation previews
 
 A command can declare `resourceMutation` for a dashboard resource rename or removal. It names the resource type and the parameter containing its ID. A rename also names the parameter containing the new label.

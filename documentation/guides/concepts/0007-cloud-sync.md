@@ -86,4 +86,4 @@ The owner can select an active member under **Team members** in Cloud settings a
 
 After acceptance, the former owner becomes a member. Both people keep the project grants they already had. The new owner can change the team's grants and membership. The former owner can choose **Leave team**. Leaving ends their remaining grants under the same revocation rules as other team members.
 
-*Updated at: 2026-12-07*
+*Updated at: 2026-12-27*

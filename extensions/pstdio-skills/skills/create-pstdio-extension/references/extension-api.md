@@ -72,17 +72,18 @@ A command with `cli: true` is also a CLI command. View controls, row actions, an
 
 ### Storage results and writes
 
-These rules hold for `ctx.storage.collection(name)`, the API every current host supports.
+Use `ctx.storage.records` for new code. Read a record, keep its revision, and commit related changes as one group. Read the [save workflow](https://prompt.studio/docs/guides/sdk/storage/) before you use it.
+
+Keep records small. The host refuses a record over 256 KiB and a commit over 4 MiB of JSON. Store file bodies, images, and other large content as files. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
+
+For mounted text files, `writeText` creates or replaces and `updateText` changes only an existing file.
+
+`ctx.storage.collection(name)` is deprecated. In code that still uses it, these rules hold:
 
 - `list()` returns a plain array of items: `TItem[]`. It is not `{ items }` or `{ rows }`. Map it to rows yourself in a table `query`.
 - `get(id)` returns the item or `undefined`.
 - `put(id, value)` creates or replaces. Use it for new items.
 - `update(id, value)` replaces only an existing item. It throws if the item was deleted, so a late edit cannot bring a deleted item back. Use it for edits. Do not check `get` and then call `put`; another writer can delete the item between the two calls.
-- For mounted text files, `writeText` creates or replaces and `updateText` changes only an existing file.
-
-- Keep records small. The host refuses a record over 256 KiB and a commit over 4 MiB of JSON. Store file bodies, images, and other large content as files. See [Keep records small](host-storage-and-workspaces.md#keep-records-small).
-
-Use `ctx.storage.records`. Read a record, keep its revision, and commit related changes as one group. Read the [save workflow](https://prompt.studio/docs/guides/sdk/storage/) before you use it.
 
 ### Save first, then emit the event
 
