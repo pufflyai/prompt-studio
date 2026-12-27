@@ -61,3 +61,15 @@ Before sharing either demo, open it in a fresh browser session. Click each highl
 An agent usually cannot open the signed-in Cloud preview, so it checks the tour in a local demo of the same revision before every Cloud launch. Click through every tip with browser automation and record a screenshot of each one. Launch Cloud only after each tip highlighted the intended control and each click produced the expected result. When relaunching the same revision, reuse the checked tour unchanged.
 
 Keep Cloud URLs private. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.
+
+## Check an extension in Cloud
+
+Open **Extensions** and find **Extension Lab** in the project. Open
+**Marmalade** and check the artwork in both the canvas and inspector.
+In the browser network panel, the frame request should return 201, followed
+by a runtime document, JavaScript modules, styles and an image. Relative
+files load under the same private frame path. Redact that path in reports.
+
+If the frame request fails, check the [controller revision](../../../infra/helm/README.md)
+and whether the preview is still active. The sandbox needs the controller's
+read-only frame route. Keep the extension's normal asset imports.
