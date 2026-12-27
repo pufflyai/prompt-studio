@@ -48,9 +48,9 @@ for (const scenario of ["cached inspection", "first inspection", "failed inspect
       const first = await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi });
       await acceptPreparedRevision(path, first);
       if (scenario !== "first inspection") await cache.load(row);
-      const read = extensions.readAcceptedRevision;
+      const read = extensions.readRevisionForActivation;
       let blocked = false;
-      const check = spyOn(extensions, "readAcceptedRevision").mockImplementation(async (target, mode) => {
+      const check = spyOn(extensions, "readRevisionForActivation").mockImplementation(async (target, mode) => {
         const accepted = await read(target, mode);
         if (!blocked) {
           blocked = true;
