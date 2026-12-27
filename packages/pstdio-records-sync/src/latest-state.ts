@@ -95,6 +95,7 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
     buckets: changed,
     records,
     manifest: state.stateId,
+    baseStateId: state.baseStateId,
     relayStateId: state.stateId,
     refound: !!refound,
   };
