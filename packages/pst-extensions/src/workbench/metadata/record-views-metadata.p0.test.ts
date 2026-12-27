@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { defineExtension, defineView, EXTENSION_API_VERSION, savedViewsKind } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
+import { recordsExtensionApi } from "pst-api-contracts/extension-host";
 import { normalizeExtensionSources } from "../../runtime/normalize";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
@@ -24,6 +25,7 @@ test("native collection metadata retains its extension-owned saved-view kind", (
   ];
   const runtime = normalizeExtensionSources([
     {
+      extensionApiMode: recordsExtensionApi,
       packagePath: "/fake/record-views",
       sourcePath: "/fake/record-views/extension.ts",
       sourceKind: "local_path",
