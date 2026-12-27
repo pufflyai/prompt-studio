@@ -271,18 +271,26 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     const params = new URLSearchParams({
       resource: `pstdio://extension-resource/note/${note.id}?extensionId=pstdio.notes&projectId=${project.id}`,
     });
+    // A real request that finishes after the simulated failure reports the session as connected again.
+    const textPath = `/v1/projects/${project.id}/text-editing/request`;
+    const running = new Set<object>();
+    page.on("request", (sent) => sent.url().endsWith(textPath) && running.add(sent));
+    page.on("requestfinished", (sent) => running.delete(sent));
+    page.on("requestfailed", (sent) => running.delete(sent));
     await page.goto(`/projects/${project.id}/extensions/pstdio.notes/notes/note?${params}`);
     const editor = await verifyNativePublicTextEditor(page, "Original text");
+    await editor.click();
 
     let disposedToken: string | undefined;
     const message = "This text connection was disposed";
-    await page.route(`**/v1/projects/${project.id}/text-editing/request`, (route) => {
+    await expect.poll(() => running.size).toBe(0);
+    await page.route(`**${textPath}`, (route) => {
       const { token, request } = route.request().postDataJSON();
       if (request.operation === "presence") disposedToken ??= token;
       if (token !== disposedToken) return route.fallback();
       return route.fulfill({ json: { ok: false, error: { code: "session_closed", message, retryable: false } } });
     });
-    await editor.click();
+    await editor.press("ArrowLeft");
     await editor.press("ArrowRight");
     await expect(page.getByText(message, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Retry", exact: true }).click();
