@@ -1,5 +1,11 @@
 import type { Change, RecordState, Save } from "../core/types";
 
+// ADR 0139 keeps plain multi-record saves atomic. Unconditional text edits must still merge.
+export const refuseOnConflict = (save: Save) =>
+  save.conditional ||
+  (save.changes.some((change) => change.id !== save.changes[0].id) &&
+    !save.changes.some((change) => change.text && Object.keys(change.text).length));
+
 /** Local canonical rules shared by every replica of a space; no extra wire fields are required. */
 export interface OrderedPolicy {
   (input: {
