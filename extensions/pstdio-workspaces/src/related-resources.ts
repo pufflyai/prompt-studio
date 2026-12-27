@@ -11,7 +11,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { defineComponentView } from "@pstdio/sdk/extensions/components";
 import { resourceListPresentation } from "./presentations";
-import { listSessions, sessionRows } from "./query";
+import { sessionRows } from "./query";
 
 const opensBesideWorkspace = (target: NavigationTargetPage | NavigationTargetPanel) =>
   target.resource && (!target.region || target.region === "side");
@@ -60,9 +60,11 @@ export const queryWorkspaceResources = async (ctx: ExtensionContextBase, workspa
     }
     cursor = nextCursor ?? undefined;
   } while (cursor);
-  // A session names the workspace it runs in, without a link between the two.
+  // A session names the workspace it runs in, without a link between the two. The project folder can hold
+  // thousands, so this lists the latest page. The session history has them all.
+  const sessions = await ctx.sessions.query({ workspaceId: workspace.id, limit: 100 });
   const listed = new Set(rows.map(({ id }) => id));
-  for (const { resource, ...row } of sessionRows(await listSessions(ctx, workspace.id), ctx.project.id)) {
+  for (const { resource, ...row } of sessionRows(sessions.items, ctx.project.id)) {
     const id = resourceKey(resource!);
     if (!listed.has(id))
       rows.push({

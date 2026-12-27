@@ -111,7 +111,6 @@ export const renderMachine = <V extends ViewContribution>(view: V) =>
           );
         }}
       </Live>
-      <Action subject="view" command={deleteDeployedMachine.ref} icon="trash-2" />
       {body}
     </>
   ));

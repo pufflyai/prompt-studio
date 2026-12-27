@@ -40,7 +40,7 @@ The native file renderer uses the scoped workspace read and shared Monaco editor
 
 ### 4) Workspaces list
 
-The extension's native resource list groups workspace rows by device. Compact removes grouping. Sessions belong to workspace navigation and the separate history view. Related ticket chips use scoped, paginated resource links. Browsing this list does not calculate Git diffs. The Workspaces title and sidebar menus open the existing creation dialog. The local device header also offers creation. Capacity controls and device-details entry points are omitted.
+The extension's native resource list groups workspace rows by device. Compact removes grouping. A workspace's latest sessions are in its Related resources, and the separate history view lists them all. Related ticket chips use scoped, paginated resource links. Browsing this list does not calculate Git diffs. The Workspaces title and sidebar menus open the existing creation dialog. The local device header also offers creation. Capacity controls and device-details entry points are omitted.
 
 Workspace resources keep their host-owned kind and provider capabilities. The project folder opens the separate Files page, without Changes. Foreign workspaces open session history. Bare workspace links use the project’s configured opener. Workspaces owns its page and command references and chooses the destination from workspace capabilities. The alpha API removes the old host page aliases.
 

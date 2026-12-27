@@ -118,7 +118,14 @@ const SharedPanelSlot = (props: {
       slot: slot.current,
       visible: input.visible !== false,
       content: (
-        <Box display="contents" onPointerDown={() => selectView(input)} onFocusCapture={() => selectView(input)}>
+        <Box
+          display="contents"
+          onPointerDown={() => selectView(input)}
+          onFocusCapture={(event) => {
+            // A menu that opens from the panel renders elsewhere and must not select the view.
+            if (event.currentTarget.contains(event.target)) selectView(input);
+          }}
+        >
           {children}
         </Box>
       ),
