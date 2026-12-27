@@ -15,7 +15,7 @@ export function TimelineEvent({
   return (
     <Activity.Event {...props}>
       {singleLine ? (
-        <HStack as="span" minW="0" width="full" whiteSpace="nowrap" gap="xs">
+        <HStack as="span" minW="0" width="100vw" maxW="full" whiteSpace="nowrap" gap="xs">
           {children}
         </HStack>
       ) : (

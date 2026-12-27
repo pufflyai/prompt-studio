@@ -139,7 +139,7 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
       "Summarize changes that need a review.",
       "13:30",
     ),
-    routine("blockers", "Check blocked tickets", "Find tickets waiting on another team.", "16:00"),
+    routine("blockers", "Blockers", "Find tickets waiting on another team.", "16:00"),
   ]);
   const [edit, setEdit] = useState<PreviewRoutine>();
   const [running, setRunning] = useState<string>();

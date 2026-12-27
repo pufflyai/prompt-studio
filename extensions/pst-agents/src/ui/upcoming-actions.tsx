@@ -39,7 +39,6 @@ export function UpcomingActions({ actions, t, busy, onCancel }: UpcomingActionsP
             key={action.id + action.dueAt}
             icon={Clock && <Icon as={Clock} boxSize="icon-xs" />}
             iconColor="fg.muted"
-            alignItems="center"
             singleLine
           >
             <Text as="span" color="fg" flex="1" minW="0" truncate title={action.title}>
