@@ -3,11 +3,12 @@ import type { CanvasRuntime } from "./runtime";
 // Viewport navigation belongs to @pstdio/ui/canvas. UI Canvas only owns frame movement.
 export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) => {
   let drag: { pointer: number; id: string; x: number; y: number; handle: HTMLElement } | undefined;
-  const finish = () => {
+  const finish = (commit = false) => {
     const current = drag;
     drag = undefined;
     if (current?.handle.hasPointerCapture(current.pointer)) current.handle.releasePointerCapture(current.pointer);
-    runtime.flush();
+    if (commit) runtime.endDrag();
+    else runtime.board.cancelDrag();
   };
   const down = (event: PointerEvent) => {
     const handle = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-canvas-handle]") : null;
@@ -17,21 +18,24 @@ export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) 
     handle.focus({ preventScroll: true });
     runtime.select(handle.dataset.canvasHandle!);
     drag = { pointer: event.pointerId, id: handle.dataset.canvasHandle!, x: event.clientX, y: event.clientY, handle };
+    runtime.beginDrag(drag.id);
     handle.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointer) return;
     const zoom = runtime.get().camera.zoom;
-    runtime.move(drag.id, { x: (event.clientX - drag.x) / zoom, y: (event.clientY - drag.y) / zoom });
+    runtime.dragBy({ x: (event.clientX - drag.x) / zoom, y: (event.clientY - drag.y) / zoom });
     drag.x = event.clientX;
     drag.y = event.clientY;
     event.preventDefault();
     event.stopPropagation();
   };
   const end = (event: PointerEvent) => {
-    if (drag?.pointer === event.pointerId) finish();
+    if (drag?.pointer === event.pointerId) finish(event.type === "pointerup");
   };
+  const cancel = () => finish();
   const key = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && drag) return finish();
     const handle =
       event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-canvas-handle]") : null;
     if (!handle || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -59,7 +63,7 @@ export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) 
   shell.addEventListener("lostpointercapture", end);
   shell.addEventListener("keydown", key);
   shell.addEventListener("focusin", focus);
-  window.addEventListener("blur", finish);
+  window.addEventListener("blur", cancel);
   return () => {
     finish();
     shell.removeEventListener("pointerdown", down);
@@ -69,6 +73,6 @@ export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) 
     shell.removeEventListener("lostpointercapture", end);
     shell.removeEventListener("keydown", key);
     shell.removeEventListener("focusin", focus);
-    window.removeEventListener("blur", finish);
+    window.removeEventListener("blur", cancel);
   };
 };

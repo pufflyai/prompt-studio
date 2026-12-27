@@ -117,3 +117,11 @@ The reusable UI timeline also supports editable property tracks for tools that o
 keyframe data.
 
 The viewer reads both original canvas builds and format 2 builds. Format 2 packages shared project fonts once. The viewer assembles self-contained stylesheets for each sandbox from the cached font bytes. Update the viewer before updating the project’s canvas builder.
+
+## Review a shared design
+
+Open the same design in a shared project on both devices. Both devices need a local build with matching canvas and frame IDs. Choose **Join live**, then **Join live view**. This makes your alias, selection, pointer and temporary frame moves visible to other project members viewing that design. Use the people count to hide pointers, stop sending your own or leave. You can keep editing offline.
+
+Choose **Share my view** to present the visible area. A teammate can open the people list by keyboard and choose **Follow**. Pan, press Escape or choose **Stop following** to explore independently. **Return to my view** restores the earlier position. Sharing stops when the presenter leaves. Following does not save the presenter’s camera or share other panels.
+
+Select a frame and choose **Highlight selection** to point it out briefly. A highlight does not replay. Drag the move handle to preview a frame position. Release to save it through the normal project layout. Escape, a canceled drag or a lost live connection drops the preview. Only saved frame positions synchronize through project records.

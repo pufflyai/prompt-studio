@@ -18,7 +18,7 @@ export interface DeviceView {
   themes: Record<string, FrameTheme>;
 }
 
-// Camera and frame themes are how this device looks at a canvas. They never leave the device.
+// Saved camera and themes are device preferences. Only an explicit presentation shares the current visible area.
 const scope: DeviceScope = { scope: "device" };
 export const deviceViewName = (canvas: CanvasDefinition) => `view:${canvas.id}`;
 // Themes of frames missing from the current build are kept, so a frame that is briefly gone keeps its theme.
@@ -48,7 +48,6 @@ export const readDeviceView = (value: unknown, items: CanvasDefinition["items"])
 export const createDeviceView = (input: {
   canvas: CanvasDefinition;
   preferences: Preferences;
-  camera: () => Camera;
   apply: (view: DeviceView) => void;
   error: (message: string) => void;
 }) => {
@@ -59,6 +58,7 @@ export const createDeviceView = (input: {
   let loaded = false;
   let queued = false;
   let panned = false;
+  let preferenceCamera = readLayout(null, canvas.items).camera;
   let stored: Record<string, FrameTheme> = {};
   // Theme choices of this view that the stored value may not show yet.
   let own: Record<string, FrameTheme> = {};
@@ -74,7 +74,7 @@ export const createDeviceView = (input: {
   };
   const visible = () => Object.fromEntries(Object.entries(themes()).filter(([id]) => known.has(id)));
   const write = () => {
-    const value = { camera: { ...input.camera() }, themes: themes() };
+    const value = { camera: { ...preferenceCamera }, themes: themes() };
     const mine = ++latest;
     inflight++;
     writes = writes.then(async () => {
@@ -94,6 +94,7 @@ export const createDeviceView = (input: {
     const data = query.getSnapshot().data;
     if (!active || !data) return;
     const view = readDeviceView(data.value, canvas.items);
+    if (!loaded && !panned) preferenceCamera = view.camera ?? preferenceCamera;
     stored = readThemes(object(data.value).themes);
     // Once every write of this view has been stored, the stored value is the whole truth.
     if (!inflight && !queued) own = {};
@@ -112,7 +113,10 @@ export const createDeviceView = (input: {
   return {
     save(change: Pick<LayoutChange, "camera" | "themes">) {
       own = readThemes({ ...own, ...change.themes });
-      if (change.camera) panned = true;
+      if (change.camera) {
+        panned = true;
+        preferenceCamera = change.camera;
+      }
       if (!loaded) {
         queued = true;
         return writes;

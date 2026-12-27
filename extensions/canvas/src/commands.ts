@@ -1,14 +1,14 @@
-import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, params, streamOf } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "./build-mount";
 import { findCanvasEntry, toCanvas } from "./canvas-model";
 import { layoutChanged } from "./events";
 import { readFrameAssets } from "./frames/module-graph";
 import { object } from "./layout";
-import { loadLayout, saveLayout } from "./layout-store";
+import { layoutRecordId, loadLayout, saveLayout } from "./layout-store";
 import { studyCommands } from "./motion/study-commands";
 import { canvasTarget, canvasUrl } from "./navigation";
 import { parameterCommands } from "./parameters/commands";
-import { resolveCanvasCommand } from "./resource";
+import { authorizeCanvas, resolveCanvasCommand, resolveCanvases } from "./resource";
 import { shaderCommands } from "./shaders/commands";
 
 const canvasParam = { canvas: params.text({ required: true, label: "Canvas file" }) };
@@ -60,6 +60,8 @@ export const commands = {
     },
   }),
   resolve: resolveCanvasCommand,
+  "resolve-canvases": resolveCanvases,
+  "authorize-live": authorizeCanvas,
   list: defineCommand({
     id: "list",
     title: "List canvases",
@@ -90,6 +92,38 @@ export const commands = {
       const target = canvasTarget(canvas.id, canvas.name, ctx.projectId);
       await ctx.navigation.open(target);
       return { target, href: canvasUrl(ctx.projectId, canvas.id) };
+    },
+  }),
+  "layout.watch": defineCommand({
+    id: "layout.watch",
+    title: "Watch saved frame positions",
+    params: canvasParam,
+    stream: streamOf<{ changed: true }>(),
+    async run(ctx, input) {
+      const canvas = await readCanvas(ctx, input.canvas);
+      const record = layoutRecordId(ctx.storage, canvas);
+      let pending = true;
+      let wake = () => {};
+      const changed = () => {
+        pending = true;
+        wake();
+      };
+      const observer = ctx.storage.observe(changed, { recordIds: [record], signal: ctx.signal });
+      ctx.signal.addEventListener("abort", changed);
+      try {
+        while (!ctx.signal.aborted) {
+          if (!pending)
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
+          if (ctx.signal.aborted) break;
+          pending = false;
+          await ctx.stream.write({ changed: true });
+        }
+      } finally {
+        ctx.signal.removeEventListener("abort", changed);
+        observer.close();
+      }
     },
   }),
   "layout.read": defineCommand({

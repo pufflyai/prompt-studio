@@ -66,7 +66,6 @@ const openView = (device: ReturnType<typeof devicePreferences>) => {
   const view = createDeviceView({
     canvas,
     preferences: device.preferences,
-    camera: () => shown.camera,
     apply: (next) => {
       applied.push(next);
       if (busy) return;
@@ -190,5 +189,16 @@ test("a save keeps the themes of frames missing from this build, up to a limit",
   expect(themes).toMatchObject({ Ghost: "dracula", Primary: "pstdio-dark", Old59: "dracula", Old10: "dracula" });
   expect(Object.keys(themes)).toHaveLength(52);
   expect(themes.Old9).toBeUndefined();
+  opened.view.dispose();
+});
+
+test("changing a theme while following keeps the local camera preference", async () => {
+  const camera = { x: 7, y: 8, zoom: 2 };
+  const device = devicePreferences({ camera });
+  const opened = openView(device);
+  await turn();
+  opened.shown.camera = { x: 90, y: 95, zoom: 3 };
+  await opened.theme("Primary", "dracula");
+  expect(device.writes.at(-1)).toMatchObject({ camera });
   opened.view.dispose();
 });

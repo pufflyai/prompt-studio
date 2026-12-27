@@ -2,6 +2,7 @@ import { type CanvasZoomChange, zoomCanvas } from "@pstdio/ui/canvas";
 import type { CanvasDefinition } from "../canvas-model";
 import { createFrameStartupQueue } from "../frames/startup-queue";
 import { type FrameTheme, type Layout, type LayoutChange, updateLayout } from "../layout";
+import { createBoardControls } from "./board-controls";
 import { frameAnchor, type ItemBounds, measureItem } from "./frame-bounds";
 import { createFrameSelection } from "./frame-selection";
 import {
@@ -67,6 +68,51 @@ const focusedRegionBounds = (target: HTMLElement, item: HTMLElement) => {
   return region.getBoundingClientRect();
 };
 
+const measureFrames = (
+  canvas: CanvasDefinition,
+  get: () => Layout,
+  items: Map<string, HTMLElement>,
+  sizes: Map<string, ItemBounds>,
+  moved: Set<string>,
+  automatic: Set<string>,
+  viewport: () => { width: number; height: number },
+  schedule: () => void,
+  reframe: () => void,
+) => {
+  let measuredViewport = { width: 0, height: 0 };
+  return {
+    register: (id: string, element: HTMLElement | null) => {
+      if (!element) {
+        items.delete(id);
+        sizes.delete(id);
+        return;
+      }
+      items.set(id, element);
+      moved.add(id);
+      schedule();
+    },
+    measure: () => {
+      const view = viewport();
+      let changed = view.width !== measuredViewport.width || view.height !== measuredViewport.height;
+      measuredViewport = view;
+      for (const [id, element] of items) {
+        if (element.querySelector("[data-ui-canvas-loading]")) continue;
+        const next = measureItem(element);
+        const previous = sizes.get(id);
+        changed ||= next.width !== previous?.width || next.height !== previous?.height;
+        sizes.set(id, next);
+      }
+      if (changed && automatic.size) {
+        arrangeGrid(canvas, get(), sizes, automatic, moved);
+        schedule();
+      }
+      if (changed) {
+        reframe();
+        schedule();
+      }
+    },
+  };
+};
 export const createCanvasRuntime = (
   canvas: CanvasDefinition,
   initial: Layout,
@@ -90,7 +136,7 @@ export const createCanvasRuntime = (
   const listeners = new Set<() => void>();
   let cameraDirty = true;
   let framing: { kind: "all" } | { kind: "item"; id: string } | undefined;
-  let measuredViewport = { width: 0, height: 0 };
+
   const paint = () => {
     frame = 0;
     if (stage && cameraDirty) {
@@ -99,7 +145,7 @@ export const createCanvasRuntime = (
       cameraDirty = false;
     }
     for (const id of moved) {
-      const position = layout.positions[id];
+      const position = controls.preview(id);
       const item = items.get(id);
       if (item && position) item.style.transform = `translate(${position.x}px, ${position.y}px)`;
     }
@@ -157,6 +203,37 @@ export const createCanvasRuntime = (
     framing = { kind: "item", id };
     reframe();
   };
+  const move = (id: string, delta: Point) => {
+    const current = layout.positions[id];
+    if (!current) return;
+    automatic.delete(id);
+    framing = undefined;
+    layout = {
+      ...layout,
+      positions: { ...layout.positions, [id]: boundedPoint({ x: current.x + delta.x, y: current.y + delta.y }) },
+    };
+    changes.positions = { ...changes.positions, [id]: layout.positions[id] };
+    moved.add(id);
+    changed();
+  };
+  const controls = createBoardControls(
+    () => layout,
+    selection,
+    viewport,
+    listeners,
+    moved,
+    sizes,
+    schedule,
+    move,
+    flush,
+    (next) => {
+      flush();
+      framing = undefined;
+      layout = { ...layout, camera: boundedCamera(next) };
+      cameraDirty = true;
+      schedule();
+    },
+  );
   return {
     startup,
     selection,
@@ -169,33 +246,7 @@ export const createCanvasRuntime = (
       stage = content;
       schedule();
     },
-    register: (id: string, element: HTMLElement | null) => {
-      if (!element) {
-        items.delete(id);
-        sizes.delete(id);
-        return;
-      }
-      items.set(id, element);
-      moved.add(id);
-      schedule();
-    },
-    measure: () => {
-      const view = viewport();
-      let changed = view.width !== measuredViewport.width || view.height !== measuredViewport.height;
-      measuredViewport = view;
-      for (const [id, element] of items) {
-        if (element.querySelector("[data-ui-canvas-loading]")) continue;
-        const next = measureItem(element);
-        const previous = sizes.get(id);
-        changed ||= next.width !== previous?.width || next.height !== previous?.height;
-        sizes.set(id, next);
-      }
-      if (changed && automatic.size) {
-        arrangeGrid(canvas, layout, sizes, automatic, moved);
-        schedule();
-      }
-      if (changed) reframe();
-    },
+    ...measureFrames(canvas, () => layout, items, sizes, moved, automatic, viewport, schedule, reframe),
     elements: () => [...items.values()],
     camera,
     pan: (delta: Point) => camera({ ...layout.camera, x: layout.camera.x + delta.x, y: layout.camera.y + delta.y }),
@@ -206,19 +257,8 @@ export const createCanvasRuntime = (
       const view = viewport();
       camera(zoomAt(layout.camera, anchor ?? { x: view.width / 2, y: view.height / 2 }, layout.camera.zoom * factor));
     },
-    move: (id: string, delta: Point) => {
-      const current = layout.positions[id];
-      if (!current) return;
-      automatic.delete(id);
-      framing = undefined;
-      layout = {
-        ...layout,
-        positions: { ...layout.positions, [id]: boundedPoint({ x: current.x + delta.x, y: current.y + delta.y }) },
-      };
-      changes.positions = { ...changes.positions, [id]: layout.positions[id] };
-      moved.add(id);
-      changed();
-    },
+    ...controls,
+    move,
     setTheme: (id: string, theme: FrameTheme) => {
       if (!layout.positions[id]) return;
       layout = { ...layout, themes: { ...layout.themes, [id]: theme } };
