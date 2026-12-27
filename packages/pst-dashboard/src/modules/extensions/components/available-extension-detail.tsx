@@ -40,7 +40,7 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
     <PageContentLayout
       testId="available-extension-detail"
       header={
-        <ExtensionDetailHeader extension={extension} version={owner?.version}>
+        <ExtensionDetailHeader extension={extension} version={owner?.version} releasedAt={metadata?.publishedAt}>
           <ExtensionActionButton
             variant="primary"
             size="sm"

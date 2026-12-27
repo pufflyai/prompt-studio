@@ -166,6 +166,7 @@
       "detail": {
         "back": "拡張機能",
         "sourcePath": "ソースフォルダー",
+        "released": "{{date}} リリース",
         "configure": "設定を開く",
         "noContributions": "この拡張機能はコントリビューションを宣言していません。",
         "noSettings": "この拡張機能は設定を宣言していません。",

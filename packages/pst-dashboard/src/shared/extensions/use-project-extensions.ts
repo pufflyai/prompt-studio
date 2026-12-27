@@ -65,6 +65,12 @@ export const useProjectExtensions = (
 };
 export const useExtensionContributions = (projectId: string | undefined, instanceId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).contributions(instanceId), Boolean(projectId && instanceId));
+export const useExtensionRelease = (projectId: string | undefined, extension: ProjectExtensionInstance) =>
+  useCatalogQuery(
+    getProjectExtensionQueries(projectId).release(extension.id, extension.version),
+    // Only registry releases have a publication date; folder and Git installs never ask.
+    Boolean(projectId && extension.version && extension.visibility === "public"),
+  );
 export const useMarketplaceExtensionContributions = (projectId: string | undefined, installName: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).marketplace(installName), Boolean(projectId && installName));
 export const useProjectExtensionSettings = (target: ExtensionSettingTarget) => {

@@ -1,6 +1,7 @@
 import { Badge, Center, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionAuthor } from "@pstdio/sdk/api";
 import { type ReactNode, useContext } from "react";
+import { useTranslation } from "react-i18next";
 import { workbenchText } from "@/i18n/workbench-text";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionAuthorBadge, ExtensionLinkedFolderBadge } from "./extension-labels";
@@ -16,9 +17,12 @@ interface HeaderProps {
     linkedFolder?: string;
   };
   version?: string | null;
+  /** Publication time of the shown version. Folder, Git and offline sources have none. */
+  releasedAt?: string | null;
   children: ReactNode;
 }
-export const ExtensionDetailHeader = ({ extension, version, children }: HeaderProps) => {
+export const ExtensionDetailHeader = ({ extension, version, releasedAt, children }: HeaderProps) => {
+  const { t, i18n } = useTranslation("projects");
   const name = extension.displayName;
   const split = Math.max(0, name.length - 12);
   const { link } = useContext(DetailContext);
@@ -50,6 +54,15 @@ export const ExtensionDetailHeader = ({ extension, version, children }: HeaderPr
                   v{version}
                 </Text>
               </Badge>
+            )}
+            {version && releasedAt && (
+              <Text as="span" textStyle="label/XS" color="fg.muted" whiteSpace="nowrap">
+                <time dateTime={releasedAt} data-testid="extension-released">
+                  {t("projectSettings.extensionsPanel.detail.released", {
+                    date: new Date(releasedAt).toLocaleDateString(i18n.resolvedLanguage, { dateStyle: "medium" }),
+                  })}
+                </time>
+              </Text>
             )}
           </HStack>
           <HStack gap="sm" flexWrap="wrap">

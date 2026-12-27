@@ -84,6 +84,10 @@ import {
   getMarketplaceExtensionContributionsHandler,
   getMarketplaceExtensionContributionsRoute,
 } from "./endpoints/get-marketplace-extension-contributions";
+import {
+  getProjectExtensionReleaseHandler,
+  getProjectExtensionReleaseRoute,
+} from "./endpoints/get-project-extension-release";
 import { getProjectExtensionUiHandler, getProjectExtensionUiRoute } from "./endpoints/get-project-extension-ui";
 import {
   inspectGitHubHandler,
@@ -176,6 +180,7 @@ const registerProjectExtensionRoutes = (
   routes.openapi(extensionDiagnosticsRoute, extensionDiagnosticsHandler(deps));
   routes.openapi(getMarketplaceExtensionContributionsRoute, getMarketplaceExtensionContributionsHandler(deps));
   routes.openapi(getExtensionContributionsRoute, getExtensionContributionsHandler(deps));
+  routes.openapi(getProjectExtensionReleaseRoute, getProjectExtensionReleaseHandler(deps));
   routes.openapi(setProjectExtensionEnabledRoute, setProjectExtensionEnabledHandler(deps));
   routes.openapi(setExtensionAutomationEnabledRoute, setExtensionAutomationEnabledHandler(deps));
   routes.openapi(reloadProjectExtensionRoute, reloadProjectExtensionHandler(deps));

@@ -71,6 +71,12 @@ export const projectExtensionInstanceSchema = z.object({
   processEnvironment: z.array(z.string()).optional(),
 });
 
+/** The registry release an installed extension runs. Folder, Git and edited sources have no release date. */
+export const projectExtensionReleaseSchema = z.object({
+  version: z.string().nullable(),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
 export const marketplaceExtensionSchema = z.object({
   extensionPack: z.array(z.string()).optional(),
   installName: z.string(),
@@ -160,6 +166,7 @@ export const setupProjectExtensionResponseSchema = z.object({
 export type EnableInstalledExtensionRequest = z.infer<typeof enableInstalledExtensionRequestSchema>;
 export type EnableInstalledExtensionResponse = z.infer<typeof enableInstalledExtensionResponseSchema>;
 export type ProjectExtensionInstance = z.infer<typeof projectExtensionInstanceSchema>;
+export type ProjectExtensionRelease = z.infer<typeof projectExtensionReleaseSchema>;
 export type MarketplaceExtension<RegistryOrigins extends boolean = false> = Omit<
   z.infer<typeof registryMarketplaceExtensionSchema>,
   "origin"

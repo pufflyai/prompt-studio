@@ -150,6 +150,7 @@
       "detail": {
         "back": "Tillägg",
         "sourcePath": "Källmapp",
+        "released": "Släppt {{date}}",
         "configure": "Konfigurera",
         "noContributions": "Tillägget innehåller inga bidrag.",
         "noSettings": "Tillägget har inga inställningar.",

@@ -25,6 +25,7 @@ export interface ExtensionDetailProps {
   projectId?: string;
   workbench?: WorkbenchCore;
   extension: ProjectExtensionInstance;
+  releasedAt?: string | null;
   metadata: DashboardExtensionMetadata | undefined;
   diagnostics: ExtensionDiagnostic[];
   unavailableHarnesses?: AgentInfo[];
@@ -51,6 +52,7 @@ export interface ExtensionDetailProps {
 export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const {
     extension,
+    releasedAt,
     projectId,
     metadata,
     diagnostics,
@@ -87,7 +89,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
     <PageContentLayout
       testId="extension-detail"
       header={
-        <ExtensionDetailHeader extension={extension} version={extension.version}>
+        <ExtensionDetailHeader extension={extension} version={extension.version} releasedAt={releasedAt}>
           {unavailableHarnesses.length > 0 && (
             <ExtensionHealthPopover
               extension={extension}

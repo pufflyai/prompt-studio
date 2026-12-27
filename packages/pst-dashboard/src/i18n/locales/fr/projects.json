@@ -171,6 +171,7 @@
       "detail": {
         "back": "Extensions",
         "sourcePath": "Dossier source",
+        "released": "Publiée le {{date}}",
         "configure": "Configurer",
         "noContributions": "Cette extension ne déclare aucune contribution.",
         "noSettings": "Cette extension ne déclare aucun paramètre.",

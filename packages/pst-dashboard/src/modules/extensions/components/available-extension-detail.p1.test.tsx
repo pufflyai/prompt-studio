@@ -42,3 +42,43 @@ test("available Git extensions show source contributions when catalog and manife
   expect(markup).toContain("Run source tool");
   expect(markup).toContain('aria-expanded="false"');
 });
+
+test("an available registry extension shows when its offered version was released", () => {
+  const metadata = {
+    extensions: [{ id: "alice.notes", name: "notes", displayName: "Notes", version: "1.1.0", sourcePath: "" }],
+    commands: [],
+    menuContributions: [],
+    modes: [],
+    pages: [],
+    views: [],
+    viewMenus: [],
+    placements: [],
+    resourceKinds: [],
+    navigationItems: [],
+    navigationTrees: [],
+    statusBarItems: [],
+    settingsPanels: [],
+    diagnostics: [],
+    publishedAt: "2026-12-04T12:00:00.000Z",
+  };
+  const markup = renderToStaticMarkup(
+    <ChakraProvider value={psTheme}>
+      <AvailableExtensionDetail
+        extension={{
+          installName: "alice.notes",
+          extensionId: "alice.notes",
+          displayName: "Notes",
+          description: "Notes",
+          installed: false,
+          origin: { kind: "registry", url: "https://registry.example", ref: "psx:https://registry.example", path: "" },
+          registry: { url: "https://registry.example", extensionId: "alice.notes" },
+        }}
+        metadata={metadata}
+        loadingContributions={false}
+        onInstall={() => {}}
+      />
+    </ChakraProvider>,
+  );
+  expect(markup).toContain("v1.1.0");
+  expect(markup).toContain("Released Dec 4, 2026");
+});

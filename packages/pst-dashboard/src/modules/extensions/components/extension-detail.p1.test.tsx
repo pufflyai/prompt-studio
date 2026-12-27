@@ -50,3 +50,43 @@ test("detail keeps source warnings visible alongside a webview failure", () => {
   expect(markup).toContain("LAB_ENDPOINT");
   expect(markup).not.toContain("registry.example");
 });
+
+test("the header dates the shown registry version and leaves undated sources blank", () => {
+  const noop = () => {};
+  const render = (releasedAt?: string) =>
+    renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <ExtensionDetail
+          metadata={undefined}
+          releasedAt={releasedAt}
+          extension={{
+            id: "notes",
+            projectId: "project",
+            extensionId: "alice.notes",
+            installedExtensionId: "source",
+            installName: "notes",
+            name: "notes",
+            displayName: "Notes",
+            version: "1.0.0",
+            visibility: "public",
+            sourcePath: "/home/user/.pstdio/extensions/alice.notes",
+            scope: "global",
+            status: "loaded",
+            enabled: true,
+            config: {},
+            canUpgrade: false,
+            updateAvailable: false,
+          }}
+          diagnostics={[]}
+          onToggle={noop}
+          onReload={noop}
+          onUpgrade={noop}
+          onUninstall={noop}
+        />
+      </ChakraProvider>,
+    );
+  const dated = render("2026-12-03T12:00:00.000Z");
+  expect(dated).toContain('<time dateTime="2026-12-03T12:00:00.000Z" data-testid="extension-released">');
+  expect(dated).toContain("Released Dec 3, 2026");
+  expect(render()).not.toContain("extension-released");
+});

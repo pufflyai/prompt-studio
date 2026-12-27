@@ -40,6 +40,11 @@ const releaseSchema = z.object({
   description: z.string().max(4000).nullable().optional(),
   icon: z.string().nullable().optional(),
   extensionPack: z.array(identity).min(1).max(100).optional(),
+  // A release date only describes the release; a missing or malformed one never blocks installation.
+  publishedAt: z
+    .unknown()
+    .transform((value) => z.iso.datetime({ offset: true }).safeParse(value).data)
+    .optional(),
   // An immutable release can acquire native variants for each new host toolchain.
   bundles: z.array(extensionReleaseBundleSchema).optional(),
   // Preview data can fail independently of an otherwise valid executable release.

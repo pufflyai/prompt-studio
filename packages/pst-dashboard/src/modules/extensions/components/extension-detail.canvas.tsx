@@ -234,9 +234,11 @@ export const IncompatibleLocalSource: Story = {
   },
 };
 
+// A registry release shows when its version was published. Folder sources, as in Loaded, show no date.
 export const ManageInstallation: Story = {
   args: {
     onExport: noop,
+    releasedAt: "2026-12-03T10:00:00.000Z",
     extension: {
       ...extension,
       scope: "global",

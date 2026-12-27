@@ -105,6 +105,30 @@ test("reads a release with all native variants retained across several host tool
   }
 });
 
+test("reads each release date and ignores a malformed one without blocking the release", async () => {
+  const publishedAt = "2026-12-03T10:00:00.000Z";
+  const registry = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () =>
+      Response.json({
+        versions: [
+          { ...release("1.0.0", "^0.6.6"), publishedAt },
+          { ...release("1.1.0", "^0.6.6"), publishedAt: "last Tuesday" },
+        ],
+      }),
+  });
+  try {
+    const releases = await createRegistryClient(registry.url.origin).versions("pstdio.notes");
+    expect(releases.map((item) => [item.version, item.publishedAt])).toEqual([
+      ["1.0.0", publishedAt],
+      ["1.1.0", undefined],
+    ]);
+  } finally {
+    await registry.stop(true);
+  }
+});
+
 test("downloads a verified runtime only across explicitly supported API versions", async () => {
   const source = release("1.0.0", "^0.6.0");
   const bytes = new TextEncoder().encode("published runtime");

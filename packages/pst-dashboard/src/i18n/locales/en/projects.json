@@ -168,6 +168,7 @@
       "detail": {
         "back": "Extensions",
         "sourcePath": "Source folder",
+        "released": "Released {{date}}",
         "configure": "Configure",
         "noContributions": "This extension declares no contributions.",
         "noSettings": "This extension declares no settings.",

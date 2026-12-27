@@ -8,6 +8,7 @@ const metadata = {
       id: "pstdio.planner",
       name: "planner",
       displayName: "Project Planner",
+      version: "0.7.0",
       sourcePath: "",
     },
   ],
@@ -63,6 +64,7 @@ const metadata = {
     },
   ],
   diagnostics: [],
+  publishedAt: "2026-12-03T10:00:00.000Z",
 } as never;
 const meta: CanvasMeta<typeof AvailableExtensionDetail> = {
   title: "Product/Settings/Extensions/Available extension",
@@ -97,7 +99,11 @@ export const Contributions: Story = {
 };
 export const RepositorySource: Story = {
   id: "projectsettings-availableextensiondetail--repository-source",
-  args: { extension: { ...meta.args!.extension!, registry: undefined } },
+  // Repository sources have no registry release, so the header shows no release date.
+  args: {
+    extension: { ...meta.args!.extension!, registry: undefined },
+    metadata: { ...(metadata as object), publishedAt: undefined } as never,
+  },
 };
 export const Installing: Story = {
   id: "projectsettings-availableextensiondetail--installing",
