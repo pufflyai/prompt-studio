@@ -1,0 +1,20 @@
+import { expect, test } from "@playwright/test";
+import { openCanvasPreview } from "../preview";
+
+const activity = "packages/ui/examples/gallery/gallery/data-display.canvas.tsx#Activity";
+
+// Critical risk: linked resources that keyboard users cannot reach, or a long list that hides its rest for good.
+test("linked resources open from the keyboard and a long list expands in place", async ({ page }) => {
+  const preview = await openCanvasPreview(page, activity, "Linked resources");
+  const [short, long] = [0, 1].map((index) => preview.getByRole("group", { name: "Linked resources" }).nth(index));
+
+  await short.getByRole("button", { name: "Preview: Preview 8c862c1" }).press("Enter");
+  await expect(preview.getByText("Opened Preview 8c862c1")).toBeVisible();
+
+  await expect(long.getByRole("button", { name: /^Ticket: / })).toHaveCount(4);
+  await long.getByRole("button", { name: "Show 5 more" }).press("Enter");
+  await expect(long.getByRole("button", { name: /^Ticket: / })).toHaveCount(9);
+  await expect(long.getByRole("button", { name: "Show fewer" })).toBeFocused();
+  await long.getByRole("button", { name: "Ticket: PS-1708" }).click();
+  await expect(preview.getByText("Opened PS-1708")).toBeVisible();
+});

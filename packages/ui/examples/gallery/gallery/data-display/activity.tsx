@@ -288,4 +288,55 @@ export const LocalUser: Story = {
   ),
 };
 
-export const ActivityExamples = createExamples(meta, { Setup, LocalUser });
+const linkedResources = [
+  { id: "ticket", kind: "Ticket", icon: "ticket", label: "PS-1718 See linked work in each thread" },
+  { id: "session", kind: "Session", icon: "message-circle", label: "Add linked resources to Activity" },
+  { id: "preview", kind: "Preview", icon: "monitor", label: "Preview 8c862c1" },
+];
+
+const LinkedResourcesExample = () => {
+  const [opened, setOpened] = useState<string>();
+  return (
+    <Activity.Root>
+      <Activity.Feed>
+        <Activity.Comment
+          actor={{ name: "Supervisor" }}
+          timestamp="5m ago"
+          resources={
+            <Activity.Resources resources={linkedResources} onSelect={(resource) => setOpened(resource.label)} />
+          }
+          replies={
+            <Activity.Reply actor={author} timestamp="just now">
+              Open the preview when it is ready.
+            </Activity.Reply>
+          }
+        >
+          The preview for linked work is running.
+        </Activity.Comment>
+        <Activity.Comment
+          actor={{ name: "Supervisor" }}
+          timestamp="1h ago"
+          resources={
+            <Activity.Resources
+              resources={Array.from({ length: 9 }, (_, index) => ({
+                id: `ticket-${index}`,
+                kind: "Ticket",
+                icon: "ticket",
+                label: `PS-${1700 + index}`,
+              }))}
+              onSelect={(resource) => setOpened(resource.label)}
+            />
+          }
+        >
+          Nine tickets changed since the last check.
+        </Activity.Comment>
+        <Text role="status" textStyle="label/S/regular" color="fg.muted">
+          {opened ? `Opened ${opened}` : "Select a linked resource to open it."}
+        </Text>
+      </Activity.Feed>
+    </Activity.Root>
+  );
+};
+export const LinkedResources: Story = { render: () => <LinkedResourcesExample /> };
+
+export const ActivityExamples = createExamples(meta, { Setup, LocalUser, LinkedResources });
