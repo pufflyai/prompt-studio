@@ -1,0 +1,216 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Asset, Json } from "pst-sync-contracts";
+import { openRecordStore } from "./record-store";
+
+const scope = { accountId: "account", workbenchId: "project", extensionId: "extension" };
+const project = (value: Json) => {
+  const data = value as { position: string; status: string; name: string };
+  if (!data.position) throw Error("missing position");
+  return { position: data.position, group: data.status, fields: { name: data.name } };
+};
+const setup = () => {
+  const root = mkdtempSync(join(tmpdir(), "sqlite-owner-"));
+  const path = join(root, "store.sqlite");
+  const options = {
+    scope,
+    path,
+    project,
+    layout: "cards/1",
+    verifyComplete: async (assets: Asset[]) => {
+      if (assets.length) throw Error("missing asset");
+    },
+  };
+  const open = () => openRecordStore(options);
+  const db = open();
+  return {
+    path,
+    db,
+    options,
+    open,
+    [Symbol.dispose]() {
+      db.close();
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+};
+const create = {
+  operationId: "create",
+  edits: ["b", "a", "c"].map((recordId) => ({ recordId, replace: { position: "1", name: recordId, status: "open" } })),
+};
+
+test("a bounded page, group counts and revision move together across disk reopen", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  await db.commit(create);
+  const first = db.page(2);
+  expect(first.rows.map((r) => r.id)).toEqual(["a", "b"]);
+  expect(first.groups).toEqual([{ group: "open", count: 3 }]);
+  expect(db.page(2, first.next).rows.map((r) => r.id)).toEqual(["c"]);
+  const observed = await db.read("c");
+  await db.commit({
+    operationId: "move",
+    edits: [
+      {
+        recordId: "c",
+        expectedRevision: observed.revision,
+        set: { "/position": "0", "/status": "closed", "/name": "changed" },
+      },
+      { recordId: "a", deleted: true },
+    ],
+  });
+  expect(() => db.page(2, first.next)).toThrow("stale");
+  db.close();
+  using reader = fixture.open();
+  expect(reader.page(2).rows).toEqual([
+    { id: "c", fields: { name: "changed" } },
+    { id: "b", fields: { name: "b" } },
+  ]);
+  expect(reader.page(1).groups).toEqual([
+    { group: "closed", count: 1 },
+    { group: "open", count: 1 },
+  ]);
+  expect((await reader.read("a")).deleted).toBe(true);
+  expect(await reader.commit(create)).toEqual({ state: "pending" });
+  expect(reader.pending(10).map((operation) => operation.operationId)).toEqual(["create", "move"]);
+  await expect(reader.commit({ ...create, edits: [create.edits[0]] })).rejects.toThrow("reused");
+  expect(() => reader.page(501)).toThrow();
+});
+
+test("a failed projection or missing asset leaves neither partial edits nor a pending group", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  await db.commit(create);
+  const before = db.page(3);
+  await expect(
+    db.commit({
+      operationId: "bad projection",
+      edits: [
+        { recordId: "a", deleted: true },
+        { recordId: "bad", replace: { name: "missing" } },
+      ],
+    }),
+  ).rejects.toThrow("missing position");
+  const asset = { sha256: "a".repeat(64), mediaType: "text/plain", byteLength: 3 };
+  await expect(
+    db.commit({
+      operationId: "bad asset",
+      edits: [
+        { recordId: "a", deleted: true },
+        { recordId: "b", asset },
+      ],
+    }),
+  ).rejects.toThrow("missing asset");
+  expect(db.page(3)).toEqual(before);
+  expect(db.pending(10)).toHaveLength(1);
+});
+
+test("two handles cannot both commit a conditional change at the same revision", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  await db.commit(create);
+  using other = fixture.open();
+  const expectedRevision = (await db.read("a")).revision;
+  const write = (store: typeof db, name: string) =>
+    store.commit({ operationId: name, edits: [{ recordId: "a", expectedRevision, set: { "/name": name } }] });
+  const results = await Promise.all([write(db, "one"), write(other, "two")]);
+  expect(results.map((x) => x.state).sort()).toEqual(["pending", "refused"]);
+  expect(db.page(2)).toEqual(other.page(2));
+  expect(db.pending(10)).toHaveLength(2);
+});
+
+test("a file cannot be reopened as a different owner, layout or unknown schema", async () => {
+  using fixture = setup();
+  fixture.db.close();
+  const { options } = fixture;
+  expect(() => openRecordStore({ ...options, scope: { ...scope, accountId: "other" } })).toThrow("owner");
+  expect(() => openRecordStore({ ...options, layout: "other" })).toThrow("layout");
+  const file = new Database(fixture.path);
+  file.exec("pragma user_version=999");
+  file.close();
+  expect(fixture.open).toThrow("version");
+});
+
+test("projection upgrades either replace the entire layout or leave the prior view usable", async () => {
+  using fixture = setup();
+  const { db, options } = fixture;
+  await db.commit(create);
+  const original = db.page(2);
+  expect(() =>
+    openRecordStore({
+      ...options,
+      layout: "cards/2",
+      upgradeFrom: "cards/1",
+      project: () => {
+        throw Error("bad upgrade");
+      },
+    }),
+  ).toThrow("bad upgrade");
+  expect(db.page(2)).toEqual(original);
+  using upgraded = openRecordStore({
+    ...options,
+    layout: "cards/2",
+    upgradeFrom: "cards/1",
+    project: (value) => ({ ...project(value), group: "new group" }),
+  });
+  expect(upgraded.page(2).groups).toEqual([{ group: "new group", count: 3 }]);
+  expect(() => upgraded.page(2, original.next)).toThrow("stale");
+  expect(() => db.page(2)).toThrow("layout");
+  await expect(db.commit({ operationId: "old", edits: [{ recordId: "a", deleted: true }] })).rejects.toThrow("layout");
+  expect(upgraded.pending(10)).toHaveLength(1);
+});
+
+test("abrupt process exit during a group retains only the previous durable commit", async () => {
+  using fixture = setup();
+  const { db, options } = fixture;
+  await db.commit(create);
+  const before = db.page(3);
+  db.close();
+  const script = `
+ import {openRecordStore} from "./record-store";
+ const db=openRecordStore({
+   ...JSON.parse(process.env.CHILD_OPTIONS),
+   verifyComplete:async()=>{},
+   project:()=>process.exit(37),
+ });
+ await db.commit({operationId:"interrupted",edits:[{recordId:"a",deleted:true},{recordId:"b",set:{"/name":"new"}}]});
+ `;
+  const child = Bun.spawnSync([process.execPath, "-e", script], {
+    cwd: import.meta.dir,
+    env: { ...process.env, CHILD_OPTIONS: JSON.stringify(options) },
+  });
+  expect(child.exitCode).toBe(37);
+  using reader = fixture.open();
+  expect(reader.page(3)).toEqual(before);
+  expect(reader.pending(10)).toHaveLength(1);
+});
+
+test("the prior page remains readable while an asset is checked", async () => {
+  using fixture = setup();
+  const { db, options } = fixture;
+  await db.commit(create);
+  const before = db.page(3);
+  const asset = { sha256: "c".repeat(64), mediaType: "text/plain", byteLength: 1 };
+  let seen = false;
+  using writer = openRecordStore({
+    ...options,
+    verifyComplete: async (assets) => {
+      expect(assets).toEqual([asset]);
+      expect(db.page(3)).toEqual(before);
+      seen = true;
+    },
+  });
+  await writer.commit({
+    operationId: "asset",
+    edits: [
+      { recordId: "a", asset },
+      { recordId: "c", deleted: true },
+    ],
+  });
+  expect(seen).toBe(true);
+  expect((await writer.read("a")).asset).toEqual(asset);
+  expect(db.page(3).rows).toHaveLength(2);
+});
