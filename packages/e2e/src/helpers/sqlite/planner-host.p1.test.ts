@@ -101,6 +101,17 @@ test("the project endpoints and storage agree on which project is available", as
     expect((await api.request("/v1/projects/absent")).status).toBe(404);
     expect((await api.request("/v1/projects/query?extra=1")).status).toBe(400);
     const active = host.connect("p", "pstdio.planner");
+    const recordId = active.storage.records.id("ticket:row-0");
+    const { revision } = await active.storage.records.read(recordId);
+    host.work.freeze("p");
+    await expect(
+      active.storage.records.commitIfCurrent({
+        operationId: "during-removal",
+        edits: [{ recordId, expectedRevision: revision, set: { "/statusId": "done" } }],
+      }),
+    ).rejects.toThrow("removing");
+    await host.work.drain("p");
+    expect(host.pending(10)).toHaveLength(1);
     host.work.hide("p");
     expect((await api.request("/v1/projects/p")).status).toBe(404);
     expect(await (await api.request("/v1/projects/query")).json()).toEqual({ items: [], nextCursor: null });

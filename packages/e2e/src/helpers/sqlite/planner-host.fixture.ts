@@ -1,6 +1,6 @@
 // One generated current-schema project. Metadata is immutable during the run.
 // This harness calls the host's storage boundary and the extension's real page
-// reader in process. There is no HTTP router, renderer or background worker.
+// reader in process. Project routes run without a listener, renderer or worker.
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -203,7 +203,7 @@ export function openProject(root: string) {
             commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
               check();
               save(group);
-              return db.commands.commitIfCurrent(group);
+              return work.run(projectId, () => db.commands.commitIfCurrent(group));
             },
           };
         },
