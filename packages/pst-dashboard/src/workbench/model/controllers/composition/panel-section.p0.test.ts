@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import { openTreeTab } from "../../../renderers/tree/tree-tab-drop";
 import type { WorkbenchPanelRegion } from "../../registries/layout/layout-types";
 import {
   createResourceViewerFixture,
@@ -36,6 +37,29 @@ test("a page that opens in a panel keeps its section", async () => {
   expect(shown(w, "side").viewTab).toBe("history");
 });
 
+test("a page without a panel of its own keeps its section when it opens in Side", async () => {
+  const plain = viewerPage("plain");
+  const { w } = createResourceViewerFixture({
+    homePage: true,
+    registerPages: (core) =>
+      core.pages.registerPage({
+        id: "plain",
+        ref: plain,
+        title: "Plain",
+        path: "plain",
+        modeId: "project",
+        parentId: "home",
+        resource: { kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "note" }] },
+        main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "reader" } },
+        slots: [],
+      }),
+  });
+  const note = viewerResource("n1", "note");
+  w.pageLocations.navigate({ kind: "page", page: plain, resource: note, tab: "history" });
+  await openTreeTab(w, { kind: "page", page: plain, resource: note }, "side");
+  expect(shown(w, "side")).toMatchObject({ resource: { id: "n1" }, viewTab: "history" });
+});
+
 test("a panel hands its section only to a page with the same view", async () => {
   const same = createResourceViewerFixture({ homePage: true }).w;
   await open(same, "blue", "side");
@@ -67,4 +91,16 @@ test("a tab that the app opens by itself saves its section too", () => {
   expect(shown(w, "side").viewTab).toBe("history");
   w.shellPlacements.updatePlacement(identity, { viewTab: undefined });
   expect(shown(w, "side").viewTab).toBeUndefined();
+});
+
+test("a panel without an item saves its section", () => {
+  const { w } = createResourceViewerFixture();
+  w.shellPlacements.registerPlacement({
+    id: "fixed",
+    region: "side",
+    item: { kind: "view", view: { kind: "view", id: "browser" }, presence: "closed" },
+  });
+  const identity = w.shellPlacements.openPlacement({ placementId: "fixed" });
+  w.shellPlacements.updatePlacement(identity, { viewTab: "history" });
+  expect(shown(w, "side").viewTab).toBe("history");
 });

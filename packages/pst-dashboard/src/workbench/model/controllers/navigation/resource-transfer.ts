@@ -155,8 +155,8 @@ export const panelTransferLocation = (
     section: source.section,
     position: source.position,
     pageContext: source.pageContext ?? source.pageOwnerLocation,
-    viewTab: openSection(original, source),
     ...requested,
+    viewTab: requested?.viewTab ?? openSection(original, source),
   };
 };
 

@@ -19,6 +19,7 @@ import {
   closeOwnedPlacementInstance,
   createOwnedPlacementState,
   isStaticPlacementOpen,
+  type OwnedResourceInstance,
   placementItemForRegion,
   placementItemViewId,
   staticPlacementClosable,
@@ -158,12 +159,9 @@ export const createWorkbenchShellPlacementRegistry = (
   const resolve = (
     placement: WorkbenchShellPlacementContribution,
     instanceKey: string,
-    resource?: ResourceRef,
-    open?: PageOpenIntent,
-    title?: string,
-    relatedSource?: string,
-    location?: PanelLocation,
+    details: Partial<OwnedResourceInstance> = {},
   ): ResolvedOwnedPlacement<WorkbenchWidgetPlacement> => {
+    const { resource, open, title, relatedSource, section, position, pageContext, viewTab } = details;
     const panel = input.getPanel(shellPlacementContributionId(placement.id));
     if (!panel) throw new Error(`Workbench shell placement is not registered: ${placement.id}`);
     const identity = identityFor(placement.id, instanceKey);
@@ -181,10 +179,10 @@ export const createWorkbenchShellPlacementRegistry = (
           ...tabState(open),
         }),
         ...(relatedSource ? { relatedSource } : {}),
-        section: location?.section,
-        position: location?.position,
-        pageContext: location?.pageContext,
-        viewTab: location?.viewTab,
+        section,
+        position,
+        pageContext,
+        viewTab,
       },
     };
   };
@@ -252,18 +250,12 @@ export const createWorkbenchShellPlacementRegistry = (
     resolve(_modeId, current = state) {
       return [...placements.values()].flatMap((placement) => {
         if (placement.item.kind === "view") {
-          return isStaticPlacementOpen(placement.item, current, placement.id) ? [resolve(placement, "default")] : [];
+          return isStaticPlacementOpen(placement.item, current, placement.id)
+            ? [resolve(placement, "default", current.staticLocations?.get(placement.id))]
+            : [];
         }
         return (current.resourceInstances.get(placement.id) ?? []).map((instance) =>
-          resolve(
-            placement,
-            instance.instanceKey,
-            instance.resource,
-            instance.open,
-            instance.title,
-            instance.relatedSource,
-            instance,
-          ),
+          resolve(placement, instance.instanceKey, instance),
         );
       });
     },
