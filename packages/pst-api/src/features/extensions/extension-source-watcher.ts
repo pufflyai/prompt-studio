@@ -18,7 +18,7 @@ type InstalledSourceRegistration = Awaited<ReturnType<LocalWatcherInput["listIns
 export type CreateExtensionSourceWatcherInput = Omit<LocalWatcherInput, "listInstalledSources"> & {
   listInstalledSources: () => Promise<InstalledSourceRegistration[]>;
   onSourceAttached?: (sourcePath: string) => Promise<unknown>;
-  afterSourceChanged?: (sourcePath: string) => Promise<unknown>;
+  afterSourceChanged?: (sourcePath: string, origin?: "attachment" | "edit") => Promise<unknown>;
 };
 
 export const createExtensionSourceWatcher = async (
@@ -84,7 +84,7 @@ export const createExtensionSourceWatcher = async (
       }
       if (updated) {
         try {
-          await withBackgroundPreparation(async () => input.afterSourceChanged?.(path));
+          await withBackgroundPreparation(async () => input.afterSourceChanged?.(path, created.origin));
         } catch (error) {
           input.onError?.(error);
         }

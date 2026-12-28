@@ -34,17 +34,25 @@ export const takeBrowserLoginCode = (hash: string) => {
 // A desktop can load public assets while its runtime prepares the authenticated login link.
 export const waitForBrowserLoginLink = (
   target: Pick<EventTarget, "addEventListener" | "removeEventListener"> & { location: Pick<Location, "hash"> } = window,
+  signal?: AbortSignal,
 ) => {
+  if (signal?.aborted) return Promise.reject(signal.reason);
   const current = takeBrowserLoginCode(target.location.hash);
   if (current.code) return Promise.resolve(current);
-  return new Promise<typeof current>((resolve) => {
+  return new Promise<typeof current>((resolve, reject) => {
+    const abort = () => {
+      target.removeEventListener("hashchange", receive);
+      reject(signal?.reason);
+    };
     const receive = () => {
       const login = takeBrowserLoginCode(target.location.hash);
       if (!login.code) return;
       target.removeEventListener("hashchange", receive);
+      signal?.removeEventListener("abort", abort);
       resolve(login);
     };
     target.addEventListener("hashchange", receive);
+    signal?.addEventListener("abort", abort, { once: true });
   });
 };
 

@@ -16,8 +16,7 @@ import { resolveResourcePreview } from "../../model/registries/resources/resourc
 import { listWorkbenchMenuItemsFromState } from "../menus/menu-items";
 import { useWorkbenchPanelMenus } from "../panel-menu/use-panel-menu";
 import { useWorkbenchCompositionRegionPanels } from "../shared/use-workbench-composition-panels";
-import { useWorkbenchActiveModeId, useWorkbenchLocationResource } from "../shared/use-workbench-location-resource";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { usePanelSelection, useWorkbenchStore } from "../shared/use-workbench-store";
 import { suppressesSidenavTabStrip, toTabKey } from "./region-tabs-visibility";
 
 const isWorkbenchPanelRegion = (region: WorkbenchRegion): region is WorkbenchPanelRegion =>
@@ -34,21 +33,8 @@ interface WorkbenchPanelHeaderVisibility {
 export const shouldShowPanelHeader = (input: WorkbenchPanelHeaderVisibility) =>
   input.hasTabs === true || input.hasPanelMenus === true || input.hasHeaderActions === true;
 
-export const useWorkbenchRegionTabsState = (
-  workbench: WorkbenchCore,
-  region: WorkbenchRegion,
-  visibilityStorageKey?: string,
-) => {
+const useRegionVisibilityStore = (workbench: WorkbenchCore, region: WorkbenchRegion, visibilityStorageKey?: string) => {
   const hostStorage = useHostStorage();
-  const changes = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
-  const commands = useWorkbenchStore(workbench.commands.store, (state) => state.commands);
-  const contextValues = useWorkbenchStore(workbench.context.store, (state) => state.values);
-  const itemsByPath = useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
-  const layoutState = useWorkbenchStore(workbench.layout.store, (state) => state);
-  const resource = useWorkbenchLocationResource(workbench);
-  const modeId = useWorkbenchActiveModeId(workbench);
-  const panelRegion = isWorkbenchPanelRegion(region) ? region : undefined;
-  const compositionPanels = useWorkbenchCompositionRegionPanels(workbench, panelRegion);
   const storageKey = visibilityStorageKey ?? `${workbench.layout.getPersistenceScope() ?? "unscoped"}/${region}`;
   const tabStore = useTabVisibilityStore(storageKey, (state) => state);
   useEffect(() => {
@@ -57,8 +43,39 @@ export const useWorkbenchRegionTabsState = (
     );
     return () => subscription.dispose();
   }, [workbench, storageKey, hostStorage]);
+  return tabStore;
+};
+
+export const useWorkbenchRegionTabsState = (
+  workbench: WorkbenchCore,
+  region: WorkbenchRegion,
+  visibilityStorageKey?: string,
+) => {
+  const tabStore = useRegionVisibilityStore(workbench, region, visibilityStorageKey);
+  // Tab labels, commands and menus need their complete inputs.
+  useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
+  useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
+  const panel = isWorkbenchPanelRegion(region) ? region : undefined;
+  const panels = useWorkbenchCompositionRegionPanels(workbench, panel);
+  return resolveTabs(workbench, region, tabStore, panels);
+};
+
+const resolveTabs = (
+  workbench: WorkbenchCore,
+  region: WorkbenchRegion,
+  tabStore: ReturnType<typeof useRegionVisibilityStore>,
+  compositionPanels: ReturnType<typeof useWorkbenchCompositionRegionPanels>,
+) => {
+  const changes = workbench.resources.preview.store.getState().changes;
+  const commands = workbench.commands.store.getState().commands;
+  const contextValues = workbench.context.store.getState().values;
+  const itemsByPath = workbench.layout.menuStore.getState().itemsByPath;
+  const layoutState = workbench.layout.store.getState();
+  const pageState = workbench.pages.store.getState();
+  const resource = pageState.location?.resource;
+  const modeId = workbench.modes.getActiveModeId();
+  const panelRegion = isWorkbenchPanelRegion(region) ? region : undefined;
   const regionState = layoutState.layout.regions[region];
-  const pageState = useWorkbenchStore(workbench.pages.store, (state) => state);
   const pageContent = region === "main" && isSingleViewPage(pageState.pages[pageState.activePageId ?? ""]);
   const subPanelPlacements = regionState.widgets.filter(
     (placement) =>
@@ -119,13 +136,26 @@ export const useWorkbenchPanelRegionTabsState = (
 };
 
 export const useWorkbenchPanelHeaderVisible = (workbench: WorkbenchCore, region: WorkbenchPanelRegion) => {
-  const { showTabs, hasActions, hasTrailingActions, hasPanelMenus } = useWorkbenchPanelRegionTabsState(
+  const tabStore = useRegionVisibilityStore(workbench, region);
+  const [left, right] = useWorkbenchPanelMenus(workbench, region);
+  const hasPanelMenus = [left, right].some((menu) => menu.has && menu.collapsed);
+  // The surrounding split layout only needs a boolean. Focus changes may
+  // update command availability without changing the header footprint.
+  return usePanelSelection(
     workbench,
-    region,
+    () => {
+      const { showTabs, hasActions, hasTrailingActions } = resolveTabs(
+        workbench,
+        region,
+        tabStore,
+        workbench.composition.panelsFor(region),
+      );
+      return shouldShowPanelHeader({
+        hasTabs: showTabs,
+        hasHeaderActions: hasActions || hasTrailingActions,
+        hasPanelMenus,
+      });
+    },
+    "composition",
   );
-  return shouldShowPanelHeader({
-    hasTabs: showTabs,
-    hasHeaderActions: hasActions || hasTrailingActions,
-    hasPanelMenus,
-  });
 };

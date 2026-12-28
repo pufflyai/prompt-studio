@@ -297,7 +297,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
 
   // Marks affected projects dirty; the replacement snapshot builds lazily on the
   // next read, so several invalidations coalesce into one load.
-  const invalidate = (input: RuntimeInvalidationInput) => {
+  const invalidate = (input: RuntimeInvalidationInput, options?: { flushPendingReload?: boolean }) => {
     let affected = 0;
 
     if (input.sourcePath) {
@@ -310,7 +310,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
         affected += 1;
       }
     } else if (input.projectId) {
-      affected = invalidateProjectRuntime(states, input.projectId, input.reason);
+      affected = invalidateProjectRuntime(states, input.projectId, input.reason, options);
     } else {
       sources.recheckAll();
       for (const state of states.values()) {

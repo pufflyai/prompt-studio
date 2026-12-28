@@ -8,6 +8,7 @@ import {
   resolveDefaultExtensionsConfig,
 } from "../extensions/default-extensions";
 import { hashExtensionSourceAsync } from "../extensions/extension-runtime";
+import type { InstalledExtensionSource } from "../extensions/install-extension-source-types";
 import { syncRepoExtensionsForProject } from "../extensions/repo-extensions";
 import type { ProjectsRouteDeps } from "./deps";
 import { publishedChoices } from "./project-extension-setup";
@@ -59,6 +60,7 @@ export const setupRepoExtensions = async (
   const defaults = await traceSetupPhase("project.defaults", context, () =>
     resolveDefaultExtensionsConfig(process.env),
   );
+  const installedDefaults = new Map<string, InstalledExtensionSource>();
   const defaultsByName = new Map<string, string>();
   const pending = restricted ? await pendingRepoDefaults(deps, projectId, workspaceId) : undefined;
   const { skipped } = await traceSetupPhase("project.repo_extensions", context, () =>
@@ -78,7 +80,10 @@ export const setupRepoExtensions = async (
       },
       registerInstalledSources: async (installed) => {
         await registerInstalledExtensionSources(deps.extensionService, installed);
-        for (const source of installed) defaultsByName.set(source.installName, source.metadata.id);
+        for (const source of installed) {
+          defaultsByName.set(source.installName, source.metadata.id);
+          if (!restricted) installedDefaults.set(source.targetPath, source);
+        }
       },
     }),
   );
@@ -92,6 +97,7 @@ export const setupRepoExtensions = async (
     syncRepoExtensionsForProject({
       extensionService: deps.extensionService,
       installedExtensionSourcesService: deps.installedExtensionSourcesService,
+      installedDefaults,
       projectId,
       repoPath: rootPath,
       // Register recovered folders without executing them. Adoption below can also

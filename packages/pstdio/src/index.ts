@@ -3,6 +3,7 @@ import { hideBin } from "yargs/helpers";
 import { bindCliOutput } from "./features/cli-output";
 import { CLI_VERSION } from "./features/cli-version";
 import { rawValueFor } from "./features/extensions/extension-command-routing";
+import { desktopServeOptions } from "./features/runtime/desktop-serve";
 
 const rawArgs = hideBin(process.argv);
 
@@ -39,11 +40,22 @@ if (rawArgs.length === 1 && rawArgs[0] === "extension-input-inspector") {
   const { exit } = bindCliOutput();
   const { shouldLoadEmbedManifest } = await import("./features/should-load-embed-manifest");
   if (shouldLoadEmbedManifest()) await import("./_embed-manifest.generated");
-  const [{ createCliParser, parseCli }, serve] = await Promise.all([
-    import("./cli-parser"),
-    import("./adapters/cli/commands/serve"),
-  ]);
-  await parseCli(createCliParser(rawArgs).command(serve), exit);
+  const desktop = desktopServeOptions(rawArgs);
+  if (desktop) {
+    const { handler } = await import("./adapters/cli/commands/serve");
+    try {
+      await handler(desktop);
+    } catch (error) {
+      console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+      await exit(1);
+    }
+  } else {
+    const [{ createCliParser, parseCli }, serve] = await Promise.all([
+      import("./cli-parser"),
+      import("./adapters/cli/commands/serve"),
+    ]);
+    await parseCli(createCliParser(rawArgs).command(serve), exit);
+  }
 } else {
   applyRuntimeEnvironment(process.env, rawValueFor(rawArgs, "api-port"));
   // Bind before importing commands: their defaults capture `console.log` when they load.

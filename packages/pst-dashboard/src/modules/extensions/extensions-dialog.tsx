@@ -1,8 +1,11 @@
+import { LoadingState } from "@pstdio/ui";
+import { Suspense } from "react";
 import { workbenchText } from "@/i18n/workbench-text";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { lazyPanel } from "@/shared/components/lazy-panel";
 import { getProjectExtensionQueries } from "@/shared/extensions/project-extension-queries";
 import {
   dashboardNavigationSections,
@@ -11,7 +14,10 @@ import {
 import type { WorkbenchLayout, WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchStore, WORKBENCH_SETTINGS_WIDGET_ID } from "@/workbench/public/react";
 import { isIndividualExtension } from "./components/extension-filters";
-import { ExtensionsPanel } from "./components/extensions-panel";
+
+const ExtensionsPanel = lazyPanel(async () => ({
+  default: (await import("./components/extensions-panel")).ExtensionsPanel,
+}));
 
 const ExtensionsDialog = (props: { input: WorkbenchPanelRenderInput }) => {
   const { input } = props;
@@ -19,7 +25,11 @@ const ExtensionsDialog = (props: { input: WorkbenchPanelRenderInput }) => {
     const value = state.values[dashboardSelectedProjectIdContextKey];
     return typeof value === "string" ? value : undefined;
   });
-  return <ExtensionsPanel key={projectId} projectId={projectId} settingsInput={input} />;
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <ExtensionsPanel key={projectId} projectId={projectId} settingsInput={input} />
+    </Suspense>
+  );
 };
 
 export const closeExtensionsDialog = (ctx: WorkbenchModuleContext) => {
