@@ -4,6 +4,7 @@ import { PopoverWidthContext } from "pst-extensions/bridge/host";
 import { type ReactNode, useContext, useId, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
+import { placesCollectionBar } from "../../renderers/collection-bar-parts";
 import { useTreeRead } from "../../renderers/tree/use-tree-read";
 import { ControlSlot, ControlSlotProvider } from "../header/control-slot";
 import { WorkbenchWidgetHost } from "../region/widget-host";
@@ -52,7 +53,14 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   };
   const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
   const headerViewId = view?.header?.viewId;
-  const hasControls = view?.content?.children.some(({ kind }) => kind === "action" || kind === "live");
+  // A view with a toolbar keeps its buttons there, and floating ones lie over the content.
+  const hasControls =
+    !placesCollectionBar(view?.content) &&
+    view?.content?.children.some(
+      (child) =>
+        child.kind === "live" ||
+        (child.kind === "action" && child.subject === "view" && child.placement !== "floating"),
+    );
   const active = useContext(ViewActivityContext);
   const tree = view?.body.kind === "tree" && !view.body.searchable;
   // Mount with the warm snapshot on first open, then let Activity retain scroll and loaded pages.

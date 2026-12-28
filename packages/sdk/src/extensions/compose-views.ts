@@ -18,7 +18,7 @@ import {
   type LiveProps,
   type PanelProps,
 } from "./components/elements";
-import { createActionReader } from "./compose-actions";
+import { checkViewAction, createActionReader } from "./compose-actions";
 import { composeParts } from "./compose-parts";
 import type { ComposedViewBody, DefinedView } from "./define-view";
 
@@ -28,7 +28,7 @@ interface Layout {
   body?: ViewBody;
   presentation?: ViewPresentation;
   content: ViewChild[];
-  /** Buttons and panels beside the content, rather than in its toolbar. They belong to the page. */
+  /** What stands beside the content, rather than in its toolbar. Actions and panels belong to the page. */
   beside: ViewChild[];
   /** Views that this one needs beside it: the contents of its panels, and the views it includes. */
   parts: ViewContribution[];
@@ -154,6 +154,7 @@ export const composeViews = (
   };
 
   const viewAction = (layout: Layout, action: ActionProps) => {
+    checkViewAction(action, layout.view.id);
     const { subject, destructive, ...rest } = action;
     if (subject !== "view" && subject !== "selection")
       throw new Error(
@@ -191,9 +192,9 @@ export const composeViews = (
     const place = `view "${view.id}"`;
     const collection = body.kind === "dataTable" || body.kind === "kanban" || body.kind === "resourceList";
     if (rowActions.length && !collection)
-      throw new Error(`An action for "row" needs a Table, Kanban or List in ${place}`);
+      throw new Error(`An action for "row" needs a Table, Kanban or List as the first component of ${place}`);
     if (selectionActions.length && body.kind !== "dataTable")
-      throw new Error(`An action for "rows" needs a Table in ${place}`);
+      throw new Error(`An action for "rows" needs a Table as the first component of ${place}`);
     // An included view can bring actions of its own.
     const included = body as { rowActions?: object[]; selectionActions?: object[] };
     return {

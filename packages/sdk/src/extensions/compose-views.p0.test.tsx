@@ -210,7 +210,7 @@ test("a table takes its row and selection actions from Action, named after their
         </>
       )),
     ),
-  ).toThrow('An action for "row" needs a Table, Kanban or List in view "form"');
+  ).toThrow('An action for "row" needs a Table, Kanban or List as the first component of view "form"');
   expect(() =>
     compose(
       composed("board", () => (
@@ -220,7 +220,7 @@ test("a table takes its row and selection actions from Action, named after their
         </>
       )),
     ),
-  ).toThrow('An action for "rows" needs a Table in view "board"');
+  ).toThrow('An action for "rows" needs a Table as the first component of view "board"');
 });
 
 test("a panel holds components of its own, or shows a view that exists", () => {
@@ -389,4 +389,56 @@ test("views cannot include themselves or share an id", () => {
       composed("page", () => <Kanban query={query} />),
     ),
   ).toThrow('Two views use the id "page"');
+});
+
+test("a property that an action cannot use in its place is an error", async () => {
+  const failure = (nodes: ReactNode) => () => compose(composed("board", () => nodes));
+  const beside = (action: ReactNode) => failure([action, <Table key="table" query={query} />]);
+  const when = { metadata: { archived: false } };
+  expect(beside(<Action key="a" subject="view" command={add.ref} {...{ params: { a: 1 } }} />)).toThrow(
+    'An action in view "board" cannot have "params". Put an action with params, open or selected inside Live',
+  );
+  expect(beside(<Action key="a" label="Docs" open={{ kind: "href", href: "https://example.com" }} />)).toThrow(
+    'cannot have "open"',
+  );
+  for (const subject of ["row", "rows"] as const)
+    expect(beside(<Action key="a" subject={subject} command={add.ref} when={when} />)).toThrow(
+      `An action for "${subject}" in view "board" cannot have "when"`,
+    );
+  expect(beside(<Action key="a" subject="row" command={add.ref} when={undefined} />)).not.toThrow();
+  const [view] = compose(
+    composed("live", () => [
+      <Live key="live">{() => <Action subject="view" command={add.ref} when={when} />}</Live>,
+      <Table key="table" query={query} />,
+    ]),
+  );
+  const [live] = view.content ?? [];
+  if (live.kind !== "live") throw new Error("Expected Live first");
+  await expect(Promise.resolve(live.query?.({} as never, {} as never))).rejects.toThrow(
+    'An action in Live cannot have "subject"',
+  );
+});
+
+test("actions that share a command need ids of their own", async () => {
+  const tools = (withIds: boolean) =>
+    ["pen", "move"].map((tool) => (
+      <Action key={tool} id={withIds ? tool : undefined} label={tool} command={add.ref} params={{ tool }} />
+    ));
+  const [bar] = compose(composed("tools", () => <ActionBar>{() => tools(false)}</ActionBar>));
+  const [live] = compose(
+    composed("live", () => [
+      <Live key="live">{() => <Section id="tools">{tools(false)}</Section>}</Live>,
+      <Table key="table" query={query} />,
+    ]),
+  );
+  const [named] = compose(composed("named", () => <ActionBar>{() => tools(true)}</ActionBar>));
+  const read = async (view: typeof bar) => {
+    const [first] = view.content ?? [];
+    const source = first?.kind === "live" ? first : (view.body as { query?: unknown });
+    return (source.query as (...args: unknown[]) => Promise<{ items?: { id: string }[] }>)({}, {});
+  };
+  const problem = 'have the id "add". Give each an id of its own';
+  await expect(read(bar)).rejects.toThrow(`Two actions in ActionBar ${problem}`);
+  await expect(read(live)).rejects.toThrow(`Two actions in Section ${problem}`);
+  expect((await read(named)).items?.map(({ id }) => id)).toEqual(["pen", "move"]);
 });

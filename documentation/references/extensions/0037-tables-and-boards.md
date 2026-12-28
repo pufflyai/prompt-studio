@@ -182,7 +182,6 @@ const experiments = defineView({
             label="Start experiment"
             icon="play"
             command={runExperiment.ref}
-            params={{ source: "experiments" }}
           />
         </Table.Toolbar>
         <Table.Content />
@@ -193,13 +192,13 @@ const experiments = defineView({
 });
 ```
 
-A command with parameters opens a form, and the values from the form go to the command together with `params`. The form supports [command-backed choices](0003-command-and-process-api.md#command-backed-choices). An unknown command produces an error when the extension loads.
+A command with parameters opens a form. The form supports [command-backed choices](0003-command-and-process-api.md#command-backed-choices). An unknown command produces an error when the extension loads.
 
 See [Compose actions and panels](0036-composed-views.md#compose-actions-and-panels) for `when`, `disabledWhen` and the other options of `Action`.
 
 ## Actions on rows
 
-`Action` with `subject="row"` adds an entry to the menu of every row of a `Table`, `Kanban` or `List`. `subject="rows"` lets people select rows of a `Table` and shows the action above it while rows are selected. Write both beside the component, not in its toolbar.
+`Action` with `subject="row"` adds an entry to the menu of every row of a `Table`, `Kanban` or `List`. `subject="rows"` lets people select rows of a `Table` and shows the action above it while rows are selected. Write both beside the component, not in its toolbar. They apply to the first component of the view, and take a `command`, `label`, `icon` and `destructive`.
 
 ```tsx
 <>

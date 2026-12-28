@@ -288,11 +288,11 @@ The second component is as tall as its content. Use a `Tree`, `Controls` or `Fil
 
 ![Read next link with the title of the first unread article in the row above a table.](../../images/compose-a-view-live.png)
 
-An action inside `Live` has no `subject`. It has either a `command` with optional `params`, or `open` with a [navigation target](0010-navigation-and-layout-state.md). It can also be `selected` or `disabled`. A view can have one `Live`.
+An action inside `Live` has no `subject`. It has either a `command` with optional `params`, or `open` with a [navigation target](0010-navigation-and-layout-state.md). It can also be `selected` or `disabled`. Return the action only when it applies, because `when` works outside `Live` only. Give each action an `id` when several run the same command. A view can have one `Live`, and its buttons sit in the row above the component.
 
 ## Popovers
 
-A [status bar widget](0038-navigation-and-bars.md#status-bar-widgets) can open a view in a popover. When that view has an `Action` or `Live`, the popover gets a header with the view's title, and shows these buttons as icons at its end.
+A [status bar widget](0038-navigation-and-bars.md#status-bar-widgets) can open a view in a popover. When that view has a `Live` or an `Action` with `subject="view"` beside its component, the popover gets a header with the view's title, and shows these buttons as icons at its end. Buttons in a toolbar stay in the toolbar.
 
 ## Webviews
 

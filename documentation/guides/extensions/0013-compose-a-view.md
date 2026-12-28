@@ -10,6 +10,8 @@ The finished page. Everything in the row above the table, and the **Sites** pane
 
 ## What you need
 
+This guide uses a preview SDK, and some names have changed since. For the current ones, read [Composed views](../../references/extensions/0036-composed-views.md) and the [migration table](../../references/extensions/0014-api-versioning.md).
+
 Composed views need extension API 0.7.0. The current stable release, 0.53.0, has API 0.6.7, so it cannot load this example. Until the next stable release, use a [nightly build](../getting-started/0001-install.md#choose-an-update-channel) that is newer than `0.54.0-nightly.20261227030239`.
 
 An older nightly also reports API 0.7.0, but the check in step 5 fails with `expected a declared field in the public contract`. Update it first.
