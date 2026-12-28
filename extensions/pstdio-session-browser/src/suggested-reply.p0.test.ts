@@ -9,6 +9,12 @@ const message = (id: string, role: "user" | "assistant", text: string) =>
   ({ id, role, parts: [{ type: "text", text }] }) as SessionMessage;
 const asked = message("u1", "user", "Fix the login bug");
 const answered = message("a1", "assistant", "Fixed. Should I open a pull request?");
+// Codex and Claude Code record token usage as a system message after the reply.
+const usage: SessionMessage = {
+  id: "a1-usage",
+  role: "system",
+  parts: [{ type: "token_usage", inputTokens: 10, outputTokens: 5 }],
+};
 const model = { harnessId: "claude-code", model: "haiku" };
 
 type Fixture = ReturnType<typeof createWatchObservationFixture>;
@@ -61,7 +67,7 @@ test("a finished agent message gets one suggested reply from the chosen model", 
   });
   try {
     await chat.status("in_progress");
-    await chat.messages([asked, answered]);
+    await chat.messages([asked, answered, usage]);
     await Bun.sleep(400);
     expect(calls).toHaveLength(0);
 
@@ -72,6 +78,8 @@ test("a finished agent message gets one suggested reply from the chosen model", 
     expect(calls[0]!.harness).toEqual(model);
     expect(calls[0]!.prompt).toContain("Fix the login bug");
     expect(calls[0]!.prompt).toContain("Should I open a pull request?");
+    // Small models obey the quoted message unless the task comes last.
+    expect(calls[0]!.prompt.trim().endsWith("</agent>")).toBe(false);
 
     // The same finished message never costs a second call.
     await chat.status("completed");
@@ -116,12 +124,12 @@ test("a failed suggestion leaves the chat working, is not retried and is explain
     await chat.status("completed");
     await Bun.sleep(400);
     expect(calls).toBe(1);
-    const control = (await querySuggestionSettings(chat.f.ctx)).groups![0]!.params[1]!;
+    const control = (await querySuggestionSettings(chat.f.ctx)).params![1]!;
     expect(control.description).toContain("Model not available.");
 
     // Choosing another model clears the old failure.
     await saveSuggestionSetting(chat.f.ctx, { controlId: "suggestedReplies.harness", value: { harnessId: "codex" } });
-    const updated = (await querySuggestionSettings(chat.f.ctx)).groups![0]!.params[1]!;
+    const updated = (await querySuggestionSettings(chat.f.ctx)).params![1]!;
     expect(updated.description).not.toContain("Model not available.");
   } finally {
     await chat.close();
@@ -154,6 +162,8 @@ test("only a finished agent message with text is answered", () => {
   expect(replyRequest([])).toBeUndefined();
   expect(replyRequest([asked])).toBeUndefined();
   expect(replyRequest([asked, failed as SessionMessage])).toBeUndefined();
+  const systemError = { ...usage, parts: [{ type: "error", message: "Usage limit reached" }] };
+  expect(replyRequest([asked, answered, systemError as SessionMessage])).toBeUndefined();
   // Only the current turn counts, even when its final message holds no text.
   const tools = { ...answered, id: "a2", parts: [] };
   expect(replyRequest([asked, answered, message("u2", "user", "Go"), tools])).toBeUndefined();

@@ -72,22 +72,16 @@ export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promis
     defaultValue: { ...harness },
   } as HarnessControl;
   return {
-    groups: [
+    params: [
       {
-        id: "suggestions",
-        title: "Chat input suggestions",
-        params: [
-          {
-            id: enabledSetting,
-            name: "Suggest replies",
-            description:
-              "When the agent finishes, show a likely reply in the empty chat input. Press Space to fill it in. It is never sent for you.",
-            type: "boolean",
-            defaultValue: enabled,
-          },
-          model,
-        ],
+        id: enabledSetting,
+        name: "Suggest replies",
+        description:
+          "When the agent finishes, show a likely reply in the empty chat input. Press Space to fill it in. It is never sent for you.",
+        type: "boolean",
+        defaultValue: enabled,
       },
+      model,
     ],
     values: { [enabledSetting]: enabled, [harnessSetting]: { ...harness } },
   };
