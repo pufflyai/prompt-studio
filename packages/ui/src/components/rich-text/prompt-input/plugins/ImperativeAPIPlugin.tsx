@@ -55,6 +55,8 @@ export function ImperativeAPIPlugin({ editorRef }: { editorRef: React.ForwardedR
         editor.focus();
       },
       appendQuote: (text: string) => {
+        // An editor that was locked restores its old caret on focus. Let that happen before the quote moves the caret.
+        editor.getRootElement()?.focus({ preventScroll: true });
         // The draft keeps its badges, and one undo takes the quote out again.
         editor.update(() => $appendQuote(text), { tag: HISTORY_PUSH_TAG, discrete: true });
         editor.focus();

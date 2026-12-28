@@ -96,6 +96,8 @@ test("quoting is offered only for transcript text while the draft can change", a
 test("the button follows the composer when it locks or unlocks during a selection", async ({ page }) => {
   const preview = await openCanvasPreview(page, canvas, "Lock while selected");
   const quote = preview.getByRole("button", { name: "Quote", exact: true });
+  await draft(preview).click();
+  await page.keyboard.type("Draft");
   await preview.getByText("Every check passed.").click({ clickCount: 3 });
   await expect(quote).toBeVisible();
   // Lock without a click, which would end the selection.
@@ -103,6 +105,10 @@ test("the button follows the composer when it locks or unlocks during a selectio
   await expect(quote).toHaveCount(0);
   await preview.getByRole("button", { name: "Unlock composer" }).dispatchEvent("click");
   await expect(quote).toBeVisible();
+  // Unlocking brings back the old caret at the next focus. The reply still belongs below the quote.
+  await quote.click();
+  await page.keyboard.type("Good.");
+  expect((await draftLines(preview)).slice(-3)).toEqual(["> Every check passed.", "", "Good."]);
 });
 
 test("the button sits above the last paragraph of a message", async ({ page }) => {
