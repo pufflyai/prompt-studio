@@ -87,6 +87,7 @@ test("the Planner view worker returns a continuation and keeps a moved search re
       const window = await app.query(restart);
       expect(window.rows.map((r) => r.id)).toEqual(second.rows.map((r) => r.id));
       expect(window.page?.revision).toBe(updated.page?.revision);
+      expect(window.page?.cursor).toBeTruthy();
       const continuation = view(search, 50, window.page);
       continuation.page!.offset = 100;
       const third = await app.query(continuation);
