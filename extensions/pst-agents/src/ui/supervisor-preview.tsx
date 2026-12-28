@@ -139,15 +139,20 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
       enabled: true,
       dueAt: nextOccurrence(weeklyReview.time, weeklyReview.timezone, new Date(), weeklyReview.cadence),
     },
-    routine("review", "Review open pull requests", "Summarize changes that need a review.", "13:30"),
-    routine("blockers", "Check blocked tickets", "Find tickets waiting on another team.", "16:00"),
+    routine(
+      "review",
+      "Review open pull requests and flag changes that still need a second reviewer",
+      "Summarize changes that need a review.",
+      "13:30",
+    ),
+    routine("blockers", "Blockers", "Find tickets waiting on another team.", "16:00"),
   ]);
   const [edit, setEdit] = useState<PreviewRoutine>();
   const [running, setRunning] = useState<string>();
   const [wake] = useState(() => ({
     id: "wake",
     kind: "wake" as const,
-    title: "Check the pull request after CI finishes.",
+    title: "Check the pull request after CI finishes and summarize any failing checks for the release team.",
     dueAt: new Date(Date.now() + 30 * 60000).toISOString(),
   }));
   const [cancelled, setCancelled] = useState<string[]>([]);
