@@ -21,10 +21,11 @@ import type {
 } from "../../model";
 import { getWorkbenchPanelForMenuRegion, workbenchPanelMenuRegions, workbenchPanelRegions } from "../../model";
 import {
+  captureViewerHost,
   isRetiredViewerHost,
   releaseViewerHosts,
   reopenViewerHost,
-  viewerHostKey,
+  type ViewerHost,
 } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { getActivePlacement } from "../../model/registries/layout/layout-operations";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
@@ -35,6 +36,7 @@ import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
+import { InitialResourcePending } from "../workbench/use-initial-resource";
 import { movePanelHost } from "./move-panel-host";
 import { RegionScrollArea } from "./region-scroll-area";
 import { useRetainedViewPlacements } from "./use-retained-view-placements";
@@ -76,19 +78,21 @@ export const usePanelViewSlot = (
   const registry = useContext(PanelViewContext);
   const active = useContext(ViewActivityContext);
   const preview = useContext(ViewPreviewContext);
-  const [node, setNode] = useState<HTMLDivElement | null>(null);
   const current = useRef<HTMLDivElement | null>(null);
   // The registry is fixed by the host; the ref owns this slot's mounted DOM lifetime.
   const [ref] = useState(() => (next: HTMLDivElement | null) => {
     if (!next && current.current) registry?.park(current.current);
     current.current = next;
-    setNode(next);
   });
   useLayoutEffect(() => {
     if (!region) return;
-    registry?.register(region, node, surface, active, preview, sizing);
     return () => registry?.register(region, null, surface, false, false);
-  }, [registry, region, node, surface, active, preview, sizing]);
+  }, [registry, region, surface]);
+  useLayoutEffect(() => {
+    // Each enabled slot renders its fixed destination even while hidden. React
+    // has attached the ref by this point, so publish it in the first commit.
+    if (region) registry?.register(region, current.current, surface, active, preview, sizing);
+  }, [registry, region, surface, active, preview, sizing]);
   return { enabled: Boolean(registry && region), ref };
 };
 
@@ -260,6 +264,7 @@ const PanelViewPortal = (props: {
 const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots }) => {
   "use no memo";
   const { workbench, slots } = props;
+  const pending = useContext(InitialResourcePending);
   useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const layout = useWorkbenchStore(workbench.layout.store, (state) => state.layout);
   const pageState = useWorkbenchStore(workbench.pages.store, (state) => state);
@@ -272,14 +277,24 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
       isPlacementEligibleForRegion(workbench, region, placement),
     );
   };
+  // A transfer changes the widget ID but keeps the same live host. Its destination
+  // menu may not have a slot until the user opens it for the first time.
+  const mountedMenus = useRef<ViewerHost[]>([]);
+  const keepMounted = (placement: WorkbenchWidgetPlacement) =>
+    placement.mountStrategy === "keep-mounted" ||
+    (placement.role === "panel-menu" && mountedMenus.current.some((host) => host.widgetId === placement.widgetId));
   const current = [
     ...(content ? [content] : []),
     ...viewRegions.flatMap((region) => {
+      if (pending && (isPanel(region) ? region : getWorkbenchPanelForMenuRegion(region)) !== "main") return [];
+      // An unopened menu has no content slot. Honor explicit eager mounts,
+      // but wait for an actual destination before selecting other menu views.
+      if (!isPanel(region) && !slots.content[region]) {
+        return layout.regions[region].widgets.some(keepMounted) ? eligibleIn(region).filter(keepMounted) : [];
+      }
       const eligible = eligibleIn(region);
       const selected = getActivePlacement({ ...layout.regions[region], widgets: eligible });
-      return eligible.filter(
-        (placement) => placement.widgetId === selected?.widgetId || placement.mountStrategy === "keep-mounted",
-      );
+      return eligible.filter((placement) => placement.widgetId === selected?.widgetId || keepMounted(placement));
     }),
   ];
   for (const placement of current) reopenViewerHost(workbench, placement.widgetId);
@@ -287,19 +302,24 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
   const hosts = new Map(
     retained
       .filter((placement) => !isRetiredViewerHost(workbench, placement.widgetId))
-      .map((placement) => [viewerHostKey(workbench, placement.widgetId), placement]),
+      .map((placement) => [captureViewerHost(workbench, placement.widgetId), placement]),
   );
+  useLayoutEffect(() => {
+    mountedMenus.current = [...hosts].flatMap(([host, placement]) => (placement.role === "panel-menu" ? [host] : []));
+  });
   useEffect(
     () => releaseViewerHosts(workbench, new Set(retained.map((placement) => placement.widgetId))),
     [workbench, retained],
   );
   return (
     <>
-      {[...hosts].map(([key, placement]) => {
+      {[...hosts].map(([{ key }, placement]) => {
         const region =
           content?.widgetId === placement.widgetId
             ? "main"
             : viewRegions.find((id) => layout.regions[id].widgets.some((p) => p.widgetId === placement.widgetId));
+        const slot = region ? slots.content[region] : undefined;
+        const active = region && !isPanel(region) ? Boolean(slot?.active) : slot?.active !== false;
         const peers = region ? eligibleIn(region) : [];
         const selected = region && getActivePlacement({ ...layout.regions[region], widgets: peers });
         const headerSurface = region && slots["page-header"][region]?.active ? "page-header" : "header";
@@ -312,12 +332,12 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
             placementOpen={open.has(placement.widgetId)}
             placementSelected={placementSelected}
             region={region}
-            slot={region ? slots.content[region]?.node : undefined}
-            sizing={slots.content[region as ViewRegion]?.sizing}
+            slot={slot?.node}
+            sizing={slot?.sizing}
             headerSlot={region && isPanel(region) ? slots[headerSurface][region]?.node : undefined}
             headerActive={Boolean(region && isPanel(region) && slots[headerSurface][region]?.active)}
-            active={placementSelected && (!region || slots.content[region]?.active !== false)}
-            preview={placementSelected && Boolean(region && slots.content[region]?.preview)}
+            active={placementSelected && active}
+            preview={placementSelected && Boolean(slot?.preview)}
           />
         );
       })}

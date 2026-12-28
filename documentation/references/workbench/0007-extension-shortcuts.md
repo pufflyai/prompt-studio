@@ -1,6 +1,6 @@
 # Extension keyboard shortcuts
 
-PS-894 gives extensions the same keyboard catalog as the core. Press Alt+Shift+Space to open keyboard mode. G opens a page, C creates a resource, and A collects actions from visible presentations and project tools. Extensions use these shared groups; there is no extension-name step.
+Extensions use the same keyboard catalog as the core. Press Alt+Shift+Space to open keyboard mode. G opens a page, C creates a resource, and A collects actions from visible presentations and project tools. Extensions use these shared groups; there is no extension-name step.
 
 Holding Option/Alt previews shortcuts in navigation and open menus. Layered actions show the complete entry chord followed by their sequence; entering shortcut mode shows the remaining keys.
 
@@ -51,4 +51,4 @@ Managed webviews negotiate entry chords with the host. Pages installs the public
 
 Extension adoption uses the keyboard API from [SDK/core PR #1377](https://github.com/pufflyai/prompt-studio/pull/1377) and pins the published SDK/UI preview pair from main commit `2c2b2e4c6b144c418cc048219c56553afe938bf4`. It requires a host providing extension API 0.3.0. Future adoption changes that need an unpublished SDK or UI must keep the waiting-for-release label until compatible packages are published; then update dependency ranges and rerun published-extension validation. Do not bypass the published dependency check.
 
-*Updated at: 2026-11-14*
+*Updated at: 2026-12-27*

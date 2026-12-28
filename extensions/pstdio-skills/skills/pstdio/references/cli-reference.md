@@ -22,7 +22,7 @@ pst projects view [--project-id <id>]
 pst projects delete <project-id>
 ```
 
-The host accepts ordinary folders and uses `--path <folder>`. Older hosts with extension API `1.0.0-alpha.12` require a Git repository and accept `--repo <folder>`. Run `pst projects create --help` to check your installed host.
+The host accepts ordinary folders and uses `--path <folder>`.
 
 ## Agents
 
@@ -78,7 +78,7 @@ pst extensions test <source> [--json]
 pst extensions update [name] [--project-id <id>]
 ```
 
-Run these inside a linked project. `add` installs an extension by catalog name or local folder. A local folder is `.`, `..`, an absolute path, or a path starting with `./`, `../`, or `~/`; any other value is a catalog name. Release 0.43.1 and older read a bare `.` as a catalog name, so pass an absolute path to work on every release. `check <source>` checks a local folder against the API version of the `pst` you ran; `check` without a source asks the host to check what it installed, with the host's API version. `--json` output always reports the `pst` versions; read the host's app version in **Help** in the dashboard. Use `--branch` only when developing against a branch. `dev` watches a local source, validates it, installs dependencies when needed, and refreshes the enabled project instance. `update` asks the host to upgrade eligible project instances to the release paired with that host. It leaves local sources and enablement state alone.
+Run these inside a linked project. `add` installs an extension by catalog name or local folder. A local folder is `.`, `..`, an absolute path, or a path starting with `./`, `../`, or `~/`; any other value is a catalog name. `check <source>` checks a local folder against the API version of the `pst` you ran; `check` without a source asks the host to check what it installed, with the host's API version. `--json` output always reports the `pst` versions; read the host's app version in **Help** in the dashboard. Use `--branch` only when developing against a branch. `dev` watches a local source, validates it, installs dependencies when needed, and refreshes the enabled project instance. `update` asks the host to upgrade eligible project instances to the release paired with that host. It leaves local sources and enablement state alone.
 
 ## Planner tickets
 

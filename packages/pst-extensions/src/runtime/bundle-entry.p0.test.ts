@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { isProcessAlive } from "pst-paths";
@@ -65,6 +66,27 @@ test("reports the unresolved dependency when an extension cannot be bundled", as
     await expectRejection(bundleEntry(entry, root, join(root, "out"))).toThrow("missing-desktop-dependency");
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("bundles a file that uses JSX and its own path", async () => {
+  const source = mkdtempSync(join(tmpdir(), "pst-bundle-jsx-"));
+  try {
+    const react = join(source, "node_modules", "react");
+    mkdirSync(react, { recursive: true });
+    writeFileSync(join(react, "package.json"), '{"name":"react","exports":{"./jsx-runtime":"./jsx-runtime.js"}}');
+    writeFileSync(join(react, "jsx-runtime.js"), "export const jsx = (type, props) => ({ type, props });");
+    writeFileSync(
+      join(source, "extension.tsx"),
+      'const View = "view";\nexport default <View path={import.meta.url} />;',
+    );
+    const bundle = await bundleEntry(join(source, "extension.tsx"), source, join(source, "out"));
+    expect((await import(bundle)).default).toEqual({
+      type: "view",
+      props: { path: pathToFileURL(join(source, "extension.tsx")).href },
+    });
+  } finally {
+    rmSync(source, { recursive: true, force: true });
   }
 });
 

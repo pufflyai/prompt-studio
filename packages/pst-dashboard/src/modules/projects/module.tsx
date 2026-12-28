@@ -1,7 +1,10 @@
+import { LoadingState } from "@pstdio/ui";
+import { Suspense } from "react";
 import { dashboardCommandIds, type SelectProjectInput } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import type { DashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { lazyPanel } from "@/shared/components/lazy-panel";
 import { getProjectSetupRequests } from "@/shared/projects/project-setup-requests";
 import {
   standardResourceIcons,
@@ -9,8 +12,6 @@ import {
   type WorkbenchModuleContribution,
   workbenchCommandPaletteMenuPath,
 } from "@/workbench/public/index";
-import { CreateProjectWidget } from "./components/create-project-widget";
-import { ProjectFolderWidget } from "./components/project-folder-widget";
 import { ProjectPickerWidget } from "./components/project-picker-widget";
 import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { createDashboardProjects } from "./data/project-data";
@@ -29,6 +30,14 @@ import {
 } from "./project-selection-sync";
 import { registerProjectSetupCommand } from "./project-setup-command";
 import { registerCloudProjectChoice } from "./register-cloud-project-choice";
+
+const CreateProjectWidget = lazyPanel(async () => ({
+  default: (await import("./components/create-project-widget")).CreateProjectWidget,
+}));
+
+const ProjectFolderWidget = lazyPanel(async () => ({
+  default: (await import("./components/project-folder-widget")).ProjectFolderWidget,
+}));
 
 interface CreateProjectsModuleInput {
   onProjectOpening?: (project: Promise<{ id: string; created?: boolean }>) => Promise<void>;
@@ -73,7 +82,11 @@ const registerProjectWidgets = (ctx: WorkbenchModuleContext, input: CreateProjec
     title: "Create project",
     body: {
       kind: "react",
-      render: (panelInput) => <CreateProjectWidget input={panelInput} onProjectOpening={input.onProjectOpening} />,
+      render: (panelInput) => (
+        <Suspense fallback={<LoadingState />}>
+          <CreateProjectWidget input={panelInput} onProjectOpening={input.onProjectOpening} />
+        </Suspense>
+      ),
     },
   });
   ctx.overlays.registerOverlay({
@@ -96,7 +109,14 @@ const registerProjectFolder = (ctx: WorkbenchModuleContext) => {
   ctx.views.registerView({
     id: dashboardWidgetIds.projectFolder,
     title: "Project folder",
-    body: { kind: "react", render: (input) => <ProjectFolderWidget input={input} /> },
+    body: {
+      kind: "react",
+      render: (input) => (
+        <Suspense fallback={<LoadingState />}>
+          <ProjectFolderWidget input={input} />
+        </Suspense>
+      ),
+    },
   });
   ctx.overlays.registerOverlay({
     id: dashboardWidgetIds.projectFolder,

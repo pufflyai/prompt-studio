@@ -49,6 +49,10 @@
       "import": "./dist/theme.js",
       "types": "./dist/theme.d.ts"
     },
+    "./chat-links": {
+      "import": "./dist/chat-links.js",
+      "types": "./dist/chat-links.d.ts"
+    },
     "./chat-ui": {
       "import": "./dist/chat-ui.js",
       "types": "./dist/chat-ui.d.ts"
@@ -60,6 +64,10 @@
     "./diff": {
       "import": "./dist/diff.js",
       "types": "./dist/diff.d.ts"
+    },
+    "./kanban-contributions": {
+      "import": "./dist/kanban-contributions.js",
+      "types": "./dist/kanban-contributions.d.ts"
     },
     "./kanban-renderer": {
       "import": "./dist/kanban-renderer.js",

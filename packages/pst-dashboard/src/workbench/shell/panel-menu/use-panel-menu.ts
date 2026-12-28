@@ -12,7 +12,7 @@ import {
 } from "../../model";
 import { resolveWorkbenchActivePanel } from "../shared/use-workbench-active-panel";
 import { useWorkbenchActiveModeId } from "../shared/use-workbench-location-resource";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { usePanelSelection, useWorkbenchStore } from "../shared/use-workbench-store";
 import { resolvePanelCollapsible } from "../workbench/workbench-panel-state";
 import { useFloatingMenu } from "./floating-menu-context";
 import { resolvePanelMenuRegionState } from "./panel-menu-placements";
@@ -64,18 +64,23 @@ const useWorkbenchPanelMenu = (
   const region = workbenchPanelMenuRegions[panel][side];
   const modeId = useWorkbenchActiveModeId(workbench);
   const panelAvailable = isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, panel);
-  useWorkbenchStore(workbench.layout.store, (state) => state);
-  useWorkbenchStore(workbench.pages.store, (state) => state);
-  const regionState = resolvePanelMenuRegionState(workbench, region);
-  const activePlacement =
-    regionState.widgets.find((placement) => placement.widgetId === regionState.activeWidgetId) ??
-    regionState.widgets[0];
-  const widget = activePlacement ? workbench.layout.getWidget(activePlacement.contributionId) : undefined;
+  const { activePlacement, widget, hasPlaceholder, owner } = usePanelSelection(workbench, () => {
+    const regionState = resolvePanelMenuRegionState(workbench, region);
+    const activePlacement =
+      regionState.widgets.find((item) => item.widgetId === regionState.activeWidgetId) ?? regionState.widgets[0];
+    const owner = activePlacement ? resolveWorkbenchActivePanel(workbench, panel) : undefined;
+    return {
+      activePlacement,
+      widget: activePlacement ? workbench.layout.getWidget(activePlacement.contributionId) : undefined,
+      hasPlaceholder: Boolean(workbench.layout.getPlaceholder(region)),
+      owner: owner?.resource?.type === "workspace" ? owner : undefined,
+    };
+  });
+  const size = usePanelSelection(workbench, () => resolveRegionSize(workbench.layout.getRegionSize(region)));
   const hasContent = usePanelMenuContent(workbench, activePlacement);
   const collapsible = useWorkbenchStore(workbench.layout.store, () => resolvePanelCollapsible(workbench, region));
   const panelStateKey = activePlacement ? `panel-menu:${activePlacement.widgetId}` : region;
   const preference = useWorkbenchStore(workbench.panelMenuState.store, (state) => state.openByMenuId[panelStateKey]);
-  const owner = resolveWorkbenchActivePanel(workbench, panel);
   const renderers = getWorkbenchRenderers(workbench);
   // A workspace file viewer depends on its tree for choosing a document.
   const fileTree = Boolean(
@@ -96,13 +101,10 @@ const useWorkbenchPanelMenu = (
     label: fileTree && widget ? widget.title : getWorkbenchPanelMenuLabel(panel, side),
     title: widget?.title ?? getWorkbenchPanelMenuLabel(panel, side),
     icon: widget?.icon ?? (side === "left" ? "PanelLeftOpen" : "PanelRightOpen"),
-    has:
-      panelAvailable &&
-      hasContent &&
-      (regionState.widgets.length > 0 || Boolean(workbench.layout.getPlaceholder(region))),
+    has: panelAvailable && hasContent && (Boolean(activePlacement) || hasPlaceholder),
     collapsed: !open && collapsible,
     collapsible,
-    size: resolveRegionSize(workbench.layout.getRegionSize(region)),
+    size,
     onOpen: () => workbench.panelMenuState.setOpen(panelStateKey, true),
     onCollapsedChange: (collapsed) => {
       if (!collapsed || collapsible) workbench.panelMenuState.setOpen(panelStateKey, !collapsed);

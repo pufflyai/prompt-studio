@@ -21,6 +21,7 @@ import { validatePageDefinitions } from "./page-validation";
 import { registerPages } from "./pages";
 import { validateParamOptions } from "./param-options";
 import { registerProviders } from "./providers";
+import { normalizeResourceActions } from "./resource-actions";
 import { validateResourcePrefixes } from "./resource-prefixes";
 import { normalizeResourcePresentations } from "./resource-presentations";
 import { registerSchedules } from "./schedules";
@@ -142,6 +143,7 @@ export const normalizeExtensionSources = (
   validatePageDefinitions(runtime);
   validateViewHeaders(runtime);
   validatePageNavigationTargets(runtime);
+  normalizeResourceActions(runtime);
   normalizeResourcePresentations(runtime);
   normalizeBoardLanes(runtime, options.isolatedSource);
 

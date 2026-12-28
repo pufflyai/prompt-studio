@@ -40,11 +40,13 @@ export const shortcutLabel = (core: WorkbenchCore, binding: RegisteredKeybinding
 };
 type AvailabilityCore = Pick<WorkbenchCore, "context" | "commands" | "keyboard" | "statusBar">;
 const applicable = (core: AvailabilityCore, binding: RegisteredKeybinding, target?: KeyboardPresentation) => {
-  const values = target
-    ? scopeWorkbenchResourceContextValues(core.context.snapshot(), target.resource)
-    : core.context.snapshot();
-  if (target) values["workbench.view.id"] = target.viewId;
-  if (!matchesContextExpression(values, binding.when)) return false;
+  if (binding.when) {
+    if (target) {
+      const scoped = scopeWorkbenchResourceContextValues(core.context.store.getState().values, target.resource);
+      scoped["workbench.view.id"] = target.viewId;
+      if (!matchesContextExpression(scoped, binding.when)) return false;
+    } else if (!core.context.matches(binding.when)) return false;
+  }
   if (binding.action.kind === "status") return core.statusBar.canOpenItem(contributionRefId(binding.action.item));
   if (binding.action.kind !== "command") return true;
   const context = target ? { resource: target.resource, region: target.region } : undefined;

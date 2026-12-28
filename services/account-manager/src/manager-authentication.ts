@@ -7,7 +7,7 @@ import { oneTimeToken } from "better-auth/plugins/one-time-token";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { type AccountSignInProvider, identitySchema } from "pst-sync-contracts";
 import { createDirectoryReader } from "./account-directory";
-import { createAccountProfileReader } from "./account-profile";
+import { createAccountProfileReader, previewAccount } from "./account-profile";
 import { signInPolicy } from "./admission-policy";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
 import * as authSchema from "./auth-schema";
@@ -20,7 +20,7 @@ import type { ManagedPackageObjects } from "./managed-package-objects";
 import { microsoftSignIn } from "./microsoft-provider";
 import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "./native-login-approval";
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
-import { previewAccount, readProviderIdentity } from "./provider-identity";
+import { readProviderIdentity } from "./provider-identity";
 import { socialProviders } from "./provider-registry";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
 import { accounts, devices, microsoftIdentityClaims } from "./schema";
@@ -99,7 +99,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       relayOrigin: config.audience,
     }),
     devices: devicesAccess,
-    previewAccount: previewAccount(connection.db, readSession),
+    previewAccount: previewAccount(connection.db, config.microsoft?.clientId, readSession),
     workspaceAccess: config.workspaceApiBaseUrl
       ? createWorkspaceAccess({
           database: connection.db,

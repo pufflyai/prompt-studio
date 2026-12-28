@@ -14,6 +14,7 @@ import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";
 import { EventBus } from "../sync/event-bus";
+import { hashExtensionSource, loadExtensionSource } from "./extension-runtime";
 import { toProjectExtensionInstance } from "./project-extension-instance";
 import { syncRepoExtensionsForProject, syncRepoExtensionsForProjectFolder } from "./repo-extensions";
 
@@ -63,6 +64,39 @@ beforeEach(async () => {
 afterEach(async () => {
   await close?.();
   rmSync(tempRoot, { recursive: true, force: true });
+});
+
+test("repo discovery uses only the unchanged default validated for this install", async () => {
+  const repoPath = join(tempRoot, "repo");
+  const targetPath = join(repoPath, ".pstdio", "extensions", "starter");
+  writeExtension(targetPath, "starter");
+  const loaded = await loadExtensionSource(targetPath, { accepted: true });
+  const revision = loaded.preparedRevision!;
+  const sourceHash = hashExtensionSource(targetPath);
+  const imports: string[] = [];
+  const discover = async (name: string, preparedRevision = revision) => {
+    const { id: projectId } = await projectService.create({ name });
+    const result = await syncRepoExtensionsForProject({
+      extensionService,
+      installedExtensionSourcesService,
+      repoPath,
+      projectId,
+      installedDefaults: new Map([[targetPath, { ...loaded, sourceHash, preparedRevision }]]),
+      loadExtension: async (path, options) => {
+        imports.push(name);
+        return loadExtensionSource(path, options);
+      },
+    });
+    expect(result.enabled).toEqual(["starter"]);
+    const [instance] = await extensionService.listProjectExtensionInstances(projectId);
+    expect(instance!.installedSource.manifest_json).toEqual(loaded.manifest);
+  };
+  await discover("fresh");
+  expect(imports).toEqual([]);
+  await discover("replaced", { ...revision, id: "superseded" });
+  writeFileSync(join(targetPath, "extra.txt"), "edited after installation");
+  await discover("edited");
+  expect(imports).toEqual(["replaced", "edited"]);
 });
 
 describe("syncRepoExtensionsForProject", () => {

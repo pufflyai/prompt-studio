@@ -120,7 +120,7 @@ export const WorkbenchPanelMenuButton = (props: {
             open={open}
             onOpenChange={({ open }) => select(open)}
             closeOnInteractOutside={false}
-            lazyMount={false}
+            lazyMount
             unmountOnExit={false}
             positioning={{
               placement: entry.side === "left" ? "bottom-start" : "bottom-end",

@@ -157,7 +157,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
   });
   const loadSource = input.loadSource ?? input.inspectSource ?? inspectWebviewSource;
   const webviewCacheRoot = input.webviewCacheRoot ?? defaultWebviewCacheRoot(process.env);
-  const usage = createWebviewUsage(webviewCacheRoot);
+  const usage = createWebviewUsage(webviewCacheRoot, input.whenQuiet);
   const { reportResult } = createBuildReporters(input);
   const getInstalledSource = installedSourceGetter(input);
   const loadCurrentSource = currentSourceLoader(input, backoff, loadSource, getInstalledSource, () => disposed);
@@ -366,7 +366,7 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     activeBuilds.clear();
     attempts.clear();
     checked.clear();
-    usage.opened.clear();
+    usage.dispose();
     pending.clear();
     backoff.clear();
   };

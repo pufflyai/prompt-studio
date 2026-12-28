@@ -24,9 +24,9 @@ The host stores the run before returning. Closing a panel or reloading the dashb
 
 The required `key` is unique within the extension, project, and command. Repeating a key with the same input returns the existing run, including a finished run or a run whose worker is no longer available. Different input rejects with `idempotency_conflict`. Use a new key for new work or a retry of a finished run.
 
-## Delayed execution on main
+## Delayed execution
 
-API 0.5.0 on `main` accepts an optional ISO timestamp `notBefore` on `ctx.automation.enqueue`, and on the machine-run request body. It belongs beside `command`, `input` and `key`:
+`ctx.automation.enqueue` accepts an optional ISO timestamp `notBefore` (API 0.5.0 or later). It belongs beside `command`, `input` and `key`:
 
 ```ts
 await ctx.automation.enqueue({
@@ -39,7 +39,7 @@ await ctx.automation.enqueue({
 
 The host stores the deadline with the input and leaves the run `queued` until then. Repeating an idempotency key requires the same deadline. `get` and `list` expose `notBefore` when present. Cancellation removes the pending wake-up without executing the command. Host shutdown releases its timers and preserves waiting runs; startup restores their deadlines and dispatches overdue work once ready. A clock adjustment cannot dispatch a run before its deadline. Extensions must validate their own current domain state again when a delayed command runs.
 
-Publish the supporting host and SDK before adopting delayed enqueue in separately released extensions. An SDK update alone does not upgrade the host.
+An SDK update alone does not upgrade the host.
 
 ## Refreshing a view
 
@@ -64,4 +64,4 @@ Cancellation aborts `ctx.signal` and waits for command cleanup. A cancelled work
 - Terminal runs: pruned after 30 days. Keys can be reused after their run is pruned.
 
 
-*Updated at: 2026-11-17*
+*Updated at: 2026-12-27*

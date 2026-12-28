@@ -53,9 +53,9 @@ Other parts of the extension API build on commands. Middleware checks a command 
 
 ## Learn more
 
-- [Commands and processes](../../references/extensions/0003-command-and-process-api.md#commands) lists command options, parameter types, and outcomes.
+- [Commands](../../references/extensions/0003-command-and-process-api.md#commands) lists command options, parameter types, and outcomes.
 - [Make actions CLI-ready](../extensions/0007-cli-ready-actions.md) connects a tool's buttons to its commands.
 - [Write an extension](../extensions/0001-authoring.md#4-add-commands) builds commands step by step.
 - [Durable work](../../references/extensions/0007-durable-automation.md) runs commands that take longer than a request.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-27*

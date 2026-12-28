@@ -121,6 +121,13 @@ describe("page location controller", () => {
       resource: { type: "workspace", id: "ws-4" },
       parent: ticketTarget(),
     });
+    // Account discovery must ignore the contextual ticket in the history entry.
+    expect(harness.controller.getBootLocation("p1")?.parent?.page).toEqual(ticketRef);
+    expect(harness.controller.getBootLocation("p1", "url-only")).toEqual({
+      page: workspaceRef,
+      resource: { type: "workspace", id: "WS-4" },
+      parent: { page: startRef },
+    });
     const workspaceEntry = harness.browser.current();
     harness.controller.navigate({ kind: "page", page: ticketsRef });
     const writesBeforePop = harness.browser.pushes.length + harness.browser.replacements.length;

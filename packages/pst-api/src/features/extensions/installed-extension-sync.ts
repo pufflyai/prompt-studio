@@ -191,8 +191,9 @@ export const syncInstalledExtensionsForProject = async (deps: SyncInstalledExten
 
 export const syncInstalledExtensionsForProjects = async (deps: SyncInstalledExtensionsForProjectsDeps) => {
   const snapshotStartedAt = new Date().toISOString();
-  const snapshot = await discoverInstalledExtensions(deps);
   const projects = await deps.projectService.list();
+  if (!projects.length) return [];
+  const snapshot = await discoverInstalledExtensions(deps);
   const synced: Array<Array<SyncedInstalledExtension & { projectId: string }>> = [];
   let next = 0;
   const sync = async () => {

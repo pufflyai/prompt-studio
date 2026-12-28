@@ -24,11 +24,13 @@ import { prepareRevision } from "./prepare-revision";
 import {
   acceptedRevisionPath,
   acceptPreparedRevision,
+  canRebuildAdoptedSource,
   inspectExtensionLoadKey,
   preparedCacheRoot,
   preparedRevisionState,
   prepareExtensionRevision,
   readAcceptedRevision,
+  runsOnThisHost,
 } from "./prepared-revision";
 
 const roots: string[] = [];
@@ -117,14 +119,17 @@ const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${versi
 };
 
 test.each([
-  "0.6.6",
-  "0.6.3",
-])("0.7 rebuilds an adopted %s snapshot without activating an offline draft", async (version) => {
-  const { source, previous, inherited } = await adoptOnPreviousHost(version);
+  ["0.6.6", "^0.6.6"],
+  ["0.6.3", "^0.6.3"],
+  [EXTENSION_API_VERSION, `^${EXTENSION_API_VERSION}`],
+  [EXTENSION_API_VERSION, "^0.6.7"],
+])("0.7 rebuilds an adopted %s snapshot for %s without activating an offline draft", async (version, range) => {
+  const { source, previous, inherited } = await adoptOnPreviousHost(version, fixture(range));
   writeFileSync(join(source, "value.txt"), "draft");
   writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
   const accepted = await readAcceptedRevision(source);
   expect(accepted?.id).toBe(inherited.id);
+  expect(runsOnThisHost(accepted)).toBe(false);
   const diagnostics: never[] = [];
   const loaded = await loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: accepted! });
   expect(diagnostics).toEqual([]);
@@ -139,6 +144,24 @@ test.each([
   const updated = await prepareExtensionRevision(source);
   await acceptPreparedRevision(source, updated, { expectedId: active?.id });
   expect((await readAcceptedRevision(source))?.id).toBe(updated.id);
+});
+
+test("same-API source recovery requires a matching explicit snapshot layout and an eligible local manifest", async () => {
+  const { previous, inherited } = await adoptOnPreviousHost(EXTENSION_API_VERSION);
+  const [format, layout, api, executable, platform, arch] = inherited.host.split(":");
+  const eligible = (...fields: string[]) => canRebuildAdoptedSource({ ...inherited, host: fields.join(":") });
+  expect(canRebuildAdoptedSource(previous)).toBe(false);
+  expect(canRebuildAdoptedSource({ ...inherited, prebuiltRelease: true })).toBe(false);
+  expect(eligible(format, api, executable, platform, arch)).toBe(false);
+  expect(eligible(format, "other-layout", api, executable, platform, arch)).toBe(false);
+  expect(eligible(format, layout, "0.7.1", executable, platform, arch)).toBe(false);
+  expect(eligible(format, layout, api, "", platform, arch)).toBe(false);
+  expect(eligible(format, layout, api, executable, platform, "other-arch")).toBe(false);
+  expect(eligible(format, layout, api, executable, platform, arch, "extra")).toBe(false);
+  for (const enginesPstdio of ["^0.6.8", "^0.6.7 || ^0.7.1"]) {
+    const manifest = { ...inherited.manifest, enginesPstdio };
+    expect(canRebuildAdoptedSource({ ...inherited, manifest })).toBe(false);
+  }
 });
 
 test("rebundling unchanged 0.6 inputs keeps their verified install origin", async () => {

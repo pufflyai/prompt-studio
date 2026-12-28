@@ -2,8 +2,13 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import { configureWorkbenchLocalization } from "@/workbench/public/localization";
-import { type DashboardLocalePreference, normalizeDashboardLocalePreference, SUPPORTED_I18N_CODES } from "./languages";
-import resources from "./resources";
+import {
+  DASHBOARD_LOCALES,
+  type DashboardLocalePreference,
+  normalizeDashboardLocalePreference,
+  SUPPORTED_I18N_CODES,
+} from "./languages";
+import { dashboardBackend, englishResources, readDashboardResource } from "./resources";
 
 const localeStorageKey = "pstdio.locale";
 type LocaleStorage = Pick<Storage, "getItem" | "setItem">;
@@ -28,34 +33,82 @@ const readLocalePreference = (storage: LocaleStorage | undefined): DashboardLoca
 let localePreference = readLocalePreference(localeStorage) ?? "system";
 export const getDashboardLocalePreference = () => localePreference;
 
-const applyLocale = async (choice: DashboardLocalePreference) => {
-  localePreference = choice;
-  await i18n.changeLanguage(choice === "system" ? undefined : choice);
+const detector = new LanguageDetector();
+const systemLanguage = () => {
+  for (const candidate of [detector.detect()].flat()) {
+    const language = normalizeDashboardLocalePreference(candidate);
+    if (language && language !== "system") return language;
+  }
+  return "en";
 };
 
-export const restoreDashboardLocalePreference = (storage: LocaleStorage | undefined = browserLocaleStorage()) => {
+const namespaces = Object.keys(englishResources);
+let revision = 0;
+const applyLocale = async (choice: DashboardLocalePreference, persist: boolean, startup?: AbortSignal) => {
+  const current = ++revision;
+  const language = choice === "system" ? systemLanguage() : choice;
+  const missing = namespaces.filter((ns) => !i18n.hasResourceBundle(language, ns));
+
+  // Stage all missing resources outside i18next. A failed, superseded or cancelled
+  // request must not publish a partial language or overwrite the previous choice.
+  if (missing.length) {
+    const resources = await Promise.all(
+      missing.map((ns) => readDashboardResource(language, ns, Boolean(startup))),
+    ).catch(() => undefined);
+    if (startup?.aborted || current !== revision) return;
+    if (!resources || resources.some((resource) => !resource)) {
+      throw new Error(`${DASHBOARD_LOCALES[language]} — ${i18n.t("saveFailed", { ns: "workbench" })}`);
+    }
+    for (const [index, ns] of missing.entries()) i18n.addResourceBundle(language, ns, resources[index]!);
+  }
+  localePreference = choice;
+  if (persist) {
+    try {
+      localeStorage?.setItem(localeStorageKey, choice);
+    } catch {
+      // The selection still applies to this dashboard when storage is disabled.
+    }
+  }
+  await i18n.changeLanguage(language);
+};
+
+export const restoreDashboardLocalePreference = async (
+  storage: LocaleStorage | undefined = browserLocaleStorage(),
+  signal?: AbortSignal,
+) => {
+  if (signal?.aborted) return;
   const saved = readLocalePreference(storage);
   localeStorage = storage;
-  return applyLocale(saved ?? "system");
+  try {
+    await applyLocale(saved ?? "system", false, signal);
+  } catch (error) {
+    // Packaged English remains available if a browser loses contact with the asset server.
+    // Leave the saved choice intact for the next restore.
+    console.warn(error);
+  }
 };
+
+// Built-in modules capture labels as they register. Commit the selected language
+// before registration or keep the English fallback until a new explicit change.
+export const restoreInitialDashboardLocale = (storage: LocaleStorage | undefined, signal: AbortSignal) =>
+  restoreDashboardLocalePreference(storage, signal);
 
 export const setDashboardLocalePreference = async (input: unknown) => {
   const choice = normalizeDashboardLocalePreference(input);
   if (!choice) throw new Error("Unsupported dashboard locale");
-  try {
-    localeStorage?.setItem(localeStorageKey, choice);
-  } catch {
-    // The selection still applies to this dashboard when storage is disabled.
-  }
-  await applyLocale(choice);
+  await applyLocale(choice, true);
 };
 
 i18n
-  .use(LanguageDetector)
+  .use(detector)
+  .use(dashboardBackend)
   .use(initReactI18next)
   .init({
-    resources,
-    lng: localePreference === "system" ? undefined : localePreference,
+    resources: { en: { ...englishResources } },
+    ns: [...namespaces],
+    partialBundledLanguages: true,
+    // Wait for desktop storage before deciding which other language to request.
+    lng: "en",
     fallbackLng: "en",
     defaultNS: "common",
     fallbackNS: "common",

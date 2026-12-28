@@ -2,7 +2,7 @@ import { AlertMessage } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { useState } from "react";
 import { getDesktopFileBridge } from "@/lib/desktop-files-bridge";
-import { asSyncedRows, eq, getCollection, useLiveQuery } from "@/lib/sync/collections";
+import { useSyncedRow } from "@/lib/sync/use-synced-row";
 import { buildDashboardWorkspaceOptionsFromRows } from "@/shared/workspaces/workspace-options";
 import type { NativeChatHostProps } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
@@ -20,17 +20,8 @@ export const useSessionLinks = (
     null,
   );
   // Messages can render before the workspace syncs. A new row makes a new handler, so paths resolve again.
-  const { data } = useLiveQuery(
-    (q) =>
-      workspaceId
-        ? q
-            .from({ w: getCollection("workspaces") })
-            .where(({ w }) => eq(w.id, workspaceId))
-            .select(({ w }) => ({ ...w }))
-        : undefined,
-    [workspaceId],
-  );
-  const [workspace] = buildDashboardWorkspaceOptionsFromRows({ workspaces: asSyncedRows(data) ?? [] }, projectId);
+  const row = useSyncedRow("workspaces", workspaceId);
+  const [workspace] = buildDashboardWorkspaceOptionsFromRows({ workspaces: row ? [row] : [] }, projectId);
   const host = createSessionLinkHandler({
     workbench,
     projectId,

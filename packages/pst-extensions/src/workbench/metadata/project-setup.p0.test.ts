@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { defineExtension, defineView, type ExtensionSettingProperty, packageAsset } from "@pstdio/sdk/extensions";
+import { type ExtensionSettingProperty, packageAsset } from "@pstdio/sdk/extensions";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "../../runtime/host-capabilities";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 const setupView = defineView({

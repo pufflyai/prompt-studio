@@ -138,7 +138,7 @@ export interface RuntimeResourceKindRecord {
   resolveManyCommandId?: string;
   relatedOpeningsCommandId?: string;
   paths?: Array<{ prefix: string; resolveCommand: string }>;
-  contribution: Omit<ResourceKindDefinition, "menuSlots"> & {
+  contribution: ResourceKindDefinition & {
     menuSlots: Record<
       string,
       {

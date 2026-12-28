@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { $getRoot, $getSelection, $isRangeSelection, createEditor, REDO_COMMAND, UNDO_COMMAND } from "lexical";
 import { editorNodes } from "../../shared/editor-config";
 import type { MarkdownDocumentBinding } from "../../shared/markdown-document-context";
@@ -25,7 +25,7 @@ const fixture = async () => {
   // Reproduce a synchronous parent render of the public closing snapshot before finalizers run.
   const stopState = peer.session.subscribe(() => {
     const state = peer.session.getSnapshot();
-    callbacks.current.editable = state.editable && !state.closing;
+    callbacks.current.editable = state.editable && !state.closing && state.error?.code !== "session_closed";
     editor.setEditable(callbacks.current.editable);
   });
   const queueText = () =>
@@ -266,5 +266,31 @@ test("final composition text remains private after write permission is withdrawn
     expect(f.errors).toEqual([]);
   } finally {
     await f.stop();
+  }
+});
+
+test("a late closed-session receipt blocks new input but preserves already typed text", async () => {
+  const f = await fixture();
+  const closed = Promise.withResolvers<void>();
+  const stop = f.session.subscribe(() => {
+    if (f.session.getSnapshot().error?.code === "session_closed") closed.resolve();
+  });
+  try {
+    jest.useFakeTimers();
+    f.queueText();
+    f.editor.read(() => {});
+    expect(f.session.getSnapshot().text.toString()).toBe("source");
+    f.failPresence(true);
+    f.session.setSelection(null);
+    await closed.promise;
+    expect(f.editor.isEditable()).toBe(false);
+    jest.advanceTimersByTime(350);
+    expect(f.session.getSnapshot().text.toString()).toBe("source LOCAL");
+    expect(f.session.getSnapshot().pending).toBe(true);
+    await expect(f.session.close()).rejects.toMatchObject({ code: "session_closed" });
+  } finally {
+    jest.useRealTimers();
+    stop();
+    await expect(f.stop()).rejects.toMatchObject({ code: "session_closed" });
   }
 });

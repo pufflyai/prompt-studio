@@ -16,7 +16,7 @@ export const installShortcutReferenceExtension = async (
   const sourcePath = mkdtempSync(join(parent, "shortcut-reference-"));
   execFileSync("bun", [
     "build",
-    join(import.meta.dirname, "../../fixtures/shortcut-reference/extension.ts"),
+    join(import.meta.dirname, "../../fixtures/shortcut-reference/extension.tsx"),
     "--target=bun",
     "--outfile",
     join(sourcePath, "extension.ts"),
