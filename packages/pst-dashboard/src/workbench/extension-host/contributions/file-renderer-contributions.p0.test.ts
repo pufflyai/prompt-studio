@@ -22,6 +22,7 @@ test("public file views retain manual saving and a stable selected-document iden
     executeCommand: async () => ({}),
   });
   const editor = getWorkbenchRenderers(workbench).getFileRenderer(record.id)!;
+  expect(editor.documentMetadataKey).toBe("path");
   expect(editor.saveMode).toBe("manual");
   const resource = { type: "workspace", id: "one", metadata: { path: "src/index.ts", name: "Before" } };
   const key = editor.documentKey?.(resource);

@@ -1,1 +1,6 @@
-export { configureWorkbenchLocalization, workbenchMessages, workbenchText } from "../model/shared/localization";
+export {
+  configureWorkbenchLocalization,
+  englishWorkbenchMessages,
+  loadWorkbenchMessages,
+  workbenchText,
+} from "../model/shared/localization";

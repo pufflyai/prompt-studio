@@ -1,50 +1,18 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { apiClientOptions } from "@/lib/api";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { WorkbenchConnectionProvider } from "@/workbench/public/react";
-import { getRuntimeCollections, releaseRuntimeCollections, retainRuntimeCollections } from "./collections";
-import { startSync } from "./sync-client";
+import type { connectDashboardSync } from "./dashboard-sync";
 
 interface SyncProviderProps {
-  children: React.ReactNode;
+  children: ReactNode;
+  sync: ReturnType<typeof connectDashboardSync>;
 }
-
 export const SyncProvider = (props: SyncProviderProps) => {
-  const { children } = props;
-  const { baseUrl, token } = apiClientOptions();
-  // A new runtime connection remounts the app, so no view keeps data from the previous one.
-  const connectionKey = JSON.stringify({ baseUrl, token });
-  const [connected, setConnected] = useState(true);
-  useEffect(() => {
-    const connection = { baseUrl, token };
-    const collections = retainRuntimeCollections(connection);
-    collections.getAllCollections();
-    const apiUrl = connection.baseUrl;
-    const client = startSync(
-      apiUrl,
-      {
-        onConnected: () => {
-          setConnected(true);
-          collections.markInitialCollectionsSyncComplete();
-        },
-        onDisconnected: () => setConnected(false),
-        onConnectionLost: () => setConnected(false),
-      },
-      connection,
-    );
-
-    return () => {
-      client.close();
-      void releaseRuntimeCollections(connection);
-    };
-  }, [baseUrl, token]);
-
+  const { sync, children } = props;
+  const connected = useSyncExternalStore(sync.subscribe, sync.getSnapshot);
   return (
-    <QueryClientProvider
-      key={connectionKey}
-      client={getDashboardQueryClient(getRuntimeCollections({ baseUrl, token }))}
-    >
+    <QueryClientProvider key={sync.collections.id} client={getDashboardQueryClient(sync.collections)}>
       <WorkbenchConnectionProvider connected={connected}>{children}</WorkbenchConnectionProvider>
     </QueryClientProvider>
   );

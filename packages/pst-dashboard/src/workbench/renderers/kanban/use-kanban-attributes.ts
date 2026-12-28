@@ -1,4 +1,4 @@
-import { type AttributeDescriptor, type AttributesSource, isAttributesSource } from "@pstdio/ui/kanban-renderer";
+import { type AttributeDescriptor, type AttributesSource, isAttributesSource } from "@pstdio/ui/kanban-contributions";
 import { useSyncExternalStore } from "react";
 
 const noopSubscribe = () => () => {};

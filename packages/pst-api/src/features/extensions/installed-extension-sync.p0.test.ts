@@ -321,3 +321,23 @@ test("keeps the Git provider when hashing the combined workspaces provider is de
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("startup skips installed extension discovery until there is a project to sync", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pstdio-no-projects-"));
+  const loadExtension = mock(async () => {
+    throw new Error("Unneeded extension import");
+  });
+  try {
+    writeExtension(join(root, "planner"), "planner");
+    const synced = await syncInstalledExtensionsForProjects({
+      extensionsRoot: root,
+      projectService: { list: async () => [] },
+      extensionService: { syncInstalledSourceForProject: async () => ({}) },
+      loadExtension,
+    });
+    expect(synced).toEqual([]);
+    expect(loadExtension).not.toHaveBeenCalled();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -49,8 +49,13 @@ const observeHost = async (executable: string, home: string, source: string, sce
   console.log(JSON.stringify({ scenario, ...observation }));
   expect(observation.error).toBeUndefined();
   expect(observation.value).toBe("prepared-value");
-  expect(observation.phases.map(({ state }) => state)).toEqual(
-    Array(scenario === "live-upgrade" ? 7 : 6).fill("completed"),
+  const phases = ["read-accepted"];
+  if (scenario === "live-upgrade" || scenario === "cold-host") phases.push("prepare", "accept");
+  phases.push("load", "execute");
+  if (scenario === "live-upgrade") phases.push("upgrade");
+  phases.push("stop-workers");
+  expect(observation.phases.map(({ name, state }) => ({ name, state }))).toEqual(
+    phases.map((name) => ({ name, state: "completed" })),
   );
   return observation;
 };
@@ -94,7 +99,8 @@ export const runLiveUpgrade = async () => {
 
   const replaced = await observeHost(executable, home, source, "restart-after-upgrade");
   expect(replaced.host.executableMtimeMs).not.toBe(live.host.executableMtimeMs);
-  expect(replaced.acceptedBefore).toBeNull();
+  expect(replaced.acceptedBefore).toEqual({ id: upgraded.id, host: upgraded.host, runnable: false });
+  expect(replaced.prepared!.host).not.toBe(upgraded.host);
   expect(replaced.prepared!.id).not.toBe(upgraded.id);
   expect(replaced.prepared!.entryPath).not.toBe(upgraded.entryPath);
 };
@@ -104,7 +110,7 @@ export const runCompatibility = async () => {
   const first = await observeHost(executable, home, source, "cold-host");
   expect(first.acceptedBefore).toBeNull();
   const restarted = await observeHost(executable, home, source, "same-build-restart");
-  expect(restarted.acceptedBefore?.id).toBe(first.prepared!.id);
+  expect(restarted.acceptedBefore).toEqual({ id: first.prepared!.id, host: first.prepared!.host, runnable: true });
   expect(restarted.prepared).toEqual(first.prepared);
   expect(restarted.artifact).toEqual(first.artifact);
 
@@ -115,8 +121,9 @@ export const runCompatibility = async () => {
   expect(replaced.host.executableMtimeMs).not.toBe(first.host.executableMtimeMs);
   expect(replaced.host.bunVersion).toBe(first.host.bunVersion);
   expect(replaced.host.bunRevision).toBe(first.host.bunRevision);
-  // The warm acceptance fast path must reject output compiled by a different host build.
-  expect(replaced.acceptedBefore).toBeNull();
+  // Keep the adopted inputs, but reject output compiled by a different host build.
+  expect(replaced.acceptedBefore).toEqual({ id: first.prepared!.id, host: first.prepared!.host, runnable: false });
+  expect(replaced.prepared!.host).not.toBe(first.prepared!.host);
   expect(replaced.prepared!.id).not.toBe(first.prepared!.id);
   expect(replaced.prepared!.entryPath).not.toBe(first.prepared!.entryPath);
 };

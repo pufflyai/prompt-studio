@@ -15,6 +15,7 @@ import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { FullscreenControls } from "../workbench/fullscreen-controls";
+import { WorkbenchChrome } from "../workbench/use-initial-resource";
 import { WorkbenchPanelToggles } from "../workbench/workbench-panel-toggles";
 import { WorkbenchContentHeader } from "./content-header";
 import { ControlSlot, useControlSlot } from "./control-slot";
@@ -64,6 +65,16 @@ const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
   );
 };
 
+export const CatalogNavigation = ({ workbench }: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <HStack align="center" gap="sm" p="sm">
+      <WorkbenchNavigationControls workbench={workbench} />
+      <span role="status">{translate("loading")}</span>
+    </HStack>
+  );
+};
+
 const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; hasMainHeader: boolean }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, hasMainHeader } = props;
@@ -80,7 +91,9 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
       <Box flex={hasMainHeader ? "1" : "0"} h="full" minW="0" overflow="hidden">
         <WorkbenchRegion workbench={workbench} region="main-header" title={translate("mainHeader")} />
       </Box>
-      <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderTrailingMenuPath} />
+      <WorkbenchChrome>
+        <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderTrailingMenuPath} />
+      </WorkbenchChrome>
     </>
   );
 };
@@ -117,7 +130,9 @@ const HeaderLocation = (props: HeaderLocationProps) => {
   const showNav = hasNav && !fullscreen;
   const leading = (
     <Box display={ownLocation ? "contents" : "none"}>
-      <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderLeadingMenuPath} />
+      <WorkbenchChrome>
+        <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderLeadingMenuPath} />
+      </WorkbenchChrome>
       <WorkbenchNavigationControls workbench={workbench} />
     </Box>
   );
@@ -135,7 +150,9 @@ const HeaderLocation = (props: HeaderLocationProps) => {
         <WorkbenchRegion workbench={workbench} region="nav" title={translate("navChrome")} />
       </Box>
       <Box display={ownLocation ? "contents" : "none"}>
-        <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
+        <WorkbenchChrome>
+          <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
+        </WorkbenchChrome>
       </Box>
     </>
   );
@@ -186,7 +203,9 @@ const AppHeaderLocation = (props: {
         {location}
         <Flex flex="1" justify="flex-end" align="center" gap="xs" h="full" minW="0">
           {children}
-          <WorkbenchPresence workbench={workbench} />
+          <WorkbenchChrome>
+            <WorkbenchPresence workbench={workbench} />
+          </WorkbenchChrome>
         </Flex>
       </PanelDragHeader>
     </ResourceContextMenu>
@@ -223,12 +242,14 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
     <HeaderLocation {...{ workbench, hasNav, hasMainHeader, fullscreen }} history={host ? history : undefined} />
   );
   const pageControls = (
-    <MainPageControls
-      workbench={workbench}
-      tabbed={tabbed}
-      fillsHeader={Boolean(chrome && hasNav && !fullscreen)}
-      grow={!singleHeader}
-    />
+    <WorkbenchChrome>
+      <MainPageControls
+        workbench={workbench}
+        tabbed={tabbed}
+        fillsHeader={Boolean(chrome && hasNav && !fullscreen)}
+        grow={!singleHeader}
+      />
+    </WorkbenchChrome>
   );
   const hostControls = <MainHostControls {...{ workbench, fullscreen, panelControls, fullscreenControlsInTitleBar }} />;
   const row = {
@@ -292,7 +313,9 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
           </Flex>
         ) : null}
         {pageControls}
-        <WorkbenchPresence workbench={workbench} />
+        <WorkbenchChrome>
+          <WorkbenchPresence workbench={workbench} />
+        </WorkbenchChrome>
         {hostControls}
       </PanelDragHeader>
     </ResourceContextMenu>

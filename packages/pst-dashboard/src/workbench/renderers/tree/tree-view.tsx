@@ -29,6 +29,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     visibilityOpen,
     setVisibilityOpen,
     presentation,
+    restore,
     treeState,
     error,
     retry,
@@ -94,11 +95,13 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
               <TreeViewport
                 scrollRef={scrollRef}
                 levelTransition={levelTransition}
+                deferRows={levelTransition.depth > 0 ? restore : undefined}
                 onScroll={(scrollTop) => {
                   if (!loading) presentation.update({ scrollTop });
                 }}
               >
                 <TreeViewBody
+                  restore={restore}
                   {...treeControls}
                   activeNodeId={activeNodeSelection}
                   expandedNodeIds={treeState.expandedNodeIds}
