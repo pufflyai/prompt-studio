@@ -83,7 +83,22 @@ jobs:
             pr=$(gh pr create --base main --head "$BRANCH" --title "chore(release): version pending PSX extensions" \
               --body "Consume pending extension Changesets. Publish the version increases to PSX after merge.")
           fi
-          # Bot pushes do not reliably trigger pull_request CI. Dispatch the existing gate on this exact head.
+          number=${pr##*/}
+          # A bot push can leave PR checks awaiting approval even when a dispatch passes.
+          # Allow time for the synchronize event, but keep the dispatch fallback for suppressed events.
+          for delay in 0 5 10 15; do
+            sleep "$delay"
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-and-build.yml/runs?event=pull_request&head_sha=$HEAD_SHA" \
+              --jq "[.workflow_runs[] | select(any(.pull_requests[]; .number == $number))] | max_by(.run_number)")
+            if [[ "$run" == null ]]; then continue; fi
+            if [[ "$(jq -r .conclusion <<< "$run")" == action_required ]]; then
+              echo "::warning::Version PR #$number needs approval for Test and Build on $HEAD_SHA. Review and approve $(jq -r .html_url <<< "$run") before queueing the PR."
+              exit 0
+            fi
+            break
+          done
+
+          # Dispatch the existing gate on this exact head.
           gh workflow run test-and-build.yml --ref "$BRANCH" -f profile=merge_queue -f source_sha="$HEAD_SHA"
           while true; do
             result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=ci_passed" \
@@ -95,15 +110,24 @@ jobs:
             esac
           done
           # Enqueue the checked head directly. Repository auto-merge is disabled.
-          number=${pr##*/}
           id=$(gh pr view "$number" --json id --jq .id)
           # shellcheck disable=SC2016
-          gh api graphql -f id="$id" -f sha="$HEAD_SHA" -f query='
+          if ! response=$(gh api graphql -f id="$id" -f sha="$HEAD_SHA" -f query='
             mutation($id: ID!, $sha: GitObjectID!) {
               enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $sha}) {
                 mergeQueueEntry { id }
               }
-            }'
+            }'); then
+            # Branch protection can still require the PR check despite a green commit check.
+            if jq -e '.errors | length == 1 and
+              .[0].type == "UNPROCESSABLE" and .[0].path == ["enqueuePullRequest"] and
+              .[0].message == "Pull request Required status check \"ci_passed\" is expected."' <<< "$response" >/dev/null; then
+              echo "::warning::GitHub still requires ci_passed for version PR #$number on $HEAD_SHA. Check for pending approvals at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$number/checks before queueing."
+              exit 0
+            fi
+            echo "$response" >&2
+            exit 1
+          fi
           # Bot enqueues can suppress merge_group. Validate each new synthetic head once.
           checked=""
           while true; do
