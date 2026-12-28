@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createProject, openProject } from "./planner-host.fixture";
@@ -121,3 +121,55 @@ test("the project endpoints and storage agree on which project is available", as
     rmSync(root, { recursive: true, force: true });
   }
 }, 30000);
+
+test("the host preserves a reservation through a gap, independent ticket save and restart", async () => {
+  const root = mkdtempSync(join(tmpdir(), "planner-reservations-"));
+  try {
+    await createProject(root, 2);
+    let gap = "",
+      id = "";
+    {
+      using host = openProject(root);
+      const { resources } = host.connect("p", "pstdio.planner");
+      const unused = await resources.allocate({ kind: "ticket" });
+      gap = unused.id;
+      expect(unused.shorthand).toBe("P-7002");
+      await expect(resources.allocate({ kind: "other" })).rejects.toThrow("no allocation prefix");
+    }
+    {
+      using host = openProject(root);
+      const { resources, saveNew, page } = host.connect("p", "pstdio.planner");
+      const next = await resources.allocate({ kind: "ticket" });
+      id = next.id;
+      expect(next.shorthand).toBe("P-7003");
+      await expect(saveNew("never-allocated")).rejects.toThrow("number");
+      await saveNew(id);
+      await expect(saveNew(id)).rejects.toThrow();
+      expect((await page()).rows.map((row) => row.resource?.shorthand).sort()).toEqual(["P-7000", "P-7001", "P-7003"]);
+    }
+    using host = openProject(root);
+    const { resources, page } = host.connect("p", "pstdio.planner");
+    expect(await resources.identity({ id: gap, kind: "ticket" })).toMatchObject({ shorthand: "P-7002" });
+    expect((await page()).rows.find((row) => row.resource?.id === id)?.resource?.shorthand).toBe("P-7003");
+    expect(host.pending(10)).toHaveLength(2);
+    expect(host.reservations(10)).toHaveLength(3);
+    host.work.freeze("p");
+    await expect(resources.allocate({ kind: "ticket" })).rejects.toThrow();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a swapped reservation file cannot silently restart the number sequence", async () => {
+  const root = mkdtempSync(join(tmpdir(), "planner-swapped-"));
+  const other = mkdtempSync(join(tmpdir(), "planner-other-"));
+  try {
+    await createProject(root, 4);
+    await createProject(other, 1);
+    copyFileSync(join(other, "numbers.sqlite"), join(root, "numbers.sqlite"));
+    expect(() => openProject(root)).toThrow("Mismatched");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(other, { recursive: true, force: true });
+  }
+});

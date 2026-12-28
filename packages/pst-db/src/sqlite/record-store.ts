@@ -107,6 +107,39 @@ function checkCreation(operation: OrderedOperation, current: ReadonlyMap<string,
   }
 }
 
+function readers(db: Database, revision: () => string) {
+  const page = db.transaction((limit: number, after?: Cursor, group?: string) => {
+    const at = revision();
+    if (after && (after.revision !== at || after.group !== group)) throw Error("Page cursor is stale");
+    const filter = group === undefined ? "" : " AND category=?";
+    const rows = db
+      .query<{ id: string; position: string; fields: string }, (string | number)[]>(
+        `SELECT id,position,fields FROM projection WHERE (position,id)>(?,?)${filter} ORDER BY position,id LIMIT ?`,
+      )
+      .all(after?.position ?? "", after?.id ?? "", ...(group === undefined ? [] : [key(group)]), bounded(limit) + 1);
+    const last = rows[limit - 1];
+    const next = rows.length > limit ? { position: last.position, id: last.id, revision: at, group } : undefined;
+    return {
+      revision: at,
+      next,
+      rows: rows.slice(0, limit).map((r) => ({ id: r.id, fields: JSON.parse(r.fields) as Json })),
+      groups: db
+        .query<{ group: string; count: number }, []>(
+          "SELECT category AS [group],total AS count FROM counts ORDER BY category",
+        )
+        .all(),
+    };
+  });
+  const pending = (limit: number) =>
+    db
+      .query<{ envelope: string }, [number]>(
+        "SELECT envelope FROM operations WHERE envelope IS NOT NULL ORDER BY seq LIMIT ?",
+      )
+      .all(bounded(limit))
+      .map((r) => JSON.parse(r.envelope) as OrderedOperation);
+  return { page, pending };
+}
+
 // Internal disk trial for structured records. It never opens the application's PGlite home.
 export function openRecordStore({ path, scope, layout, upgradeFrom, project, verifyComplete }: Options) {
   const db = openOwner(path, scope, layout, upgradeFrom, (db) => rebuild(db, project));
@@ -175,7 +208,14 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
   };
   // Never hold the write lock across async asset verification or envelope compilation.
   const persist = db.transaction(
-    (snapshot: ReturnType<typeof prepare>, request: string, operation: OrderedOperation, records: OrderedRecord[]) => {
+    (
+      snapshot: ReturnType<typeof prepare>,
+      request: string,
+      operation: OrderedOperation,
+      records: OrderedRecord[],
+      requireRevision: boolean,
+    ) => {
+      if (requireRevision && snapshot.at !== revision()) return false;
       if (changed(snapshot, operation.operationId)) return false;
       remember.run(operation.operationId, request, records.length ? JSON.stringify(operation) : null);
       if (records.length) track(db, operation);
@@ -221,7 +261,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       const records = await projectBoundedOrderedOperation(current, operation, dependencies(db, operation));
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
-      if (persist.immediate(snapshot, request, operation, records)) {
+      if (persist.immediate(snapshot, request, operation, records, expectedOwner !== undefined)) {
         notify(records);
         return outcome(records.length > 0);
       }
@@ -229,6 +269,27 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     throw Error("Concurrent edits prevented save. Retry with the same operation ID.");
   };
   const commit = (input: GroupCommit) => saveGroup(input);
+  // Reserve from a projection only if the owner stayed unchanged, including
+  // other record IDs that could have advanced the allocation floor.
+  const appendAtRevision = async (group: GroupCommit, at: string) => {
+    if (revision() !== at) return false;
+    if (group.edits.some((edit) => get(edit.recordId))) throw Error("Record already exists");
+    try {
+      const result = await saveGroup(group, at);
+      if (result.state !== "pending") throw Error("Append was not saved");
+      return true;
+    } catch (error) {
+      if (error === race) return false;
+      throw error;
+    }
+  };
+  const lastPosition = () =>
+    db.query<{ position: string }, []>("SELECT position FROM projection ORDER BY position DESC,id DESC LIMIT 1").get()
+      ?.position;
+  const value = (id: string) => {
+    const row = get(id);
+    return row && !row.deleted ? orderedBody(row).value : undefined;
+  };
   const known = (id: string) => {
     const saved = seen.get(key(id));
     const decided = decision(db, id);
@@ -274,40 +335,27 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       throw race;
     },
   };
-  const page = db.transaction((limit: number, after?: Cursor, group?: string) => {
-    const at = revision();
-    if (after && (after.revision !== at || after.group !== group)) throw Error("Page cursor is stale");
-    const filter = group === undefined ? "" : " AND category=?";
-    const rows = db
-      .query<{ id: string; position: string; fields: string }, (string | number)[]>(
-        `SELECT id,position,fields FROM projection WHERE (position,id)>(?,?)${filter} ORDER BY position,id LIMIT ?`,
-      )
-      .all(after?.position ?? "", after?.id ?? "", ...(group === undefined ? [] : [key(group)]), bounded(limit) + 1);
-    const last = rows[limit - 1];
-    const next = rows.length > limit ? { position: last.position, id: last.id, revision: at, group } : undefined;
-    return {
-      revision: at,
-      next,
-      rows: rows.slice(0, limit).map((r) => ({ id: r.id, fields: JSON.parse(r.fields) as Json })),
-      groups: db
-        .query<{ group: string; count: number }, []>(
-          "SELECT category AS [group],total AS count FROM counts ORDER BY category",
-        )
-        .all(),
-    };
-  });
-  const pending = (limit: number) =>
-    db
-      .query<{ envelope: string }, [number]>(
-        "SELECT envelope FROM operations WHERE envelope IS NOT NULL ORDER BY seq LIMIT ?",
-      )
-      .all(bounded(limit))
-      .map((r) => JSON.parse(r.envelope) as OrderedOperation);
+  const { page, pending } = readers(db, revision);
   const stream = orderedStream({ db, scope: structuredClone(scope), revision, pending, replace, finish });
   let closed = false;
   const close = () => {
     if (!closed) db.close();
     closed = true;
   };
-  return { read, commit, commands, revision, page, pending, stream, close, [Symbol.dispose]: close };
+  return {
+    read,
+    commit,
+    commands,
+    revision,
+    page,
+    pending,
+    stream,
+    close,
+    incarnation: db.query<{ incarnation: string }, []>("SELECT incarnation FROM owner WHERE singleton=1").get()!
+      .incarnation,
+    appendAtRevision,
+    lastPosition,
+    value,
+    [Symbol.dispose]: close,
+  };
 }

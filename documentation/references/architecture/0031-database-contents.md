@@ -65,12 +65,26 @@ The adapter accepts position order and a single status filter. The owner
 maintains one ordering index and counts per group. It rejects stale cursors
 and compares the observed revision again before publishing a conditional edit.
 
-The fixture fixes project membership, numbers, definitions and schema
-versions before opening the owner. It cannot change them across databases.
+The fixture fixes project membership, definitions and schema versions.
+PS-1701 adds a separate core record owner for the one declared prefix.
+The host reserves a number before Planner saves a ticket. Each owner saves
+its own record and pending operation in one transaction. An unused number
+stays reserved. The core projection stores the numeric value as a padded
+position so the existing ordering index also supplies the allocation floor.
+The writer checks the owner revision inside the transaction. Checking
+only the new resource ID would allow two writers to claim the same number.
+
+After seeding, the fixture records the two file identities in project metadata.
+This detects an incomplete seed or a file from another generated home.
+It cannot detect a stale backup of the same file. The fixture accepts only
+new local reservations and generated creates. Its projected shorthands
+assume immutable numbers. Alias history, incoming tickets before their
+numbers, competing offline allocations and renumbering still require the
+[existing sync rules](0026-synchronization-contracts.md).
 Queries still read each returned record for its revision. A sparse filter
 can scan many positions. Measure both costs before adding indexes.
 
 The normal application and packaged server still use PGlite. This experiment
-does not cover project mutations, rendering, resource allocation, attachments,
+does not cover project mutations, rendering, general resource allocation, attachments,
 text, custom views, background sync or upgrades. The B6 browser journey
 and B1 and B2 startup checks remain separate requirements.
