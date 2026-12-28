@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { previewPage, reasons } from "../services/account-manager/src/preview-page";
+import { previewPage, reasons } from "./preview-page";
 
 export default { title: "Account Manager/Preview errors" };
 
