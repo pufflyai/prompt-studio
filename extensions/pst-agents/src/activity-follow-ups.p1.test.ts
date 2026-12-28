@@ -116,11 +116,16 @@ test("a shortened message can be read in full from Activity, whether Supervisor 
   expect((await read(linked.id, "answer")).text).toBe(long("Because "));
   expect(anchor).toBe(agentId);
 
-  // A run can end on a tool call without a reply.
-  const messages = (await ctx.sessions.getConversation(session.id)).messages.slice(0, 2);
+  // A run can end on a tool call, or write nothing, without a reply.
+  const [prompt, opening] = (await ctx.sessions.getConversation(session.id)).messages;
   ctx.sessions.getConversation = async () => ({
     session,
-    messages: [...messages, { id: "report", role: "assistant", parts: [{ type: "tool", tool: "read" }] }],
+    messages: [prompt, opening, { id: "report", role: "assistant", parts: [{ type: "tool", tool: "read" }] }],
+  });
+  expect(await read(run.id, "answer")).toEqual({ text: null });
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [prompt, { ...opening, parts: [] }, { id: "report", role: "assistant", parts: [] }],
   });
   expect(await read(run.id, "answer")).toEqual({ text: null });
   // Recovered history can rename messages, so a reply that cannot be matched is not a missing one.

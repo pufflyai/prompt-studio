@@ -159,8 +159,11 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadVie
   const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus, opened);
   const toggle = useRef<HTMLButtonElement>(null);
   const toggleMessages = (event: MouseEvent<HTMLButtonElement>) => {
-    if (expanded) setOpened(new Set());
-    else onExpand();
+    if (expanded) {
+      // Collapsing folds the middle. An opened message that stays visible keeps its place from then on.
+      const visible = new Set(threadRows(turns, false).rows.map(rowKey));
+      setOpened(new Set([...opened].filter((key) => visible.has(key))));
+    } else onExpand();
     setExpansion(!expanded);
     // The control moves between the replies and the header. Keep keyboard focus on it.
     if (event.detail === 0) requestAnimationFrame(() => toggle.current?.focus());

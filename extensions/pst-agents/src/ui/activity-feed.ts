@@ -45,9 +45,10 @@ export function threadRows(
   }
   const messages = rows.filter((row) => row.part !== "status");
   if (messages.length <= 6) return { rows, expanded: false, additionalCount: 0 };
-  const middle = messages.slice(2, -2).filter((row) => !opened?.has(rowKey(row)));
+  const inner = messages.slice(2, -2);
+  const middle = inner.filter((row) => !opened?.has(rowKey(row)));
   // Restoring a link reveals its message until the person explicitly collapses the thread.
-  const expanded = expansion ?? middle.some((row) => row.item.id === focus?.id && row.part === focus.part);
+  const expanded = expansion ?? inner.some((row) => row.item.id === focus?.id && row.part === focus.part);
   if (expanded) return { rows, expanded, additionalCount: middle.length };
   const hidden = new Set(middle);
   const visible = rows.flatMap((row) => {

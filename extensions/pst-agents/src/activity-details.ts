@@ -351,11 +351,13 @@ export async function readFullReply(
   const conversation = sessionId && (await activityConversation(ctx.sessions.getConversation(sessionId), 15_000));
   if (!conversation) return;
   const requestId = receipt?.requestId ?? run.requestId;
-  const recorded = receipt ? conversationAnswer(indexConversation(conversation), receipt, limit) : undefined;
+  const history = indexConversation(conversation);
   const answer =
-    recorded || (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
-  // History can lose or rename messages. Only a matching receipt proves that there was no reply.
-  const wroteNone = recorded === null || (receipt?.status === "completed" && !receipt.assistantMessageIds.length);
+    (receipt && conversationAnswer(history, receipt, limit)) ||
+    (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
+  // History can lose or rename messages. Only finding all of the run's messages proves that none is a reply.
+  const wroteNone =
+    receipt?.status === "completed" && receipt.assistantMessageIds.every((id) => history.assistant.has(id));
   const missing = wroteNone ? null : undefined;
   if (part === "answer") return answer || missing;
   return answer?.opening ?? (receipt && requestOpening(conversation.messages, receipt, limit)) ?? missing;
