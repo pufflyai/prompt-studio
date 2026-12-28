@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { createSyncSpace } from "pst-sync/encryption";
 import type { LiveClientMessage } from "pst-sync-contracts";
 import { createNativeSessionPresence } from "../native-documents/session-presence";
@@ -324,7 +324,7 @@ test("sibling views share state and one-time events without echoing or replaying
     await first.send({ kind: "state", value: { x: 5 } });
     await Bun.sleep(150);
     expect(b.at(-1)).toMatchObject({
-      people: [{ personId: "human", views: [{ viewId: first.viewId, state: { x: 5 } }] }],
+      people: [{ personId: "human", self: true, views: [{ viewId: first.viewId, state: { x: 5 } }] }],
     });
     expect(a.at(-1)).toMatchObject({ people: [{ views: [{ viewId: second.viewId }] }] });
     expect(await first.send({ kind: "event", name: "highlight", value: {} })).toBe("sent");
@@ -338,5 +338,73 @@ test("sibling views share state and one-time events without echoing or replaying
     expect(b.at(-1)).toEqual({ kind: "snapshot", people: [] });
   } finally {
     manager.close();
+  }
+});
+
+test("an idle view answers a new member once and local motion survives an exhausted relay budget", async () => {
+  jest.useFakeTimers();
+  const manager = createNativeSessionPresence({
+    deviceId: "a",
+    identity: async () => ({ label: "alias", deviceName: "device" }),
+  });
+  const sent: string[] = [];
+  let receive!: Parameters<Parameters<typeof manager.resources.bind>[1]>[1];
+  manager.resources.bind("p", async (_, accept) => {
+    receive = accept;
+    return {
+      available: () => true,
+      close() {},
+      send: async (frame) => {
+        sent.push(frame.viewId);
+        return true;
+      },
+    };
+  });
+  const updates: unknown[] = [];
+  const open = () =>
+    manager.resources.open({
+      projectId: "p",
+      resource: "board",
+      participant: { personId: "human", deviceId: "a", displayName: "alias", actor: { kind: "human" } },
+      definition: { state: { x: "number" }, events: {} },
+      receive: (update) => updates.push(update),
+    });
+  const advance = async (ms: number) => {
+    jest.advanceTimersByTime(ms);
+    await Promise.resolve();
+  };
+  try {
+    const first = await open();
+    await first.send({ kind: "state", value: { x: 1 } });
+    await advance(200);
+    const remote = crypto.randomUUID();
+    const announce = (sequence: number) =>
+      receive(
+        {
+          at: Date.now(),
+          version: 1,
+          viewId: remote,
+          sequence,
+          message: { kind: "state", value: null },
+        },
+        "peer",
+        "device",
+      );
+    announce(1);
+    await advance(200);
+    announce(2);
+    await advance(200);
+    expect(sent).toEqual([first.viewId, first.viewId]);
+    for (let i = 0; i < 12; i++) await open();
+    await advance(100);
+    updates.length = 0;
+    for (let x = 2; x <= 40; x++) await first.send({ kind: "state", value: { x } });
+    await advance(50);
+    expect(JSON.stringify(updates)).toContain('"x":40');
+    expect(JSON.stringify(updates)).not.toContain('"x":39');
+    expect(sent.length).toBe(12);
+  } finally {
+    manager.close();
+    jest.useRealTimers();
   }
 });

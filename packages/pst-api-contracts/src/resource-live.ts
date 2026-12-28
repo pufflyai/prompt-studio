@@ -36,6 +36,8 @@ export type ResourceLiveUpdate<
       kind: "snapshot";
       people: Array<
         Pick<ResourceParticipant, "personId" | "displayName"> & {
+          /** Another view belonging to the current person. */
+          self?: true;
           views: Array<{ deviceId: string; viewId: string; state: State | null }>;
         }
       >;
