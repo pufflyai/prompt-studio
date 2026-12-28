@@ -18,13 +18,13 @@ import { normalizePlacementItem } from "./resource-binding";
 /** Main shows one page, so what an installed extension placed there opens in Side. */
 const besideMain = (region: ExtensionPanelRegion) => (region === "main" ? "side" : region);
 
-/** A mode that only offered Main needs Side for the placements that moved there. */
-const provideSide = (runtime: Accumulator, { mode }: RuntimePlacementContribution) => {
-  const record = runtime.modes.find(
-    ({ contribution }) => contributionRefId(contribution.ref) === contributionRefId(mode),
-  );
-  if (!record || record.contribution.regions.includes("side")) return;
-  record.contribution = { ...record.contribution, regions: [...record.contribution.regions, "side"] };
+/** A mode that only offered Main needs Side for the placements that moved there, also when they loaded first. */
+export const provideSide = (runtime: Accumulator, { sideModeIds }: RegistryIndex) => {
+  for (const mode of runtime.modes) {
+    const { ref, regions } = mode.contribution;
+    if (regions.includes("side") || !sideModeIds.has(contributionRefId(ref))) continue;
+    mode.contribution = { ...mode.contribution, regions: [...regions, "side"] };
+  }
 };
 
 const normalizePlacement = (input: {
@@ -78,7 +78,7 @@ export const registerPlacements = (
     )
       continue;
     const placement = normalizePlacement({ ext, source, runtime, index, contribution, placementId: base.id });
-    if (contribution.region === "main") provideSide(runtime, placement);
+    if (contribution.region === "main") index.sideModeIds.add(contributionRefId(placement.mode));
     runtime.placements.push({ ...base, contribution: placement });
   }
 };

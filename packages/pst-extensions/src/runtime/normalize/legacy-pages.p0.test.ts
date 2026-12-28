@@ -36,6 +36,20 @@ const home = definePage({
   slots: [],
 });
 
+const source = (name: string, definition: LoadedExtensionSource["definition"]): LoadedExtensionSource => ({
+  packagePath: `/fake/${name}`,
+  sourcePath: `/fake/${name}/extension.ts`,
+  sourceKind: "local_path",
+  manifest: {
+    id: `example.${name}`,
+    name,
+    version: "1.0.0",
+    publisher: "example",
+    main: "./extension.ts",
+    enginesPstdio: `^${EXTENSION_API_VERSION}`,
+  },
+  definition,
+});
 const load = (page: Partial<PageContribution>, extra: Partial<LoadedExtensionSource["definition"]> = {}) => {
   const legacy = definePage({
     id: "depot",
@@ -47,20 +61,7 @@ const load = (page: Partial<PageContribution>, extra: Partial<LoadedExtensionSou
     ...page,
   });
   const runtime = normalizeExtensionSources([
-    {
-      packagePath: "/fake/lab",
-      sourcePath: "/fake/lab/extension.ts",
-      sourceKind: "local_path",
-      manifest: {
-        id: extensionId,
-        name: "lab",
-        version: "1.0.0",
-        publisher: "example",
-        main: "./extension.ts",
-        enginesPstdio: `^${EXTENSION_API_VERSION}`,
-      },
-      definition: defineExtension({ resourceKinds: [parcel, truck], views, ...extra, pages: [home, legacy] }),
-    },
+    source("lab", defineExtension({ resourceKinds: [parcel, truck], views, ...extra, pages: [home, legacy] })),
   ]);
   const metadata = workbenchExtensionMetadataSchema.parse(
     JSON.parse(
@@ -176,7 +177,7 @@ describe("pages that declare tabs", () => {
 });
 
 describe("panels that a page declares", () => {
-  test("become panels of its view, closed unless they were open", () => {
+  test("become panels of its view; one that follows the chosen item opens instead of the others", () => {
     const { diagnostics, record, view } = load({
       parent: home.ref,
       resource: { kinds: [parcel.ref] },
@@ -193,7 +194,7 @@ describe("panels that a page declares", () => {
     expect(view).toMatchObject({ title: "Label", body: { kind: "webview" } });
     expect(view?.content).toMatchObject([
       { kind: "body" },
-      { kind: "panel", id: "past", side: "right", defaultOpen: true, view: { id: "history" } },
+      { kind: "panel", id: "past", side: "right", defaultOpen: false, view: { id: "history" } },
       { kind: "panel", id: "follower", side: "right", defaultOpen: true, view: { id: "history" } },
       { kind: "panel", id: "details", side: "right", defaultOpen: false, view: { id: "overview" } },
     ]);
@@ -291,6 +292,21 @@ test("a mode that only offered Main gets Side for a panel that moved there", () 
   expect(diagnostics).toEqual([]);
   expect(metadata.modes[0]?.regions).toEqual(["main", "side"]);
   expect(review.regions).toEqual(["main"]);
+});
+
+test("a mode gets that Side also when its extension loads after the panel's", () => {
+  const review = defineMode({ id: "review", label: "Review", regions: ["main"] });
+  const tool = definePlacement({
+    id: "tool",
+    mode: { ...review.ref, extensionId: "example.modes" },
+    region: "main",
+    item: { kind: "view", view: label.ref, presence: "open" },
+  });
+  const { modes } = normalizeExtensionSources([
+    source("lab", defineExtension({ views, placements: [tool] })),
+    source("modes", defineExtension({ modes: [review] })),
+  ]);
+  expect(modes[0]?.contribution.regions).toEqual(["main", "side"]);
 });
 
 describe("links to a page's tab", () => {

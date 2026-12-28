@@ -117,19 +117,22 @@ export const legacyPageView = (input: LegacyPageInput) => {
   if (!sections.length && empty) sections.push({ id: "main", view: empty });
 
   const beside = slots.filter((slot) => slot.region !== "main");
+  // One panel fits at the right side, and the page opens this one for the item that was chosen.
+  const follows = beside.some((slot) => slot.openOn);
   const panels = sectionsOf(input, beside).flatMap(({ id, view }) => {
     if (!declaredView(input, view)) {
       addPageDiagnostic(runtime, {
         code: "extension_page_panel_invalid",
         fieldPath: `pages.${page.id}.slots.${id}`,
         failedReference: view.id,
-        message: `Page "${page.id}" can only show views of its own extension in panel "${id}"`,
+        message: `Page "${page.id}" cannot show view "${view.id}" in panel "${id}". It must be a valid view of the same extension.`,
         record: contributionRecordBase(ext, source, "page", page.id),
       });
       return [];
     }
     const slot = beside.find((slot) => slot.id === id);
-    const defaultOpen = slot?.item.kind === "view" ? slot.item.presence !== "closed" : Boolean(slot?.openOn);
+    const opened = slot?.item.kind === "view" && slot.item.presence !== "closed";
+    const defaultOpen = follows ? Boolean(slot?.openOn) : opened;
     return [{ kind: "panel" as const, id, view, side: "right" as const, defaultOpen }];
   });
   const only = sections.length === 1 ? sections[0] : undefined;
