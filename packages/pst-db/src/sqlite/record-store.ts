@@ -85,6 +85,17 @@ function copyStructured(input: GroupCommit) {
   return group;
 }
 
+// A redundant edit has no path stamps. If it is allowed to outlive a
+// speculative creation, the receiver could manufacture a null-valued record.
+function checkCreation(operation: OrderedOperation, current: ReadonlyMap<string, OrderedRecord>) {
+  for (const edit of operation.edits) {
+    if (edit.changes.length || edit.deleted === true) continue;
+    const record = current.get(edit.recordId);
+    if (record?.lifetime === "initial" && record.stamps[""]?.startsWith('["pending",'))
+      throw Error("Empty edit on an unconfirmed creation");
+  }
+}
+
 // Internal disk trial for structured records. It never opens the application's PGlite home.
 export function openRecordStore({ path, scope, layout, upgradeFrom, project, verifyComplete }: Options) {
   const db = openOwner(path, scope, layout, upgradeFrom, (db) => rebuild(db, project));
@@ -176,6 +187,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       const { prior, current } = snapshot;
       if (prior || snapshot.settled) return previousResult(snapshot, request);
       const operation = await compileOrderedGroup(group, current);
+      checkCreation(operation, current);
       const records = await projectBoundedOrderedOperation(current, operation, dependencies(db, operation));
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);

@@ -302,8 +302,9 @@ The relay's 1 MiB inline limit can block a valid larger local save until blob
 frames are supported. Refused changes and skipped paths stay available for
 inspection. A group can be accepted with every path skipped. If it would have
 created a child, hold any later edit based on that missing child. An inbound
-edit with that dependency stops download before its cursor advances. Resolving
-these edits requires separate review. The experiment cannot replace the production stream store.
+edit with that dependency stops download before its cursor advances. A redundant save with no changed fields on an unconfirmed
+creation has no durable dependency. Refuse it before publication. Resolving
+held edits requires separate review. The experiment cannot replace the production stream store.
 
 The 0.48 history check starts from an offline copy after the existing PGlite
 upgrader has applied its local-only cutoff. It stages the device index separately,
