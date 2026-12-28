@@ -9,6 +9,69 @@ type Statistic = NonNullable<CollectionPage["statistics"]>[string];
 type Count = (input: Omit<StorageAggregateQuery, "index">) => ReturnType<Storage["records"]["aggregate"]>;
 type Computed = NonNullable<StorageAggregateQuery["computed"]>;
 
+interface Dimension {
+  field: string;
+  options: string[];
+}
+
+function addColumnCounts(
+  results: Map<string, Map<string, number>>,
+  batch: Dimension[],
+  groups: Awaited<ReturnType<Count>>["groups"],
+) {
+  for (const [index, { field, options }] of batch.entries()) {
+    const counts = new Map<string, number>();
+    for (const { value, count } of groups) {
+      if (!Array.isArray(value) || value.length !== batch.length) throw Error("Invalid filter group");
+      const key = value[index];
+      if (typeof key === "string" && options.includes(key)) counts.set(key, (counts.get(key) ?? 0) + count);
+    }
+    results.set(field, new Map([...counts].sort(([a], [b]) => (a < b ? -1 : 1))));
+  }
+}
+
+// Bound combinations before asking storage for a tuple. A single-select
+// expression can emit one declared option or no selection. Free-form IDs,
+// multi-select fields and already grouped columns keep their own readers.
+const jointCounts = async (
+  count: Count,
+  dimensions: Dimension[],
+  all: StoragePredicate[],
+  computed: Computed,
+  formats: NonNullable<StorageAggregateQuery["formats"]>,
+) => {
+  const results = new Map<string, Map<string, number>>();
+  const flush = async (batch: Dimension[]) => {
+    if (batch.length < 2) return;
+    const groupBy = batch.map(({ field }) => field);
+    if (new Set(groupBy).size !== groupBy.length) return;
+    const selected = ticketViewComputedFields(computed, [
+      all,
+      ...groupBy.map((field) => ({ field })),
+      ...Object.values(formats),
+    ]);
+    if (Object.keys(selected).length + Object.keys(formats).length > 32) return;
+    const { groups } = await count({ where: { all }, groupBy, groupLimit: 500, computed: selected });
+    addColumnCounts(results, batch, groups);
+  };
+  let batch: Dimension[] = [],
+    bound = 1;
+  for (const dimension of dimensions) {
+    const size = dimension.options.length + 1;
+    // The existing scalar reader orders non-BMP strings by Unicode code point.
+    if (size <= 1 || size > 500 || dimension.options.some((value) => /[\uD800-\uDFFF]/.test(value))) continue;
+    if (bound * size > 500 || batch.length >= 8) {
+      await flush(batch);
+      batch = [];
+      bound = 1;
+    }
+    batch.push(dimension);
+    bound *= size;
+  }
+  await flush(batch);
+  return results;
+};
+
 const optionCounts = async (
   count: Count,
   field: string,
@@ -84,15 +147,24 @@ export const readTicketFilterStatistics = async (storage: Storage, view: TicketV
   const population = view.scope.visible
     ? page.groups.filter(({ parent }) => !parent).reduce((total, { count }) => total + count, 0)
     : page.filteredTotal;
+  const grouped = (id: string) => view.scope.groups[0]?.field === id && view.scope.groups.length === 1;
+  const dimensions = descriptors.flatMap(({ id, type }) => {
+    const field = fields[id].field;
+    if (grouped(id) || type.kind !== "enum" || !computed[field]) return [];
+    if (!tags.has(id) && !["archiveState", "milestoneState", "needsAttention", "reviewRequests"].includes(field))
+      return [];
+    return [{ field, options: type.options.map((option) => option.value) }];
+  });
+  const combined = await jointCounts(count, dimensions, all, computed, formats ?? {});
   const result: Record<string, Statistic> = {};
   for (const { id, type } of descriptors) {
     if (type.kind !== "enum" && type.kind !== "enum-multi") continue;
     const options = type.options.map(({ value }) => value);
     const field = fields[id].field;
-    const isGrouped = view.scope.groups[0]?.field === id && view.scope.groups.length === 1;
-    const counts = isGrouped
+    const counts = grouped(id)
       ? page.groups.flatMap(({ value, count }) => (typeof value === "string" ? [[value, count] as const] : []))
-      : await optionCounts(
+      : (combined.get(field) ??
+        (await optionCounts(
           count,
           field,
           type.kind === "enum-multi" ? tags.get(id) : undefined,
@@ -100,7 +172,7 @@ export const readTicketFilterStatistics = async (storage: Storage, view: TicketV
           all,
           ticketViewComputedFields(computed, [all, { field }, ...Object.values(formats ?? {})]),
           Object.keys(formats ?? {}).length,
-        );
+        )));
     result[id] = {
       type: "top-values",
       values: [...counts].map(([label, count]) => ({

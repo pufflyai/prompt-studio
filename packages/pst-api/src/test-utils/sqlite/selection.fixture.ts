@@ -46,8 +46,10 @@ function activeTickets(where?: StoragePredicate): StoragePredicate | undefined {
 
 // Reuse the contract's predicate, expression and type semantics for projected
 // values. Each callback sees one summary, never an ordered record or file body.
-export function selection(index: StorageRecordIndex, where?: StoragePredicate, group?: string) {
-  const active = group === "needsAttention" ? activeTickets(index.fields[group]?.cases?.[0]?.when) : undefined;
+export function selection(index: StorageRecordIndex, where?: StoragePredicate, group?: string | string[]) {
+  const active = (Array.isArray(group) ? group.includes("needsAttention") : group === "needsAttention")
+    ? activeTickets(index.fields.needsAttention?.cases?.[0]?.when)
+    : undefined;
   const select = (value: Json, links: Links) => {
     const fields = value as Record<string, Json>;
     const related = (_: StorageRecordIndex, _value: Json, condition: StorageRelatedSelection) =>
@@ -68,7 +70,8 @@ export function selection(index: StorageRecordIndex, where?: StoragePredicate, g
       return typedFieldValue(value, field, undefined, get);
     };
     if (!matchesPredicate(index, value, where, related, get)) return null;
-    return JSON.stringify(group ? (get(group) ?? null) : null);
+    if (!group) return "null";
+    return JSON.stringify(Array.isArray(group) ? group.map((field) => get(field) ?? null) : (get(group) ?? null));
   };
   if (!active) return { select };
   const relation = {
@@ -85,15 +88,10 @@ export function selection(index: StorageRecordIndex, where?: StoragePredicate, g
 
 export function filteredAggregate(db: Store, q: StorageAggregateQuery, index: StorageRecordIndex) {
   const { groupBy, groupLimit } = aggregateOptions(index, q);
-  if (groupBy.length > 1) throw Error("Unsupported grouping");
 
   const revision = db.revision();
-  const buckets = db.selection.aggregate(selection(index, q.where, groupBy[0]), groupLimit ?? 500);
+  const buckets = db.selection.aggregate(selection(index, q.where, q.groupBy), groupLimit ?? 500);
   if (db.revision() !== revision) throw Error("Stale counts");
-  const groups = groupBy.length
-    ? buckets
-        .map(({ value, count }) => ({ value: Array.isArray(q.groupBy) ? [value] : value, count }))
-        .sort((a, b) => compareAggregateGroups(q, a.value, b.value))
-    : [];
+  const groups = groupBy.length ? buckets.sort((a, b) => compareAggregateGroups(q, a.value, b.value)) : [];
   return { revision, count: buckets.reduce((sum, row) => sum + row.count, 0), groups };
 }

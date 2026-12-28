@@ -284,3 +284,87 @@ test.each([
   } as never);
   expect(result.rows.map(({ id }) => id)).toEqual(["instant", "calendar"]);
 });
+
+test("filter statistics share bounded counts across single-select fields and preserve independent option totals", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  const dimensions = new Map([
+    ["color", ["z", "a"]],
+    ["size", ["big", "small"]],
+    ["shape", ["round", "square"]],
+    ["wide", Array.from({ length: 22 }, (_, id) => String(id))],
+    ["wider", Array.from({ length: 22 }, (_, id) => String(id))],
+    ["tail", ["𐌀", "\ue001"]],
+  ]);
+  for (const [id, values] of dimensions)
+    await putTag(storage, {
+      id,
+      name: id,
+      type: "single_select",
+      sortOrder: 0,
+      options: values.map((id, sortOrder) => ({
+        id,
+        name: id,
+        sortOrder,
+        color: "blue",
+        icon: null,
+        description: null,
+      })),
+    });
+  const assignments: Record<string, string[]>[] = [
+    { color: ["z"], size: ["big"], shape: ["square"], tail: ["𐌀"] },
+    { color: ["z"], size: ["small"], shape: ["round"], tail: ["\ue001"] },
+    { color: ["a"], size: ["small"], shape: ["square"], wide: ["2"], wider: ["1"] },
+    { color: ["retired"], size: ["big"] },
+    {},
+  ];
+  for (const [i, tags] of assignments.entries()) {
+    await putTicket(storage, {
+      id: `row-${i}`,
+      shorthand: `T-${i}`,
+      title: "Test",
+      content: "# Test",
+      statusId: "ready",
+      tags,
+      archived: false,
+      position: String(i),
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+    });
+  }
+  const requests: string[][] = [];
+  const aggregate = storage.records.aggregate.bind(storage.records);
+  storage.records.aggregate = async (input) => {
+    if (Array.isArray(input.groupBy) && input.groupBy.length > 1) {
+      requests.push(input.groupBy);
+      expect(input.groupLimit).toBe(500);
+    }
+    return aggregate(input);
+  };
+  const response = await queryTickets(ctx, { page: { limit: 0, offset: 0, fields: ["title"], search: "" } });
+  const totals = (id: string) => {
+    const statistic = response.page.statistics?.[id];
+    if (statistic?.type !== "top-values") throw Error("Expected filter statistic");
+    return statistic.values.map(({ label, count }) => [label, count]);
+  };
+  expect(requests.some((fields) => fields.filter((field) => field.startsWith("tag:")).length >= 2)).toBe(true);
+  expect(requests.some((fields) => fields.includes("tag:wide") && fields.includes("tag:wider"))).toBe(false);
+  expect(totals("wide")).toEqual([["2", 1]]);
+  expect(totals("wider")).toEqual([["1", 1]]);
+  expect(totals("color")).toEqual([
+    ["a", 1],
+    ["z", 2],
+  ]);
+  expect(totals("size")).toEqual([
+    ["big", 2],
+    ["small", 2],
+  ]);
+  expect(totals("shape")).toEqual([
+    ["round", 1],
+    ["square", 2],
+  ]);
+  expect(totals("tail")).toEqual([
+    ["\ue001", 1],
+    ["𐌀", 1],
+  ]);
+});
