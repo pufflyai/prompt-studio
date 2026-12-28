@@ -94,12 +94,7 @@ function filterSql(
   }
   return predicate(where);
 }
-export function scalarField(
-  index: StorageRecordIndex,
-  name: string,
-  bind: (v: SQLQueryBindings) => string,
-  mode: "value" | "identity" | "group",
-) {
+function projectedField(index: StorageRecordIndex, name: string, bind: (v: SQLQueryBindings) => string) {
   if (
     name === index.hierarchy?.breadcrumbField ||
     name === index.identity?.aliasesField ||
@@ -108,7 +103,7 @@ export function scalarField(
     return;
   const f = index.fields[name];
   if (!f?.path || f.lookup || f.cases || f.format || f.expression) return;
-  if (!["number", "boolean", "string"].includes(f.type)) return;
+
   const keys = (f.derive ? [index.name, name] : f.path).map(projectionKey);
   if (keys.some((key) => JSON.stringify(key).includes("\\"))) return;
   // A stored derivation is refreshed in the same transaction as the record.
@@ -119,6 +114,25 @@ export function scalarField(
     source = `(CASE WHEN starts_with(records.record_id,${bind(index.legacyRecordPrefix)}) THEN records.value->'value' ELSE records.value END)`;
   const base = `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`;
   const path = bind(base);
+  return { source, base, path, f };
+}
+
+export function joinField(index: StorageRecordIndex, name: string, params: SQLQueryBindings[]) {
+  const projection = projectedField(index, name, (value) => `?${params.push(value)}`);
+  if (!projection) return;
+  const { source, path } = projection;
+  return `${source}->${path}`;
+}
+
+export function scalarField(
+  index: StorageRecordIndex,
+  name: string,
+  bind: (v: SQLQueryBindings) => string,
+  mode: "value" | "identity" | "group",
+) {
+  const projection = projectedField(index, name, bind);
+  if (!projection || !["number", "boolean", "string"].includes(projection.f.type)) return;
+  const { source, path, f, base } = projection;
   const type = `json_type(${source},${path})`;
   const value = `json_extract(${source},${path})`;
   if (f.type === "number") return `(CASE WHEN ${type} IN ('integer','real') THEN ${value} END)`;

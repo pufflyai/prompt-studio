@@ -18,7 +18,11 @@ test.each([
     });
     const records = service.open({ owner }).records;
     const core = service.open({ owner: { ...owner, extensionId: "pstdio" } }).records;
-    const items = Array.from({ length: 500 }, (_, i) => ({ id: String(i), parent: i ? "0" : null }));
+    const items = Array.from({ length: 500 }, (_, i) => ({
+      id: String(i),
+      parent: i ? "0" : null,
+      links: i === 499 ? ["0", "0"] : [],
+    }));
     await records.commit({
       operationId: "seed",
       edits: items.map((item) => ({ recordId: `item/${item.id}`, replace: item })),
@@ -37,6 +41,7 @@ test.each([
         ...(mode === "legacy" ? { legacyRecordPrefix: "old/" } : {}),
         fields: {
           id: { path: ["id"], type: "string", derive },
+          links: { path: ["links"], type: "array", derive },
           parent: { path: ["parent"], type: "string", derive },
           label: { path: ["label"], type: "string" },
           path: { path: ["path"], type: "string" },
@@ -64,6 +69,13 @@ test.each([
     const related = await records.query({ ...query, fields: ["parentLabel", "path"] });
     expect(related.records[0]?.fields).toEqual({ parentLabel: "X-1", path: "X-1 / X-500" });
     expect(sizes.pop()).toBeLessThanOrEqual(3);
+    for (const op of ["contains", "containedBy"] as const) {
+      const forward = op === "contains";
+      const on = [{ sourceField: forward ? "links" : "id", relatedField: forward ? "id" : "links", op }];
+      const linked = await records.query({ index: "tree", fields: ["id"], where: { exists: { index: "tree", on } } });
+      expect(linked.records.map((row) => row.fields.id)).toEqual([forward ? "499" : "0"]);
+      expect(sizes.pop()).toBeLessThanOrEqual(501);
+    }
     expect((await records.aggregate({ index: "tree" })).count).toBe(500);
     expect((await records.aggregate({ index: "tree", groupBy: ["parent"] })).groups).toEqual([
       { value: ["0"], count: 499 },

@@ -15,7 +15,7 @@ import { queryField, typedFieldValue } from "./record-query-field";
 // evaluator always checks joins and identity visibility itself.
 export type QuerySource =
   | StorageRecord[]
-  | ((index: StorageRecordIndex, equalities: { field: string; value: Json }[]) => Iterable<StorageRecord>);
+  | ((index: StorageRecordIndex, joins: { field: string; value: Json; op?: string }[]) => Iterable<StorageRecord>);
 type Lookup = { relatedField: string; op?: string; value: Json | undefined };
 export function* relatedRecords(
   records: QuerySource,
@@ -24,9 +24,8 @@ export function* relatedRecords(
   identities?: Pick<QueryIdentities, "get">,
 ) {
   if (joins.some((join) => join.value == null)) return;
-  const conditions = joins.flatMap((join) =>
-    join.op === "contains" || join.op === "containedBy" ? [] : [{ field: join.relatedField, value: join.value! }],
-  );
+  if (joins.some((join) => join.op === "contains" && (!Array.isArray(join.value) || !join.value.length))) return;
+  const conditions = joins.map((join) => ({ field: join.relatedField, value: join.value!, op: join.op }));
   const candidates = typeof records === "function" ? records(index, conditions) : records;
   for (const row of candidates) {
     if (row.deleted || (Array.isArray(records) && !indexedRecordMatches(index, row, records))) continue;

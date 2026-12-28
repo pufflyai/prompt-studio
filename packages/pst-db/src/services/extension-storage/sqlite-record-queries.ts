@@ -26,7 +26,7 @@ import type {
 } from "pst-sync-contracts";
 import { sqliteRead } from "../../db/sqlite/driver";
 import { decodeProjectionValue } from "./record-projection-codec";
-import { scalarField, scalarSelection, scope } from "./sqlite-selection";
+import { joinField, scalarField, scalarSelection, scope } from "./sqlite-selection";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 
 type Resolve = (name: string) => Promise<StorageRecordIndex>;
@@ -60,6 +60,40 @@ function identities(db: Database, owner: StorageOwner) {
       const row = rows.get(owner.workbenchId, owner.extensionId, kind, id);
       return row ? { shorthand: row.shorthand, aliases: JSON.parse(row.aliases) as string[] } : undefined;
     },
+  };
+}
+
+function stringKeys(raw: string, reverse: boolean) {
+  const value = decodeProjectionValue(JSON.parse(raw));
+  const entries = reverse && Array.isArray(value) ? value : [value];
+  return entries.filter((entry): entry is string => typeof entry === "string");
+}
+
+function joinTargets(db: Database, owner: StorageOwner) {
+  // A membership join needs one pass over the target keys per query. Keep
+  // record IDs only. Reading candidate bodies stays lazy, including self joins.
+  const buckets = new Map<string, Map<string, string[]>>();
+  return function targets(target: StorageRecordIndex, field: string, reverse: boolean) {
+    const key = JSON.stringify([target.name, field, reverse]);
+    const cached = buckets.get(key);
+    if (cached) return cached;
+    const { where, params } = scope(owner, target);
+    const column = joinField(target, field, params);
+    if (!column) return;
+    const ids = new Map<string, string[]>();
+    const rows = db.query<{ record_id: string; join_key: string | null }, SQLQueryBindings[]>(
+      `WITH candidates AS (SELECT record_id,value,query_values FROM records WHERE ${where}) SELECT record_id,${column} AS join_key FROM candidates records`,
+    );
+    for (const row of rows.iterate(...params)) {
+      if (row.join_key === null) continue;
+      for (const entry of stringKeys(row.join_key, reverse)) {
+        const matches = ids.get(entry) ?? [];
+        matches.push(row.record_id);
+        ids.set(entry, matches);
+      }
+    }
+    buckets.set(key, ids);
+    return ids;
   };
 }
 
@@ -98,12 +132,30 @@ function selection(
       statement.finalize();
     }
   }
-  // Evaluate related fields only when read. Nested iterators need independent
-  // statements, even for a self-reference to the same collection.
+  const targets = joinTargets(db, owner);
   const predicate = createQueryPredicate(
-    (target, equalities) => {
+    (target, joins) => {
+      for (const { field, value, op } of joins) {
+        const reverse = op === "containedBy";
+        if (target.fields[field]?.type !== (reverse ? "array" : "string")) continue;
+        const ids = targets(target, field, reverse);
+        if (!ids) continue;
+        const keys = op === "contains" && Array.isArray(value) ? value : [value];
+        const matches = new Set(keys.flatMap((key) => (typeof key === "string" ? (ids.get(key) ?? []) : [])));
+        if (!matches.size) return [];
+        const { where, params } = scope(owner, target);
+        params.push(JSON.stringify([...matches]));
+        return scan(
+          target,
+          undefined,
+          { clause: `${where} AND record_id IN (SELECT value FROM json_each(?))`, params },
+          true,
+        );
+      }
       const plan = scalarSelection(owner, target, {
-        all: equalities.map(({ field, value }) => ({ field, value, op: "eq" })),
+        all: joins
+          .filter((join) => join.op !== "contains" && join.op !== "containedBy")
+          .map(({ field, value }) => ({ field, value, op: "eq" })),
       });
       return scan(target, undefined, plan, true);
     },
