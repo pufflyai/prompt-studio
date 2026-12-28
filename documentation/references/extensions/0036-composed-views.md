@@ -158,7 +158,7 @@ Buttons share one row with the tabs. The row ends with the saved views, search a
 
 `Tabs` is the whole main content of a view, so nothing else goes above or below it. Actions and panels can stand beside it. `Activity` and further `Tabs` cannot go with it, and a `Tab` or a `Panel` cannot hold `Tabs`.
 
-The page's URL keeps the selected section as `tab`. To link to a section, name it in the target: `{ kind: "page", page: workspacePage.ref, resource, tab: "changes" }`. If the section no longer exists, the first one opens.
+The page's URL keeps the selected section as `tab`. To link to a section, name it in the target: `{ kind: "page", page: workspacePage.ref, resource, tab: "changes" }`. If the section no longer exists, the page opens with its `default` section.
 
 ## Actions on a resource
 

@@ -47,10 +47,11 @@ export const restoreOwnedPlacementState = (input: {
           position: candidate.position,
           pageContext: candidate.pageContext,
           title: candidate.title,
-          ...(candidate.tabRetention === "preview" && candidate.relatedSource
+          ...(candidate.tabRetention !== "persistent" && candidate.relatedSource
             ? { relatedSource: candidate.relatedSource }
             : {}),
-          open: candidate.tabRetention === "preview" ? ("preview" as const) : ("pin" as const),
+          // Only a pinned tab is saved as persistent. A panel that kept to one item saved no retention.
+          open: candidate.tabRetention === "persistent" ? ("pin" as const) : ("preview" as const),
         },
       ];
     });

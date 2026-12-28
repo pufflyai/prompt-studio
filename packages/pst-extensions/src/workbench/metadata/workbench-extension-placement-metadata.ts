@@ -22,26 +22,42 @@ const slotItemRecord = (item: PageSlotItem, extensionId: string): SlotRecord["it
         kind: "binding",
         binding: { ...bindingRecord(item.binding, extensionId), cardinality: item.binding.cardinality },
       };
+type RuntimePage = ExtensionRuntime["pages"][number];
+const showsPageResource = (
+  { contribution, extensionId }: ExtensionRuntime["placements"][number],
+  page: RuntimePage,
+) => {
+  const { item, region, mode } = contribution;
+  const { resource, main, mode: pageMode } = page.contribution;
+  if (extensionId !== page.extensionId || region === "main" || item.kind !== "binding") return false;
+  if (!resource || main.kind !== "view" || contributionRefId(mode) !== contributionRefId(pageMode)) return false;
+  const shown = item.binding.kinds.map((kind) => contributionRefId(kind));
+  return resource.kinds.every((kind) => shown.includes(contributionRefId(kind)));
+};
 /** The panel that a page's tab moves to and from. Without a declared one, it is the only side or bottom panel of the
- * extension that shows the page's kinds of resource and that no other page names. */
-const panelViewOf = (runtime: ExtensionRuntime, page: ExtensionRuntime["pages"][number]) => {
-  const { main, mode, panelView, resource } = page.contribution;
-  if (panelView || !resource || main.kind !== "view") return panelView;
-  const kinds = resource.kinds.map((kind) => contributionRefId(kind));
+ * extension that shows the page's kinds of resource and that no other page names. When several pages could use that
+ * panel, it belongs to the one with the same view. */
+const panelViewOf = (runtime: ExtensionRuntime, page: RuntimePage) => {
+  if (page.contribution.panelView) return page.contribution.panelView;
   const named = runtime.pages.flatMap(({ contribution }) =>
     contribution.panelView ? [contributionRefId(contribution.panelView)] : [],
   );
-  const panels = runtime.placements.filter(({ contribution, extensionId }) => {
-    const { item, region, ref } = contribution;
-    if (extensionId !== page.extensionId || region === "main" || item.kind !== "binding") return false;
-    const shown = item.binding.kinds.map((kind) => contributionRefId(kind));
-    return (
-      contributionRefId(contribution.mode) === contributionRefId(mode) &&
-      kinds.every((kind) => shown.includes(kind)) &&
-      !named.includes(contributionRefId(ref))
-    );
-  });
-  return panels.length === 1 ? panels[0]!.contribution.ref : undefined;
+  const [panel, ...others] = runtime.placements.filter(
+    (placement) => showsPageResource(placement, page) && !named.includes(contributionRefId(placement.contribution.ref)),
+  );
+  if (!panel || others.length) return undefined;
+  const { item, ref } = panel.contribution;
+  const candidates = runtime.pages.filter(
+    (candidate) => !candidate.contribution.panelView && showsPageResource(panel, candidate),
+  );
+  if (candidates.length === 1) return ref;
+  const sameView = candidates.filter(
+    ({ contribution: { main } }) =>
+      main.kind === "view" &&
+      item.kind === "binding" &&
+      contributionRefId(main.view) === contributionRefId(item.binding.view),
+  );
+  return sameView.length === 1 && sameView[0] === page ? ref : undefined;
 };
 const tabRecord = (tab: RuntimePlacementTab | undefined, extensionId: string) =>
   tab

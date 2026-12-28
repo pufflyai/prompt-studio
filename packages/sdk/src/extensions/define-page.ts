@@ -16,7 +16,7 @@ import type {
 import { validatePageParamDefinitions } from "pst-api-contracts/extension-kernel";
 import type { NoExtraFields } from "./define-contribution";
 
-/** A route and the view it opens. The person using the app decides whether pages open in tabs. */
+/** A route and the view it opens. */
 export interface PageDefinition {
   readonly id: string;
   readonly title: Localizable<string>;
@@ -64,7 +64,7 @@ const createPage = (definition: PageDefinition) => {
     ...(reuseViewForResources !== undefined && { reuseViewForResources }),
   };
   const slots: readonly PageSlot[] = [];
-  const panels: Readonly<Record<string, PageSlotRef>> = {};
+  const panels: Readonly<Record<never, PageSlotRef>> = {};
   return { ...page, ref: { kind: "page" as const, id: definition.id }, main, slots, panels };
 };
 

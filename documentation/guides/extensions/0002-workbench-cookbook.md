@@ -61,7 +61,7 @@ For a callback that refers to a page defined later, give the callback its public
 
 [Zipline](../../../.pstdio/extensions/extension-lab/src/examples/zipline.ts) declares a Side inspector with a resource binding.
 
-Set `openOn: "page-resource"` when the inspector should open on matching page navigation. To inspect a row while keeping the route, call `ctx.navigation.open()` with a panel target that names the inspector and the row's resource. A panel target is valid while its page or mode owns the active location. To enter that owner and open its inspector together, use a compound page-and-panel target.
+For an inspector that follows the selection on one page, put a `Panel` in the page's view. To inspect a row in a tab that stays across pages, call `ctx.navigation.open()` with a panel target that names the inspector and the row's resource. A panel target is valid while its page or mode owns the active location. To enter that owner and open its inspector together, use a compound page-and-panel target.
 
 Explicit tab presentation wins over the resource label. Accessible close actions use that same label. Closing one inspector leaves other instances intact.
 

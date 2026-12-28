@@ -20,6 +20,7 @@ const view = defineView({
   title: "Parcel",
   body: { kind: "webview", entry: packageAsset("./parcel.tsx", "file:///fake/lab/") },
 });
+const list = { ...view, id: "list", ref: { ...view.ref, id: "list" } };
 const home = definePage({ id: "home", title: "Home", path: "home", mode, view: view.ref });
 const page = definePage({
   id: "parcel",
@@ -53,7 +54,7 @@ const metadataOf = (input: { pages: (typeof page)[]; placements: object[] }) => 
       },
       definition: defineExtension({
         resourceKinds: [parcel],
-        views: [view],
+        views: [view, list],
         pages: [home, ...input.pages],
         placements: input.placements as ReturnType<typeof panel>[],
       }),
@@ -84,6 +85,20 @@ test("a page is not linked when the panel is unclear, in Main, or named by anoth
     ["home", undefined],
     unlinked,
     ["named", "details"],
+  ]);
+});
+
+test("a panel that several pages could use belongs to the page with the same view", () => {
+  const requests = { ...page, id: "requests", path: "requests", ref: { ...page.ref, id: "requests" } };
+  const other = { ...requests, main: { ...requests.main, view: list.ref } };
+  const linksOf = (pages: (typeof page)[]) => panelViews({ pages, placements: [panel("details")] }).slice(1);
+  expect(linksOf([other, page])).toEqual([
+    ["requests", undefined],
+    ["parcel", "details"],
+  ]);
+  expect(linksOf([requests, page])).toEqual([
+    ["requests", undefined],
+    ["parcel", undefined],
   ]);
 });
 

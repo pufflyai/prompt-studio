@@ -17,13 +17,21 @@ interface Props {
   renderChild: RenderChildView;
 }
 
+/** A panel beside the sections can have the same id as one of them. */
+const sectionInstanceId = (instance: WorkbenchPanelRenderInput["instance"], id: string) =>
+  `${instance.instanceId}:tab:${id}`;
+
 /** The page's URL names its section. A view that is not the open page keeps the section it last showed. */
 const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
   const [kept, setKept] = useState<string>();
   const ownsPage = !instance.viewPanelPath?.length;
   const routed = useWorkbenchStore(
     workbench.pages.store,
-    (state) => ownsPage && isPageContent(state.pages[state.activePageId ?? ""], instance.placementIdentity),
+    (state) =>
+      ownsPage &&
+      isPageContent(state.pages[state.activePageId ?? ""], instance.placementIdentity) &&
+      // Pages of other resources stay mounted behind the open one.
+      resourceKey(state.location?.resource) === resourceKey(instance.resource),
   );
   const routedTab = useWorkbenchStore(workbench.pages.store, (state) => state.location?.tab);
   const selected = routed ? routedTab : kept;
@@ -89,7 +97,7 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
         {tabs.map(({ id }) => (
           <ControlSlot
             key={id}
-            name={`view-actions:${instance.instanceId}:${id}`}
+            name={`view-actions:${sectionInstanceId(instance, id)}`}
             flexShrink="0"
             hidden={id !== active.id}
           />
@@ -111,11 +119,11 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
                     statusBar: false,
                     instance: {
                       ...instance,
-                      instanceId: `${instance.instanceId}:${tab.id}`,
+                      instanceId: sectionInstanceId(instance, tab.id),
                       panelId: tab.viewId,
                       viewId: tab.viewId,
                       // Reads and saved state belong to a placement and this path.
-                      viewPanelPath: [...(instance.viewPanelPath ?? []), tab.id],
+                      viewPanelPath: [...(instance.viewPanelPath ?? []), `tab:${tab.id}`],
                       menuOwnerWidgetId: instance.menuOwnerWidgetId ?? instance.instanceId,
                       tab: undefined,
                     },
@@ -131,8 +139,13 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
   );
 };
 
-/** Another resource starts with the section its link names, and loads the others again. */
+/** Another resource starts with the section its link names, and loads the others again unless the page reuses its view. */
 export const ViewTabs = (props: Props) => {
-  const { resource } = props.input.instance;
-  return <ViewTabSections key={resource ? resourceKey(resource) : ""} {...props} />;
+  const { workbench, instance } = props.input;
+  const { resource, placementIdentity: owner } = instance;
+  const reused = useWorkbenchStore(workbench.pages.store, ({ pages }) => {
+    const main = owner?.kind === "page" ? pages[owner.pageId]?.main : undefined;
+    return main?.kind === "view" && main.reuseViewForResources;
+  });
+  return <ViewTabSections key={resource && !reused ? resourceKey(resource) : ""} {...props} />;
 };
