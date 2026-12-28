@@ -29,3 +29,13 @@ test("a long extension error scrolls inside its popover and keeps its actions vi
   expect(viewportBox.y).toBeGreaterThanOrEqual(popoverBox.y);
   expect(viewportBox.y + viewportBox.height).toBeLessThanOrEqual(popoverBox.y + popoverBox.height);
 });
+
+// Critical: opening the popover from the keyboard must land on its recovery action, not outside it.
+test("a short extension error opens from the keyboard with Copy error focused", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pst-dashboard/src/modules/extensions/components/extensions-panel.canvas.tsx#FailedLocalExtension",
+  );
+  await preview.getByTestId("extension-health-trigger").press("Enter");
+  await expect(preview.getByTestId("extension-health-popover").getByTestId("extension-copy-error")).toBeFocused();
+});

@@ -6,6 +6,10 @@ import type { AgentInfo } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { loadErrorClipboardText, loadErrorField } from "./extension-load-error";
 
+// The viewport is focusable until it measures its content. Without data-no-autofocus, a short
+// message takes the popover's initial focus and then drops it.
+const messageViewportProps = { minH: "0", flex: "1", "data-no-autofocus": "" };
+
 export interface ExtensionHealthPopoverProps {
   extension: ProjectExtensionInstance;
   diagnostics: ExtensionDiagnostic[];
@@ -85,7 +89,7 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
                   )}
                 </HStack>
 
-                <ScrollArea minH="0" viewportProps={{ minH: "0", flex: "1" }}>
+                <ScrollArea minH="0" viewportProps={messageViewportProps}>
                   <Stack paddingX="md" paddingY="sm" gap="2xs">
                     {failed && (
                       <>
