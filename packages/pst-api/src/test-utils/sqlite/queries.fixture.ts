@@ -1,11 +1,15 @@
 import { isDeepStrictEqual } from "node:util";
 import type { openRecordStore } from "pst-db/test-fixtures";
 import {
+  aggregateOptions,
   collectionRecordPrefix,
+  compareAggregateGroups,
   encodeQueryCursor,
   prepareRecordQuery,
   requestedRecordIndex,
   typedFieldValue,
+  validateComputedConditions,
+  validatePredicate,
 } from "pst-sync/records";
 import type {
   Json,
@@ -15,13 +19,14 @@ import type {
   StorageRecordIndex,
   StorageRecordQuery,
 } from "pst-sync-contracts";
+import { filteredAggregate, selection } from "./selection.fixture";
 
-function selected(where?: StoragePredicate): string | undefined {
+function selected(where?: StoragePredicate): string | null | undefined {
   if (!where) return;
   if ("all" in where && where.all.length === 1) return selected(where.all[0]);
   if ("field" in where && where.field === "statusId" && where.op === "eq" && typeof where.value === "string")
     return where.value;
-  throw Error("Unsupported filter");
+  return null;
 }
 
 // A bounded test adapter for the generated current-schema project. Legacy
@@ -43,7 +48,18 @@ export function boardQueries(
       !isDeepStrictEqual(q.where, { field: "position", op: "in", value: [null, ""] })
     )
       throw Error("Unsupported position probe");
-    if (q.index === "ticket-view" && q.limit !== 0) throw Error("Unsupported view");
+    if (
+      q.index === "ticket-view" &&
+      q.limit !== 0 &&
+      !(
+        q.limit === 1 &&
+        q.fields?.length === 0 &&
+        q.orderBy?.length === 0 &&
+        !q.cursor &&
+        isDeepStrictEqual(q.where, { field: "createdCalendarOnly", op: "eq", value: true })
+      )
+    )
+      throw Error("Unsupported view");
 
     if (q.related || q.textOrder || q.dependencyOrder || q.offset || Object.keys(q.formats ?? {}).length)
       throw Error("Unsupported query");
@@ -87,34 +103,23 @@ export function boardQueries(
       const index = requestedRecordIndex(resolve(q.index), q);
       validate(q);
       const prepared = await prepareRecordQuery(owner, index, q, revision, resolve);
-      const { limit, fields, identity, after } = prepared;
+      const { limit, fields } = prepared;
       const result: StorageQueryPage = { records: [], cursor: null, revision };
       if (!limit) return result;
-      if (q.index === "ticket-missing-position" || q.index === "unmigrated-planner-tickets") return result;
+      if (["ticket-missing-position", "unmigrated-planner-tickets", "ticket-view"].includes(q.index)) return result;
       if (q.index === "definitions:ticket-statuses" || q.index === "definitions:ticket-tags") {
         return lookup(q, index, prepared, revision);
       }
-      checkOrder(q, index);
-      const group = selected(q.where);
-      if (after && typeof after.values[0] !== "string") throw Error("Invalid cursor");
-      const page = db.page(
-        limit,
-        after ? { position: String(after.values[0]), id: after.recordId, revision, group } : undefined,
-        group,
-      );
+      const page = readPage(db, q, index, prepared, revision, checkOrder);
       result.records = await ticketRows(db, page.rows, fields);
       if (db.revision() !== revision) throw Error("Stale page");
-      if (page.next)
-        result.cursor = encodeQueryCursor({ identity, revision, values: [page.next.position], recordId: page.next.id });
+      result.cursor = page.cursor;
       return result;
     },
     async aggregate(q: StorageAggregateQuery) {
       check();
       if (
         q.index !== "ticket-view-native" ||
-        !Array.isArray(q.groupBy) ||
-        q.groupBy.length !== 1 ||
-        q.groupBy[0] !== "@group:status" ||
         q.metrics ||
         q.statistics ||
         q.fingerprint ||
@@ -122,9 +127,14 @@ export function boardQueries(
         Object.keys(q.formats ?? {}).length
       )
         throw Error("Unsupported aggregate");
-      const field = requestedRecordIndex(resolve(q.index), q).fields["@group:status"];
-      if (!field) throw Error("Missing group");
+      const index = requestedRecordIndex(resolve(q.index), q);
+      aggregateOptions(index, q);
+      validateComputedConditions(index, resolve);
+      validatePredicate(index, q.where, 0, resolve);
       const filter = selected(q.where);
+      if (filter === null || !isDeepStrictEqual(q.groupBy, ["@group:status"])) return filteredAggregate(db, q, index);
+      const field = index.fields["@group:status"];
+      if (!field) throw Error("Missing group");
       const { revision, groups } = db.page(1);
       const counts = new Map<Json, number>();
       let count = 0;
@@ -139,7 +149,13 @@ export function boardQueries(
         count += row.count;
       }
       if (counts.size > (q.groupLimit ?? 500)) throw Error("Too many groups");
-      return { revision, count, groups: [...counts].map(([value, count]) => ({ value: [value], count })) };
+      return {
+        revision,
+        count,
+        groups: [...counts]
+          .map(([value, count]) => ({ value: [value], count }))
+          .sort((a, b) => compareAggregateGroups(q, a.value, b.value)),
+      };
     },
   };
 }
@@ -178,4 +194,52 @@ async function ticketRows(
       return { recordId: row.id, revision: record.revision, fields: requested };
     }),
   );
+}
+
+function readPage(
+  db: ReturnType<typeof openRecordStore>,
+  q: StorageRecordQuery,
+  index: StorageRecordIndex,
+  prepared: Awaited<ReturnType<typeof prepareRecordQuery>>,
+  revision: string,
+  checkOrder: (q: StorageRecordQuery, index: StorageRecordIndex) => void,
+) {
+  const { limit, identity, after } = prepared;
+  if (
+    q.index === "ticket-view-native" &&
+    isDeepStrictEqual(index.orderBy, [
+      { field: "createdInstant", direction: "desc" },
+      { field: "position", direction: "asc" },
+    ])
+  ) {
+    const instant = after?.values[0],
+      position = after?.values[1];
+    if (after && (typeof instant !== "number" || !Number.isSafeInteger(instant) || typeof position !== "string"))
+      throw Error("Invalid cursor");
+    const { rows, next } = db.selection.ordered(
+      selection(index, q.where).select,
+      "$.createdInstant",
+      limit,
+      after ? { instant: Number(instant), position: String(position), id: after.recordId } : undefined,
+    );
+    return {
+      rows,
+      cursor: next
+        ? encodeQueryCursor({ identity, revision, values: [next.instant, next.position], recordId: next.id })
+        : null,
+    };
+  }
+  checkOrder(q, index);
+  const group = selected(q.where);
+  if (group === null) throw Error("Unsupported position filter");
+  if (after && typeof after.values[0] !== "string") throw Error("Invalid cursor");
+  const { rows, next } = db.page(
+    limit,
+    after ? { position: String(after.values[0]), id: after.recordId, revision, group } : undefined,
+    group,
+  );
+  return {
+    rows,
+    cursor: next ? encodeQueryCursor({ identity, revision, values: [next.position], recordId: next.id }) : null,
+  };
 }

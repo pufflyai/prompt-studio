@@ -30,10 +30,18 @@ export function validateMetadata(id: string, value: Json) {
   return true;
 }
 
-export async function seedMetadata(db: Owner, instance: string) {
+export async function seedMetadata(db: Owner, instance: string, tags: { id: string; sortOrder: number }[] = []) {
   const scope = { extension_instance_id: instance, scope_type: "project", scope_id: "p" };
   const storage = db.legacy({ check: () => {}, validate: checkMetadata, write: (run) => run() });
   for (const [key, value_json] of settings) await storage.setKv({ ...scope, key, value_json });
+  for (const tag of tags)
+    await storage.setCollectionItem({
+      ...scope,
+      collection: "ticket-tags",
+      item_id: tag.id,
+      value_json: tag,
+      sort_order: tag.sortOrder,
+    });
   for (const status of DEFAULT_STATUSES)
     await storage.setCollectionItem({
       ...scope,

@@ -27,6 +27,7 @@ import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
 import { assetsFor, decision, track } from "./pending";
 import { key, readers } from "./record-pages";
+import { selectionReader } from "./selection";
 
 interface Slice {
   position: string;
@@ -317,6 +318,7 @@ export function openRecordStore({
     commit,
     commands,
     namespacePage,
+    selection: selectionReader(db),
     legacy: legacyRecords({ read, revision, namespacePage, saveGroup, race }),
     revision,
     page,

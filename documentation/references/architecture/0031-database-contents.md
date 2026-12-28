@@ -61,7 +61,7 @@ These columns still hold bytes. Each needs a move or a recorded size bound; new 
 PS-1698 exercises one generated Planner project in
 `packages/pst-api/src/test-utils/sqlite`. The project list and lookup routes run in process with the same project visibility checks as the installed host. The current host storage API calls a
 test adapter. Planner uses its normal page reader and index declarations.
-The adapter accepts position order and a single status filter. The owner
+The default board uses position order and a single status filter. The owner
 maintains one ordering index and counts per group. It rejects stale cursors
 and compares the observed revision again before publishing a conditional edit.
 
@@ -121,3 +121,25 @@ generated project with no published packages. The relay fixture rejects
 writes that need publication state. Notifications reach listeners on
 the writing handle only. General extension migrations and published
 package selection remain untested.
+
+### Saved Planner view
+
+The second query path measures a saved view with archive, status and
+priority filters, a text search and newest-first ordering. It reads a
+projection of each card, with a numeric creation time for ordering.
+SQLite sorts the matching keys and reads at most one extra result.
+Equal creation times use position and then record ID. Each cursor carries
+all three keys and the revision.
+
+Filter counts use the same predicates as pages. For dependency counts
+SQLite builds two temporary sets of active ticket links. The Planner SDK
+can request several counts for the same filter. Each request scans the
+summaries again. Another ordering index would leave those counts unchanged.
+This cost grows with the project and needs measurement in a worker before
+desktop use.
+
+The study accepts flat generated tickets with instant creation dates.
+It has no review records, placements or blocked reasons. Legacy dates,
+general related queries, arbitrary sorting and multi-select statistics
+need separate support. The test exercises the extension reader in process.
+It does not run the packaged B6 journey.

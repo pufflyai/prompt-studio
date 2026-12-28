@@ -37,6 +37,8 @@ const summary = [
   "statusId",
   "tags",
   "createdAt",
+  "createdInstant",
+  "blockedReason",
   "updatedAt",
   "dependsOn",
   "position",
@@ -65,6 +67,10 @@ export function projectCard(identity: (id: string) => { shorthand: string } | nu
       typeof id !== "string" ||
       recordId !== namespace(`ticket:${id}`) ||
       fields.parentId !== null ||
+      typeof fields.createdInstant !== "number" ||
+      typeof fields.createdAt !== "string" ||
+      fields.createdAt.length === 10 ||
+      fields.blockedReason !== null ||
       typeof position !== "string" ||
       typeof statusId !== "string"
     )
@@ -80,7 +86,7 @@ function records(root: string, numbers: ReturnType<typeof allocations>, authorit
     authority,
     scope: { ...owner, accountId: "account" },
     path: join(root, "records.sqlite"),
-    layout: "cards/1",
+    layout: "cards/2",
     project: projectCard(numbers.identity),
     verifyComplete: async () => {
       throw Error("No file service");
@@ -107,15 +113,19 @@ export function ticket(i: number) {
   };
 }
 
-export async function createProject(root: string, count: number, authority: Authority = "relay") {
-  return initialize(root, count, authority);
+interface Seed {
+  ticket: (i: number) => { recordId: string; replace: Json };
+  tags: { id: string; sortOrder: number }[];
+}
+export async function createProject(root: string, count: number, authority: Authority = "relay", seed?: Seed) {
+  return initialize(root, count, authority, seed);
 }
 
 export async function createImportShell(root: string) {
   return initialize(root, undefined, "local");
 }
 
-async function initialize(root: string, count: number | undefined, authority: Authority) {
+async function initialize(root: string, count: number | undefined, authority: Authority, seed?: Seed) {
   if (
     existsSync(numbersPath(root)) ||
     existsSync(join(root, "core.sqlite")) ||
@@ -141,12 +151,12 @@ async function initialize(root: string, count: number | undefined, authority: Au
   using numbers = allocations(root, authority);
   using db = records(root, numbers, authority);
   if (count === undefined) return;
-  await seedMetadata(db, instance);
+  await seedMetadata(db, instance, seed?.tags);
   for (let i = 0; i < count; i += 50) {
     await numbers.reserve(Array.from({ length: Math.min(count - i, 50) }, (_, j) => `row-${i + j}`));
     await db.commit({
       operationId: `seed${i}`,
-      edits: Array.from({ length: Math.min(count - i, 50) }, (_, j) => ticket(i + j)),
+      edits: Array.from({ length: Math.min(count - i, 50) }, (_, j) => (seed?.ticket ?? ticket)(i + j)),
     });
   }
   core.run("INSERT INTO manifest VALUES(1,?)", [JSON.stringify([numbers.incarnation, db.incarnation])]);
