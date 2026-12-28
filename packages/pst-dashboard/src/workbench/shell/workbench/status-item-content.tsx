@@ -77,7 +77,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   };
   const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
   const content = useRef<HTMLDivElement>(null);
-  const tree = view?.body.kind === "tree";
+  const isTree = view?.body.kind === "tree";
   const headerViewId = view?.header?.viewId;
   // A view with a toolbar keeps its buttons there, and floating ones lie over the content.
   const hasControls =
@@ -88,7 +88,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
         (child.kind === "action" && child.subject === "view" && child.placement !== "floating"),
     );
   const active = useContext(ViewActivityContext);
-  const tree = view?.body.kind === "tree" && !view.body.searchable;
+  const nonSearchableTree = isTree && !view.body.searchable;
   // Mount with the warm snapshot on first open, then let Activity retain scroll and loaded pages.
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
@@ -96,7 +96,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
     <Popover.Root
       open={open}
       onOpenChange={(event) => onOpenChange(event.open)}
-      initialFocusEl={tree ? () => content.current : undefined}
+      initialFocusEl={isTree ? () => content.current : undefined}
       variant="widget"
       lazyMount={false}
       unmountOnExit={false}
@@ -106,20 +106,20 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
       }}
     >
       {children}
-      {active && props.shown && tree ? (
+      {active && props.shown && nonSearchableTree ? (
         <StatusTreeRead workbench={workbench} placement={detail} viewId={viewId} />
       ) : null}
       <Portal>
         {/* A closed popover still lays out its iframe so it can report its height. */}
         <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
-            <ControlSlotProvider>
           <Popover.Content
             ref={content}
             w={width ? `${width}px` : undefined}
             aria-label={detail.title}
             hidden={false}
-            onKeyDown={tree ? enterTree : undefined}
+            onKeyDown={isTree ? enterTree : undefined}
           >
+            <ControlSlotProvider>
               {/* A view with controls of its own gets a titled header, like the panel tab it replaces. */}
               {headerViewId || hasControls ? (
                 <PopoverHeader
@@ -154,7 +154,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
                 <ViewActivityContext value={open}>
                   <UiScopeActivity active={open}>
                     <PopoverWidthContext value={setWidth}>
-                      {opened || !tree ? (
+                      {opened || !nonSearchableTree ? (
                         <WorkbenchWidgetHost
                           workbench={workbench}
                           region="main"
