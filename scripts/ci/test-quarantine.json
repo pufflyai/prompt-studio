@@ -1,5 +1,25 @@
 [
   {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
+    "name": "switching projects preserves an open popover's unfinished input",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057077",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349663529"
+    ],
+    "removalCriteria": "Restore after repairing the disappearing popover and observing first-attempt Apple Silicon Chromium coverage of the original project switches, draft assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "toHaveValue",
+      "getByRole('textbox', { name: 'A popover draft', exact: true })",
+      "Expected: \"Unfinished popover input\"",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
     "name": "turning off Teams closes the open administration view and keeps Cloud available",
