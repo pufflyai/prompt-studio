@@ -1,6 +1,8 @@
 import { Box, Button, Text } from "@chakra-ui/react";
 import type { ResourceLiveResult, ResourceLiveUpdate } from "@pstdio/sdk/extensions";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { type Highlight, Marks } from "./board-marks";
+import { type People, useBoardMotion } from "./board-motion";
 import {
   type BoardEvents,
   type BoardState,
@@ -8,13 +10,12 @@ import {
   followSession,
   type LiveBoardAdapter,
   presenterView,
-  screenPoint,
 } from "./board-state";
 import type { CanvasCamera, CanvasPoint } from "./canvas.types";
 import { ResourceParticipants } from "./resource-participants";
 
 type Update = ResourceLiveUpdate<BoardState, BoardEvents>;
-type People = Extract<Update, { kind: "snapshot" }>["people"];
+
 interface LiveBoardProps {
   viewport: RefObject<HTMLElement | null>;
   board: LiveBoardAdapter;
@@ -24,79 +25,6 @@ interface LiveBoardProps {
     close(): void;
   };
 }
-type Highlight = { id: string; name: string };
-
-const Marks = ({
-  people,
-  pointers,
-  board,
-  highlight,
-}: {
-  pointers: boolean;
-  people: People;
-  board: LiveBoardAdapter;
-  highlight?: Highlight;
-}) => {
-  const { camera } = board.read();
-  const outline = (id: string, label: string, position?: CanvasPoint, flash = false) => {
-    const bounds = board.bounds(id);
-    if (!bounds) return null;
-    const { x, y } = position ?? bounds;
-    const point = screenPoint(camera, x, y);
-    return (
-      <Box
-        position="absolute"
-        left={`${point.x}px`}
-        top={`${point.y}px`}
-        width={`${bounds.width * camera.zoom}px`}
-        height={`${bounds.height * camera.zoom}px`}
-        borderWidth={flash ? "4px" : "2px"}
-        data-drag-preview={position ? id : undefined}
-        borderStyle={position ? "dashed" : "solid"}
-        borderColor={flash ? "fg.warning" : "border.accent"}
-        borderRadius="sm"
-      >
-        <Text textStyle="paragraph/XS/regular" bg="bg.inverted" color="fg.inverted" px="xs" width="fit-content">
-          {label}
-        </Text>
-      </Box>
-    );
-  };
-  return (
-    <Box position="absolute" inset="0" pointerEvents="none" overflow="hidden" zIndex="2">
-      {people.flatMap((person) =>
-        person.views.map(({ viewId, state }) => {
-          if (!state) return null;
-          const point = state.x !== null && state.y !== null ? screenPoint(camera, state.x, state.y) : undefined;
-          return (
-            <Box key={viewId}>
-              {state.dragging && state.left !== null && state.top !== null
-                ? outline(state.dragging, person.displayName, { x: state.left, y: state.top })
-                : state.selected && outline(state.selected, person.displayName)}
-              {pointers && point && (
-                <Text
-                  position="absolute"
-                  left={`${point.x}px`}
-                  top={`${point.y}px`}
-                  whiteSpace="nowrap"
-                  bg="bg.inverted"
-                  color="fg.inverted"
-                  px="xs"
-                  borderRadius="sm"
-                  textStyle="paragraph/XS/regular"
-                >
-                  ↖ {person.displayName}
-                </Text>
-              )}
-            </Box>
-          );
-        }),
-      )}
-      {highlight && outline(highlight.id, `${highlight.name} highlighted`, undefined, true)}
-    </Box>
-  );
-};
-
 const useFollow = (board: LiveBoardAdapter, people: People) => {
   const [following, follow] = useState<string>();
   const [previous, remember] = useState<CanvasCamera>();
@@ -109,19 +37,25 @@ const useFollow = (board: LiveBoardAdapter, people: People) => {
     [board],
   );
   const target = people.flatMap((p) => p.views).find((v) => v.viewId === following)?.state;
+  const current = useRef(target);
+  const apply = useEffectEvent((state: typeof target) => {
+    const status = update.current(board, state);
+    if (status === "navigated") restore.current = undefined;
+    if (status !== "following") follow(undefined);
+  });
+  useLayoutEffect(() => {
+    current.current = target;
+    if (!following) return;
+    apply(target);
+  }, [following, target]);
   useEffect(() => {
     if (!following) return;
     const stop = () => follow(undefined);
-    const apply = () => {
-      const status = update.current(board, target);
-      if (status === "navigated") restore.current = undefined;
-      if (status !== "following") stop();
-    };
+
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") stop();
     };
-    apply();
-    const unsubscribe = board.subscribe(apply);
+    const unsubscribe = board.subscribe(() => apply(current.current));
     const off = board.onFrameInput?.((input) => {
       if (input === "escape") stop();
     });
@@ -131,7 +65,7 @@ const useFollow = (board: LiveBoardAdapter, people: People) => {
       unsubscribe();
       window.removeEventListener("keydown", key, true);
     };
-  }, [following, target, board]);
+  }, [following, board]);
   return {
     following,
     onFollow: (id?: string) => {
@@ -162,7 +96,8 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
   const [revision, redraw] = useState(0);
   const [notice, announce] = useState("");
   const live = useRef<ReturnType<typeof open> | undefined>(undefined);
-  const follow = useFollow(board, people);
+  const displayed = useBoardMotion(people);
+  const follow = useFollow(board, displayed);
   useEffect(() => {
     if (!visible) return;
     let online = false;
@@ -203,6 +138,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
     if (!available || !element) return;
     let pointer: CanvasPoint | undefined;
     let frame = 0;
+    let last = 0;
     let sent = "";
     let attempt = 0;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -220,8 +156,10 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       sent = "";
       retry = setTimeout(schedule, 350);
     };
-    const update = () => {
+    const update = (time: number) => {
       frame = 0;
+      if (time - last < 30) return schedule();
+      last = time;
       const value = boardState(board.read(), broadcast ? pointer : undefined, sharing && !follow.following);
       const next = JSON.stringify(value);
       if (next !== sent) void publish(value, next);
@@ -230,6 +168,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       if (!frame) frame = requestAnimationFrame(update);
     };
     const move = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-board-revision]")) return clear();
       const bounds = element.getBoundingClientRect();
       pointer = { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
       schedule();
@@ -270,7 +209,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
   };
   return (
     <>
-      <Marks board={board} people={people} pointers={pointers} highlight={highlight} />
+      <Marks board={board} people={displayed} pointers={pointers} highlight={highlight} />
       <Box
         position="absolute"
         top="sm"
@@ -285,7 +224,11 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
           visible={visible}
           available={available}
           onVisibility={show}
-          people={people.map((p) => ({ ...p, presenting: presenterView(p.views, follow.following) }))}
+          people={people.map((p) => ({
+            ...p,
+            viewCount: p.views.length,
+            presenting: presenterView(p.views, follow.following),
+          }))}
           {...follow}
           onFollow={(id) => {
             share(false);
