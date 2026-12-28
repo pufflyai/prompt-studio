@@ -119,7 +119,7 @@ test("the project compose page links a picked session to the new conversation", 
   expect(saved.ok()).toBe(true);
   const previous = await saved.json();
   await prepareResourceActionsDashboard(page, project.id);
-  await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations/compose`);
+  await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
   const editor = page
     .locator('[data-workbench-region="main"] [data-testid="content-editable"][contenteditable="true"]')
     .first();

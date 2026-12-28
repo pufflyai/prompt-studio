@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { isSessionChatAction } from "./session-chat-actions";
-import { openViewActions, viewAction } from "./view-actions";
+import { viewAction } from "./view-actions";
 
 export const verifySessionTools = async (page: Page) => {
   const main = page.locator('[data-workbench-panel="main"]');
@@ -28,7 +28,6 @@ export const verifySessionTools = async (page: Page) => {
   );
   await expect(main.getByRole("tab")).toHaveCount(0);
   const mainUrl = page.url();
-  await openViewActions(page);
   await viewAction(page, "New session").click();
   await expect(page).toHaveURL(/\/conversations\/new\?/);
   await expect(breadcrumb).toContainText("New session");

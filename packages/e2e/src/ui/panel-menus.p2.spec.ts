@@ -109,7 +109,6 @@ test("preserves other Session tabs when selecting from New session", async ({ pa
   const before = await sessionTabs.evaluateAll((tabs) => tabs.map((tab) => ({ id: tab.id, title: tab.textContent })));
   const origin = before.find((tab) => tab.title === "First context session")!;
   await sideHeader.getByRole("tab", { name: /First context session/ }).click();
-  await openViewActions(page, "side");
   await viewAction(page, "New session", "side").click();
   await expect(sessionTabs).toHaveCount(before.length);
   for (const [index, tab] of before.entries()) {

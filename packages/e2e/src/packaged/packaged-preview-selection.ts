@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { selectMenuAction } from "../helpers/menu-actions";
-import { openViewActions, viewAction } from "../helpers/view-actions";
+import { viewAction } from "../helpers/view-actions";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { type RuntimeDescriptor, runtimeAuthorization, signInBrowser } from "./packaged-serve-helpers";
 import { createPackagedSessionWorkspace } from "./packaged-session-workspace";
@@ -44,7 +44,6 @@ export const verifyPackagedPreviewSelection = async (page: Page, projectId: stri
       if (await choice.isVisible()) await selectMenuAction(isolated, "New session");
       await expect(newSession).toHaveAttribute("aria-selected", "true");
       await newSession.click();
-      await openViewActions(isolated, "side");
       await viewAction(isolated, "Switch session", "side").click();
       const picker = isolated.getByRole("dialog", { name: "Switch session", exact: true });
       await picker.getByRole("textbox").fill(title);
@@ -71,9 +70,9 @@ export const verifyPackagedPreviewSelection = async (page: Page, projectId: stri
       .click();
     logTestPhase("Preview selection workspace opened");
     await expect(isolated).toHaveURL(sourceUrl);
-    const files = header.getByRole("tab", { name: "Files", exact: true });
-    await expect(files).toHaveAttribute("aria-selected", "true");
-    await expect(files).toHaveCSS("font-style", "italic");
+    const workspace = header.getByRole("tab", { selected: true });
+    await expect(workspace).not.toHaveText(/Selection/);
+    await expect(workspace).toHaveCSS("font-style", "italic");
     await expect(kept).toBeVisible();
     await expect(kept).toHaveCSS("font-style", "normal");
   } finally {

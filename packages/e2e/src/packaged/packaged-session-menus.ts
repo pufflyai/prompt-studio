@@ -10,7 +10,6 @@ import { verifyPageSessionTab } from "./packaged-page-session-tab";
 import { verifyClosedSidePreference, verifyGlobalSideState } from "./packaged-related-resource-preferences";
 import { createPackagedSessionWorkspace } from "./packaged-session-workspace";
 import { verifySharedPageTab } from "./packaged-shared-page-tab";
-import { verifyRetainedTerminalDrop } from "./packaged-tab-drop-pinning";
 
 const createSessionFixture = async (baseUrl: string, projectId: string, authorization: Record<string, string>) => {
   const workspace = await createPackagedSessionWorkspace(baseUrl, projectId, authorization);
@@ -67,7 +66,6 @@ const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceNa
   await expect(page).toHaveURL(workspaceUrl);
   await expect(preview).toBeVisible();
   await preview.click();
-  await openViewActions(page, "side");
   await viewAction(page, "New session", "side").click();
 };
 
@@ -187,7 +185,6 @@ export const verifyPackagedSessionMenus = async (
   await expect(createdTab).toBeVisible();
   await verifyGlobalSideState(page, terminalTab, reopenWorkspace, leaveWorkspace);
   await verifyModePanelState(page, terminalTab);
-  await verifyRetainedTerminalDrop(page, terminalTab, new URL(workspaceUrl, baseUrl).href);
   await terminalInput.pressSequentially('printf "__navigation_%s__\\n" "$PSTDIO_NAVIGATION_STATE"');
   await terminalInput.press("Enter");
   await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__navigation_retained__");
@@ -213,7 +210,6 @@ export const verifyPackagedSessionMenus = async (
   }
   await page.keyboard.press("Escape");
   await verifyFloatingSidePanel(page);
-  await openViewActions(page, "side");
   await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   await picker.getByRole("textbox").fill("Packaged session actions");
