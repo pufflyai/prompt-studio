@@ -77,7 +77,8 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   };
   const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
   const content = useRef<HTMLDivElement>(null);
-  const isTree = view?.body.kind === "tree";
+  const body = view?.body;
+  const isTree = body?.kind === "tree";
   const headerViewId = view?.header?.viewId;
   // A view with a toolbar keeps its buttons there, and floating ones lie over the content.
   const hasControls =
@@ -88,7 +89,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
         (child.kind === "action" && child.subject === "view" && child.placement !== "floating"),
     );
   const active = useContext(ViewActivityContext);
-  const nonSearchableTree = isTree && !view.body.searchable;
+  const nonSearchableTree = isTree && !body.searchable;
   // Mount with the warm snapshot on first open, then let Activity retain scroll and loaded pages.
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
