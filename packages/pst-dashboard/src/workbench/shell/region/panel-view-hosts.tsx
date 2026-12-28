@@ -21,10 +21,11 @@ import type {
 } from "../../model";
 import { getWorkbenchPanelForMenuRegion, workbenchPanelMenuRegions, workbenchPanelRegions } from "../../model";
 import {
+  captureViewerHost,
   isRetiredViewerHost,
   releaseViewerHosts,
   reopenViewerHost,
-  viewerHostKey,
+  type ViewerHost,
 } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { getActivePlacement } from "../../model/registries/layout/layout-operations";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
@@ -276,6 +277,9 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
       isPlacementEligibleForRegion(workbench, region, placement),
     );
   };
+  // A transfer changes the widget ID but keeps the same live host. Its destination
+  // menu may not have a slot until the user opens it for the first time.
+  const mountedMenus = useRef<ViewerHost[]>([]);
   const current = [
     ...(content ? [content] : []),
     ...viewRegions.flatMap((region) => {
@@ -283,7 +287,9 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
       // An unopened menu has no content slot. Honor explicit eager mounts,
       // but wait for an actual destination before selecting other menu views.
       if (!isPanel(region) && !slots.content[region]) {
-        const eager = (placement: WorkbenchWidgetPlacement) => placement.mountStrategy === "keep-mounted";
+        const eager = (placement: WorkbenchWidgetPlacement) =>
+          placement.mountStrategy === "keep-mounted" ||
+          mountedMenus.current.some((host) => host.widgetId === placement.widgetId);
         return layout.regions[region].widgets.some(eager) ? eligibleIn(region).filter(eager) : [];
       }
       const eligible = eligibleIn(region);
@@ -298,15 +304,18 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
   const hosts = new Map(
     retained
       .filter((placement) => !isRetiredViewerHost(workbench, placement.widgetId))
-      .map((placement) => [viewerHostKey(workbench, placement.widgetId), placement]),
+      .map((placement) => [captureViewerHost(workbench, placement.widgetId), placement]),
   );
+  useLayoutEffect(() => {
+    mountedMenus.current = [...hosts].flatMap(([host, placement]) => (placement.role === "panel-menu" ? [host] : []));
+  });
   useEffect(
     () => releaseViewerHosts(workbench, new Set(retained.map((placement) => placement.widgetId))),
     [workbench, retained],
   );
   return (
     <>
-      {[...hosts].map(([key, placement]) => {
+      {[...hosts].map(([{ key }, placement]) => {
         const region =
           content?.widgetId === placement.widgetId
             ? "main"
