@@ -88,3 +88,33 @@ test("process exit between claim and projection leaves neither an orphan nor an 
   await reader.create(input);
   expect(reader.page(10).rows).toHaveLength(1);
 });
+
+test("owner queues preserve creation order and isolate competing allocations", async () => {
+  using f = setup();
+  using a = f.open();
+  using b = f.open("other.cards");
+  const raced = await Promise.allSettled([a.create(input), b.create({ ...input, resourceId: "other" })]);
+  expect(raced.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  const first = raced[0]?.status === "fulfilled" ? a : b;
+  const second = first === a ? b : a;
+  expect(second.pending(1)).toEqual([]);
+  const next = { ...input, operationId: "a", recordId: "next", resourceId: "new", number: 3 };
+  await first.create(next);
+  expect(first.page(2).rows.map((row) => row.number)).toEqual(["P-7000", "P-3"]);
+  expect(
+    first
+      .pending(1)
+      .map((entry) => entry.operation.edits[0]?.recordId)
+      .at(-1),
+  ).toBe("local");
+  expect(
+    first
+      .pending(2)
+      .map((entry) => entry.operation.edits[0]?.recordId)
+      .at(-1),
+  ).toBe("next");
+  await expect(first.create({ ...next, recordId: "again", operationId: "again", number: 4 })).rejects.toThrow();
+  expect(first.pending(10)).toHaveLength(4);
+  expect(() => first.page(501)).toThrow();
+  expect(() => first.pending(0)).toThrow();
+});

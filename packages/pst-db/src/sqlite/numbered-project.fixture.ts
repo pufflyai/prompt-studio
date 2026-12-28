@@ -38,6 +38,8 @@ const schema = `
  PRIMARY KEY(owner,category)) STRICT, WITHOUT ROWID;
  CREATE TABLE requests(seq INTEGER PRIMARY KEY,owner TEXT NOT NULL,operation TEXT NOT NULL,request TEXT NOT NULL,
   identity_op TEXT NOT NULL,record_op TEXT NOT NULL,UNIQUE(owner,operation)) STRICT;
+ -- seq is the rowid. SQLite uses it to break equal-owner ties in queue order.
+ CREATE INDEX queued ON requests(owner);
  PRAGMA application_id=${application};PRAGMA user_version=1;`;
 
 function open(path: string, scope: Scope) {
@@ -150,6 +152,7 @@ export function numberedProject(path: string, input: Scope, project: (value: Jso
       .all(owner);
     return { rows: rows.map((row) => ({ ...row, fields: JSON.parse(row.fields) as Json })), groups };
   });
+  // Each creation has two envelopes. The caller limits creations.
   const pending = (limit: number) =>
     db
       .query<{ identity_op: string; record_op: string }, [string, number]>(

@@ -74,3 +74,19 @@ The normal application and packaged server still use PGlite. This experiment
 does not cover project mutations, rendering, resource allocation, attachments,
 text, custom views, background sync or upgrades. The B6 browser journey
 and B1 and B2 startup checks remain separate requirements.
+
+### Numbered creation experiment
+
+PS-1700 tests the transaction boundary for mutable numbers on a separate
+generated project. A host-supplied claim, the extension record, its card
+fields and count, and both ordered operations commit together. Number and
+resource identity are project-wide. Record and operation IDs are local to
+an extension. Killing the process after the claim leaves all five changes
+uncommitted, so retry can use the same number.
+
+The fixture uses one index for card order. A second index on request owner
+keeps equal keys in SQLite rowid order, so reading a short queue avoids a
+sort of the whole owner. Other keys enforce identities and uniqueness. On
+1,663 cards plus 167 from another owner, the queue index cost 48 KiB.
+This creation-only test cannot settle edits. A local transaction cannot
+guarantee that two separate relay streams become visible at once.
