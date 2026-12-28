@@ -1,7 +1,8 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import { type PlacementIdentity, resourceKey } from "@pstdio/sdk/extensions";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchWidgetPlacement } from "../layout/layout-types";
 import type { OwnedPlacementState, WorkbenchOwnedPlacementItem } from "./owned-placement-lifecycle";
+import { SINGLE_RESOURCE_INSTANCE_KEY } from "./placement-instance-key";
 
 export const restoreOwnedPlacementState = (input: {
   state: OwnedPlacementState;
@@ -39,19 +40,20 @@ export const restoreOwnedPlacementState = (input: {
         !resourceMatchesConstraint(binding, candidate.resource)
       )
         return [];
+      // A panel that kept to one item was saved as pinned under this key, although nobody pinned it.
+      const single = candidate.placementIdentity.instanceKey === SINGLE_RESOURCE_INSTANCE_KEY;
       return [
         {
-          instanceKey: candidate.placementIdentity.instanceKey,
+          instanceKey: single ? resourceKey(candidate.resource) : candidate.placementIdentity.instanceKey,
           resource: candidate.resource,
           section: candidate.section,
           position: candidate.position,
           pageContext: candidate.pageContext,
           title: candidate.title,
-          ...(candidate.tabRetention !== "persistent" && candidate.relatedSource
+          ...(candidate.tabRetention === "preview" && candidate.relatedSource
             ? { relatedSource: candidate.relatedSource }
             : {}),
-          // Only a pinned tab is saved as persistent. A panel that kept to one item saved no retention.
-          open: candidate.tabRetention === "persistent" ? ("pin" as const) : ("preview" as const),
+          open: single || candidate.tabRetention === "preview" ? ("preview" as const) : ("pin" as const),
         },
       ];
     });

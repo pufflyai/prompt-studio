@@ -67,3 +67,15 @@ test("a page kept in the background does not load the section of the open one", 
   const selected = page.locator('[data-view-tabs="e2e.side-parcels.view.detail"] [role="tab"][aria-selected="true"]');
   await expect(selected).toHaveText(["Details", "History"]);
 });
+
+// Risk: a page that reuses its view loads every section again for each item.
+test("a page that reuses its view keeps its loaded sections for the next item", async ({ page }) => {
+  await openLink(page, "track-blue");
+  await expect(page.getByText("Packed in Zurich", { exact: true })).toBeVisible();
+  await openLink(page, "track-red");
+  await expect(page.getByText("Two kilograms", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-view-tabs="e2e.side-parcels.view.track"]')).toHaveCount(1);
+  await expect(
+    page.getByRole("tabpanel", { includeHidden: true }).getByRole("table", { includeHidden: true }),
+  ).toHaveCount(1);
+});

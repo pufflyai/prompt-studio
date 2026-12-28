@@ -104,7 +104,7 @@ Page content has its own lifetime outside the panel layout. It still participate
 
 A page can have a panel version, declared with `definePlacement`. A person can then drag its tab onto Main to open the page, and move the page back beside other pages.
 
-When a page has a `resource`, Prompt Studio links it to the only Side or Secondary placement of the extension that shows the same kinds of resource. Name the panel with `panelView` when the page has no resource, or when several placements show the same kind. A tab whose resource has no page stays in Side or Secondary, because Main always shows a page with its own address.
+When a page has a `resource`, Prompt Studio links it to the only Side or Secondary placement of the extension that shows the same kinds of resource. When several pages could use that panel, it is linked to the page with the same view. Name the panel with `panelView` when the page has no resource, or when several placements or pages fit. A tab whose resource has no page stays in Side or Secondary, because Main always shows a page with its own address.
 
 A static item is a resource browser; a resource binding is a resource viewer. Both use the normal Add menu and card chooser, instance rules, drag behavior, and close/pin actions. The panel can reuse the page's ViewRef or use another renderer. Its lifetime belongs to the mode, so navigating Main does not close it.
 

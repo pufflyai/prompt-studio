@@ -1,16 +1,10 @@
 import { expect, test } from "bun:test";
+import { resourceKey } from "@pstdio/sdk/extensions";
 import { createOwnedPlacementState } from "./owned-placement-lifecycle";
 import { restoreOwnedPlacementState } from "./owned-placement-restoration";
 
-test("only tabs that a person pinned are restored as pinned", () => {
-  const saved = (["persistent", "preview", undefined] as const).map((tabRetention, index) => ({
-    widgetId: `parcel-${index}`,
-    contributionId: "parcel",
-    placementIdentity: { kind: "mode", modeId: "project", placementId: "parcel", instanceKey: `${index}` } as const,
-    resource: { type: "parcel", id: `${index}` },
-    tabRetention,
-  }));
-  const state = restoreOwnedPlacementState({
+const restore = (instanceKey: string, tabRetention: "persistent" | "preview") =>
+  restoreOwnedPlacementState({
     state: createOwnedPlacementState(),
     declarations: [
       {
@@ -21,8 +15,25 @@ test("only tabs that a person pinned are restored as pinned", () => {
         },
       },
     ],
-    saved,
+    saved: [
+      {
+        widgetId: "parcel",
+        contributionId: "parcel",
+        placementIdentity: { kind: "mode", modeId: "project", placementId: "parcel", instanceKey },
+        resource: { type: "parcel", id: "blue" },
+        tabRetention,
+        pinned: tabRetention === "persistent",
+      },
+    ],
     owns: (identity) => identity.kind === "mode",
-  });
-  expect(state.resourceInstances.get("parcel")?.map(({ open }) => open)).toEqual(["pin", "preview", "preview"]);
+  }).resourceInstances.get("parcel");
+
+test("a tab is restored as pinned or as a preview", () => {
+  expect(restore("blue", "persistent")).toMatchObject([{ instanceKey: "blue", open: "pin" }]);
+  expect(restore("blue", "preview")).toMatchObject([{ instanceKey: "blue", open: "preview" }]);
+});
+
+test("the item of a panel that kept to one item is restored as a preview", () => {
+  const instanceKey = resourceKey({ type: "parcel", id: "blue" });
+  expect(restore("single", "persistent")).toMatchObject([{ instanceKey, open: "preview" }]);
 });
