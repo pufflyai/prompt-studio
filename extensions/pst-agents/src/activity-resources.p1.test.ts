@@ -49,6 +49,18 @@ test("a conversation shows its linked resources and changed tickets once, withou
   expect(row.resources.every(({ target }) => target.kind === "page")).toBe(true);
 });
 
+test("a resource without a readable name stays hidden instead of showing its ID", async () => {
+  const { ctx, agentId } = await fixture();
+  await ctx.resources.addAnchors(session, [ref("pstdio", "session", "other-device"), preview]);
+  const resolve = ctx.resources.resolveOpenings;
+  ctx.resources.resolveOpenings = async (refs: ResourceRef[]) =>
+    (await resolve(refs)).map((item) =>
+      item.resource.id === "other-device" ? { ...item, resource: { ...item.resource, label: undefined } } : item,
+    );
+  const [row] = await activityResources.run(ctx, { agentId, sessionIds: ["s1"] });
+  expect(row.resources.map(({ type }) => type).sort()).toEqual(["preview", "ticket"]);
+});
+
 test("sessions of another profile return no links", async () => {
   const { ctx, agentId } = await fixture();
   expect(await activityResources.run(ctx, { agentId, sessionIds: ["other"] })).toEqual([]);

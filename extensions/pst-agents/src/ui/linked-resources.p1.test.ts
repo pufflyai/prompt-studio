@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { LinkedResource } from "../activity-resources";
-import { besideActivity, createResourceReader, resourcesByThread } from "./use-linked-resources";
+import { besideActivity, createRefresher, createResourceReader, resourcesByThread } from "./use-linked-resources";
 
 const resource = (id: string): LinkedResource => ({
   id,
@@ -48,4 +48,24 @@ test("a page opens beside Activity and a web address opens as it is", () => {
   expect(besideActivity(resource("x").target)).toMatchObject({ region: "side", open: "preview" });
   const web = { kind: "href" as const, href: "https://example.com" };
   expect(besideActivity(web)).toEqual(web);
+});
+
+test("changes during a refresh share one more refresh, and a failure does not stop later ones", async () => {
+  const passes: { resolve(): void; reject(error: Error): void }[] = [];
+  const refresh = createRefresher(() => {
+    const pass = Promise.withResolvers<void>();
+    passes.push(pass);
+    return pass.promise;
+  }, 0);
+  const done = refresh();
+  for (let index = 0; index < 20; index++) void refresh();
+  expect(passes).toHaveLength(1);
+  passes[0].reject(new Error("Unavailable"));
+  while (passes.length < 2) await Bun.sleep(1);
+  passes[1].resolve();
+  await done;
+  expect(passes).toHaveLength(2);
+  void refresh();
+  expect(passes).toHaveLength(3);
+  passes[2].resolve();
 });

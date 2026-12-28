@@ -41,6 +41,23 @@ export function createResourceReader(read: Read) {
   };
 }
 
+/** Run one refresh at a time. Changes that arrive meanwhile share the next one, after a short pause. */
+export function createRefresher(refresh: () => Promise<unknown>, pause = 1000) {
+  let running = false;
+  let changed = false;
+  return async () => {
+    changed = true;
+    if (running) return;
+    running = true;
+    while (changed) {
+      changed = false;
+      await refresh().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+    running = false;
+  };
+}
+
 /** Open a page next to Activity, so the conversation stays in view. */
 export const besideActivity = (target: LinkedResource["target"]) =>
   target.kind === "page"
@@ -82,10 +99,13 @@ export function useLinkedResources(
     queries,
   );
   useEffect(() => {
-    const refresh = () => void queries.invalidateQueries();
-    const stops = [viewDataEvents.resourceAnchorsChanged, plannerTicketsChanged].map((event) =>
-      client.events.subscribe(event, refresh),
-    );
+    const refresh = createRefresher(() => queries.invalidateQueries());
+    const stops = [
+      viewDataEvents.resourceAnchorsChanged,
+      // Names, status icons and removals of the linked resources themselves.
+      viewDataEvents.resourcesChanged,
+      plannerTicketsChanged,
+    ].map((event) => client.events.subscribe(event, () => void refresh()));
     return () => {
       for (const stop of stops) stop();
     };

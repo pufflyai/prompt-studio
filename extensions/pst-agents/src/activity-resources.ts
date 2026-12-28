@@ -21,9 +21,9 @@ export interface LinkedResource {
   target: NonNullable<LinkedResourceResolution["target"]>;
 }
 
-const labelOf = ({ shorthand, label, id }: ResourceRef) => {
+const labelOf = ({ shorthand, label }: ResourceRef) => {
   if (shorthand && label && !label.includes(shorthand)) return `${shorthand} ${label}`;
-  return label ?? shorthand ?? id;
+  return label ?? shorthand;
 };
 
 /** Links saved on the session, then the tickets it changed. Supervisor's own records stay out. */
@@ -41,14 +41,15 @@ async function linkedRefs(ctx: ExtensionContextBase, sessionId: string) {
   return [...refs.values()];
 }
 
-/** Resources with a page to open. Deleted ones and those of removed extensions stay hidden. */
+/** Resources a person can open here. Deleted ones, and unnamed sessions from other devices, stay hidden. */
 async function resolveLinked(ctx: ExtensionContextBase, refs: ResourceRef[]) {
   const found = new Map<string, LinkedResource>();
   const add = (resolutions: LinkedResourceResolution[]) => {
     for (const { resource, target } of resolutions) {
-      if (!target) continue;
+      const label = labelOf(resource);
+      if (!target || !label) continue;
       const id = resourceKey(resource);
-      found.set(id, { id, type: resource.type, label: labelOf(resource), icon: resource.icon, target });
+      found.set(id, { id, type: resource.type, label, icon: resource.icon, target });
     }
   };
   for (let offset = 0; offset < refs.length; offset += resolveLimit) {
