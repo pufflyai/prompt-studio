@@ -104,7 +104,7 @@ export default defineExtension({
 });
 ```
 
-`body` and optional `footer` return `TreeViewSection[]`. Optional `children` returns `TreeNode[]` for lazy child
+`body` and optional `footer` return `TreeViewSection[]`. Optional `loadChildren` returns `TreeNode[]` for lazy child
 content. Renderer callbacks receive the active project, resource, renderer id, tree state, filter text, and selected
 node context.
 

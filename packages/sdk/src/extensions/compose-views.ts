@@ -18,6 +18,7 @@ import {
   type LiveProps,
   type PanelProps,
   type TabsProps,
+  type TreeProps,
 } from "./components/elements";
 import { checkViewAction, createActionReader } from "./compose-actions";
 import { composeParts } from "./compose-parts";
@@ -153,9 +154,14 @@ export const composeViews = (
 
   const contentBody = (name: ContentName, props: Record<string, unknown>) => {
     if (name === "ActionBar") return actions.actionBar(props as unknown as ActionBarProps);
-    const { actions: buttons, ...controls } = props as unknown as ControlsProps;
-    const source = name === "Controls" ? { ...controls, ...(buttons && { toolbarActions: buttons }) } : props;
-    return withQueryMode({ ...source, kind: contentKinds[name] } as unknown as ViewBody);
+    // In JSX, `children` holds the parts and `actions` the buttons of a form. The host has other names for both.
+    const { actions: toolbarActions, loadChildren, ...source } = props as unknown as ControlsProps & TreeProps;
+    return withQueryMode({
+      ...source,
+      ...(toolbarActions && { toolbarActions }),
+      ...(loadChildren && { children: loadChildren }),
+      kind: contentKinds[name],
+    } as unknown as ViewBody);
   };
 
   const addContent = (layout: Layout, name: ContentName, { id: partId, ...props }: Record<string, unknown>) => {
