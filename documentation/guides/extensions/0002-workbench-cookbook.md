@@ -192,7 +192,7 @@ export default defineExtensionView({
 
 Use `navigation.open` with `{ kind: "page", page: board.ref, params: { range: "now-7d" } }` for an explicit destination. It pushes history, so Back restores the previous range. To build a link outside a webview, call `serializePageUrl({ projectId, page: { id: board.id, ref: board.ref, path: board.path, params: board.params }, params: { range: "now-7d" } })` with a qualified page ref.
 
-A native view query reads `renderer.pageParams?.range`. The host reruns it when a page-owned placement's params change. Use page params for shareable view state, preferences for saved view choices, declared settings for user configuration, and `ctx.storage` for extension product data.
+The query of a component reads `renderer.pageParams?.range`. The host reruns it when a page-owned placement's params change. Use page params for shareable view state, preferences for saved view choices, declared settings for user configuration, and `ctx.storage` for extension product data.
 
 ## Check an authoring change
 
