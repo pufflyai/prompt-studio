@@ -7,7 +7,7 @@ import {
   createExtensionStorageDBService,
   createResourceLinksDBService,
 } from "pst-db";
-import { seedScaleRecords } from "pst-db/test-fixtures";
+import { interruptAtCheckpoint, seedScaleRecords } from "pst-db/test-fixtures";
 import { createFilesStorageService } from "pst-storage";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
@@ -128,6 +128,6 @@ if (import.meta.main) {
   await stageSqliteRecords(await scaleInput(home, deviceId), ({ copied }) => {
     expected += 1000;
     if (copied !== expected) throw new Error(`Expected page through ${expected}, got ${copied}`);
-    if (copied === Number(stop)) process.kill(process.pid, "SIGKILL");
+    if (copied === Number(stop)) interruptAtCheckpoint(stop);
   });
 }

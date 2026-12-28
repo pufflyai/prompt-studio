@@ -41,7 +41,8 @@ export const openSqliteDatabase = (options: { home: string; experimental?: boole
       if (closed) return;
       closed = true;
       try {
-        opened.close();
+        // Finalize outstanding Drizzle statements before Windows moves the staged database.
+        opened.close(true);
       } finally {
         release();
       }
@@ -49,7 +50,7 @@ export const openSqliteDatabase = (options: { home: string; experimental?: boole
     return { home, path, sqlite: opened, db, close };
   } catch (error) {
     try {
-      sqlite?.close();
+      sqlite?.close(true);
     } finally {
       release();
     }

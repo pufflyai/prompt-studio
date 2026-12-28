@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { journals, seedReleasedCore } from "./released-core.fixture";
 import { stageSqliteCore } from "./stage-core";
+import { verifyInterruption } from "./upgrade-interruption.fixture";
 
 for (const journal of journals)
   test(`SQLite staging preserves core data from ${journal[0]} on reopen`, async () => {
@@ -44,9 +45,7 @@ test("a 100k upgrade resumes committed pages after repeated process death with t
         stdout: "ignore",
         stderr: "pipe",
       });
-      const errors = await new Response(child.stderr).text();
-      await child.exited;
-      expect(child.signalCode, errors).toBe("SIGKILL");
+      await verifyInterruption(child, boundary);
     }
     const pages: number[] = [];
     const resumed = await stageSqliteCore(restart, ({ table, copied }) => {
