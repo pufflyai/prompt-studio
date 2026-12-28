@@ -58,6 +58,13 @@ export function createRefresher(refresh: () => Promise<unknown>, pause = 1000) {
   };
 }
 
+/** A first read already in flight can predate the change, and invalidating only joins it. Read once more after it. */
+export async function refreshQueries(queries: QueryClient) {
+  const loading = queries.isFetching({ predicate: ({ state }) => state.data === undefined });
+  await queries.invalidateQueries();
+  if (loading) await queries.invalidateQueries();
+}
+
 /** Open a page next to Activity, so the conversation stays in view. */
 export const besideActivity = (target: LinkedResource["target"]) =>
   target.kind === "page"
@@ -99,7 +106,7 @@ export function useLinkedResources(
     queries,
   );
   useEffect(() => {
-    const refresh = createRefresher(() => queries.invalidateQueries());
+    const refresh = createRefresher(() => refreshQueries(queries));
     const stops = [
       viewDataEvents.resourceAnchorsChanged,
       // Names, status icons and removals of the linked resources themselves.

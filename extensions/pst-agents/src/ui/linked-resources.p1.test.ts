@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { LinkedResource } from "../activity-resources";
-import { besideActivity, createRefresher, createResourceReader, resourcesByThread } from "./use-linked-resources";
+import {
+  besideActivity,
+  createRefresher,
+  createResourceReader,
+  refreshQueries,
+  resourcesByThread,
+} from "./use-linked-resources";
 
 const resource = (id: string): LinkedResource => ({
   id,
@@ -68,4 +75,22 @@ test("changes during a refresh share one more refresh, and a failure does not st
   void refresh();
   expect(passes).toHaveLength(3);
   passes[2].resolve();
+});
+
+test("a link added during the first read still appears", async () => {
+  const queries = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const first = Promise.withResolvers<string>();
+  let reads = 0;
+  const stop = new QueryObserver(queries, {
+    queryKey: ["s1"],
+    queryFn: () => (reads++ ? "new" : first.promise),
+  }).subscribe(() => undefined);
+  const refreshed = refreshQueries(queries);
+  first.resolve("old");
+  await refreshed;
+  expect(queries.getQueryData<string>(["s1"])).toBe("new");
+  await refreshQueries(queries);
+  expect(reads).toBe(3);
+  stop();
+  queries.clear();
 });
