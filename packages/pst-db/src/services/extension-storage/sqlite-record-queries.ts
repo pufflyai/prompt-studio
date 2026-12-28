@@ -4,6 +4,7 @@ import {
   aggregateOptions,
   aggregateSelection,
   compareAggregateGroups,
+  compareQueryValues,
   compareRecords,
   createQueryPredicate,
   encodeQueryCursor,
@@ -44,17 +45,15 @@ async function metadata(query: Input, read: Resolve, getRevision: Revision) {
 }
 type Metadata = Awaited<ReturnType<typeof metadata>>;
 function identities(db: Database, owner: StorageOwner) {
-  // The macOS 15 system SQLite accepts ORDER BY in a subquery but not
-  // inside json_group_array. Keep the same binary alias order on every host.
+  // Sorting inside the aggregate needs a newer SQLite than macOS 15 ships.
+  // An ordered subquery can scan the whole project for every resource.
+  // Read only the resource's aliases and apply the shared ordering below.
   const rows = db.query<
     { resource_id: string; kind: string; shorthand: string; aliases: string },
     [string, string, string, string]
   >(`SELECT n.kind,n.resource_id,n.shorthand,
- (SELECT json_group_array(shorthand) FROM (
-   SELECT a.shorthand FROM resource_numbers a
-   WHERE a.alias AND a.project_id=n.project_id AND a.resource_id=n.resource_id
-   ORDER BY a.shorthand
- )) as aliases
+ (SELECT json_group_array(a.shorthand) FROM resource_numbers a
+ WHERE a.alias AND a.project_id=n.project_id AND a.resource_id=n.resource_id) as aliases
  FROM resource_numbers n JOIN owners o ON o.project_id=n.project_id AND o.extension_id='pstdio'
  JOIN records r ON r.owner_id=o.id AND r.record_id=n.resource_id
  WHERE n.current AND n.project_id=? AND n.extension_id=? AND n.kind=? AND n.resource_id=? AND r.revision IS NOT NULL AND NOT r.deleted`);
@@ -63,7 +62,9 @@ function identities(db: Database, owner: StorageOwner) {
       const [kind, id] = JSON.parse(key);
       if (!isLocaleQueryText(id)) return;
       const row = rows.get(owner.workbenchId, owner.extensionId, kind, id);
-      return row ? { shorthand: row.shorthand, aliases: JSON.parse(row.aliases) as string[] } : undefined;
+      return row
+        ? { shorthand: row.shorthand, aliases: (JSON.parse(row.aliases) as string[]).sort(compareQueryValues) }
+        : undefined;
     },
   };
 }
