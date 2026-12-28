@@ -3,7 +3,6 @@ import { account } from "./auth-schema";
 import type { ManagerDatabase } from "./database";
 import { githubId } from "./github-id";
 import { microsoftAccountIdentity } from "./microsoft-provider";
-import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts } from "./schema";
 
 export const googleIssuer = "https://accounts.google.com";
@@ -28,13 +27,14 @@ export const readProviderIdentity = async (db: ManagerDatabase, userId: string) 
 // Opening a preview must never provision a new account or enroll a browser as a device.
 export function previewAccount(
   db: ManagerDatabase,
-  readSession: (headers: Headers) => Promise<{ user: { id: string } } | null>,
+  readSession: (headers: Headers) => Promise<{ user: { id: string; email: string } } | null>,
 ) {
   return async (headers: Headers) => {
     const session = await readSession(headers);
     if (!session) return null;
     const identity = await readProviderIdentity(db, session.user.id);
-    if (!identity) throw new DeviceAccessDenied();
+    const email = session.user.email;
+    if (!identity) return { email, provider: null, id: null };
     const [owner] = await db
       .select({ id: accounts.id })
       .from(accounts)
@@ -46,7 +46,6 @@ export function previewAccount(
         ),
       )
       .limit(1);
-    if (!owner) throw new DeviceAccessDenied();
-    return owner.id;
+    return { email, provider: identity.provider, id: owner?.id };
   };
 }

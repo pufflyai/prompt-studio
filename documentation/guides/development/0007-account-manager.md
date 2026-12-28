@@ -83,6 +83,12 @@ The provider session is needed only to log in. Login uses the account that provi
 
 The Bun listener requires DATABASE_URL, MANAGER_ORIGIN, RELAY_AUDIENCE, BETTER_AUTH_SECRET, SESSION_LIFETIME_SECONDS, SESSION_UPDATE_AGE_SECONDS and ACCESS_LIFETIME_SECONDS. Configure at least one complete Google, Microsoft or GitHub credential pair. Omit unused providers. Google requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Lifetimes are positive explicit policy, with update age below session lifetime. Origins use HTTPS. MANAGER_HOST/PORT select the listener; optional paired MANAGER_TLS_CERT/KEY paths supply TLS when it terminates in this process. A trusted HTTPS ingress can terminate TLS instead. Configure Google's callback as MANAGER_ORIGIN followed by /api/auth/callback/google.
 
+### Workspace preview links
+
+Open a preview link in a signed-out browser to see the configured sign-in providers. If the current account lacks access (403), select **Sign out to switch accounts**. This ends the browser’s Account Manager session and reopens the same link so you can sign in again. Opening a link never creates an account or registers a device.
+
+An expired link (410) needs a new link. A missing or ended preview from Workspaces (404 or 410) requires a running preview. A preview that is still starting or has stopped can return 409. Retry temporary service failures (503) later. The error page shows only the current session’s email and provider when available. It omits workspace details, credentials and upstream response bodies.
+
 ### GitHub sign-in
 
 1. [Register a GitHub OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Use the deployment URL as the homepage. Append `/api/auth/callback/github` to MANAGER_ORIGIN for the callback, for example `https://cloud.example.org/accounts/api/auth/callback/github`. Leave device flow off.

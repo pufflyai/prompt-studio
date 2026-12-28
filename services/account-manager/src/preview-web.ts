@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { createManagerAuthentication } from "./manager-authentication";
+import { previewPage, providers, reasons } from "./preview-page";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { previewPath } from "./workspaces/preview-link";
 
@@ -11,14 +12,19 @@ const headers = {
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
 };
-const denied = (status: number) => new Response("This preview is unavailable for this account.", { status, headers });
-
 const script = `
 document.querySelectorAll("button").forEach(button => button.onclick = async () => {
   button.disabled = true;
   try {
     const callbackURL = location.origin + location.pathname;
-    const endpoint = location.pathname.split("/v1/preview/")[0] + "/api/auth/sign-in/social";
+    const base = location.pathname.split("/v1/preview/")[0] + "/api/auth/";
+    if (button.value === "sign-out") {
+      const result = await fetch(base + "sign-out", {method:"POST", headers:{"content-type":"application/json"}, body:"{}"});
+      if (!result.ok) throw Error();
+      location.replace(callbackURL);
+      return;
+    }
+    const endpoint = base + "sign-in/social";
     const response = await fetch(endpoint, {method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({provider:button.value,callbackURL,errorCallbackURL:callbackURL+"?retry=1"})});
     if (!response.ok) throw Error();
@@ -26,51 +32,57 @@ document.querySelectorAll("button").forEach(button => button.onclick = async () 
     if (!["https://accounts.google.com","https://login.microsoftonline.com","https://github.com"].includes(url.origin)) throw Error();
     location.assign(url);
   } catch {
-    document.querySelector("p").textContent="Sign-in failed. Try again.";
+    document.querySelector('[role="status"]').textContent = button.value === "sign-out"
+      ? "Sign-out failed. Try again." : "Sign-in failed. Try again.";
     button.disabled=false;
   }
 });
 `;
 const hash = new Bun.CryptoHasher("sha256").update(script).digest("base64");
-function signIn(auth: Authentication, retry: boolean) {
-  return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prompt Studio Cloud preview</title><main><h1>Prompt Studio Cloud</h1>
-  <p role="status">${retry ? "Sign-in failed. Try again." : "Sign in to open this workspace preview."}</p>
-  ${auth.supportsSignIn("google") ? '<button value="google">Sign in with Google</button>' : ""}
-  ${auth.supportsSignIn("microsoft") ? '<button value="microsoft">Sign in with Microsoft</button>' : ""}
-  ${auth.supportsSignIn("github") ? '<button value="github">Sign in with GitHub</button>' : ""}
-  </main><script>${script}</script></html>`,
-    {
-      headers: {
-        ...headers,
-        "content-type": "text/html; charset=utf-8",
-        "content-security-policy": `default-src 'none'; script-src 'sha256-${hash}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
-      },
+function page(auth: Authentication, status: number, message: string, account: string | null = null) {
+  const enabled = (["google", "microsoft", "github"] as const).filter(auth.supportsSignIn);
+  return new Response(previewPage(message, account && Bun.escapeHTML(account), enabled, script), {
+    status,
+    headers: {
+      ...headers,
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": `default-src 'none'; script-src 'sha256-${hash}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
     },
-  );
+  });
 }
 
-export async function previewWeb(auth: Authentication, request: Request, send = fetch) {
+function signInMessage(url: URL) {
+  return url.searchParams.has("retry") ? "Sign-in failed. Try again." : "Sign in to open this workspace preview.";
+}
+
+export async function previewWeb(
+  auth: Authentication,
+  request: Request,
+  send: (url: string, init: RequestInit) => Promise<Response> = fetch,
+) {
   const url = new URL(request.url);
   const match = route.exec(url.pathname);
   const access = auth.workspaceAccess;
-  if (!match || !access) return denied(404);
-  if (request.method !== "GET" && request.method !== "HEAD") return denied(405);
+  if (!match || !access) return new Response("Preview unavailable.", { status: 404, headers });
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return new Response("Method not allowed.", { status: 405, headers });
   const [, workspaceId, name, until, reference] = match;
   const deadline = Number(until);
-  if (deadline <= Date.now()) return denied(410);
+  const expired = deadline <= Date.now();
   if (
     request.method === "HEAD" ||
     ["purpose", "sec-purpose"].some((key) => request.headers.get(key)?.includes("prefetch"))
   )
-    return new Response(null, { status: 204, headers });
+    return new Response(null, { status: expired ? 410 : 204, headers });
+  let display: string | null = null;
   try {
     const cookie = request.headers.get("cookie");
     const account = cookie && (await auth.previewAccount(new Headers({ cookie })));
-    if (!account) return signIn(auth, url.searchParams.has("retry"));
-    const viewer = await access.preview(account, previewPath(workspaceId!, name!), deadline, reference!);
+    if (account) display = account.provider ? `${account.email} (${providers[account.provider]})` : account.email;
+    if (expired) return page(auth, 410, reasons.expired, display);
+    if (!account) return page(auth, 200, signInMessage(url));
+    if (!account.id) return page(auth, 403, reasons.denied, display);
+    const viewer = await access.preview(account.id, previewPath(workspaceId!, name!), deadline, reference!);
     // Only the configured Workspaces API receives this short-lived, path-scoped grant.
     const response = await send(viewer.url, {
       method: "POST",
@@ -78,23 +90,39 @@ export async function previewWeb(auth: Authentication, request: Request, send = 
       redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(40000)]),
     });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return denied(response.status >= 500 ? 503 : response.status);
-    }
-    const invitation = new URL(z.object({ url: z.url() }).parse(await response.json()).url);
-    if (
-      invitation.protocol !== "https:" ||
-      invitation.pathname !== "/.pc/open" ||
-      !invitation.searchParams.get("token") ||
-      invitation.username ||
-      invitation.password ||
-      invitation.hash ||
-      !invitation.hostname.startsWith(`${workspaceId!.replaceAll("-", "")}-${name}.`)
-    )
-      return denied(502);
-    return new Response(null, { status: 303, headers: { ...headers, location: invitation.href } });
+    return await previewResponse(auth, response, display, workspaceId!, name!);
   } catch (error) {
-    return denied(error instanceof DeviceAccessDenied ? 403 : 503);
+    if (expired) return page(auth, 410, reasons.expired, display);
+    if (error instanceof DeviceAccessDenied) return page(auth, 403, reasons.denied, display);
+    return page(auth, 503, reasons.unavailable, display);
   }
+}
+
+async function previewResponse(
+  auth: Authentication,
+  response: Response,
+  display: string | null,
+  workspaceId: string,
+  name: string,
+) {
+  if (!response.ok) {
+    await response.body?.cancel();
+    const status = response.status >= 500 ? 503 : response.status;
+    if (status === 409) return page(auth, status, reasons.inactive, display);
+    if (status === 404 || status === 410) return page(auth, status, reasons.ended, display);
+    if (status === 401 || status === 403) return page(auth, status, reasons.denied, display);
+    return page(auth, status, reasons.unavailable, display);
+  }
+  const invitation = new URL(z.object({ url: z.url() }).parse(await response.json()).url);
+  if (
+    invitation.protocol !== "https:" ||
+    invitation.pathname !== "/.pc/open" ||
+    !invitation.searchParams.get("token") ||
+    invitation.username ||
+    invitation.password ||
+    invitation.hash ||
+    !invitation.hostname.startsWith(`${workspaceId.replaceAll("-", "")}-${name}.`)
+  )
+    return page(auth, 502, reasons.unavailable, display);
+  return new Response(null, { status: 303, headers: { ...headers, location: invitation.href } });
 }
