@@ -3,11 +3,18 @@ import { coreOwnerId } from "pst-sync/records";
 import { type Scope, scopeSchema } from "pst-sync-contracts";
 import { openRecordStore } from "./record-store";
 
-type Declaration = { path: string; scope: Scope; prefix: string; kind: string; first: number };
+type Declaration = {
+  authority?: "local" | "relay";
+  path: string;
+  scope: Scope;
+  prefix: string;
+  kind: string;
+  first: number;
+};
 
 // One immutable declaration for the isolated project. No imports, remote
 // changes, deletion or renumbering. Returned identities never change here.
-export function openReservations({ path, scope, prefix, kind, first }: Declaration) {
+export function openReservations({ path, scope, prefix, kind, first, authority }: Declaration) {
   const { extensionId } = scopeSchema.parse(scope);
   if (
     extensionId === coreOwnerId ||
@@ -20,6 +27,7 @@ export function openReservations({ path, scope, prefix, kind, first }: Declarati
     throw Error("Invalid declaration");
   const db = openRecordStore({
     path,
+    authority,
     scope: { ...scope, extensionId: coreOwnerId },
     layout: JSON.stringify(["reservations/1", extensionId, kind, prefix, first]),
     project: (input, id) => {

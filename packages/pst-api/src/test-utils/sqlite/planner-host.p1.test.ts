@@ -178,3 +178,32 @@ test("a swapped reservation file cannot silently restart the number sequence", a
     rmSync(other, { recursive: true, force: true });
   }
 });
+
+test("the isolated local host settles both owners without changing the saved-locally SDK outcome", async () => {
+  const root = mkdtempSync(join(tmpdir(), "planner-local-"));
+  try {
+    await createProject(root, 2, "local");
+    let id = "";
+    {
+      using host = openProject(root, "local");
+      const { resources, saveNew, storage } = host.connect("p", "pstdio.planner");
+      id = (await resources.allocate({ kind: "ticket" })).id;
+      await saveNew(id);
+      const recordId = storage.records.id(`ticket:${id}`);
+      const before = await storage.records.read(recordId);
+      const saved = await storage.records.commitIfCurrent({
+        operationId: "move",
+        edits: [{ recordId, expectedRevision: before.revision, set: { "/statusId": "done" } }],
+      });
+      expect(saved?.state).toBe("saved-locally");
+    }
+    expect(() => openProject(root, "relay")).toThrow();
+    using host = openProject(root, "local");
+    const { page } = host.connect("p", "pstdio.planner");
+    expect((await page("done")).rows[0]?.resource).toMatchObject({ id, shorthand: "P-7002" });
+    expect(host.pending(10)).toHaveLength(0);
+    expect(host.reservations(10)).toHaveLength(0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

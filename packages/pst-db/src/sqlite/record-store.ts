@@ -1,11 +1,13 @@
 import type { Database } from "bun:sqlite";
 import {
+  applyBoundedOrderedOperation,
   commitCurrentBatch,
   compileOrderedGroup,
   type GroupCommit,
   type OrderedOperation,
   type OrderedRecord,
   observeOrderedRecord,
+  operationDependencies,
   orderedBody,
   orderedProjection,
   projectBoundedOrderedOperation,
@@ -18,11 +20,11 @@ import {
   type Scope,
   type StorageCurrentGroup,
   type StorageSaveOutcome,
-  storageLimits,
 } from "pst-sync-contracts";
 import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
 import { assetsFor, decision, track } from "./pending";
+import { key, readers } from "./record-pages";
 
 interface Slice {
   position: string;
@@ -33,27 +35,12 @@ interface Slice {
 interface Options {
   path: string;
   scope: Scope;
+  authority?: "relay" | "local";
   layout: string;
   upgradeFrom?: string;
   project: (value: Json, id: string) => Slice | undefined;
   verifyComplete: (assets: Asset[]) => Promise<void>;
 }
-
-interface Cursor {
-  group?: string;
-  revision: string;
-  position: string;
-  id: string;
-}
-
-const key = (value: string) => {
-  if (!value || value.includes("\0") || Buffer.from(value).toString() !== value) throw Error("Invalid SQLite key");
-  return value;
-};
-const bounded = (limit: number) => {
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > storageLimits.queryLimit) throw Error("Invalid page limit");
-  return limit;
-};
 
 function projectionWriter(db: Database, project: Options["project"]) {
   const replace = db.query(
@@ -107,42 +94,57 @@ function checkCreation(operation: OrderedOperation, current: ReadonlyMap<string,
   }
 }
 
-function readers(db: Database, revision: () => string) {
-  const page = db.transaction((limit: number, after?: Cursor, group?: string) => {
-    const at = revision();
-    if (after && (after.revision !== at || after.group !== group)) throw Error("Page cursor is stale");
-    const filter = group === undefined ? "" : " AND category=?";
-    const rows = db
-      .query<{ id: string; position: string; fields: string }, (string | number)[]>(
-        `SELECT id,position,fields FROM projection WHERE (position,id)>(?,?)${filter} ORDER BY position,id LIMIT ?`,
-      )
-      .all(after?.position ?? "", after?.id ?? "", ...(group === undefined ? [] : [key(group)]), bounded(limit) + 1);
-    const last = rows[limit - 1];
-    const next = rows.length > limit ? { position: last.position, id: last.id, revision: at, group } : undefined;
-    return {
-      revision: at,
-      next,
-      rows: rows.slice(0, limit).map((r) => ({ id: r.id, fields: JSON.parse(r.fields) as Json })),
-      groups: db
-        .query<{ group: string; count: number }, []>(
-          "SELECT category AS [group],total AS count FROM counts ORDER BY category",
-        )
-        .all(),
-    };
-  });
-  const pending = (limit: number) =>
-    db
-      .query<{ envelope: string }, [number]>(
-        "SELECT envelope FROM operations WHERE envelope IS NOT NULL ORDER BY seq LIMIT ?",
-      )
-      .all(bounded(limit))
-      .map((r) => JSON.parse(r.envelope) as OrderedOperation);
-  return { page, pending };
+function notifications() {
+  const observers = new Set<(ids: string[]) => void>();
+  const watch = (receive: (ids: string[]) => void) => {
+    observers.add(receive);
+    return () => observers.delete(receive);
+  };
+  const notify = (records: OrderedRecord[]) => {
+    if (!records.length) return;
+    for (const receive of [...observers]) {
+      try {
+        receive(records.map((row) => row.recordId));
+      } catch {
+        // A failed consumer cannot revoke a committed operation or prevent
+        // delivery to other consumers. Drop it before the next notification.
+        observers.delete(receive);
+      }
+    }
+  };
+  return { watch, notify };
+}
+
+async function applySave(
+  db: Database,
+  current: Map<string, OrderedRecord>,
+  operation: OrderedOperation,
+  localEpoch?: string,
+) {
+  const known = dependencies(db, operation);
+  if (!localEpoch) return { records: await projectBoundedOrderedOperation(current, operation, known) };
+  if (operationDependencies(operation).size) throw Error("Pending dependency in local owner");
+  const { decision, records, skipped } = await applyBoundedOrderedOperation(current, operation, localEpoch);
+  if (skipped.length) throw Error("Local replacement requires conflict resolution");
+  const admission = await fingerprint({ epoch: localEpoch, operation, dependencies: [] } as unknown as Json);
+  return { records, local: { decision, admission } };
 }
 
 // Internal disk trial for structured records. It never opens the application's PGlite home.
-export function openRecordStore({ path, scope, layout, upgradeFrom, project, verifyComplete }: Options) {
-  const db = openOwner(path, scope, layout, upgradeFrom, (db) => rebuild(db, project));
+export function openRecordStore({
+  path,
+  scope,
+  layout,
+  upgradeFrom,
+  project,
+  verifyComplete,
+  authority = "relay",
+}: Options) {
+  const db = openOwner(path, scope, layout, upgradeFrom, (db) => rebuild(db, project), authority);
+  const incarnation = db
+    .query<{ incarnation: string }, []>("SELECT incarnation FROM owner WHERE singleton=1")
+    .get()!.incarnation;
+  const localEpoch = authority === "local" ? `local:${incarnation}` : undefined;
   const generation = db.query<{ revision: string; layout: string }, []>(
     "SELECT incarnation||':'||revision AS revision,layout FROM owner WHERE singleton=1",
   );
@@ -212,13 +214,19 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       snapshot: ReturnType<typeof prepare>,
       request: string,
       operation: OrderedOperation,
-      records: OrderedRecord[],
+      { records, local }: Awaited<ReturnType<typeof applySave>>,
       requireRevision: boolean,
     ) => {
       if (requireRevision && snapshot.at !== revision()) return false;
       if (changed(snapshot, operation.operationId)) return false;
-      remember.run(operation.operationId, request, records.length ? JSON.stringify(operation) : null);
-      if (records.length) track(db, operation);
+      remember.run(operation.operationId, request, !local && records.length ? JSON.stringify(operation) : null);
+      if (local)
+        db.run("INSERT INTO decisions VALUES(?,?,?,NULL,NULL)", [
+          operation.operationId,
+          local.admission,
+          JSON.stringify(local.decision),
+        ]);
+      else if (records.length) track(db, operation);
       for (const record of records) replace(record.recordId, record);
       finish();
       return true;
@@ -231,23 +239,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     return settled ? { state: settled.state } : outcome(prior.envelope !== null);
   };
   const race = new Error("Owner changed while comparing revisions");
-  const observers = new Set<(ids: string[]) => void>();
-  const watch = (receive: (ids: string[]) => void) => {
-    observers.add(receive);
-    return () => observers.delete(receive);
-  };
-  const notify = (records: OrderedRecord[]) => {
-    if (!records.length) return;
-    for (const receive of [...observers]) {
-      try {
-        receive(records.map((row) => row.recordId));
-      } catch {
-        // A failed consumer cannot revoke a committed operation or prevent
-        // delivery to other consumers. Drop it before the next notification.
-        observers.delete(receive);
-      }
-    }
-  };
+  const { watch, notify } = notifications();
   const saveGroup = async (input: GroupCommit, expectedOwner?: string) => {
     const group = copyStructured(input);
     const request = await fingerprint(jsonSchema.parse(group));
@@ -258,12 +250,13 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       if (prior || snapshot.settled) return previousResult(snapshot, request);
       const operation = await compileOrderedGroup(group, current);
       checkCreation(operation, current);
-      const records = await projectBoundedOrderedOperation(current, operation, dependencies(db, operation));
+      const saved = await applySave(db, current, operation, localEpoch);
+      const { records } = saved;
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
-      if (persist.immediate(snapshot, request, operation, records, expectedOwner !== undefined)) {
+      if (persist.immediate(snapshot, request, operation, saved, expectedOwner !== undefined)) {
         notify(records);
-        return outcome(records.length > 0);
+        return saved.local ? { state: saved.local.decision.state } : outcome(records.length > 0);
       }
     }
     throw Error("Concurrent edits prevented save. Retry with the same operation ID.");
@@ -276,7 +269,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     if (group.edits.some((edit) => get(edit.recordId))) throw Error("Record already exists");
     try {
       const result = await saveGroup(group, at);
-      if (result.state !== "pending") throw Error("Append was not saved");
+      if (result.state === "refused") throw Error("Append was not saved");
       return true;
     } catch (error) {
       if (error === race) return false;
@@ -298,7 +291,9 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
   };
   const result = (operationId: string, saved: Awaited<ReturnType<typeof commit>>): StorageSaveOutcome => ({
     operationId,
-    state: ({ accepted: "synced", pending: "saved-locally", refused: "refused" } as const)[saved.state],
+    state: (
+      { accepted: localEpoch ? "saved-locally" : "synced", pending: "saved-locally", refused: "refused" } as const
+    )[saved.state],
     status: "saved-locally",
   });
   const commands = {
@@ -336,7 +331,11 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     },
   };
   const { page, pending } = readers(db, revision);
-  const stream = orderedStream({ db, scope: structuredClone(scope), revision, pending, replace, finish });
+  const stream = localEpoch
+    ? async () => {
+        throw Error("Cannot join a local owner without migration");
+      }
+    : orderedStream({ db, scope: structuredClone(scope), revision, pending, replace, finish });
   let closed = false;
   const close = () => {
     if (!closed) db.close();
@@ -351,8 +350,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     pending,
     stream,
     close,
-    incarnation: db.query<{ incarnation: string }, []>("SELECT incarnation FROM owner WHERE singleton=1").get()!
-      .incarnation,
+    incarnation,
     appendAtRevision,
     lastPosition,
     value,

@@ -42,8 +42,10 @@ const summary = [
 const date = "2026-01-01T00:00:00.000Z";
 const schema = ticketViewIndex as StorageRecordIndex;
 const numbersPath = (root: string) => join(root, "numbers.sqlite");
-function allocations(root: string) {
+type Authority = "local" | "relay";
+function allocations(root: string, authority: Authority) {
   return openReservations({
+    authority,
     scope: { ...owner, accountId: "account" },
     path: numbersPath(root),
     prefix: "P",
@@ -51,7 +53,7 @@ function allocations(root: string) {
     first: 7000,
   });
 }
-function records(root: string, numbers: ReturnType<typeof allocations>) {
+function records(root: string, numbers: ReturnType<typeof allocations>, authority: Authority) {
   const project = (value: Json, recordId: string) => {
     const fields: Record<string, Json> = {};
     for (const name of summary) fields[name] = typedFieldValue(value, schema.fields[name]!, recordId) ?? null;
@@ -70,6 +72,7 @@ function records(root: string, numbers: ReturnType<typeof allocations>) {
     return { position, group: statusId, fields };
   };
   return openRecordStore({
+    authority,
     scope: { ...owner, accountId: "account" },
     path: join(root, "records.sqlite"),
     layout: "cards/1",
@@ -99,7 +102,7 @@ export function ticket(i: number) {
   };
 }
 
-export async function createProject(root: string, count: number) {
+export async function createProject(root: string, count: number, authority: Authority = "relay") {
   if (
     existsSync(numbersPath(root)) ||
     existsSync(join(root, "core.sqlite")) ||
@@ -128,8 +131,8 @@ export async function createProject(root: string, count: number) {
       core.run("INSERT INTO kv VALUES(?,'true')", [key]);
     core.run("INSERT INTO kv VALUES('timeline.deadlines',?)", [JSON.stringify({ deadlines: [] })]);
   })();
-  using numbers = allocations(root);
-  using db = records(root, numbers);
+  using numbers = allocations(root, authority);
+  using db = records(root, numbers, authority);
   for (let i = 0; i < count; i += 50) {
     await numbers.reserve(Array.from({ length: Math.min(count - i, 50) }, (_, j) => `row-${i + j}`));
     await db.commit({
@@ -145,7 +148,7 @@ function forProject(scope: Scope) {
     throw Error("Unknown owner");
 }
 
-export function openProject(root: string) {
+export function openProject(root: string, authority: Authority = "relay") {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
   const core = new Database(join(root, "core.sqlite"), { readonly: true, strict: true });
@@ -161,7 +164,7 @@ export function openProject(root: string) {
   })();
   const numbers = (() => {
     try {
-      return allocations(root);
+      return allocations(root, authority);
     } catch (error) {
       core.close();
       throw error;
@@ -169,7 +172,7 @@ export function openProject(root: string) {
   })();
   const db = (() => {
     try {
-      const owner = records(root, numbers);
+      const owner = records(root, numbers, authority);
       if (manifest !== JSON.stringify([numbers.incarnation, owner.incarnation])) {
         owner.close();
         throw Error("Mismatched project files");

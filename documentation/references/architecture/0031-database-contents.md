@@ -88,3 +88,19 @@ The normal application and packaged server still use PGlite. This experiment
 does not cover project mutations, rendering, general resource allocation, attachments,
 text, custom views, background sync or upgrades. The B6 browser journey
 and B1 and B2 startup checks remain separate requirements.
+
+### Local save decisions
+
+PS-1703 distinguishes a new project that has never joined a relay from a
+device that is temporarily offline. The isolated host can open the two
+record owners with local authority. For each structured save, the existing
+ordered policy decides the operation against the current records. The
+request identity, decision, records, projected fields and counts commit
+together. The SDK still reports a local save. No network has confirmed it.
+
+The other file type keeps an ordered request for later delivery. A writer
+cannot reopen it with local authority. A local file cannot connect to a
+relay or accept a foreign pending dependency. This experiment has no
+transition between the two types. Joining a relay would require adopting
+the canonical records and retry history under the existing sync rules.
+The immutable definitions and settings still live outside either journal.

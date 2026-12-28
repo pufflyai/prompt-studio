@@ -3,7 +3,8 @@ import { canonicalJson, type Scope, scopeSchema, storageLimits } from "pst-sync-
 import { addJournal } from "./pending";
 
 // An experimental file belongs to one owner. An arbitrary SQLite file is never a migration input.
-const applicationId = 0x50535231;
+// Never-joined owners cannot adopt relay state by reopening under a different mode.
+const fileTypes = { relay: 0x50535231, local: 0x50534c31 };
 // Only the changed categories need maintenance. A page never scans every ticket.
 const totals = `
  CREATE TABLE counts (category TEXT PRIMARY KEY, total INTEGER NOT NULL) WITHOUT ROWID;
@@ -40,7 +41,7 @@ const schema = `
  CREATE TABLE operations (
   seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, request TEXT NOT NULL, envelope TEXT
  );
- PRAGMA application_id = ${applicationId};
+
 `;
 
 export function openOwner(
@@ -49,7 +50,9 @@ export function openOwner(
   layout: string,
   upgradeFrom: string | undefined,
   rebuild: (db: Database) => void,
+  authority: keyof typeof fileTypes,
 ) {
+  const applicationId = fileTypes[authority];
   const identity = canonicalJson(scopeSchema.parse(scope));
   if (!layout) throw Error("Missing projection layout");
   const db = new Database(path, { create: true, strict: true });
@@ -60,6 +63,7 @@ export function openOwner(
       const version = db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version;
       if (!app && !version && !db.query("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
         db.exec(schema);
+        db.exec(`PRAGMA application_id=${applicationId}`);
         addJournal(db);
         db.run("INSERT INTO owner VALUES(1,?,?,?,0)", [identity, layout, crypto.randomUUID()]);
         return;
