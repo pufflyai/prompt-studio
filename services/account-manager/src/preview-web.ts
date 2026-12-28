@@ -100,7 +100,7 @@ export async function previewWeb(
       redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(40000)]),
     });
-    return await previewResponse(auth, response, account, workspaceId!, name!);
+    return await previewResponse(auth, response, account, workspaceId!, name!, deadline);
   } catch (error) {
     if (expired()) return page(auth, 410, reasons.expired, account);
     if (error instanceof DeviceAccessDenied) return page(auth, 403, reasons.denied, account);
@@ -114,11 +114,12 @@ async function previewResponse(
   account: Viewer,
   workspaceId: string,
   name: string,
+  deadline: number,
 ) {
   if (!response.ok) {
     await response.body?.cancel();
     const status = response.status >= 500 ? 503 : response.status;
-    if (status === 409) return page(auth, status, reasons.inactive, account);
+    if (status === 409) return page(auth, status, deadline <= Date.now() ? reasons.expired : reasons.inactive, account);
     if (status === 404 || status === 410) return page(auth, status, reasons.ended, account);
     return page(auth, status, reasons.unavailable, account);
   }

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { SQL } from "bun";
 import { parseManagerAuthConfig } from "./auth-config";
@@ -286,16 +286,31 @@ test("open preview cookies follow device removal and account disable across work
     );
     expect(signOut.status).toBe(200);
     expect(await (await visit(auth, gateway, secondLink, another)).text()).toContain('value="google"');
-    const delayed = {
-      ...auth,
-      previewAccount: async (headers: Headers) => {
-        const session = await auth.previewAccount(headers);
-        await Bun.sleep(100);
-        return session;
-      },
-    };
-    const expiring = secondLink.replace(/\d{13}/, String(Date.now() + 50));
-    await checkError(await visit(delayed, gateway, expiring, browser), 410, /expired/i, accountId);
+    const clock = spyOn(Date, "now");
+    const afterDeadline = Number(secondLink.split("/").at(-2)) + 1;
+    try {
+      const delayed = {
+        ...auth,
+        previewAccount: async (headers: Headers) => {
+          const session = await auth.previewAccount(headers);
+          clock.mockReturnValue(afterDeadline);
+          return session;
+        },
+      };
+      await checkError(await visit(delayed, gateway, secondLink, browser), 410, /expired/i, accountId);
+    } finally {
+      clock.mockRestore();
+    }
+    const upstreamClock = spyOn(Date, "now");
+    try {
+      const late = await previewWeb(auth, new Request(secondLink, { headers: { cookie: browser } }), async () => {
+        upstreamClock.mockReturnValue(afterDeadline);
+        return new Response(null, { status: 409 });
+      });
+      await checkError(late, 409, /expired/i, accountId);
+    } finally {
+      upstreamClock.mockRestore();
+    }
     const a = await open(firstLink, browser);
     const b = await open(secondLink, browser);
     const c = await open(secondLink, await login.cookie(accountId));
