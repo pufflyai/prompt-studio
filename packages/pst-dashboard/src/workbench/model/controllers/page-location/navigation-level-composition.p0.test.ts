@@ -2,6 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { createTreeNavigator } from "../../../renderers/tree/tree-navigator";
 import { createWorkbench, type WorkbenchCore } from "../../workbench-core";
 import { getWorkbenchRenderers } from "../../workbench-renderers";
+import {
+  createResourceViewerFixture,
+  viewerPage,
+  viewerResource,
+} from "../resource-viewers/resource-viewer-test-fixture";
 import { createLevelNavigation } from "./navigation-level-composition";
 
 const registerPage = (workbench: WorkbenchCore, pageId: string, resourceKind?: string) => {
@@ -124,6 +129,32 @@ describe("level navigation", () => {
     expect(workbench.pages.store.getState().navigationLocation).toBeUndefined();
     await workbench.dispose();
   });
+  test("opening a resource from a Side widget keeps project navigation until the page is reopened", async () => {
+    const { w, side } = createResourceViewerFixture({ homePage: true });
+    const navigation = createLevelNavigation(w);
+    const home = viewerPage("home");
+    contribute(w, project, "content", () => [{ id: "root", nodes: [{ id: "home", label: "Home" }] }]);
+    contribute(w, home, "content", () => [{ id: "items", nodes: [{ id: "item", label: "Item" }] }]);
+    const visibleRows = async () => rows(await navigation.getSections("content"));
+    expect(await visibleRows()).toEqual(["item", "pinned:home"]);
+    await w.commands.executeCommand("workbench.action.navigateToRootLevel");
+    expect(await visibleRows()).toEqual(["home"]);
+
+    await w.navigation.openTarget({
+      kind: "page",
+      page: viewerPage("reader"),
+      resource: viewerResource("session-1"),
+      region: "side",
+    });
+    expect(side().resource?.id).toBe("session-1");
+    expect(w.pages.store.getState().location?.page).toEqual(home);
+    expect(await visibleRows()).toEqual(["home"]);
+
+    await w.navigation.openTarget({ kind: "page", page: home });
+    expect(await visibleRows()).toEqual(["item", "pinned:home"]);
+    await w.dispose();
+  });
+
   test("keeps lazy children available for enclosing rows pinned to the header or footer", async () => {
     const { workbench, navigation } = setup();
     const page = registerPage(workbench, "details");

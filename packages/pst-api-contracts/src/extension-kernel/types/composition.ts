@@ -24,6 +24,19 @@ export interface ResourceMenuSlotDefinition {
   readonly order?: number;
 }
 
+/** Something a resource offers in every menu where it appears. The command receives the resource as `ctx.resource`. */
+export interface ResourceAction {
+  readonly command: CommandRef;
+  /** Defaults to the command's title. */
+  readonly label?: Localizable<string>;
+  readonly icon?: string;
+  /** Show the action only while the resource has these metadata values. */
+  readonly when?: { readonly metadata: Record<string, string | number | boolean | null> };
+  /** Keep the action visible but unavailable while the resource has these metadata values. */
+  readonly disabledWhen?: { readonly metadata: Record<string, string | number | boolean | null> };
+  readonly disabledReason?: Localizable<string>;
+}
+
 export interface ResourceKindDefinition extends ContributionDefinition<"resource-kind"> {
   /** Core resource Activity is absent unless the owner explicitly opts in. */
   readonly activity?: import("../../resource-activity").ResourceActivityCapabilities;
@@ -42,11 +55,6 @@ export interface ResourceKindDefinition extends ContributionDefinition<"resource
   readonly prefix?: string | { readonly $prefix: "project" };
   readonly label?: Localizable<string>;
   readonly icon?: string;
-  /**
-   * @deprecated Compose controls for this kind inside renderView. Keep a public slot only while other extensions
-   * add commands to it; Action cannot target another extension's kind.
-   */
-  readonly menuSlots?: readonly ResourceMenuSlotDefinition[];
   /**
    * A command of this extension that returns the current reference for an open
    * resource, or null. The host runs it with `ctx.resource` set to the open

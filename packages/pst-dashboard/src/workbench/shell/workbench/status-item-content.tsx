@@ -4,7 +4,9 @@ import { PopoverWidthContext } from "pst-extensions/bridge/host";
 import { type ReactNode, useContext, useId, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
+import { placesCollectionBar } from "../../renderers/collection-bar-parts";
 import { useTreeRead } from "../../renderers/tree/use-tree-read";
+import { ControlSlot, ControlSlotProvider } from "../header/control-slot";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -51,6 +53,14 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   };
   const view = useWorkbenchStore(workbench.views.store, () => workbench.views.getView(viewId));
   const headerViewId = view?.header?.viewId;
+  // A view with a toolbar keeps its buttons there, and floating ones lie over the content.
+  const hasControls =
+    !placesCollectionBar(view?.content) &&
+    view?.content?.children.some(
+      (child) =>
+        child.kind === "live" ||
+        (child.kind === "action" && child.subject === "view" && child.placement !== "floating"),
+    );
   const active = useContext(ViewActivityContext);
   const tree = view?.body.kind === "tree" && !view.body.searchable;
   // Mount with the warm snapshot on first open, then let Activity retain scroll and loaded pages.
@@ -76,50 +86,55 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
         {/* A closed popover still lays out its iframe so it can report its height. */}
         <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
           <Popover.Content w={width ? `${width}px` : undefined} aria-label={detail.title} hidden={false}>
-            {/* A view with header controls gets a titled header, like the panel tab it replaces. */}
-            {headerViewId ? (
-              <PopoverHeader
-                icon={view?.icon ? <WorkbenchIcon name={view.icon} size={16} /> : null}
-                title={<Popover.Title>{view?.title}</Popover.Title>}
-                flexShrink="0"
-                actions={
-                  <Box display="flex" minW="0">
-                    <UiScopeActivity active={open}>
-                      <WorkbenchWidgetHost
-                        workbench={workbench}
-                        region="main"
-                        statusBar
-                        // Its own read owner: sharing the list's would cancel one of the two reads.
-                        placement={{
-                          ...detail,
-                          widgetId: JSON.stringify(["status-popover-header", placement.widgetId]),
-                          placementIdentity: undefined,
-                        }}
-                        viewId={headerViewId}
-                        visible={open}
-                      />
-                    </UiScopeActivity>
-                  </Box>
-                }
-              />
-            ) : null}
-            <Popover.Body>
-              <ViewActivityContext value={open}>
-                <UiScopeActivity active={open}>
-                  <PopoverWidthContext value={setWidth}>
-                    {opened || !tree ? (
-                      <WorkbenchWidgetHost
-                        workbench={workbench}
-                        region="main"
-                        statusBar
-                        placement={detail}
-                        sizing="bounded-height"
-                      />
-                    ) : null}
-                  </PopoverWidthContext>
-                </UiScopeActivity>
-              </ViewActivityContext>
-            </Popover.Body>
+            <ControlSlotProvider>
+              {/* A view with controls of its own gets a titled header, like the panel tab it replaces. */}
+              {headerViewId || hasControls ? (
+                <PopoverHeader
+                  icon={view?.icon ? <WorkbenchIcon name={view.icon} size={16} /> : null}
+                  title={<Popover.Title>{view?.title}</Popover.Title>}
+                  flexShrink="0"
+                  actions={
+                    <Box display="flex" minW="0">
+                      <ControlSlot name="popover-controls" />
+                      {headerViewId ? (
+                        <UiScopeActivity active={open}>
+                          <WorkbenchWidgetHost
+                            workbench={workbench}
+                            region="main"
+                            statusBar
+                            // Its own read owner: sharing the list's would cancel one of the two reads.
+                            placement={{
+                              ...detail,
+                              widgetId: JSON.stringify(["status-popover-header", placement.widgetId]),
+                              placementIdentity: undefined,
+                            }}
+                            viewId={headerViewId}
+                            visible={open}
+                          />
+                        </UiScopeActivity>
+                      ) : null}
+                    </Box>
+                  }
+                />
+              ) : null}
+              <Popover.Body>
+                <ViewActivityContext value={open}>
+                  <UiScopeActivity active={open}>
+                    <PopoverWidthContext value={setWidth}>
+                      {opened || !tree ? (
+                        <WorkbenchWidgetHost
+                          workbench={workbench}
+                          region="main"
+                          statusBar
+                          placement={detail}
+                          sizing="bounded-height"
+                        />
+                      ) : null}
+                    </PopoverWidthContext>
+                  </UiScopeActivity>
+                </ViewActivityContext>
+              </Popover.Body>
+            </ControlSlotProvider>
           </Popover.Content>
         </Popover.Positioner>
       </Portal>

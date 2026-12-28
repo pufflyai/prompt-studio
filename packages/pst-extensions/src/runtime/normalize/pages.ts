@@ -1,4 +1,5 @@
-import type { PageContribution, PageMain, PagePlaceholder, PageSlot } from "@pstdio/sdk/extensions";
+import type { PageContribution, PageMain, PageSlot } from "@pstdio/sdk/extensions";
+import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 import type { NormalizedExtension, RuntimePageMain, RuntimePageSlot } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import type { Accumulator, RegistryIndex } from "./accumulator";
@@ -17,7 +18,7 @@ interface NormalizePageInput {
   index: RegistryIndex;
   pageId: string;
 }
-const normalizeEmpty = (input: NormalizePageInput, empty: PagePlaceholder | undefined) => {
+const normalizeEmpty = (input: NormalizePageInput, empty: LegacyPagePlaceholder | undefined) => {
   if (!empty) return undefined;
   if (!("view" in empty)) return normalizeContributionRef(input.ext, empty);
   return {

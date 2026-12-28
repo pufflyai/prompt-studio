@@ -24,7 +24,7 @@ export type PagePlaceholder =
   | {
       readonly view: ViewRef;
       /** Presentation for this page's current breadcrumb while Main is empty. */
-      readonly breadcrumb?: Pick<PlacementTabSnapshot, "label" | "icon" | "menu">;
+      readonly breadcrumb?: Pick<PlacementTabSnapshot, "label" | "icon">;
     };
 
 export interface PageMainView extends PlacementPresentation {

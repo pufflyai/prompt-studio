@@ -1,20 +1,30 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-// A template can hold only elements. Spaces between them and failed `count && <Action />`
-// conditions have nothing to place, so they do not fail the import.
-export const forEachElement = (nodes: ReactNode, expected: string, visit: (element: ReactElement) => void) =>
-  Children.forEach(nodes, (child) => {
-    if (child === null || child === 0 || (typeof child === "string" && !child.trim())) return;
-    if (!isValidElement(child)) throw new Error(`Text "${child}" cannot be placed here. Expected ${expected}.`);
-    visit(child);
-  });
+export interface ViewElement {
+  name: string;
+  props: Record<string, unknown>;
+}
 
-export const unsupported = ({ type }: ReactElement, expected: string) => {
+const fragment = Symbol.for("react.fragment");
+
+const describe = (type: unknown) => {
   if (typeof type === "string")
-    return new Error(`Unsupported <${type}>. Expected ${expected}. Use an isolated React entry for custom DOM.`);
+    return `<${type}> is not a built-in component. Use a webview for your own HTML: defineView with kind "webview"`;
   const { displayName, name } = type as { displayName?: string; name?: string };
-  const component = displayName || name || "component";
-  return new Error(
-    `Unsupported ${component}. Expected ${expected}. Wrapper components are not rendered; call yours as a function.`,
-  );
+  return `${displayName || name || "This component"} is not a built-in component. Your own components are not rendered here; call yours as a function`;
+};
+
+/** List the built-in components in a layout. Read the elements directly, so that an extension without JSX needs no React. */
+export const readElements = (nodes: ReactNode, allowed: readonly string[], place: string): ViewElement[] => {
+  if (nodes === null || nodes === undefined || typeof nodes === "boolean" || nodes === 0) return [];
+  if (typeof nodes === "string" && !nodes.trim()) return [];
+  if (typeof nodes !== "object") throw new Error(`Text "${nodes}" cannot be placed in ${place}`);
+  if (Symbol.iterator in nodes) return [...nodes].flatMap((node) => readElements(node, allowed, place));
+  const { type, props } = nodes as { type?: unknown; props?: Record<string, unknown> };
+  if (!type || !props) throw new Error(`Expected built-in components in ${place}`);
+  if (type === fragment) return readElements(props.children as ReactNode, allowed, place);
+  const name = (type as { viewElement?: string }).viewElement;
+  if (!name) throw new Error(`${describe(type)} (in ${place})`);
+  if (!allowed.includes(name)) throw new Error(`${name} cannot be placed in ${place}. Expected ${allowed.join(", ")}`);
+  return [{ name, props }];
 };

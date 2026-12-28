@@ -4,7 +4,7 @@ Configure data tables, kanban boards, and resource lists: actions, filters, save
 
 ## Views: filter, sort, and display
 
-Kanban and data table bodies share one view model. A view stores:
+`Kanban` and `Table` share one view model. A view stores:
 
 - `filter`: a rule is `{ attributeId, condition, value }`. Normal rules join with `"and"`. Optional `groups` contain one level of advanced rules, each with `conjunction: "and" | "or"` and `rules`. Normal rules and groups combine using AND. Whole-view OR filters remain supported and appear as one Advanced filter bubble in the dashboard. Groups cannot contain other groups.
 - `sorts`: zero or one field and direction pair. Display settings and table headers edit this same single sort. An empty list keeps the board's manual order, or the query's order for a table.
@@ -12,7 +12,7 @@ Kanban and data table bodies share one view model. A view stores:
 
 Search is screen state. It narrows what is on screen, is never saved, and is never sent to a query.
 
-Boolean fields hold real `true` or `false` values. Their controls read as predicates, such as "Ticket is Archived" or "Ticket is not Archived". Set the native view body's `resourceKind` to a resource-kind ref to use its singular label as the subject; otherwise the subject is "Item". The property label supplies the predicate. `is false` and `is-not true` show the same negative predicate; `is-not` also includes rows with no value. In the CLI, use `--filter "archived is false"`. Data-table columns opt in with `type: "boolean"`; undeclared columns keep their existing text filters.
+Boolean fields hold real `true` or `false` values. Their controls read as predicates, such as "Ticket is Archived" or "Ticket is not Archived". Set the component's `resourceKind` to a resource-kind ref to use its singular label as the subject; otherwise the subject is "Item". The property label supplies the predicate. `is false` and `is-not true` show the same negative predicate; `is-not` also includes rows with no value. In the CLI, use `--filter "archived is false"`. Data-table columns opt in with `type: "boolean"`; undeclared columns keep their existing text filters.
 
 When changing an enum field to a boolean, declare its old stored IDs in `type.legacyValues`, for example `{ kind: "boolean", legacyValues: { active: false, archived: true } }`. The host normalizes saved rules before cleanup, and the renderer normalizes local view state before edits. This map never coerces row values or allows old option lists in new API writes. Keep the map while saved views may still use those IDs.
 
@@ -31,28 +31,32 @@ A date value is a day (`2026-10-02`) or a day relative to today (`today`, `today
 
 Declare the starting view with `defaultFilter`, `defaultSorts`, and `defaultSettings`, and multiple starting views with `defaultViews`:
 
-```ts
+```tsx
 defineView({
   id: "tickets",
   title: "Tickets",
   body: {
-    kind: "kanban",
-    attributes,
-    query: queryTickets,
-    defaultFilter: {
-      conjunction: "and",
-      rules: [{ attributeId: "archived", condition: "is-any-of", value: ["active"] }],
-    },
-    defaultSorts: [{ attributeId: "created", direction: "desc" }],
-    defaultViews: [
-      {
-        id: "urgent",
-        title: "Urgent",
-        settings: { viewMode: "board", columnGrouping: "status", rowGrouping: "none", displayProperties: ["id"] },
-        filter: { conjunction: "and", rules: [{ attributeId: "priority", condition: "is-any-of", value: ["urgent"] }] },
-        sorts: [{ attributeId: "updated", direction: "desc" }],
-      },
-    ],
+    kind: "composed",
+    render: () => (
+      <Kanban
+        attributes={attributes}
+        query={queryTickets}
+        defaultFilter={{
+          conjunction: "and",
+          rules: [{ attributeId: "archived", condition: "is-any-of", value: ["active"] }],
+        }}
+        defaultSorts={[{ attributeId: "created", direction: "desc" }]}
+        defaultViews={[
+          {
+            id: "urgent",
+            title: "Urgent",
+            settings: { viewMode: "board", columnGrouping: "status", rowGrouping: "none", displayProperties: ["id"] },
+            filter: { conjunction: "and", rules: [{ attributeId: "priority", condition: "is-any-of", value: ["urgent"] }] },
+            sorts: [{ attributeId: "updated", direction: "desc" }],
+          },
+        ]}
+      />
+    ),
   },
 });
 ```
@@ -130,11 +134,14 @@ Inline charts and row height need API 0.4.0 or later.
 
 Native table columns and the React `DataTable` support `renderer: { type: "image" }`. A cell value is an image URL, `{ src, alt }`, or an array of either for a gallery. `src` is any image URL the dashboard can load, such as an `https:` or `data:image/` URL; the host does not check the scheme. Prefer alt text: search, sorting, filtering and screen readers use it, falling back to the file name.
 
-```ts
-columns: [
-  { id: "photo", label: "Photo", renderer: { type: "image" } },
-  { id: "brand", label: "Brand", renderer: { type: "image", shape: "circle", fit: "contain", showLabel: true } },
-],
+```tsx
+<Table
+  query={queryShoes}
+  columns={[
+    { id: "photo", label: "Photo", renderer: { type: "image" } },
+    { id: "brand", label: "Brand", renderer: { type: "image", shape: "circle", fit: "contain", showLabel: true } },
+  ]}
+/>
 // A row value: { photo: { src: "https://cdn.example.com/shoe.png", alt: "Trail shoe, side view" } }
 ```
 
@@ -155,58 +162,61 @@ The host sends only `params.filter`, `params.sorts`, and display settings. Histo
 
 ## Native view toolbar actions
 
-Both `dataTable` and `kanban` bodies accept `toolbarActions`. These actions stay
-visible when a query returns no rows. Use them for commands such as creating a
-record or starting an experiment.
+Write an `Action` with `subject="view"` in the toolbar of a `Table`, `Kanban` or `List`. It stays visible when the query returns no rows, so use it for commands such as creating a record or starting an experiment. The `Filters` and `Views` parts are the component's own controls.
 
-The host renders visible actions as `xs` buttons, with one vertical separator
-before the action group. It omits the separator when no actions are visible.
-
-```ts
+```tsx
 const experiments = defineView({
   id: "experiments",
   title: "Experiments",
   body: {
-    kind: "dataTable",
-    query: () => ({ rows: [] }),
-    toolbarActions: [{
-      id: "run",
-      label: "Run experiment",
-      icon: "play",
-      presentation: "primary",
-      command: runExperiment.ref,
-      params: { source: "experiments" },
-      input: { name: params.text({ required: true }) },
-      submitLabel: "Start experiment",
-    }],
+    kind: "composed",
+    render: () => (
+      <Table query={queryExperiments}>
+        <Table.Toolbar>
+          <Table.Filters />
+          <Table.Views />
+          <Spacer />
+          <Action
+            subject="view"
+            variant="primary"
+            label="Start experiment"
+            icon="play"
+            command={runExperiment.ref}
+          />
+        </Table.Toolbar>
+        <Table.Content />
+        <Table.Pagination />
+      </Table>
+    ),
   },
 });
 ```
 
-Actions use the shared command path and current resource context. `params`
-provides static arguments; values collected by `input` override matching static
-arguments. An input schema opens the command dialog. It supports
-[command-backed choices](0003-command-and-process-api.md#command-backed-choices).
-`when` uses the workbench context expression to control visibility, and
-`disabled` disables an action. Command visibility and enablement still apply.
+A command with parameters opens a form. The form supports [command-backed choices](0003-command-and-process-api.md#command-backed-choices). An unknown command produces an error when the extension loads.
 
-Use `presentation: "primary"` for the main action and `"secondary"` for other
-actions. Secondary is the default. More than one primary action produces a
-warning, and an unknown command produces an error diagnostic.
+See [Compose actions and panels](0036-composed-views.md#compose-actions-and-panels) for `when`, `disabledWhen` and the other options of `Action`.
 
-## Table and board row actions
+## Actions on rows
 
-Row and selection actions pass row IDs to their commands. Row activation passes the whole row.
+`Action` with `subject="row"` adds an entry to the menu of every row of a `Table`, `Kanban` or `List`. `subject="rows"` lets people select rows of a `Table` and shows the action above it while rows are selected. Write both beside the component, not in its toolbar. They apply to the first component of the view, and take a `command`, `label`, `icon` and `destructive`.
 
-| Callback | What the host passes |
+```tsx
+<>
+  <Table columns={columns} query={queryArticles} onRowActivate={openArticle} />
+  <Action subject="row" command={toggleRead.ref} icon="check" />
+  <Action subject="rows" command={deleteArticles.ref} icon="trash-2" destructive />
+</>
+```
+
+| Declaration | What the host passes |
 | --- | --- |
-| `rowActions` command on a `dataTable` or `kanban` view | Command params `{ rowId }`: the row's `id` string |
-| `selectionActions` command on a `dataTable` with `selectionMode: "multiple"` | Command params `{ rowIds }`: an array of the selected rows' `id` strings |
-| `onRowActivate` on a `dataTable` or `kanban` view | `{ row }`: the row object. For a data table, this is the row your `query` returned, `{ id, values, resource? }`. |
+| `Action subject="row"` | Command params `{ rowId }`: the row's `id` string |
+| `Action subject="rows"` | Command params `{ rowIds }`: an array of the selected rows' `id` strings |
+| `onRowActivate` | `{ row }`: the row object. For a table, this is the row your `query` returned, `{ id, values, resource? }`. |
 
 Declare the parameter on the action's command, such as `rowId: params.text({ required: true })` or `rowIds: params.json<string[]>({ required: true })`. Load the item by its ID in the handler. An action command does not receive `row` or `values`.
 
-A data table runs a row action command at once and then refreshes the view. On a kanban board, a row action command that declares parameters first opens the shared parameter form with `rowId` filled in. A row action command with no parameters runs at once.
+A table runs a row action at once and then refreshes the view. On a board, a row action whose command declares parameters first opens the shared parameter form with `rowId` filled in. A command with no parameters runs at once.
 
 Use `onRowActivate` to open the row. Request navigation with `ctx.navigation.open(target)` and return nothing. A returned target does not navigate.
 
@@ -226,33 +236,38 @@ Use [board view commands and APIs](../cli/0009-board-views.md) for agent workflo
 
 ## Resource lists
 
-A `resourceList` body (`view.resourceList.v1`, API 0.4.0 or later) renders the native kanban detailed list with the shared view bar, filters, ordering and properties. It has one display, a grouping with any number of sub-groupings, and no row dragging. Extensions supply data through the public SDK; no webview is needed.
+`List` shows resources in rows, with the same view bar, filters, ordering and properties as a board. It has one display, a grouping with any number of sub-groupings, and no row dragging.
 
-```ts
+```tsx
 import { defineView } from "@pstdio/sdk/extensions";
+import { List } from "@pstdio/sdk/extensions/components";
 
 const resources = defineView({
   id: "resources",
   title: "Resources",
   body: {
-    kind: "resourceList",
-    attributes: [{
-      id: "device", label: "Device", groupable: true, filterable: true,
-      type: { kind: "enum", options: [
-        { value: "local", label: "This device", color: "green", note: "Online", canCreate: true },
-      ] },
-    }],
-    defaultSettings: { columnGrouping: "device", showChildren: true },
-    query: async () => ({ rows: [{
-      id: "workspace", title: "Improve search", icon: "folder",
-      attributes: { id: "WS-12", device: "local" },
-      children: [{ id: "session", title: "Check results", icon: "message-square", attributes: {} }],
-    }] }),
+    kind: "composed",
+    render: () => (
+      <List
+        attributes={[{
+          id: "device", label: "Device", groupable: true, filterable: true,
+          type: { kind: "enum", options: [
+            { value: "local", label: "This device", color: "green", note: "Online", canCreate: true },
+          ] },
+        }]}
+        defaultSettings={{ columnGrouping: "device", showChildren: true }}
+        query={async () => ({ rows: [{
+          id: "workspace", title: "Improve search", icon: "folder",
+          attributes: { id: "WS-12", device: "local" },
+          children: [{ id: "session", title: "Check results", icon: "message-square", attributes: {} }],
+        }] })}
+      />
+    ),
   },
 });
 ```
 
-Enum options define group labels, dot colors and optional short `note` text. `canCreate: true` shows an Add action when the body also declares `createRow`. Its `columnParam` receives the group value, using the same creation form as kanban. Groups count parent resources and collapse independently. Children can have their own `children`; each level nests one indent further and collapses independently. Row IDs must be unique across parents and all levels of children.
+Enum options define group labels, dot colors and optional short `note` text. `canCreate: true` shows an Add action when the list also declares `createRow`. Its `columnParam` receives the group value, using the same creation form as kanban. Groups count parent resources and collapse independently. Children can have their own `children`; each level nests one indent further and collapses independently. Row IDs must be unique across parents and all levels of children.
 
 Set `subGroupings` to further groupable attributes, outermost first, to split each group again, such as rules grouped by region, then channel, then severity. Each level uses a different attribute. Sub-groups count the loaded resources they contain and collapse independently; sub-groups without resources are absent. Add actions stay on the top-level groups. Without a grouping there are no sub-groupings. `rowGrouping` stays `"none"` for resource lists. Sub-groupings and deeper children need API 0.5.0 or later.
 
@@ -262,7 +277,7 @@ Rows reuse kanban shorthand (`attributes.id`), property chips, badges, dates and
 
 Give an attribute `display: { kind: "text", position, width }` to show plain text instead of a badge. In a list, `position: "lead"` makes a column before the title, `"title"` puts muted text after the title, and `"end"`, the default, puts it at the end of the row. `width` sets the column width in pixels. A board shows the text with the card's other properties. Set `emphasized: true` on a row or card that should stand out, such as an unread message.
 
-See the [example extension](../../../packages/pst-dashboard/src/workbench/canvases/examples/onboarding/extensions/resource-list-extension.ts) and the **ResourceList** onboarding Canvas preview. The shared list skeleton and empty state cover first load and empty queries. `queryMode: "paged"`, refresh events, toolbar actions, row actions and activation callbacks follow the kanban contracts.
+See the [example extension](../../../packages/pst-dashboard/src/workbench/canvases/examples/onboarding/extensions/resource-list-extension.tsx) and the **ResourceList** onboarding Canvas preview. The shared list skeleton and empty state cover first load and empty queries. `queryMode: "paged"`, refresh events, `Action` and activation callbacks work as on a board.
 
 ## Paged tables and boards
 
@@ -398,4 +413,4 @@ remain scoped to the renderer; after an edit they reset its page sequence while
 keeping the previous rows visible until the replacement arrives. A stale revision
 keeps those rows and shows Retry, which reloads from the first page.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

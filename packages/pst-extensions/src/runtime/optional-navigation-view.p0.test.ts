@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  defineExtension,
-  defineMode,
-  defineNavigationTree,
-  defineView,
-  packageAsset,
-  type ViewRef,
-} from "@pstdio/sdk/extensions";
+import { defineMode, defineNavigationTree, packageAsset, type ViewRef } from "@pstdio/sdk/extensions";
+import { defineExtension, defineView } from "../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "../workbench/metadata/workbench-extension-metadata";
 import { collectConventionDiagnostics } from "./conventions";
 import type { LoadedExtensionSource } from "./loader";

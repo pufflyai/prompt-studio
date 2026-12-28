@@ -62,6 +62,10 @@ jobs:
           github-token: ${{ github.token }}
           merge-multiple: true
           path: service-images
+      - uses: docker/setup-docker-action@v5
+        with:
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+          set-host: true
       - name: Exercise the exact images with disposable stores and owned authentication fixtures
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker

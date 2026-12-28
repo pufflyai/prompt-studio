@@ -10,6 +10,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../../helpers/folder-project";
 import { revealTreeEntry } from "../../helpers/tree-entry";
+import { openProjectSettings } from "./open-project-settings";
 
 interface TeamSettingsFixtureOptions {
   role?: "owner" | "member";
@@ -239,7 +240,7 @@ export const teamSettingsFixture = async (
     if (window === window.top) localStorage.setItem("onboarding-complete", "true");
   });
   await page.goto(`/projects/${projectId}/`);
-  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await openProjectSettings(page);
   const open = (name: "Teams" | "Managed extensions") => openTeamSettings(page, name, !!account.teamAccounts?.length);
   return { projectId, expected, team, account, members, writes, open };
 };

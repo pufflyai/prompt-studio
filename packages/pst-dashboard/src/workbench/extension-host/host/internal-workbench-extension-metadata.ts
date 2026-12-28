@@ -95,6 +95,7 @@ export interface InternalWorkbenchExtensionMetadata {
       { placement: "header-primary" | "header-overflow" | "context-menu"; external: boolean; order?: number }
     >;
   }>;
+  resourceActions?: WorkbenchExtensionMetadata["resourceActions"];
   resourceHierarchyProviders: Array<{ id: string; extensionId: string; resourceKind: string }>;
   settingsSections: ExtensionSettingsSectionRecord[];
   settingsPanels: Array<{

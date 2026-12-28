@@ -49,6 +49,8 @@ export const createPageLocationPublisher = <Value>(
       beforePublish?.();
       const passive =
         action === "updatePageParams" ||
+        // Panel opens retain the Main location object. Explicit page opens resolve a new one, even for the same URL.
+        (action === "navigateCompoundTarget" && previous.location === location) ||
         (action === "replayWorkbenchPageHistory" &&
           previous.projectId === projectId &&
           workbenchPageLocationsEqual(previous.location, location, internals.resources, input.registry.listPages()));
