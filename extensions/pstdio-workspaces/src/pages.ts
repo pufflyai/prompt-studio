@@ -19,6 +19,7 @@ export const workspaces = definePage({
   mode,
   view: workspacesView.ref,
 });
+// Pages with a file tree reuse their view, so the tree keeps its rows when another file opens.
 export const files = definePage({
   id: "files",
   title: "Files",
@@ -29,6 +30,7 @@ export const files = definePage({
   resource,
   document: workspaceFileDocument,
   view: fileView.ref,
+  reuseViewForResources: true,
 });
 export const folder = definePage({
   id: "folder",
@@ -41,6 +43,7 @@ export const folder = definePage({
   document: workspaceFileDocument,
   params: { "workspace-view": { type: "string", default: "folder", values: ["folder"] } },
   view: folderView.ref,
+  reuseViewForResources: true,
 });
 export const workspace = definePage({
   id: "workspace",
@@ -53,6 +56,7 @@ export const workspace = definePage({
   document: workspaceFileDocument,
   params: { comparison: { type: "string", default: "provider", values: ["provider", "current", "fork_point"] } },
   view: workspaceView.ref,
+  reuseViewForResources: true,
 });
 export const history = definePage({
   id: "history",

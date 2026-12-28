@@ -88,6 +88,8 @@ Tool cards use the compact action-card style: small body padding, the standard r
 
 Set `reuseViewForResources: true` on a page to keep its view mounted while navigation changes the resource. The view receives the updated resource and owns the state of its content.
 
+Set it on a page with a `document` too when the view lists the documents, such as a file tree beside an editor. Otherwise each opened file loads the page again, and the tree shows its loading state.
+
 Main always shows one full page. The Sessions page opens the new-session composer; a session or a draft replaces it. Creating from a draft in Main opens `workbenchPages.session`, and creating in a panel replaces the content of that panel. Late completion cannot reopen a source that has closed, switched, or left its project. The page of a workspace has the sections Files and Changes. The ticket editor has a Properties panel beside the document. Notes and UI Canvas open one document per page.
 
 Opening a resource activates its page and shows it in Main.

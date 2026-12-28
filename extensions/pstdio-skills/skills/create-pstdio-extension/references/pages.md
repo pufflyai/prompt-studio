@@ -36,7 +36,7 @@ const reviewPage = definePage({
 - `view` is the only content of the page. Main always shows it as one full page.
 - Declare `resource: { kinds }` when the route accepts a resource, and a `parent` with it. Pass `ResourceRef` with `type`, `id`, and optional `label`. Keep ownership fields intact. Do not build resource URIs in author code.
 - The URL keeps the open `<Tab>` as `tab`. Link to a section with `tab: "changes"` in the page target. A page parameter cannot use that name.
-- `reuseViewForResources: true` keeps the view open and passes it the next resource.
+- `reuseViewForResources: true` keeps the view open and passes it the next resource. Set it on a page with a `document` whose view lists the files, so the list does not reload when another file opens.
 
 ## Keep to one row of controls
 
