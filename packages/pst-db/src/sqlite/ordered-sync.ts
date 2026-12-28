@@ -81,7 +81,7 @@ function replaced(db: Database, id: string) {
 function missingBase(db: Database, operation: OrderedOperation, latest?: { id: string; skipped: OrderedSkip[] }) {
   for (const edit of operation.edits) {
     const root = edit.base?.stamps[""];
-    if (!edit.base?.exists || !root) continue;
+    if (!edit.base?.exists || edit.base.lifetime !== "initial" || !root) continue;
     const [kind, id] = JSON.parse(root);
     if (kind !== "pending") continue;
     const skipped = latest?.id === id ? latest!.skipped : replaced(db, id);

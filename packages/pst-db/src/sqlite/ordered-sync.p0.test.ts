@@ -307,3 +307,38 @@ test("a skipped creation never sends a later fragment as a new record", async ()
   await sender.pull();
   expect((await f.a.read("child")).exists).toBe(false);
 });
+
+test("a redundant save on an unconfirmed creation cannot become an independent empty record", async () => {
+  using f = await setup();
+  await f.a.commit(seed);
+  for (const edit of [{ replace: { title: "first", status: "open" } }, { deleted: false }]) {
+    await expect(f.a.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: "r", ...edit }] })).rejects.toThrow(
+      "unconfirmed creation",
+    );
+  }
+  expect(f.a.pending(5)).toHaveLength(1);
+});
+
+test("a skipped delete does not block a restore and unrelated changes", async () => {
+  using f = await setup();
+  const first = await f.connect(f.a),
+    second = await f.connect(f.b);
+  await f.a.commit(seed);
+  await first.push();
+  await first.pull();
+  await second.pull();
+  await f.b.commit({ operationId: "remove", edits: [{ recordId: "r", deleted: true }] });
+  await f.b.commit({ operationId: "restore", edits: [{ recordId: "r", deleted: false }] });
+  await f.b.commit({ operationId: "other", edits: [{ recordId: "separate", replace: { title: "ok" } }] });
+  await f.a.commit({ operationId: "remote", edits: [{ recordId: "r", set: { "/title": "updated" } }] });
+  await first.push();
+  await second.pull();
+  await second.push();
+  await second.pull();
+  await second.push();
+  await second.pull();
+  await first.pull();
+  expect(f.b.pending(5)).toHaveLength(0);
+  expect((await f.a.read("separate")).value).toEqual({ title: "ok" });
+  expect(await f.b.read("r")).toEqual(await f.a.read("r"));
+});
