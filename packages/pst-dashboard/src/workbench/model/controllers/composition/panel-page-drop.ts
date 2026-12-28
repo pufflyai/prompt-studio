@@ -71,6 +71,7 @@ export const panelPageDropTarget = (core: WorkbenchCore, instanceId: string) => 
       resource,
       section: found.placement.section,
       position: found.placement.position,
+      tab: found.placement.viewTab,
     });
   if (identity.kind === "page") {
     const page = core.pages.getPage(identity.pageId);
@@ -82,7 +83,8 @@ export const panelPageDropTarget = (core: WorkbenchCore, instanceId: string) => 
       ? core.modePlacements.listPlacements(identity.modeId).find((placement) => placement.id === identity.placementId)
           ?.ref
       : undefined;
-  return panel ? panelResourcePageTarget(core, panel, resource) : undefined;
+  const target = panel && panelResourcePageTarget(core, panel, resource);
+  return target?.kind === "page" ? { ...target, tab: found.placement.viewTab } : target;
 };
 
 // An explicit Main drop moves an already displayed resource instead of focusing its side viewer.

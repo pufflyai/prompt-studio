@@ -21,8 +21,8 @@ interface Props {
 const sectionInstanceId = (instance: WorkbenchPanelRenderInput["instance"], id: string) =>
   `${instance.instanceId}:tab:${id}`;
 
-/** The page's URL names its section. A view that is not the open page keeps the section it last showed. */
-const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
+/** The page's URL names its section, and a panel saves it with its place. Any other view keeps the section it last showed. */
+const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput, initial: string | undefined) => {
   const [kept, setKept] = useState<string>();
   const ownsPage = !instance.viewPanelPath?.length;
   const routed = useWorkbenchStore(workbench.pages.store, (state) => {
@@ -35,10 +35,16 @@ const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
     );
   });
   const routedTab = useWorkbenchStore(workbench.pages.store, (state) => state.location?.tab);
-  const selected = routed ? routedTab : kept;
+  const panel = ownsPage && instance.placementIdentity?.kind === "mode" ? instance.placementIdentity : undefined;
+  const local = panel ? instance.viewTab : kept;
+  const selected = routed ? routedTab : local;
   // Another page's location says nothing about this view, so remember the section before this page is left.
   if (selected !== kept) setKept(selected);
-  const select = (tab: string | undefined) => (routed ? workbench.pageLocations.selectTab(tab) : setKept(tab));
+  const select = (tab: string) => {
+    if (routed) return workbench.pageLocations.selectTab(tab === initial ? undefined : tab);
+    if (panel) return workbench.modePlacements.updatePlacement(panel, { viewTab: tab });
+    setKept(tab);
+  };
   return [selected, select] as const;
 };
 
@@ -46,11 +52,12 @@ const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
 const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
   const { workbench, instance, visible } = input;
   const body = useWorkbenchStore(workbench.views.store, (state) => state.views[viewId]?.body);
-  const [selected, select] = useSelectedTab(input);
+  const sections = body?.kind === "tabs" ? body : undefined;
+  const initial = sections?.tabs.find(({ id }) => id === sections.default) ?? sections?.tabs[0];
+  const [selected, select] = useSelectedTab(input, initial?.id);
   const [opened, setOpened] = useState<readonly string[]>([]);
-  if (body?.kind !== "tabs") return null;
-  const { tabs } = body;
-  const initial = tabs.find(({ id }) => id === body.default) ?? tabs[0];
+  if (!sections) return null;
+  const { tabs } = sections;
   const active = tabs.find(({ id }) => id === selected) ?? initial;
   if (!active) return null;
   if (!opened.includes(active.id)) setOpened([...opened, active.id]);
@@ -58,7 +65,7 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
   return (
     <Tabs.Root
       value={active.id}
-      onValueChange={({ value }) => select(value === initial?.id ? undefined : value)}
+      onValueChange={({ value }) => select(value)}
       size="sm"
       variant="outline"
       display="flex"

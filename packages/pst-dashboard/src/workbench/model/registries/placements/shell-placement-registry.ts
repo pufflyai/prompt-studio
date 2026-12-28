@@ -1,7 +1,8 @@
-import type { PageOpenIntent, PlacementIdentity, ViewLocation } from "@pstdio/sdk/extensions";
+import type { PageOpenIntent, PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import { createPlacement } from "../layout/layout-operations";
 import type {
+  PanelLocation,
   RegisteredWidgetContribution,
   WorkbenchLayout,
   WorkbenchRegion,
@@ -42,7 +43,7 @@ export interface OpenWorkbenchShellPlacementInput {
   open?: PageOpenIntent;
   title?: string;
   relatedSource?: string;
-  location?: ViewLocation;
+  location?: PanelLocation;
   /** Leave the current tab and global focus selected when opening in the background. */
   activate?: boolean;
 }
@@ -57,7 +58,7 @@ export interface WorkbenchShellPlacementRegistry {
       resource?: ResourceRef;
       title?: string;
       open?: PageOpenIntent;
-      location?: ViewLocation;
+      location?: PanelLocation;
     },
   ): void;
   closePlacement(identity: PlacementIdentity): void;
@@ -160,7 +161,7 @@ export const createWorkbenchShellPlacementRegistry = (
     open?: PageOpenIntent,
     title?: string,
     relatedSource?: string,
-    location?: ViewLocation,
+    location?: PanelLocation,
   ): ResolvedOwnedPlacement<WorkbenchWidgetPlacement> => {
     const panel = input.getPanel(shellPlacementContributionId(placement.id));
     if (!panel) throw new Error(`Workbench shell placement is not registered: ${placement.id}`);
@@ -182,6 +183,7 @@ export const createWorkbenchShellPlacementRegistry = (
         section: location?.section,
         position: location?.position,
         pageContext: location?.pageContext,
+        viewTab: location?.viewTab,
       },
     };
   };

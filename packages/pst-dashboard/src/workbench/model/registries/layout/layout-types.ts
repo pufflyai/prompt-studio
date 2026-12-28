@@ -197,6 +197,10 @@ export interface PlaceholderContribution {
 export type RegisteredPlaceholderContribution = Omit<PlaceholderContribution, "priority"> &
   RegisteredContributionMetadata;
 
+export interface PanelLocation extends ViewLocation {
+  readonly viewTab?: string;
+}
+
 export interface WorkbenchWidgetPlacement {
   /** Owning route for restoring a page slot after it moves to an auxiliary region. */
   pageOwnerLocation?: PageLocation;
@@ -214,6 +218,8 @@ export interface WorkbenchWidgetPlacement {
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   pageContext?: ViewLocation["pageContext"];
+  /** The open section of a view with tabs. A page keeps it in its URL instead. */
+  viewTab?: string;
   resourceKey?: string;
   ownerResourceKey?: string;
   menuOwnerWidgetId?: string;
@@ -238,6 +244,8 @@ export interface WorkbenchPanelInstance {
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   pageContext?: ViewLocation["pageContext"];
+  /** The open section of a view with tabs. A page keeps it in its URL instead. */
+  viewTab?: string;
   resourceKey?: string;
   ownerResourceKey?: string;
   menuOwnerWidgetId?: string;

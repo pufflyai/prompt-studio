@@ -1,6 +1,6 @@
-import { contributionRefId, type PlacementIdentity, type ViewLocation } from "@pstdio/sdk/extensions";
+import { contributionRefId, type PlacementIdentity } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
-import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PanelLocation, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { NavigationTargetPage, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import { isPageContent, pageSlots } from "../../registries/pages/page-main";
@@ -121,7 +121,7 @@ export const panelTransferLocation = (
   target: NavigationTargetPanel,
   current: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
   original: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  requested?: ViewLocation,
+  requested?: PanelLocation,
   departing?: WorkbenchWidgetPlacement,
 ) => {
   const source =
@@ -145,6 +145,7 @@ export const panelTransferLocation = (
     section: source.section,
     position: source.position,
     pageContext: source.pageContext ?? source.pageOwnerLocation,
+    viewTab: source.viewTab,
     ...requested,
   };
 };

@@ -1,5 +1,5 @@
-import type { NavigationTargetPage, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
-import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { NavigationTargetPage, ResourceRef } from "@pstdio/sdk/extensions";
+import type { PanelLocation, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import type { NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import { isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchPageContribution, WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
@@ -82,10 +82,11 @@ export const resourcePageTab = (
     return;
   const panel = resourcePanel(core, page, location.resource, region);
   if (!panel) return;
-  const context: ViewLocation = {
+  const context: PanelLocation = {
     section: location.section,
     position: location.position,
     pageContext: { page: location.page, parent: location.parent, params: location.params },
+    viewTab: location.tab,
   };
   return {
     target: {
@@ -103,7 +104,7 @@ export interface ResourceTabTargetOptions {
   insertInMainTabs?: boolean;
   mainTabScope?: string;
   targetMainTray?: boolean;
-  location?: ViewLocation;
+  location?: PanelLocation;
 }
 
 export const resolveResourceTabTarget = (

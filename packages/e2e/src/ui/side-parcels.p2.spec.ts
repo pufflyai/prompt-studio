@@ -17,7 +17,7 @@ test.afterEach(async () => {
 
 const openLink = (page: Page, id: string) => page.locator(`[id='e2e.side-parcels.navigation-item.${id}']`).click();
 
-// Risk: changing pages closes the item people opened beside them, or it cannot become a page.
+// Risk: changing pages or reloading closes the item people opened beside them or its section, or it cannot become a page.
 test("an item in Side keeps its section across pages and opens as a page when dropped on Main", async ({ page }) => {
   await openLink(page, "side");
   const tab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: "Blue parcel" });
@@ -31,6 +31,8 @@ test("an item in Side keeps its section across pages and opens as a page when dr
   await openLink(page, "depot");
   await expect(page.getByText("Gate open", { exact: true })).toBeVisible();
   await expect(tab).toBeVisible();
+  await page.reload();
+  await expect(tab).toBeVisible();
   await expect(history).toHaveAttribute("aria-selected", "true");
 
   const from = (await tab.boundingBox())!;
@@ -43,7 +45,13 @@ test("an item in Side keeps its section across pages and opens as a page when dr
   await page.mouse.up();
   await expect.poll(() => new URL(page.url()).pathname).toContain("/parcel");
   await expect(tab).toHaveCount(0);
-  await expect(page.getByText("Two kilograms", { exact: true })).toBeVisible();
+  await expect(page.getByText("Packed in Zurich", { exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("tab")).toBe("history");
+
+  await page.locator("[data-view-location]").click();
+  await page.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
+  await expect(tab).toBeVisible();
+  await expect(history).toHaveAttribute("aria-selected", "true");
 });
 
 // Risk: a panel and a section with the same id share their data, so one of them never loads.

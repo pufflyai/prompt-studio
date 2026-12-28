@@ -4,11 +4,11 @@ import type {
   PageSlotRef,
   PlacementIdentity,
   PlacementRef,
-  ViewLocation,
 } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import { createPlacement } from "../layout/layout-operations";
 import type {
+  PanelLocation,
   RegisteredWidgetContribution,
   WorkbenchLayout,
   WorkbenchRegion,
@@ -65,7 +65,7 @@ interface OpenModePlacementTarget {
   resource?: ResourceRef;
   open?: PageOpenIntent;
   relatedSource?: string;
-  location?: ViewLocation;
+  location?: PanelLocation;
 }
 
 export interface WorkbenchModePlacementRegistry {
@@ -75,7 +75,13 @@ export interface WorkbenchModePlacementRegistry {
   openPlacement(input: OpenModePlacementTarget): PlacementIdentity;
   updatePlacement(
     identity: PlacementIdentity,
-    input: { resource?: ResourceRef; title?: string; open?: PageOpenIntent; location?: ViewLocation },
+    input: {
+      resource?: ResourceRef;
+      title?: string;
+      open?: PageOpenIntent;
+      location?: PanelLocation;
+      viewTab?: string;
+    },
   ): void;
   closePlacement(identity: PlacementIdentity): void;
   resolvePlacements(
@@ -166,6 +172,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
         section: location?.section,
         position: location?.position,
         pageContext: location?.pageContext,
+        viewTab: location?.viewTab,
       },
     };
   };
