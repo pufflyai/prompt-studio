@@ -1,5 +1,5 @@
 import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
-import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type Ref, useContext, useImperativeHandle, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
@@ -14,6 +14,7 @@ import {
 } from "./chat-input-actions";
 import { createAttachmentEventHandlers, DEFAULT_TEXT_ATTACHMENT_PASTE_LINE_THRESHOLD } from "./chat-input-attachments";
 import type { ChatInputQuestionPrompt, ChatInputQuestionResponse } from "./chat-input-question-prompt";
+import type { ChatQuoteTarget } from "./chat-quote";
 import { COMPOSER_CONTROL_HEIGHT } from "./composer-constants";
 import { type ComposerDecision, submitComposerResponse } from "./composer-decision";
 import { ComposerTakeover } from "./composer-takeover";
@@ -106,6 +107,7 @@ interface EditorProps extends ChatInputProps {
   // A host can replace an unreported local edit with the same seed the editor mounted with.
   replaceDraft?: boolean;
   ariaDescription?: string;
+  quoteRef?: Ref<ChatQuoteTarget>;
 }
 
 export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
@@ -171,6 +173,13 @@ export const ChatInputEditor = (props: EditorProps) => {
     resetKey: String(editorKey),
     onChange,
   });
+
+  const { editorRef } = history;
+  useImperativeHandle(
+    props.quoteRef,
+    () => ({ enabled: !editingDisabled, quote: (text) => editorRef.current?.appendQuote(text) }),
+    [editingDisabled, editorRef],
+  );
 
   const handleContainerClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target;

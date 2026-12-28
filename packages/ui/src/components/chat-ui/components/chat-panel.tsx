@@ -1,6 +1,6 @@
 import { Flex, useRecipe } from "@chakra-ui/react";
 import { MessageCircleIcon } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { PromptCommand } from "@/components/rich-text";
 import { ViewLayout } from "@/components/view-layout";
@@ -17,6 +17,7 @@ import { buildChatTranscript } from "./chat-message-rows";
 import { ChatOutlineHost } from "./chat-outline";
 import { type ChatInputDraftSource, ChatPanelComposer } from "./chat-panel-composer";
 import { ChatQuestionNavigationContext, useChatQuestionNavigation } from "./chat-question-navigation";
+import { ChatQuoteAction, type ChatQuoteTarget } from "./chat-quote";
 import type { ComposerDecision } from "./composer-decision";
 import type { QueuedFollowUp, SessionMessage } from "./message-types";
 import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
@@ -195,6 +196,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
   } = props;
 
   const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
+  const quoteTarget = useRef<ChatQuoteTarget>(null);
   const [workspaceActivityHost, setWorkspaceActivityHost] = useState<HTMLDivElement | null>(null);
   const panelStyles = useRecipe({ recipe: chatPanelRecipe })();
   const outlineStyles = useRecipe({ key: "chatOutline" })();
@@ -287,6 +289,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   {isMessageViewportReady ? (
                     <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" />
                   ) : null}
+                  <ChatQuoteAction target={quoteTarget} />
                   <ChatOutlineHost enabled={isMessageViewportReady && hasOutline} onAvailable={setOutlineHost} />
                 </ChatPrimitives.Root>
               ),
@@ -347,6 +350,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   streaming={streaming}
                   workspaceHub={workspaceHub}
                   workspaceActivityRef={setWorkspaceActivityHost}
+                  quoteRef={quoteTarget}
                 />
               ),
             }}

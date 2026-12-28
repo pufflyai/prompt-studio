@@ -1,0 +1,54 @@
+import { Box } from "@chakra-ui/react";
+import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ChatPanel } from "@/components/chat-ui/components/chat-panel";
+import type { SessionMessage } from "@/components/chat-ui/components/message-types";
+import { createExamples } from "../../create-examples";
+
+const messages: SessionMessage[] = [
+  {
+    id: "question",
+    role: "user",
+    createdAt: Date.parse("2026-12-28T09:00:00.000Z"),
+    parts: [{ type: "text", text: "Is the release ready?" }],
+  },
+  {
+    id: "answer",
+    role: "assistant",
+    createdAt: Date.parse("2026-12-28T09:01:00.000Z"),
+    parts: [
+      {
+        type: "text",
+        text: "Every check passed.\n\nThe Windows installer is still **unsigned**.\n\n- Ask Sam for the certificate.\n- Run the installer check again.",
+      },
+    ],
+  },
+];
+
+const meta = {
+  component: ChatPanel,
+  args: {
+    messages,
+    emptyStateTitle: "No messages",
+    emptyStateDescription: "Send a message to start.",
+    chatInputPlaceholder: "Reply to the agent",
+    onSubmitMessage: () => undefined,
+  },
+  render: (args) => (
+    <Box h="var(--gallery-viewport)">
+      <ChatPanel {...args} />
+    </Box>
+  ),
+} satisfies CanvasMeta<typeof ChatPanel>;
+type Story = CanvasFrame<typeof meta>;
+
+export const EmptyDraft: Story = { id: "chat-chatpanel-quote--empty-draft" };
+export const StartedDraft: Story = {
+  id: "chat-chatpanel-quote--started-draft",
+  args: { chatInputDefaultValue: "Two questions." },
+};
+export const LockedComposer: Story = {
+  id: "chat-chatpanel-quote--locked-composer",
+  args: { inputDisabled: true },
+};
+
+export const ChatPanelQuoteExamples = createExamples(meta, { EmptyDraft, StartedDraft, LockedComposer });
