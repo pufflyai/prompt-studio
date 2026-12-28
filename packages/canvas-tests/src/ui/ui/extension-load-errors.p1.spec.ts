@@ -42,3 +42,15 @@ test("a short extension error opens from the keyboard with Copy error focused", 
   await preview.getByTestId("extension-health-trigger").press("Enter");
   await expect(preview.getByTestId("extension-health-popover").getByTestId("extension-copy-error")).toBeFocused();
 });
+
+// Critical: without actions, the message is the only stop, so it must take focus to be scrollable.
+test("an extension warning without actions opens from the keyboard with its message focused", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pst-dashboard/src/modules/extensions/components/extensions-panel.canvas.tsx#LongHarnessReason",
+  );
+  await preview.getByTestId("extension-health-trigger").press("Enter");
+  await expect(
+    preview.getByTestId("extension-health-popover").locator("[data-scope='scroll-area'][data-part='viewport']"),
+  ).toBeFocused();
+});

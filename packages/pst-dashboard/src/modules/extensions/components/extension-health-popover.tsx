@@ -6,10 +6,6 @@ import type { AgentInfo } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { loadErrorClipboardText, loadErrorField } from "./extension-load-error";
 
-// Initial focus belongs on the first action. tabIndex keeps a long message scrollable from the
-// keyboard, because the popover's Tab order skips a viewport without one.
-const messageViewportProps = { minH: "0", flex: "1", tabIndex: 0, "data-no-autofocus": "" };
-
 export interface ExtensionHealthPopoverProps {
   extension: ProjectExtensionInstance;
   diagnostics: ExtensionDiagnostic[];
@@ -34,6 +30,15 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
       : errorCode;
 
   if (count === 0) return null;
+
+  // tabIndex keeps a long message scrollable from the keyboard, because the popover's Tab order
+  // skips a viewport without one. A failure has actions, and the first one takes initial focus.
+  const messageViewportProps = {
+    minH: "0",
+    flex: "1",
+    tabIndex: 0,
+    "data-no-autofocus": failed ? "" : undefined,
+  };
 
   const palette = failed ? "fg.error" : "fg.warning";
 
