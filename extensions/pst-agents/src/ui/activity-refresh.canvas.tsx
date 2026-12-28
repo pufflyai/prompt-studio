@@ -30,7 +30,9 @@ const row = (id: string, minute: number, extra: Record<string, unknown> = {}) =>
 function createHost() {
   const listeners = new Set<() => void>();
   const answer = { text: "The report starts here.", truncated: true };
+  const plan = "I will check the tools.";
   let changed = false;
+  let finished = false;
   let followUps = 0;
   const commands = {
     "ui.activity.list": async () => ({
@@ -45,6 +47,19 @@ function createHost() {
         }),
         ...Array.from({ length: followUps }, (_, index) => row(`follow-up-${index}`, index + 2)),
         row("tools", 0, { threadId: "tools", markdown: "Check the tools.", isScheduled: true, answer: null }),
+        row("wake", 0, {
+          threadId: "wake",
+          markdown: "Check the build.",
+          isScheduled: true,
+          answer: finished ? { text: "The build passed.", truncated: true } : null,
+        }),
+        row("live", 0, {
+          threadId: "live",
+          markdown: "Check the release.",
+          status: finished ? "completed" : "running",
+          opening: { text: plan, truncated: true },
+          answer: finished ? { text: "The release is ready.", truncated: false } : null,
+        }),
       ],
       upcoming: [],
       nextCursor: null,
@@ -54,9 +69,14 @@ function createHost() {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return input.ids.map(() => ({ answer, opening: undefined }));
     },
-    "ui.activity.message": async (input: { id: string }) => ({
-      text: input.id === "long" ? "The report starts here.\n\nThe report ends here." : null,
-    }),
+    "ui.activity.message": async (input: { id: string }) => {
+      const messages: Record<string, string> = {
+        long: "The report starts here.\n\nThe report ends here.",
+        wake: "The build passed.\n\nNo step was slow.",
+        live: finished ? `${plan}\n\nThen the notes.\n\nThen the version.` : `${plan}\n\nThen the notes.`,
+      };
+      return { text: messages[input.id] ?? null };
+    },
   };
   const client = {
     commands,
@@ -72,6 +92,10 @@ function createHost() {
     client,
     addFollowUps() {
       followUps += 2;
+      for (const listener of listeners) listener();
+    },
+    finishRuns() {
+      finished = true;
       for (const listener of listeners) listener();
     },
     addTurn() {
@@ -91,6 +115,9 @@ export function NewTurnWhileExpanded() {
         </Button>
         <Button size="xs" onClick={host.addFollowUps}>
           Add two replies
+        </Button>
+        <Button size="xs" onClick={host.finishRuns}>
+          Finish the runs
         </Button>
       </Box>
       <AgentActivity client={host.client} agentId="agent" t={t} />

@@ -4,6 +4,7 @@ import { activityMessage, activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { plannerActivity, routineFixture } from "./routine.test-fixture";
+import { hash } from "./storage";
 import { previousPlanOpening } from "./supervisor-defaults";
 import { mergeActivity } from "./ui/model";
 
@@ -113,9 +114,19 @@ test("a shortened message can be read in full from Activity, whether Supervisor 
   expect(linked.answer?.truncated).toBe(true);
 
   const read = (id: string, part: string) => activityMessage.run(ctx, { agentId, id, part });
+  const directPosts = ctx.storage.records.id(
+    `activity-posts:${await hash(JSON.stringify([agentId, session.id, "direct"]))}`,
+  );
   expect((await read(run.id, "answer")).text).toBe(long("Result "));
   expect((await read(run.id, "opening")).text).toBe(long("Opening "));
+  // One message needs no posts, so a post that cannot be read does not block it.
+  const readRecord = ctx.storage.records.read;
+  ctx.storage.records.read = async (id) => {
+    if (id === directPosts) throw new Error("Unreadable posts");
+    return readRecord(id);
+  };
   expect((await read(linked.id, "answer")).text).toBe(long("Because "));
+  ctx.storage.records.read = readRecord;
   expect(anchor).toBe(agentId);
 
   // A run can end on a tool call, or write nothing, without a reply.

@@ -1,7 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, type FrameLocator, type Page, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
 const canvas = "extensions/pst-agents/src/ui/supervisor.canvas.tsx";
+
+const message = (preview: Page | FrameLocator, id: string) => preview.locator(`[data-activity-item="${id}"]`);
 
 test("a long reply expands and collapses in place without moving the reader", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#LongReply`);
@@ -41,7 +43,7 @@ test("an expanded message stays open when its session gets a new turn", async ({
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await preview.getByRole("button", { name: "Show more" }).click();
+  await message(preview, "long").getByRole("button", { name: "Show more" }).click();
   const ending = preview.getByText("The report ends here.");
   await expect(ending).toBeVisible();
   // The host reads the reply again for a second. The message must stay on screen in every frame.
@@ -64,7 +66,7 @@ test("an expanded message keeps its place when later messages collapse the threa
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await preview.getByRole("button", { name: "Show more" }).click();
+  await message(preview, "long").getByRole("button", { name: "Show more" }).click();
   await expect(preview.getByText("The report ends here.")).toBeVisible();
   await preview.getByRole("button", { name: "Add two replies" }).click();
   await expect(preview.getByRole("button", { name: "Show 3 additional messages" })).toBeVisible();
@@ -76,7 +78,32 @@ test("a finished wake without a reply says so instead of offering another try", 
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await preview.getByRole("button", { name: "Show reply" }).click();
-  await expect(preview.getByText("This run ended without a reply.")).toBeVisible();
-  await expect(preview.getByRole("button", { name: "Show reply" })).toHaveCount(0);
+  const wake = message(preview, "tools");
+  await wake.getByRole("button", { name: "Show reply" }).click();
+  await expect(wake.getByText("This run ended without a reply.")).toBeVisible();
+  await expect(wake.getByRole("button", { name: "Show reply" })).toHaveCount(0);
+});
+
+test("a wake reply opened early stays open when its saved answer arrives", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+  );
+  await message(preview, "wake").getByRole("button", { name: "Show reply" }).click();
+  await expect(preview.getByText("No step was slow.")).toBeVisible();
+  await preview.getByRole("button", { name: "Finish the runs" }).click();
+  await expect(preview.getByText("The release is ready.")).toBeVisible();
+  await expect(preview.getByText("No step was slow.")).toBeVisible();
+});
+
+test("a message expanded during its run shows the rest once the run ends", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+  );
+  await message(preview, "live").getByRole("button", { name: "Show more" }).click();
+  await expect(preview.getByText("Then the notes.")).toBeVisible();
+  await expect(preview.getByText("Then the version.")).toHaveCount(0);
+  await preview.getByRole("button", { name: "Finish the runs" }).click();
+  await expect(preview.getByText("Then the version.")).toBeVisible();
 });

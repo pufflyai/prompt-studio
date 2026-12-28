@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { type MouseEvent, useRef, useState } from "react";
 import { type PlannerChange, rowKey, type ThreadRow, threadRows } from "./activity-feed";
@@ -80,6 +80,8 @@ export function Events({ actions, view }: { actions: PlannerChange[]; view: Acti
   );
 }
 
+const unsavedReply: NonNullable<ActivityTurn["answer"]> = { text: "", truncated: true };
+
 function Message({
   row,
   view,
@@ -95,31 +97,23 @@ function Message({
   const { t, name, onAction } = view;
   if (part === "status")
     return (
-      <>
-        {/* A one-time wake can finish before its reply is saved with the run. Read it from the session. */}
-        {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
-          <Box px="md" py="xs">
-            <MessageText message={{ text: "", truncated: true }} part="answer" turn={item} view={view} />
-          </Box>
-        )}
-        <HStack px="md" py="sm">
-          <HStack role="status" gap="xs" color="fg.muted">
-            {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
-            <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
-          </HStack>
-          {item.needsResolution && (
-            <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
-              {t("agents.reviewActivity", "Review task")}
-            </Button>
-          )}
+      <HStack px="md" py="sm">
+        <HStack role="status" gap="xs" color="fg.muted">
+          {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
+          <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
         </HStack>
-      </>
+        {item.needsResolution && (
+          <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
+            {t("agents.reviewActivity", "Review task")}
+          </Button>
+        )}
+      </HStack>
     );
   if (part === "header") return <Text>{name}</Text>;
-  const answer = part === "answer" ? item.answer : null;
+  const answer = part === "answer" ? (item.answer ?? unsavedReply) : null;
   const message = post ?? answer;
   const content = message ? (
-    <MessageText key={message.text} message={message} part={answer ? "answer" : "opening"} turn={item} view={view} />
+    <MessageText message={message} part={answer ? "answer" : "opening"} turn={item} view={view} />
   ) : (
     <>
       <LazyRichMessage key={item.markdown} defaultState={item.markdown} linkHandler={view.linkHandler} fullWidth />

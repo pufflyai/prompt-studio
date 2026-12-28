@@ -29,6 +29,9 @@ export type ThreadRow = { item: ActivityTurn; part: string; post?: RunMessage };
 
 export const rowKey = ({ item, part }: ThreadRow) => JSON.stringify([item.id, part]);
 
+/** A one-time wake can finish before its reply is saved with the run. Its row reads the reply from the session. */
+const hasUnsavedReply = (item: ActivityTurn) => item.isScheduled && item.status === "completed" && item.canOpen;
+
 /** Rows in `opened` were expanded by the reader and never collapse with the rest of the thread. */
 export function threadRows(
   turns: ActivityTurn[],
@@ -41,7 +44,7 @@ export function threadRows(
     if (!item.isAutomated) rows.push({ item, part: "prompt" });
     if (item.opening) rows.push({ item, part: "opening", post: item.opening });
     for (const post of item.posts ?? []) rows.push({ item, part: `post-${post.id}`, post });
-    if (item.answer) rows.push({ item, part: "answer" });
+    if (item.answer || hasUnsavedReply(item)) rows.push({ item, part: "answer" });
     if (!item.answer || item.status !== "completed") rows.push({ item, part: "status" });
   }
   const messages = rows.filter((row) => row.part !== "status");

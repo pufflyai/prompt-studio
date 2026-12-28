@@ -156,7 +156,7 @@ async function linkedTurns(
   ctx: CommandContext,
   agentId: string,
   session: Session,
-  { timeout = 4000, limit }: { timeout?: number; limit?: number } = {},
+  { timeout = 4000, limit, withPosts = true }: { timeout?: number; limit?: number; withPosts?: boolean } = {},
 ) {
   const conversation = await activityConversation(ctx.sessions.getConversation(session.id), timeout);
   if (!conversation) return null;
@@ -184,7 +184,9 @@ async function linkedTurns(
       threadId,
       threadCreatedAt,
       ...message,
-      posts: await readPosts(ctx, agentId, session.id, user.sender?.requestId ?? user.harnessRequestId),
+      posts: withPosts
+        ? await readPosts(ctx, agentId, session.id, user.sender?.requestId ?? user.harnessRequestId)
+        : undefined,
       createdAt,
       actions: [],
       startsSession,
@@ -208,7 +210,8 @@ async function linkedReply(ctx: CommandContext, agent: Agent, id: string, part: 
     limit: 1,
   });
   const session = page.items.find((item) => item.id === sessionId);
-  const turns = session && (await linkedTurns(ctx, agent.id, session, { timeout: 15_000, limit: messageLimit }));
+  const options = { timeout: 15_000, limit: messageLimit, withPosts: false };
+  const turns = session && (await linkedTurns(ctx, agent.id, session, options));
   return turns?.find((turn) => turn.id === id)?.[part];
 }
 
