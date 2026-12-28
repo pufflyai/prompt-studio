@@ -90,7 +90,7 @@ jobs:
             sleep "$delay"
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-and-build.yml/runs?event=pull_request&head_sha=$HEAD_SHA" \
               --jq "[.workflow_runs[] | select(any(.pull_requests[]; .number == $number))] | max_by(.run_number)")
-            if [[ "$run" == null ]]; then continue; fi
+            if [[ -z "$run" ]]; then continue; fi
             if [[ "$(jq -r .conclusion <<< "$run")" == action_required ]]; then
               echo "::warning::Version PR #$number needs approval for Test and Build on $HEAD_SHA. Review and approve $(jq -r .html_url <<< "$run") before queueing the PR."
               exit 0
