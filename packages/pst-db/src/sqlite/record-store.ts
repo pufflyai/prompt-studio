@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import {
+  commitCurrentBatch,
   compileOrderedGroup,
   type GroupCommit,
   type OrderedOperation,
@@ -9,7 +10,16 @@ import {
   orderedProjection,
   projectBoundedOrderedOperation,
 } from "pst-sync/records";
-import { type Asset, fingerprint, type Json, jsonSchema, type Scope, storageLimits } from "pst-sync-contracts";
+import {
+  type Asset,
+  fingerprint,
+  type Json,
+  jsonSchema,
+  type Scope,
+  type StorageCurrentGroup,
+  type StorageSaveOutcome,
+  storageLimits,
+} from "pst-sync-contracts";
 import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
 import { assetsFor, decision, track } from "./pending";
@@ -30,6 +40,7 @@ interface Options {
 }
 
 interface Cursor {
+  group?: string;
   revision: string;
   position: string;
   id: string;
@@ -179,11 +190,30 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     if (prior.request !== request) throw Error("Operation identity reused with changed payload");
     return settled ? { state: settled.state } : outcome(prior.envelope !== null);
   };
-  const commit = async (input: GroupCommit) => {
+  const race = new Error("Owner changed while comparing revisions");
+  const observers = new Set<(ids: string[]) => void>();
+  const watch = (receive: (ids: string[]) => void) => {
+    observers.add(receive);
+    return () => observers.delete(receive);
+  };
+  const notify = (records: OrderedRecord[]) => {
+    if (!records.length) return;
+    for (const receive of [...observers]) {
+      try {
+        receive(records.map((row) => row.recordId));
+      } catch {
+        // A failed consumer cannot revoke a committed operation or prevent
+        // delivery to other consumers. Drop it before the next notification.
+        observers.delete(receive);
+      }
+    }
+  };
+  const saveGroup = async (input: GroupCommit, expectedOwner?: string) => {
     const group = copyStructured(input);
     const request = await fingerprint(jsonSchema.parse(group));
     for (let attempt = 0; attempt < 8; attempt++) {
       const snapshot = prepare(group);
+      if (expectedOwner !== undefined && expectedOwner !== snapshot.at) throw race;
       const { prior, current } = snapshot;
       if (prior || snapshot.settled) return previousResult(snapshot, request);
       const operation = await compileOrderedGroup(group, current);
@@ -191,20 +221,70 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       const records = await projectBoundedOrderedOperation(current, operation, dependencies(db, operation));
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
-      if (persist.immediate(snapshot, request, operation, records)) return outcome(records.length > 0);
+      if (persist.immediate(snapshot, request, operation, records)) {
+        notify(records);
+        return outcome(records.length > 0);
+      }
     }
     throw Error("Concurrent edits prevented save. Retry with the same operation ID.");
   };
-  const page = db.transaction((limit: number, after?: Cursor) => {
+  const commit = (input: GroupCommit) => saveGroup(input);
+  const known = (id: string) => {
+    const saved = seen.get(key(id));
+    const decided = decision(db, id);
+    if (decided) return { state: decided.state };
+    if (saved) return outcome(saved.envelope !== null);
+  };
+  const result = (operationId: string, saved: Awaited<ReturnType<typeof commit>>): StorageSaveOutcome => ({
+    operationId,
+    state: ({ accepted: "synced", pending: "saved-locally", refused: "refused" } as const)[saved.state],
+    status: "saved-locally",
+  });
+  const commands = {
+    read,
+    watch,
+    outcome: async (id: string) => {
+      const saved = known(id);
+      return saved && result(id, saved);
+    },
+    commit: async (group: GroupCommit) => result(group.operationId, await commit(group)),
+    // Recheck the read snapshot before publishing. SQLite takes the writer
+    // lock only after asynchronous comparison and compilation have finished.
+    commitIfCurrent: async (input: StorageCurrentGroup) => {
+      const captured = structuredClone(input);
+      for (let i = 0; i < 8; i++) {
+        const at = revision();
+        try {
+          const answer = await commitCurrentBatch(
+            {
+              transaction: (run) =>
+                run({
+                  read,
+                  outcome: commands.outcome,
+                  commit: async (group) => result(group.operationId, await saveGroup(group, at)),
+                }),
+            },
+            captured,
+          );
+          if (answer || revision() === at) return answer;
+        } catch (error) {
+          if (error !== race) throw error;
+        }
+      }
+      throw race;
+    },
+  };
+  const page = db.transaction((limit: number, after?: Cursor, group?: string) => {
     const at = revision();
-    if (after && after.revision !== at) throw Error("Page cursor is stale");
+    if (after && (after.revision !== at || after.group !== group)) throw Error("Page cursor is stale");
+    const filter = group === undefined ? "" : " AND category=?";
     const rows = db
-      .query<{ id: string; position: string; fields: string }, [string, string, number]>(
-        "SELECT id,position,fields FROM projection WHERE (position,id)>(?,?) ORDER BY position,id LIMIT ?",
+      .query<{ id: string; position: string; fields: string }, (string | number)[]>(
+        `SELECT id,position,fields FROM projection WHERE (position,id)>(?,?)${filter} ORDER BY position,id LIMIT ?`,
       )
-      .all(after?.position ?? "", after?.id ?? "", bounded(limit) + 1);
+      .all(after?.position ?? "", after?.id ?? "", ...(group === undefined ? [] : [key(group)]), bounded(limit) + 1);
     const last = rows[limit - 1];
-    const next = rows.length > limit ? { position: last.position, id: last.id, revision: at } : undefined;
+    const next = rows.length > limit ? { position: last.position, id: last.id, revision: at, group } : undefined;
     return {
       revision: at,
       next,
@@ -229,5 +309,5 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     if (!closed) db.close();
     closed = true;
   };
-  return { read, commit, page, pending, stream, close, [Symbol.dispose]: close };
+  return { read, commit, commands, revision, page, pending, stream, close, [Symbol.dispose]: close };
 }

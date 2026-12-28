@@ -1,0 +1,232 @@
+// One generated current-schema project. Metadata is immutable during the run.
+// This harness calls the host's storage boundary and the extension's real page
+// reader in process. There is no HTTP router, renderer or background worker.
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_STATUSES, readTicketViewPage, ticketViewIndex } from "planner/testing";
+import { createStorageApi } from "pst-api/testing/storage";
+import { openRecordStore, projectExtensionId } from "pst-db/test-fixtures";
+import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
+import type { Json, StorageRecordIndex } from "pst-sync-contracts";
+import { boardQueries } from "./queries.fixture";
+
+const projectId = "p",
+  extensionId = "pstdio.planner";
+const owner = { workbenchId: projectId, extensionId };
+const instance = projectExtensionId(projectId, extensionId);
+const address = (type: string, id: string, key: string) => storageRecordId([type, id, "kv"], key);
+const namespace = (key: string) => address("project", projectId, key);
+const summary = [
+  "id",
+  "title",
+  "parentId",
+  "archived",
+  "statusId",
+  "tags",
+  "createdAt",
+  "updatedAt",
+  "dependsOn",
+  "position",
+];
+const date = "2026-01-01T00:00:00.000Z";
+const schema = ticketViewIndex as StorageRecordIndex;
+function records(root: string, core: Database) {
+  const number = core.query<{ shorthand: string }, [string]>("SELECT shorthand FROM numbers WHERE id=?");
+  const project = (value: Json, recordId: string) => {
+    const fields: Record<string, Json> = {};
+    for (const name of summary) fields[name] = typedFieldValue(value, schema.fields[name]!, recordId) ?? null;
+    const { id, position, statusId } = fields;
+    if (
+      typeof id !== "string" ||
+      recordId !== namespace(`ticket:${id}`) ||
+      fields.parentId !== null ||
+      typeof position !== "string" ||
+      typeof statusId !== "string"
+    )
+      throw Error("Unsupported fixture ticket");
+    const saved = number.get(id);
+    if (!saved) throw Error("Unknown ticket number");
+    fields.shorthand = fields.breadcrumb = saved.shorthand;
+    return { position, group: statusId, fields };
+  };
+  return openRecordStore({
+    scope: { ...owner, accountId: "account" },
+    path: join(root, "records.sqlite"),
+    layout: "cards/1",
+    project,
+    verifyComplete: async () => {
+      throw Error("No file service");
+    },
+  });
+}
+
+export function ticket(i: number) {
+  const id = `row-${i}`;
+  return {
+    recordId: namespace(`ticket:${id}`),
+    replace: {
+      id,
+      position: String(i + 1).padStart(8, "0"),
+      title: `Card ${i}`,
+      statusId: i % 3 === 0 ? "ready" : "backlog",
+      parentId: null,
+      archived: false,
+      createdAt: date,
+      updatedAt: date,
+      tags: {},
+      dependsOn: [],
+    },
+  };
+}
+
+export async function createProject(root: string, count: number) {
+  if (existsSync(join(root, "core.sqlite")) || existsSync(join(root, "records.sqlite")))
+    throw Error("Fixture already exists");
+  using core = new Database(join(root, "core.sqlite"), { create: true, strict: true });
+  core.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,name TEXT,extension TEXT);
+ CREATE TABLE numbers(id TEXT PRIMARY KEY,shorthand TEXT UNIQUE) WITHOUT ROWID;
+ CREATE TABLE definitions(collection TEXT,id TEXT,body TEXT,PRIMARY KEY(collection,id)) WITHOUT ROWID;
+ CREATE TABLE kv(key TEXT PRIMARY KEY,value TEXT) WITHOUT ROWID;
+ CREATE TABLE migrations(type TEXT,id TEXT,version INTEGER,PRIMARY KEY(type,id)) WITHOUT ROWID`);
+  core.transaction(() => {
+    core.run("INSERT INTO projects VALUES(?,?,?)", [projectId, "Generated", extensionId]);
+    core.run("INSERT INTO migrations VALUES('project',?,5),('migration','timeline.placements',1)", [projectId]);
+    for (const status of DEFAULT_STATUSES)
+      core.run("INSERT INTO definitions VALUES('ticket-statuses',?,?)", [status.id, JSON.stringify(status)]);
+    for (const key of ["__pstdio-planner:default-statuses-seeded", "__pstdio-planner:default-tags-seeded"])
+      core.run("INSERT INTO kv VALUES(?,'true')", [key]);
+    core.run("INSERT INTO kv VALUES('timeline.deadlines',?)", [JSON.stringify({ deadlines: [] })]);
+    for (let i = 0; i < count; i++) core.run("INSERT INTO numbers VALUES(?,?)", [`row-${i}`, `P-${7000 + i}`]);
+  })();
+  using db = records(root, core);
+  for (let i = 0; i < count; i += 50) {
+    await db.commit({
+      operationId: `seed${i}`,
+      edits: Array.from({ length: Math.min(count - i, 50) }, (_, j) => ticket(i + j)),
+    });
+  }
+}
+type Scope = { scope_type: string; scope_id: string; extension_instance_id: string };
+function forProject(scope: Scope) {
+  if (scope.extension_instance_id !== instance || scope.scope_type !== "project" || scope.scope_id !== projectId)
+    throw Error("Unknown owner");
+}
+
+export function openProject(root: string) {
+  if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
+  const core = new Database(join(root, "core.sqlite"), { readonly: true, strict: true });
+  const db = (() => {
+    try {
+      return records(root, core);
+    } catch (err) {
+      core.close();
+      throw err;
+    }
+  })();
+  const projects = () => core.query<{ id: string; name: string }, []>("SELECT id,name FROM projects").all();
+  const installed = (id: string, extension: string) =>
+    Boolean(core.query("SELECT 1 FROM projects WHERE id=? AND extension=?").get(id, extension));
+  const service = {
+    recordId: address,
+    watch: (receive: (change: typeof owner & { recordIds: string[] }) => void) =>
+      db.commands.watch((recordIds) => receive({ ...owner, recordIds })),
+    async getKv(scope: Scope, key: string) {
+      forProject(scope);
+      const row = core.query<{ value: string }, [string]>("SELECT value FROM kv WHERE key=?").get(key);
+      if (!row) throw Error("Unknown fixture setting");
+      return { value_json: JSON.parse(row.value) };
+    },
+    async migrate(scope: Scope, version: number) {
+      if (
+        scope.extension_instance_id !== instance ||
+        !core
+          .query("SELECT 1 FROM migrations WHERE type=? AND id=? AND version=?")
+          .get(scope.scope_type, scope.scope_id, version)
+      )
+        throw Error("Unsupported migration");
+    },
+    async open(input: { owner: typeof owner }) {
+      if (input.owner.extensionId !== extensionId || input.owner.workbenchId !== projectId)
+        throw Error("Unknown owner");
+      return {
+        scopedRecords(type: string, id: string) {
+          if (type !== "project" || id !== projectId) throw Error("Unsupported scope");
+          const save = (group: GroupCommit) => {
+            for (const edit of group.edits) {
+              if (
+                !edit.recordId.startsWith(namespace("ticket:").slice(0, -2)) ||
+                edit.deleted !== undefined ||
+                edit.replace !== undefined ||
+                edit.asset !== undefined ||
+                edit.shared ||
+                edit.text
+              )
+                throw Error("Unsupported fixture edit");
+            }
+          };
+          return {
+            ...db.commands,
+            ...boardQueries(db, core, owner),
+            commit: async (group: GroupCommit) => {
+              save(group);
+              return db.commands.commit(group);
+            },
+            commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
+              save(group);
+              return db.commands.commitIfCurrent(group);
+            },
+          };
+        },
+      };
+    },
+  };
+  const deps = {
+    extensionStorageService: service,
+    extensionService: {
+      getProjectExtensionInstance: async (id: string, key: string) =>
+        key === instance && installed(id, extensionId) ? { installedSource: { extension_id: extensionId } } : null,
+    },
+    extensionRuntimeCatalog: { get: async () => ({ runtime: { extensions: [{ id: extensionId, definition: {} }] } }) },
+  };
+  return {
+    projects,
+    connect(id: string, extension: string) {
+      if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
+      return board(deps);
+    },
+    pending: db.pending,
+    [Symbol.dispose]() {
+      db.close();
+      core.close();
+    },
+  };
+}
+
+export function board(deps: unknown) {
+  const storage = createStorageApi(deps as Parameters<typeof createStorageApi>[0], {
+    extensionId,
+    extensionInstanceId: instance,
+    projectId,
+  });
+  const ctx = {
+    storage,
+    projectId,
+    extensionId,
+    settings: { all: async () => ({}) },
+    resources: {},
+    files: {},
+  } as unknown as Parameters<typeof readTicketViewPage>[0];
+  const page = async (status?: string) => {
+    const fields = ["title", "statusId"];
+    const answer = await readTicketViewPage(
+      ctx,
+      { page: { search: "", offset: 0, fields, limit: 50 } },
+      status ? { where: { field: "statusId", op: "eq", value: status } } : {},
+      fields,
+      false,
+    );
+    return answer.result;
+  };
+  return { page, storage };
+}

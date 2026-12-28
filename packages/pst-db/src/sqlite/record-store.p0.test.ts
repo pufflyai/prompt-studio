@@ -342,3 +342,48 @@ test("upgrading the earlier status index builds totals for existing records once
   using reopened = fixture.open();
   expect(reopened.page(1).groups).toEqual([{ group: "open", count: 2 }]);
 });
+
+test("filtering a projected group respects the page boundary and the revision", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  await db.commit(create);
+  await db.commit({ operationId: "move", edits: [{ recordId: "b", set: { "/status": "done" } }] });
+  const first = db.page(1, undefined, "open");
+  expect(first.rows.map((row) => row.id)).toEqual(["a"]);
+  expect(db.page(1, first.next, "open").rows.map((row) => row.id)).toEqual(["c"]);
+  expect(db.page(3, undefined, "missing").rows).toEqual([]);
+  expect(() => db.page(1, first.next, "done")).toThrow("stale");
+});
+
+test("two connected command handles cannot both compare and save the same observation", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  await db.commit(create);
+  using second = fixture.open();
+  const expectedRevision = (await db.read("a")).revision;
+  const edits = (name: string) => ({
+    operationId: name,
+    edits: [{ recordId: "a", expectedRevision, set: { "/name": name } }],
+  });
+  const results = await Promise.all([
+    db.commands.commitIfCurrent(edits("one")),
+    second.commands.commitIfCurrent(edits("two")),
+  ]);
+  expect(results.filter(Boolean)).toHaveLength(1);
+  const saved = results.find(Boolean)!;
+  expect((await db.read("a")).value).toMatchObject({ name: saved.operationId });
+  expect(await second.commands.commitIfCurrent(edits(saved.operationId))).toEqual(saved);
+  expect(db.pending(10)).toHaveLength(2);
+});
+
+test("a throwing listener cannot turn a durable save into a failed command", async () => {
+  using fixture = setup();
+  const { commands } = fixture.db;
+  commands.watch(() => {
+    throw Error("broken listener");
+  });
+  const received: string[][] = [];
+  commands.watch((ids) => received.push(ids));
+  await commands.commit(create);
+  expect(received).toEqual([["b", "a", "c"]]);
+});

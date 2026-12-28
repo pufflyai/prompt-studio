@@ -55,3 +55,22 @@ These columns still hold bytes. Each needs a move or a recorded size bound; new 
 | `native_document_rooms.state`, `native_document_room_updates.update`, `native_document_file_projections.baseline`, `.pending` | Native editor documents and file copies | Needs a size bound or file storage. |
 | `recovery_point_owners.records`, `.metadata` | Gzipped recovery copies of records | Needs file storage. |
 | `storage_log_entries.entry`, `.envelope`; `storage_record_outbox.frame`; `storage_ordered_records.state`; `storage_ordered_operations.envelope`, `.admission`; `storage_ordered_owners.receipt_root` | Sync frames, envelopes, and small ordered state | Small per row; measure growth before relying on that. |
+
+## Isolated SQLite host study
+
+PS-1698 exercises one generated Planner project in
+`packages/e2e/src/helpers/sqlite`. The current host storage API calls a
+test adapter. Planner uses its normal page reader and index declarations.
+The adapter accepts position order and a single status filter. The owner
+maintains one ordering index and counts per group. It rejects stale cursors
+and compares the observed revision again before publishing a conditional edit.
+
+The fixture fixes project membership, numbers, definitions and schema
+versions before opening the owner. It cannot change them across databases.
+Queries still read each returned record for its revision. A sparse filter
+can scan many positions. Measure both costs before adding indexes.
+
+The normal application and packaged server still use PGlite. This experiment
+does not cover the project API, rendering, resource allocation, attachments,
+text, custom views, background sync or upgrades. The B6 browser journey
+and B1 and B2 startup checks remain separate requirements.
