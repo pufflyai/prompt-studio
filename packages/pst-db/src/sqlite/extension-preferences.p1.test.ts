@@ -5,28 +5,41 @@ import { join } from "node:path";
 import { projectExtensionId } from "../services/extension-instances/project-extension-row";
 import { openCore } from "./core";
 
-const instance = projectExtensionId("p", "ext");
-const owner = { project_id: "p", extension_instance_id: instance };
-const setting = { owner_type: "extension_instance", owner_id: instance, extension_id: "ext", key: "color" } as const;
 test("settings, skill overrides and automation choices stay bound to the installed project and retain creation time", async () => {
   const root = mkdtempSync(join(tmpdir(), "ps-prefs-"));
   try {
     let created: string;
+    let instance: string;
+    const owner = () => ({ project_id: "p", extension_instance_id: instance });
+    const setting = () =>
+      ({ owner_type: "extension_instance", owner_id: instance, extension_id: "sample.test", key: "color" }) as const;
     {
       using db = openCore(root, "create");
+      const source = await db.installedExtensionSourcesDBService.register({
+        extension_id: "sample.test",
+        source_kind: "local_path",
+        source_path: "/sample",
+        display_name: "Sample",
+        install_name: "sample.test",
+      });
+      instance = projectExtensionId("p", source.id);
       for (const id of ["p", "q"]) {
         await db.projectsDBService.create({ id, name: "Project" });
-        db.db.run("INSERT INTO installed VALUES(?,'ext')", [id]);
+        await db.extensionInstancesDBService.create({
+          installed_extension_id: source.id,
+          scope_type: "project",
+          scope_id: id,
+        });
       }
       const settings = db.extensionSettingsDBService,
         skills = db.extensionSkillPreferencesDBService,
         automation = db.extensionAutomationPreferencesDBService;
-      created = (await settings.setValue({ ...setting, value_json: "red" })).created_at;
-      await settings.setValue({ ...setting, value_json: { color: "blue" } });
-      await expect(settings.setValue({ ...setting, extension_id: "another", value_json: "oops" })).rejects.toThrow();
-      await expect(settings.setValue({ ...setting, owner_id: "p", value_json: "oops" })).rejects.toThrow();
-      await settings.setValue({ ...setting, owner_type: "device_extension", value_json: "local" });
-      const skill = { ...owner, skill_key: "skill" };
+      created = (await settings.setValue({ ...setting(), value_json: "red" })).created_at;
+      await settings.setValue({ ...setting(), value_json: { color: "blue" } });
+      await expect(settings.setValue({ ...setting(), extension_id: "another", value_json: "oops" })).rejects.toThrow();
+      await expect(settings.setValue({ ...setting(), owner_id: "p", value_json: "oops" })).rejects.toThrow();
+      await settings.setValue({ ...setting(), owner_type: "device_extension", value_json: "local" });
+      const skill = { ...owner(), skill_key: "skill" };
       const one = await skills.set({
         ...skill,
         enabled: false,
@@ -41,7 +54,7 @@ test("settings, skill overrides and automation choices stay bound to the install
       });
       await expect(skills.set({ ...skill, project_id: "q" })).rejects.toThrow();
       expect(await skills.list("q")).toEqual([]);
-      const action = { ...owner, automation_id: "action", enabled: true };
+      const action = { ...owner(), automation_id: "action", enabled: true };
       const before = await automation.set(action);
       expect(await automation.set({ ...action, enabled: false })).toMatchObject({
         enabled: false,
@@ -53,11 +66,11 @@ test("settings, skill overrides and automation choices stay bound to the install
     const settings = next.extensionSettingsDBService,
       skills = next.extensionSkillPreferencesDBService,
       automation = next.extensionAutomationPreferencesDBService;
-    expect(await settings.getValue(setting)).toMatchObject({ value_json: { color: "blue" }, created_at: created });
-    expect((await settings.listValues(setting)).length).toBe(1);
-    expect((await settings.getValue({ ...setting, owner_type: "device_extension" }))?.value_json).toBe("local");
-    expect(await settings.deleteValue(setting)).toBeTrue();
-    expect(await settings.deleteValue(setting)).toBeFalse();
+    expect(await settings.getValue(setting())).toMatchObject({ value_json: { color: "blue" }, created_at: created });
+    expect((await settings.listValues(setting())).length).toBe(1);
+    expect((await settings.getValue({ ...setting(), owner_type: "device_extension" }))?.value_json).toBe("local");
+    expect(await settings.deleteValue(setting())).toBeTrue();
+    expect(await settings.deleteValue(setting())).toBeFalse();
     expect(await skills.get("p", instance, "skill")).toMatchObject({ enabled: false });
     expect(await skills.remove("p", instance, "skill")).toBeTrue();
     expect(await skills.list("p")).toEqual([]);

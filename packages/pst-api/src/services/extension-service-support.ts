@@ -124,9 +124,14 @@ export const attachUnlessRemoved = async <Source extends { id: string }, Attache
   throw new ProjectNotFoundError(projectId);
 };
 
-export const createExtensionSourceReaders = (
-  deps: Pick<ExtensionServiceDeps, "extensionInstancesService" | "installedExtensionSourcesService" | "projectService">,
-) => {
+export const createExtensionSourceReaders = (deps: {
+  extensionInstancesService: Pick<ExtensionServiceDeps["extensionInstancesService"], "get" | "list">;
+  installedExtensionSourcesService: Pick<
+    ExtensionServiceDeps["installedExtensionSourcesService"],
+    "get" | "list" | "getBySourcePath"
+  >;
+  projectService: Pick<ExtensionServiceDeps["projectService"], "get">;
+}) => {
   const listEnabledSourcesForProject = async (projectId: string) => {
     const records = await listProjectInstances(projectId);
     return records.filter(({ instance }) => instance.enabled);

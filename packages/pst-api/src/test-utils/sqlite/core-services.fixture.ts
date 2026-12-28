@@ -44,10 +44,13 @@ export function coreServices(dbs: Core, projectId: string) {
   api.route("/", createSettingsRoutes({ settingsService }));
   const extensionSettingsService = createExtensionSettingsService(dbs);
   const work = projects.work;
-  const settingsFor = (input: Parameters<typeof createSettingsApi>[1]): ReturnType<typeof createSettingsApi> => {
+  const settingsFor = (
+    input: Parameters<typeof createSettingsApi>[1],
+    check: () => void,
+  ): ReturnType<typeof createSettingsApi> => {
     const settings = createSettingsApi({ extensionSettingsService }, input);
-    const read = <T>(fn: () => Promise<T>) => {
-      if (!work.canRead(projectId)) return Promise.reject(Error("Unavailable owner"));
+    const read = async <T>(fn: () => Promise<T>) => {
+      check();
       return fn();
     };
     return {

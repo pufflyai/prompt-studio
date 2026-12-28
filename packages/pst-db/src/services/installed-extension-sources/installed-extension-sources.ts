@@ -49,7 +49,7 @@ export const createInstalledExtensionSourcesDBService = (
   const list = async () =>
     db.select().from(installed_extension_sources).orderBy(installed_extension_sources.install_name);
 
-  const get = async (id: string) => {
+  const get = async (id: string): Promise<InstalledSourceRow | null> => {
     const [row] = await db.select().from(installed_extension_sources).where(eq(installed_extension_sources.id, id));
     return row ?? null;
   };
@@ -63,7 +63,7 @@ export const createInstalledExtensionSourcesDBService = (
     return rows.find((row) => row.install_name === canonicalInstallName(installName)) ?? rows[0] ?? null;
   };
 
-  const getBySourcePath = async (sourcePath: string) => {
+  const getBySourcePath = async (sourcePath: string): Promise<InstalledSourceRow | null> => {
     const [row] = await db
       .select()
       .from(installed_extension_sources)

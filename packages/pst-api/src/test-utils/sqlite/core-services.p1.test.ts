@@ -56,8 +56,7 @@ test("local services share project visibility and publish only committed setting
 test("the command settings API and webview routes keep separate scopes and notify after a valid write", async () => {
   const root = mkdtempSync(join(tmpdir(), "ps-settings-"));
   const extensionId = "pstdio.planner";
-  const instance = `project-extension:${JSON.stringify(["p", extensionId])}`;
-  const url = `/v1/projects/p/extensions/${encodeURIComponent(instance)}/preferences/layout`;
+  let url: string;
   const put = (value: unknown) => ({
     method: "PUT",
     headers: { "content-type": "application/json" },
@@ -77,6 +76,7 @@ test("the command settings API and webview routes keep separate scopes and notif
     await createProject(root, 1, "local");
     {
       using app = openProject(root, "local");
+      url = `/v1/projects/p/extensions/${encodeURIComponent(app.instance)}/preferences/layout`;
       const settings = app.connect("p", extensionId).settings(definitions);
       expect(await settings.all()).toEqual({ compact: false });
       await settings.set("compact", true);

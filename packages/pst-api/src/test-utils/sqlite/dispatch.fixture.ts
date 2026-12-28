@@ -1,7 +1,4 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { KanbanRendererQueryParams, KanbanRendererQueryResult } from "pst-api-contracts/extension-kernel";
-import { projectExtensionId } from "pst-db/test-fixtures";
 import type { StorageRecordIndex } from "pst-sync-contracts";
 import { activityStorageOwner } from "../../features/activity/resource-activity-store";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
@@ -61,25 +58,9 @@ function bindings({ host, entries }: Owner) {
 // Only the workspace source with fixed board, ticket, file and status operations. No entrypoint
 // for arbitrary packages, commands, workspaces, listeners or real homes.
 export async function openDispatch(root: string) {
-  const source = resolve(dirname(fileURLToPath(import.meta.resolve("planner/testing/records"))), "..");
   const owner = await openCommandOwner(root);
   const { host, entries, delivery, access } = owner;
-  const extensionService = host.dependencies.extensionService;
-  const instance = projectExtensionId(projectId, extensionId);
-  const enabled = {
-    instance: { id: instance },
-    installedSource: {
-      id: extensionId,
-      extension_id: extensionId,
-      source_kind: "local_path",
-      source_path: source,
-      status: "loaded",
-    },
-  };
-  const listEnabledSourcesForProject = async (id: string) => {
-    if (!(await extensionService.getProjectExtensionInstance(id, instance))) throw Error("Unknown project");
-    return [enabled];
-  };
+  const { listEnabledSourcesForProject } = host.dependencies.extensionService;
   const processes = createTestExtensionProcessOwners(listEnabledSourcesForProject);
   let release: (() => void) | undefined;
   const close = async () => {
@@ -94,7 +75,6 @@ export async function openDispatch(root: string) {
     const registration = bindings(owner);
     const services = {
       ...host.dependencies,
-      extensionService: { ...extensionService, listEnabledSourcesForProject },
       extensionStorageService: registration.service,
       extensionSettingsService: host.extensionSettingsService,
       projectService: host.projects,
@@ -107,7 +87,9 @@ export async function openDispatch(root: string) {
     );
     release = () => catalog.invalidate({ projectId, reason: "project_deleted" });
     const start = async () => {
+      host.checkCommand();
       const { runtime } = await catalog.get(projectId);
+      host.checkCommand();
       if (!runtime.commands.some((c) => c.id === "pstdio.planner.command.update-ticket"))
         throw Error("Planner unavailable");
       return { commands: runtime.commands.length, definitions: registration.count() };
@@ -117,7 +99,9 @@ export async function openDispatch(root: string) {
     const move = async (id: string, status: string) =>
       host.work.run(projectId, async () => {
         if (!host.work.canRead(projectId)) throw Error("Unavailable project");
+        host.checkCommand();
         await delivery.recover();
+        host.checkCommand();
         const writer = delivery.writer(id, access);
         const deps = {
           ...services,
@@ -148,6 +132,7 @@ export async function openDispatch(root: string) {
       params: { content: string; documentId: string; version: string } | { name: string },
     ) =>
       host.work.run(projectId, async (signal) => {
+        host.checkCommand();
         const editor = host.editFile(id, signal);
         if ("documentId" in params && params.version !== version(id, params.documentId))
           throw Error("Document changed. Reload before saving.");
@@ -179,6 +164,7 @@ export async function openDispatch(root: string) {
       source: "api" | "dashboard",
       selection?: ReturnType<typeof resource>,
     ) => {
+      host.checkCommand();
       const result = await executeProjectExtensionCommand(runtime, {
         projectId,
         commandId,
@@ -214,6 +200,7 @@ export async function openDispatch(root: string) {
         if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Expected ticket content");
         return { ...value, version: at };
       },
+      automationPolicy: () => read("pstdio.planner.command.automation-policy", {}, "api"),
       get: (id: string) => read("pstdio.planner.command.get-ticket", { id }, "api"),
       start,
       views,
@@ -240,7 +227,7 @@ function viewRequests(host: Owner["host"], runtime: ExtensionsRouteDeps) {
   const db = host.boardViewsService;
   const check = () => {
     host.work.assertAvailable(projectId);
-    if (!host.work.canRead(projectId)) throw Error("Unavailable project");
+    host.checkCommand();
   };
   const write =
     <A extends unknown[], T>(call: (...args: A) => Promise<T>) =>

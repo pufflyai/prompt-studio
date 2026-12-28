@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { parseProjectExtensionId, projectExtensionId } from "../services/extension-instances/project-extension-row";
+import { parseProjectExtensionId } from "../services/extension-instances/project-extension-row";
 import {
   automationPreference,
   type createExtensionAutomationPreferencesDBService,
@@ -19,16 +19,17 @@ import {
   webviewPreferenceKey,
 } from "../services/preferences/preference-owners";
 import type { createWebviewPreferencesDBService } from "../services/webview-preferences/webview-preferences";
+import { instanceExtension } from "./installations";
 import { decode, type Row, type sqlitePreferences } from "./preferences";
 
 type Access = ReturnType<typeof sqlitePreferences>["access"];
 const select = `SELECT scope,scope_id,extension_id,project_id,key,sync,value,updated_at
   FROM preference_owners JOIN preferences ON owner=id`;
 const now = () => new Date().toISOString();
-function instanceOwner(project: string, id: string) {
-  const parsed = parseProjectExtensionId(id);
-  if (!parsed || parsed.projectId !== project || projectExtensionId(project, parsed.extensionRef) !== id) return null;
-  return { scope: "project" as const, scope_id: id, extension_id: parsed.extensionRef, project_id: project };
+function instanceOwner(db: Database, project: string, id: string) {
+  const key = instanceExtension(db, id);
+  if (!key || key.projectId !== project) return null;
+  return { scope: "project" as const, scope_id: id, extension_id: key.extensionId, project_id: project };
 }
 
 function choices(db: Database, access: Access) {
@@ -37,15 +38,15 @@ function choices(db: Database, access: Access) {
   const list = (project: string, id: string | undefined, prefix: string) =>
     rows.all(project, id ?? null, id ?? null, prefix).map(decode);
   function get(project: string, id: string, key: string) {
-    const owner = instanceOwner(project, id);
+    const owner = instanceOwner(db, project, id);
     return owner ? access.lookup({ ...owner, key }) : null;
   }
   function remove(project: string, id: string, key: string) {
-    const owner = instanceOwner(project, id);
+    const owner = instanceOwner(db, project, id);
     return !!owner && access.remove({ ...owner, key });
   }
   const update = db.transaction((project: string, id: string, key: string, defaults: object, patch: object) => {
-    const owner = instanceOwner(project, id);
+    const owner = instanceOwner(db, project, id);
     if (!owner) throw Error("Extension instance not found in project");
     const previous = access.lookup({ ...owner, key });
     const original = previous ? (previous.value as object) : { ...defaults, created_at: now() };

@@ -65,7 +65,7 @@ The default board uses position order and a single status filter. The owner
 maintains one ordering index and counts per group. It rejects stale cursors
 and compares the observed revision again before publishing a conditional edit.
 
-The fixture fixes project membership and schema versions.
+The fixture fixes the project ID and schema versions.
 PS-1701 adds a separate core record owner for the one declared prefix.
 The host reserves a number before Planner saves a ticket. Each owner saves
 its own record and pending operation in one transaction. An unused number
@@ -115,6 +115,33 @@ The normal application and packaged server still use PGlite. This experiment
 does not cover the full project endpoints, rendering, general resource allocation,
 attachments, document text, arbitrary views, background sync or upgrades. The B6 browser journey
 and B1 and B2 startup checks remain separate requirements.
+
+### Installed sources in the isolated host
+
+A local source has its own ID, one unique path and the extension ID
+declared by its package. Project membership records the source ID and
+whether the source is enabled. Two projects can share the package.
+Their settings use different project instance IDs. The board and ticket
+records still use the stable extension ID.
+
+```text
+Project  ──┐
+           ├─ Project installation → instance settings
+Source   ──┘
+  └─ Stable extension ID + project → board and ticket owner
+```
+
+The unique path constraint adds one index. The membership primary key
+starts with the project ID. Listing all projects for a source scans
+memberships. The normal application reader fetches the source list once
+and joins it to the project's installations in memory.
+
+The worker accepts only the workspace Planner package. It checks the
+stored path against the checkout before loading code. Disabling Planner
+blocks new commands and survives restart. Registration supplies the loaded
+status. Discovery, upgrades, switching providers, historical aliases and
+coordinated uninstall remain outside this study. The host cannot revoke
+an operation that already started on another connection.
 
 ### Planner command and Activity
 
@@ -227,7 +254,7 @@ The selection has one owner. SQLite derives the default flag when
 reading a saved view. Deleting the selected view clears its preference
 in the same transaction. This differs from PGlite’s stored flag and
 metadata. A future importer must translate both. The isolated core
-requires format 3 and refuses older trial homes.
+requires format 4 and refuses older trial homes.
 
 The table uses the project and view ID as its primary key. Listing a
 board examines the project’s saved views and sorts matching rows.

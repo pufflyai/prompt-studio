@@ -574,7 +574,7 @@ describe("extensionService project listing", () => {
     const expected = await Promise.all(
       (await extensionInstancesService.list({ scope_type: "project", scope_id: project.id })).map(async (instance) => [
         instance.id,
-        (await installedExtensionSourcesService.get(instance.installed_extension_id))?.extension_id,
+        (await installedExtensionSourcesService.get(instance.installed_extension_id))!.extension_id,
       ]),
     );
     const get = spyOn(installedExtensionSourcesService, "get");

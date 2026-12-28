@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { parseProjectExtensionId, projectExtensionId } from "../services/extension-instances/project-extension-row";
+import { parseProjectExtensionId } from "../services/extension-instances/project-extension-row";
 import type {
   createPreferencesDBService,
   PreferenceInput,
@@ -7,6 +7,7 @@ import type {
   PreferenceOwner,
 } from "../services/preferences/preferences";
 import { defaults, owner, type Settings, settingsValues } from "../services/settings/settings-values";
+import { instanceExtension } from "./installations";
 
 type Preferences = ReturnType<typeof createPreferencesDBService>;
 export type Preference = Awaited<ReturnType<Preferences["set"]>>;
@@ -36,13 +37,7 @@ function projectFor(db: Database, input: PreferenceInput) {
   if (input.scope === "project") {
     const instance = parseProjectExtensionId(input.scope_id);
     if (instance) {
-      if (
-        input.scope_id !== projectExtensionId(instance.projectId, instance.extensionRef) ||
-        input.extension_id !== instance.extensionRef ||
-        !db
-          .query("SELECT 1 FROM installed WHERE project=? AND extension=?")
-          .get(instance.projectId, instance.extensionRef)
-      )
+      if (instanceExtension(db, input.scope_id)?.extensionId !== input.extension_id)
         throw Error("Unknown extension instance");
       project = instance.projectId;
     } else project = input.scope_id;

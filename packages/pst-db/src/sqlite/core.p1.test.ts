@@ -5,6 +5,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openCore } from "./core";
 
+async function attach(core: ReturnType<typeof openCore>) {
+  const source = await core.installedExtensionSourcesDBService.register({
+    extension_id: "sample.test",
+    source_kind: "local_path",
+    source_path: "/sample",
+    display_name: "Sample",
+    install_name: "sample.test",
+  });
+  return core.extensionInstancesDBService.create({
+    installed_extension_id: source.id,
+    scope_type: "project",
+    scope_id: "p",
+  });
+}
 const roots: string[] = [];
 function home() {
   const dir = mkdtempSync(join(tmpdir(), "ps-core-"));
@@ -102,10 +116,10 @@ test("project defaults preserve explicit nulls, delete cascades owned preference
     default_agent_id: null,
     default_agent_model: "b",
   });
-  core.db.run("INSERT INTO installed VALUES('p','planner')");
+  const attached = await attach(core);
   await expect(projects.hardDelete("p")).rejects.toThrow();
   expect(await prefs.get(key)).not.toBeNull();
-  core.db.run("DELETE FROM installed");
+  await core.extensionInstancesDBService.remove(attached.id);
   expect(await projects.remove("p")).toBeTrue();
   expect(await projects.remove("p")).toBeFalse();
   expect(await projects.list()).toEqual([]);
@@ -142,7 +156,7 @@ test("foreign WAL recovery cannot run during admission", () => {
 test("installed projects stay discoverable when a soft delete is attempted", async () => {
   using core = openCore(home(), "create");
   await core.projectsDBService.create({ id: "p", name: "One" });
-  core.db.run("INSERT INTO installed VALUES('p','example')");
+  await attach(core);
   await expect(core.projectsDBService.remove("p")).rejects.toThrow();
   expect(await core.projectsDBService.get("p")).not.toBeNull();
 });
@@ -183,16 +197,17 @@ test("instance and device owners use the project lifetime, personal preferences 
     sync: "team",
   } as const;
   await expect(prefs.set(item)).rejects.toThrow("Unknown extension instance");
-  core.db.run("INSERT INTO installed VALUES('p','ext')");
-  expect((await prefs.set(item)).project_id).toBe("p");
-  await expect(prefs.set({ ...item, extension_id: "another" })).rejects.toThrow();
+  const attached = await attach(core);
+  const saved = { ...item, scope_id: attached.id, extension_id: "sample.test" };
+  expect((await prefs.set(saved)).project_id).toBe("p");
+  await expect(prefs.set({ ...saved, extension_id: "another" })).rejects.toThrow();
   const device = { ...item, scope: "device", scope_id: "p", sync: "device" } as const;
   const user = { ...item, scope: "user", scope_id: "p", sync: "personal" } as const;
   await prefs.set(device);
   await prefs.set(user);
   core.db.run("DELETE FROM installed");
   await core.projectsDBService.hardDelete("p");
-  expect(await prefs.get(item)).toBeNull();
+  expect(await prefs.get(saved)).toBeNull();
   expect(await prefs.get(device)).toBeNull();
   expect((await prefs.get(user))?.value).toBe(1);
 });

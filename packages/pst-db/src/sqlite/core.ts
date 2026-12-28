@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createBoardTable, sqliteBoardViews } from "./board-views";
 import { sqliteExtensionPreferences } from "./extension-preferences";
+import { createInstallationTables, sqliteInstallations } from "./installations";
 import { createPreferencesTable, sqlitePreferences } from "./preferences";
 import { createProjectTable, sqliteProjects } from "./projects";
 
 // This format belongs to generated, private homes. There is deliberately no
 // path discovery, fallback creation, legacy migration or production switch.
 const application = 0x50534331;
-const version = 3;
+const version = 4;
 
 function validate(db: Database) {
   if (
@@ -48,9 +49,8 @@ export function openCore(root: string, mode: "existing" | "create") {
         createProjectTable(db);
         createPreferencesTable(db);
         createBoardTable(db);
-        db.exec(`CREATE TABLE installed(project TEXT REFERENCES projects(id) ON DELETE RESTRICT,extension TEXT,
-         PRIMARY KEY(project,extension)) STRICT, WITHOUT ROWID;
-         PRAGMA application_id=${application};PRAGMA user_version=${version}`);
+        createInstallationTables(db);
+        db.exec(`PRAGMA application_id=${application};PRAGMA user_version=${version}`);
       }).immediate();
     }
     validate(db);
@@ -63,6 +63,7 @@ export function openCore(root: string, mode: "existing" | "create") {
       projectsDBService,
       boardViewsDBService: sqliteBoardViews(db, access),
       ...services,
+      ...sqliteInstallations(db),
       ...sqliteExtensionPreferences(db, access),
       [Symbol.dispose]() {
         db.close();
