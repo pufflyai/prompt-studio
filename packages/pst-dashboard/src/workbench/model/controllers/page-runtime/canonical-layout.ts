@@ -76,5 +76,7 @@ export const canonicalLayout = (layout: WorkbenchLayout, canonicalId: (id: strin
       changed = true;
     }
   }
-  return changed ? { ...layout, regions } : layout;
+  const knownPlacements = layout.knownPlacements?.map(canonicalId);
+  if (knownPlacements?.some((id, index) => id !== layout.knownPlacements?.[index])) changed = true;
+  return changed ? { ...layout, regions, knownPlacements } : layout;
 };

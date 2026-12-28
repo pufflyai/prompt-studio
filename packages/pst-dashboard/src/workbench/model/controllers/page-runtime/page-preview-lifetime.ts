@@ -8,6 +8,8 @@ import { removeTrayPreviews } from "./tray-preview-retention";
 
 type State = WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>;
 
+/** Previews that leave with their page: its tabs in Main, and what it opened by itself in Side or Bottom. A preview that a
+ * person opened there stays until another one replaces it. */
 export const departingPagePreviews = (next: State, previous: State, layout: WorkbenchLayout) => {
   if (
     !previous.activeModeId ||
@@ -22,6 +24,7 @@ export const departingPagePreviews = (next: State, previous: State, layout: Work
     region.widgets.filter(
       (widget) =>
         widget.tabRetention === "preview" &&
+        (region.id === "main" || widget.relatedSource) &&
         (!widget.placementIdentity || !activated.has(placementIdentityKey(widget.placementIdentity))),
     ),
   );

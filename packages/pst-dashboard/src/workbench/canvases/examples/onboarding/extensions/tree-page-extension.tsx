@@ -28,12 +28,7 @@ export const guidePage = definePage({
   title: "Guide",
   path: "guide",
   mode: workbenchModes.project,
-  main: {
-    kind: "view",
-    view: guideTree.ref,
-    cardinality: "one",
-  },
-  slots: [],
+  view: guideTree.ref,
 });
 const guideNavigation = defineNavigationItem({
   id: "guide",

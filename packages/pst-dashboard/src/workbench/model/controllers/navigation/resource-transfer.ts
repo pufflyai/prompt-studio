@@ -95,7 +95,7 @@ export const retainTransferredPin = (
   let item: WorkbenchOwnedPlacementItem | undefined;
   if (ref.kind === "placement") item = core.modePlacements.getPlacement(ref)?.item;
   if (ref.kind === "shell-placement") item = core.shellPlacements.getPlacement(ref.id)?.item;
-  return item?.kind === "binding" && item.binding.cardinality === "many" ? { ...target, open: "pin" as const } : target;
+  return item?.kind === "binding" ? { ...target, open: "pin" as const } : target;
 };
 
 export const matchingResourcePlacement = (

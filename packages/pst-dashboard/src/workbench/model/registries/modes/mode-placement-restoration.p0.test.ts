@@ -41,7 +41,6 @@ test("restores mode bindings registered after batched page replay", async () => 
         binding: {
           kinds: [{ kind: "resource-kind", id: "file" }],
           view: { kind: "view", id: "editor" },
-          cardinality: "many",
         },
       },
     });

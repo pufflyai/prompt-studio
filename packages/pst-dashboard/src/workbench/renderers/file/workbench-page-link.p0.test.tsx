@@ -178,6 +178,14 @@ test("a link written before its extension was renamed still opens", async () => 
   await w.dispose();
 });
 
+test("a link to a section of a page opens that section", async () => {
+  const { w, href } = await setup();
+  expect(openWorkbenchPageLink(w, `${href}&tab=layers`, origin)).toBe(true);
+  await settle();
+  expect(w.pages.store.getState().location).toMatchObject({ page: canvasPage, tab: "layers" });
+  await w.dispose();
+});
+
 test("only the latest of two quick link activations navigates", async () => {
   const pending = new Map<string, () => void>();
   const { w, link } = await setup(

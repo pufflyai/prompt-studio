@@ -90,7 +90,6 @@ function harness(
       binding: {
         kinds: [{ kind: "resource-kind", id: "file" }],
         view: { kind: "view", id: "content" },
-        cardinality: "many",
       },
     },
   });

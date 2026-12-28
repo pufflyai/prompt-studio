@@ -34,7 +34,7 @@ test.each([
   expect(killed).toBe(1);
 });
 
-test.each([true, false])("leaving a page closes its preview terminal process, scoped=%s", async (scoped) => {
+test.each([true, false])("an unpinned terminal keeps running on the next page, scoped=%s", async (scoped) => {
   const { w, navigate } = modePanelFixture(undefined, scoped);
   w.registerModule(createWorkbenchTerminalModule());
   let killed = 0;
@@ -54,7 +54,10 @@ test.each([true, false])("leaving a page closes its preview terminal process, sc
   w.pinPlacement(tab.placementIdentity!, false);
   navigate("alpha-list");
   await Promise.resolve();
-  expect(w.layout.listPanelInstances("secondary")).toEqual([]);
+  expect(w.layout.listPanelInstances("secondary")).toHaveLength(1);
+  expect(killed).toBe(0);
+  w.closePlacement(tab.placementIdentity!);
+  await Promise.resolve();
   expect(killed).toBe(1);
 });
 

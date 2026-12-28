@@ -17,6 +17,7 @@ import { getFileContentCache } from "./file/file-renderer-load-state";
 import { WorkbenchFileRendererView } from "./file/file-renderer-view";
 import { createLazyPanel } from "./lazy-panel";
 import { RichView } from "./rich-view";
+import { type RenderChildView, ViewTabs } from "./tabs/view-tabs";
 import { WorkbenchTreeView } from "./tree/tree-view";
 
 const WorkbenchControlsView = createLazyPanel(async () => ({
@@ -131,26 +132,26 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
 
 export const ViewContent = (props: ViewProps & { parents?: readonly string[] }): ReactNode => {
   const options = useContext(ViewContext);
+  const parents = props.parents ?? [];
+  const renderChild: RenderChildView = (binding, input) => (
+    <ViewContent binding={binding} input={input} parents={[...parents, props.binding.id]} />
+  );
   const renderBody = (binding: WorkbenchRendererRegistration, input: WorkbenchPanelRenderInput) => (
     <ViewComposition value={input.workbench.views.getView(binding.id)?.presentation}>
-      <BoundView binding={binding} input={input} {...options} />
+      {binding.component === "tabs" ? (
+        <ViewTabs input={input} viewId={binding.id} renderChild={renderChild} />
+      ) : (
+        <BoundView binding={binding} input={input} {...options} />
+      )}
     </ViewComposition>
   );
-  const parents = props.parents ?? [];
   if (parents.includes(props.binding.id)) return null;
   const { instance, panel } = props.input;
   // Another view's header and a status bar item have room for the body only.
   if ((instance.viewId && instance.viewId !== props.binding.id) || panel.region === "status")
     return renderBody(props.binding, props.input);
   return (
-    <RichView
-      input={props.input}
-      viewId={props.binding.id}
-      parents={parents}
-      renderChild={(binding, input) => (
-        <ViewContent binding={binding} input={input} parents={[...parents, props.binding.id]} />
-      )}
-    >
+    <RichView input={props.input} viewId={props.binding.id} parents={parents} renderChild={renderChild}>
       {renderBody(props.binding, props.input)}
     </RichView>
   );

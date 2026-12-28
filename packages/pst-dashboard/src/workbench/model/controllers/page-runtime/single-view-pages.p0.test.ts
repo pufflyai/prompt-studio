@@ -10,7 +10,6 @@ interface FixtureOptions {
   reuseViewForResources?: boolean;
   cardinality?: "one" | "many";
   panelVersion?: boolean;
-  viewerCardinality?: "one" | "many";
   saved?: Map<string | undefined, WorkbenchLayout>;
 }
 const fixture = (options: FixtureOptions = {}) => {
@@ -40,7 +39,6 @@ const fixture = (options: FixtureOptions = {}) => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "document" }],
           view: { kind: "view", id: "content" },
-          cardinality: options.viewerCardinality ?? "many",
         },
       },
     });
@@ -156,20 +154,6 @@ test("late page registration retires obsolete resources from an already loaded i
     slots: [],
   });
   expect(w.getOpenResources()).toEqual([]);
-});
-
-test("migrating several old tabs to a one-instance viewer preserves one valid viewer", () => {
-  const old = fixture({ presentation: "tabs", cardinality: "many", panelVersion: true });
-  old.navigate("document", "a");
-  old.w.movePanel(old.w.layout.getActivePanel("main")!.instanceId, "side");
-  old.navigate("document", "b");
-  old.w.movePanel(old.w.layout.getActivePanel("main")!.instanceId, "secondary");
-  old.navigate("home");
-  const next = fixture({ saved: old.saved, panelVersion: true, viewerCardinality: "one" });
-  const viewers = Object.values(next.w.layout.getLayout().regions)
-    .flatMap((region) => region.widgets)
-    .filter((widget) => widget.resource);
-  expect(viewers).toHaveLength(1);
 });
 
 const showLegacyDuplicate = (widget: WorkbenchWidgetPlacement) => {

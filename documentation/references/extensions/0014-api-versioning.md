@@ -73,6 +73,12 @@ the 0.7.0 SDK, change these declarations:
 | `viewMenus` | `Panel` |
 | A view's `header`, and the `menu` of a tab | `Action` or `Live` |
 | `menus` on commands, `menuSlots`, `defineSlot` | `Action`, or [`actions` on the resource kind](0036-composed-views.md#actions-on-a-resource) |
+| A page's `main`, with its `presentation`, `cardinality`, `landing`, `fixedTabs` and `empty` | [`view`](0009-modes-and-layout.md) |
+| A page's `slots` in Main | [`Tabs`](0036-composed-views.md#tabs) in the page's view |
+| A page's `slots` in Side or Secondary | `Panel` in the page's view, or `definePlacement` for content that stays across pages |
+| The `cardinality` of a placement's `binding` | Nothing. Each resource opens in its own tab. For one panel that follows the selection, use `Panel`. |
+| A target that names `page.panels.changes` | `{ kind: "page", page, tab: "changes" }` |
+| A page param named `tab` | Another name, because the URL keeps the selected section there |
 
 Commands cannot add entries to the menus of projects or of other extensions' resources.
 

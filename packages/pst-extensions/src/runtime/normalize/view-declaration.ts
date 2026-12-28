@@ -17,6 +17,32 @@ const native = {
   emptyTitle: localizableStringSchema.optional(),
   emptyDescription: localizableStringSchema.optional(),
 };
+const tabs = z
+  .object({
+    kind: z.literal("tabs"),
+    default: z.string().optional(),
+    tabs: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1),
+            title: localizableStringSchema,
+            icon: z.string().optional(),
+            view: localRefSchema("view"),
+          })
+          .strict(),
+      )
+      .min(1),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const ids = value.tabs.map(({ id }) => id);
+    for (const [index, id] of ids.entries())
+      if (ids.indexOf(id) !== index)
+        ctx.addIssue({ code: "custom", path: ["tabs", index, "id"], message: `a tab id other than "${id}"` });
+    if (value.default !== undefined && !ids.includes(value.default))
+      ctx.addIssue({ code: "custom", path: ["default"], message: `one of the tab ids ${ids.join(", ")}` });
+  });
 const body = z.discriminatedUnion("kind", [
   z
     .object({
@@ -26,6 +52,7 @@ const body = z.discriminatedUnion("kind", [
       refreshEvents: native.refreshEvents,
     })
     .strict(),
+  tabs,
   z.object({ kind: z.literal("terminal"), resourceKind: native.resourceKind, session: callbackSchema }).strict(),
   z
     .object({

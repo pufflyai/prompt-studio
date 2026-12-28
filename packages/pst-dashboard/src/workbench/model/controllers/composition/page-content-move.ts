@@ -32,9 +32,7 @@ export const movePageContent = (
         panel: ref,
         region: destination,
         resource: source.resource,
-        ...(declaration.item.kind === "binding" && declaration.item.binding.cardinality === "many"
-          ? { open: "pin" as const }
-          : {}),
+        ...(declaration.item.kind === "binding" ? { open: "pin" as const } : {}),
       },
     ],
     {

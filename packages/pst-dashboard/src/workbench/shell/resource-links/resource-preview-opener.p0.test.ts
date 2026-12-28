@@ -17,7 +17,6 @@ test("a declared viewer in another mode keeps its owner instead of becoming a sh
       binding: {
         kinds: ["document", "draft"].map((id) => ({ kind: "resource-kind" as const, extensionId: "example", id })),
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });
@@ -57,7 +56,6 @@ test("a related opening follows the canonical replacement of an old page slot", 
       binding: {
         kinds: [{ kind: "resource-kind", extensionId: "example", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });
@@ -70,72 +68,69 @@ test("a related opening follows the canonical replacement of an old page slot", 
   controller.dispose();
 });
 
-for (const cardinality of ["one", "many"] as const) {
-  for (const region of ["side", "secondary"] as const) {
-    test(`related page resources keep their ${cardinality} viewer and location in ${region}`, async () => {
-      const { workbench: w, source, controller } = setup();
-      const panel = { kind: "placement" as const, extensionId: "example", id: "document-viewer" };
-      w.modePlacements.registerPlacement({
-        id: "document-viewer",
-        ref: panel,
-        modeId: "project",
-        region: "side",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [
-              { kind: "resource-kind", id: "document", extensionId: "example" },
-              { kind: "resource-kind", id: "draft", extensionId: "example" },
-            ],
-            view: { kind: "view", id: "document" },
-            cardinality,
-          },
+for (const region of ["side", "secondary"] as const) {
+  test(`related page resources keep their viewer and location in ${region}`, async () => {
+    const { workbench: w, source, controller } = setup();
+    const panel = { kind: "placement" as const, extensionId: "example", id: "document-viewer" };
+    w.modePlacements.registerPlacement({
+      id: "document-viewer",
+      ref: panel,
+      modeId: "project",
+      region: "side",
+      item: {
+        kind: "binding",
+        binding: {
+          kinds: [
+            { kind: "resource-kind", id: "document", extensionId: "example" },
+            { kind: "resource-kind", id: "draft", extensionId: "example" },
+          ],
+          view: { kind: "view", id: "document" },
         },
-      });
-      const page = { kind: "page" as const, extensionId: "example", id: "viewer-document" };
-      w.pages.registerPage({
-        id: "viewer-document",
-        ref: page,
-        path: "viewer-document",
-        modeId: "project",
-        parentId: "home",
-        params: { filter: { type: "string", default: "all" } },
-        document: { metadataKey: "documentPath" },
-        resource: { kinds: [{ kind: "resource-kind", id: "document", extensionId: "example" }] },
-        main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" },
-        panelView: panel,
-        slots: [],
-      });
-      const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
-      const resource = { ...ref("document", "related"), metadata: { documentPath: "related.md" } };
-      const location = w.pages.store.getState().location;
-      const target = {
-        kind: "page" as const,
-        page,
-        resource,
-        params: { filter: "mine" },
-        parent: { kind: "page" as const, page: w.pages.getPage("home")!.ref },
-        section: region === "side" ? { anchors: [{ id: "intro", heading: "Introduction" }] } : undefined,
-        position: region === "secondary" ? { line: 8, column: 2 } : undefined,
-      };
-      expect(opener.open(target, source, opening(resource.id, region))).toBe(true);
-      const viewer = w.layout.getActivePanel(region)!;
-      expect(viewer.placementIdentity?.kind).toBe("mode");
-      expect(viewer).toMatchObject({
-        pageContext: { page, parent: { page: target.parent.page }, params: target.params },
-        section: target.section,
-        position: target.position,
-      });
-      await w.navigation.openTarget(
-        { kind: "viewer", operation: "switch", from: resource, resource: ref("draft", "new") },
-        { viewer: viewer.placementIdentity, projectId: "project" },
-      );
-      expect(w.layout.getActivePanel(region)?.resource).toMatchObject({ type: "draft", id: "new" });
-      expect(w.pages.store.getState().location).toEqual(location);
-      opener.dispose();
-      controller.dispose();
+      },
     });
-  }
+    const page = { kind: "page" as const, extensionId: "example", id: "viewer-document" };
+    w.pages.registerPage({
+      id: "viewer-document",
+      ref: page,
+      path: "viewer-document",
+      modeId: "project",
+      parentId: "home",
+      params: { filter: { type: "string", default: "all" } },
+      document: { metadataKey: "documentPath" },
+      resource: { kinds: [{ kind: "resource-kind", id: "document", extensionId: "example" }] },
+      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" },
+      panelView: panel,
+      slots: [],
+    });
+    const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
+    const resource = { ...ref("document", "related"), metadata: { documentPath: "related.md" } };
+    const location = w.pages.store.getState().location;
+    const target = {
+      kind: "page" as const,
+      page,
+      resource,
+      params: { filter: "mine" },
+      parent: { kind: "page" as const, page: w.pages.getPage("home")!.ref },
+      section: region === "side" ? { anchors: [{ id: "intro", heading: "Introduction" }] } : undefined,
+      position: region === "secondary" ? { line: 8, column: 2 } : undefined,
+    };
+    expect(opener.open(target, source, opening(resource.id, region))).toBe(true);
+    const viewer = w.layout.getActivePanel(region)!;
+    expect(viewer.placementIdentity?.kind).toBe("mode");
+    expect(viewer).toMatchObject({
+      pageContext: { page, parent: { page: target.parent.page }, params: target.params },
+      section: target.section,
+      position: target.position,
+    });
+    await w.navigation.openTarget(
+      { kind: "viewer", operation: "switch", from: resource, resource: ref("draft", "new") },
+      { viewer: viewer.placementIdentity, projectId: "project" },
+    );
+    expect(w.layout.getActivePanel(region)?.resource).toMatchObject({ type: "draft", id: "new" });
+    expect(w.pages.store.getState().location).toEqual(location);
+    opener.dispose();
+    controller.dispose();
+  });
 }
 
 test("an invalid related target does not abort the next opening", () => {

@@ -1,6 +1,7 @@
 import type { PageLocation, PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { PAGE_MAIN_SLOT_ID, pageSlots } from "../../registries/pages/page-main";
+import { opensTabPerResource } from "../../registries/placements/owned-placement-lifecycle";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { pageLocationTarget } from "../page-location/page-location-target";
 
@@ -29,8 +30,8 @@ export const createWorkbenchTabTarget = (
   };
 };
 
-const pinIntent = (item: { kind: string; binding?: { cardinality: string } } | undefined) =>
-  item?.kind === "binding" && item.binding?.cardinality === "many" ? { open: "pin" as const } : {};
+const pinIntent = (item: Parameters<typeof opensTabPerResource>[0]) =>
+  opensTabPerResource(item) ? { open: "pin" as const } : {};
 
 const assertProject = (core: WorkbenchCore, target: WorkbenchTabTarget) => {
   if (core.pages.store.getState().projectId !== target.projectId)

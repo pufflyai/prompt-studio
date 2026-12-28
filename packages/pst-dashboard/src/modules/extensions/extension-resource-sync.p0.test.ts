@@ -72,7 +72,6 @@ describe("removed extension resources", () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -125,7 +124,6 @@ describe("open extension resource sync", () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -163,7 +161,6 @@ describe("open extension resource sync", () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });

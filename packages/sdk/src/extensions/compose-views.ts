@@ -17,9 +17,11 @@ import {
   type IncludeProps,
   type LiveProps,
   type PanelProps,
+  type TabsProps,
 } from "./components/elements";
 import { checkViewAction, createActionReader } from "./compose-actions";
 import { composeParts } from "./compose-parts";
+import { readTabs } from "./compose-tabs";
 import type { ComposedViewBody, DefinedView } from "./define-view";
 
 type Identity = Omit<DefinedView, "body">;
@@ -37,7 +39,10 @@ interface Layout {
 }
 
 const contentNames = Object.keys(contentKinds) as ContentName[];
-const layoutElements = [...contentNames, "Include", "Panel", "Action", "Live", "Activity"];
+/** What a panel or tab can hold. Only a whole view can have tabs, because the page's URL names one of them. */
+const partElements = [...contentNames, "Include", "Panel", "Action", "Live", "Activity"];
+const layoutElements = [...partElements, "Tabs"];
+const mainElements = [...contentNames, "Include", "Activity", "Tabs"];
 const isContent = (name: string): name is ContentName => name in contentKinds;
 const once = { live: "Live", activity: "Activity" };
 const maxElements = 64;
@@ -87,27 +92,54 @@ export const composeViews = (
   };
   const readView = (id: string, nodes: ReactNode) => readElements(nodes, layoutElements, `view "${id}"`);
 
-  const addPanel = (layout: Layout, props: PanelProps) => {
-    const { title, icon, children, ...panel } = props;
-    const place = `panel "${panel.id}" of view "${layout.view.id}"`;
-    const elements = readElements(children, layoutElements, place);
+  /** Compose what a panel or tab holds. One that only includes a view shows that view itself, with its saved state. */
+  const addPart = (
+    layout: Layout,
+    place: string,
+    path: string,
+    { title, icon, children }: Pick<PanelProps, "title" | "icon" | "children">,
+  ) => {
+    const elements = readElements(children, partElements, place);
     const [only] = elements;
-    // A panel that only includes a view shows that view itself, with its name and its saved state.
-    if (elements.length === 1 && only.name === "Include") {
-      const { view } = only.props as unknown as IncludeProps;
-      layout.parts.push(...compose(view));
-      layout.beside.push({ ...panel, kind: "panel", view: view.ref });
-      return;
-    }
-    if (!title) throw new Error(`Give ${place} a title`);
-    const id = `${layout.view.id}.${panel.id}`;
-    const ref = { kind: "view", id } as const;
-    layout.parts.push(...arrange({ id, title, icon, ref }, elements));
-    layout.beside.push({ ...panel, kind: "panel", view: ref });
+    const included = elements.length === 1 && only.name === "Include";
+    if (!included && !title) throw new Error(`Give ${place} a title`);
+    const partId = `${layout.view.id}.${path}`;
+    const parts = included
+      ? compose((only.props as unknown as IncludeProps).view)
+      : arrange({ id: partId, title: title!, icon, ref: { kind: "view", id: partId } }, elements);
+    if (parts[0].body.kind === "tabs") throw new Error(`Tabs cannot be placed in ${place}, also not with Include`);
+    layout.parts.push(...parts);
+    return parts[0].ref;
+  };
+
+  const addPanel = (layout: Layout, { title, icon, children, ...panel }: PanelProps) => {
+    const place = `panel "${panel.id}" of view "${layout.view.id}"`;
+    const view = addPart(layout, place, panel.id, { title, icon, children });
+    layout.beside.push({ ...panel, kind: "panel", view });
+  };
+
+  const addTabs = (layout: Layout, props: TabsProps) => {
+    const place = `view "${layout.view.id}"`;
+    const tabs = readTabs(props, place).map((tab) => ({
+      id: tab.id,
+      title: tab.title,
+      ...(tab.icon && { icon: tab.icon }),
+      // A panel beside the sections can have the same id as one of them.
+      view: addPart(layout, `tab "${tab.id}" of ${place}`, `tab.${tab.id}`, tab),
+    }));
+    layout.body = { kind: "tabs", ...(props.default && { default: props.default }), tabs };
+    layout.content.push({ kind: "body" });
+  };
+
+  const checkTabs = ({ view, body, content }: Layout, name: string) => {
+    if (!mainElements.includes(name)) return;
+    if (name === "Tabs" ? content.length : body?.kind === "tabs")
+      throw new Error(`Tabs must be the only content of view "${view.id}". Put its other content in a Tab`);
   };
 
   const addInclude = (layout: Layout, view: DefinedView) => {
     const [included, ...parts] = compose(view);
+    if (included.body.kind === "tabs") checkTabs(layout, "Tabs");
     if (layout.body) {
       layout.parts.push(included, ...parts);
       layout.content.push({ kind: "include", view: view.ref });
@@ -176,6 +208,8 @@ export const composeViews = (
   };
 
   const add = (layout: Layout, { name, props }: ViewElement) => {
+    checkTabs(layout, name);
+    if (name === "Tabs") return addTabs(layout, props as unknown as TabsProps);
     if (isContent(name)) return addContent(layout, name, props);
     if (name === "Include") return addInclude(layout, (props as unknown as IncludeProps).view);
     if (name === "Panel") return addPanel(layout, props as unknown as PanelProps);
@@ -219,7 +253,8 @@ export const composeViews = (
       selectionActions: [],
     };
     for (const element of elements) add(layout, element);
-    if (!layout.body) throw new Error(`View "${view.id}" needs content, such as ${contentNames.join(", ")} or Include`);
+    if (!layout.body)
+      throw new Error(`View "${view.id}" needs content, such as ${contentNames.join(", ")}, Tabs or Include`);
     // A toolbar of its own keeps its buttons, so mark the ones beside it as the page's.
     const ownToolbar = layout.content.some(({ kind }) => kind === "filters");
     const beside = layout.beside.map((child) =>

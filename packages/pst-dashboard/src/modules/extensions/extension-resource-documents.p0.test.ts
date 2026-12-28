@@ -191,7 +191,6 @@ test("each document on the same resource refreshes its own title and keeps its s
       binding: {
         kinds: [{ kind: "resource-kind", id: "ticket", extensionId }],
         view: { kind: "view", id: "editor" },
-        cardinality: "many",
       },
     },
   });

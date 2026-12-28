@@ -15,9 +15,7 @@ export const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageCon
   if (page.main.kind !== "panels" || typeof page.main.landing !== "object") return false;
   const landing = core.modePlacements.getPlacement(page.main.landing);
   return (
-    landing?.item.kind === "binding" &&
-    landing.item.binding.cardinality === "many" &&
-    Boolean(resource && resourceMatchesConstraint(landing.item.binding, resource))
+    landing?.item.kind === "binding" && Boolean(resource && resourceMatchesConstraint(landing.item.binding, resource))
   );
 };
 
@@ -54,7 +52,6 @@ const resourcePanel = (
     landing?.modeId === page.modeId &&
     (panelView || landing.region === "main") &&
     landing.item.kind === "binding" &&
-    landing.item.binding.cardinality === "many" &&
     resource &&
     resourceMatchesConstraint(landing.item.binding, resource)
   )

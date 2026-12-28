@@ -16,7 +16,7 @@ import { workbenchSingleTabContextKey } from "../model/workbench-built-ins";
 import { ControlSlot, useControlSlot } from "../shell/header/control-slot";
 import { useSingleHeader } from "../shell/header/use-single-header";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
-import { placesCollectionBar, useCollectionBarParts } from "./collection-bar-parts";
+import { placesCollectionBar, sharedCollectionRow, useCollectionBarParts } from "./collection-bar-parts";
 import { FloatingControls } from "./floating-controls";
 import { LegacyViewActions } from "./legacy-view-actions";
 import { LiveContent } from "./live-content";
@@ -106,7 +106,7 @@ const Companions = ({ input, trailing }: { input: WorkbenchPanelRenderInput; tra
   return <ControlSlot name={`companions:${panel}`} data-view-companions={panel} ms={trailing ? "auto" : undefined} />;
 };
 
-/** The view's own bar. When one header names the page, that header takes the actions and the switches. */
+/** The view's own bar. A row that already names the page or its sections takes the actions and the switches. */
 const ViewHeader = (
   props: PanelSwitchesProps & {
     pageHeader: HTMLElement | undefined;
@@ -141,11 +141,13 @@ const ViewHeader = (
   );
 };
 
-/** Where the page's actions and panel switches go when one header names the page. */
-const usePageHeader = ({ workbench, panel, visible }: WorkbenchPanelRenderInput, primary: boolean) => {
+/** The row that takes a view's actions and panel switches: the tabs in or around it, or the page's header. */
+const usePageHeader = ({ workbench, instance, panel, visible }: WorkbenchPanelRenderInput, primary: boolean) => {
   const singleHeader = useSingleHeader(workbench);
+  const besideTabs = useControlSlot(`view-actions:${instance.instanceId}`);
   const controls = useControlSlot("page-controls");
-  return singleHeader && primary && panel.region === "main" && visible !== false ? controls : undefined;
+  const inPageHeader = singleHeader && primary && panel.region === "main" && visible !== false;
+  return { besideTabs, pageHeader: besideTabs ?? (inPageHeader ? controls : undefined) };
 };
 
 type ViewChild = NonNullable<RegisteredWorkbenchView["content"]>["children"][number];
@@ -153,6 +155,8 @@ type ViewChild = NonNullable<RegisteredWorkbenchView["content"]>["children"][num
 interface ControlSources {
   live(key: string): ReactNode;
   hasPageHeader: boolean;
+  /** Live buttons above the view stay with its actions, so they never open a row of their own. */
+  liveRows: { header: "header" | "actions"; footer: "footer" };
   /** The page's header takes the actions, so the view's own rows leave them out. */
   actionsInHeader: boolean;
   /** Each authored action is taken out, so the caller can place the ones that remain. */
@@ -167,8 +171,8 @@ const isFloating = (child: ViewChild) =>
 
 /** Sort a view's controls into the rows above and below its body, in the order the view declares them. */
 const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: string, sources: ControlSources) => {
-  const { live, hasPageHeader, actionsInHeader, actions, panels, renderBarPart } = sources;
-  const strips = { header: [] as ReactNode[], footer: [] as ReactNode[] };
+  const { live, hasPageHeader, liveRows, actionsInHeader, actions, panels, renderBarPart } = sources;
+  const strips = { header: [] as ReactNode[], footer: [] as ReactNode[], actions: [] as ReactNode[] };
   const toggles = { header: [] as ResolvedViewPanel[], footer: [] as ResolvedViewPanel[] };
   const floating = {
     header: { actions: [] as ReactNode[], panels: [] as ResolvedViewPanel[] },
@@ -179,7 +183,7 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
     const key = `${viewId}:${index}`;
     const panel = panels.find((entry) => entry.child === child);
     if (child.kind === "body") edge = "footer";
-    if (child.kind === "live") strips[edge].push(live(key));
+    if (child.kind === "live") strips[liveRows[edge]].push(live(key));
     const target = isFloating(child) ? floating[edge] : { actions: strips[edge], panels: toggles[edge] };
     if (panel) target.panels.push(panel);
     const inHeader = actionsInHeader || (hasPageHeader && child.kind === "action" && child.placement === "page");
@@ -204,13 +208,18 @@ export const RichView = (props: Props) => {
   const nested = parents.length > 0;
   const primary = !nested && showsResource(input);
   const resource = useViewResource(input);
-  const pageHeader = usePageHeader(input, primary);
+  const { besideTabs, pageHeader } = usePageHeader(input, primary);
   const popoverControls = useControlSlot("popover-controls");
   const popoverHeader = input.statusBar && !nested && !placesCollectionBar(content) ? popoverControls : undefined;
   const actions = useViewActions(input, viewId, resource, {
     ownerOnly: !primary,
   });
-  const bar = useCollectionBarParts(content);
+  const row = sharedCollectionRow(view, {
+    besideTabs: Boolean(besideTabs),
+    inPageHeader: Boolean(pageHeader),
+    inPopover: Boolean(input.statusBar),
+  });
+  const bar = useCollectionBarParts(content, row);
   const declared = resolvePanels(workbench, content, parents);
   const { panels, probes } = useFilledPanels(input, declared);
   const { ref, narrow, overlaid, open, toggle } = useViewPanels(
@@ -220,15 +229,19 @@ export const RichView = (props: Props) => {
     resource,
   );
 
+  // A view that arranges its own row keeps its actions there, except the ones it declares for the page.
+  const actionsInHeader = Boolean(pageHeader) && !placesCollectionBar(content);
+  const actionsRow = actionsInHeader ? "actions" : "header";
   const { strips, toggles, floating } = arrangeControls(content, viewId, {
     live: (key) => <LiveContent key={key} input={input} viewId={viewId} />,
     hasPageHeader: Boolean(pageHeader),
-    // A view that arranges its own row keeps its actions there, except the ones it declares for the page.
-    actionsInHeader: Boolean(pageHeader) && !placesCollectionBar(content),
+    actionsInHeader,
+    liveRows: { header: actionsRow, footer: "footer" },
     actions,
     panels,
     renderBarPart: bar.render,
   });
+  strips[actionsRow].unshift(...bar.shared);
   const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
   const companions = content && primary && <Companions input={input} trailing={!endsWithToggles} />;
   const ownMenu = primary && needsOwnMenu(input);
@@ -250,7 +263,7 @@ export const RichView = (props: Props) => {
       {probes}
       <ViewHeader
         pageHeader={pageHeader}
-        actions={Array.from(actions.values())}
+        actions={[...strips.actions, ...actions.values()]}
         panels={toggles.header}
         open={open}
         onToggle={toggle}

@@ -79,7 +79,6 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
           binding: {
             kinds: [{ kind: "resource-kind", id: resource.type, extensionId: resource.extensionId }],
             view: { kind: "view", id: viewId },
-            cardinality: "many",
           },
         },
       });
@@ -120,7 +119,6 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     const inActiveMode = !("modeId" in placement) || placement.modeId === ctx.modes.getActiveModeId();
     if (!inActiveMode) return false;
     if (open === "preview" && replacesSource(region, source)) return false;
-    const openIntent = placement.item.binding.cardinality === "many" ? open : undefined;
     const relatedSource = open === "pin" ? undefined : relatedResourcePageKey(ctx);
     if (panel.kind === "shell-placement")
       ctx.shellPlacements.openPlacement({
@@ -128,7 +126,7 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
         region,
         resource,
         location,
-        open: openIntent,
+        open,
         title: resource.label,
         activate: false,
         relatedSource,
@@ -139,7 +137,7 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
         region,
         resource,
         location,
-        open: openIntent,
+        open,
         relatedSource,
       });
     return true;

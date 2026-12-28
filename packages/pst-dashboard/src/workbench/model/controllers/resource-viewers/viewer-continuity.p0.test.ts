@@ -129,8 +129,8 @@ test("compound navigation pins a reused Main preview before leaving its page", a
   expect(w.layout.getActivePanel("main")).toMatchObject({ resource: { id: "x" }, tabRetention: "persistent" });
 });
 
-test("a compound page opening transfers a one-cardinality viewer with pin intent", async () => {
-  const { w } = createResourceViewerFixture({ viewerCardinality: "one", tabs: true });
+test("a compound page opening moves a Side viewer to Main with its pin intent", async () => {
+  const { w } = createResourceViewerFixture({ tabs: true });
   w.modePlacements.openPlacement({ panel: viewerPanel, resource: viewerResource("x") });
   await w.navigation.openTarget({
     kind: "compound",

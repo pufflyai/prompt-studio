@@ -74,9 +74,7 @@ test("a shared page resource survives another owner's refresh and can be unpinne
   s.open("replacement", "side");
   expect(s.ids("side")).toEqual(["replacement"]);
   s.navigate("alpha");
-  expect(s.ids("side")).toEqual([]);
-  s.navigate("alpha-list");
-  expect(s.ids("side")).toEqual([]);
+  expect(s.ids("side")).toEqual(["replacement"]);
 });
 
 test("moving a page-created shared tab into another page's Main keeps it local to that page", () => {

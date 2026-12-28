@@ -35,7 +35,6 @@ for (const owner of ["page", "mode", "shell"] as const) {
         binding: {
           view: { kind: "view", id: "tool" },
           kinds: [{ kind: "resource-kind", id: "file" }],
-          cardinality: "many",
         },
       },
     });
@@ -61,7 +60,7 @@ for (const owner of ["page", "mode", "shell"] as const) {
 }
 
 for (const owner of ["mode", "shell"] as const) {
-  test(`${owner} static previews close on page leave without becoming pinned again`, () => {
+  test(`${owner} static tabs stay unpinned beside the next page`, () => {
     const w = createWorkbench();
     w.modes.registerMode({ id: "project", panels: ["main", "side", "secondary"], activate() {} });
     w.views.registerView({ id: "tool", title: "Tool", body: { kind: "react", render: () => null } });
@@ -90,6 +89,8 @@ for (const owner of ["mode", "shell"] as const) {
     w.pageLocations.navigate({ kind: "page", page: { kind: "page", extensionId: "test", id: "one" } });
     w.pinPlacement(w.layout.getActivePanel("side")!.placementIdentity!, false);
     w.pageLocations.navigate({ kind: "page", page: { kind: "page", extensionId: "test", id: "two" } });
-    expect(w.layout.listPanelInstances("side")).toEqual([]);
+    expect(w.layout.listPanelInstances("side")).toEqual([
+      expect.objectContaining({ pinned: false, tabRetention: "preview" }),
+    ]);
   });
 }
