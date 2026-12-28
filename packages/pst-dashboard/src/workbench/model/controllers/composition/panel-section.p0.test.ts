@@ -9,6 +9,7 @@ import {
   viewerResource,
 } from "../resource-viewers/resource-viewer-test-fixture";
 import { panelPageDropTarget } from "./panel-page-drop";
+import { closeWorkbenchTab, reopenClosedTabCommandId } from "./reopen-tab";
 
 type Workbench = ReturnType<typeof createResourceViewerFixture>["w"];
 const blue = viewerResource("blue");
@@ -28,6 +29,16 @@ test("an item keeps its section in another panel, and the next item starts with 
   expect(shown(w, "secondary").viewTab).toBe("history");
   await open(w, "red", "secondary");
   expect(shown(w, "secondary")).toMatchObject({ resource: { id: "red" }, viewTab: undefined });
+});
+
+test("a closed tab reopens on its section", async () => {
+  const { w } = createResourceViewerFixture();
+  await open(w, "blue", "side");
+  const { instanceId, placementIdentity } = shown(w, "side");
+  select(w, placementIdentity, "history");
+  closeWorkbenchTab(w, instanceId, placementIdentity);
+  await w.commands.executeCommand(reopenClosedTabCommandId);
+  expect(shown(w, "side")).toMatchObject({ resource: { id: "blue" }, viewTab: "history" });
 });
 
 test("a page link opens the section it names, or the default one", async () => {
