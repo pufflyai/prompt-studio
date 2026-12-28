@@ -335,7 +335,7 @@ export function activityActions(ctx: ExtensionContextBase) {
   };
 }
 
-/** The whole message behind an Activity excerpt, read from the session when someone expands it. */
+/** The whole message behind an Activity excerpt. Null when the run wrote none, undefined when its session cannot be read. */
 export async function readFullReply(
   ctx: ExtensionContextBase,
   run: AgentRun,
@@ -349,8 +349,8 @@ export async function readFullReply(
   const answer =
     (receipt && conversationAnswer(indexConversation(conversation), receipt, limit)) ||
     (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
-  if (part === "answer") return answer;
-  return answer?.opening ?? (receipt ? requestOpening(conversation.messages, receipt, limit) : undefined);
+  if (part === "answer") return answer ?? null;
+  return answer?.opening ?? (receipt && requestOpening(conversation.messages, receipt, limit)) ?? null;
 }
 
 function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt, limit?: number) {

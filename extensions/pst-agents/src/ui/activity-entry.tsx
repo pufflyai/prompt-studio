@@ -40,6 +40,73 @@ function useActivityReaders(client: ScreenProps["client"], agentId: string) {
   return { readImage, readMessage };
 }
 
+type ActivityPage = Awaited<ReturnType<ScreenProps["client"]["commands"]["ui.activity.list"]>>;
+type Row = ActivityPage["items"][number];
+type Reply = Pick<Row, "answer" | "opening">;
+
+/** Replies load after the messages they answer. */
+function useReplies(client: ScreenProps["client"], agentId: string, page?: ActivityPage, queryThread?: string) {
+  const [replies, setReplies] = useState<{
+    page: ActivityPage;
+    answers: Map<Row, Reply>;
+    /** The last reply of each message. It stays in place while a refresh reads the reply again. */
+    known: Map<string, Reply>;
+    error?: string;
+  }>();
+  const [loadReplies] = useState(() =>
+    createReplyLoader<Row, Reply>(async (ids) =>
+      (await client.commands["ui.activity.answers"]({ agentId, ids })).map((row) => ({
+        answer: { answer: row.answer, opening: row.opening },
+      })),
+    ),
+  );
+  useEffect(() => {
+    if (!page || page.threadId !== queryThread) return;
+    let active = true;
+    const rows = page.items.filter((item) => item.answerPending);
+    const answers = new Map<Row, Reply>();
+    let error: string | undefined;
+    let scheduled = false;
+    const publish = () => {
+      if (scheduled || !active) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (!active) return;
+        setReplies((current) => {
+          const known = new Map(current?.known);
+          for (const item of page.items) {
+            const reply = item.answerPending ? answers.get(item) : item;
+            if (reply) known.set(item.id, { answer: reply.answer, opening: reply.opening });
+          }
+          return { page, answers: new Map(answers), known, error };
+        });
+      });
+    };
+    publish();
+    loadReplies(rows).forEach((request, index) => {
+      void request
+        .then(
+          (answer) => {
+            answers.set(rows[index], answer);
+          },
+          (cause) => {
+            error = errorMessage(cause);
+          },
+        )
+        .then(publish);
+    });
+    return () => {
+      active = false;
+    };
+  }, [page, queryThread, loadReplies]);
+  const withReply = (item: Row) => {
+    const reply = replies?.answers.get(item) ?? (item.answerPending ? replies?.known.get(item.id) : undefined);
+    return { ...item, opening: item.opening ?? reply?.opening, answer: item.answer ?? reply?.answer ?? null };
+  };
+  return { withReply, error: replies?.page === page ? replies?.error : undefined };
+}
+
 export function AgentActivity(props: ScreenProps) {
   const { client, agentId, t, pageParams = {} } = props;
   const { readImage, readMessage } = useActivityReaders(client, agentId);
@@ -96,56 +163,8 @@ export function AgentActivity(props: ScreenProps) {
     loadMore: query.loadMore,
   });
   const visible = currentItems.filter((item) => !item.isLearning);
-  type Page = NonNullable<typeof query.data>;
-  type Row = Page["items"][number];
-  type Reply = Pick<Row, "answer" | "opening">;
-  const [replies, setReplies] = useState<{ page: Page; answers: Map<Row, Reply>; error?: string }>();
-  const [loadReplies] = useState(() =>
-    createReplyLoader<Row, Reply>(async (ids) =>
-      (await client.commands["ui.activity.answers"]({ agentId, ids })).map((row) => ({
-        answer: { answer: row.answer, opening: row.opening },
-      })),
-    ),
-  );
-  useEffect(() => {
-    const page = query.data;
-    if (!page || page.threadId !== queryThread) return;
-    let active = true;
-    const rows = page.items.filter((item) => item.answerPending);
-    const answers = new Map<Row, Reply>();
-    let error: string | undefined;
-    let scheduled = false;
-    const publish = () => {
-      if (scheduled || !active) return;
-      scheduled = true;
-      queueMicrotask(() => {
-        scheduled = false;
-        if (active) setReplies({ page, answers: new Map(answers), error });
-      });
-    };
-    loadReplies(rows).forEach((request, index) => {
-      void request
-        .then(
-          (answer) => {
-            answers.set(rows[index], answer);
-          },
-          (cause) => {
-            error = errorMessage(cause);
-          },
-        )
-        .then(publish);
-    });
-    return () => {
-      active = false;
-    };
-  }, [query.data, queryThread, loadReplies]);
-  const currentReplies = replies?.page === query.data ? replies : undefined;
-  const runs = visible.map((item) => ({
-    ...item,
-    opening: item.opening ?? replies?.answers.get(item)?.opening,
-    answer: item.answer ?? replies?.answers.get(item)?.answer ?? null,
-  }));
-  const items = mergeActivity(runs, sessions);
+  const replies = useReplies(client, agentId, query.data, queryThread);
+  const items = mergeActivity(visible.map(replies.withReply), sessions);
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
   );
@@ -158,7 +177,7 @@ export function AgentActivity(props: ScreenProps) {
     { error: error?.threadId ? undefined : error?.message, retry: undefined },
     { error: query.error, retry: query.retry },
     { error: linkedError, retry: linked.retry },
-    { error: currentReplies?.error, retry: query.retry },
+    { error: replies.error, retry: query.retry },
   ].find((entry) => entry.error);
   const enabled = query.data?.agent.enabled ?? false;
   useDraftGuard(

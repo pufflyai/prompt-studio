@@ -226,8 +226,8 @@ export const activityMessage = defineCommand({
       if (run?.agentId === agent.id && run.projectId === ctx.projectId && run.triggerKind !== "learning")
         message = await readFullReply(ctx, run, part, messageLimit);
     } else message = await linkedReply(ctx, agent, input.id, part);
-    if (!message) throw new Error("The full message is unavailable.");
-    return { text: message.text };
+    if (message === undefined) throw new Error("The full message is unavailable.");
+    return { text: message?.text ?? null };
   },
 });
 

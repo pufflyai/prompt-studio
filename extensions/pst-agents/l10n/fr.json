@@ -153,6 +153,7 @@
   "agents.plannerActivity": "Planificateur",
   "agents.showMore": "Afficher plus",
   "agents.showReply": "Afficher la réponse",
+  "agents.noReply": "Cette exécution s’est terminée sans réponse.",
   "agents.showLess": "Afficher moins",
   "agents.messageFailed": "Impossible de charger le message complet. Réessayez.",
   "agents.messageSupervisor": "Écrire à {{name}}…",

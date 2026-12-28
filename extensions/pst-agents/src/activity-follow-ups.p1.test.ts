@@ -114,6 +114,18 @@ test("a shortened message can be read in full from Activity, whether Supervisor 
   expect((await read(linked.id, "answer")).text).toBe(long("Because "));
   expect(anchor).toBe(agentId);
 
+  // A run can end on a tool call without a reply.
+  const messages = (await ctx.sessions.getConversation(session.id)).messages.slice(0, 2);
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [...messages, { id: "report", role: "assistant", parts: [{ type: "tool", tool: "read" }] }],
+  });
+  expect(await read(run.id, "answer")).toEqual({ text: null });
+  ctx.sessions.getConversation = async () => {
+    throw new Error("Offline");
+  };
+  await expect(read(run.id, "answer")).rejects.toThrow("The full message is unavailable.");
+
   await expect(read(run.id, "prompt")).rejects.toThrow();
   await expect(read("0".repeat(64), "answer")).rejects.toThrow("The full message is unavailable.");
   await expect(read(JSON.stringify(["another-session", "direct"]), "answer")).rejects.toThrow(

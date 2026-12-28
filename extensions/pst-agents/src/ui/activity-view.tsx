@@ -55,8 +55,8 @@ export interface ActivityViewProps {
   onToggle(enabled: boolean): void;
   onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
-  /** Reads the whole text of a message that Activity shows shortened. */
-  readMessage?(turnId: string, part: MessagePart): Promise<string>;
+  /** Reads the whole text of a message that Activity shows shortened, or null if there is none. */
+  readMessage?(turnId: string, part: MessagePart): Promise<string | null>;
   /** Opens Prompt Studio links in messages through the host. */
   linkHandler?: ChatLinkHandler;
   /** Scroll to this message part once it renders, for example after Back from a followed link. */

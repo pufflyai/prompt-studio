@@ -35,3 +35,36 @@ test("a reply that cannot load keeps its start and offers another try", async ({
   await expect(preview.getByText("I checked every open pull request.")).toBeVisible();
   await expect(preview.getByRole("button", { name: "Show more" })).toBeEnabled();
 });
+
+test("an expanded message stays open when its session gets a new turn", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+  );
+  await preview.getByRole("button", { name: "Show more" }).click();
+  const ending = preview.getByText("The report ends here.");
+  await expect(ending).toBeVisible();
+  // The host reads the reply again for a second. The message must stay on screen in every frame.
+  const add = preview.getByRole("button", { name: "Add a turn" });
+  const missing = await add.evaluate(async (button) => {
+    (button as HTMLButtonElement).click();
+    const end = performance.now() + 2000;
+    let frames = 0;
+    while (performance.now() < end) {
+      if (!document.body.textContent?.includes("The report ends here.")) frames++;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    return frames;
+  });
+  expect(missing).toBe(0);
+});
+
+test("a finished wake without a reply says so instead of offering another try", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+  );
+  await preview.getByRole("button", { name: "Show reply" }).click();
+  await expect(preview.getByText("This run ended without a reply.")).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Show reply" })).toHaveCount(0);
+});
