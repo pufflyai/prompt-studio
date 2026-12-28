@@ -1,0 +1,85 @@
+import {
+  defineCommand,
+  type ExtensionContextBase,
+  type LinkedResourceResolution,
+  params,
+  type ResourceRef,
+  resourceKey,
+} from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { readSessionTickets } from "./activity-details";
+import { ownedAgent } from "./commands";
+import { agentRef } from "./profiles";
+
+const resolveLimit = 100;
+
+export interface LinkedResource {
+  id: string;
+  type: string;
+  label: string;
+  icon?: string;
+  target: NonNullable<LinkedResourceResolution["target"]>;
+}
+
+const labelOf = ({ shorthand, label, id }: ResourceRef) => {
+  if (shorthand && label && !label.includes(shorthand)) return `${shorthand} ${label}`;
+  return label ?? shorthand ?? id;
+};
+
+/** Links saved on the session, then the tickets it changed. Supervisor's own records stay out. */
+async function linkedRefs(ctx: ExtensionContextBase, sessionId: string) {
+  const session = { type: "session", id: sessionId, extensionId: "pstdio", projectId: ctx.projectId };
+  const [links, tickets] = await Promise.all([
+    ctx.resources.queryRelated({ resources: [session], direction: "both", limit: resolveLimit }),
+    readSessionTickets(ctx, sessionId),
+  ]);
+  const refs = new Map<string, ResourceRef>();
+  for (const ref of [...links.items, ...tickets]) {
+    if (ref.extensionId !== ctx.extensionId && !refs.has(resourceKey(ref))) refs.set(resourceKey(ref), ref);
+  }
+  refs.delete(resourceKey(session));
+  return [...refs.values()];
+}
+
+/** Resources with a page to open. Deleted ones and those of removed extensions stay hidden. */
+async function resolveLinked(ctx: ExtensionContextBase, refs: ResourceRef[]) {
+  const found = new Map<string, LinkedResource>();
+  const add = (resolutions: LinkedResourceResolution[]) => {
+    for (const { resource, target } of resolutions) {
+      if (!target) continue;
+      const id = resourceKey(resource);
+      found.set(id, { id, type: resource.type, label: labelOf(resource), icon: resource.icon, target });
+    }
+  };
+  for (let offset = 0; offset < refs.length; offset += resolveLimit) {
+    const batch = refs.slice(offset, offset + resolveLimit);
+    add(await ctx.resources.resolveOpenings(batch, { includeWeb: true }));
+    const unopened = batch.filter((ref) => !found.has(resourceKey(ref)));
+    if (unopened.length) add(await ctx.resources.resolveMany(unopened, { includeWeb: true }));
+  }
+  return found;
+}
+
+export const activityResources = defineCommand({
+  id: "ui.activity.resources",
+  title: "Read resources linked to Supervisor conversations",
+  params: { agentId: params.text({ required: true }), sessionIds: params.json({ required: true }) },
+  async run(ctx, input) {
+    const agent = await ownedAgent(ctx, input.agentId);
+    const ids = z.array(z.string()).min(1).max(12).parse(input.sessionIds);
+    // Only this Supervisor's own conversations may show their links here.
+    const { items } = await ctx.sessions.query({
+      anchor: agentRef(ctx, agent),
+      ids,
+      includeArchived: true,
+      limit: ids.length,
+    });
+    const linked = await Promise.all(items.map(async ({ id }) => ({ sessionId: id, refs: await linkedRefs(ctx, id) })));
+    const unique = new Map(linked.flatMap(({ refs }) => refs.map((ref) => [resourceKey(ref), ref] as const)));
+    const resolved = await resolveLinked(ctx, [...unique.values()]);
+    return linked.map(({ sessionId, refs }) => ({
+      sessionId,
+      resources: refs.flatMap((ref) => resolved.get(resourceKey(ref)) ?? []),
+    }));
+  },
+});

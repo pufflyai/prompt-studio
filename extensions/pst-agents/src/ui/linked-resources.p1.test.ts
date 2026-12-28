@@ -1,0 +1,51 @@
+import { expect, test } from "bun:test";
+import type { LinkedResource } from "../activity-resources";
+import { besideActivity, createResourceReader, resourcesByThread } from "./use-linked-resources";
+
+const resource = (id: string): LinkedResource => ({
+  id,
+  type: "ticket",
+  label: id,
+  target: { kind: "page", page: { kind: "page", id: "ticket" } },
+});
+
+test("threads read their links in batches, and a failed batch fails only its own sessions", async () => {
+  const calls: string[][] = [];
+  const read = createResourceReader(async (ids) => {
+    calls.push(ids);
+    if (ids.includes("12")) throw new Error("Unavailable");
+    return ids.map((sessionId) => ({ sessionId, resources: [resource(sessionId)] }));
+  });
+  const results = await Promise.allSettled(Array.from({ length: 14 }, (_, index) => read(String(index))));
+  expect(calls.map((ids) => ids.length)).toEqual([12, 2]);
+  expect(results.map(({ status }) => status)).toEqual([
+    ...Array.from({ length: 12 }, () => "fulfilled" as const),
+    "rejected",
+    "rejected",
+  ]);
+  await read("0");
+  expect(calls).toHaveLength(3);
+});
+
+test("a thread with several sessions shows each resource once", () => {
+  const threads = resourcesByThread(
+    [
+      { threadId: "a", sessionId: "1" },
+      { threadId: "a", sessionId: "2" },
+      { threadId: "b", sessionId: "3" },
+    ],
+    new Map([
+      ["1", [resource("x")]],
+      ["2", [resource("x"), resource("y")]],
+      ["3", undefined],
+    ]),
+  );
+  expect(threads.get("a")?.map(({ id }) => id)).toEqual(["x", "y"]);
+  expect(threads.get("b")).toEqual([]);
+});
+
+test("a page opens beside Activity and a web address opens as it is", () => {
+  expect(besideActivity(resource("x").target)).toMatchObject({ region: "side", open: "preview" });
+  const web = { kind: "href" as const, href: "https://example.com" };
+  expect(besideActivity(web)).toEqual(web);
+});

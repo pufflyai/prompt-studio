@@ -179,5 +179,13 @@
   "wakes.list": "Lister les réveils programmés récents du superviseur",
   "wakes.cancel": "Annuler un réveil programmé du superviseur",
   "routines.schedule": "Routines de Supervisor",
-  "agents.linkFailed": "Impossible d’ouvrir le lien : {{message}}"
+  "agents.linkFailed": "Impossible d’ouvrir le lien : {{message}}",
+  "agents.linkedResources": "Ressources associées",
+  "agents.moreResources": "Afficher {{count}} de plus",
+  "agents.fewerResources": "Afficher moins",
+  "agents.kindTicket": "Ticket",
+  "agents.kindSession": "Session",
+  "agents.kindPreview": "Aperçu",
+  "agents.kindPullRequest": "Pull request",
+  "agents.kindWorkspace": "Espace de travail"
 }

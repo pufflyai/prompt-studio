@@ -5,6 +5,7 @@ import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";
 import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, useDraftGuard, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+import { useLinkedResources } from "./use-linked-resources";
 
 function useLinkedSessions(client: ScreenProps["client"], agentId: string, queryThread?: string) {
   type LinkedPage = Awaited<ReturnType<(typeof client.commands)["ui.activity.sessions"]>>;
@@ -138,6 +139,7 @@ export function AgentActivity(props: ScreenProps) {
     answer: item.answer ?? replies?.answers.get(item)?.answer ?? null,
   }));
   const items = mergeActivity(runs, sessions);
+  const links = useLinkedResources(props, visible, sessions, (cause) => setError({ message: errorMessage(cause) }));
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
   );
@@ -185,6 +187,7 @@ export function AgentActivity(props: ScreenProps) {
       queryThread={queryThread}
       loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}
+      {...links}
       sessionActions={sessions.flatMap((session) => session.actions)}
       focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}

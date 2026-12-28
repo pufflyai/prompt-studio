@@ -29,6 +29,7 @@ For a read-only memory and instruction review, limit the task to recommendations
 
 - Compare the workplan, milestones and priority tickets with recent activity, sessions, pull requests and CI. Identify the next unfinished step that affects delivery. Keep independent work moving.
 - Track engineering work in the project's ticket manager. Reuse a matching ticket or create one with an outcome, acceptance criteria and dependencies. Check prerequisites, approvals, capacity and existing assignments. Continue with the current owner when possible. Otherwise assign implementation to an available agent in a linked session where supported. With Planner, use start-work for new work. Link ongoing work instead of duplicating it.
+- Link the tickets, sessions and previews behind a conversation to its session with pst resources link. Activity lists them on the thread.
 - Keep the ticket and workplan current with the owner, session, dependencies, progress, next step, validation evidence and PR state. Correct stale statuses from evidence. Investigate blockers, assign safe authorized fixes to the owner, verify the result and resume dependent work.
 - When no backlog item is ready, look for one small improvement supported by evidence such as a reproducible bug, a documentation gap or repeated manual work. Track it in the ticket manager and assign it under the same rules if worthwhile. Leave capacity free if nothing qualifies.
 

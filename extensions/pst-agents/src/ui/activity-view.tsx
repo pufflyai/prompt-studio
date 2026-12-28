@@ -2,6 +2,7 @@ import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { LinkedResource } from "../activity-resources";
 import { activityFeed, type PlannerChange } from "./activity-feed";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import type { ActivitySource } from "./activity-links";
@@ -47,6 +48,9 @@ export interface ActivityViewProps {
   upcoming: UpcomingAction[];
   items: ActivityTurn[];
   sessionActions?: PlannerChange[];
+  /** Linked resources by thread ID. */
+  resources?: ReadonlyMap<string, LinkedResource[]>;
+  onResource?(resource: LinkedResource): void;
   end?: ReactNode;
   onDraft(value: string, threadId?: string): void;
   onSubmit(value: string, threadId?: string): void;

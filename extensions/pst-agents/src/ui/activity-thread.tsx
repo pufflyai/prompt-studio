@@ -3,6 +3,7 @@ import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdi
 import { type MouseEvent, useRef, useState } from "react";
 import { type PlannerChange, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
+import { ThreadResources } from "./activity-thread-resources";
 import type { ActivityTurn, ActivityViewProps } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import { activityStatus, isTyping } from "./status";
@@ -220,6 +221,7 @@ export function Thread(props: ThreadProps) {
           )}
         </HStack>
       }
+      resources={<ThreadResources view={view} threadId={id} />}
       composer={canReply && <MessageComposer view={view} threadId={id} />}
       replies={replies.map((row, index) =>
         row.part === "expand" ? (

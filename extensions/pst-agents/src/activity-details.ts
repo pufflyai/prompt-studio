@@ -1,4 +1,9 @@
-import { type ExtensionContextBase, type SessionSubmissionReceipt, splitHistoryTurns } from "@pstdio/sdk/extensions";
+import {
+  type ExtensionContextBase,
+  type ResourceRef,
+  type SessionSubmissionReceipt,
+  splitHistoryTurns,
+} from "@pstdio/sdk/extensions";
 import type { Preview } from "./activity-cache";
 import {
   checkpointReader,
@@ -239,36 +244,42 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return Object.assign(read, { readOpening });
 }
 
-export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
-  try {
-    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
-    return page.items.flatMap((event) => {
-      const metadata = event.payloadJson.metadata;
-      if (
-        !metadata ||
-        typeof metadata !== "object" ||
-        !("kind" in metadata) ||
-        metadata.kind !== "planner.ticket-change"
-      )
-        return [];
-      const related = event.payloadJson.related;
-      const ticket =
-        Array.isArray(related) &&
-        related.find(
+/** Planner changes this session made, newest first, with the ticket each one changed. */
+async function ticketChanges(ctx: ExtensionContextBase, sessionId: string) {
+  const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
+  return page.items.flatMap((event) => {
+    const metadata = event.payloadJson.metadata;
+    if (!metadata || typeof metadata !== "object" || !("kind" in metadata) || metadata.kind !== "planner.ticket-change")
+      return [];
+    const related = event.payloadJson.related;
+    const ticket: ResourceRef | undefined = Array.isArray(related)
+      ? related.find(
           (ref) =>
             ref?.type === "ticket" &&
             ref.extensionId === "pstdio.planner" &&
             ref.projectId === ctx.projectId &&
             typeof ref.id === "string",
-        );
-      const href = ticket
-        ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
-        : undefined;
-      return [{ id: event.id, summary: event.summary, createdAt: event.createdAt, href }];
-    });
-  } catch {
-    return [];
-  }
+        )
+      : undefined;
+    return [{ event, ticket }];
+  });
+}
+
+export async function readSessionTickets(ctx: ExtensionContextBase, sessionId: string) {
+  const changes = await ticketChanges(ctx, sessionId).catch(() => []);
+  return changes.flatMap(({ ticket }) => (ticket ? [ticket] : []));
+}
+
+export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
+  const changes = await ticketChanges(ctx, sessionId).catch(() => []);
+  return changes.map(({ event, ticket }) => ({
+    id: event.id,
+    summary: event.summary,
+    createdAt: event.createdAt,
+    href: ticket
+      ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
+      : undefined,
+  }));
 }
 
 function savedAdmissionStatus(receipt: SessionSubmissionReceipt | null, run: AgentRun) {

@@ -10,6 +10,7 @@ import {
   taskText,
 } from "./activity-details";
 import { readPosts } from "./activity-post";
+import { activityResources } from "./activity-resources";
 import { activitySessions } from "./activity-sessions";
 import { ensureSupervisor } from "./agent-directory";
 import { showAgentState } from "./agent-state";
@@ -282,6 +283,7 @@ export const uiCommands = [
   activityList,
   activityAnswers,
   activitySessions,
+  activityResources,
   settingsRead,
   routinesList,
   activityOpen,
@@ -296,6 +298,7 @@ export const uiCommandMap = {
   "ui.activity.list": activityList,
   "ui.activity.answers": activityAnswers,
   "ui.activity.sessions": activitySessions,
+  "ui.activity.resources": activityResources,
   "ui.settings.read": settingsRead,
   "ui.routines.list": routinesList,
   "ui.activity.open": activityOpen,
