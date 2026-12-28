@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { KanbanRendererQueryParams, KanbanRendererQueryResult } from "pst-api-contracts/extension-kernel";
 import { projectExtensionId } from "pst-db/test-fixtures";
 import type { StorageRecordIndex } from "pst-sync-contracts";
 import { activityStorageOwner } from "../../features/activity/resource-activity-store";
@@ -56,7 +57,7 @@ function bindings({ host, entries }: Owner) {
   };
 }
 
-// Only the bundled workspace source and an API status move. No entrypoint
+// Only the bundled workspace source with fixed board, ticket and status operations. No entrypoint
 // for arbitrary packages, commands, workspaces, listeners or real homes.
 export async function openDispatch(root: string) {
   const source = resolve(dirname(fileURLToPath(import.meta.resolve("planner/testing/records"))), "..");
@@ -131,7 +132,22 @@ export async function openDispatch(root: string) {
         await delivery.recover();
         return { ticket: result.outcome.value, eventIds: result.eventIds };
       });
+    const read = async (commandId: string, params: Record<string, unknown>, source: "api" | "dashboard") => {
+      const result = await executeProjectExtensionCommand(
+        { ...services, extensionRuntimeCatalog: catalog } as unknown as ExtensionsRouteDeps,
+        { projectId, commandId, body: { source, params } },
+      );
+      if (!result.outcome.ok) throw Error(result.outcome.reason);
+      return result.outcome.value;
+    };
     return {
+      query: async (params: Omit<KanbanRendererQueryParams, "renderer">) =>
+        (await read(
+          "pstdio.planner.view.tickets.kanban.query",
+          params,
+          "dashboard",
+        )) as unknown as KanbanRendererQueryResult,
+      get: (id: string) => read("pstdio.planner.command.get-ticket", { id }, "api"),
       start,
       move,
       page: access.page,

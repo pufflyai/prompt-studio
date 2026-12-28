@@ -143,8 +143,8 @@ retry detection. Batch identity and record reads accept at most 100 IDs.
 
 The catalog registers logical definitions in memory. Loading it adds no
 physical Planner indexes. Only the queries covered by the fixture work.
-The enabled source and local project are generated. The page read runs
-in process. The test excludes account permissions, installed upgrades,
+The enabled source points at the workspace package. Project metadata is
+generated. The test excludes account permissions, installed upgrades,
 attachments, remote changes and the desktop.
 
 ### Local save decisions
@@ -193,11 +193,17 @@ Filter counts use the same predicates as pages. For dependency counts
 SQLite builds two temporary sets of active ticket links. The Planner SDK
 can request several counts for the same filter. Each request scans the
 summaries again. Another ordering index would leave those counts unchanged.
-This cost grows with the project and needs measurement in a worker before
-desktop use.
+This cost grows with the project.
+
+The worker test dispatches the board query with the saved filter and sort
+parameters. In 1,000 generated tickets it searches 975 matches, checks
+two pages, moves a ticket, rejects the stale cursor and reopens the ticket
+and board. A counts-only request returns no rows and has no cursor. Keep
+the continuation from the page that returned rows. The test supplies
+the view settings directly. It does not load a user’s saved view.
 
 The study accepts flat generated tickets with instant creation dates.
 It has no review records, placements or blocked reasons. Legacy dates,
 general related queries, arbitrary sorting and multi-select statistics
-need separate support. The test exercises the extension reader in process.
-It does not run the packaged B6 journey.
+need separate support. Neither the in-process reader nor the worker test
+covers browser scrolling, layout or the packaged B6 journey.
