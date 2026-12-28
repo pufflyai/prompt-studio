@@ -222,3 +222,32 @@ The core database does not own extension data, so database code and migrations m
 An extension that renames its own commands, schedules, or stored values ships its migration with the extension, using [versioned storage migrations](../extensions/0018-data-migrations.md) and `ctx.storage.migrate` ([ADR 0077](../../adrs/0077-extension-owned-data-migrations.md)). Since 0.46, `ctx.storage.readLegacy` always resolves to `undefined`.
 
 See [ADR 0103](../../adrs/0103-database-baseline-replaces-in-place-upgrades.md) for the decision.
+
+## Offline SQLite recovery experiment
+
+PS-1694 uses generated test homes only. The installed host stays on PGlite.
+The helpers under `packages/pst-db/src/sqlite/upgrade` have no live startup
+or conversion entry point.
+
+1. Close the generator and wait for its database to finish shutting down.
+   A lock alone cannot prove that a legacy writer exited cleanly. Never
+   point the experiment at a running home or a project recovery folder.
+2. Use a separate private destination. The copy holds the database lock,
+   checks the engine marker, rejects links and checks estimated free space.
+   It copies the complete tree except runtime locks, verifies its digest and
+   publishes an inventory. Keep the original and the verified backup offline.
+3. Restore only into a new directory. Check the digest before opening it.
+   If a copy stops or verification fails, keep the source untouched and
+   retry in a fresh directory. A partial destination is never a backup.
+4. Open only the disposable restored copy. After a successful legacy upgrade,
+   check the database inventory and verify referenced asset bytes through
+   the storage owner. An inventory identifies differences in table contents.
+   It does not prove that the candidate implements the corresponding services.
+5. If ownership is uncertain, stop staging. Restore the verified backup into
+   another fresh directory and reopen it with the original host. The 0.48
+   desktop fixture uses a bare history owner, so no account may adopt it.
+
+These tests cover preflight and recovery. No active home is switched.
+The backup digest detects corruption and does not authenticate an untrusted
+archive. A filesystem space estimate cannot reserve capacity. Power loss,
+automatic recovery after a real switch and production upgrades remain unqualified.
