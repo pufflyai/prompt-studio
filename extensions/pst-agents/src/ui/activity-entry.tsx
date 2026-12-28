@@ -2,9 +2,10 @@
 import "prismjs";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";
-import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, useDraftGuard, usePages } from "./shared";
+import { createReplyLoader, errorMessage, mergeActivity, withPending } from "./model";
+import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+import { useSendMessages } from "./use-send-messages";
 
 function useLinkedSessions(client: ScreenProps["client"], agentId: string, queryThread?: string) {
   type LinkedPage = Awaited<ReturnType<(typeof client.commands)["ui.activity.sessions"]>>;
@@ -35,40 +36,13 @@ export function AgentActivity(props: ScreenProps) {
     (runId: string, fileId: string) => client.commands["ui.activity.image"]({ agentId, runId, fileId }),
     [client, agentId],
   );
-  const [files, setFiles] = useState<Record<string, File[]>>({});
-  const [uploaded] = useState(() => new WeakMap<File, { fileId: string; name: string }>());
-  async function attach(selected: File[]) {
-    if (selected.length > 100) throw new Error(t("agents.fileLimit", "Attach up to 100 files per message."));
-    const pending = selected.filter((file) => !uploaded.has(file));
-    const uploadIds: string[] = [];
-    try {
-      for (const file of pending) {
-        const stage = await client.files.upload({
-          scope: { type: "supervisor-draft", id: agentId },
-          name: file.name,
-          mimeType: file.type || undefined,
-          data: await file.arrayBuffer(),
-        });
-        uploadIds.push(stage.id);
-      }
-      if (uploadIds.length) {
-        const saved = await client.commands["ui.activity.attach"]({ agentId, uploadIds });
-        for (const [index, file] of pending.entries()) uploaded.set(file, saved[index]);
-      }
-    } finally {
-      for (const id of uploadIds) await client.files.delete(id).catch(() => undefined);
-    }
-    return selected.map((file) => uploaded.get(file)!);
-  }
-  const [error, setError] = useState<{ message: string; threadId?: string }>();
-  const [sentId, setSentId] = useState<string>();
+  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   // Back from a followed link restores the thread and message it was followed from.
   const [restored] = useState(() => restoredActivity(pageParams));
   const [queryThread, setQueryThread] = useState<string | undefined>(restored.thread);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const linkHandler = useActivityLinks(client, queryThread, (message) =>
-    setError({ message: t("agents.linkFailed", "Could not open link: {{message}}", { message }) }),
+    setError(t("agents.linkFailed", "Could not open link: {{message}}", { message })),
   );
 
   const query = usePages(
@@ -137,32 +111,27 @@ export function AgentActivity(props: ScreenProps) {
     opening: item.opening ?? replies?.answers.get(item)?.opening,
     answer: item.answer ?? replies?.answers.get(item)?.answer ?? null,
   }));
-  const items = mergeActivity(runs, sessions);
-  const [sendTask] = useState(() =>
-    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
-  );
+  const enabled = query.data?.agent.enabled ?? false;
+  const messages = useSendMessages({ client, agentId, t, enabled, saved: currentItems, refresh: query.invalidate });
+  const items = withPending(mergeActivity(runs, sessions), messages.pending, queryThread);
   const linkedError =
     linked.error ??
     (sessions.some((session) => session.unavailable)
       ? t("agents.unavailableHistory", "Some session messages could not be loaded.")
       : undefined);
   const failure = [
-    { error: error?.threadId ? undefined : error?.message, retry: undefined },
+    { error: error ?? (messages.error?.threadId ? undefined : messages.error?.message), retry: undefined },
     { error: query.error, retry: query.retry },
     { error: linkedError, retry: linked.retry },
     { error: currentReplies?.error, retry: query.retry },
   ].find((entry) => entry.error);
-  const enabled = query.data?.agent.enabled ?? false;
-  useDraftGuard(
-    Object.values(drafts).some((value) => !!value.trim()) || Object.values(files).some((list) => list.length > 0),
-  );
-  const run = async (operation: () => Promise<unknown>, threadId?: string) => {
+  const run = async (operation: () => Promise<unknown>) => {
     setBusy(true);
     setError(undefined);
     try {
       await operation();
     } catch (cause) {
-      setError({ message: errorMessage(cause), threadId });
+      setError(errorMessage(cause));
     } finally {
       setBusy(false);
     }
@@ -171,17 +140,17 @@ export function AgentActivity(props: ScreenProps) {
     <ActivityView
       t={t}
       enabled={enabled}
-      files={files}
+      files={messages.files}
       readImage={readImage}
       linkHandler={linkHandler}
-      onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
+      onFiles={messages.setFiles}
       busy={busy || !query.data}
       refreshing={query.loading}
       error={failure?.error}
-      replyError={error?.threadId ? error : undefined}
-      sentId={sentId}
+      replyError={messages.error?.threadId ? messages.error : undefined}
+      sentId={messages.sentId}
       name={query.data?.agent.name ?? "Supervisor"}
-      drafts={drafts}
+      drafts={messages.drafts}
       queryThread={queryThread}
       loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}
@@ -194,34 +163,10 @@ export function AgentActivity(props: ScreenProps) {
         </>
       }
       onRetry={failure?.retry}
-      onDraft={(value, draftKey = "") => {
-        setDrafts((current) => ({ ...current, [draftKey]: value }));
-      }}
+      onDraft={messages.setDraft}
       onSubmit={(prompt, threadId) => {
-        if (!enabled || busy) return;
-        const draftKey = threadId ?? "";
-        void run(async () => {
-          const attachments = await attach(files[draftKey] ?? []);
-          const task = prompt || t("agents.filesOnly", "Files attached.");
-          const result = await sendTask(task, enabled, threadId, attachments);
-          if (!result) return;
-          if (!result.requestId) {
-            setError({
-              threadId,
-              message: result.reason ?? t("agents.taskUnaccepted", "Review the task or retry. Your draft is kept."),
-            });
-            return;
-          }
-          setFiles((current) => ({ ...current, [draftKey]: [] }));
-          setDrafts((current) => {
-            if (current[draftKey]?.trim() !== prompt.trim()) return current;
-            const remaining = { ...current };
-            delete remaining[draftKey];
-            return remaining;
-          });
-
-          setSentId(result.id);
-        }, threadId);
+        setError(undefined);
+        messages.send(prompt, threadId);
       }}
       onCancelUpcoming={({ id, dueAt, kind }) => {
         void run(async () => {

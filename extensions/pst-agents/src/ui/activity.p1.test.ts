@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createTaskSender, groupThreads } from "./model";
+import type { ActivityTurn } from "./activity-view";
+import { createTaskSender, groupThreads, withPending } from "./model";
 import { activityStatus } from "./status";
 
 test("threads stay in the order they started when an earlier one gets a reply", () => {
@@ -10,6 +11,32 @@ test("threads stay in the order they started when an earlier one gets a reply", 
   // The thread's first message can be on an older page that has not loaded yet.
   expect(groupThreads([other, reply])).toEqual([[reply], [other]]);
 });
+test("a message being sent shows last in its thread until Activity has the saved one", () => {
+  const saved = (id: string, threadId: string, day: string) =>
+    ({ id, threadId, threadCreatedAt: `2026-01-${day}T00:00:00.000Z` }) as ActivityTurn;
+  const items = [saved("a", "a", "01"), saved("b", "b", "02")];
+  const message = (id: string, threadId?: string) => ({
+    id,
+    threadId,
+    prompt: id,
+    files: [],
+    // This device's clock is behind the one that saved the threads.
+    createdAt: Date.parse("2025-12-31T00:00:00.000Z"),
+  });
+  const shown = (pending: ReturnType<typeof message>[], queryThread?: string) =>
+    groupThreads(withPending(items, pending, queryThread)).map((turns) => turns.map((turn) => turn.id));
+
+  expect(shown([message("reply", "a"), message("new"), message("newer")])).toEqual([
+    ["a", "reply"],
+    ["b"],
+    ["new"],
+    ["newer"],
+  ]);
+  expect(shown([message("b")])).toEqual([["a"], ["b"]]);
+  // A thread view shows only replies to that thread.
+  expect(shown([message("new"), message("other", "c")], "a")).toEqual([["a"], ["b"]]);
+});
+
 test("active requests identify the agent that is typing", () => {
   const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>
     fallback?.replace("{{name}}", String(args?.name)) ?? "";

@@ -34,7 +34,13 @@ export function createTaskSender<T extends { requestId?: string; status?: string
   const attempts = new Map<string | undefined, Attempt[]>();
   let sequence = 0;
   let starting = false;
-  return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
+  return async (
+    prompt: string,
+    enabled: boolean,
+    threadId?: string,
+    attachments: Attachment[] = [],
+    onKey?: (key: string) => Promise<void>,
+  ) => {
     if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
     if (!threadId && starting) return;
     const failed = attempts.get(threadId) ?? [];
@@ -44,6 +50,7 @@ export function createTaskSender<T extends { requestId?: string; status?: string
     const retain = () =>
       attempts.set(threadId, (attempts.get(threadId) ?? []).concat({ task, started, failed: ++sequence }));
     try {
+      await onKey?.(task.key);
       const result = await submit(task);
       if (!result.requestId) {
         if (result.status !== "refused") retain();
@@ -296,4 +303,44 @@ export function mergeActivity(runs: ActivityTurn[], sessions: { turns: ActivityT
   return [...runs.slice().reverse(), ...sessions.flatMap((session) => session.turns)].sort(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
+}
+
+export interface PendingMessage {
+  /** The run ID once the request key is chosen. Until then, a temporary ID. */
+  id: string;
+  threadId?: string;
+  prompt: string;
+  files: File[];
+  createdAt: number;
+}
+
+// Show messages that are still being sent at the end of their thread, as if they had already arrived.
+export function withPending(items: ActivityTurn[], pending: readonly PendingMessage[], queryThread?: string) {
+  const known = new Set(items.map((item) => item.id));
+  const threadStarts = new Map(items.map((item) => [item.threadId, item.threadCreatedAt]));
+  // The device that saves the message can have a different clock. New threads still belong last.
+  let latest = Math.max(0, ...items.map((item) => Date.parse(item.threadCreatedAt)));
+  const turns = pending.flatMap(({ id, threadId, prompt, files, createdAt }): ActivityTurn[] => {
+    if (known.has(id) || (threadId ? !threadStarts.has(threadId) : queryThread)) return [];
+    latest = Math.max(latest + 1, createdAt);
+    return [
+      {
+        id,
+        threadId: threadId ?? id,
+        threadCreatedAt: (threadId && threadStarts.get(threadId)) || new Date(latest).toISOString(),
+        actor: { name: "You" },
+        createdAt: new Date(createdAt).toISOString(),
+        markdown: prompt,
+        attachments: files,
+        status: "submitting",
+        answer: null,
+        actions: [],
+        startsSession: false,
+        canReply: false,
+        canOpen: false,
+        needsResolution: false,
+      },
+    ];
+  });
+  return turns.length ? [...items, ...turns] : items;
 }
