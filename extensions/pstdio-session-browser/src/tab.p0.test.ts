@@ -33,7 +33,9 @@ test("New session in an existing viewer starts a draft immediately with its work
       .find((view) => view.id === "conversation")
       ?.content?.find((item) => item.kind === "live");
     if (live?.kind !== "live" || !live.query) throw new Error("The conversation must declare its live actions.");
-    const { content } = await live.query(ctx, { renderer: { rendererId: "conversation", resource: current } });
+    const { content } = await live.query(ctx, {
+      renderer: { rendererId: "conversation", ...(current && { resource: current }) },
+    });
     return content.flatMap((group) => group.rows.map((row) => row.id));
   };
   expect(await buttons(resource)).toEqual(["new-session", "switch-session"]);
