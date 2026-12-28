@@ -1,19 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
   defineCommand,
-  defineExtension,
   defineMode,
   defineNavigationItem,
   definePage,
   definePlacement,
   defineResourceKind,
   defineTemplateType,
-  defineView,
   packageAsset,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 

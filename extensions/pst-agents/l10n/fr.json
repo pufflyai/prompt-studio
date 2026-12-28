@@ -147,6 +147,8 @@
   "agents.memories": "Souvenirs",
   "agents.leaveReply": "Répondre…",
   "agents.sendReply": "Envoyer la réponse",
+  "agents.additionalMessages": "Afficher {{count}} messages supplémentaires",
+  "agents.collapseMessages": "Réduire la conversation",
   "agents.earlier": "Messages précédents",
   "agents.sessionLink": "Ouvrir dans Sessions",
   "agents.allActivity": "← Toute l’activité",

@@ -11,6 +11,7 @@ import {
   conversationTurns,
   finalAnswer,
   readFullReply,
+  readSessionActions,
   readTurnReceipt,
 } from "./activity-details";
 import { readPosts } from "./activity-post";
@@ -262,11 +263,15 @@ export const activitySessions = defineCommand({
     });
     const items = await Promise.all(
       page.items.map(async (session) => {
-        const turns = await linkedTurns(ctx, agent.id, session);
+        const [turns, actions] = await Promise.all([
+          linkedTurns(ctx, agent.id, session),
+          readSessionActions(ctx, session.id),
+        ]);
         return {
           id: session.id,
           sessionId: session.id,
           turns: turns ?? [],
+          actions,
           unavailable: !turns,
           target: activitySessionTarget(ctx, session),
         };

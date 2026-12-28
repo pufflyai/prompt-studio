@@ -9,7 +9,6 @@ import {
   defineResourceKind,
   defineView,
   packageAsset,
-  resourceMenuSlotRef,
   workbenchModes,
   workbenchPages,
 } from "./index";
@@ -64,10 +63,7 @@ describe("extension contribution definitions", () => {
     });
     const mode = defineMode({ id: "review", label: "Review", regions: ["main"] });
     const command = defineCommand({ id: "tickets.open", title: "Open ticket", run: async () => undefined });
-    const resourceKind = defineResourceKind({
-      id: "ticket",
-      menuSlots: [{ id: "headerOverflow", placement: "header-overflow", access: "public" }],
-    });
+    const resourceKind = defineResourceKind({ id: "ticket" });
     expect(view.ref).toEqual({ kind: "view", id: "tickets" });
     expect(placement.ref).toEqual({ kind: "placement", id: "tickets.main" });
     expect(page.ref).toEqual({ kind: "page", id: "tickets" });
@@ -81,10 +77,6 @@ describe("extension contribution definitions", () => {
     expect(mode.ref).toEqual({ kind: "mode", id: "review" });
     expect(command.ref).toEqual({ kind: "command", id: "tickets.open" });
     expect(resourceKind.ref).toEqual({ kind: "resource-kind", id: "ticket" });
-    expect(resourceMenuSlotRef(resourceKind.ref, "headerOverflow")).toEqual({
-      id: "ticket.headerOverflow",
-      kind: "menu",
-    });
     expect(workbenchPages.start).toEqual({ extensionId: "pstdio", kind: "page", id: "start" });
   });
 });

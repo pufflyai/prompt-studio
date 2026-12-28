@@ -6,7 +6,7 @@ import {
   workbenchPageDefinitions,
   workbenchPanelDefinitions,
 } from "@pstdio/sdk/extensions";
-import { isNavigationHref } from "pst-api-contracts/extension-kernel";
+import { isNavigationHref, type LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 import type { RuntimeNavigationItemRecord, RuntimePageSlot } from "../../types/runtime";
 import type { Accumulator } from "./accumulator";
 import { addPageDiagnostic, normalizedRefId } from "./page-validation";
@@ -271,7 +271,7 @@ export const validatePageNavigationTargets = (runtime: Accumulator) => {
   }
   for (const record of runtime.pages) {
     const main = record.contribution.main;
-    const empty = main.kind === "group" ? undefined : main.empty;
+    const empty: LegacyPagePlaceholder | undefined = main.kind === "group" ? undefined : main.empty;
     if (!empty || !("view" in empty)) continue;
     for (const [groupIndex, group] of (empty.breadcrumb?.menu ?? []).entries()) {
       for (const [rowIndex, row] of group.rows.entries()) {

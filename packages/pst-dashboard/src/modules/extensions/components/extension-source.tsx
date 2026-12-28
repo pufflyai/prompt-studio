@@ -1,72 +1,51 @@
 import { Button, HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
 import { CopyButton, ScopedDialog as Dialog, Portal, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { Check, KeyRound, Link2, ShieldCheck } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
-import { ExtensionScopeBadge } from "./extension-labels";
 
-export const CopyValue = (props: { label: string; value: string; link?: boolean }) => {
-  const { label, value, link } = props;
-  const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel.detail" });
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState<string>();
-  const input = useRef<HTMLInputElement>(null);
-  const copyLink = async () => {
-    const url = new URL(value, window.location.origin).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setManual(url);
-    }
-  };
+export const CopyValue = ({ label, value }: { label: string; value: string }) => {
+  const [manual, setManual] = useState(false);
   return (
     <>
-      {link ? (
-        <Button variant="ghost" size="xs" onBlur={() => setCopied(false)} onClick={copyLink}>
-          {copied ? <Check /> : <Link2 />}
-          {copied ? t("copied") : label}
-        </Button>
-      ) : (
-        <CopyButton size="xs" label={label} text={value} onCopyError={() => setManual(value)} />
-      )}
-      {manual && (
-        <Dialog.Root
-          placement="center"
-          open
-          onOpenChange={(e) => {
-            if (!e.open) setManual(undefined);
-          }}
-          initialFocusEl={() => input.current}
-        >
-          <Portal>
-            <Dialog.Backdrop />
-            <Dialog.Positioner>
-              <Dialog.Content>
-                <Dialog.Header>
-                  <Dialog.Title>{label}</Dialog.Title>
-                </Dialog.Header>
-                <Dialog.Body>
-                  <Input
-                    ref={input}
-                    aria-label={label}
-                    readOnly
-                    value={manual}
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                </Dialog.Body>
-                <Dialog.Footer>
-                  <Button size="sm" onClick={() => setManual(undefined)}>
-                    {t("done")}
-                  </Button>
-                </Dialog.Footer>
-              </Dialog.Content>
-            </Dialog.Positioner>
-          </Portal>
-        </Dialog.Root>
-      )}
+      <CopyButton size="xs" label={label} text={value} onCopyError={() => setManual(true)} />
+      {manual && <ManualCopy label={label} value={value} onClose={() => setManual(false)} />}
     </>
+  );
+};
+
+export const ManualCopy = ({ label, value, onClose }: { label: string; value: string; onClose: () => void }) => {
+  const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel.detail" });
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <Dialog.Root
+      placement="center"
+      open
+      onOpenChange={(e) => {
+        if (!e.open) onClose();
+      }}
+      initialFocusEl={() => input.current}
+    >
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>{label}</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <Input ref={input} aria-label={label} readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button size="sm" onClick={onClose}>
+                {t("done")}
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
   );
 };
 
@@ -118,14 +97,13 @@ export const ProjectAccess = ({ metadata, extensionId, environment = [] }: Acces
 
 interface SourceProps {
   extensionId: string;
-  scope?: "global" | "repo";
   registry?: { url: string; extensionId: string };
   folder?: string;
   git?: string;
   linkedFolder?: string;
 }
 
-export const SourceDetails = ({ extensionId, scope, registry, folder, git, linkedFolder }: SourceProps) => {
+export const SourceDetails = ({ extensionId, registry, folder, git, linkedFolder }: SourceProps) => {
   const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel.detail" });
   const fields = [
     { label: t("extensionId"), value: extensionId },
@@ -140,7 +118,6 @@ export const SourceDetails = ({ extensionId, scope, registry, folder, git, linke
         <Text as="h2" textStyle="label/L/medium">
           {t("source")}
         </Text>
-        {scope && <ExtensionScopeBadge scope={scope} />}
       </HStack>
       <Stack as="dl" gap={{ base: "xs", md: "0" }}>
         {fields.map(

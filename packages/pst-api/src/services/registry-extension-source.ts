@@ -24,13 +24,18 @@ export const createRegistryExtensionSource = (
     if (source.version && source.version !== recorded.version) return;
     return recorded;
   };
-  const upgradeTarget = async (source: RegistryUpgradeSource) => {
+  const reachableRegistry = (source: RegistryUpgradeSource) => {
     const target = registryFor(source);
     if (!target) return;
     // A public build can supply the initial files to a private host. Never
     // contact the build registry or switch the recorded publisher implicitly.
     const configured = requireExtensionRegistry(deps.release);
     if (target.registry !== configured && bundledStarter(target.id)?.url === target.registry) return;
+    return target;
+  };
+  const upgradeTarget = async (source: RegistryUpgradeSource) => {
+    const target = reachableRegistry(source);
+    if (!target) return;
     const release = await createRegistryClient(target.registry).latest(target.id, EXTENSION_API_VERSION);
     if (Bun.semver.order(release.version, target.version) <= 0)
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
@@ -38,6 +43,14 @@ export const createRegistryExtensionSource = (
   };
   return {
     upgradeTarget,
+    /** The recorded PSX release of an installed source, or undefined when the source no longer runs that release's version. */
+    installedRelease: async (source: RegistryUpgradeSource, signal?: AbortSignal) => {
+      if (!source.version) return;
+      const target = reachableRegistry(source);
+      if (!target) return;
+      const releases = await createRegistryClient(target.registry).versions(target.id, signal);
+      return releases.find((release) => release.version === target.version);
+    },
     canUpgrade: async (source: RegistryUpgradeSource) => {
       try {
         const target = await upgradeTarget(source);

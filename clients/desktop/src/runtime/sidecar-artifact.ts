@@ -152,6 +152,9 @@ const isDebianInstall = (input: Pick<ValidateSidecarArtifactInput, "platform" | 
   process.platform === "linux" && input.platform === "linux" && input.resourcesPath === debianResources;
 
 const prepareChecksum = async (input: ValidateSidecarArtifactInput, signal: AbortSignal) => {
+  // Windows can report identical timestamps across same-size writes. Hash once at launch
+  // instead of trusting an early digest that file metadata cannot invalidate.
+  if (input.platform === "win32") return;
   // Check the installer receipt when launch is actually requested.
   if (packagePin && isDebianInstall(input) && existsSync(debianReceipt)) return;
   const { executable } = resolveSidecarTarget(input.platform, input.arch);

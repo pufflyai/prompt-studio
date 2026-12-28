@@ -811,7 +811,8 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.database_tests == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Allow a slow checkout alongside the full database shard and report upload.
+    timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:

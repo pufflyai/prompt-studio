@@ -49,6 +49,8 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
       page.getByTestId("renderer-card").getByText("Cloud workspace ticket", { exact: true }),
     );
     const links = await openTicketPanel(page);
+    // The properties form replaces a shorter placeholder above the hover-only workspace action.
+    await expect(links.getByText(ticket.shorthand, { exact: true })).toBeVisible();
     await expect(links.getByRole("option", { name: "Project folder", exact: true })).toHaveCount(0);
     await clickTicketGroupAction(links, "Workspaces", "Create workspace");
     const dialog = page.getByRole("dialog");

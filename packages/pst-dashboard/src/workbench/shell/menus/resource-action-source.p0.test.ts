@@ -94,3 +94,28 @@ test("an action bar lists the actions that views compose for the resource, until
   view.dispose();
   expect(source.getSnapshot()).toEqual([]);
 });
+
+test("a resource lists its kind's actions until the extension that declares them is removed", () => {
+  const workbench = createWorkbench();
+  workbench.commands.registerCommand({ id: "owner.command.archive", label: "Archive" }, { execute() {} });
+  const ticket = { extensionId: "owner", type: "ticket", id: "one", metadata: { archived: false } };
+  const source = createResourceActionSource(workbench, ticket, {});
+  expect(source.getSnapshot()).toEqual([]);
+  let changes = 0;
+  const stop = source.subscribe(() => changes++);
+  const action = {
+    extensionId: "owner",
+    command: { kind: "command" as const, extensionId: "owner", id: "archive" },
+    resource: { kind: "resource-kind" as const, extensionId: "owner", id: "ticket" },
+  };
+  const actions = workbench.resources.registerActions([
+    { ...action, id: "archive", when: { metadata: { archived: false } } },
+    { ...action, id: "restore", label: "Restore", when: { metadata: { archived: true } } },
+    { ...action, id: "other", label: "Other", resource: { ...action.resource, id: "note" } },
+  ]);
+  expect(changes).toBe(1);
+  expect(source.getSnapshot().map(({ label }) => label)).toEqual(["Archive"]);
+  actions.dispose();
+  expect(source.getSnapshot()).toEqual([]);
+  stop();
+});

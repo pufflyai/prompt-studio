@@ -241,15 +241,32 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return Object.assign(read, { readOpening });
 }
 
-async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
+export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
   try {
     const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
     return page.items.flatMap((event) => {
       const metadata = event.payloadJson.metadata;
-      if (typeof metadata !== "object" || metadata === null || !("requestId" in metadata)) return [];
-      if (typeof metadata.requestId !== "string" || !("kind" in metadata) || metadata.kind !== "planner.ticket-change")
+      if (
+        !metadata ||
+        typeof metadata !== "object" ||
+        !("kind" in metadata) ||
+        metadata.kind !== "planner.ticket-change"
+      )
         return [];
-      return [{ id: event.id, requestId: metadata.requestId, summary: event.summary, createdAt: event.createdAt }];
+      const related = event.payloadJson.related;
+      const ticket =
+        Array.isArray(related) &&
+        related.find(
+          (ref) =>
+            ref?.type === "ticket" &&
+            ref.extensionId === "pstdio.planner" &&
+            ref.projectId === ctx.projectId &&
+            typeof ref.id === "string",
+        );
+      const href = ticket
+        ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
+        : undefined;
+      return [{ id: event.id, summary: event.summary, createdAt: event.createdAt, href }];
     });
   } catch {
     return [];
@@ -321,18 +338,6 @@ export async function taskText(
   return loadTask(ctx.storage, saved).catch(() =>
     available ? "Original task unavailable. Open the session to read its history." : "Original task unavailable.",
   );
-}
-
-export function activityActions(ctx: ExtensionContextBase) {
-  const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
-  return (id: string, automated: boolean) => {
-    if (automated) return [];
-    const existing = sessionActions.get(id);
-    if (existing) return existing;
-    const reading = readSessionActions(ctx, id);
-    sessionActions.set(id, reading);
-    return reading;
-  };
 }
 
 /** The whole message behind an Activity excerpt. Null when the run wrote none, undefined when its session cannot be read. */

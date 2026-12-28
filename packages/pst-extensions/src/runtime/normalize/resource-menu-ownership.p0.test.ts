@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import {
-  defineCommand,
-  defineExtension,
-  defineResourceKind,
-  defineView,
-  resourceMenuSlotRef,
-  workbenchResourceKinds,
-} from "@pstdio/sdk/extensions";
+import { workbenchResourceKinds } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import {
+  defineExtension,
+  defineMenuCommand,
+  defineMenuResourceKind,
+  defineView,
+  menuSlotRef,
+} from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 
@@ -28,20 +28,17 @@ const source = (name: string, definition: LoadedExtensionSource["definition"]): 
 
 describe("resource menu slot ownership", () => {
   test("rejects another extension from an owner-only menu slot but keeps public slots", () => {
-    const ticket = defineResourceKind({
+    const ticket = defineMenuResourceKind({
       id: "ticket",
       menuSlots: [
         { id: "private", placement: "header-overflow", access: "owner" },
         { id: "public", placement: "header-overflow", access: "public" },
       ],
     });
-    const intruder = defineCommand({
+    const intruder = defineMenuCommand({
       id: "intrude",
       title: "Intrude",
-      menus: [
-        { slot: resourceMenuSlotRef(ticket.ref, "private") },
-        { slot: resourceMenuSlotRef(ticket.ref, "public") },
-      ],
+      menus: [{ slot: menuSlotRef(ticket.ref, "private") }, { slot: menuSlotRef(ticket.ref, "public") }],
       async run() {},
     });
 
@@ -63,7 +60,7 @@ describe("resource menu slot ownership", () => {
   });
 
   test("rejects extension declarations of host resource kinds", () => {
-    const project = defineResourceKind({
+    const project = defineMenuResourceKind({
       id: "project",
       menuSlots: [{ id: "intruder", placement: "header-overflow", access: "owner" }],
     });
@@ -82,23 +79,23 @@ describe("resource menu slot ownership", () => {
 });
 
 test("same-kind owners retain their own private slots and resolve explicit public slots", () => {
-  const kind = defineResourceKind({
+  const kind = defineMenuResourceKind({
     id: "item",
     menuSlots: [
       { id: "private", placement: "header-overflow", access: "owner" },
       { id: "public", placement: "header-overflow", access: "public" },
     ],
   });
-  const command = defineCommand({
+  const command = defineMenuCommand({
     id: "action",
     title: "Action",
-    menus: [{ slot: resourceMenuSlotRef(kind.ref, "private") }],
+    menus: [{ slot: menuSlotRef(kind.ref, "private") }],
     async run() {},
   });
-  const external = defineCommand({
+  const external = defineMenuCommand({
     id: "external",
     title: "External",
-    menus: [{ slot: resourceMenuSlotRef({ ...kind.ref, extensionId: "pstdio.owner" }, "public") }],
+    menus: [{ slot: menuSlotRef({ ...kind.ref, extensionId: "pstdio.owner" }, "public") }],
     async run() {},
   });
   const runtime = normalizeExtensionSources([
@@ -118,7 +115,7 @@ test("same-kind owners retain their own private slots and resolve explicit publi
 
 test("malformed rich children never turn into chrome or disable the underlying view", () => {
   const view = defineView({ id: "test", title: "Test", body: { kind: "terminal", session: async () => ({}) } });
-  const command = defineCommand({ id: "start", title: "Start", async run() {} });
+  const command = defineMenuCommand({ id: "start", title: "Start", async run() {} });
   const action = { kind: "action", subject: "view", command: command.ref, layout: ["icon", "label"] };
   const cyclic: Record<string, unknown> = {};
   cyclic.meta = cyclic;
@@ -154,7 +151,7 @@ test("each invalid control is dropped and reported by name while the rest of its
   const session = async () => ({});
   const info = defineView({ id: "info", title: "Info", body: { kind: "terminal", session } });
   const editor = defineView({ id: "editor", title: "Editor", body: { kind: "terminal", session } });
-  const command = defineCommand({ id: "start", title: "Start", async run() {} });
+  const command = defineMenuCommand({ id: "start", title: "Start", async run() {} });
   const action = { kind: "action", subject: "view", command: command.ref, layout: ["icon", "label"] };
   const panel = { kind: "panel", id: "details", view: info.ref, side: "right", defaultOpen: true };
   const query = async () => ({ content: [] });
