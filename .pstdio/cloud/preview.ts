@@ -1,7 +1,10 @@
 // The workspace controller checks the preview grant and same-origin policy before
 // forwarding to loopback. Keep this disposable standalone app inside that workspace.
 import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pst-api/src/app";
-import { workspaceStarters } from "../../packages/pst-extensions/src/distribution/starter-extensions";
+import {
+  workspaceExtensions,
+  workspaceStarters,
+} from "../../packages/pst-extensions/src/distribution/starter-extensions";
 import { tourAssets } from "./tour-assets";
 import { addTour, addTracker, tourPath, webviewRuntime } from "./tour-html";
 
@@ -20,7 +23,13 @@ const html = (await Bun.file(`${dist}/index.html`).text()).replace(
 const dashboard = tour ? addTour(html) : html;
 // Source previews use this checkout's starter tools, including unreleased host API changes.
 process.env.PSTDIO_DEFAULT_EXTENSIONS ??= JSON.stringify(
-  workspaceStarters(root).map(({ dir, name }) => ({ source: `${root}/${dir}`, installName: name, skipInstall: true })),
+  [
+    ...workspaceStarters(root),
+    // Tools this review opens.
+    ...workspaceExtensions(root).filter(({ id }) =>
+      ["pstdio.planner", "pstdio.notes", "pstdio.workspaces", "pstdio.pstdio-terminal"].includes(id),
+    ),
+  ].map(({ dir, name }) => ({ source: `${root}/${dir}`, installName: name, skipInstall: true })),
 );
 const { app, close } = await createApp({
   config: resolveAppConfig({ env: { ...process.env, PSTDIO_TERMINAL_ORIGINS: local } }),
@@ -38,6 +47,38 @@ if (!project.ok) {
   await close();
   throw new Error(`Could not open the preview checkout (HTTP ${project.status}).`);
 }
+
+// Sample data for this review only.
+const { id: projectId } = (await project.json()) as { id: string };
+const sample = async (command: string, params: Record<string, unknown>) => {
+  for (let attempt = 0; ; attempt++) {
+    const reply = await app.request(`${local}/v1/projects/${projectId}/extensions/commands/${command}/execute`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ params }),
+    });
+    const body = await reply.json().catch(() => undefined);
+    if (reply.ok) return body?.value ?? body?.outcome?.value ?? body;
+    if (attempt >= 60)
+      throw new Error(`Could not add sample data with ${command} (HTTP ${reply.status}): ${JSON.stringify(body)}`);
+    await Bun.sleep(1000);
+  }
+};
+const release = await sample("pstdio.planner.command.create-ticket", {
+  content:
+    "# Ship the release\n\nEverything that has to be done before people can install it.\n\n- Read the notes once more\n- Publish the packages",
+  status: "Todo",
+});
+await sample("pstdio.planner.command.create-ticket", {
+  content: "# Write the release notes\n\nOne page, for users.",
+  parent: release.id,
+});
+await sample("pstdio.planner.command.create-ticket", {
+  content: "# Fix the slow start\n\nThe first page takes too long.",
+  status: "In Progress",
+});
+await sample("pstdio.notes.command.notes.create", { title: "Ideas for the release" });
+await sample("pstdio.notes.command.notes.create", { title: "Questions from users" });
 
 const framePrefix = "/.pc/frames/";
 const webviewPrefix = "/v1/extensions/webviews/";
