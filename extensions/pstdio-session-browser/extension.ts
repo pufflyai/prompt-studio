@@ -54,6 +54,7 @@ import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
 import { renderConversation } from "./src/rich-views";
 import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
 import { composerControls, readSnapshot } from "./src/snapshot";
+import { suggestionSettingProperties, suggestionSettings, suggestionSettingsPanel } from "./src/suggestion-settings";
 import { conversationTab } from "./src/tab";
 import { watch } from "./src/watch";
 
@@ -218,6 +219,8 @@ export default defineExtension({
     "zh-Hans": packageAsset("./l10n/zh-Hans.json", import.meta.url),
     "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
   },
+  settings: { properties: suggestionSettingProperties },
+  settingsPanels: [suggestionSettingsPanel],
   storageIndexes: [nativeSubmissionIndex, sessionPinsIndex],
   hooks: [quotaRestartHook],
   commands: [
@@ -244,7 +247,7 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [renderConversation(conversation, links.ref), list, widgetList, listHeader, links],
+  views: [renderConversation(conversation, links.ref), list, widgetList, listHeader, links, suggestionSettings],
   pages: [sessions, compose, session, draft],
   placements: [viewer],
   statusBarItems: [sessionsStatus],
