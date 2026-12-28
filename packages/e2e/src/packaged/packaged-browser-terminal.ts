@@ -50,4 +50,8 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   await terminalInput.pressSequentially("exit");
   await terminalInput.press("Enter");
   await closed;
+  // The next check starts without a tab in Side.
+  const tabs = page.locator('[data-workbench-panel-header="side"]').getByRole("tab");
+  await tabs.getByRole("button", { name: /^Close/ }).click();
+  await expect(tabs).toHaveCount(0);
 };
