@@ -1,6 +1,24 @@
 [
   {
     "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/session-navigation.p1.spec.ts",
+    "name": "the floating Side Panel leaves the session composer operable beside its resources",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52273434095/job/161655944273",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52273417529/job/161656030839"
+    ],
+    "removalCriteria": "Restore when the frame stays in the viewport after opening Tickets and the complete Linux x64 Chromium journey passes on the first attempt with its original gestures, reattachment, geometry checks, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "locator.click: Test timeout of 30000ms exceeded.",
+      "getByTestId('workbench-side-panel-floating').getByRole('button', { name: 'Reattach Side Panel', exact: true })",
+      "element is outside of the viewport"
+    ]
+  },
+  {
+    "runner": "playwright-component",
     "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
     "name": "switching projects preserves an open popover's unfinished input",
     "platforms": ["darwin"],

@@ -331,3 +331,9 @@ PS-1699 owns their restoration. Keep the full journeys in quarantine on Linux x6
 The journey passed in [5.6 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057077) and [4.3 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349663529). The test, multiple-workbench example and scoped popover logic were unchanged. In local Apple Silicon Chromium at `61fb49e3fd`, the draft became visible after switching back to A, then disappeared before the value assertion completed within five seconds. The trace does not explain the dismissal.
 
 PS-1699 owns this signature on Darwin arm64. Restore after repairing the dismissal and verifying both project switches and the original draft value on the first attempt with unchanged deadlines and cleanup.
+
+### 2026-12-28 — Reattaching Side after opening Tickets
+
+The floating Side Panel case [passed in 7.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52273434095/job/161655944273) and [timed out at 30 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52273417529/job/161656030839) on Linux x64 at the same commit, `390a775bba`. Tickets opened, but the frame moved right and Reattach Side Panel was outside the viewport. Shifting the frame by 650 pixels after opening Tickets reproduced the timeout locally. The trace does not show why the frame moved.
+
+PS-1699 owns this Linux x64 signature. Keep the menu navigation assertion blocking. Restore after fixing the frame displacement and verifying the full first-attempt Chromium journey with the original gestures, geometry assertions, deadlines and cleanup.
