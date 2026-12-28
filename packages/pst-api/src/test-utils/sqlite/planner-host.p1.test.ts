@@ -149,7 +149,12 @@ test("the host preserves a reservation through a gap, independent ticket save an
     }
     using host = openProject(root);
     const { resources, page } = host.connect("p", "pstdio.planner");
-    expect(await resources.identity({ id: gap, kind: "ticket" })).toMatchObject({ shorthand: "P-7002" });
+    expect(await resources.identity({ id: gap, kind: "ticket" })).toEqual({
+      id: gap,
+      kind: "ticket",
+      shorthand: "P-7002",
+      aliases: [],
+    });
     expect((await page()).rows.find((row) => row.resource?.id === id)?.resource?.shorthand).toBe("P-7003");
     expect(host.pending(10)).toHaveLength(2);
     expect(host.reservations(10)).toHaveLength(3);

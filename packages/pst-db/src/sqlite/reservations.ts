@@ -66,7 +66,7 @@ export function openReservations({ path, scope, prefix, kind, first }: Declarati
     if (!row) return null;
     if (typeof row !== "object" || Array.isArray(row) || typeof row.value !== "number")
       throw Error("Invalid reservation");
-    return { id, shorthand: `${prefix}-${row.value}`, aliases: [] };
+    return { id, kind, shorthand: `${prefix}-${row.value}`, aliases: [] };
   };
   return {
     incarnation: db.incarnation,
