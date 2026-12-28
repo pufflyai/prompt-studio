@@ -74,7 +74,7 @@ async function transact<T>(
       read,
       commit: async (group) => {
         if (staged) throw Error("Only one compatibility save per transaction");
-        for (const edit of group.edits) validate(edit.recordId, edit.deleted);
+        for (const edit of group.edits) validate(edit.recordId, !!edit.deleted);
         staged = group;
       },
     });

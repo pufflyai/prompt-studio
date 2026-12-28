@@ -3,8 +3,10 @@
 // One generated current-schema project. Only the project shell is immutable.
 // This harness calls the host's storage boundary and the extension's real page
 // reader in process. Project routes run without a listener, renderer or worker.
+
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { readTicketViewPage, ticketViewIndex } from "planner/testing/records";
 import { openCore, openRecordStore, openReservations, projectExtensionId } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
@@ -159,6 +161,18 @@ function isTicket(id: string) {
 
 const supportedMove = (group: GroupCommit) => {
   for (const edit of group.edits) {
+    if (
+      edit.replace &&
+      typeof edit.replace === "object" &&
+      !Array.isArray(edit.replace) &&
+      isTicket(edit.recordId) &&
+      Object.keys(edit).every((key) => ["recordId", "replace", "expectedRevision"].includes(key)) &&
+      typeof edit.replace.statusId === "string" &&
+      typeof edit.replace.updatedAt === "string" &&
+      Number.isFinite(Date.parse(edit.replace.updatedAt)) &&
+      new Date(edit.replace.updatedAt).toISOString() === edit.replace.updatedAt
+    )
+      continue;
     const status = edit.set?.["/statusId"];
     if (
       !isTicket(edit.recordId) ||
@@ -169,6 +183,25 @@ const supportedMove = (group: GroupCommit) => {
       throw Error("Unsupported fixture edit");
   }
 };
+// The actual command replaces the whole stored ticket. Compare under
+// the owner revision guard so only status and update time may change.
+function validateMove(db: ReturnType<typeof records>, request: GroupCommit) {
+  for (const edit of request.edits) {
+    let status = edit.set?.["/statusId"];
+    if (edit.replace && typeof edit.replace === "object" && !Array.isArray(edit.replace)) {
+      const current = db.value(edit.recordId);
+      const { statusId, updatedAt } = edit.replace;
+      if (
+        !current ||
+        typeof current !== "object" ||
+        !isDeepStrictEqual(edit.replace, { ...current, statusId, updatedAt })
+      )
+        throw Error("Unsupported fixture edit");
+      status = statusId;
+    }
+    if (!db.value(statusAddress(String(status)))) throw Error("Unsupported fixture edit");
+  }
+}
 export function openProject(root: string, authority: Authority = "relay") {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
@@ -232,6 +265,18 @@ export function openProject(root: string, authority: Authority = "relay") {
         forProject(scope);
       },
       validate(id, deleting) {
+        if (deleting === undefined) {
+          const [type, scope, area, name, key, ...rest] = JSON.parse(id);
+          if (
+            type === "project" &&
+            scope === projectId &&
+            name === "tickets" &&
+            !rest.length &&
+            ((area === "collection" && typeof key === "string" && key) ||
+              (area === "collection-moved" && key === undefined))
+          )
+            return;
+        }
         checkMetadata(id);
         if (deleting && db.page(1).groups.some((row) => statusAddress(row.group) === id))
           throw Error("Status is in use");
@@ -278,10 +323,7 @@ export function openProject(root: string, authority: Authority = "relay") {
               supportedMove(group);
               return work.run(projectId, () =>
                 db.commands.commitIfCurrent(group, (request) => {
-                  for (const edit of request.edits) {
-                    if (!db.value(statusAddress(String(edit.set?.["/statusId"]))))
-                      throw Error("Unsupported fixture edit");
-                  }
+                  validateMove(db, request);
                 }),
               );
             },

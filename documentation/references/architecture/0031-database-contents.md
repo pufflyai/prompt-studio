@@ -116,6 +116,23 @@ does not cover the full project endpoints, rendering, general resource allocatio
 attachments, document text, arbitrary views, background sync or upgrades. The B6 browser journey
 and B1 and B2 startup checks remain separate requirements.
 
+### Planner command and Activity
+
+The command test uses the real `update-ticket` function with a ticket ID
+and displayed status name. The legacy lookup may read the former ticket
+address and move marker. Only the current ticket may be written. Its
+replacement must preserve every field except status and update time.
+The host checks these values and the destination definition against the
+same owner revision before committing.
+
+A separate local Activity journal uses the existing append and replay rules.
+It stores the resource and retry key together in its existing ordering index.
+The command returns after writing Activity and emitting a local event.
+These are separate saves. A failure after the ticket commit can leave a
+changed ticket without its Activity entry. There is no automatic repair.
+The test does not dispatch through the installed command runtime, enforce
+account permissions or support attachments.
+
 ### Local save decisions
 
 PS-1703 distinguishes a new project that has never joined a relay from a

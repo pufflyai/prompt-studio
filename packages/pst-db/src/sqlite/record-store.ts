@@ -328,6 +328,8 @@ export function openRecordStore({
     incarnation,
     appendAtRevision,
     lastPosition,
+    hasPosition: (position: string) =>
+      !!db.query("SELECT 1 FROM projection WHERE position=? LIMIT 1").get(key(position)),
     value,
     [Symbol.dispose]: close,
   };
