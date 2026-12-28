@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { SwitchPhase } from "pst-db";
+import { interruptAtCheckpoint, verifyInterruption } from "pst-db/test-fixtures";
 export const switchInput = (home: string) => ({
   home,
   release: "0.53.0",
@@ -20,9 +21,7 @@ export const interruptLocalUpgrade = async (
       stderr: "pipe",
     },
   );
-  const errors = await new Response(child.stderr).text();
-  await child.exited;
-  if (child.signalCode !== "SIGKILL") throw new Error(`Upgrade did not reach ${phase}. ${errors}`);
+  await verifyInterruption(child, phase);
 };
 const connectedInput = async (home: string, deviceId: string, workbenchId: string) => {
   const { createNativeStore } = await import("../account/native-store");
@@ -100,6 +99,6 @@ if (import.meta.main && process.argv[2] === "--packaged") {
   const connected = projectId ? await connectedInput(home, deviceId, projectId) : {};
   const replacements = await packagedReplacement(home);
   await convertSqliteHome({ ...switchInput(home), deviceId, ...connected, ...replacements }, (phase) => {
-    if (phase === stop) process.kill(process.pid, "SIGKILL");
+    if (phase === stop) interruptAtCheckpoint(phase);
   });
 }

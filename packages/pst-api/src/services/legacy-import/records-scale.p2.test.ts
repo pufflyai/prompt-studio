@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectCollectionItemId } from "@pstdio/sdk/data";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
-import { scaleRow } from "pst-db/test-fixtures";
+import { scaleRow, verifyInterruption } from "pst-db/test-fixtures";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createFileConnectionSecretStore } from "../../features/extensions/connection-secret-store";
 import { createConnectionSecretStore } from "../../features/extensions/default-connection-secret-store";
@@ -76,9 +76,7 @@ const kill = async (home: string, deviceId: string, stop: number) => {
     stdout: "ignore",
     stderr: "pipe",
   });
-  const errors = await new Response(child.stderr).text();
-  await child.exited;
-  expect(child.signalCode, errors).toBe("SIGKILL");
+  await verifyInterruption(child, stop);
 };
 
 for (const count of [1000, 10000, 100000])
