@@ -206,7 +206,7 @@ export function openProject(root: string, authority: Authority = "relay") {
       throw err;
     }
   })();
-  const services = coreServices(home);
+  const { attachPreferences, settingsFor, ...services } = coreServices(home, projectId);
   const { work } = services;
   const installed = (id: string, extension: string) =>
     work.canRead(id) &&
@@ -324,13 +324,22 @@ export function openProject(root: string, authority: Authority = "relay") {
       }),
     },
   };
+  attachPreferences(deps.extensionService);
   return {
     ...services,
     connect(id: string, extension: string) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
-      const access = board(deps);
+      const settings = (definitions: Parameters<typeof settingsFor>[0]["settings"]) =>
+        settingsFor({
+          extensionId,
+          installedExtensionId: extensionId,
+          extensionInstanceId: instance,
+          settings: definitions,
+        });
+      const access = board(deps, settings([]));
       return {
         ...access,
+        settings,
         resources: createResourcesApi(deps as unknown as Parameters<typeof createResourcesApi>[0], {
           projectId,
           extensionId,
@@ -364,7 +373,7 @@ export function openProject(root: string, authority: Authority = "relay") {
   };
 }
 
-export function board(deps: unknown) {
+export function board(deps: unknown, settings: { all(): Promise<unknown> } = { all: async () => ({}) }) {
   const storage = createStorageApi(deps as Parameters<typeof createStorageApi>[0], {
     extensionId,
     extensionInstanceId: instance,
@@ -374,7 +383,7 @@ export function board(deps: unknown) {
     storage,
     projectId,
     extensionId,
-    settings: { all: async () => ({}) },
+    settings,
     resources: {},
     files: {},
   } as unknown as Parameters<typeof readTicketViewPage>[0];

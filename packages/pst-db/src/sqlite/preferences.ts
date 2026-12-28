@@ -9,9 +9,9 @@ import type {
 import { defaults, owner, type Settings, settingsValues } from "../services/settings/settings-values";
 
 type Preferences = ReturnType<typeof createPreferencesDBService>;
-type Preference = Awaited<ReturnType<Preferences["set"]>>;
-type Row = Omit<Preference, "value"> & { value: string };
-const decode = ({ value, ...rest }: Row): Preference => ({ ...rest, value: JSON.parse(value) });
+export type Preference = Awaited<ReturnType<Preferences["set"]>>;
+export type Row = Omit<Preference, "value"> & { value: string };
+export const decode = ({ value, ...rest }: Row): Preference => ({ ...rest, value: JSON.parse(value) });
 const where = "scope=? AND scope_id=? AND extension_id=?";
 const scope = ({ scope, scope_id, extension_id }: PreferenceOwner) => [scope, scope_id, extension_id] as const;
 const key = (input: PreferenceKey) => [...scope(input), input.key] as const;
@@ -93,10 +93,13 @@ export function sqlitePreferences(db: Database) {
     return decode(read.get(...key(input))!);
   };
   const set = db.transaction(write);
+  const lookup = (input: PreferenceKey) => {
+    const row = read.get(...key(input));
+    return row ? decode(row) : null;
+  };
   const preferencesDBService = {
     async get(input) {
-      const row = read.get(...key(input));
-      return row ? decode(row) : null;
+      return lookup(input);
     },
     async list(input) {
       return list.all(...scope(input)).map(decode);
@@ -142,5 +145,10 @@ export function sqlitePreferences(db: Database) {
       return patch.immediate(input);
     },
   };
-  return { preferencesDBService, settingsDBService, environmentDBService };
+  return {
+    preferencesDBService,
+    settingsDBService,
+    environmentDBService,
+    access: { lookup, write, remove: remove.immediate },
+  };
 }

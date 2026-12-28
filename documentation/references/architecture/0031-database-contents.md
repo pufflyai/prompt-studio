@@ -96,6 +96,15 @@ Environment identity and global settings use the existing preference
 keys. A partial settings change commits in one transaction. The normal
 settings routes publish the resulting row only after it commits.
 
+Extension settings, skill overrides, automation choices and webview
+preferences use the same owners and value table. A skill patch preserves
+omitted fields. Webview writes count the serialized UTF-8 bytes across
+that extension's scopes inside the write transaction, excluding the old
+value of the key being replaced. The existing 16 KiB per value and 256 KiB
+per extension limits apply. The test host accepts webview preferences for
+the user, project and project device. Workspace and session scopes and
+changes of extension provider remain unsupported.
+
 The project service can create, rename and delete an empty local project.
 Deleting a project also removes its preferences. An installed extension
 blocks deletion because its journal lives in a separate file. Removing the

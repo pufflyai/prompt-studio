@@ -52,3 +52,60 @@ test("local services share project visibility and publish only committed setting
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the command settings API and webview routes keep separate scopes and notify after a valid write", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-settings-"));
+  const extensionId = "pstdio.planner";
+  const instance = `project-extension:${JSON.stringify(["p", extensionId])}`;
+  const url = `/v1/projects/p/extensions/${encodeURIComponent(instance)}/preferences/layout`;
+  const put = (value: unknown) => ({
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  const definitions = [
+    {
+      id: "sample.compact",
+      key: "compact",
+      name: "sample",
+      extensionId,
+      sourcePath: "unused",
+      contribution: { type: "boolean" as const, scope: "project" as const, default: false },
+    },
+  ];
+  try {
+    await createProject(root, 1, "local");
+    {
+      using app = openProject(root, "local");
+      const settings = app.connect("p", extensionId).settings(definitions);
+      expect(await settings.all()).toEqual({ compact: false });
+      await settings.set("compact", true);
+      expect((await app.api.request(`${url}?scope=project`, put("x".repeat(16384)))).status).toBe(400);
+      expect(app.eventBus.seq).toBe(0);
+      expect((await app.api.request(`${url}?scope=user`, put("grid"))).status).toBe(200);
+      expect(await (await app.api.request(`${url}?scope=project`)).json()).toEqual({ name: "layout", value: "grid" });
+      expect((await app.api.request(`${url}?scope=device`, put("table"))).status).toBe(200);
+      expect((await app.api.request(`${url}?scope=project&scopeId=another`, put("wrong"))).status).toBe(400);
+      expect((await app.api.request(`${url}?scope=session&scopeId=unknown`)).status).toBe(400);
+      app.work.freeze("p");
+      await expect(settings.set("compact", false)).rejects.toThrow();
+      expect((await app.api.request(`${url}?scope=user`, put("frozen"))).status).toBe(409);
+      app.work.hide("p");
+      await expect(settings.all()).rejects.toThrow();
+      expect((await app.api.request(`${url}?scope=user`)).status).toBe(404);
+      expect(app.eventBus.seq).toBe(2);
+    }
+    using reopened = openProject(root, "local");
+    const settings = reopened.connect("p", extensionId).settings(definitions);
+    expect(await settings.get("compact")).toBe(true);
+    await settings.delete("compact");
+    expect(await settings.get("compact")).toBe(false);
+    expect(await (await reopened.api.request(`${url}?scope=device`)).json()).toEqual({
+      name: "layout",
+      value: "table",
+    });
+    expect(await (await reopened.api.request(`${url}?scope=user`)).json()).toEqual({ name: "layout", value: "grid" });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

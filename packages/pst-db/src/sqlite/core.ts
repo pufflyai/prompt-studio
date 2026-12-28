@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { closeSync, lstatSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { sqliteExtensionPreferences } from "./extension-preferences";
 import { createPreferencesTable, sqlitePreferences } from "./preferences";
 import { createProjectTable, sqliteProjects } from "./projects";
 
@@ -54,11 +55,12 @@ export function openCore(root: string, mode: "existing" | "create") {
     if (db.query<{ journal_mode: string }, []>("PRAGMA journal_mode=WAL").get()?.journal_mode !== "wal")
       throw Error("Core requires WAL");
     const projectsDBService = sqliteProjects(db);
-    const services = sqlitePreferences(db);
+    const { access, ...services } = sqlitePreferences(db);
     return {
       db,
       projectsDBService,
       ...services,
+      ...sqliteExtensionPreferences(db, access),
       [Symbol.dispose]() {
         db.close();
       },

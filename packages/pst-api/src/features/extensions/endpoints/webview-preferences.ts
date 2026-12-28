@@ -5,6 +5,14 @@ import type { ExtensionsRouteDeps } from "../deps";
 
 type PreferenceRouteDeps = Pick<ExtensionsRouteDeps, "extensionService" | "eventBus"> &
   Pick<RouteDeps, "webviewPreferencesDBService">;
+type ProjectPreferenceDeps = Omit<PreferenceRouteDeps, "extensionService"> & {
+  extensionService: {
+    getProjectExtensionInstance(
+      projectId: string,
+      instanceId: string,
+    ): Promise<{ installedSource: { extension_id: string } } | null | undefined>;
+  };
+};
 const scopeSchema = z.enum(["default", "user", "project", "device", "workspace", "extension", "session"]);
 const query = z.object({ scope: scopeSchema.optional(), scopeId: z.string().optional() }).strict();
 const value = z.union([
@@ -52,7 +60,7 @@ const keyFor = (extensionId: string, name: string, projectId: string, scope?: z.
 };
 
 export const getWebviewPreferenceHandler =
-  (deps: PreferenceRouteDeps): AppRouteHandler<typeof getWebviewPreferenceRoute> =>
+  (deps: ProjectPreferenceDeps): AppRouteHandler<typeof getWebviewPreferenceRoute> =>
   async (c) => {
     const { projectId, instanceId, name } = c.req.valid("param");
     const record = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
@@ -68,7 +76,7 @@ export const getWebviewPreferenceHandler =
     return c.json({ name, ...(fallback !== undefined ? { value: fallback as z.infer<typeof value> } : {}) }, 200);
   };
 export const setWebviewPreferenceHandler =
-  (deps: PreferenceRouteDeps): AppRouteHandler<typeof setWebviewPreferenceRoute> =>
+  (deps: ProjectPreferenceDeps): AppRouteHandler<typeof setWebviewPreferenceRoute> =>
   async (c) => {
     const { projectId, instanceId, name } = c.req.valid("param");
     const record = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);

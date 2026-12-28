@@ -13,7 +13,7 @@ interface StoredSetting {
   value: unknown;
   created_at: string;
 }
-const result = (row: typeof preferences.$inferSelect, owner: ExtensionSettingOwner) => ({
+export const extensionSetting = (row: typeof preferences.$inferSelect, owner: ExtensionSettingOwner) => ({
   ...owner,
   key: row.key.slice("setting:".length),
   value_json: (row.value as StoredSetting).value,
@@ -26,7 +26,7 @@ export const createExtensionSettingsDBService = (db: DbClient) => {
   return {
     async getValue(input: ExtensionSettingKey) {
       const [row] = await db.select().from(preferences).where(whereKey(input));
-      return row ? result(row, input) : null;
+      return row ? extensionSetting(row, input) : null;
     },
     async listValues(owner: ExtensionSettingOwner) {
       const rows = await db
@@ -34,7 +34,7 @@ export const createExtensionSettingsDBService = (db: DbClient) => {
         .from(preferences)
         .where(and(ownerWhere(owner), sql`starts_with(${preferences.key}, 'setting:')`))
         .orderBy(preferences.key);
-      return rows.map((row) => result(row, owner));
+      return rows.map((row) => extensionSetting(row, owner));
     },
     async setValue(input: SetExtensionSettingInput) {
       return db.transaction(async (tx) => {
@@ -67,7 +67,7 @@ export const createExtensionSettingsDBService = (db: DbClient) => {
             },
           })
           .returning();
-        return result(row!, input);
+        return extensionSetting(row!, input);
       });
     },
     async deleteValue(input: ExtensionSettingKey) {

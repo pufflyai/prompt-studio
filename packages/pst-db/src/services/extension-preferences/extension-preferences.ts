@@ -20,7 +20,7 @@ export type SetSkillPreferenceInput = {
   description_override?: string | null;
   metadata_json?: Record<string, unknown>;
 };
-const result = (row: typeof preferences.$inferSelect) => ({
+export const skillPreference = (row: typeof preferences.$inferSelect) => ({
   ...instancePreferenceIdentity(row),
   ...(row.value as SkillValue),
   skill_key: row.key.slice("skill:".length),
@@ -33,14 +33,14 @@ export const createExtensionSkillPreferencesDBService = (db: DbClient) => ({
         .from(preferences)
         .where(instancePreferenceWhere(projectId, instanceId, "skill"))
         .orderBy(preferences.key)
-    ).map(result);
+    ).map(skillPreference);
   },
   async get(projectId: string, instanceId: string, skillKey: string) {
     const [row] = await db
       .select()
       .from(preferences)
       .where(instancePreferenceWhere(projectId, instanceId, "skill", skillKey));
-    return row ? result(row) : null;
+    return row ? skillPreference(row) : null;
   },
   async set(input: SetSkillPreferenceInput) {
     return db.transaction(async (tx) => {
@@ -70,7 +70,7 @@ export const createExtensionSkillPreferencesDBService = (db: DbClient) => ({
           set: { value: sql`${preferences.value} || ${JSON.stringify(patch)}::jsonb`, updated_at: stamp },
         })
         .returning();
-      return result(row!);
+      return skillPreference(row!);
     });
   },
   async remove(projectId: string, instanceId: string, skillKey: string) {

@@ -7,7 +7,7 @@ import {
 import type { ExtensionsRouteDeps } from "../deps";
 
 export const createSettingsApi = (
-  deps: ExtensionsRouteDeps,
+  deps: Pick<ExtensionsRouteDeps, "extensionSettingsService">,
   input: {
     extensionId: string;
     extensionInstanceId: string;

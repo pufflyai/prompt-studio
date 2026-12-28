@@ -13,7 +13,7 @@ interface AutomationValue {
   enabled: boolean;
   created_at: string;
 }
-const result = (row: typeof preferences.$inferSelect) => ({
+export const automationPreference = (row: typeof preferences.$inferSelect) => ({
   ...instancePreferenceIdentity(row),
   ...(row.value as AutomationValue),
   automation_id: row.key.slice("automation:".length),
@@ -26,14 +26,14 @@ export const createExtensionAutomationPreferencesDBService = (db: DbClient) => (
         .from(preferences)
         .where(instancePreferenceWhere(projectId, instanceId, "automation"))
         .orderBy(preferences.key)
-    ).map(result);
+    ).map(automationPreference);
   },
   async get(projectId: string, instanceId: string, automationId: string) {
     const [row] = await db
       .select()
       .from(preferences)
       .where(instancePreferenceWhere(projectId, instanceId, "automation", automationId));
-    return row ? result(row) : null;
+    return row ? automationPreference(row) : null;
   },
   async set(input: SetAutomationPreferenceInput) {
     return db.transaction(async (tx) => {
@@ -57,7 +57,7 @@ export const createExtensionAutomationPreferencesDBService = (db: DbClient) => (
           },
         })
         .returning();
-      return result(row!);
+      return automationPreference(row!);
     });
   },
   async remove(projectId: string, instanceId: string, automationId: string) {
