@@ -19,6 +19,7 @@ import type {
   StorageRecordIndex,
   StorageRecordQuery,
 } from "pst-sync-contracts";
+import { computedMilestone, placementsFor, progress } from "./milestones.fixture";
 import { filteredAggregate, selection } from "./selection.fixture";
 import { type TicketLookup, ticketLookup } from "./ticket-lookup.fixture";
 
@@ -127,10 +128,10 @@ export function boardQueries(
       const { limit, fields } = prepared;
       const result: StorageQueryPage = { records: [], cursor: null, revision };
       if (!limit) return result;
-      const cards = ticketLookup(db, resolveNumber);
+      const cards = ticketLookup(db, resolveNumber, await placementsFor(db, revision, index, q.where, fields));
       const ids = parentIds(q);
       if (ids) {
-        result.records = await ticketRows(db, cards, cards.parents(ids), fields);
+        result.records = await ticketRows(db, index, cards, cards.parents(ids), fields);
         if (db.revision() !== revision) throw Error("Stale page");
         return result;
       }
@@ -139,7 +140,7 @@ export function boardQueries(
         return lookup(q, index, prepared, revision);
       }
       const page = readPage(db, cards, q, index, prepared, revision, checkOrder);
-      result.records = await ticketRows(db, cards, page.rows, fields);
+      result.records = await ticketRows(db, index, cards, page.rows, fields);
       if (db.revision() !== revision) throw Error("Stale page");
       result.cursor = page.cursor;
       return result;
@@ -147,8 +148,7 @@ export function boardQueries(
     async aggregate(q: StorageAggregateQuery) {
       check();
       if (
-        q.index !== "ticket-view-native" ||
-        q.metrics ||
+        (q.index !== "ticket-view-native" && q.index !== "ticket-view") ||
         q.statistics ||
         q.fingerprint ||
         q.related ||
@@ -159,32 +159,17 @@ export function boardQueries(
       aggregateOptions(index, q);
       validateComputedConditions(index, resolve);
       validatePredicate(index, q.where, 0, resolve);
+      if (q.index === "ticket-view") return progress(db, q);
+      if (q.metrics) throw Error("Unsupported aggregate");
       const filter = selected(q.where);
-      if (filter === null || !isDeepStrictEqual(q.groupBy, ["@group:status"]))
-        return filteredAggregate(db, ticketLookup(db, resolveNumber), q, index);
-      const field = index.fields["@group:status"];
-      if (!field) throw Error("Missing group");
-      const { revision, groups } = db.page(1);
-      const counts = new Map<Json, number>();
-      let count = 0;
-      for (const row of groups) {
-        if (filter !== undefined && row.group !== filter) continue;
-        const value =
-          typedFieldValue(null, field, undefined, (name) => {
-            if (name !== "statusId") throw Error("Unsupported grouping");
-            return row.group;
-          }) ?? null;
-        counts.set(value, (counts.get(value) ?? 0) + row.count);
-        count += row.count;
+      if (filter === null || !isDeepStrictEqual(q.groupBy, ["@group:status"])) {
+        const revision = db.revision();
+        const fields = Array.isArray(q.groupBy) ? q.groupBy : [q.groupBy];
+        const placements = await placementsFor(db, revision, index, q.where, fields);
+        if (db.revision() !== revision) throw Error("Stale counts");
+        return filteredAggregate(db, ticketLookup(db, resolveNumber, placements), q, index);
       }
-      if (counts.size > (q.groupLimit ?? 500)) throw Error("Too many groups");
-      return {
-        revision,
-        count,
-        groups: [...counts]
-          .map(([value, count]) => ({ value: [value], count }))
-          .sort((a, b) => compareAggregateGroups(q, a.value, b.value)),
-      };
+      return statusCounts(db, index, q, filter);
     },
   };
 }
@@ -233,18 +218,26 @@ function parentIds(q: StorageRecordQuery) {
 
 async function ticketRows(
   db: ReturnType<typeof openRecordStore>,
+  index: StorageRecordIndex,
   cards: TicketLookup,
   rows: ReturnType<typeof db.page>["rows"],
   fields: string[],
 ) {
-  for (const field of fields) if (!cards.supports(field)) throw Error(`Unprojected field ${field}`);
+  const selectedFields = fields.map((field) => {
+    const computed = computedMilestone(index, field);
+    if (!cards.supports(field) && !computed) throw Error(`Unprojected field ${field}`);
+    return { field, computed };
+  });
   return Promise.all(
     rows.map(async (row) => {
       const values = row.fields as Record<string, Json>;
       const record = await db.read(row.id);
       const requested: Record<string, Json> = {};
-      for (const field of fields) {
-        requested[field] = cards.field(values, field) ?? null;
+      for (const { field, computed } of selectedFields) {
+        requested[field] =
+          (computed
+            ? typedFieldValue(values, computed, undefined, (name) => cards.field(values, name))
+            : cards.field(values, field)) ?? null;
       }
       return { recordId: row.id, revision: record.revision, fields: requested };
     }),
@@ -299,5 +292,36 @@ function readPage(
   return {
     rows,
     cursor: next ? encodeQueryCursor({ identity, revision, values: [next.position], recordId: next.id }) : null,
+  };
+}
+
+function statusCounts(
+  db: ReturnType<typeof openRecordStore>,
+  index: StorageRecordIndex,
+  q: StorageAggregateQuery,
+  filter?: string,
+) {
+  const field = index.fields["@group:status"];
+  if (!field) throw Error("Missing group");
+  const { revision, groups } = db.page(1);
+  const counts = new Map<Json, number>();
+  let count = 0;
+  for (const row of groups) {
+    if (filter !== undefined && row.group !== filter) continue;
+    const value =
+      typedFieldValue(null, field, undefined, (name) => {
+        if (name !== "statusId") throw Error("Unsupported grouping");
+        return row.group;
+      }) ?? null;
+    counts.set(value, (counts.get(value) ?? 0) + row.count);
+    count += row.count;
+  }
+  if (counts.size > (q.groupLimit ?? 500)) throw Error("Too many groups");
+  return {
+    revision,
+    count,
+    groups: [...counts]
+      .map(([value, count]) => ({ value: [value], count }))
+      .sort((a, b) => compareAggregateGroups(q, a.value, b.value)),
   };
 }

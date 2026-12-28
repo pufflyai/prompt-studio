@@ -116,5 +116,13 @@ export function selectionReader(db: Database, revision: () => string) {
     );
     for (const row of statement.iterate(path)) yield row.value;
   }
-  return { aggregate, ordered, get, keys, references };
+  // Stream three scalar fields for grouped progress without loading
+  // ticket bodies or retaining the source rows.
+  function* triples(paths: [string, string, string]) {
+    const statement = db.query<{ fields: string }, [string, string, string]>(
+      "SELECT json_array(fields->?1,fields->?2,fields->?3) AS fields FROM projection",
+    );
+    for (const row of statement.iterate(...paths)) yield JSON.parse(row.fields) as Json[];
+  }
+  return { aggregate, ordered, get, keys, references, triples };
 }

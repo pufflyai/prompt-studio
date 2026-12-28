@@ -9,16 +9,21 @@ const address = (id: string) => storageRecordId(["project", "p", "kv"], `ticket:
 const schema = ticketViewIndex as StorageRecordIndex;
 
 const parentFields = new Set(["breadcrumb", "parentShorthand"]);
-function usesParent(input: unknown, index: StorageRecordIndex, visited = new Set<string>()): boolean {
+export function referencesField(
+  input: unknown,
+  index: StorageRecordIndex,
+  names: ReadonlySet<string>,
+  visited = new Set<string>(),
+): boolean {
   if (!input || typeof input !== "object") return false;
   for (const [key, value] of Object.entries(input)) {
     if (key === "literal" || key === "value") continue;
     if (key === "field" && typeof value === "string" && !visited.has(value)) {
-      if (parentFields.has(value)) return true;
+      if (names.has(value)) return true;
       visited.add(value);
-      if (usesParent(index.fields[value], index, visited)) return true;
+      if (referencesField(index.fields[value], index, names, visited)) return true;
     }
-    if (usesParent(value, index, visited)) return true;
+    if (referencesField(value, index, names, visited)) return true;
   }
   return false;
 }
@@ -30,6 +35,7 @@ export type TicketLookup = ReturnType<typeof ticketLookup>;
 export function ticketLookup(
   db: ReturnType<typeof openRecordStore>,
   resolveNumber: (name: string) => string | undefined,
+  placements?: ReadonlyMap<string, string | null>,
 ) {
   type Edge = Pick<Card, "id" | "shorthand" | "parentId" | "archived">;
   const seen = new Map<string, Edge | undefined>();
@@ -56,6 +62,10 @@ export function ticketLookup(
     return labels.reverse().join(schema.hierarchy!.separator);
   }
   function field(row: Card, name: string) {
+    if (name === "deadlineId") {
+      if (!placements) throw Error("Missing placement lookup");
+      return placements.get(String(row.id));
+    }
     if (name === "breadcrumb") return path(row);
     if (name === "parentShorthand") return read(row.parentId)?.shorthand;
     return row[name];
@@ -91,7 +101,7 @@ export function ticketLookup(
     attention: boolean,
   ) {
     const groups = Array.isArray(group) ? group : [group];
-    if (usesParent([where, ...groups.map((field) => ({ field }))], index)) {
+    if (referencesField([where, ...groups.map((field) => ({ field }))], index, parentFields)) {
       for (const id of db.selection.references("$.parentId")) read(id);
     }
     if (!attention) return;
@@ -100,6 +110,6 @@ export function ticketLookup(
       if (Array.isArray(refs)) for (const ref of refs) read(resolveNumber(String(ref)));
     }
   }
-  const supports = (name: string) => projectedFields.has(name) || parentFields.has(name);
+  const supports = (name: string) => name === "deadlineId" || projectedFields.has(name) || parentFields.has(name);
   return { field, parents, supports, dependencyOnly, prepare };
 }

@@ -65,7 +65,6 @@ export function selection(
     const get = (name: string, up = 0): Json | undefined => {
       if (up) throw Error("Unsupported parent");
       if (lookup.supports(name)) return lookup.field(fields, name);
-      if (name === "deadlineId") return;
       const field = queryField(index, name);
       if (field.cases) {
         const selected = field.cases.find((entry) => matchesPredicate(index, value, entry.when, related, get));

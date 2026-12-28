@@ -24,7 +24,7 @@ const settings = new Map<string, Json>([
   ["__pstdio-planner:default-tags-seeded", true],
   ["timeline.deadlines", { deadlines: [] }],
 ]);
-const collections = ["ticket-statuses", "ticket-tags"];
+const collections = ["ticket-statuses", "ticket-tags", "timeline.placements"];
 export const statusAddress = (id: string) => storageRecordId(["project", "p", "collection", "ticket-statuses"], id);
 export function metadataAddress(address: string, marker = false) {
   const [type, scope, area, name, id, ...rest] = JSON.parse(address);
@@ -39,8 +39,11 @@ export function validateMetadata(id: string, value: Json) {
   if (!metadataAddress(id)) return false;
   const address = JSON.parse(id);
   if (address[2] === "collection") {
-    const item = (value as { value?: { id?: string } } | null)?.value;
-    if (item?.id !== address[4]) throw Error("Mismatched definition");
+    const item = (value as { value?: { id?: string; ticketId?: string; deadlineId?: Json } } | null)?.value;
+    if (address[3] === "timeline.placements") {
+      if (!item || item.ticketId !== address[4] || (item.deadlineId !== null && typeof item.deadlineId !== "string"))
+        throw Error("Invalid placement");
+    } else if (item?.id !== address[4]) throw Error("Mismatched definition");
   }
   return true;
 }
