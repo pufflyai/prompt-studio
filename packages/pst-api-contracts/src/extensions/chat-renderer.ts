@@ -84,7 +84,7 @@ export const chatRendererSnapshotSchema = z.strictObject({
   /** The current turn has finished while the run remains available for follow-ups and Stop. */
   turnIdle: z.boolean().optional(),
   streamingStartedAt: z.number().optional(),
-  /** A reply offered in the empty composer while `messageId` is still the latest message. Null removes it. */
+  /** A reply offered in the empty composer while `messageId` is still the latest non-system message. Null removes it. */
   suggestedReply: z
     .strictObject({ messageId: z.string().min(1), text: z.string().trim().min(1).max(2000) })
     .nullable()

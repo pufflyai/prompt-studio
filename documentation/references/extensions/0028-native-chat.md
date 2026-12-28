@@ -107,8 +107,8 @@ Omit this field on older hosts, which reject unknown snapshot fields.
 
 Send `snapshot.suggestedReply: { messageId, text }` to offer a likely reply in the empty composer. The host shows it as
 dimmed text, and Space fills it in as an ordinary draft. It is never sent by itself. The host shows it only while
-`messageId` is the latest message and the conversation is idle and writable, so a late suggestion cannot answer an older
-message. Send `null` to remove it. Send this field only when the watch command receives `renderer.supportsSuggestedReply`;
+`messageId` is the latest message other than `system` messages such as token usage, and the conversation is idle and
+writable, so a late suggestion cannot answer an older message. Send `null` to remove it. Send this field only when the watch command receives `renderer.supportsSuggestedReply`;
 older hosts reject unknown snapshot fields.
 
 `stream` references an ordinary command with `stream: { kind: "stream" }`. Write

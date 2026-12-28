@@ -5,13 +5,14 @@ import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provid
 import { NativeChatView } from "./native-chat-view";
 
 test("a suggested reply is offered only while the message it answers is the latest", () => {
-  const message = (id: string, role: "assistant" | "user") => ({
+  const message = (id: string, role: "assistant" | "user" | "system") => ({
     id,
     role,
     parts: [{ type: "text" as const, text: id }],
   });
   const session = createChatSession({
-    initial: { messages: [message("reply", "assistant")] },
+    // Codex and Claude Code record token usage as a system message after the reply.
+    initial: { messages: [message("reply", "assistant"), message("usage", "system")] },
     query: async () => ({}),
     action: async () => ({}),
   });

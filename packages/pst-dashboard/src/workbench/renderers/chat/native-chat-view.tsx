@@ -133,10 +133,12 @@ const chatRunProps = (conversation: ChatRendererSnapshot, run: ChatSession["run"
 });
 
 // A reply answers one message. Once anything follows it, sent or streamed, the suggestion is stale.
-const currentSuggestedReply = (conversation: ChatRendererSnapshot, messages: { id: string }[]) => {
+const currentSuggestedReply = (conversation: ChatRendererSnapshot, messages: { id: string; role: string }[]) => {
   const { suggestedReply, streaming, readOnly } = conversation;
   if (!suggestedReply || streaming || readOnly) return undefined;
-  return messages.at(-1)?.id === suggestedReply.messageId ? suggestedReply.text : undefined;
+  // Harnesses end a turn with system messages such as token usage, which nobody replies to.
+  const latest = messages.filter((message) => message.role !== "system").at(-1);
+  return latest?.id === suggestedReply.messageId ? suggestedReply.text : undefined;
 };
 
 const NativeChatConversation = (
