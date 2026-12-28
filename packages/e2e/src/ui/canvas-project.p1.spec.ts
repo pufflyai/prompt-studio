@@ -150,6 +150,7 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect.poll(async () => (await handle.boundingBox())!.x).toBeCloseTo(start.x, 0);
+    await viewer.locator("[data-canvas-viewport]").press("Escape");
 
     // A project font must load inside the opaque preview from its own offline build.
     const faces = await frame
