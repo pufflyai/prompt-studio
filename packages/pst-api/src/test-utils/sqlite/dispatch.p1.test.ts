@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeBackendWorkers, stopExtensionPreparation } from "pst-extensions";
+import { ProjectRemovalInProgress } from "../../services/project-work";
 import { createCommandProject } from "./command-host.fixture";
 import { openDispatch } from "./dispatch.fixture";
 
@@ -65,7 +66,7 @@ test("the built-in Planner worker resolves a ticket, saves Activity and signals 
     expect((await next.page("done")).rows[0]?.resource?.shorthand).toBe("P-7979");
     expect(db.query("SELECT COUNT(*) AS n FROM deliveries").get()).toEqual({ n: 0 });
     next.work.freeze("p");
-    await expect(next.move("row-979", "In Progress")).rejects.toThrow();
+    await expect(next.move("row-979", "Working")).rejects.toThrow(ProjectRemovalInProgress);
   } finally {
     await Promise.all([closeBackendWorkers(), stopExtensionPreparation()]);
     rmSync(root, { recursive: true, force: true });
