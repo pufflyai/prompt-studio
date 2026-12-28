@@ -59,6 +59,7 @@ export interface WorkbenchShellPlacementRegistry {
       title?: string;
       open?: PageOpenIntent;
       location?: PanelLocation;
+      viewTab?: string;
     },
   ): void;
   closePlacement(identity: PlacementIdentity): void;

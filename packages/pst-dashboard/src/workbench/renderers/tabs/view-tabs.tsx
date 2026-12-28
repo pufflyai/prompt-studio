@@ -35,14 +35,16 @@ const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput, init
     );
   });
   const routedTab = useWorkbenchStore(workbench.pages.store, (state) => state.location?.tab);
-  const panel = ownsPage && instance.placementIdentity?.kind === "mode" ? instance.placementIdentity : undefined;
+  const panel = ownsPage && instance.placementIdentity?.kind !== "page" ? instance.placementIdentity : undefined;
   const local = panel ? instance.viewTab : kept;
   const selected = routed ? routedTab : local;
   // Another page's location says nothing about this view, so remember the section before this page is left.
   if (selected !== kept) setKept(selected);
-  const select = (tab: string) => {
-    if (routed) return workbench.pageLocations.selectTab(tab === initial ? undefined : tab);
-    if (panel) return workbench.modePlacements.updatePlacement(panel, { viewTab: tab });
+  const select = (value: string) => {
+    const tab = value === initial ? undefined : value;
+    if (routed) return workbench.pageLocations.selectTab(tab);
+    if (panel?.kind === "mode") return workbench.modePlacements.updatePlacement(panel, { viewTab: tab });
+    if (panel?.kind === "shell") return workbench.shellPlacements.updatePlacement(panel, { viewTab: tab });
     setKept(tab);
   };
   return [selected, select] as const;

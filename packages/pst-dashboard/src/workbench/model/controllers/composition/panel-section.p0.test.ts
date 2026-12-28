@@ -1,0 +1,70 @@
+import { expect, test } from "bun:test";
+import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { WorkbenchPanelRegion } from "../../registries/layout/layout-types";
+import {
+  createResourceViewerFixture,
+  viewerPage,
+  viewerPanel,
+  viewerResource,
+} from "../resource-viewers/resource-viewer-test-fixture";
+import { panelPageDropTarget } from "./panel-page-drop";
+
+type Workbench = ReturnType<typeof createResourceViewerFixture>["w"];
+const blue = viewerResource("blue");
+const open = (w: Workbench, id: string, region: WorkbenchPanelRegion) =>
+  w.navigation.openPanel({ panel: viewerPanel, resource: viewerResource(id), region });
+const shown = (w: Workbench, region: WorkbenchPanelRegion) => w.layout.getActivePanel(region)!;
+const select = (w: Workbench, identity: PlacementIdentity | undefined, viewTab: string) =>
+  w.modePlacements.updatePlacement(identity!, { viewTab });
+
+test("an item keeps its section in another panel, and the next item starts with its own", async () => {
+  const { w } = createResourceViewerFixture();
+  await open(w, "blue", "side");
+  select(w, shown(w, "side").placementIdentity, "history");
+  await open(w, "blue", "side");
+  expect(shown(w, "side").viewTab).toBe("history");
+  await open(w, "blue", "secondary");
+  expect(shown(w, "secondary").viewTab).toBe("history");
+  await open(w, "red", "secondary");
+  expect(shown(w, "secondary")).toMatchObject({ resource: { id: "red" }, viewTab: undefined });
+});
+
+test("a page that opens in a panel keeps its section", async () => {
+  const { w } = createResourceViewerFixture({ homePage: true });
+  w.pageLocations.navigate({ kind: "page", page: viewerPage("reader"), resource: blue, tab: "history" });
+  await open(w, "blue", "side");
+  expect(shown(w, "side").viewTab).toBe("history");
+});
+
+test("a panel hands its section only to a page with the same view", async () => {
+  const same = createResourceViewerFixture({ homePage: true }).w;
+  await open(same, "blue", "side");
+  select(same, shown(same, "side").placementIdentity, "history");
+  expect(panelPageDropTarget(same, shown(same, "side").instanceId)).toMatchObject({ tab: "history" });
+
+  // This page opens a panel in Main instead of a view of its own.
+  const other = createResourceViewerFixture({ collection: true }).w;
+  await open(other, "blue", "side");
+  select(other, shown(other, "side").placementIdentity, "history");
+  const target = panelPageDropTarget(other, shown(other, "side").instanceId);
+  expect(target).toMatchObject({ kind: "page", resource: { id: "blue" } });
+  expect(target).not.toHaveProperty("tab", "history");
+});
+
+test("a tab that the app opens by itself saves its section too", () => {
+  const { w } = createResourceViewerFixture();
+  w.shellPlacements.registerPlacement({
+    id: "related",
+    region: "side",
+    item: w.modePlacements.getPlacement(viewerPanel)!.item,
+  });
+  const identity = w.shellPlacements.openPlacement({
+    placementId: "related",
+    resource: blue,
+    open: "preview",
+  });
+  w.shellPlacements.updatePlacement(identity, { viewTab: "history" });
+  expect(shown(w, "side").viewTab).toBe("history");
+  w.shellPlacements.updatePlacement(identity, { viewTab: undefined });
+  expect(shown(w, "side").viewTab).toBeUndefined();
+});

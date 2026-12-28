@@ -1,4 +1,4 @@
-import { contributionRefId, type PlacementIdentity } from "@pstdio/sdk/extensions";
+import { contributionRefId, type PlacementIdentity, resourceKey } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { PanelLocation, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
@@ -116,6 +116,16 @@ export const matchingResourcePlacement = (
   );
 };
 
+/** The URL holds the section of the open page. A panel saves its own. */
+const openSection = (
+  { location, pages, activePageId }: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
+  source: WorkbenchWidgetPlacement,
+) =>
+  isPageContent(pages[activePageId ?? ""], source.placementIdentity) &&
+  resourceKey(location?.resource) === resourceKey(source.resource)
+    ? location?.tab
+    : source.viewTab;
+
 export const panelTransferLocation = (
   core: WorkbenchCore,
   target: NavigationTargetPanel,
@@ -145,7 +155,7 @@ export const panelTransferLocation = (
     section: source.section,
     position: source.position,
     pageContext: source.pageContext ?? source.pageOwnerLocation,
-    viewTab: source.viewTab,
+    viewTab: openSection(original, source),
     ...requested,
   };
 };

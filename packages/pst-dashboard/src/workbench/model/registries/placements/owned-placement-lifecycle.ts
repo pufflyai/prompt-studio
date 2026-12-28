@@ -166,7 +166,7 @@ export const updateResourcePlacementInstance = (input: {
       state.staticLocations ??= new Map();
       state.staticLocations.set(id, { ...state.staticLocations.get(id), ...input.location });
     }
-    if (input.viewTab) {
+    if ("viewTab" in input) {
       state.staticLocations ??= new Map();
       state.staticLocations.set(id, { ...state.staticLocations.get(id), viewTab: input.viewTab });
     }
@@ -185,23 +185,21 @@ export const updateResourcePlacementInstance = (input: {
       const changedResource = Boolean(
         input.resource && keyOfResource(input.resource) !== keyOfResource(instance.resource),
       );
-      const location =
-        input.location || changedResource
-          ? {
-              section: input.location?.section,
-              position: input.location?.position,
-              pageContext: input.location?.pageContext ?? instance.pageContext,
-              viewTab: input.location?.viewTab ?? (changedResource ? undefined : instance.viewTab),
-            }
-          : undefined;
+      const location = (input.location || changedResource) && {
+        section: input.location?.section,
+        position: input.location?.position,
+        pageContext: input.location?.pageContext ?? instance.pageContext,
+      };
+      const viewTab = changedResource ? undefined : instance.viewTab;
       return {
         ...instance,
         ...location,
+        viewTab: input.location?.viewTab ?? viewTab,
         ...(input.open ? { open: input.open } : {}),
         ...(input.open || changedResource ? { relatedSource: undefined } : {}),
         ...(input.resource ? { resource: input.resource } : {}),
         ...(input.title === undefined ? {} : { title: input.title }),
-        ...(input.viewTab ? { viewTab: input.viewTab } : {}),
+        ...("viewTab" in input ? { viewTab: input.viewTab } : {}),
       };
     }),
   );
