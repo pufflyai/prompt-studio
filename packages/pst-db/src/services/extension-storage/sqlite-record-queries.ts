@@ -44,12 +44,17 @@ async function metadata(query: Input, read: Resolve, getRevision: Revision) {
 }
 type Metadata = Awaited<ReturnType<typeof metadata>>;
 function identities(db: Database, owner: StorageOwner) {
+  // The macOS 15 system SQLite accepts ORDER BY in a subquery but not
+  // inside json_group_array. Keep the same binary alias order on every host.
   const rows = db.query<
     { resource_id: string; kind: string; shorthand: string; aliases: string },
     [string, string, string, string]
   >(`SELECT n.kind,n.resource_id,n.shorthand,
- (SELECT json_group_array(a.shorthand ORDER BY a.shorthand) FROM resource_numbers a
- WHERE a.alias AND a.project_id=n.project_id AND a.resource_id=n.resource_id) as aliases
+ (SELECT json_group_array(shorthand) FROM (
+   SELECT a.shorthand FROM resource_numbers a
+   WHERE a.alias AND a.project_id=n.project_id AND a.resource_id=n.resource_id
+   ORDER BY a.shorthand
+ )) as aliases
  FROM resource_numbers n JOIN owners o ON o.project_id=n.project_id AND o.extension_id='pstdio'
  JOIN records r ON r.owner_id=o.id AND r.record_id=n.resource_id
  WHERE n.current AND n.project_id=? AND n.extension_id=? AND n.kind=? AND n.resource_id=? AND r.revision IS NOT NULL AND NOT r.deleted`);

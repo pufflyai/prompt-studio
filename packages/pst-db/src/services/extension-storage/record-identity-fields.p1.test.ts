@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import type { StoragePredicate } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 test("identity query fields preserve encoded Unicode text and canonical aliases through renumbering", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const service = createDocumentStorageDBService(f.db),
       owner = { workbenchId: f.projectAId, extensionId: "identity-fields" };
