@@ -90,7 +90,7 @@ export function ActivityView(props: ActivityViewProps) {
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
-  const feed = activityFeed(items, props.sessionActions);
+  const feed = activityFeed(items, props.sessionActions, !!queryThread);
   const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
   const last = feed.at(-1);
   // A reply can go to an earlier thread, and Planner changes can follow the last one.

@@ -33,6 +33,12 @@ test("Planner changes from overlapping session and run pages appear once between
     { turns: [b] },
     { actions: [...b.actions, change("linked", 5)] },
   ]);
+  // On its own, a thread keeps its latest reply below the changes made before it.
+  expect(activityFeed([a, reply], [change("linked", 5), change("later", 7)], true)).toEqual([
+    { actions: [...a.actions, change("linked", 5)] },
+    { turns: [a, reply] },
+    { actions: [change("later", 7)] },
+  ]);
 });
 
 test("six bubbles stay visible, seven collapse until expanded or the hidden part is restored", () => {
