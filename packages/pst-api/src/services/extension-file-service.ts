@@ -4,15 +4,13 @@ import type {
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
 } from "pst-db";
-import type { StorageOwner } from "pst-sync";
-import { NativeSourcePendingError } from "pst-sync";
-import { initialRecordRevision, nativeTextAssetKey, storageRecordId } from "pst-sync/records";
-import { z } from "zod";
+import { NativeSourcePendingError, type StorageOwner } from "pst-sync";
+import { initialRecordRevision, nativeTextAssetKey } from "pst-sync/records";
 import { createRecordAssets } from "../features/extensions/command-environment/record-assets";
 import type { createAssetTransferService } from "./asset-transfer-service";
 import type { createFileService } from "./file-service";
 import { createBlobOwnerResolver } from "./shared-files/blob-owner";
-import { blobHash } from "./shared-files/file-state";
+import { createBlobRow, blobMetadata as metadata, blobId as recordId } from "./shared-files/blob-record";
 
 export type ExtensionFileServiceDeps = {
   extensionFilesDBService: ReturnType<typeof createExtensionFilesDBService>;
@@ -34,55 +32,13 @@ interface OwnedFileRef {
   extension_instance_id: string;
   file_id: string;
 }
-const metadata = z.strictObject({
-  name: z.string(),
-  mimeType: z.string().nullable(),
-  scopeType: z.string(),
-  scopeId: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-const recordId = (id: string) => storageRecordId(["blob-file"], id);
-
 export const createExtensionFileService = (deps: ExtensionFileServiceDeps) => {
   const resolve = createBlobOwnerResolver(deps);
   const open = (owner: StorageOwner) =>
     deps.extensionStorageService.open({ owner, assets: createRecordAssets(deps.assetTransferService, owner) });
-  const fileRow = async (
-    owner: StorageOwner,
-    record: Awaited<ReturnType<Awaited<ReturnType<typeof open>>["records"]["read"]>>,
-  ) => {
-    if (!record.exists || record.deleted || !record.asset) return null;
-    const value = metadata.parse(record.value);
-    const identity = JSON.parse(record.recordId) as string[];
-    if (identity.length !== 2 || identity[0] !== "blob-file") throw new Error("Invalid blob file identity");
-    const nativeDocumentKey = nativeTextAssetKey(record);
-    let content: Blob | undefined;
-    if (nativeDocumentKey) {
-      try {
-        content = new Blob([
-          await deps.extensionStorageService.openNativeTextDocument({ owner, fileId: nativeDocumentKey }).read(),
-        ]);
-      } catch (error) {
-        if (!(error instanceof NativeSourcePendingError)) throw error;
-      }
-    }
-    return {
-      id: identity[1]!,
-      project_id: owner.workbenchId,
-      extension_id: owner.extensionId,
-      file_name: value.name,
-      file_kind: "extension",
-      mime_type: value.mimeType,
-      size_bytes: content?.size ?? record.asset.byteLength,
-      hash: content ? await blobHash(content) : record.asset.sha256,
-      created_at: value.createdAt,
-      updated_at: value.updatedAt,
-      asset: record.asset,
-      nativeContent: content,
-      nativeDocumentKey,
-    };
-  };
+  const fileRow = createBlobRow((owner, fileId) =>
+    deps.extensionStorageService.openNativeTextDocument({ owner, fileId }).read(),
+  );
   const importFile = async (
     owner: StorageOwner,
     instanceId: string,
@@ -171,7 +127,8 @@ export const createExtensionFileService = (deps: ExtensionFileServiceDeps) => {
     const storage = await open(resolved.owner);
     return fileRow(resolved.owner, await storage.records.read(recordId(input.file_id)));
   };
-  const remove = async (input: OwnedFileRef) => {
+  const remove = async (input: OwnedFileRef, signal?: AbortSignal) => {
+    signal?.throwIfAborted();
     const file = await getOwnedFile(input);
     if (!file) return false;
     const resolved = await resolve(input);
@@ -179,6 +136,7 @@ export const createExtensionFileService = (deps: ExtensionFileServiceDeps) => {
     await deps.beforeWrite?.({ project_id: input.project_id, extension_instance_id: resolved.instanceId });
     const storage = await open({ workbenchId: input.project_id, extensionId: file.extension_id });
     const record = await storage.records.read(recordId(file.id));
+    signal?.throwIfAborted();
     await storage.records.commit({
       operationId: crypto.randomUUID(),
       edits: [{ recordId: record.recordId, expectedRevision: record.revision, deleted: true, asset: null }],

@@ -1,9 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 import type { openRecordStore } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId } from "pst-sync/records";
+import { z } from "zod";
+import { blobId, blobMetadata } from "../../services/shared-files/blob-record";
 import { statusAddress } from "./metadata.fixture";
 
 export function isTicketProbe(id: string) {
+  // A move marker redirects collection reads to the current native key.
+  if (isTicket(id)) return true;
   const [type, scope, area, name, key, ...rest] = JSON.parse(id);
   return (
     type === "project" &&
@@ -70,4 +74,51 @@ export function validateMove(db: ReturnType<typeof openRecordStore>, request: Gr
     }
     if (!db.value(statusAddress(String(status)))) throw Error("Unsupported fixture edit");
   }
+}
+
+const ticketFiles = z.object({
+  files: z
+    .array(
+      z.strictObject({
+        id: z.string().min(1),
+        blobId: z.string().min(1),
+        name: z.string(),
+        createdAt: z.string(),
+        updatedAt: z.string(),
+      }),
+    )
+    .default([]),
+  updatedAt: z.string(),
+});
+type Edit = GroupCommit["edits"][number];
+// The editor may append a file or change its timestamp. Other fields, including
+// the number, status and other file references, must survive unchanged.
+export function validateFileEdit(db: ReturnType<typeof openRecordStore>, id: string, parent: Edit, file: Edit) {
+  const before = db.value(parent.recordId);
+  const current = ticketFiles.parse(before);
+  const next = ticketFiles.parse(parent.replace);
+  const metadata = blobMetadata.parse(file.replace);
+  const target = next.files.find((f) => blobId(f.blobId) === file.recordId);
+  if (
+    !target ||
+    target.name !== metadata.name ||
+    target.updatedAt !== next.updatedAt ||
+    metadata.scopeType !== "resource" ||
+    metadata.scopeId !== id
+  )
+    throw Error("Unexpected file edit");
+  const files = current.files;
+  const index = files.findIndex((f) => f.blobId === target.blobId);
+  if (db.value(file.recordId)) {
+    if (index === -1) throw Error("Unlinked file");
+    files[index] = { ...files[index]!, updatedAt: next.updatedAt };
+  } else {
+    if (files.some((f) => f.id === target.id || f.blobId === target.blobId)) throw Error("Duplicate file");
+    files.push(target);
+  }
+  if (
+    Object.keys(parent).some((key) => !["recordId", "expectedRevision", "replace"].includes(key)) ||
+    !isDeepStrictEqual(parent.replace, { ...(before as object), files, updatedAt: next.updatedAt })
+  )
+    throw Error("Unexpected file edit");
 }

@@ -1,5 +1,11 @@
 import type { Database } from "bun:sqlite";
-import { type OrderedOperation, type OrderedRecord, observeOrderedRecord, orderedProjection } from "pst-sync/records";
+import {
+  type OrderedOperation,
+  type OrderedRecord,
+  observeOrderedRecord,
+  orderedBody,
+  orderedProjection,
+} from "pst-sync/records";
 import { type Json, storageLimits } from "pst-sync-contracts";
 
 interface Cursor {
@@ -78,7 +84,25 @@ export function readers(db: Database, revision: () => string) {
     db
       .query<{ id: string }, [string]>("SELECT id FROM projection WHERE position=? ORDER BY id LIMIT 1")
       .get(key(position))?.id;
-  return { page, pending, namespacePage, firstAt };
+  // Filter in the blob key range. A scoped list only materializes matching
+  // records and never hashes observations for unchanged files.
+  const filePage = (type: string, id: string | null, after = '["blob-file",') => {
+    if (!after.startsWith('["blob-file",')) throw Error("Invalid file cursor");
+    return db
+      .query<{ body: string }, [string, string | null, string, number]>(
+        `SELECT body FROM records WHERE id>? AND id<'["blob-file"-'
+       AND json_extract(body,'$.deleted')=0
+       AND json_extract(body,'$.value.value.scopeId') IS ?
+       AND json_extract(body,'$.value.value.scopeType')=?
+       ORDER BY id LIMIT ?`,
+      )
+      .all(after, id, type, storageLimits.queryLimit)
+      .map(({ body }) => {
+        const record = JSON.parse(body) as OrderedRecord;
+        return { recordId: record.recordId, exists: true, deleted: record.deleted, ...orderedBody(record) };
+      });
+  };
+  return { page, pending, namespacePage, filePage, firstAt };
 }
 
 export function reader(get: (id: string) => OrderedRecord | undefined) {

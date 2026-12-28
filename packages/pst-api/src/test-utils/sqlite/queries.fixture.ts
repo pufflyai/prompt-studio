@@ -40,6 +40,12 @@ export function boardQueries(
   resolveNumber: (name: string) => string | undefined,
   initial: StorageRecordIndex[] = [],
 ) {
+  const unmigrated = "unmigrated-planner-tickets";
+  const requireMigrated = async (revision: string) => {
+    const prefix = collectionRecordPrefix("project", owner.workbenchId, "tickets");
+    if ((await db.namespacePage(prefix, 1)).records.length) throw Error("Legacy tickets require migration");
+    if (db.revision() !== revision) throw Error("Stale migration probe");
+  };
   const definitions = new Map<string, StorageRecordIndex>(initial.map((d) => [d.name, d]));
   const resolve = (name: string) => {
     const index = definitions.get(name);
@@ -135,7 +141,8 @@ export function boardQueries(
         if (db.revision() !== revision) throw Error("Stale page");
         return result;
       }
-      if (["ticket-missing-position", "unmigrated-planner-tickets", "ticket-view"].includes(q.index)) return result;
+      if (q.index === unmigrated) await requireMigrated(revision);
+      if (["ticket-missing-position", unmigrated, "ticket-view"].includes(q.index)) return result;
       if (q.index === "definitions:ticket-statuses" || q.index === "definitions:ticket-tags") {
         return lookup(q, index, prepared, revision);
       }
@@ -148,7 +155,7 @@ export function boardQueries(
     async aggregate(q: StorageAggregateQuery) {
       check();
       if (
-        (q.index !== "ticket-view-native" && q.index !== "ticket-view") ||
+        (q.index !== "ticket-view-native" && q.index !== "ticket-view" && q.index !== unmigrated) ||
         q.statistics ||
         q.fingerprint ||
         q.related ||
@@ -161,6 +168,11 @@ export function boardQueries(
       validatePredicate(index, q.where, 0, resolve);
       if (q.index === "ticket-view") return progress(db, q);
       if (q.metrics) throw Error("Unsupported aggregate");
+      if (q.index === unmigrated) {
+        const revision = db.revision();
+        await requireMigrated(revision);
+        return { revision, count: 0, groups: [] };
+      }
       const filter = selected(q.where);
       if (filter === null || !isDeepStrictEqual(q.groupBy, ["@group:status"])) {
         const revision = db.revision();

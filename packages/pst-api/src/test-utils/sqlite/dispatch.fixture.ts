@@ -57,7 +57,7 @@ function bindings({ host, entries }: Owner) {
   };
 }
 
-// Only the bundled workspace source with fixed board, ticket and status operations. No entrypoint
+// Only the workspace source with fixed board, ticket, file and status operations. No entrypoint
 // for arbitrary packages, commands, workspaces, listeners or real homes.
 export async function openDispatch(root: string) {
   const source = resolve(dirname(fileURLToPath(import.meta.resolve("planner/testing/records"))), "..");
@@ -132,10 +132,53 @@ export async function openDispatch(root: string) {
         await delivery.recover();
         return { ticket: result.outcome.value, eventIds: result.eventIds };
       });
-    const read = async (commandId: string, params: Record<string, unknown>, source: "api" | "dashboard") => {
+    const resource = (id: string, documentId?: string) => ({
+      type: "ticket",
+      id,
+      projectId,
+      extensionId,
+      ...(documentId ? { metadata: { documentId } } : {}),
+    });
+    const version = (id: string, documentId?: string) => JSON.stringify([id, documentId, host.revision()]);
+    const writeFile = (
+      id: string,
+      params: { content: string; documentId: string; version: string } | { name: string },
+    ) =>
+      host.work.run(projectId, async (signal) => {
+        const editor = host.editFile(id, signal);
+        if ("documentId" in params && params.version !== version(id, params.documentId))
+          throw Error("Document changed. Reload before saving.");
+        const create = "name" in params;
+        const deps = {
+          ...services,
+          extensionRuntimeCatalog: catalog,
+          extensionFileService: editor.extensionFileService,
+          extensionStorageService: registration.storage(editor.extensionStorageService),
+        };
+        const result = await executeProjectExtensionCommand(deps as unknown as ExtensionsRouteDeps, {
+          projectId,
+          commandId: create
+            ? "pstdio.planner.command.create-ticket-file"
+            : "pstdio.planner.command.save-ticket-content",
+          body: {
+            source: "dashboard",
+            params: create ? { ticketId: id, name: params.name } : { content: params.content },
+            resource: resource(id, create ? undefined : params.documentId),
+          },
+        });
+        if (!result.outcome.ok) throw Error(result.outcome.reason);
+        editor.finish();
+        return result.outcome.value;
+      });
+    const read = async (
+      commandId: string,
+      params: Record<string, unknown>,
+      source: "api" | "dashboard",
+      selection?: ReturnType<typeof resource>,
+    ) => {
       const result = await executeProjectExtensionCommand(
         { ...services, extensionRuntimeCatalog: catalog } as unknown as ExtensionsRouteDeps,
-        { projectId, commandId, body: { source, params } },
+        { projectId, commandId, body: { source, params, resource: selection } },
       );
       if (!result.outcome.ok) throw Error(result.outcome.reason);
       return result.outcome.value;
@@ -147,6 +190,26 @@ export async function openDispatch(root: string) {
           params,
           "dashboard",
         )) as unknown as KanbanRendererQueryResult,
+      createFile: async (id: string, name: string) => {
+        const value = await writeFile(id, { name });
+        if (!value || typeof value !== "object" || !("id" in value) || typeof value.id !== "string")
+          throw Error("Expected created file");
+        return { id: value.id };
+      },
+      saveFile: (id: string, documentId: string, content: string, version: string) =>
+        writeFile(id, { documentId, content, version }),
+      content: async (id: string, documentId?: string) => {
+        const at = version(id, documentId);
+        const value = await read(
+          "pstdio.planner.command.get-ticket-content",
+          {},
+          "dashboard",
+          resource(id, documentId),
+        );
+        if (at !== version(id, documentId)) throw Error("Document changed while reading");
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Expected ticket content");
+        return { ...value, version: at };
+      },
       get: (id: string) => read("pstdio.planner.command.get-ticket", { id }, "api"),
       start,
       move,

@@ -26,13 +26,8 @@ import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
 import { assetsFor, decision, track } from "./pending";
 import { key, reader, readers } from "./record-pages";
+import { type ProjectRecord, rebuild, recordWriter } from "./record-projection";
 import { selectionReader } from "./selection";
-
-interface Slice {
-  position: string;
-  group: string;
-  fields: Json;
-}
 
 interface Options {
   path: string;
@@ -40,40 +35,8 @@ interface Options {
   authority?: "relay" | "local";
   layout: string;
   upgradeFrom?: string;
-  project: (value: Json, id: string) => Slice | undefined;
+  project: ProjectRecord;
   verifyComplete: (assets: Asset[]) => Promise<void>;
-}
-
-function projectionWriter(db: Database, project: Options["project"]) {
-  const replace = db.query(
-    "INSERT INTO projection VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET position=excluded.position,category=excluded.category,fields=excluded.fields",
-  );
-  const forget = db.query("DELETE FROM projection WHERE id=?");
-  const publish = (record: OrderedRecord) => {
-    const id = key(record.recordId);
-    const row = record.deleted ? undefined : project(orderedBody(record).value, id);
-    if (row) replace.run(id, key(row.position), key(row.group), JSON.stringify(jsonSchema.parse(row.fields)));
-    else forget.run(id);
-  };
-
-  return publish;
-}
-
-// Rebuilding an experimental layout is an explicit offline operation. Readers see
-// either the previous complete layout or the next one.
-function rebuild(db: Database, project: Options["project"]) {
-  const publish = projectionWriter(db, project);
-  db.exec("DELETE FROM projection");
-  const page = db.query<{ body: string; id: string }, [string]>(
-    "SELECT id,body FROM records WHERE id>? ORDER BY id LIMIT 100",
-  );
-  let after = "";
-  for (;;) {
-    const rows = page.all(after);
-    if (!rows.length) return;
-    for (const row of rows) publish(JSON.parse(row.body) as OrderedRecord);
-    after = rows.at(-1)!.id;
-  }
 }
 
 const outcome = (pending: boolean) => ({ state: pending ? ("pending" as const) : ("refused" as const) });
@@ -148,17 +111,7 @@ export function openRecordStore({
     "SELECT request,envelope FROM operations WHERE id=?",
   );
   const remember = db.query("INSERT INTO operations(id,request,envelope) VALUES(?,?,?)");
-  const save = db.query("INSERT INTO records VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body");
-  const publish = projectionWriter(db, project);
-  const replace = (id: string, record: OrderedRecord | undefined) => {
-    if (!record) {
-      db.run("DELETE FROM projection WHERE id=?", [id]);
-      db.run("DELETE FROM records WHERE id=?", [id]);
-      return;
-    }
-    save.run(key(record.recordId), JSON.stringify(record));
-    publish(record);
-  };
+  const replace = recordWriter(db, project);
   const finish = () => {
     checkGroups(db);
     db.run("UPDATE owner SET revision=revision+1");
@@ -220,6 +173,7 @@ export function openRecordStore({
     input: GroupCommit,
     expectedOwner?: string,
     validate?: () => undefined | Promise<string | undefined>,
+    signal?: AbortSignal,
   ) => {
     const group = copyStructured(input);
     const request = await fingerprint(jsonSchema.parse(group));
@@ -235,6 +189,7 @@ export function openRecordStore({
       const { records } = saved;
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
+      signal?.throwIfAborted();
       if (persist.immediate(snapshot, request, operation, saved, expectedOwner !== undefined, message)) {
         notify(records);
         return saved.local ? { state: saved.local.decision.state } : outcome(records.length > 0);
@@ -243,6 +198,12 @@ export function openRecordStore({
     throw Error("Concurrent edits prevented save. Retry with the same operation ID.");
   };
   const commit = (input: GroupCommit) => saveGroup(input);
+  const commitLocal = async (group: GroupCommit, at: string | undefined, signal?: AbortSignal) => {
+    if (!localEpoch) throw Error("A local save requires local authority");
+    const saved = await saveGroup(group, at, undefined, signal);
+    if (saved.state !== "accepted") throw Error("Local save refused");
+    return result(group.operationId, saved);
+  };
   // Reserve from a projection only if the owner stayed unchanged, including
   // other record IDs that could have advanced the allocation floor.
   const appendAtRevision = async (group: GroupCommit, at: string) => {
@@ -315,7 +276,7 @@ export function openRecordStore({
       throw race;
     },
   };
-  const { page, pending, namespacePage, firstAt } = readers(db, revision);
+  const { page, pending, namespacePage, filePage, firstAt } = readers(db, revision);
   const stream = localEpoch
     ? async () => {
         throw Error("Cannot join a local owner without migration");
@@ -330,6 +291,8 @@ export function openRecordStore({
     read,
     commit,
     commands,
+    commitLocal,
+    filePage,
     namespacePage,
     selection: selectionReader(db, revision),
     legacy: legacyRecords({ read, revision, namespacePage, saveGroup, race }),

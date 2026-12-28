@@ -21,7 +21,7 @@ const toBuffer = (data: Uint8Array | ArrayBuffer) =>
   Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data));
 
 export const createExtensionBlobsApi = (
-  deps: ExtensionsRouteDeps,
+  deps: Pick<ExtensionsRouteDeps, "extensionFileService">,
   input: {
     extensionInstanceId: string;
     extensionId: string;
@@ -92,11 +92,15 @@ export const createExtensionBlobsApi = (
     return files.map((file) => toExtensionBlobRef(input.projectId, input.extensionInstanceId, file));
   },
   async delete(id) {
-    await deps.extensionFileService.remove({
-      project_id: input.projectId,
-      extension_instance_id: input.extensionInstanceId,
-      file_id: id,
-    });
+    input.signal?.throwIfAborted();
+    await deps.extensionFileService.remove(
+      {
+        project_id: input.projectId,
+        extension_instance_id: input.extensionInstanceId,
+        file_id: id,
+      },
+      input.signal,
+    );
   },
   urlFor(id) {
     return extensionFileUrl(input.projectId, input.extensionId, id);

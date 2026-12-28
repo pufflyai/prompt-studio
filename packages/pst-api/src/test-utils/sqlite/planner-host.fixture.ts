@@ -8,14 +8,24 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readTicketViewPage, ticketViewIndex } from "planner/testing/records";
 import { openCore, openRecordStore, openReservations, projectExtensionId } from "pst-db/test-fixtures";
+import { createAssetBytesStorage } from "pst-storage";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { createResourcesApi } from "../../features/extensions/command-environment/resources";
 import { createStorageApi } from "../../features/extensions/command-environment/storage";
 import { publishedOwner } from "../../features/extensions/publication/catalog";
+import { localFiles } from "../../services/local-files";
 import { coreServices } from "./core-services.fixture";
-import { checkMetadata, seedMetadata, statusAddress, summary, unpublished, validateMetadata } from "./metadata.fixture";
-import { isTicketProbe, supportedMove, validateMove } from "./moves.fixture";
+import {
+  checkMetadata,
+  seedMetadata,
+  statusAddress,
+  summary,
+  ticketMarker,
+  unpublished,
+  validateMetadata,
+} from "./metadata.fixture";
+import { isTicketProbe, supportedMove, validateFileEdit, validateMove } from "./moves.fixture";
 import { boardQueries } from "./queries.fixture";
 
 const projectId = "p",
@@ -65,15 +75,18 @@ export function projectCard(identity: (id: string) => { shorthand: string } | nu
     return { position, group: statusId, fields };
   };
 }
+const fileBytes = (root: string) => createAssetBytesStorage(join(root, "storage"));
 function records(root: string, numbers: ReturnType<typeof allocations>, authority: Authority) {
+  const bytes = fileBytes(root);
   return openRecordStore({
     authority,
     scope: { ...owner, accountId: "account" },
     path: join(root, "records.sqlite"),
     layout: "cards/3",
     project: projectCard(numbers.identity),
-    verifyComplete: async () => {
-      throw Error("No file service");
+    verifyComplete: async (assets) => {
+      if (authority !== "local") throw Error("No file service");
+      for (const asset of assets) await bytes.verify(owner, asset);
     },
   });
 }
@@ -135,6 +148,11 @@ async function initialize(root: string, count: number | undefined, authority: Au
   using db = records(root, numbers, authority);
   if (count === undefined) return;
   await seedMetadata(db, instance, seed?.tags);
+  if (authority === "local")
+    await db.commit({
+      operationId: "ticket-migration",
+      edits: [{ recordId: ticketMarker, replace: { keyPrefix: "ticket:" } }],
+    });
   for (let i = 0; i < count; i += 50) {
     await numbers.reserve(Array.from({ length: Math.min(count - i, 50) }, (_, j) => `row-${i + j}`));
     await db.commit({
@@ -163,7 +181,7 @@ function manifestOf(home: ReturnType<typeof openCore>) {
 
 type Prepare = (group: GroupCommit, before: Json | undefined) => Promise<string | undefined>;
 
-export function openProject(root: string, authority: Authority = "relay") {
+function openStores(root: string, authority: Authority) {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
   const home = openCore(root, "existing");
@@ -191,6 +209,10 @@ export function openProject(root: string, authority: Authority = "relay") {
       throw err;
     }
   })();
+  return { home, core, db, numbers };
+}
+export function openProject(root: string, authority: Authority = "relay") {
+  const { home, core, db, numbers } = openStores(root, authority);
   const { attachPreferences, settingsFor, ...services } = coreServices(home, projectId);
   const { work } = services;
   const installed = (id: string, extension: string) =>
@@ -205,7 +227,15 @@ export function openProject(root: string, authority: Authority = "relay") {
   const check = () => {
     if (!work.canRead(projectId)) throw Error("Unavailable owner");
   };
-  const service = (prepare?: Prepare) => ({
+  const files = localFiles({
+    owner,
+    instance,
+    bytes: fileBytes(root),
+    db,
+    work,
+    installed: () => authority === "local" && installed(projectId, extensionId),
+  });
+  const service = (prepare?: Prepare, editor?: ReturnType<typeof files.edit>) => ({
     recordId: address,
     watch: (receive: (change: typeof owner & { recordIds: string[] }) => void) =>
       db.commands.watch((recordIds) => {
@@ -269,6 +299,7 @@ export function openProject(root: string, authority: Authority = "relay") {
             },
             commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
               check();
+              if (editor) return editor.commit(group);
               supportedMove(group);
               return work.run(projectId, () =>
                 db.commands.commitIfCurrent(group, (request) => {
@@ -314,6 +345,7 @@ export function openProject(root: string, authority: Authority = "relay") {
       },
     },
     extensionStorageService: service(),
+    extensionFileService: files.files,
     extensionService: {
       getProjectExtensionInstance: async (id: string, key: string) =>
         key === instance && installed(id, extensionId) ? { installedSource: { extension_id: extensionId } } : null,
@@ -332,6 +364,17 @@ export function openProject(root: string, authority: Authority = "relay") {
     ...services,
     dependencies: deps,
     delivery: db.delivery,
+    revision: db.revision,
+    editFile(id: string, signal: AbortSignal) {
+      const editor = files.edit(namespace(`ticket:${id}`), signal, (parent, file) =>
+        validateFileEdit(db, id, parent, file),
+      );
+      return {
+        extensionFileService: editor.files,
+        extensionStorageService: service(undefined, editor),
+        finish: editor.finish,
+      };
+    },
     connect(id: string, extension: string, prepare?: Prepare) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
       const settings = (definitions: Parameters<typeof settingsFor>[0]["settings"]) =>

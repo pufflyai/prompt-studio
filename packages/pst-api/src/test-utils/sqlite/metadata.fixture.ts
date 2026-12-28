@@ -1,8 +1,10 @@
 import { DEFAULT_STATUSES } from "planner/testing/records";
 import type { openRecordStore } from "pst-db/test-fixtures";
-import { initialRecordRevision, storageRecordId } from "pst-sync/records";
+import { collectionMoveMarkerId, initialRecordRevision, storageRecordId } from "pst-sync/records";
 import type { Json } from "pst-sync-contracts";
 
+import { blobId, blobMetadata } from "../../services/shared-files/blob-record";
+export const ticketMarker = collectionMoveMarkerId("project", "p", "tickets");
 export const summary = [
   "id",
   "title",
@@ -36,6 +38,17 @@ export function metadataAddress(address: string, marker = false) {
 }
 
 export function validateMetadata(id: string, value: Json) {
+  if (id.startsWith('["blob-file",')) {
+    const fileId = JSON.parse(id)[1];
+    if (typeof fileId !== "string" || !fileId || blobId(fileId) !== id) throw Error("Invalid file address");
+    blobMetadata.parse(value);
+    return true;
+  }
+  if (id === ticketMarker) {
+    if (!value || typeof value !== "object" || Array.isArray(value) || value.keyPrefix !== "ticket:")
+      throw Error("Unexpected ticket migration");
+    return true;
+  }
   if (!metadataAddress(id)) return false;
   const address = JSON.parse(id);
   if (address[2] === "collection") {

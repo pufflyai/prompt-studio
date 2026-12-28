@@ -209,8 +209,48 @@ using a fresh cursor and reads the last five matches by offset. A counts-only re
 the continuation from the page that returned rows. The test supplies
 the view settings directly. It does not load a user’s saved view.
 
-The study accepts flat generated tickets with instant creation dates.
-It has no review records, placements or blocked reasons. Legacy dates,
+The study accepts tickets with instant creation dates, parent paths,
+milestone placements and dependency blockers. It cannot answer review
+filters on data with review records. Legacy dates,
 general related queries, arbitrary sorting and multi-select statistics
 need separate support. Neither the in-process reader nor the worker test
 covers browser scrolling, layout or the packaged B6 journey.
+
+### Local ticket files
+
+The isolated worker runs Planner’s commands to create a ticket file,
+load its contents and save an edit. The native editor is outside this test.
+The caller passes the version from the load command back to the isolated
+host on save. This check is specific to the study. The public SDK and
+the packaged editor have no new version guard. A ticket keeps the file ID, name and a reference to
+a file record. That record belongs to the same extension journal and
+points to immutable bytes in the existing content store.
+
+```mermaid
+flowchart LR
+  subgraph Journal["One SQLite transaction"]
+    Ticket["Ticket and file list"] --> File["File metadata and hash"]
+  end
+  File --> Bytes["Verified content in the project’s asset directory"]
+```
+
+The host writes and verifies the bytes before it commits a reference.
+For these two editor commands it holds the proposed file change until
+Planner saves the ticket. The transaction verifies the owner revision
+and commits both records together. A concurrent change in this owner
+can reject a save even if it affected another ticket. The editor must
+then reload. A failed save can leave unreferenced bytes. Collection,
+power loss during filesystem updates and resumable remote transfers
+still need separate verification.
+
+A file lookup uses the existing record key. Listing a resource’s files
+scans the file key range, filters by scope in SQLite and reads matching
+metadata in batches. The SDK returns the full matching list. The resource
+scope selects the list. The project and extension define who can read a
+file by ID, including an attachment uploaded at project scope.
+
+The generated local project includes the marker that redirects old ticket
+collection reads to the current keys. The reader checks for any remaining
+unmigrated ticket before reporting an empty legacy result. An owner with
+both kinds of ticket still requires migration. The isolated path has no
+general command transaction, collaborative text or relay support for files.

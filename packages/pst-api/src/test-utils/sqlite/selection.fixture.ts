@@ -23,7 +23,7 @@ type Links = { outgoing: boolean; incoming: boolean };
 const forward = [{ sourceField: "dependsOn", relatedField: "id", op: "contains" }];
 const reverse = [{ sourceField: "id", relatedField: "dependsOn", op: "containedBy" }];
 
-// This generated project has no review records, placements, aliases or legacy tickets.
+// This generated project has no review records, aliases or legacy tickets.
 function relationship(selection: StorageRelatedSelection, links: Links, active?: StoragePredicate) {
   if (selection.index === "review-request-state") return false;
   if (!active || !isDeepStrictEqual(selection.where, active) || selection.index !== "ticket-view" || selection.every)
