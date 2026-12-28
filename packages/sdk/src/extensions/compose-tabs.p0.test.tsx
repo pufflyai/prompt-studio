@@ -49,15 +49,33 @@ test("tabs become views, and a tab that only includes a view shows that view", (
     kind: "tabs",
     default: "logs",
     tabs: [
-      { id: "workspaces", title: "Workspaces", icon: "box", view: { kind: "view", id: "cloud.workspaces" } },
+      { id: "workspaces", title: "Workspaces", icon: "box", view: { kind: "view", id: "cloud.tab.workspaces" } },
       { id: "logs", title: "Machine logs", view: logs.ref },
     ],
   });
   expect(cloud.content?.map(({ kind }) => kind)).toEqual(["action", "live", "panel", "body"]);
-  expect(workspaces).toMatchObject({ id: "cloud.workspaces", title: "Workspaces", body: { kind: "dataTable" } });
+  expect(workspaces).toMatchObject({ id: "cloud.tab.workspaces", title: "Workspaces", body: { kind: "dataTable" } });
   expect(workspaces.content?.map(({ kind }) => kind)).toEqual(["action", "panel", "body"]);
-  expect(files.id).toBe("cloud.workspaces.files");
+  expect(files.id).toBe("cloud.tab.workspaces.files");
   expect(included.id).toBe("logs");
+});
+
+test("a section and a panel beside it can use the same id", () => {
+  const views = compose(
+    composed("parcels", () => (
+      <>
+        <Tabs>
+          <Tab id="routes" title="Routes">
+            {table}
+          </Tab>
+        </Tabs>
+        <Panel id="routes" side="right" title="Routes">
+          {table}
+        </Panel>
+      </>
+    )),
+  );
+  expect(views.map(({ id }) => id)).toEqual(["parcels", "parcels.tab.routes", "parcels.routes"]);
 });
 
 test("a page can include a view with tabs as its only content", () => {

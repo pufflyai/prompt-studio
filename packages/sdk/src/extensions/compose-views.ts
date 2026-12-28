@@ -96,13 +96,14 @@ export const composeViews = (
   const addPart = (
     layout: Layout,
     place: string,
-    { id, title, icon, children }: Pick<PanelProps, "id" | "title" | "icon" | "children">,
+    path: string,
+    { title, icon, children }: Pick<PanelProps, "title" | "icon" | "children">,
   ) => {
     const elements = readElements(children, partElements, place);
     const [only] = elements;
     const included = elements.length === 1 && only.name === "Include";
     if (!included && !title) throw new Error(`Give ${place} a title`);
-    const partId = `${layout.view.id}.${id}`;
+    const partId = `${layout.view.id}.${path}`;
     const parts = included
       ? compose((only.props as unknown as IncludeProps).view)
       : arrange({ id: partId, title: title!, icon, ref: { kind: "view", id: partId } }, elements);
@@ -113,7 +114,7 @@ export const composeViews = (
 
   const addPanel = (layout: Layout, { title, icon, children, ...panel }: PanelProps) => {
     const place = `panel "${panel.id}" of view "${layout.view.id}"`;
-    const view = addPart(layout, place, { id: panel.id, title, icon, children });
+    const view = addPart(layout, place, panel.id, { title, icon, children });
     layout.beside.push({ ...panel, kind: "panel", view });
   };
 
@@ -123,7 +124,8 @@ export const composeViews = (
       id: tab.id,
       title: tab.title,
       ...(tab.icon && { icon: tab.icon }),
-      view: addPart(layout, `tab "${tab.id}" of ${place}`, tab),
+      // A panel beside the sections can have the same id as one of them.
+      view: addPart(layout, `tab "${tab.id}" of ${place}`, `tab.${tab.id}`, tab),
     }));
     layout.body = { kind: "tabs", ...(props.default && { default: props.default }), tabs };
     layout.content.push({ kind: "body" });

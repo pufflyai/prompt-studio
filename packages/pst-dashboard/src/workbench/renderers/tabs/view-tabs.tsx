@@ -1,10 +1,10 @@
 import { Box, Flex, Tabs } from "@chakra-ui/react";
-import { resourceKey } from "@pstdio/sdk/extensions";
 import { Header, ScrollArea } from "@pstdio/ui";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import { type ReactNode, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../../model";
 import { isPageContent } from "../../model/registries/pages/page-main";
+import { pageResourceContextKey } from "../../model/registries/pages/page-resource-context";
 import { ControlSlot } from "../../shell/header/control-slot";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
@@ -25,14 +25,15 @@ const sectionInstanceId = (instance: WorkbenchPanelRenderInput["instance"], id: 
 const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
   const [kept, setKept] = useState<string>();
   const ownsPage = !instance.viewPanelPath?.length;
-  const routed = useWorkbenchStore(
-    workbench.pages.store,
-    (state) =>
+  const routed = useWorkbenchStore(workbench.pages.store, (state) => {
+    const page = state.pages[state.activePageId ?? ""];
+    return (
       ownsPage &&
-      isPageContent(state.pages[state.activePageId ?? ""], instance.placementIdentity) &&
-      // Pages of other resources stay mounted behind the open one.
-      resourceKey(state.location?.resource) === resourceKey(instance.resource),
-  );
+      isPageContent(page, instance.placementIdentity) &&
+      // Pages of other resources and documents stay mounted behind the open one.
+      pageResourceContextKey(page, state.location?.resource) === pageResourceContextKey(page, instance.resource)
+    );
+  });
   const routedTab = useWorkbenchStore(workbench.pages.store, (state) => state.location?.tab);
   const selected = routed ? routedTab : kept;
   // Another page's location says nothing about this view, so remember the section before this page is left.
@@ -139,13 +140,13 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
   );
 };
 
-/** Another resource starts with the section its link names, and loads the others again unless the page reuses its view. */
+/** Another resource or document starts with the section its link names, and loads the others again unless the page reuses its view. */
 export const ViewTabs = (props: Props) => {
   const { workbench, instance } = props.input;
   const { resource, placementIdentity: owner } = instance;
-  const reused = useWorkbenchStore(workbench.pages.store, ({ pages }) => {
-    const main = owner?.kind === "page" ? pages[owner.pageId]?.main : undefined;
-    return main?.kind === "view" && main.reuseViewForResources;
-  });
-  return <ViewTabSections key={resource && !reused ? resourceKey(resource) : ""} {...props} />;
+  const page = useWorkbenchStore(workbench.pages.store, ({ pages }) =>
+    owner?.kind === "page" ? pages[owner.pageId] : undefined,
+  );
+  const reused = page?.main.kind === "view" && page.main.reuseViewForResources;
+  return <ViewTabSections key={resource && !reused ? pageResourceContextKey(page, resource) : ""} {...props} />;
 };
