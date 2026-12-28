@@ -214,3 +214,82 @@ test("the prior page remains readable while an asset is checked", async () => {
   expect((await writer.read("a")).asset).toEqual(asset);
   expect(db.page(3).rows).toHaveLength(2);
 });
+
+test("a tombstone cannot hide a new missing reference or oversized value", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  await db.commit(create);
+  const before = db.page(3);
+  const asset = { sha256: "f".repeat(64), mediaType: "image/png", byteLength: 43 };
+  const sibling = { recordId: "b", deleted: true };
+  await expect(
+    db.commit({
+      operationId: "lost asset",
+      edits: [sibling, { recordId: "a", deleted: true, asset }],
+    }),
+  ).rejects.toThrow("missing asset");
+  await expect(
+    db.commit({
+      operationId: "too large",
+      edits: [sibling, { recordId: "a", deleted: true, replace: "x".repeat(262144) }],
+    }),
+  ).rejects.toThrow("limit");
+  expect(db.page(3)).toEqual(before);
+  expect(db.pending(10)).toHaveLength(1);
+});
+
+test("an unrelated edit cannot restart asset verification", async () => {
+  using fixture = setup();
+  const { db, options } = fixture;
+  await db.commit(create);
+  let checks = 0;
+  using other = openRecordStore({
+    ...options,
+    verifyComplete: async () => {
+      if (++checks > 1) throw Error("unnecessary repeat");
+      await db.commit({ operationId: "other", edits: [{ recordId: "c", deleted: true }] });
+    },
+  });
+  const asset = { sha256: "b".repeat(64), mediaType: "image/png", byteLength: 1 };
+  await other.commit({ operationId: "slow", edits: [{ recordId: "a", asset }] });
+  expect(checks).toBe(1);
+  expect(db.pending(10).map((operation) => operation.operationId)).toEqual(["create", "other", "slow"]);
+  expect((await db.read("a")).asset).toEqual(asset);
+});
+
+test("readers see the previous snapshot while a second projection is being written", async () => {
+  using fixture = setup();
+  const { db, options } = fixture;
+  await db.commit(create);
+  const before = db.page(3);
+  let writes = 0;
+  using writer = openRecordStore({
+    ...options,
+    project: (value) => {
+      if (++writes === 2) expect(db.page(3)).toEqual(before);
+      return project(value);
+    },
+  });
+  await writer.commit({
+    operationId: "pair",
+    edits: ["b", "a"].map((recordId) => ({ recordId, set: { "/name": "new" } })),
+  });
+  expect(writes).toBe(2);
+  expect(
+    db
+      .page(3)
+      .rows.slice(0, 2)
+      .map((row) => row.fields),
+  ).toEqual([{ name: "new" }, { name: "new" }]);
+});
+
+test("a layout with too many distinct groups fails instead of returning partial counts", async () => {
+  using fixture = setup();
+  const { db } = fixture;
+  const edits = Array.from({ length: 501 }, (_, n) => ({
+    recordId: String(n),
+    replace: { position: "1", name: String(n), status: String(n) },
+  }));
+  await db.commit({ operationId: "categories", edits });
+  expect(() => db.page(1)).toThrow("group limit");
+});

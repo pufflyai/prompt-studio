@@ -11,6 +11,7 @@ import {
 } from "pst-sync/records";
 import {
   type Asset,
+  assertStorageLimits,
   assetSchema,
   fingerprint,
   type Json,
@@ -82,11 +83,28 @@ function rebuild(db: Database, project: Options["project"]) {
   }
 }
 
-const assetsFor = (records: OrderedRecord[]) =>
-  records.flatMap((record) => {
+// A delete may supply new content. The ordered tombstone retains that body
+// for restore, so validate newly written bytes even when no card is visible.
+function assetsFor(records: OrderedRecord[], operation: OrderedOperation) {
+  const changes = new Set(operation.edits.filter((edit) => edit.changes.length).map((edit) => edit.recordId));
+  const saved = records.filter((record) => !record.deleted || changes.has(record.recordId));
+  if (saved.some((record) => record.deleted))
+    assertStorageLimits(saved.map((record) => ({ recordId: record.recordId, deleted: false, ...orderedBody(record) })));
+  return saved.flatMap((record) => {
     const body = orderedBody(record);
-    return !record.deleted && body.asset ? [assetSchema.parse(body.asset)] : [];
+    return body.asset ? [assetSchema.parse(body.asset)] : [];
   });
+}
+
+function groupCounts(db: Database) {
+  const groups = db
+    .query<{ group: string; count: number }, [number]>(
+      "SELECT category AS [group],count(*) AS count FROM projection GROUP BY category ORDER BY category LIMIT ?",
+    )
+    .all(storageLimits.queryLimit + 1);
+  if (groups.length > storageLimits.queryLimit) throw Error("Projection exceeds group limit");
+  return groups;
+}
 const outcome = (pending: boolean) => ({ state: pending ? ("pending" as const) : ("refused" as const) });
 
 // Internal disk trial for structured records. It never opens the application's PGlite home.
@@ -126,18 +144,26 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
   const publish = projectionWriter(db, project);
   const prepare = db.transaction((group: GroupCommit) => {
     const current = new Map<string, OrderedRecord>();
+    const source = new Map<string, string | undefined>();
     const prior = seen.get(key(group.operationId));
     if (!prior)
       for (const { recordId } of group.edits) {
-        const value = get(recordId);
-        if (value) current.set(recordId, value);
+        const body = lookup.get(key(recordId))?.body;
+        source.set(recordId, body);
+        if (body) current.set(recordId, JSON.parse(body) as OrderedRecord);
       }
-    return { prior, current, at: revision() };
+    return { prior, current, source, at: revision() };
   });
+  const changed = (input: ReturnType<typeof prepare>, id: string) => {
+    if (input.at === revision()) return false;
+    if (seen.get(id)) return true;
+    for (const [recordId, body] of input.source) if (lookup.get(recordId)?.body !== body) return true;
+    return false;
+  };
   // Never hold the write lock across async asset verification or envelope compilation.
   const persist = db.transaction(
-    (at: string, request: string, operation: OrderedOperation, records: OrderedRecord[]) => {
-      if (at !== revision()) return false;
+    (snapshot: ReturnType<typeof prepare>, request: string, operation: OrderedOperation, records: OrderedRecord[]) => {
+      if (changed(snapshot, operation.operationId)) return false;
       for (const record of records) {
         save.run(key(record.recordId), JSON.stringify(record));
         publish(record);
@@ -152,8 +178,9 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
     if (group.edits.some((edit) => edit.text || edit.shared?.some((change) => change.kind.startsWith("text."))))
       throw Error("Collaborative text requires file storage");
     const request = await fingerprint(jsonSchema.parse(group));
-    for (;;) {
-      const { prior, current, at } = prepare(group);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const snapshot = prepare(group);
+      const { prior, current } = snapshot;
       if (prior) {
         if (prior.request !== request) throw Error("Operation identity reused with changed payload");
         return outcome(prior.envelope !== null);
@@ -161,10 +188,11 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
 
       const operation = await compileOrderedGroup(group, current);
       const records = await projectBoundedOrderedOperation(current, operation);
-      const assets = assetsFor(records);
+      const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
-      if (persist.immediate(at, request, operation, records)) return outcome(records.length > 0);
+      if (persist.immediate(snapshot, request, operation, records)) return outcome(records.length > 0);
     }
+    throw Error("Concurrent edits prevented save. Retry with the same operation ID.");
   };
   const page = db.transaction((limit: number, after?: Cursor) => {
     const at = revision();
@@ -180,11 +208,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       revision: at,
       next,
       rows: rows.slice(0, limit).map((r) => ({ id: r.id, fields: JSON.parse(r.fields) as Json })),
-      groups: db
-        .query<{ group: string; count: number }, []>(
-          "SELECT category AS [group],count(*) AS count FROM projection GROUP BY category ORDER BY category",
-        )
-        .all(),
+      groups: groupCounts(db),
     };
   });
   const pending = (limit: number) =>
