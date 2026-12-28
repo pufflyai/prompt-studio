@@ -6,6 +6,7 @@ import { operationAssets } from "../../services/extension-storage/ordered-assets
 import { decodeOrderedJson } from "../../services/extension-storage/ordered-sql";
 import { decodeProjectionValue } from "../../services/extension-storage/record-projection-codec";
 import { catalogState } from "./catalog";
+import { verifyDocumentFiles } from "./documents";
 import { type Roots, verifyCoreFiles } from "./files";
 
 type Verify = (owner: { workbenchId: string; extensionId: string }, asset: Asset) => Promise<void>;
@@ -92,6 +93,7 @@ export async function inventoryHome(pg: PGlite, verify: Verify, roots?: Roots) {
       "SELECT count(*)::int AS count FROM operations WHERE envelope IS NOT NULL AND settled_epoch IS NULL",
     );
     await verifyCoreFiles(tx, roots);
+    await verifyDocumentFiles(tx, roots);
     return { ...(await catalogState(tx)), tables, pending: pending.rows[0]!.count, assets: await assets(tx, verify) };
   });
 }

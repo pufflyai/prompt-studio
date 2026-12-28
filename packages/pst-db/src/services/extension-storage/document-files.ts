@@ -130,6 +130,12 @@ const retainMemory = (memory: Map<string, Uint8Array>, prefix: string, retained:
   }
 };
 
+export const documentFilePath = (projectId: string, id: number, kind: Kind, sha256: string) => {
+  if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-f0-9]{64}$/.test(sha256))
+    throw new Error("Invalid document file address");
+  return join(segment(projectId), String(id), `${kind}-${sha256}.${kind === "head" ? "json" : "bin"}`);
+};
+
 /** The committed head reaches a folded snapshot and at most 127 updates. Each immutable
  * object is flushed before the head, and the head before SQL. Collection keeps only objects
  * reachable from committed heads and pending file copies, while holding the transaction queue. */
@@ -147,11 +153,6 @@ export const createDocumentFiles = (root?: string) => {
     );
     return result;
   };
-  const key = (projectId: string, id: number, kind: Kind, sha256: string) => {
-    if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-f0-9]{64}$/.test(sha256))
-      throw new Error("Invalid document file address");
-    return join(segment(projectId), String(id), `${kind}-${sha256}.${kind === "head" ? "json" : "bin"}`);
-  };
   const put = async (
     projectId: string,
     id: number,
@@ -162,7 +163,7 @@ export const createDocumentFiles = (root?: string) => {
   ) => {
     const content = new Uint8Array(bytes);
     const reference = { sha256: hash(content), bytes: content.length };
-    const address = key(projectId, id, kind, reference.sha256);
+    const address = documentFilePath(projectId, id, kind, reference.sha256);
     if (!root) {
       memory.set(address, content);
       return reference;
@@ -197,7 +198,7 @@ export const createDocumentFiles = (root?: string) => {
   };
   const read = async (projectId: string, id: number, kind: Kind, reference: DocumentFileReference) => {
     if (!referenceValid(reference)) throw new Error("Invalid document file reference");
-    const address = key(projectId, id, kind, reference.sha256);
+    const address = documentFilePath(projectId, id, kind, reference.sha256);
     const bytes = root ? await readFile(join(root, address)) : memory.get(address);
     if (!bytes) throw new Error("A saved document file is missing");
     if (bytes.length !== reference.bytes || hash(bytes) !== reference.sha256)

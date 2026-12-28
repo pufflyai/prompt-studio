@@ -254,6 +254,12 @@ or conversion entry point.
    positions. Check relocated core files against their sizes and hashes.
    Reject missing hashes and paths outside the offline copy. The inventory
    covers explicit record assets, retained bases and pending asset edits.
+   For document rows, require the restored home. Verify each committed
+   metadata file against its revision and digest, then stream and hash
+   its snapshot, update tail, operation history and both referenced file
+   copies. Only metadata up to 64 KiB is supported in this experiment.
+   These checks establish byte integrity. Opening and editing the restored
+   documents still requires a separate application test.
    Embedded links, transfer staging and recovery references need separate checks.
    It does not prove that the candidate implements the corresponding services.
 5. If ownership is uncertain, stop staging. Restore the verified backup into
