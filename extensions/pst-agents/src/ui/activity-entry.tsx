@@ -152,6 +152,7 @@ export function AgentActivity(props: ScreenProps) {
       onEditSend={messages.edit}
       name={query.data?.agent.name ?? "Supervisor"}
       drafts={messages.drafts}
+      editing={messages.editing}
       queryThread={queryThread}
       loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { wakeRunId } from "../storage";
-import { createTaskSender, errorMessage, isUndelivered, type PendingMessage } from "./model";
+import { errorMessage, isUndelivered, type PendingMessage } from "./model";
 import { type ScreenProps, useDraftGuard } from "./shared";
 
 interface SendMessagesOptions extends Pick<ScreenProps, "client" | "t"> {
@@ -20,9 +20,7 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
   const [sentKey, setSentKey] = useState<string>();
   const [uploaded] = useState(() => new WeakMap<File, { fileId: string; name: string }>());
   const [queues] = useState(() => new Map<string, Promise<void>>());
-  const [sendTask] = useState(() =>
-    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), refresh),
-  );
+  const [editing, setEditing] = useState<string>();
   useDraftGuard(
     sending > 0 ||
       pending.some((message) => message.error) ||
@@ -58,20 +56,26 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
   }
 
   async function deliver(message: PendingMessage) {
-    const { key, threadId } = message;
+    const { key, requestKey, threadId, prompt } = message;
+    let refused = false;
     let { id } = message;
-    const update = (change: Partial<PendingMessage>) =>
-      setPending((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)));
     try {
+      id = await wakeRunId(agentId, requestKey);
+      setPending((current) => current.map((item) => (item.key === key ? { ...item, id } : item)));
       const attachments = await attach(message.files);
-      const result = await sendTask(message.prompt, true, threadId, attachments, async (requestKey) => {
-        id = await wakeRunId(agentId, requestKey);
-        update({ id });
+      const result = await client.commands["ui.activity.submit"]({
+        agentId,
+        key: requestKey,
+        prompt,
+        threadId,
+        ...(attachments.length ? { attachments } : {}),
       });
-      if (!result?.requestId)
-        throw new Error(result?.reason ?? t("agents.sendRefused", "Supervisor did not accept this message."));
+      refused = result.status === "refused";
+      if (!result.requestId)
+        throw new Error(result.reason ?? t("agents.sendRefused", "Supervisor did not accept this message."));
+      void refresh();
     } catch (cause) {
-      const failed = { ...message, id, error: errorMessage(cause) };
+      const failed = { ...message, id, refused, error: errorMessage(cause) };
       setPending((current) =>
         [...current.filter((item) => item.key !== key), failed].sort((a, b) => a.createdAt - b.createdAt),
       );
@@ -97,7 +101,16 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
     const field = threadId ?? "";
     const key = crypto.randomUUID();
     const prompt = draft || t("agents.filesOnly", "Files attached.");
-    const message = { key, id: key, threadId, draft, prompt, files: files[field] ?? [], createdAt: Date.now() };
+    const message = {
+      key,
+      requestKey: key,
+      id: key,
+      threadId,
+      draft,
+      prompt,
+      files: files[field] ?? [],
+      createdAt: Date.now(),
+    };
     setPending((current) => [...current, message]);
     setSentKey(key);
     setDrafts((current) => ({ ...current, [field]: "" }));
@@ -105,11 +118,11 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
     enqueue(message);
   }
 
-  // The same text and files reuse their request key, so a message that did arrive is not sent twice.
   function retry(key: string) {
     const failed = pending.find((message) => message.key === key);
     if (!enabled || !failed?.error) return;
-    const message = { ...failed, id: key, error: undefined };
+    const renewed = failed.refused ? { requestKey: crypto.randomUUID(), id: key } : {};
+    const message = { ...failed, ...renewed, error: undefined, refused: undefined };
     setPending((current) => current.map((item) => (item.key === key ? message : item)));
     enqueue(message);
   }
@@ -119,6 +132,7 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
     if (!message?.error) return;
     const field = message.threadId ?? "";
     setPending((current) => current.filter((item) => item.key !== key));
+    setEditing(field);
     setDrafts((current) => ({
       ...current,
       [field]: [message.draft, current[field]].filter((text) => text?.trim()).join("\n\n"),
@@ -134,7 +148,11 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
     send,
     retry,
     edit,
-    setDraft: (value: string, key = "") => setDrafts((current) => ({ ...current, [key]: value })),
+    editing,
+    setDraft: (value: string, key = "") => {
+      setEditing(undefined);
+      setDrafts((current) => ({ ...current, [key]: value }));
+    },
     setFiles: (list: File[], key = "") => setFiles((current) => ({ ...current, [key]: list })),
   };
 }

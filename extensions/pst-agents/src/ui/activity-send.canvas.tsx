@@ -26,7 +26,10 @@ const turn = (id: string, markdown: string, extra: Partial<ActivityTurn> = {}): 
   ...extra,
 });
 
-/** Activity with a slow stand-in host. A message that contains "fail" fails until it is sent again with the same request key. */
+/**
+ * Activity with a slow stand-in host. A message that contains "fail" fails until it is sent again with the same request key.
+ * The first message that contains "refuse" is refused for good, so sending it again needs a new request key.
+ */
 function createSlowHost(): Client {
   const rows = [
     turn("release", "Is the release ready?", {
@@ -36,6 +39,7 @@ function createSlowHost(): Client {
   ];
   const listeners = new Set<() => void>();
   const failed = new Set<string>();
+  let refusedKey: string | undefined;
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const commands = {
     "ui.activity.list": async () => ({
@@ -52,6 +56,10 @@ function createSlowHost(): Client {
       if (input.prompt.includes("fail") && !failed.has(input.key)) {
         failed.add(input.key);
         throw new Error("Supervisor is offline.");
+      }
+      if (input.prompt.includes("refuse")) {
+        refusedKey ??= input.key;
+        if (refusedKey === input.key) return { id: input.key, status: "refused", reason: "The model is not set up." };
       }
       const id = await wakeRunId(input.agentId, input.key);
       const root = rows.find((row) => row.id === input.threadId);

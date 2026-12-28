@@ -74,8 +74,43 @@ test("a reply that cannot be sent stays in its thread while the reader keeps typ
 
   await preview.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(prompts).toHaveCount(2);
+  await expect(reply).toBeFocused();
   await expect(reply).toContainText("Second fail");
   await expect(reply).toContainText(text);
+});
+
+test("the same message sent twice arrives twice, each retried on its own", async ({ page }) => {
+  const preview = await openCanvasPreview(page, canvas);
+  const composer = preview.getByRole("textbox", { name: /Message Supervisor/ });
+  const problems = preview.getByRole("alert").filter({ hasText: "Not sent. Supervisor is offline." });
+  await composer.click();
+  for (let count = 0; count < 2; count++) {
+    await expect(composer).toHaveText("");
+    await expect(composer).toBeFocused();
+    await page.keyboard.type("Same fail");
+    await page.keyboard.press("Enter");
+  }
+  await expect(problems).toHaveCount(2);
+
+  await preview.getByRole("button", { name: "Retry" }).last().click();
+  await expect(preview.getByText("Supervisor is typing")).toHaveCount(1);
+  await expect(problems).toHaveCount(1);
+  await preview.getByRole("button", { name: "Retry" }).click();
+  await expect(preview.getByText("Supervisor is typing")).toHaveCount(2);
+  await expect(problems).toHaveCount(0);
+  await expect(preview.locator('[data-activity-part="prompt"]')).toHaveCount(3);
+});
+
+test("a refused message can be sent again as a new request", async ({ page }) => {
+  const preview = await openCanvasPreview(page, canvas);
+  await preview.getByRole("textbox", { name: /Message Supervisor/ }).click();
+  await page.keyboard.type("Please refuse this");
+  await page.keyboard.press("Enter");
+  const problem = preview.getByRole("alert").filter({ hasText: "Not sent. The model is not set up." });
+  await expect(problem).toBeVisible();
+  await preview.getByRole("button", { name: "Retry" }).click();
+  await expect(preview.getByText("Supervisor is typing")).toBeVisible();
+  await expect(problem).toHaveCount(0);
 });
 
 test("a message that finishes sending leaves the reader where they scrolled", async ({ page }) => {

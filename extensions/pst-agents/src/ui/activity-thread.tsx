@@ -128,9 +128,11 @@ function RunStatus({ item, view }: { item: ActivityTurn; view: ActivityViewProps
           <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onRetrySend?.(sendKey)}>
             {t("agents.retry", "Retry")}
           </Button>
-          <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onEditSend?.(sendKey)}>
-            {t("agents.editMessage", "Edit")}
-          </Button>
+          {item.canEdit && (
+            <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onEditSend?.(sendKey)}>
+              {t("agents.editMessage", "Edit")}
+            </Button>
+          )}
         </HStack>
       </HStack>
     );
@@ -141,6 +143,11 @@ function RunStatus({ item, view }: { item: ActivityTurn; view: ActivityViewProps
         {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
         <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
       </HStack>
+      {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
+        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.fullAnswer", "Read full answer ↗")}
+        </Button>
+      )}
       {item.needsResolution && (
         <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
           {t("agents.reviewActivity", "Review task")}

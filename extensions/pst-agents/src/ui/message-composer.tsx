@@ -96,6 +96,7 @@ export function MessageComposer({ view, threadId }: { view: ActivityViewProps; t
             flex="1"
             minW="0"
             value={drafts[id] ?? ""}
+            autoFocus={view.editing === id}
             disabled={busy}
             onChange={(value) => onDraft(value, threadId)}
             onSubmit={submit}

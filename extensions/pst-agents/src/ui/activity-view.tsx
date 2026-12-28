@@ -25,6 +25,8 @@ export interface ActivityTurn {
   sendKey?: string;
   /** Why the message could not be sent. */
   unsent?: string;
+  /** The unsent message can return to its field. */
+  canEdit?: boolean;
   opening?: RunMessage;
   posts?: RunMessage[];
   answer: { text: string; createdAt?: number; truncated: boolean } | null;
@@ -49,6 +51,8 @@ export interface ActivityViewProps {
   onEditSend?(sendKey: string): void;
   name: string;
   drafts: Record<string, string>;
+  /** The field that just received an unsent message to edit, and takes focus. */
+  editing?: string;
   files: Record<string, File[]>;
   readImage?: ReadImage;
   onFiles(files: File[], threadId?: string): void;

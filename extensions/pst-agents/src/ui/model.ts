@@ -8,70 +8,6 @@ export function mergePage<T extends { id: string }>(fresh: readonly T[], retaine
   return [...fresh, ...retained.filter((item) => !ids.has(item.id))];
 }
 
-type Attachment = { fileId: string; name: string };
-type Task = { key: string; prompt: string; threadId?: string; attachments?: Attachment[] };
-
-type Attempt = { task: Task; started: number; failed: number };
-
-function takeAttempt(failed: Attempt[], prompt: string, threadId: string | undefined, attachments: Attachment[]) {
-  const index = failed.findIndex(
-    ({ task }) => task.prompt === prompt && JSON.stringify(task.attachments ?? []) === JSON.stringify(attachments),
-  );
-  const retry = index >= 0 ? failed.splice(index, 1)[0] : undefined;
-  const task = retry?.task ?? {
-    key: crypto.randomUUID(),
-    prompt,
-    threadId,
-    ...(attachments.length ? { attachments } : {}),
-  };
-  return { task, retry };
-}
-
-export function createTaskSender<T extends { requestId?: string; status?: string }>(
-  submit: (input: Task) => Promise<T>,
-  refresh?: () => Promise<void>,
-) {
-  const attempts = new Map<string | undefined, Attempt[]>();
-  let sequence = 0;
-  let starting = false;
-  return async (
-    prompt: string,
-    enabled: boolean,
-    threadId?: string,
-    attachments: Attachment[] = [],
-    onKey?: (key: string) => Promise<void>,
-  ) => {
-    if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
-    if (!threadId && starting) return;
-    const failed = attempts.get(threadId) ?? [];
-    const { task, retry } = takeAttempt(failed, prompt, threadId, attachments);
-    const started = retry?.started ?? ++sequence;
-    if (!threadId) starting = true;
-    const retain = () =>
-      attempts.set(threadId, (attempts.get(threadId) ?? []).concat({ task, started, failed: ++sequence }));
-    try {
-      await onKey?.(task.key);
-      const result = await submit(task);
-      if (!result.requestId) {
-        if (result.status !== "refused") retain();
-        return result;
-      }
-      // Only an accepted replacement retires earlier failures. Keep attempts
-      // that were still in flight when this draft was first submitted.
-      const remaining = attempts.get(threadId)?.filter((attempt) => attempt.failed > started);
-      if (remaining?.length) attempts.set(threadId, remaining);
-      else attempts.delete(threadId);
-      void refresh?.();
-      return result;
-    } catch (error) {
-      retain();
-      throw error;
-    } finally {
-      if (!threadId) starting = false;
-    }
-  };
-}
-
 export function errorMessage(cause: unknown) {
   if (cause instanceof Error) return cause.message.trim() || "Something went wrong. Try again.";
   return String(cause).trim() || "Error";
@@ -308,7 +244,9 @@ export function mergeActivity(runs: ActivityTurn[], sessions: { turns: ActivityT
 export interface PendingMessage {
   /** Identifies this message across attempts. */
   key: string;
-  /** The run ID once the request key is chosen. Until then, the same as `key`. */
+  /** Belongs to this message alone. A retry reuses it, so a message that did arrive is not sent twice. */
+  requestKey: string;
+  /** The ID its run has or will have. */
   id: string;
   threadId?: string;
   /** What the person typed. Empty for files alone. */
@@ -318,6 +256,8 @@ export interface PendingMessage {
   createdAt: number;
   /** Why the last attempt failed. */
   error?: string;
+  /** Supervisor turned the request down. Sending again needs a new request. */
+  refused?: boolean;
 }
 
 /** A saved run whose message has not reached a session. */
@@ -326,6 +266,9 @@ export const isUndelivered = (status: string) => status === "refused" || status 
 // Show messages that are still being sent at the end of their thread, as if they had already arrived.
 export function withPending(saved: ActivityTurn[], pending: readonly PendingMessage[], queryThread?: string) {
   if (!pending.length) return saved;
+  // A conversation that no longer takes replies has no field to edit in.
+  const hasField = (threadId: string, replyTo?: string) =>
+    !replyTo || saved.some((item) => item.threadId === threadId && item.canReply);
   const byId = new Map(pending.map((message) => [message.id, message]));
   const items = saved.map((item): ActivityTurn => {
     const message = byId.get(item.id);
@@ -333,7 +276,9 @@ export function withPending(saved: ActivityTurn[], pending: readonly PendingMess
     const sendKey = message.key;
     // The run is saved before its session accepts it. That is not a problem to report yet.
     if (!message.error) return { ...item, sendKey, status: "submitting", needsResolution: false };
-    return { ...item, sendKey, unsent: message.error };
+    // An unconfirmed message may still have arrived, so it can only be sent again as it is.
+    const canEdit = item.status === "refused" && hasField(item.threadId, message.threadId);
+    return { ...item, sendKey, unsent: message.error, canEdit };
   });
   const known = new Set(items.map((item) => item.id));
   const threadStarts = new Map(items.map((item) => [item.threadId, item.threadCreatedAt]));
@@ -346,6 +291,7 @@ export function withPending(saved: ActivityTurn[], pending: readonly PendingMess
       id,
       sendKey: key,
       unsent: error,
+      canEdit: hasField(threadId ?? id, threadId),
       threadId: threadId ?? id,
       threadCreatedAt: (threadId && threadStarts.get(threadId)) || new Date(latest).toISOString(),
       actor: { name: "You" },
