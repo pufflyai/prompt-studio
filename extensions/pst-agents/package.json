@@ -23,8 +23,8 @@
   "dependencies": {
     "@chakra-ui/react": "^3.21.0",
     "@emotion/react": "^11.0.0",
-    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
-    "@pstdio/ui": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/sdk": "0.54.0-preview.sha-3462cf4e011e8ea7743a82a58985d7c26cb6fffe",
+    "@pstdio/ui": "0.54.0-preview.sha-3462cf4e011e8ea7743a82a58985d7c26cb6fffe",
     "@tanstack/react-query": "^5.90.21",
     "prismjs": "^1.30.0",
     "react": "19.2.4",

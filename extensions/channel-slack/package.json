@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@chat-adapter/slack": "4.47.0",
-    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/sdk": "0.54.0-preview.sha-3462cf4e011e8ea7743a82a58985d7c26cb6fffe",
     "@slack/socket-mode": "2.0.7",
     "@slack/web-api": "7.18.0",
     "chat": "4.47.0",
