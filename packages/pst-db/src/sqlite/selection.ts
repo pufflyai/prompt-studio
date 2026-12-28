@@ -95,5 +95,26 @@ export function selectionReader(db: Database, revision: () => string) {
       const next = rows.length > size ? { instant: last.instant, position: last.position, id: last.id } : undefined;
       return { next, rows: rows.slice(0, size).map(({ fields, id }) => ({ id, fields: JSON.parse(fields) as Json })) };
     });
-  return { aggregate, ordered };
+  const projected = db.query<{ fields: string }, [string]>("SELECT fields FROM projection WHERE id=?");
+  const get = (id: string) => {
+    const row = projected.get(id);
+    return row ? (JSON.parse(row.fields) as Json) : undefined;
+  };
+  // Read only the relationship keys, never the projected card, for filtering.
+  const link = db.query<{ keys: string }, [string, string, string, string]>(
+    "SELECT json_array(fields->?2,fields->?3,fields->?4) AS keys FROM projection WHERE id=?1",
+  );
+  const keys = (id: string, paths: [string, string, string]) => {
+    const row = link.get(id, ...paths);
+    return row ? (JSON.parse(row.keys) as Json[]) : undefined;
+  };
+  // Bun forbids re-entering the connection from a SQL function. Stream
+  // references before the statement. Neither titles nor reasons accumulate.
+  function* references(path: string) {
+    const statement = db.query<{ value: string }, [string]>(
+      "SELECT json_extract(fields,?1) AS value FROM projection WHERE json_type(fields,?1)='text'",
+    );
+    for (const row of statement.iterate(path)) yield row.value;
+  }
+  return { aggregate, ordered, get, keys, references };
 }

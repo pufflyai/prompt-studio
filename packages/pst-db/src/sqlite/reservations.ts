@@ -79,6 +79,13 @@ export function openReservations({ path, scope, prefix, kind, first, authority }
   return {
     incarnation: db.incarnation,
     identity,
+    // This owner's numbers are immutable, unique and have no aliases.
+    resolve(shorthand: string) {
+      if (!shorthand.startsWith(`${prefix}-`)) return;
+      const value = Number(shorthand.slice(prefix.length + 1));
+      if (!Number.isSafeInteger(value) || value < first || shorthand !== `${prefix}-${value}`) return;
+      return db.firstAt(String(value).padStart(16, "0"));
+    },
     reserve,
     allocate: async (idPrefix?: string) => (await reserve([createStorageId(idPrefix)]))[0]!,
     pending: db.pending,

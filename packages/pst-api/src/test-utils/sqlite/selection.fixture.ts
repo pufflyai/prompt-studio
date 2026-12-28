@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { dependencyOnlyBlocker } from "planner/testing/records";
 import type { openRecordStore } from "pst-db/test-fixtures";
 import {
   aggregateOptions,
@@ -15,15 +16,14 @@ import type {
   StorageRelatedSelection,
 } from "pst-sync-contracts";
 
-import { projectedFields } from "./metadata.fixture";
+import type { TicketLookup } from "./ticket-lookup.fixture";
 
 type Store = ReturnType<typeof openRecordStore>;
 type Links = { outgoing: boolean; incoming: boolean };
 const forward = [{ sourceField: "dependsOn", relatedField: "id", op: "contains" }];
 const reverse = [{ sourceField: "id", relatedField: "dependsOn", op: "containedBy" }];
 
-// Only the generated project's flat tickets can participate. There are no
-// review records, placements, aliases, blocked reasons or legacy tickets.
+// This generated project has no review records, placements, aliases or legacy tickets.
 function relationship(selection: StorageRelatedSelection, links: Links, active?: StoragePredicate) {
   if (selection.index === "review-request-state") return false;
   if (!active || !isDeepStrictEqual(selection.where, active) || selection.index !== "ticket-view" || selection.every)
@@ -46,17 +46,25 @@ function activeTickets(where?: StoragePredicate): StoragePredicate | undefined {
 
 // Reuse the contract's predicate, expression and type semantics for projected
 // values. Each callback sees one summary, never an ordered record or file body.
-export function selection(index: StorageRecordIndex, where?: StoragePredicate, group?: string | string[]) {
+export function selection(
+  lookup: TicketLookup,
+  index: StorageRecordIndex,
+  where?: StoragePredicate,
+  group?: string | string[],
+) {
   const active = (Array.isArray(group) ? group.includes("needsAttention") : group === "needsAttention")
     ? activeTickets(index.fields.needsAttention?.cases?.[0]?.when)
     : undefined;
+  lookup.prepare(index, where, group, !!active);
   const select = (value: Json, links: Links) => {
     const fields = value as Record<string, Json>;
     const related = (_: StorageRecordIndex, _value: Json, condition: StorageRelatedSelection) =>
-      relationship(condition, links, active);
+      condition.every && isDeepStrictEqual({ exists: condition }, dependencyOnlyBlocker)
+        ? lookup.dependencyOnly(fields)
+        : relationship(condition, links, active);
     const get = (name: string, up = 0): Json | undefined => {
       if (up) throw Error("Unsupported parent");
-      if (projectedFields.has(name)) return fields[name];
+      if (lookup.supports(name)) return lookup.field(fields, name);
       if (name === "deadlineId") return;
       const field = queryField(index, name);
       if (field.cases) {
@@ -86,11 +94,16 @@ export function selection(index: StorageRecordIndex, where?: StoragePredicate, g
   return { select, relation };
 }
 
-export function filteredAggregate(db: Store, q: StorageAggregateQuery, index: StorageRecordIndex) {
+export function filteredAggregate(
+  db: Store,
+  lookup: TicketLookup,
+  q: StorageAggregateQuery,
+  index: StorageRecordIndex,
+) {
   const { groupBy, groupLimit } = aggregateOptions(index, q);
 
   const revision = db.revision();
-  const buckets = db.selection.aggregate(selection(index, q.where, q.groupBy), groupLimit ?? 500);
+  const buckets = db.selection.aggregate(selection(lookup, index, q.where, q.groupBy), groupLimit ?? 500);
   if (db.revision() !== revision) throw Error("Stale counts");
   const groups = groupBy.length ? buckets.sort((a, b) => compareAggregateGroups(q, a.value, b.value)) : [];
   return { revision, count: buckets.reduce((sum, row) => sum + row.count, 0), groups };

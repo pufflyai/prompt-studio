@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_TAGS } from "planner/testing/records";
 import type { CollectionPage, KanbanRendererQueryParams } from "pst-api-contracts/extension-kernel";
+import { openRecordStore } from "pst-db/test-fixtures";
 import { closeBackendWorkers, stopExtensionPreparation } from "pst-extensions";
 import { createCommandProject } from "./command-host.fixture";
 import { openDispatch } from "./dispatch.fixture";
-import { ticket } from "./planner-host.fixture";
+import { projectCard, ticket } from "./planner-host.fixture";
 
 function card(i: number) {
   const row = ticket(i);
@@ -103,6 +104,74 @@ test("the Planner view worker returns a continuation and keeps a moved search re
       id: "row-978",
       attributes: { status: "in-progress" },
     });
+  } finally {
+    await Promise.all([closeBackendWorkers(), stopExtensionPreparation()]);
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);
+test("the worker searches through off-page parents and resolves blockers without leaking stale paths", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-tree-"));
+  const seed = (i: number) => {
+    const row = card(i);
+    const parentId = [null, "row-0", "row-1", "unknown", "row-5", "row-4", null, null, null, null][i];
+    const waiting = i >= 7 ? "Complete P-7006 before implementing this dependent contract." : null;
+    const blockedReason = i === 2 ? "Needs a decision" : waiting;
+    return {
+      ...row,
+      replace: {
+        ...row.replace,
+        parentId,
+        statusId: i === 6 ? "done" : "ready",
+        blockedReason,
+        dependsOn: ({ 7: ["row-6"], 8: ["p-7006"] } as Record<number, string[]>)[i] ?? [],
+      },
+    };
+  };
+  try {
+    await createCommandProject(root, 10, { ticket: seed, tags: DEFAULT_TAGS.map((seed) => seed()) });
+    {
+      await using app = await openDispatch(root);
+      const result = await app.query(view("P-7000", 1));
+      expect(result.page?.filteredTotal).toBe(3);
+      expect(result.rows[0]).toMatchObject({ id: "row-2", attributes: { id: "P-7000 / P-7001 / P-7002" } });
+      expect(result.rows[0]?.resource).toMatchObject({
+        metadata: { resourceParent: { id: "row-1", metadata: { resourceParent: { id: "row-0" } } } },
+      });
+      const missing = await app.query(view("P-7003", 1));
+      expect(missing.rows[0]?.attributes.id).toBe("P-7003");
+      const cycle = await app.query(view("P-7004", 2));
+      expect(cycle.rows.map((row) => row.attributes.id)).toEqual(["P-7004 / P-7005", "P-7005 / P-7004"]);
+      const counts = await app.query(view("", 0));
+      expect(counts.page?.statistics?.needsAttention).toMatchObject({
+        values: expect.arrayContaining([
+          expect.objectContaining({ label: "yes", count: 2 }),
+          expect.objectContaining({ label: "no", count: 7 }),
+        ]),
+      });
+    }
+    // Inject an ancestor edit at the record boundary. The command adapter
+    // deliberately accepts status moves only. Leave row-2 untouched.
+    {
+      using writer = openRecordStore({
+        authority: "local",
+        scope: { workbenchId: "p", extensionId: "pstdio.planner", accountId: "account" },
+        path: join(root, "records.sqlite"),
+        layout: "cards/3",
+        project: projectCard((id) => (id === "row-1" ? { shorthand: "P-7001" } : null)),
+        verifyComplete: async () => {
+          throw Error("unexpected asset");
+        },
+      });
+      const before = await writer.read(ticket(2).recordId);
+      await writer.commit({
+        operationId: "reparent",
+        edits: [{ recordId: ticket(1).recordId, set: { "/parentId": "row-3" } }],
+      });
+      expect(await writer.read(ticket(2).recordId)).toEqual(before);
+    }
+    await using reopened = await openDispatch(root);
+    expect((await reopened.query(view("P-7000", 1))).page?.filteredTotal).toBe(1);
+    expect((await reopened.query(view("P-7001", 1))).rows[0]?.attributes.id).toBe("P-7003 / P-7001 / P-7002");
   } finally {
     await Promise.all([closeBackendWorkers(), stopExtensionPreparation()]);
     rmSync(root, { recursive: true, force: true });

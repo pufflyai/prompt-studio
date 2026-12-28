@@ -19,8 +19,8 @@ import type {
   StorageRecordIndex,
   StorageRecordQuery,
 } from "pst-sync-contracts";
-import { projectedFields } from "./metadata.fixture";
 import { filteredAggregate, selection } from "./selection.fixture";
+import { type TicketLookup, ticketLookup } from "./ticket-lookup.fixture";
 
 function selected(where?: StoragePredicate): string | null | undefined {
   if (!where) return;
@@ -36,6 +36,7 @@ export function boardQueries(
   db: ReturnType<typeof openRecordStore>,
   owner: { workbenchId: string; extensionId: string },
   check: () => void,
+  resolveNumber: (name: string) => string | undefined,
   initial: StorageRecordIndex[] = [],
 ) {
   const definitions = new Map<string, StorageRecordIndex>(initial.map((d) => [d.name, d]));
@@ -52,6 +53,7 @@ export function boardQueries(
       throw Error("Unsupported position probe");
     if (
       q.index === "ticket-view" &&
+      !parentIds(q) &&
       q.limit !== 0 &&
       !(
         q.limit === 1 &&
@@ -125,12 +127,19 @@ export function boardQueries(
       const { limit, fields } = prepared;
       const result: StorageQueryPage = { records: [], cursor: null, revision };
       if (!limit) return result;
+      const cards = ticketLookup(db, resolveNumber);
+      const ids = parentIds(q);
+      if (ids) {
+        result.records = await ticketRows(db, cards, cards.parents(ids), fields);
+        if (db.revision() !== revision) throw Error("Stale page");
+        return result;
+      }
       if (["ticket-missing-position", "unmigrated-planner-tickets", "ticket-view"].includes(q.index)) return result;
       if (q.index === "definitions:ticket-statuses" || q.index === "definitions:ticket-tags") {
         return lookup(q, index, prepared, revision);
       }
-      const page = readPage(db, q, index, prepared, revision, checkOrder);
-      result.records = await ticketRows(db, page.rows, fields);
+      const page = readPage(db, cards, q, index, prepared, revision, checkOrder);
+      result.records = await ticketRows(db, cards, page.rows, fields);
       if (db.revision() !== revision) throw Error("Stale page");
       result.cursor = page.cursor;
       return result;
@@ -151,7 +160,8 @@ export function boardQueries(
       validateComputedConditions(index, resolve);
       validatePredicate(index, q.where, 0, resolve);
       const filter = selected(q.where);
-      if (filter === null || !isDeepStrictEqual(q.groupBy, ["@group:status"])) return filteredAggregate(db, q, index);
+      if (filter === null || !isDeepStrictEqual(q.groupBy, ["@group:status"]))
+        return filteredAggregate(db, ticketLookup(db, resolveNumber), q, index);
       const field = index.fields["@group:status"];
       if (!field) throw Error("Missing group");
       const { revision, groups } = db.page(1);
@@ -196,19 +206,45 @@ function definitionPrefix(q: StorageRecordQuery, index: StorageRecordIndex, fiel
   return prefix;
 }
 
+// Planner loads up to 100 off-page parent summaries in one request.
+// Only accept a complete set. Never return an unpageable partial result.
+function parentIds(q: StorageRecordQuery) {
+  if (
+    q.index !== "ticket-view" ||
+    q.cursor ||
+    q.orderBy ||
+    q.computed ||
+    !q.where ||
+    !("field" in q.where) ||
+    q.where.field !== "id" ||
+    q.where.op !== "in"
+  )
+    return;
+  const ids = q.where.value;
+  if (
+    !Array.isArray(ids) ||
+    ids.length > 100 ||
+    ids.length > (q.limit ?? 0) ||
+    !ids.every((id) => typeof id === "string")
+  )
+    return;
+  return ids as string[];
+}
+
 async function ticketRows(
   db: ReturnType<typeof openRecordStore>,
+  cards: TicketLookup,
   rows: ReturnType<typeof db.page>["rows"],
   fields: string[],
 ) {
-  for (const field of fields) if (!projectedFields.has(field)) throw Error(`Unprojected field ${field}`);
+  for (const field of fields) if (!cards.supports(field)) throw Error(`Unprojected field ${field}`);
   return Promise.all(
     rows.map(async (row) => {
       const values = row.fields as Record<string, Json>;
       const record = await db.read(row.id);
       const requested: Record<string, Json> = {};
       for (const field of fields) {
-        requested[field] = values[field] ?? null;
+        requested[field] = cards.field(values, field) ?? null;
       }
       return { recordId: row.id, revision: record.revision, fields: requested };
     }),
@@ -217,6 +253,7 @@ async function ticketRows(
 
 function readPage(
   db: ReturnType<typeof openRecordStore>,
+  cards: TicketLookup,
   q: StorageRecordQuery,
   index: StorageRecordIndex,
   prepared: Awaited<ReturnType<typeof prepareRecordQuery>>,
@@ -236,7 +273,7 @@ function readPage(
     if (after && (typeof instant !== "number" || !Number.isSafeInteger(instant) || typeof position !== "string"))
       throw Error("Invalid cursor");
     const { rows, next } = db.selection.ordered(
-      selection(index, q.where).select,
+      selection(cards, index, q.where).select,
       "$.createdInstant",
       limit,
       after ? { instant: Number(instant), position: String(position), id: after.recordId } : undefined,

@@ -50,18 +50,18 @@ export function projectCard(identity: (id: string) => { shorthand: string } | nu
     if (
       typeof id !== "string" ||
       recordId !== namespace(`ticket:${id}`) ||
-      fields.parentId != null ||
+      (fields.parentId != null && typeof fields.parentId !== "string") ||
       typeof fields.createdInstant !== "number" ||
       typeof fields.createdAt !== "string" ||
       fields.createdAt.length === 10 ||
-      fields.blockedReason != null ||
+      (fields.blockedReason != null && typeof fields.blockedReason !== "string") ||
       typeof position !== "string" ||
       typeof statusId !== "string"
     )
       throw Error("Unsupported fixture ticket");
     const saved = identity(id);
     if (!saved) throw Error("Unknown ticket number");
-    fields.shorthand = fields.breadcrumb = saved.shorthand;
+    fields.shorthand = saved.shorthand;
     return { position, group: statusId, fields };
   };
 }
@@ -70,7 +70,7 @@ function records(root: string, numbers: ReturnType<typeof allocations>, authorit
     authority,
     scope: { ...owner, accountId: "account" },
     path: join(root, "records.sqlite"),
-    layout: "cards/2",
+    layout: "cards/3",
     project: projectCard(numbers.identity),
     verifyComplete: async () => {
       throw Error("No file service");
@@ -263,7 +263,7 @@ export function openProject(root: string, authority: Authority = "relay") {
               if (db.revision() !== at) throw Error("Stale batch");
               return rows;
             },
-            ...boardQueries(db, owner, check, initial),
+            ...boardQueries(db, owner, check, numbers.resolve, initial),
             commit: async () => {
               throw Error("Unsupported unconditional save");
             },

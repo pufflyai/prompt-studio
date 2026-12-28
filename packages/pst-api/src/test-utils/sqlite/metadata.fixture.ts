@@ -17,7 +17,7 @@ export const summary = [
   "dependsOn",
   "position",
 ];
-export const projectedFields = new Set([...summary, "shorthand", "breadcrumb"]);
+export const projectedFields = new Set([...summary, "shorthand"]);
 type Owner = ReturnType<typeof openRecordStore>;
 const settings = new Map<string, Json>([
   ["__pstdio-planner:default-statuses-seeded", true],
