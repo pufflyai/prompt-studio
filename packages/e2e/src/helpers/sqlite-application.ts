@@ -8,6 +8,7 @@ const root = resolve(import.meta.dirname, "../../../..");
 export const sqliteEnv = {
   PSTDIO_DB_ENGINE: "sqlite",
   PSTDIO_DB_PATH: "",
+  PSTDIO_ACCOUNT_FILE: "",
   PSTDIO_STORAGE_PATH: "",
   PSTDIO_EXTENSION_WEBVIEW_BUILDS: "0",
   PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { createClient } from "@pstdio/sdk/client";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
@@ -60,7 +60,15 @@ test("upgrade review links resolve only through the owning project's session que
 
 test("SDK iteration reads a live session beyond page one and stops requesting after break", async () => {
   const project = await handle.deps.projectService.create({ name: "Paged sessions" });
-  const live = await handle.deps.sessionService.create({ project_id: project.id, title: "Live", agent: "worker" });
+  // Give the oldest session a distinct instant. A shared millisecond is ordered by random ID.
+  setSystemTime(new Date("2025-01-01T00:00:00.000Z"));
+  const live = await (async () => {
+    try {
+      return await handle.deps.sessionService.create({ project_id: project.id, title: "Live", agent: "worker" });
+    } finally {
+      setSystemTime();
+    }
+  })();
   for (let index = 0; index < 54; index++)
     await handle.deps.sessionService.create({
       project_id: project.id,

@@ -2,12 +2,14 @@ import { Database } from "bun:sqlite";
 import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { isLocaleQueryText } from "pst-sync/records";
 
 import { createDeferredDocumentSweep } from "../../services/extension-storage/document-file-retention";
 import { attachFiles, idleCollection } from "../attach-files";
 import { scheduleCleanup } from "../dead-row-cleanup";
 import { acquirePgliteLock as acquireHomeLock } from "../pglite-lock";
 import { retainCurrentStorage } from "../retired-storage-cleanup";
+import { timestampSortKey } from "../schemas/iso-timestamp";
 import { client } from "./driver";
 import { applicationId, initialize, verifySchema, version } from "./schema";
 
@@ -81,9 +83,18 @@ export function createSqliteDb(options: { path: string; onLocked?: () => void })
     sqlite.function("greatest", { varargs: true }, (...values) =>
       values.reduce((best, value) => (best === null || (value !== null && value > best) ? value : best), null),
     );
-    sqlite.function("decode_text", (hex) =>
-      typeof hex === "string" ? Buffer.from(hex, "hex").toString("utf16le") : null,
-    );
+    sqlite.function("next_run_start", (time, last) => {
+      const now = `${timestampSortKey(String(time))}Z`;
+      if (last === null) return now;
+      const previous = timestampSortKey(String(last));
+      const next = `${new Date(Date.parse(`${previous}Z`) + 1).toISOString().slice(0, -1) + previous.slice(-3)}Z`;
+      return now > next ? now : next;
+    });
+    sqlite.function("decode_text", (hex) => {
+      if (typeof hex !== "string") return null;
+      const value = Buffer.from(hex, "hex").toString("utf16le");
+      return isLocaleQueryText(value) ? value : null;
+    });
     sqlite.function("decode", (data, format) => {
       if (data === null) return null;
       if (typeof data !== "string" || format !== "hex") throw Error("Unsupported binary payload");

@@ -3,7 +3,12 @@ import { createSqliteDb } from "../../db/sqlite/open";
 import { createDocumentStorageDBService } from "./document-storage";
 import { populateExtensionStorageFixture } from "./extension-storage.fixture";
 
-test("declared relationships never hydrate a collection for one numbered record or its parent", async () => {
+test.each([
+  "stored",
+  "derived",
+  "legacy",
+])("%s relationships never hydrate a collection for one numbered record or its parent", async (mode) => {
+  const derive = mode === "derived" ? { kind: "expression" as const, expression: { variable: "value" } } : undefined;
   const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "example.catalog" };
@@ -29,9 +34,10 @@ test("declared relationships never hydrate a collection for one numbered record 
       {
         name: "tree",
         prefix: "item/",
+        ...(mode === "legacy" ? { legacyRecordPrefix: "old/" } : {}),
         fields: {
-          id: { path: ["id"], type: "string" },
-          parent: { path: ["parent"], type: "string" },
+          id: { path: ["id"], type: "string", derive },
+          parent: { path: ["parent"], type: "string", derive },
           label: { path: ["label"], type: "string" },
           path: { path: ["path"], type: "string" },
           parentLabel: {
@@ -59,6 +65,53 @@ test("declared relationships never hydrate a collection for one numbered record 
     expect(related.records[0]?.fields).toEqual({ parentLabel: "X-1", path: "X-1 / X-500" });
     expect(sizes.pop()).toBeLessThanOrEqual(3);
     expect((await records.aggregate({ index: "tree" })).count).toBe(500);
+    expect((await records.aggregate({ index: "tree", groupBy: ["parent"] })).groups).toEqual([
+      { value: ["0"], count: 499 },
+      { value: [null], count: 1 },
+    ]);
+    await expect(records.aggregate({ index: "tree", groupBy: ["id"], groupLimit: 2 })).rejects.toThrow(
+      "more than 2 groups",
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test("a lone surrogate cannot inherit the number assigned to a replacement character", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  try {
+    const owner = { workbenchId: f.projectAId, extensionId: "example.catalog" };
+    const service = createDocumentStorageDBService(f.db);
+    const records = service.open({ owner }).records;
+    const core = service.open({ owner: { ...owner, extensionId: "pstdio" } }).records;
+    const id = "ill\ufffd";
+    await records.commit({
+      operationId: "seed",
+      edits: [
+        { recordId: "invalid", replace: { id: "ill\ud800" } },
+        { recordId: "valid", replace: { id } },
+      ],
+    });
+    await core.commit({
+      operationId: "number",
+      edits: [
+        {
+          recordId: id,
+          replace: { id, kind: "item", prefix: "X", value: 1, extensionId: owner.extensionId, aliases: [] },
+        },
+      ],
+    });
+    await records.defineIndexes([
+      {
+        name: "items",
+        fields: { id: { path: ["id"], type: "string" }, label: { path: ["label"], type: "string" } },
+        identity: { kind: "item", idField: "id", shorthandField: "label" },
+      },
+    ]);
+    const page = await records.query({ index: "items" });
+    expect(page.records.map((row) => row.recordId)).toEqual(["valid"]);
+    const searched = await records.query({ index: "items", where: { field: "label", op: "eq", value: "X-1" } });
+    expect(searched.records.map((row) => row.recordId)).toEqual(["valid"]);
   } finally {
     await f.close();
   }

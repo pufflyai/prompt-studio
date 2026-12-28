@@ -33,7 +33,7 @@ export const openAppDatabase = async (
   engine: "sqlite" | "pglite" = "pglite",
   onReleasedUpgrade?: () => void,
 ) => {
-  apiLogger.info({ event: "db.open", engine }, "Opening the database");
+  apiLogger.info({ event: "db.open", engine, thread: engine === "sqlite" ? "main" : "worker" }, "Opening the database");
   try {
     if (engine === "sqlite") {
       const database = createSqliteDb({ path, onLocked: () => lifecycle.onDatabaseLockAcquired?.() });

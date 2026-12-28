@@ -94,6 +94,45 @@ function filterSql(
   }
   return predicate(where);
 }
+export function scalarField(
+  index: StorageRecordIndex,
+  name: string,
+  bind: (v: SQLQueryBindings) => string,
+  mode: "value" | "identity" | "group",
+) {
+  if (
+    name === index.hierarchy?.breadcrumbField ||
+    name === index.identity?.aliasesField ||
+    name === index.identity?.shorthandField
+  )
+    return;
+  const f = index.fields[name];
+  if (!f?.path || f.lookup || f.cases || f.format || f.expression) return;
+  if (!["number", "boolean", "string"].includes(f.type)) return;
+  const keys = (f.derive ? [index.name, name] : f.path).map(projectionKey);
+  if (keys.some((key) => JSON.stringify(key).includes("\\"))) return;
+  // A stored derivation is refreshed in the same transaction as the record.
+  // The legacy collection namespace wraps the source value one level deeper.
+  let source = "records.value";
+  if (f.derive) source = "records.query_values";
+  else if (index.legacyRecordPrefix)
+    source = `(CASE WHEN starts_with(records.record_id,${bind(index.legacyRecordPrefix)}) THEN records.value->'value' ELSE records.value END)`;
+  const base = `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`;
+  const path = bind(base);
+  const type = `json_type(${source},${path})`;
+  const value = `json_extract(${source},${path})`;
+  if (f.type === "number") return `(CASE WHEN ${type} IN ('integer','real') THEN ${value} END)`;
+  if (f.type === "boolean") return `(CASE WHEN ${type} IN ('true','false') THEN ${value} END)`;
+  const raw = mode !== "value";
+  const extra = bind(`${base}.${JSON.stringify(raw ? projectionStringTag : projectionBytesTag)}`);
+  const encoded = `json_extract(${source},${extra})`;
+  if (mode === "group")
+    return `(CASE WHEN ${type}='text' OR (${type}='object' AND ${encoded} IS NOT NULL) THEN ${source}->${path} END)`;
+  const text = raw ? value : `lower(hex(${value}))`;
+  const object = raw ? `decode_text(${encoded})` : encoded;
+  return `(CASE ${type} WHEN 'text' THEN ${text} WHEN 'object' THEN ${object} END)`;
+}
+
 // Only fixed SQL fragments and parameter numbers are interpolated. JSON keys,
 // comparison values and cursors are bound, even for extension-defined paths.
 export function scalarSelection(
@@ -102,55 +141,10 @@ export function scalarSelection(
   where?: StoragePredicate,
   page?: { limit: number; offset: number; after?: Cursor },
 ) {
-  if (index.legacyRecordPrefix) return;
   const scopeSql = scope(owner, index);
   const { params } = scopeSql;
   const bind = (value: SQLQueryBindings) => `?${params.push(value)}`;
-  const field = (name: string, raw = false) => {
-    if (
-      name === index.hierarchy?.breadcrumbField ||
-      name === index.identity?.aliasesField ||
-      name === index.identity?.shorthandField
-    )
-      return;
-    const f = index.fields[name];
-    if (!f?.path || f.derive || f.lookup || f.cases || f.format || f.expression) return;
-    const keys = f.path.map(projectionKey);
-    if (keys.some((key) => JSON.stringify(key).includes("\\"))) return;
-    const path = bind(`$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`);
-    const type = `json_type(records.value,${path})`;
-    const value = `json_extract(records.value,${path})`;
-    if (f.type === "number") return `(CASE WHEN ${type} IN ('integer','real') THEN ${value} END)`;
-    if (f.type === "boolean") return `(CASE WHEN ${type} IN ('true','false') THEN ${value} END)`;
-    if (f.type === "string") {
-      if (raw) {
-        const encoded = bind(
-          `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}.${JSON.stringify(projectionStringTag)}`,
-        );
-        return (
-          "(CASE " +
-          type +
-          " WHEN 'text' THEN " +
-          value +
-          " WHEN 'object' THEN decode_text(json_extract(records.value," +
-          encoded +
-          ")) END)"
-        );
-      }
-      const bytes = bind(
-        `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}.${JSON.stringify(projectionBytesTag)}`,
-      );
-      return (
-        "(CASE " +
-        type +
-        " WHEN 'text' THEN lower(hex(" +
-        value +
-        ")) WHEN 'object' THEN json_extract(records.value," +
-        bytes +
-        ") END)"
-      );
-    }
-  };
+  const field = (name: string, raw = false) => scalarField(index, name, bind, raw ? "identity" : "value");
   const filter = filterSql(field, bind, where);
   if (!filter) return;
   let clause = `${scopeSql.where} AND (${filter})`;

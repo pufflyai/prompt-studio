@@ -3,9 +3,11 @@ import type { StorageOwner } from "pst-sync";
 import {
   aggregateOptions,
   aggregateSelection,
+  compareAggregateGroups,
   compareRecords,
   createQueryPredicate,
   encodeQueryCursor,
+  isLocaleQueryText,
   loadQueryIndexDependencies,
   orderDependencyRecords,
   prepareRecordQuery,
@@ -24,7 +26,7 @@ import type {
 } from "pst-sync-contracts";
 import { sqliteRead } from "../../db/sqlite/driver";
 import { decodeProjectionValue } from "./record-projection-codec";
-import { scalarSelection, scope } from "./sqlite-selection";
+import { scalarField, scalarSelection, scope } from "./sqlite-selection";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 
 type Resolve = (name: string) => Promise<StorageRecordIndex>;
@@ -54,6 +56,7 @@ function identities(db: Database, owner: StorageOwner) {
   return {
     get(key: string) {
       const [kind, id] = JSON.parse(key);
+      if (!isLocaleQueryText(id)) return;
       const row = rows.get(owner.workbenchId, owner.extensionId, kind, id);
       return row ? { shorthand: row.shorthand, aliases: JSON.parse(row.aliases) as string[] } : undefined;
     },
@@ -189,6 +192,40 @@ export async function sqlitePage(
   });
 }
 
+// Group the projected values in SQLite. Moving every matching body into JS
+// just to compute counts makes a filtered page proportional to document size.
+function groupedCounts(
+  db: Database,
+  index: StorageRecordIndex,
+  query: StorageAggregateQuery,
+  plan: NonNullable<ReturnType<typeof scalarSelection>>,
+  options: ReturnType<typeof aggregateOptions>,
+) {
+  const { groupBy, groupLimit } = options;
+  const { params, clause } = plan;
+  const keys = groupBy.map((name) => scalarField(index, name, (value) => `?${params.push(value)}`, "group"));
+  if (!keys.every(Boolean)) return;
+  const limit = groupLimit === undefined ? "" : ` LIMIT ${groupLimit + 1}`;
+  const statement = `WITH matching AS (SELECT record_id,value,query_values FROM records WHERE ${clause}) SELECT ${keys.join(",")},count(*) FROM matching records GROUP BY ${keys.map((_, i) => i + 1).join(",")}${limit}`;
+  const rows = db.query<unknown, SQLQueryBindings[]>(statement).values(...params);
+  if (groupLimit !== undefined && rows.length > groupLimit)
+    throw Error(`Aggregate has more than ${groupLimit} groups; narrow its selection`);
+  let count = 0;
+  const groups = rows.map((row) => {
+    const n = Number(row[groupBy.length]);
+    count += n;
+    const fields = groupBy.map((field, i): Json => {
+      const value = row[i];
+      if (value === null) return null;
+      const type = index.fields[field]!.type;
+      if (type === "string") return decodeProjectionValue(JSON.parse(String(value)));
+      return type === "boolean" ? Boolean(value) : Number(value);
+    });
+    return { value: typeof query.groupBy === "string" ? fields[0]! : fields, count: n };
+  });
+  return { count, groups: groups.sort((a, b) => compareAggregateGroups(query, a.value, b.value)) };
+}
+
 export async function sqliteAggregate(
   tx: object,
   owner: StorageOwner,
@@ -198,7 +235,7 @@ export async function sqliteAggregate(
 ) {
   const meta = await metadata(query, read, getRevision);
   const { index, revision } = meta;
-  aggregateOptions(index, query);
+  const options = aggregateOptions(index, query);
   validatePredicate(index, query.where, 0, meta.resolve);
   validateComputedConditions(index, meta.resolve);
   return sqliteRead(tx, async (db) => {
@@ -209,6 +246,10 @@ export async function sqliteAggregate(
         .query<{ n: number }, SQLQueryBindings[]>(`SELECT count(*) AS n FROM records WHERE ${where}`)
         .get(...params)!;
       return { revision, count: row.n, groups: [] };
+    }
+    if (native && query.groupBy && !query.metrics && !query.statistics && !query.fingerprint) {
+      const result = groupedCounts(db, index, query, native, options);
+      if (result) return { revision, ...result };
     }
     const source = selection(db, owner, query, meta);
     return aggregateSelection(index, query, source.rows, revision, undefined, [], meta.resolve, source.read);

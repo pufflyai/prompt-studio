@@ -164,3 +164,25 @@ test("session search and cursors preserve non-ASCII text and microsecond orderin
   expect(page.rows.map((x) => x.id)).toEqual([ids[1], ids[0]]);
   expect((await service.query(project.id, { cursor: page.nextCursor! })).rows.map((x) => x.id)).toEqual([ids[2]]);
 });
+
+test("a run start preserves fractional precision and does not skip an equal activity instant", async () => {
+  const { db } = open(temporaryPath());
+  const project = await createProjectsDBService(db).create({ name: "project" });
+  const service = createSessionsDBService(db);
+  const previous = "2099-01-01T00:00:00.999123Z";
+  const next = "2099-01-01T00:00:01.000123Z";
+  for (const id of ["a", "b"]) {
+    const row = await service.create({ project_id: project.id, title: id, agent: "codex", status: "completed" });
+    await db
+      .update(sessions)
+      .set({ id, created_at: next, updated_at: next, last_request_started: previous })
+      .where(eq(sessions.id, row.id));
+  }
+  await service.updateStatus("a", "in_progress");
+  const query = { orderBy: "lastActivity" as const, limit: 1 };
+  const page = await service.query(project.id, query);
+  expect(page.rows[0]?.id).toBe("b");
+  const last = await service.query(project.id, { ...query, cursor: page.nextCursor! });
+  expect(last.rows[0]?.id).toBe("a");
+  expect(last.rows[0]?.last_request_started).toBe(next);
+});

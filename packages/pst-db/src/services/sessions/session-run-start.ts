@@ -6,5 +6,5 @@ import { dialectExpression } from "../../db/sqlite/dialect";
 export const nextSessionRunStart = (timestamp: string) =>
   dialectExpression(
     sql<string>`greatest(${timestamp}::timestamptz, ${sessions.last_request_started} + interval '1 millisecond')`,
-    sql`greatest(${timestamp},strftime('%Y-%m-%dT%H:%M:%fZ',${sessions.last_request_started},'+0.001 seconds'))`,
+    sql`next_run_start(${timestamp},${sessions.last_request_started})`,
   );
