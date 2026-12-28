@@ -9,6 +9,7 @@ import { hasEnvironmentCleanup } from "./environment-cleanup";
 import { claimEnvironment, readManagedEnvironment, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
 import { type JobLimits, jobFile, missingJob, parseJob } from "./job-templates";
+import { previewFields } from "./preview-record";
 import { persistResult } from "./result-persistence";
 import { runDeadline, runTimeoutSeconds } from "./run-deadline";
 import { collectLog, timeoutSummary } from "./run-result";
@@ -83,6 +84,7 @@ export async function startProjectJob(
   input: {
     root: string;
     kind?: BranchKind;
+    name?: string;
     command?: string;
     ref?: string;
     base?: string;
@@ -143,6 +145,7 @@ export async function startProjectJob(
               stopAfterRun: true,
               template,
               ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+              ...previewFields(kind, input.name, source.revision),
             };
             await deps.store.set(`run:${runId}`, record);
             await activateEnvironment(deps.store, environment.id, runId);

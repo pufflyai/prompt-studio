@@ -98,6 +98,18 @@
         "extensionId": "pstdio.github",
         "id": "resolve-opening"
       }
+    },
+    {
+      "resourceKind": {
+        "kind": "resource-kind",
+        "extensionId": "pstdio.cloud-control",
+        "id": "preview"
+      },
+      "opener": {
+        "kind": "command",
+        "extensionId": "pstdio.cloud-control",
+        "id": "previews.resolve-opening"
+      }
     }
   ]
 }

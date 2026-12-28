@@ -49,7 +49,11 @@ export const previewWorkspace = defineCommand({
     if (git.exitCode !== 0 || (await realpath(git.stdout.trimEnd())) !== (await realpath(root)))
       throw new Error("Open the root of a Git repository to run a Cloud preview.");
     await ctx.notify.toast({ type: "info", message: "Preparing the selected workspace for Cloud preview…" });
-    const { record } = await startRun(deps, { root, kind: "preview", timeoutMinutes: 60 }, ctx.signal);
+    const { record } = await startRun(
+      deps,
+      { root, kind: "preview", name: workspace.name, timeoutMinutes: 60 },
+      ctx.signal,
+    );
     try {
       await startCollection(ctx, record.runId);
       const machineId = cloudMachineResourceId(deps.binding.account, record.environmentId);

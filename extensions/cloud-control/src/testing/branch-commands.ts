@@ -5,9 +5,8 @@ import { publishBranchTemplate } from "./branch-templates";
 import { transport, usesSignedInRunner } from "./cloud-runner";
 import { startCollection } from "./collection";
 import { projectRoot, runDeps } from "./context";
-
 import { openPreview, requirePreviewBridge } from "./preview-bridge";
-
+import { addPreviewLink, previewResource, sessionResource } from "./previews";
 import { startRun } from "./runs";
 import { withSourceArchive } from "./source";
 
@@ -72,6 +71,11 @@ export const runPromptStudio = defineCommand({
       label: l10n("remote-testing.preview-duration-in-minutes", "Preview duration in minutes"),
       default: 60,
     }),
+    name: params.text({ label: l10n("remote-testing.preview-title", "Preview name shown on links") }),
+    // pst fills this from the calling agent's session, which the preview then links to.
+    sessionId: params.text({
+      label: l10n("remote-testing.session-that-started-the-run", "Session that started the run"),
+    }),
   },
   async run(ctx, input) {
     const timeoutMinutes = input.timeoutMinutes ?? 60;
@@ -91,15 +95,23 @@ export const runPromptStudio = defineCommand({
         base: input.base,
         kind: "preview",
         command: input.command,
+        name: input.name,
+        sessionId: input.sessionId,
         timeoutMinutes,
       },
       ctx.signal,
     );
     await startCollection(ctx, record.runId);
+    // The preview already runs, so a failed link must not report a failed launch.
+    if (input.sessionId)
+      await addPreviewLink(ctx, sessionResource(ctx, input.sessionId), record).catch((error) =>
+        ctx.logger.warn("Could not link the preview to its session", { runId: record.runId, error: String(error) }),
+      );
     return {
       runId: record.runId,
       workspaceId: record.environmentId,
       template: record.template,
+      resource: previewResource(ctx, record),
     };
   },
 });
