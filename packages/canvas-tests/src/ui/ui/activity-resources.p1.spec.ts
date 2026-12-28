@@ -18,3 +18,13 @@ test("linked resources open from the keyboard and a long list expands in place",
   await long.getByRole("button", { name: "Ticket: PS-1708" }).click();
   await expect(preview.getByText("Opened PS-1708")).toBeVisible();
 });
+
+// Critical risk: a link that arrives from elsewhere removes the button someone is using and drops their focus.
+test("a new link keeps the focused resource and its focus", async ({ page }) => {
+  const preview = await openCanvasPreview(page, activity, "Linked resources");
+  const links = preview.getByRole("group", { name: "Changing links" });
+  const last = links.getByRole("button", { name: "Session: Session 5" });
+  await last.press("Enter");
+  await expect(links.getByRole("button", { name: "Show 1 more" })).toBeVisible();
+  await expect(last).toBeFocused();
+});

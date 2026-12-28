@@ -296,6 +296,7 @@ const linkedResources = [
 
 const LinkedResourcesExample = () => {
   const [opened, setOpened] = useState<string>();
+  const [linkCount, setLinkCount] = useState(5);
   return (
     <Activity.Root>
       <Activity.Feed>
@@ -328,7 +329,25 @@ const LinkedResourcesExample = () => {
             />
           }
         >
-          Nine tickets changed since the last check.
+          Several tickets changed since the last check.
+        </Activity.Comment>
+        <Activity.Comment
+          actor={{ name: "Supervisor" }}
+          timestamp="2h ago"
+          resources={
+            <Activity.Resources
+              label="Changing links"
+              resources={Array.from({ length: linkCount }, (_, index) => ({
+                id: `session-${index}`,
+                kind: "Session",
+                icon: "message-circle",
+                label: `Session ${index + 1}`,
+              }))}
+              onSelect={() => setTimeout(() => setLinkCount((count) => count + 1), 200)}
+            />
+          }
+        >
+          Select a session to link one more shortly after.
         </Activity.Comment>
         <Text role="status" textStyle="label/S/regular" color="fg.muted">
           {opened ? `Opened ${opened}` : "Select a linked resource to open it."}
