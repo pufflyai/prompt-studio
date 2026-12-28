@@ -143,6 +143,8 @@ test("a preview opens the linked section only when it shows the view of the page
     ["other", "source", undefined],
     ["none", undefined, "history"],
   ] as const) {
+    // The panel takes only some of the resources of the page.
+    const kinds = [...documents, { ...documents[0]!, id: "draft" }];
     const panel = { kind: "placement" as const, extensionId: "example", id: `${id}-viewer` };
     const page = { kind: "page" as const, extensionId: "example", id };
     if (view)
@@ -159,7 +161,7 @@ test("a preview opens the linked section only when it shows the view of the page
       path: id,
       modeId: "project",
       parentId: "home",
-      resource: { kinds: documents },
+      resource: { kinds },
       main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" },
       panelView: view && panel,
       slots: [],

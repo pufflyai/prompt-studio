@@ -116,15 +116,18 @@ export const matchingResourcePlacement = (
   );
 };
 
-/** The URL holds the section of the open page. A panel saves its own. */
+/** The page that leaves Main keeps the section in the URL. A panel keeps its own, unless a link says which one to open. */
 const openSection = (
   { location, pages, activePageId }: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
   source: WorkbenchWidgetPlacement,
-) =>
-  isPageContent(pages[activePageId ?? ""], source.placementIdentity) &&
-  resourceKey(location?.resource) === resourceKey(source.resource)
-    ? location?.tab
-    : source.viewTab;
+  requested: PanelLocation | undefined,
+) => {
+  const leavesMain =
+    isPageContent(pages[activePageId ?? ""], source.placementIdentity) &&
+    resourceKey(location?.resource) === resourceKey(source.resource);
+  if (leavesMain) return requested?.viewTab ?? location?.tab;
+  return requested && "viewTab" in requested ? requested.viewTab : source.viewTab;
+};
 
 export const panelTransferLocation = (
   core: WorkbenchCore,
@@ -156,7 +159,7 @@ export const panelTransferLocation = (
     position: source.position,
     pageContext: source.pageContext ?? source.pageOwnerLocation,
     ...requested,
-    viewTab: requested?.viewTab ?? openSection(original, source),
+    viewTab: openSection(original, source, requested),
   };
 };
 

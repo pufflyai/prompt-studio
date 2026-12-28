@@ -198,6 +198,7 @@ export type RegisteredPlaceholderContribution = Omit<PlaceholderContribution, "p
   RegisteredContributionMetadata;
 
 export interface PanelLocation extends ViewLocation {
+  /** Leave it out to keep the open section. Undefined opens the default one. */
   readonly viewTab?: string;
 }
 

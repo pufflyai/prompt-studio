@@ -83,7 +83,7 @@ const retainResourceInstances = (
   const existing = current.find((candidate) => candidate.instanceKey === next.instanceKey);
   const open: PageOpenIntent = existing?.open === "pin" || next.open === "pin" ? "pin" : "preview";
   const retained = current.filter((candidate) => candidate.instanceKey !== next.instanceKey);
-  return [...retained, { ...next, viewTab: next.viewTab ?? existing?.viewTab, open }];
+  return [...retained, { viewTab: existing?.viewTab, ...next, open }];
 };
 // An instance keeps the key it opened with while updates change its resource, so an open
 // resource is found by what the instance shows now. A new instance never reuses a taken key.
@@ -178,6 +178,7 @@ export const updateResourcePlacementInstance = (input: {
   }
   const instances = state.resourceInstances.get(id) ?? [];
   const keyOfResource = input.keyOfResource ?? resourceKey;
+  const namesSection = input.location !== undefined && "viewTab" in input.location;
   state.resourceInstances.set(
     id,
     instances.map((instance) => {
@@ -189,12 +190,11 @@ export const updateResourcePlacementInstance = (input: {
         section: input.location?.section,
         position: input.location?.position,
         pageContext: input.location?.pageContext ?? instance.pageContext,
+        ...(changedResource || namesSection ? { viewTab: input.location?.viewTab } : {}),
       };
-      const viewTab = changedResource ? undefined : instance.viewTab;
       return {
         ...instance,
         ...location,
-        viewTab: input.location?.viewTab ?? viewTab,
         ...(input.open ? { open: input.open } : {}),
         ...(input.open || changedResource ? { relatedSource: undefined } : {}),
         ...(input.resource ? { resource: input.resource } : {}),

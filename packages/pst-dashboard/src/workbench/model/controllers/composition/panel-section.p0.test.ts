@@ -30,6 +30,16 @@ test("an item keeps its section in another panel, and the next item starts with 
   expect(shown(w, "secondary")).toMatchObject({ resource: { id: "red" }, viewTab: undefined });
 });
 
+test("a page link opens the section it names, or the default one", async () => {
+  const { w } = createResourceViewerFixture();
+  await open(w, "blue", "side");
+  const link = { kind: "page" as const, page: viewerPage("reader"), resource: blue, region: "side" as const };
+  for (const tab of ["history", undefined]) {
+    await w.navigation.openTarget({ ...link, tab }, { projectId: "project" });
+    expect(shown(w, "side")).toMatchObject({ resource: { id: "blue" }, viewTab: tab });
+  }
+});
+
 test("a page that opens in a panel keeps its section", async () => {
   const { w } = createResourceViewerFixture({ homePage: true });
   w.pageLocations.navigate({ kind: "page", page: viewerPage("reader"), resource: blue, tab: "history" });

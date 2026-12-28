@@ -15,10 +15,10 @@ import {
   workbenchPanelRegions,
 } from "../../model";
 import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";
-import { portablePagePanel } from "../../model/controllers/page-runtime/portable-page-panel";
 import type { PanelLocation } from "../../model/registries/layout/layout-types";
 import { isWorkbenchModePanelAvailable } from "../../model/registries/modes/mode-layout";
 import { replacedPageSlot } from "../../model/registries/modes/placement-replacement";
+import { placementItemViewId } from "../../model/registries/placements/owned-placement-lifecycle";
 import { resourceMatchesConstraint } from "../../model/shared/contributions/reference-id";
 import { createRelatedPanelLifetime } from "./related-panel-lifetime";
 import { relatedResourcePageKey } from "./related-resource-page-key";
@@ -158,17 +158,17 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     } catch {
       return false;
     }
-    // A panel with another view has sections of its own.
-    const sharesView = !page.panelView || portablePagePanel(page, ctx.modePlacements) === page.panelView;
+    const viewId = pagePreviewView(ctx, target.page, resource);
+    const panel = page.panelView && ctx.modePlacements.getPlacement(page.panelView);
     const viewLocation: PanelLocation = {
       section: location.section,
       position: location.position,
       pageContext: { page: location.page, parent: location.parent, params: location.params },
-      viewTab: sharesView ? location.tab : undefined,
+      // A panel with another view has sections of its own.
+      ...(!panel || placementItemViewId(panel.item) === viewId ? { viewTab: location.tab } : {}),
     };
     if (page.panelView)
       return Boolean(openPanel({ kind: "panel", panel: page.panelView }, resource, source, options, viewLocation));
-    const viewId = pagePreviewView(ctx, target.page, resource);
     return viewId ? openView(viewId, resource, source, options, viewLocation) : false;
   };
   const updateVisibility = (region: WorkbenchRegion, show: boolean, closed: boolean, resource: ResourceRef) => {
