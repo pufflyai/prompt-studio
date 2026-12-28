@@ -137,3 +137,32 @@ test("a pending observation from another owner cannot be finalized locally", asy
   expect(await db.commands.outcome("foreign")).toBeUndefined();
   expect((await db.read("r")).value).toEqual(seed.edits[0]!.replace);
 });
+
+test("an edit skipped on a deleted ticket cannot come back after restore", async () => {
+  using f = setup();
+  const old = { operationId: "old", edits: [{ recordId: "r", set: { "/title": "old" } }] };
+  {
+    using db = f.open();
+    await db.commit(seed);
+    await db.commit({ operationId: "delete", edits: [{ recordId: "r", deleted: true }] });
+    expect(await db.commit(old)).toEqual({ state: "accepted" });
+    expect(db.page(1).rows).toEqual([]);
+    await db.commit({
+      operationId: "restore",
+      edits: [{ recordId: "r", deleted: false, replace: { title: "restored" } }],
+    });
+  }
+  using reopened = f.open();
+  expect(await reopened.commit(old)).toEqual({ state: "accepted" });
+  await expect(reopened.commit({ ...old, edits: [{ recordId: "r", deleted: true }] })).rejects.toThrow("reused");
+  expect((await reopened.read("r")).value).toEqual({ title: "restored" });
+  using sql = new Database(f.path, { readonly: true });
+  expect(sql.query("SELECT skipped IS NOT NULL AS saved FROM decisions WHERE id='old'").get()).toEqual({ saved: 1 });
+});
+
+test("authority must be a supported literal before opening the owner", () => {
+  using f = setup();
+  using db = f.open();
+  expect(() => Reflect.apply(f.open, null, [["local"]])).toThrow("authority");
+  expect(db.pending(1)).toEqual([]);
+});

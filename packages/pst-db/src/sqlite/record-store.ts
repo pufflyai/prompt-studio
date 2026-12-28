@@ -125,9 +125,8 @@ async function applySave(
   if (!localEpoch) return { records: await projectBoundedOrderedOperation(current, operation, known) };
   if (operationDependencies(operation).size) throw Error("Pending dependency in local owner");
   const { decision, records, skipped } = await applyBoundedOrderedOperation(current, operation, localEpoch);
-  if (skipped.length) throw Error("Local replacement requires conflict resolution");
   const admission = await fingerprint({ epoch: localEpoch, operation, dependencies: [] } as unknown as Json);
-  return { records, local: { decision, admission } };
+  return { records, local: { decision, admission, skipped } };
 }
 
 // Internal disk trial for structured records. It never opens the application's PGlite home.
@@ -221,10 +220,11 @@ export function openRecordStore({
       if (changed(snapshot, operation.operationId)) return false;
       remember.run(operation.operationId, request, !local && records.length ? JSON.stringify(operation) : null);
       if (local)
-        db.run("INSERT INTO decisions VALUES(?,?,?,NULL,NULL)", [
+        db.run("INSERT INTO decisions VALUES(?,?,?,NULL,?)", [
           operation.operationId,
           local.admission,
           JSON.stringify(local.decision),
+          local.skipped.length ? JSON.stringify(local.skipped) : null,
         ]);
       else if (records.length) track(db, operation);
       for (const record of records) replace(record.recordId, record);

@@ -52,6 +52,7 @@ export function openOwner(
   rebuild: (db: Database) => void,
   authority: keyof typeof fileTypes,
 ) {
+  if (authority !== "local" && authority !== "relay") throw Error("Invalid SQLite authority");
   const applicationId = fileTypes[authority];
   const identity = canonicalJson(scopeSchema.parse(scope));
   if (!layout) throw Error("Missing projection layout");
