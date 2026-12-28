@@ -19,7 +19,7 @@ import {
   type Scope,
   storageLimits,
 } from "pst-sync-contracts";
-import { openOwner } from "./owner";
+import { checkGroups, openOwner } from "./owner";
 
 interface Slice {
   position: string;
@@ -96,15 +96,6 @@ function assetsFor(records: OrderedRecord[], operation: OrderedOperation) {
   });
 }
 
-function groupCounts(db: Database) {
-  const groups = db
-    .query<{ group: string; count: number }, [number]>(
-      "SELECT category AS [group],count(*) AS count FROM projection GROUP BY category ORDER BY category LIMIT ?",
-    )
-    .all(storageLimits.queryLimit + 1);
-  if (groups.length > storageLimits.queryLimit) throw Error("Projection exceeds group limit");
-  return groups;
-}
 const outcome = (pending: boolean) => ({ state: pending ? ("pending" as const) : ("refused" as const) });
 
 // Internal disk trial for structured records. It never opens the application's PGlite home.
@@ -168,6 +159,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
         save.run(key(record.recordId), JSON.stringify(record));
         publish(record);
       }
+      checkGroups(db);
       remember.run(operation.operationId, request, records.length ? JSON.stringify(operation) : null);
       db.run("UPDATE owner SET revision=revision+1");
       return true;
@@ -208,7 +200,11 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       revision: at,
       next,
       rows: rows.slice(0, limit).map((r) => ({ id: r.id, fields: JSON.parse(r.fields) as Json })),
-      groups: groupCounts(db),
+      groups: db
+        .query<{ group: string; count: number }, []>(
+          "SELECT category AS [group],total AS count FROM counts ORDER BY category",
+        )
+        .all(),
     };
   });
   const pending = (limit: number) =>

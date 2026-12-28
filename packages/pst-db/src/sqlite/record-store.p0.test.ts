@@ -283,13 +283,47 @@ test("readers see the previous snapshot while a second projection is being writt
   ).toEqual([{ name: "new" }, { name: "new" }]);
 });
 
-test("a layout with too many distinct groups fails instead of returning partial counts", async () => {
+test("overflowing the group limit rolls back edits and layout upgrades", async () => {
   using fixture = setup();
-  const { db } = fixture;
+  const { db, options } = fixture;
   const edits = Array.from({ length: 501 }, (_, n) => ({
     recordId: String(n),
     replace: { position: "1", name: String(n), status: String(n) },
   }));
+  edits[500]!.replace.status = "0";
   await db.commit({ operationId: "categories", edits });
-  expect(() => db.page(1)).toThrow("group limit");
+  const before = db.page(1);
+  expect(before.groups).toHaveLength(500);
+  await expect(
+    db.commit({ operationId: "overflow", edits: [{ recordId: "500", set: { "/status": "500" } }] }),
+  ).rejects.toThrow("group limit");
+  expect(db.page(1)).toEqual(before);
+  expect(() =>
+    openRecordStore({
+      ...options,
+      layout: "cards/2",
+      upgradeFrom: "cards/1",
+      project: (value, id) => ({ ...project(value), group: id }),
+    }),
+  ).toThrow("group limit");
+  expect(db.page(1)).toEqual(before);
+  expect(db.pending(10)).toHaveLength(1);
+});
+
+test("upgrading the earlier status index builds totals for existing records once", async () => {
+  using fixture = setup();
+  const { db, path } = fixture;
+  await db.commit(create);
+  const before = db.page(3);
+  db.close();
+  const legacy = new Database(path);
+  legacy.exec(
+    "DROP TRIGGER added; DROP TRIGGER removed; DROP TRIGGER moved; DROP TABLE counts; CREATE INDEX counts ON projection(category); PRAGMA user_version=1",
+  );
+  legacy.close();
+  using reader = fixture.open();
+  expect(reader.page(3)).toEqual(before);
+  await reader.commit({ operationId: "remove", edits: [{ recordId: "b", deleted: true }] });
+  using reopened = fixture.open();
+  expect(reopened.page(1).groups).toEqual([{ group: "open", count: 2 }]);
 });
