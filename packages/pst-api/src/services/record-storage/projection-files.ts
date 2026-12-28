@@ -11,13 +11,25 @@ import {
 } from "./projection-checkpoint";
 
 const flushDirectory = async (path: string) => {
-  // ADR 0104: directory fsync on Windows remains unqualified; process recovery still replays.
-  if (process.platform === "win32") return;
   const directory = await open(path, "r");
   try {
     await directory.sync();
   } finally {
     await directory.close();
+  }
+};
+
+const flushCreatedDirectories = async (directory: string, created?: string) => {
+  // ADR 0104. Windows does not sync directories. Its recursive mkdir can
+  // report a different path spelling, so do not walk the parents there.
+  if (process.platform === "win32") return;
+  await flushDirectory(directory);
+  if (!created) return;
+  const stop = dirname(resolve(created));
+  for (let parent = dirname(directory); ; parent = dirname(parent)) {
+    await flushDirectory(parent);
+    if (parent === stop) return;
+    if (parent === dirname(parent)) throw new Error("Created projection directory is outside its expected path");
   }
 };
 
@@ -51,14 +63,7 @@ export const createProjectionFiles = (storageRoot: string) => {
           await file.close();
         }
         await rename(temporary, join(directory, `${checkpoint.sha256}.checkpoint`));
-        await flushDirectory(directory);
-        if (created) {
-          const stop = dirname(created);
-          for (let parent = dirname(directory); ; parent = dirname(parent)) {
-            await flushDirectory(parent);
-            if (parent === stop) break;
-          }
-        }
+        await flushCreatedDirectories(directory, created);
       } finally {
         await rm(temporary, { force: true });
       }
