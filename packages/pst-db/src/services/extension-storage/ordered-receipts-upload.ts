@@ -3,6 +3,7 @@ import type { OrderedOperation } from "pst-sync/records";
 import type { createOrderedReceiptIndex } from "pst-sync/relay";
 import { encodeOrderedEntry, recordFrameCost } from "pst-sync/relay";
 import { assetSchema } from "pst-sync-contracts";
+import { operationAssets } from "./ordered-assets";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";
 import { pendingOrderedOperations } from "./ordered-pending";
@@ -15,16 +16,7 @@ import { readOrderedOwner } from "./ordered-stream-state";
 
 const authoredAssets = async (journal: OrderedJournal, operation: OrderedOperation) => {
   // Retain immutable file intent even if its local projection is hidden by a condition/tombstone.
-  const assets = operation.edits.flatMap((edit) =>
-    edit.changes.flatMap((change) => {
-      if (!("set" in change)) return [];
-      let value = change.set;
-      if (!change.path.length && value && typeof value === "object" && !Array.isArray(value))
-        value = value.asset ?? null;
-      else if (change.path.length !== 1 || change.path[0] !== "asset") return [];
-      return value === null ? [] : [assetSchema.parse(value)];
-    }),
-  );
+  const assets = operationAssets(operation);
   const restored = operation.edits.filter((edit) => edit.deleted === false).map((edit) => edit.recordId);
   for (const record of (await journal.canonical(restored)).values()) {
     const body = record.value as { asset?: unknown };

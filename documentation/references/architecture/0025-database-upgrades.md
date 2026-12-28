@@ -232,6 +232,9 @@ or conversion entry point.
 1. Close the generator and wait for its database to finish shutting down.
    A lock alone cannot prove that a legacy writer exited cleanly. Never
    point the experiment at a running home or a project recovery folder.
+   The source needs the existing SQLite lease and legacy lock directory.
+   Leave older, unfenced homes alone. Adding a fence can prevent reopening
+   with the original executable.
 2. Use a separate private destination. The copy holds the database lock,
    checks the engine marker, rejects links and checks estimated free space.
    It copies the complete tree except runtime locks, verifies its digest and
@@ -239,9 +242,15 @@ or conversion entry point.
 3. Restore only into a new directory. Check the digest before opening it.
    If a copy stops or verification fails, keep the source untouched and
    retry in a fresh directory. A partial destination is never a backup.
+   An abrupt process exit can leave a private `.backup-*` staging directory.
+   Keep it offline until its ownership and an intact backup are confirmed.
 4. Open only the disposable restored copy. After a successful legacy upgrade,
    check the database inventory and verify referenced asset bytes through
-   the storage owner. An inventory identifies differences in table contents.
+   the storage owner. Compare rows, keys, constraints, indexes and sequence
+   positions. Check relocated core files against their sizes and hashes.
+   Reject missing hashes and paths outside the offline copy. The inventory
+   covers explicit record assets, retained bases and pending asset edits.
+   Embedded links, transfer staging and recovery references need separate checks.
    It does not prove that the candidate implements the corresponding services.
 5. If ownership is uncertain, stop staging. Restore the verified backup into
    another fresh directory and reopen it with the original host. The 0.48

@@ -1,24 +1,49 @@
 import { createHash } from "node:crypto";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
-import { type Asset, assetSchema } from "pst-sync-contracts";
+import { type OrderedRecord, verifyOrderedOperation } from "pst-sync/records";
+import { type Asset, assetSchema, type Json } from "pst-sync-contracts";
+import { operationAssets } from "../../services/extension-storage/ordered-assets";
+import { decodeOrderedJson } from "../../services/extension-storage/ordered-sql";
+import { decodeProjectionValue } from "../../services/extension-storage/record-projection-codec";
+import { catalogState } from "./catalog";
+import { type Roots, verifyCoreFiles } from "./files";
 
 type Verify = (owner: { workbenchId: string; extensionId: string }, asset: Asset) => Promise<void>;
 type Summary = { rows: number; digest: string };
 
+type Version = {
+  project_id: string;
+  extension_id: string;
+  asset: Json;
+  base: Uint8Array | null;
+  envelope: Uint8Array | null;
+};
+async function verifyVersion(row: Version, verify: Verify) {
+  if (!row.project_id || !row.extension_id) throw Error("Missing asset owner");
+  const owner = { workbenchId: row.project_id, extensionId: row.extension_id };
+  const refs = row.envelope ? operationAssets(await verifyOrderedOperation(decodeOrderedJson(row.envelope))) : [];
+  if (row.asset !== null) refs.push(assetSchema.parse(decodeProjectionValue(row.asset)));
+  if (row.base) {
+    const base = decodeOrderedJson<OrderedRecord | null>(row.base);
+    const value = base?.value as { asset?: unknown } | undefined;
+    if (value?.asset) refs.push(assetSchema.parse(value.asset));
+  }
+  for (const ref of refs) await verify(owner, ref);
+  return refs.length;
+}
+
 async function assets(tx: Transaction, verify: Verify) {
   await tx.exec(`DECLARE versions NO SCROLL CURSOR FOR
- SELECT o.project_id,o.extension_id,r.asset FROM records r LEFT JOIN owners o ON o.id=r.owner_id
- WHERE r.asset IS NOT NULL AND r.asset<>'null'::jsonb AND NOT r.deleted`);
+ SELECT o.project_id,o.extension_id,r.asset,r.base,NULL::bytea AS envelope FROM records r LEFT JOIN owners o ON o.id=r.owner_id
+ WHERE (r.asset IS NOT NULL AND r.asset<>'null'::jsonb) OR r.base IS NOT NULL
+ UNION ALL SELECT o.project_id,o.extension_id,NULL,NULL,p.envelope FROM operations p LEFT JOIN owners o ON o.id=p.owner_id
+ WHERE p.envelope IS NOT NULL AND p.settled_epoch IS NULL`);
   let count = 0;
   for (;;) {
-    const page = await tx.query<{ project_id: string; extension_id: string; asset: unknown }>(
-      "FETCH 100 FROM versions",
-    );
+    const page = await tx.query<Version>("FETCH 100 FROM versions");
     if (!page.rows.length) break;
     for (const row of page.rows) {
-      if (!row.project_id || !row.extension_id) throw Error("Missing asset owner");
-      await verify({ workbenchId: row.project_id, extensionId: row.extension_id }, assetSchema.parse(row.asset));
-      count++;
+      count += await verifyVersion(row, verify);
     }
   }
   await tx.exec("CLOSE versions");
@@ -47,7 +72,7 @@ async function summarize(tx: Transaction, table: string, keys: string | null) {
 
 // Inspect a restored, disconnected working copy. A matching inventory proves
 // rollback of the released database, not that SQLite can serve every table.
-export async function inventoryHome(pg: PGlite, verify: Verify) {
+export async function inventoryHome(pg: PGlite, verify: Verify, roots?: Roots) {
   return pg.transaction(async (tx) => {
     await tx.exec("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
     const invalid = await tx.query(
@@ -66,7 +91,8 @@ export async function inventoryHome(pg: PGlite, verify: Verify) {
     const pending = await tx.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM operations WHERE envelope IS NOT NULL AND settled_epoch IS NULL",
     );
-    return { tables, pending: pending.rows[0]!.count, assets: await assets(tx, verify) };
+    await verifyCoreFiles(tx, roots);
+    return { ...(await catalogState(tx)), tables, pending: pending.rows[0]!.count, assets: await assets(tx, verify) };
   });
 }
 
@@ -81,5 +107,7 @@ export function compareInventory(
     if (!saved || !next || saved.rows !== next.rows || saved.digest !== next.digest)
       throw Error(`Rollback mismatch in ${table}`);
   }
+  if (before.constraints !== after.constraints) throw Error("Rollback constraint mismatch");
+  if (before.sequences !== after.sequences) throw Error("Rollback sequence mismatch");
   if (before.pending !== after.pending || before.assets !== after.assets) throw Error("Rollback inventory mismatch");
 }

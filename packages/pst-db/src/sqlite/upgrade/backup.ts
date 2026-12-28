@@ -11,7 +11,7 @@ import {
   readFile,
   realpath,
   rename,
-  rmdir,
+  rm,
   statfs,
 } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
@@ -124,29 +124,63 @@ async function publishReceipt(folder: string, summary: Inventory) {
   await flushDirectory(folder);
 }
 
+// Opening a legacy lock can create a permanent format fence. Only take an
+// existing, clean lease. A stale sidecar would require SQLite recovery.
+async function requireFence(root: string) {
+  const name = join(root, `${database}.lock`);
+  if (
+    !(await lstat(name).catch(() => undefined))?.isDirectory() ||
+    !(await lstat(join(name, "sqlite-format.active")).catch(() => undefined))?.isDirectory() ||
+    !(await lstat(`${name}.sqlite`).catch(() => undefined))?.isFile()
+  )
+    throw Error("Missing existing database fence");
+  for (const suffix of ["-journal", "-wal", "-shm"]) {
+    try {
+      await lstat(`${name}.sqlite${suffix}`);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    throw Error("Database in use or unclean fence");
+  }
+}
+
+async function stageBackup<T>(dir: string, write: (staged: string) => Promise<T>) {
+  const staged = await mkdtemp(join(dir, ".backup-"));
+  const created = await lstat(staged);
+  try {
+    return await write(staged);
+  } finally {
+    const current = await lstat(staged);
+    if (current.isDirectory() && current.dev === created.dev && current.ino === created.ino)
+      await rm(staged, { recursive: true });
+  }
+}
+
 // Call only after closing the synthetic source or obtaining a complete offline
 // backup. The lock prevents a cooperating runtime from restarting during copy.
 export async function copyClosedHome(source: string, target: string, options: Options = {}) {
   const { root, dir, path } = await separate(source, target);
   await ensureClosedCopyRoot(root);
+  await requireFence(root);
   const unlock = acquirePgliteLock(join(root, database));
   try {
     await checkSpace(root, dir, options.available);
-    const staged = await mkdtemp(join(dir, ".backup-"));
-    const home = join(staged, "home");
-    await mkdir(home, { mode: 0o700 });
-    const original = await inspect(root, { copyTo: home });
-    compare(original, await inspect(home));
-    compare(original, await inspect(root));
-    await publishReceipt(staged, original);
-    options.beforePublish?.();
-    await mkdir(path, { mode: 0o700 });
-    await rename(home, join(path, "home"));
-    await rename(join(staged, "inventory.json"), join(path, "inventory.json"));
-    await flushDirectory(path);
-    await flushDirectory(dir);
-    await rmdir(staged);
-    return original;
+    return await stageBackup(dir, async (staged) => {
+      const home = join(staged, "home");
+      await mkdir(home, { mode: 0o700 });
+      const original = await inspect(root, { copyTo: home });
+      compare(original, await inspect(home));
+      compare(original, await inspect(root));
+      await publishReceipt(staged, original);
+      options.beforePublish?.();
+      await mkdir(path, { mode: 0o700 });
+      await rename(home, join(path, "home"));
+      await rename(join(staged, "inventory.json"), join(path, "inventory.json"));
+      await flushDirectory(path);
+      await flushDirectory(dir);
+      return original;
+    });
   } finally {
     unlock();
   }

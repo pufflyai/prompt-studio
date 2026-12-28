@@ -4,7 +4,13 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb } from "pst-db";
-import { copyClosedHome, restoreBackup, stagePrivateIndex, verifyBackup } from "pst-db/test-fixtures";
+import {
+  acquirePgliteLock,
+  copyClosedHome,
+  restoreBackup,
+  stagePrivateIndex,
+  verifyBackup,
+} from "pst-db/test-fixtures";
 import { buildBinary } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 
@@ -37,6 +43,9 @@ test("the compiled host can reopen its original 0.48 home after SQLite refuses u
     const fixture = join(import.meta.dir, "desktop-upgrade.fixture.ts");
     const seed = Bun.spawn([process.execPath, fixture, "seed", home], { stdout: "ignore", stderr: "inherit" });
     expect(await seed.exited).toBe(0);
+    // Finish creating the generated fixture with the current runtime's lease.
+    // The copy routine refuses to add a fence to an existing legacy installation.
+    acquirePgliteLock(join(home, "pstdio.db"))();
     const backup = join(root, "backup");
     const expected = await copyClosedHome(home, backup);
     const trial = join(root, "test");
@@ -63,6 +72,14 @@ test("the compiled host can reopen its original 0.48 home after SQLite refuses u
       expect((await restored.pglite.query("SELECT count(*)::int AS rows FROM history_rows")).rows).toEqual([
         { rows: 90000 },
       ]);
+      const matching = await restored.pglite.query(`SELECT count(DISTINCT n)::int AS rows
+        FROM generate_series(1,90000) n
+        JOIN history_rows h ON h.record_id='session-'||n
+        JOIN owners o ON h.owner_id=o.id
+        WHERE o.project_id='upgrade-repro' AND o.extension_id='history'
+        AND h.device_id='test-device' AND h.kind='sessions' AND h.value=jsonb_build_object('id',n)
+        AND h.seed_id='seed-'||n AND h.pending_id IS NULL`);
+      expect(matching.rows).toEqual([{ rows: 90000 }]);
       expect((await restored.pglite.query("SELECT 1 FROM history_sources LIMIT 1")).rows).toEqual([]);
     } finally {
       await restored.close();

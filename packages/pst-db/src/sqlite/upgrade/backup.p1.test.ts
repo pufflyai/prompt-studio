@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb } from "../../db/connection.pglite";
@@ -37,7 +37,14 @@ test("backup, refusal, interruption and rollback use separate homes and preserve
         },
       }),
     ).rejects.toThrow("interrupt");
+    expect((await readdir(root)).filter((name) => name.startsWith(".backup-"))).toEqual([]);
     await expect(verifyBackup(archive)).rejects.toThrow();
+    const lock = join(home, "pstdio.db.lock");
+    await rename(lock, join(root, "held"));
+    const initial = await readdir(home);
+    await expect(copyClosedHome(home, archive)).rejects.toThrow("fence");
+    expect(await readdir(home)).toEqual(initial);
+    await rename(join(root, "held"), lock);
     const original = await copyClosedHome(home, archive);
     expect(await verifyBackup(archive)).toEqual(original);
     await writeFile(join(home, "storage", "attachment"), "after");
@@ -54,6 +61,7 @@ test("backup, refusal, interruption and rollback use separate homes and preserve
       await reopened.close();
     }
     await writeFile(join(archive, "home", "storage", "attachment"), "modified");
+    expect((await readdir(root)).filter((name) => name.startsWith(".backup-"))).toEqual([]);
     await expect(verifyBackup(archive)).rejects.toThrow("mismatch");
     await expect(restoreBackup(archive, join(root, "corrupt"))).rejects.toThrow("mismatch");
   } finally {
