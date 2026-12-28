@@ -12,8 +12,7 @@ import { useTypeaheadScope } from "./use-typeahead-scope";
 
 interface ReferenceListProps {
   anchor: RefObject<HTMLElement | null>;
-  /** Chooses the highlighted row. Empty while no row can be chosen. */
-  pick: RefObject<(() => void) | undefined>;
+  pickRef: RefObject<"hidden" | (() => void) | undefined>;
   options: ReferenceOption[];
   pending: boolean;
   more?: () => void;
@@ -23,7 +22,7 @@ interface ReferenceListProps {
 }
 
 export const ReferenceList = (props: ReferenceListProps) => {
-  const { anchor, pick, options, pending, more, selectedIndex, onSelect, onHighlight } = props;
+  const { anchor, pickRef, options, pending, more, selectedIndex, onSelect, onHighlight } = props;
   const [editor] = useLexicalComposerContext();
   const menu = useComposerMenuPosition();
   const active = useTypeaheadScope(anchor);
@@ -50,12 +49,14 @@ export const ReferenceList = (props: ReferenceListProps) => {
 
   const highlighted = options[selectedIndex ?? -1];
   useLayoutEffect(() => {
-    if (!highlighted || pending) return;
-    pick.current = () => onSelect(highlighted);
-    return () => {
-      pick.current = undefined;
-    };
-  }, [highlighted, onSelect, pending, pick]);
+    pickRef.current = highlighted && !pending ? () => onSelect(highlighted) : undefined;
+  }, [highlighted, onSelect, pending, pickRef]);
+  useLayoutEffect(
+    () => () => {
+      pickRef.current = "hidden";
+    },
+    [pickRef],
+  );
   const last = useRef<{ options: ReferenceOption[]; highlighted?: ReferenceOption }>(undefined);
   useLayoutEffect(() => {
     // Another page may insert rows before a highlighted result in a later group.
