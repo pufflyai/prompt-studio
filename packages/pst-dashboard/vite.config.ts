@@ -2,7 +2,10 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { createApiCredentialPlugin, createApiProxy } from "./vite-api-credential.ts";
+import { createIconSprites } from "./vite-icon-sprites.ts";
 import { createDashboardRuntimeConfigPlugin, resolveTerminalWebSocketUrl } from "./vite-runtime-config.ts";
+import { createWorkbenchChunks } from "./vite-workbench-chunks.ts";
+import { createWorkbenchPreload } from "./vite-workbench-preload.ts";
 
 const apiProxyTarget = process.env.PSTDIO_API_URL ?? "http://localhost:19841";
 // An API with a token is reached only through this server, terminal included (vite-api-credential.ts).
@@ -65,6 +68,9 @@ export default defineConfig({
     },
   },
   plugins: [
+    ...(process.env.WORKSPACE_PREVIEW_ORIGIN
+      ? []
+      : [createIconSprites(), createWorkbenchChunks(), createWorkbenchPreload()]),
     createDashboardRuntimeConfigPlugin({ terminalWebSocketUrl }),
     ...(apiToken ? [createApiCredentialPlugin({ target: apiProxyTarget, token: apiToken })] : []),
     react({

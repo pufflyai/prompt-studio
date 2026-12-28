@@ -23,7 +23,7 @@ Header, footer, and pinned rows stay visible inside a tool. Tool-owned lists kee
 
 Drag and drop shows the insertion point and receiving group, supports moving rows out of groups, and keeps empty header and footer sections available as drop targets. Long customization menus scroll within the window.
 
-Extension authors can add [sidebar levels](/docs/references/extensions/contribution-api/#sidenav-levels) to their tools.
+Extension authors can add [sidebar levels](/docs/references/extensions/navigation-and-bars/#sidenav-levels) to their tools.
 
 ## Saved board views
 

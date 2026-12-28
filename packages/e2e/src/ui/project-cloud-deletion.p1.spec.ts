@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { CloudProjectCatalog, CloudProjectDeletion, ProjectCopyDevice } from "@pstdio/sdk/client";
 import { folderProjectInput } from "../helpers/folder-project";
 import { uiOrigin } from "../ui-server";
+import { openProjectSettings } from "./helpers/open-project-settings";
 
 const routePath = (path: string) => (url: URL) => url.pathname === path;
 
@@ -37,7 +38,7 @@ test("sign-in-required local projects can be deleted from settings", async ({ pa
 
   const openDangerZone = async (id: string) => {
     await page.goto(`/projects/${id}/`);
-    await page.getByRole("option", { name: "Settings", exact: true }).click();
+    await openProjectSettings(page);
     await page.getByText("Danger zone", { exact: true }).click();
   };
 
@@ -171,7 +172,7 @@ for (const loseDownloadResponse of [false, true]) {
       });
       await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
       await page.goto(`/projects/${id}/`);
-      await page.getByRole("option", { name: "Settings", exact: true }).click();
+      await openProjectSettings(page);
       await page.getByText("Danger zone", { exact: true }).click();
       const danger = page.getByRole("alert");
       const removeLocal = danger.getByRole("button", { name: "Delete local version", exact: true });

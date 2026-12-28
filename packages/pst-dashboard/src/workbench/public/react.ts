@@ -1,3 +1,4 @@
+export { ClientErrorContext } from "../client-error-context";
 export type { WorkbenchPanelRenderInput } from "../model";
 export { WorkbenchDataTableView } from "../renderers/data-table/lazy-data-table-view";
 export type {
@@ -7,6 +8,7 @@ export type {
   ReactKanbanRendererContribution,
   ReactResourceContextAction,
 } from "../renderers/kanban/kanban-presentation";
+export { createLazyPanel } from "../renderers/lazy-panel";
 export type { PreferenceParamEntry } from "../renderers/settings/preference-schema-to-params";
 export { paramValueToPreference, preferenceSchemaToParams } from "../renderers/settings/preference-schema-to-params";
 export type { WorkbenchPreferencesFormProps } from "../renderers/settings/preferences-form";

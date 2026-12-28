@@ -75,9 +75,9 @@ Use explicit ordinary page references for declared destinations. Use `ctx.resour
 
 ## Sidenav levels
 
-The public contract is [Sidenav levels](https://prompt.studio/docs/references/extensions/contribution-api/#sidenav-levels).
+The public contract is [Sidenav levels](https://prompt.studio/docs/references/extensions/navigation-and-bars/#sidenav-levels).
 
-> **Deprecated.** Do not give a page its own `content` tree in new extensions. Keep the project navigation in place: own its rows with the mode, list a page's items in its main view, and show what belongs to one resource inside its view with [`<Panel>` or `<Include>`](https://prompt.studio/docs/references/extensions/contribution-api/#compose-actions-and-panels). Existing trees keep working for now. Tickets and workspaces no longer use one.
+> **Deprecated.** Do not give a page its own `content` tree in new extensions. Keep the project navigation in place: own its rows with the mode, list a page's items in its main view, and show what belongs to one resource inside its view with [`<Panel>` or `<Include>`](https://prompt.studio/docs/references/extensions/composed-views/#compose-actions-and-panels). Existing trees keep working for now. Tickets and workspaces no longer use one.
 
 A page-owned content navigation tree starts a sidenav level. Its sections replace the mode content while that page or any child location is open. The nearest owner in the page location parent chain wins, so levels can nest. Pages with only header or footer trees do not start a level.
 
@@ -194,4 +194,4 @@ Pass `params` on a page navigation target to open a page with overrides. Navigat
 
 Native query and load callbacks owned by the active page receive values in `renderer.pageParams` and rerun when params change. Params do not change panel layout, page state keys, or breadcrumbs. Invalid URL values fall back to defaults. Invalid params on a navigation target fail and leave the current page unchanged.
 
-Page params need SDK 0.44 or newer. The [page params reference](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#page-params) lists limits and error codes.
+The [page params reference](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#page-params) lists limits and error codes.

@@ -18,7 +18,7 @@ The `PR area labels` workflow marks changes that need focused review. Nine amber
 
 ## Human review before merge
 
-Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) reserves new benchmarks and budget changes for human review and merge.
+Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) reserves new benchmarks and budget changes for human review and merge. Only tickets whose PR needs a person’s review move to In Review; see [004.2.7](../../guidance/0004-ci.md#2-ci-completion).
 
 - **`large-change`** (purple `6F42C1`). The [trusted script](../../../scripts/ci/pr-risk-labels.ts) adds it when GitHub reports at least 8,000 PR additions and removes it below that threshold. Count every added line without subtracting deletions. Work can start without size approval.
 - **`visual-change`** (teal `006B75`). Provide a runnable demo in the PR or a screenshot for a small static fix. A screenshot cannot replace a required integration demo under 004.1.12.

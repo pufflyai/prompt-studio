@@ -38,6 +38,138 @@ Set `target` to a CSS selector for a single clickable element. Use a stable attr
 
 Keep it short. The text travels in the launch command and may appear in logs. Leave out secrets, private links and personal data. Do not commit the temporary file.
 
+## Prepare a fresh Cloud project
+
+Cloud creates a project from the selected source. The tour's `setup` text does not run commands. Local installs, records, open tabs and browser preferences stay on your machine. A valid tour can remain invisible if its first target is missing.
+
+When the reviewed revision lacks sample data, make a disposable preview commit on top of it. Keep the product code unchanged. Record the parent and preview SHAs, save the setup diff with the review evidence and keep the tour JSON outside Git. Check the diff for private data before upload.
+
+1. In the preview commit only, add the sample sources and prepare them in [the preview script](../../../.pstdio/cloud/preview.ts). Before `createApp`, append the required extensions to the starter list. Build their dependencies first if using `skipInstall`. For a Shared board demo, include the actual board extension and the SDK it uses. A view ID in the tour cannot install a tool.
+2. After project creation, use the returned project ID to open the project and create sample records before serving requests. Fail startup if setup fails. For UI Canvas, build the sample with [the Canvas CLI](../../../packages/canvas/bin/pstdio-canvas.ts) into the project's `.pstdio/extension-storage/pstdio.canvas/build`. Enable the Sessions widget and import a completed conversation with synthetic messages using the [history importer](../../../packages/pst-api/src/features/sessions/imports/import-session.ts) as a reference. Opening saved history needs no harness. Creating a new session can start an agent.
+3. Send the root request to the sample's project page with its resource link. Use the generated project ID and the extension's resource identity. For Canvas, use the design link from the list command. Keep asset and API routes unchanged.
+4. Check the preview SHA locally as described below, then launch it in Cloud. In a clean browser, wait for the design or board to load. Check that the first tip appears without any setup. For a session picker, target the enabled sample row and exclude disabled group headings. Check the transcript in Side while the design stays in Main.
+
+### Run the Cloud template on loopback
+
+For a preview-only commit, run both the template and its relay **inside** a uniquely named Docker stack ([005.8.2–4](../../guidance/0005-testing.md#8-app-isolation-and-manual-validation)). The ordinary local demo uses Vite and skips the Cloud setup script. This check uses the same [isolated launcher](../../../scripts/dev/dev-isolated.ts) with a temporary Compose override. Only Docker publishes the dashboard and readiness ports on host loopback. Never expose this test relay through a tunnel.
+
+Follow the [development prerequisites](0001-setup.md#prerequisites). From the repository root, run the blocks in order in a fresh Bash shell. Stop if a command fails. Set `ref` to the trusted preview SHA and `tour` to the same synthetic tour file you will use in Cloud. The launcher gives the stack its own `PSTDIO_HOME`. The source archive builds in the stack's disposable project volume.
+
+```bash
+ref=HEAD
+tour=/tmp/tour.json
+name="tour-$(bun -e 'console.log(crypto.randomUUID())')"
+echo "$name"
+export PSTDIO_ISOLATED_AGENT_CREDENTIALS=0
+TOUR_INPUT=$(mktemp -d)
+export TOUR_INPUT
+export PSTDIO_ISOLATED_COMPOSE_FILE="$TOUR_INPUT/compose.yaml"
+git archive --output="$TOUR_INPUT/source.tar" "$ref"
+cp "$tour" "$TOUR_INPUT/tour.json"
+cat > "$PSTDIO_ISOLATED_COMPOSE_FILE" <<'YAML'
+services:
+  prompt-studio:
+    working_dir: /workspace/project
+    volumes:
+      - ${TOUR_INPUT}:/tour:ro
+    environment:
+      PORT: "18305"
+      WORKSPACE_PREVIEW_ORIGIN: https://preview.test
+      HOST_DASHBOARD_PORT: ${HOST_DASHBOARD_PORT:-0}
+    command:
+      - bash
+      - -ec
+      - |
+        unset PSTDIO_DEFAULT_EXTENSIONS PSTDIO_EXTENSION_SOURCE_ROOT
+        tar -xf /tour/source.tar
+        bun install --frozen-lockfile
+        bun run build -- --scope pst-dashboard --include-dependencies
+        encoded=$$(bun -e 'import { encodeTours } from "./.pstdio/extensions/pstdio-dev/src/tour/model";
+          console.log(encodeTours(await Bun.file("/tour/tour.json").json()))')
+        PSTDIO_PREVIEW_TOUR="$$encoded" bun --conditions=source .pstdio/cloud/preview.ts &
+        node /tour/relay.mjs &
+        wait -n
+YAML
+```
+
+Create the relay input. The first listener maps the printed dashboard origin to a synthetic Cloud origin and handles the frame handshake. The app still verifies signed frame paths. The second listener only lets the launcher query the real seeded project with its per-run token.
+
+```bash
+cat > "$TOUR_INPUT/relay.mjs" <<'JS'
+import http from "node:http";
+import net from "node:net";
+
+const host = "127.0.0.1";
+const port = Number(process.env.PORT);
+const browser = host + ":" + process.env.HOST_DASHBOARD_PORT;
+const origin = "http://" + browser;
+const cloud = "https://" + "a".repeat(32) + "-web.preview.test";
+const frame = /^\/\.pc\/frames\/[\w-]{43}/;
+
+function headers(req) {
+  const h = { ...req.headers, host: host + ":" + port };
+  if (h.origin === origin) h.origin = cloud;
+  return h;
+}
+
+const relay = http.createServer((req, res) => {
+  const from = req.headers.origin;
+  const guest = from === "null" && frame.test(req.url) && req.method === "GET";
+  if (req.headers.host !== browser || (from && from !== origin && !guest)) {
+    return res.writeHead(403).end();
+  }
+  if (req.method === "POST" && from === origin && req.url.match(frame)?.[0] === req.url) {
+    res.writeHead(201, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ path: req.url + "/" }));
+  }
+  const options = { host, port, path: req.url, method: req.method, headers: headers(req) };
+  const upstream = http.request(options, reply => {
+    res.writeHead(reply.statusCode, reply.headers);
+    reply.pipe(res);
+  });
+  upstream.on("error", () => res.destroy());
+  res.on("close", () => upstream.destroy());
+  req.pipe(upstream);
+});
+
+relay.on("upgrade", (req, socket, head) => {
+  if (req.headers.host !== browser || req.headers.origin !== origin) return socket.destroy();
+  const upstream = net.connect(port, host, () => {
+    const lines = Object.entries(headers(req)).map(([key, value]) => key + ": " + value);
+    upstream.write(["GET " + req.url + " HTTP/1.1", ...lines, "", ""].join("\r\n"));
+    upstream.write(head);
+    socket.pipe(upstream).pipe(socket);
+  });
+  socket.on("error", () => upstream.destroy());
+  upstream.on("error", () => socket.destroy());
+});
+relay.listen(5173, "0.0.0.0");
+
+http.createServer((req, res) => {
+  if (req.method !== "GET" || req.url !== "/v1/projects/query" ||
+      req.headers.authorization !== "Bearer " + process.env.PSTDIO_ISOLATED_API_TOKEN) {
+    return res.writeHead(403).end();
+  }
+  http.get({ host, port, path: req.url }, reply => {
+    res.writeHead(reply.statusCode, reply.headers);
+    reply.pipe(res);
+  }).on("error", () => res.writeHead(503).end());
+}).listen(19841, "0.0.0.0");
+JS
+bun run dev:isolated -- --name "$name"
+```
+
+Open the printed **Dashboard** URL in a fresh browser session. Its root takes you to the seeded page. Use that URL for browser automation. Leave the internal `PORT` private. This checks the tour and fixtures locally. Verify Cloud sign-in separately.
+
+After testing or a failed start, close the test tabs and stop only this stack. Keep the override until shutdown succeeds. If shutdown fails, retain the input directory and retry the same cleanup command.
+
+```bash
+if bun run dev:isolated -- --name "${name:?}" --down; then
+  rm -rf "${TOUR_INPUT:?}"
+  unset PSTDIO_ISOLATED_COMPOSE_FILE PSTDIO_ISOLATED_AGENT_CREDENTIALS TOUR_INPUT
+fi
+```
+
 ## Launch and check
 
 For Cloud, follow the [launch-cloud-demo skill](../../../extensions/cloud-control/skills/launch-cloud-demo/SKILL.md). Run this repository's launcher from the repository root.
@@ -48,17 +180,20 @@ bun run demo --tour /tmp/tour.json --ref HEAD --timeout-minutes 60
 
 Use the reviewed commit for a PR (004.1.12). Omit `--ref` to include working changes. Save the returned run and workspace IDs. Open the private preview through Cloud Control. The demo launcher checks the tour's format before provisioning, not its targets, and passes it separately from the commit. The workspace menu’s **Run preview** opens an unguided workspace for personal use. Always use `bun run demo` when preparing a review preview.
 
-For a local demo, choose a fresh name and use the working checkout.
+For an ordinary local demo without a Cloud setup script, use the working checkout. The local demo launcher passes the tour and unique name to `dev:isolated`.
 
 ```sh
-bun run demo --local --name my-demo --tour /tmp/tour.json
+name="demo-$(bun -e 'console.log(crypto.randomUUID())')"
+bun run demo --local --name "$name" --tour /tmp/tour.json
 ```
 
-Open the printed dashboard URL. When done, stop that stack with `bun run dev:isolated -- --name my-demo --down`. Ordinary isolated test runs still use [the development launcher](0001-setup.md).
+Open the printed dashboard URL. When done, stop that stack with `bun run dev:isolated -- --name "$name" --down`. Ordinary isolated test runs still use [the development launcher](0001-setup.md).
 
 Before sharing either demo, open it in a fresh browser session. Click each highlighted control. Verify that every tip points to the right element and that the expected result appears. Restart the tour from Dev tools, or run each tour under **Review tours**, and check that it works with the changes already applied. Restore any sample settings or data you changed, then reload and verify that the dismissed tour stays closed. Open a fresh browser session to check that the first tip appears again. Fix discrepancies and relaunch before handing it over.
 
-An agent usually cannot open the signed-in Cloud preview, so it checks the tour in a local demo of the same revision before every Cloud launch. Click through every tip with browser automation and record a screenshot of each one. Launch Cloud only after each tip highlighted the intended control and each click produced the expected result. When relaunching the same revision, reuse the checked tour unchanged.
+Check the same revision locally before launch. For a preview-only setup, [run the Cloud template on loopback](#run-the-cloud-template-on-loopback). Click through every tip with browser automation and record a screenshot of each one. Launch Cloud only after each tip highlighted the intended control and each click produced the expected result. When relaunching the same revision, reuse the checked tour unchanged.
+
+Repeat the walkthrough in the signed-in Cloud app. Reopen the same preview and check the first tip in a fresh browser session. A successful sign-in page does not verify the app. If sign-in is unavailable, label the evidence local and leave Cloud verification pending.
 
 Keep Cloud URLs private. Give authorized reviewers the workspace ID so they can choose **Open app preview** in Cloud Control. Local previews stay on the developer’s machine.
 

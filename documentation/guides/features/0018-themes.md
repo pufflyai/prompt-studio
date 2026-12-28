@@ -6,7 +6,7 @@ Use light, dark, or your own theme across all your tools.
 
 You pick one theme, and every tool in Prompt Studio follows it: the sidebar, panels, editors, and the pages your tools add. You never set colors per tool. The theme applies to every project.
 
-Prompt Studio has its own light and dark themes. New projects include the **Themes** extension, which adds the Monokai, Solarized Light, Solarized Dark, and Dracula color themes and the Seti file icon theme. Any extension can add more themes, so you can bring your own.
+Prompt Studio has its own light and dark themes. Finishing setup in a new project adds the **Themes** extension, which has the Monokai, Solarized Light, Solarized Dark, and Dracula color themes and the Seti file icon theme. Any extension can add more themes, so you can bring your own.
 
 ## Choose a theme in Prompt Studio
 

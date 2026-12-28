@@ -48,7 +48,7 @@ Chromium support follows Playwright 1.60.0: macOS on arm64 and x64, Windows x64,
 
 ## Test offline edits on two devices
 
-`createMemoryStorageDevices` from `@pstdio/sdk/testing` creates two offline storage APIs for one extension. It is on `main` and ships after SDK 0.44.0. Both devices start from the same seed. Pass either storage API to your command's test context, finish its writes, then call `merge()`:
+`createMemoryStorageDevices` from `@pstdio/sdk/testing` creates two offline storage APIs for one extension. Both devices start from the same seed. Pass either storage API to your command's test context, finish its writes, then call `merge()`:
 
 ```ts
 import { expect, test } from "bun:test";
@@ -80,4 +80,4 @@ Each `MemoryStorageReplacement` in the report contains `recordId`, `path`, `kept
 
 This helper tests document data without a relay. Asset bytes and deprecated file blobs stay local to each device. Test attachment transport separately.
 
-*Updated at: 2026-11-06*
+*Updated at: 2026-12-27*

@@ -166,6 +166,9 @@
       "detail": {
         "back": "拡張機能",
         "sourcePath": "ソースフォルダー",
+        "author": "作成者",
+        "enabledFor": "有効な範囲",
+        "released": "リリース日",
         "configure": "設定を開く",
         "noContributions": "この拡張機能はコントリビューションを宣言していません。",
         "noSettings": "この拡張機能は設定を宣言していません。",

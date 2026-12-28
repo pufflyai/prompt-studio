@@ -1,5 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import type { PagePlaceholder, PlacementItem } from "@pstdio/sdk/extensions";
+import type { PlacementItem } from "@pstdio/sdk/extensions";
+import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 import type { ExtensionRuntime, RuntimePageMain, RuntimePageSlot, RuntimePlacementTab } from "../../types/runtime";
 import { normalizedRef, normalizeTarget, refreshEventIds } from "./workbench-extension-metadata-normalizers";
 
@@ -24,7 +25,7 @@ const tabRecord = (tab: RuntimePlacementTab | undefined, extensionId: string) =>
         refreshEventIds: refreshEventIds(tab.refreshEvents, extensionId),
       }
     : undefined;
-const emptyRecord = (empty: PagePlaceholder | undefined, extensionId: string) => {
+const emptyRecord = (empty: LegacyPagePlaceholder | undefined, extensionId: string) => {
   if (!empty) return undefined;
   if (!("view" in empty)) return normalizedRef(empty, extensionId);
   return {

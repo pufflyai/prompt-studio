@@ -131,7 +131,7 @@ if (manifest.pstdio?.extensionApiVersion !== EXTENSION_API_VERSION)
 import { installWebviewKeyboardRelay as narrowKeyboardRelay, webviewKeyboardRelayDocument as narrowKeyboardDocument } from "@pstdio/sdk/extensions/keyboard";
 if (typeof narrowKeyboardRelay !== "function" || typeof narrowKeyboardDocument !== "string")
   throw new Error("Packed SDK keyboard entry is unavailable");
-import { type CollectionBadgeItem, defineNavigationTree, defineView, workbenchModes } from "@pstdio/sdk/extensions";
+import { type CollectionBadgeItem, defineNavigationTree, defineView, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 import type { GuestHost, WebviewPlacementSetUnsavedChangesParams } from "@pstdio/sdk/extensions";
 const reportEdits = (host: GuestHost, params: WebviewPlacementSetUnsavedChangesParams): Promise<void> =>
   host.call("placement.setUnsavedChanges", params);
@@ -141,7 +141,7 @@ const attentionBadge: CollectionBadgeItem = {
   action: { kind: "panel", panel: { kind: "page-slot", page: { kind: "page", id: "tickets" }, id: "attention" }, resource: { type: "ticket", id: "one" } },
 };
 void attentionBadge;
-const projectItems = defineView({ id: "project-items", title: "Items", body: { kind: "tree", body: async () => [] } });
+const projectItems = defineView({ id: "project-items", title: "Items", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url) } });
 const projectNavigation = defineNavigationTree({ id: "project-items", owner: workbenchModes.project, view: projectItems.ref, resourceScope: "project" });
 if (projectNavigation.resourceScope !== "project") throw new Error("Navigation lost its resource scope");
 import type { ExtensionDiagnosticsResponse } from "@pstdio/sdk/api";

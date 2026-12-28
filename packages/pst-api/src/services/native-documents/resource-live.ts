@@ -43,6 +43,7 @@ interface Room {
   admitted: ReturnType<typeof Promise.withResolvers<void>>;
   sequence: number;
   channel: Promise<Channel>;
+  localFlush?: ReturnType<typeof setTimeout>;
   leaves: Set<Promise<boolean>>;
 }
 interface Project {
@@ -57,7 +58,12 @@ const snapshot = (room: Room, self: View): ResourceLiveUpdate => {
     viewId: string,
     state: ResourceLiveValue | null,
   ) => {
-    const person = people.get(personId) ?? { personId, displayName, views: [] };
+    const person = people.get(personId) ?? {
+      personId,
+      displayName,
+      views: [],
+      self: personId === self.participant.personId ? (true as const) : undefined,
+    };
     person.views.push({ deviceId, viewId, state });
     people.set(personId, person);
   };
@@ -71,13 +77,25 @@ const refresh = (room: Room, except?: View) => {
     if (view !== except && view.shared !== undefined) view.receive(snapshot(room, view));
 };
 const retire = (room: Room) => {
+  clearTimeout(room.localFlush);
   for (const view of room.views.values()) view.shared = undefined;
   for (const view of room.views.values()) view.receive({ kind: "unavailable" });
 };
-const shareState = (room: Room, view: View) => {
-  if (view.shared === undefined || view.shared === view.state) return;
-  view.shared = view.state;
-  refresh(room, view);
+// Coalesce siblings separately. An exhausted network budget must not freeze local views.
+const updateState = (room: Room, view: View, value: View["state"]) => {
+  view.state = value;
+  view.dirty = true;
+  if (room.views.size === 1) {
+    if (view.shared !== undefined) view.shared = value;
+    return;
+  }
+  if (room.localFlush) return;
+  room.localFlush = setTimeout(() => {
+    room.localFlush = undefined;
+    const changed = [...room.views.values()].filter((view) => view.shared !== undefined && view.shared !== view.state);
+    for (const view of changed) view.shared = view.state;
+    if (changed.length) refresh(room, changed.length === 1 ? changed[0] : undefined);
+  }, 32);
 };
 // The relay excludes the publishing connection. Deliver only to siblings present now.
 const shareEvent = (room: Room, view: View, message: Extract<ResourceLiveMessage, { kind: "event" }>) => {
@@ -120,8 +138,15 @@ const accept = (room: Room, frame: ResourceLiveFrame, personId: string, deviceId
         if (frame.recipients?.includes(view.viewId)) view.receive({ ...message, sender: { ...participant, viewId } });
     return;
   }
-  if (!room.peers.has(key) && room.peers.size >= 128) return;
-  room.peers.set(key, { participant, viewId, state: message.value, seen: now });
+  acceptState(room, key, { participant, viewId, state: message.value, seen: now });
+};
+const acceptState = (room: Room, key: string, peer: Remote) => {
+  if (!room.peers.has(key)) {
+    if (room.peers.size >= 128) return;
+    // A new subscriber missed earlier announcements. Reply once on the normal budget.
+    for (const view of room.views.values()) view.dirty = true;
+  }
+  room.peers.set(key, peer);
   refresh(room);
 };
 const expireWatermarks = (project: Project, now: number) => {
@@ -180,7 +205,6 @@ export const createResourceLive = () => {
       if (!take()) break;
       view.sent = now;
       view.dirty = false;
-      shareState(room, view);
       void send(room, view.viewId, { kind: "state", value: view.state })
         .then((ok) => {
           if (!ok) view.dirty = true;
@@ -262,6 +286,7 @@ export const createResourceLive = () => {
           if (view.shared !== undefined) refresh(room);
           return;
         }
+        clearTimeout(room.localFlush);
         project.rooms.delete(resource);
         // Concurrent leaves can finish out of order. Closing the channel drops any still being sealed.
         void Promise.allSettled(room.leaves)
@@ -277,8 +302,7 @@ export const createResourceLive = () => {
         const parsed = resourceLiveMessageSchema.safeParse(message);
         if (!parsed.success || !validResourceMessage(definition, parsed.data)) return "invalid";
         if (parsed.data.kind === "state") {
-          view.state = parsed.data.value;
-          view.dirty = true;
+          updateState(room, view, parsed.data.value);
           return "sent";
         }
         // Even 64 idle views can refresh within their lease under continuous event traffic.
@@ -293,7 +317,7 @@ export const createResourceLive = () => {
         if (!room.views.has(viewId)) throw new Error("Live connection closed");
         void room.admitted.promise.then(() => {
           if (!room.views.has(viewId)) return;
-          view.shared = null;
+          view.shared = view.state;
           if (room.views.size > 1 || room.peers.size) refresh(room);
         });
         return { token, viewId, close, send: publish, ready: room.admitted.promise };

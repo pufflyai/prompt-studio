@@ -32,6 +32,12 @@ export const selectExistingSources = <T extends { source_path: string }>(
   exists: (path: string) => boolean = existsSync,
 ) => rows.filter((row) => exists(row.source_path) && !exists(join(row.source_path, EXTENSION_INSTALLING_MARKER)));
 
+const reportError = (err: unknown, sourcePath?: string) =>
+  apiLogger.error(
+    { err, event: "extensions.webview_build.error", source_path: sourcePath },
+    "Extension webview build manager failed",
+  );
+
 export const createInstalledExtensionRuntime = (input: {
   whenQuiet?: (run: () => void) => () => void;
   createRootWatcher?: typeof createExtensionRootWatcher;
@@ -57,11 +63,6 @@ export const createInstalledExtensionRuntime = (input: {
   const createRootWatcher = input.createRootWatcher ?? createExtensionRootWatcher;
   const createSourceWatcher = input.createSourceWatcher ?? createExtensionSourceWatcher;
   const createWebviewBuildManager = input.createWebviewBuildManager ?? createExtensionWebviewBuildManager;
-  const reportError = (err: unknown, sourcePath?: string) =>
-    apiLogger.error(
-      { err, event: "extensions.webview_build.error", source_path: sourcePath },
-      "Extension webview build manager failed",
-    );
   // Forward reference to refresh(): a repo root sync that marks sources missing must reconcile the
   // source watcher and webview builds, which are only wired together once all processes exist below.
   let triggerRuntimeRefresh: () => Promise<void> = async () => {};
@@ -140,6 +141,7 @@ export const createInstalledExtensionRuntime = (input: {
   } = input.webviewBuilds
     ? createWebviewBuildManager({
         listInstalledSources: listExistingInstalledSources,
+        whenQuiet: input.whenQuiet,
         inspectSource: webviewSourceInspection.inspect,
         getInstalledSource: async (installedExtensionId) => {
           const row = await input.installedExtensionSourcesService.get(installedExtensionId);
@@ -202,19 +204,21 @@ export const createInstalledExtensionRuntime = (input: {
   });
   // Provisioning can write into a watched folder, so unchanged content must not
   // provision again. A rejected callback leaves the previous baseline eligible.
-  const provisionWhenSourceChanged = async (sourcePath: string) => {
+  const provisionWhenSourceChanged = async (sourcePath: string, origin?: "attachment" | "edit") => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
     // Background preparation can wait for enablement, which also needs source ownership.
     const sourceHash = await hashExtensionSourceAsync(sourcePath);
     const restored = await input.extensionService.reconcileRestoredSource(sourcePath, sourceHash);
     if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
-    if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
+    const unchanged = provisionedSourceHashes.get(sourcePath) === sourceHash;
+    if (!unchanged) {
       await input.provisionWorkspacesUsingSource(sourcePath);
       provisionedSourceHashes.set(sourcePath, sourceHash);
     }
     // Keep disabled sources watched for metadata, without executing their code.
-    if (await input.extensionService.hasEnabledProjectSource(sourcePath)) void candidateInspection.inspect(sourcePath);
+    if (await input.extensionService.hasEnabledProjectSource(sourcePath))
+      void candidateInspection.inspect(sourcePath, unchanged && origin === "attachment");
   };
   // Editing a watched folder rebuilds the assets of the extension the project already adopted. It
   // never re-reads contributions from disk: adopting new source is an explicit act. Skill files
@@ -223,7 +227,7 @@ export const createInstalledExtensionRuntime = (input: {
     candidateInspection.cancel(sourcePath);
     return webviewBuildManager.refresh(sourcePath, reason);
   };
-  const health = watchSourceHealth(input, listExistingInstalledSources, provisionWhenSourceChanged, reportError);
+  const health = watchSourceHealth(input, listExistingInstalledSources, provisionWhenSourceChanged);
   const sourceWatcher = createSourceWatcher(
     {
       listInstalledSources: health.listInstalledSources,
@@ -266,6 +270,7 @@ export const createInstalledExtensionRuntime = (input: {
   triggerRuntimeRefresh = refresh;
 
   const maintain = () => {
+    void candidateInspection.resume().catch(reportError);
     reconcileWebviewsInBackground();
     void runExtensionPreparation("runtime.maintain", {}, { priority: "background" }).catch(reportError);
   };
@@ -336,8 +341,7 @@ const checkHealth = async (input: Parameters<typeof createInstalledExtensionRunt
 const watchSourceHealth = (
   input: Parameters<typeof createInstalledExtensionRuntime>[0],
   list: CreateExtensionSourceWatcherInput["listInstalledSources"],
-  provision: (path: string) => Promise<void>,
-  reportError: (error: unknown) => void,
+  provision: (path: string, origin?: "attachment" | "edit") => Promise<void>,
 ) => {
   const hoisted = createHoistedDependencyWatcher((path) => checkHealth(input, path), reportError);
   return {
@@ -346,10 +350,10 @@ const watchSourceHealth = (
       hoisted.refresh(rows.map((row) => row.source_path));
       return rows;
     },
-    afterSourceChanged: async (path: string) => {
+    afterSourceChanged: async (path: string, origin?: "attachment" | "edit") => {
       if (!existsSync(path)) return;
       await checkHealth(input, path);
-      await provision(path);
+      await provision(path, origin);
     },
     dispose: hoisted.dispose,
   };

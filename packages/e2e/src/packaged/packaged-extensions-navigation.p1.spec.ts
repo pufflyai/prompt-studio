@@ -262,12 +262,13 @@ test("the Extensions dialog keeps headers reachable and preserves the project UR
     await expect(installedDetail).toBeVisible();
     await expect(page).toHaveURL(projectUrl);
     await installedDetail.getByRole("button", { name: /^Commands/ }).click();
+    await expect(installedDetail.getByText("Example command 49", { exact: true })).toBeVisible();
     const installedTitle = installedDetail.getByText("Example tool 0", { exact: true });
     const installedTop = (await installedTitle.boundingBox())!.y;
     const installedAction = installedDetail.getByTestId("extension-manage");
     const installedActionTop = (await installedAction.boundingBox())!.y;
     const installedScroll = installedDetail.getByTestId("page-body-scroll").locator("[data-part=viewport]");
-    expect(await installedScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+    await expect.poll(() => installedScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await installedScroll.evaluate((node) => {
       node.scrollTop = node.scrollHeight;
     });

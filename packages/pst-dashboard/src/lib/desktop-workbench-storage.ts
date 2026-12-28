@@ -24,11 +24,16 @@ declare global {
 
 // Desktop discards browser storage on quit. Everything the dashboard saves, including
 // unsent chat drafts, survives a restart through Electron.
-export const createDesktopWorkbenchStorage = async (bridge: DesktopWorkbenchStorageBridge | undefined) => {
+export const createDesktopWorkbenchStorage = async (
+  bridge: DesktopWorkbenchStorageBridge | undefined,
+  signal?: AbortSignal,
+) => {
+  signal?.throwIfAborted();
   if (!bridge) return undefined;
   const pending = new Map<string, string | null>();
   let values: Map<string, string> | undefined;
   const receive = (key: string, value: string | null) => {
+    if (signal?.aborted) return;
     if (!values) {
       pending.set(key, value);
       return;
@@ -42,19 +47,22 @@ export const createDesktopWorkbenchStorage = async (bridge: DesktopWorkbenchStor
     }
   };
   const stop = bridge.onWorkbenchItemChanged?.(receive);
-  const state = await bridge.getWorkbenchState().catch((error) => {
-    stop?.();
+  if (stop) signal?.addEventListener("abort", stop, { once: true });
+  let state: DesktopWorkbenchState;
+  try {
+    state = await bridge.getWorkbenchState();
+    signal?.throwIfAborted();
+  } catch (error) {
+    if (stop && !signal?.aborted) {
+      signal?.removeEventListener("abort", stop);
+      stop();
+    }
     throw error;
-  });
+  }
   const items = new Map(Object.entries(state.values));
   values = items;
   for (const [key, value] of pending) receive(key, value);
   pending.clear();
-  if (stop && typeof window !== "undefined") {
-    window.addEventListener("pagehide", (event) => {
-      if (!event.persisted) stop();
-    });
-  }
 
   return {
     entries: () => items.entries(),

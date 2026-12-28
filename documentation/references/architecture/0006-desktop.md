@@ -153,7 +153,7 @@ A first start that stops while it unpacks the starter database leaves the data f
 
 The runtime's `db.open.failed` event identifies database startup failures even when PGlite returns an opaque WebAssembly error. Desktop uses that event to show database recovery guidance. It leaves damaged files untouched and can retry after the user restores them.
 
-The main thread stays available during sidecar verification. It streams the executable checksum and awaits the version subprocess with startup cancellation. The lifecycle protocol reads packaged files directly with their content types. It does not route local asset reads through Electron's networking service.
+The main thread stays available during sidecar verification. When needed, the verifier overlaps reading one chunk with hashing the preceding chunk. It supports cancellation during startup. The lifecycle protocol reads packaged files directly with their content types. It does not route local asset reads through Electron's networking service.
 
 Open logs reveals the shared Prompt Studio log file. Copy logs includes application and runtime metadata, lifecycle state and startup phase or error code, safe loopback origin, owner PID and type, log path, and bounded process output. Runtime tokens, bearer headers, URL credentials, and named secrets are redacted.
 
@@ -171,7 +171,11 @@ resources/
     └── pstdio.manifest.json
 ```
 
-`app.asar` contains the Electron application. The architecture-matched Bun executable stays outside ASAR with executable permissions. Its manifest records the schema, platform, architecture, application version, executable name, and SHA-256 checksum. Desktop validates the target, permissions, checksum, manifest version, and executable-reported version before spawning it. A corrupt or incompatible package opens recovery with reinstall guidance and is never launched.
+`app.asar` contains the Electron application. The architecture-matched Bun executable stays outside ASAR with executable permissions. Its manifest records the schema, platform, architecture, application version, executable name, and SHA-256 checksum. Staging verifies the executable digest and reported version before packaging. Where signing is complete, the main process bundle records the exact manifest digest. Desktop rejects an unexpected manifest, target, version or missing executable permissions. A matching digest binds the build’s version check to that binary.
+
+The Debian configuration script checks both files on install and update. It replaces the verification record in `/var/lib/prompt-studio` atomically before exposing the CLI. Desktop reuses that check only at the packaged path when the root-owned directory chain, manifest, executable and record are protected from group and other writes. The record must match both digests, device, inode, size, modification time and change time. Removing the package removes the record. A failed configuration leaves the managed CLI link absent.
+
+An absent or stale record requires a full executable digest check. Packages without a pinned manifest also run the version probe. Windows Squirrel verifies the runtime during installation and update before registering the CLI. Signed Windows packages retain both launch checks because signing changes the executable after bundling. User-writable packages have no trusted installation record. Explicit diagnostics always perform full verification.
 
 macOS release staging signs the Bun runtime with the release identity, hardened runtime, a secure timestamp, and the JIT entitlement before computing its checksum. Forge preserves that nested signature when signing the enclosing application. Signing the runtime again would change its bytes and invalidate the manifest. The packaged launch suite checks the final signed application, so this ordering is part of release validation.
 

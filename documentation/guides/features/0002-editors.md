@@ -16,7 +16,7 @@ Tools bring their own editors. Notes, for example, opens each note in a Markdown
 
 ## Add an editor to your tool
 
-For a native editor, declare a view with `defineView` and a body of `kind: "file"`:
+For a built-in editor, use the `File` component in a [composed view](../../references/extensions/0036-composed-views.md):
 
 - `load` returns the content and a `fileName` or `mimeType`. Images open in an image preview. By default, `.md`, `.markdown`, `.txt`, and unnamed documents open in the document editor. Other named files open in the code editor, with plain-text highlighting for unknown formats. Set `textRenderer: "monaco"` to open non-image text in the code editor regardless of filename.
 - For MP4 playback, open a workspace resource with `type: "workspace"`, `extensionId: "pstdio"`, the workspace ID as `id` and the current `projectId`. Set `metadata.workspaceFilePath` to the workspace-relative path. Return the same path as `filePath` from `load`, along with `fileName` and `mimeType: "video/mp4"`. Omit inline content. The host checks the resource and path before opening the read-only player. It starts paused with native controls and an optional Loop switch. Playback depends on browser codec support.
@@ -32,7 +32,7 @@ To build a workspace-style editor, give the page `main: { kind: "panels", empty:
 
 Keep the tool's operations in commands, too, so that agents can change the same content without opening the editor.
 
-Tools can contribute commands to `editorSlots.selection`. These actions appear in the document editor’s floating edit toolbar and receive the captured text and source location in the invocation slot. Sessions uses this slot for **Ask agent**, which opens an unsent draft. Activity adds **Comment** when the document supports anchored discussion; its popover lets the person write and post a comment without changing the document. See [Editor selection actions](../../references/extensions/0029-editor-selection-actions.md) for the ownership boundary.
+Tools can add commands for selected text with `<Action subject="selection">`. These actions appear in the document editor’s floating edit toolbar and receive the captured text and source location in the invocation slot. Sessions uses this for **Ask agent**, which opens an unsent draft. Activity adds **Comment** when the document supports anchored discussion; its popover lets the person write and post a comment without changing the document. See [Editor selection actions](../../references/extensions/0029-editor-selection-actions.md) for the ownership boundary.
 
 ## Learn more
 
@@ -41,4 +41,4 @@ Tools can contribute commands to `editorSlots.selection`. These actions appear i
 - [Renderer edit and refresh](../../references/extensions/0012-renderer-edit-refresh-lifecycle.md) explains how native editors load, save, and refresh.
 - [Projects and workspaces](../concepts/0001-projects-and-workspaces.md#files-and-workspaces-in-the-sidebar) describes **Files**.
 
-*Updated at: 2026-12-22*
+*Updated at: 2026-12-28*

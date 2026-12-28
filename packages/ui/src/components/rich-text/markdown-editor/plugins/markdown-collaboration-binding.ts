@@ -123,8 +123,9 @@ export const bindMarkdownCollaboration = (input: MarkdownCollaborationBindingInp
     const state = session?.getSnapshot();
     if (state && !state.editable) return false;
     if (callbacks.current.editable) return true;
-    // Close disables DOM input first. Queued editor work still drains for a writable source.
-    return Boolean(state?.closing && state.editable);
+    // A close or terminal receipt can disable input before the local typing batch fires.
+    // Move edits into the session before its pending-write barrier decides it can close.
+    return Boolean(state?.closing || state?.error?.code === "session_closed");
   };
   const publishEdits = (group?: object) => {
     if (!canDrain()) return;

@@ -1,6 +1,6 @@
 import type { Localizable } from "../l10n";
 import type { CommandRef, ImplementedContract } from "./commands";
-import type { ResourceHierarchyProvider, ResourceKindDefinition } from "./composition";
+import type { ResourceAction, ResourceHierarchyProvider, ResourceKindDefinition } from "./composition";
 import type { CommandMiddlewareHandler, CommandRunHandler, EventContext, ExtensionContextBase } from "./context";
 import type { ContributionDefinition, ResourceKindRef, ViewRef } from "./contribution-identity";
 import type {
@@ -12,7 +12,6 @@ import type {
   ExtensionSettingsContribution,
   FileIconThemeContribution,
   KeybindingContribution,
-  MenuContribution,
   ModeContribution,
   SettingsPanelContribution,
   SettingsSectionContribution,
@@ -36,7 +35,6 @@ import type {
   NavigationTreeContribution,
   PlacementContribution,
   ViewContribution,
-  ViewMenuContribution,
 } from "./views";
 
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
@@ -158,8 +156,6 @@ export interface CommandDefinition<
   title: Localizable<string>;
   description?: Localizable<string>;
   params?: TSchema;
-  /** @deprecated Compose the controls inside renderView. */
-  menus?: readonly MenuContribution[];
   palette?: readonly CommandPaletteContribution<SchemaParams<TSchema>>[];
   cli?: true | CliContribution;
   /** Allows the owning extension to enqueue this command as durable work. */
@@ -389,8 +385,6 @@ export interface UiContributions {
     refreshEvents?: readonly import("./renderer-base").RendererEventReference[];
   }[];
   views?: readonly ViewContribution[];
-  /** @deprecated Compose the controls inside renderView. */
-  viewMenus?: readonly ViewMenuContribution[];
   placements?: readonly PlacementContribution[];
   navigationItems?: readonly NavigationItemContribution[];
   navigationTrees?: readonly NavigationTreeContribution[];
@@ -398,6 +392,7 @@ export interface UiContributions {
   modes?: readonly ModeContribution[];
   pages?: readonly PageContribution[];
   resourceKinds?: readonly ResourceKindDefinition[];
+  resourceActions?: readonly (ResourceAction & { readonly resource: ResourceKindRef })[];
   /** Supply current presentation for a resource kind. Only one enabled provider may claim each kind. */
   resourcePresentations?: readonly {
     resourceKind: ResourceKindRef;

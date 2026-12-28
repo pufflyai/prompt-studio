@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { installBuiltSdk } from "./installed-sdk";
 
-/** A separately installed consumer of the candidate public SDK; no host aliases or React injection. */
+/** A separately installed consumer of the candidate public SDK; no host aliases. */
 export const writeNativeTerminalExtension = (project: string) => {
   const source = join(project, "native-terminal");
   mkdirSync(source, { recursive: true });
-  cpSync(join(import.meta.dirname, "../fixtures/native-terminal/extension.ts"), join(source, "extension.ts"));
+  cpSync(join(import.meta.dirname, "../fixtures/native-terminal/extension.tsx"), join(source, "extension.tsx"));
   writeFileSync(
     join(source, "package.json"),
     JSON.stringify({
@@ -16,7 +16,7 @@ export const writeNativeTerminalExtension = (project: string) => {
       publisher: "example",
       version: "1.0.0",
       type: "module",
-      main: "./extension.ts",
+      main: "./extension.tsx",
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
   );
@@ -30,9 +30,10 @@ export const writeNativeTerminalExtension = (project: string) => {
         module: "ESNext",
         moduleResolution: "Bundler",
         target: "ES2022",
+        jsx: "react-jsx",
         types: [],
       },
-      include: ["extension.ts"],
+      include: ["extension.tsx"],
     }),
   );
   installBuiltSdk(source);

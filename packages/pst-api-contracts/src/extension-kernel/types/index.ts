@@ -29,6 +29,7 @@ export type * from "./file-renderer";
 export type * from "./harness";
 export type * from "./json";
 export type * from "./kanban-renderer";
+export type * from "./legacy-menus";
 export type * from "./navigation-target";
 export type * from "./pages";
 export type * from "./params";

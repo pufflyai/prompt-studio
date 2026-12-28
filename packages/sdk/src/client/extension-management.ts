@@ -6,7 +6,9 @@ import type {
   InspectGitHub,
   InspectInstallTarget,
   InstallTarget,
+  MarketplaceExtensionMetadata,
   ProjectExtensionInstance,
+  ProjectExtensionRelease,
   WebviewArtifactFile,
   WorkbenchExtensionAutomationRecord,
   WorkbenchExtensionMetadata,
@@ -35,10 +37,13 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
   contributions: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>
     request<WorkbenchExtensionMetadata>(`${projectExtensionPath(projectId, instanceId)}/contributions`, options),
   marketplaceContributions: (projectId: string, installName: string, options?: { signal?: AbortSignal }) =>
-    request<WorkbenchExtensionMetadata>(
+    request<MarketplaceExtensionMetadata>(
       `${projectPath(projectId)}/marketplace/${encodeURIComponent(installName)}/contributions`,
       options,
     ),
+  /** When the installed registry release was published. Folder and Git sources report no date. */
+  release: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>
+    request<ProjectExtensionRelease>(`${projectExtensionPath(projectId, instanceId)}/release`, options),
   setEnabled: (projectId: string, instanceId: string, enabled: boolean) =>
     request<ProjectExtensionInstance>(projectExtensionPath(projectId, instanceId), {
       method: "PATCH",

@@ -1,8 +1,5 @@
 # Webview hosts
 
-These replacement contracts belong to PS-806’s 0.44 implementation. Extension adoption requires
-the published 0.44 SDK and matching workbench. Older releases do not provide these replacements.
-
 Workbench hosts share capability validation and response shapes. Supply service adapters when embedding extension webviews.
 
 ## Create capabilities
@@ -47,4 +44,4 @@ Status bar webviews use their content width and the host status bar height. The 
 
 The private bridge forwards pointer presses and clicks to the host iframe element. Shared menus and popovers can then dismiss on outside interactions without changing the webview sandbox or moving focus away from the clicked guest control. Webviews inside a menu remain part of that menu for containment checks.
 
-*Updated at: 2026-12-07*
+*Updated at: 2026-12-27*

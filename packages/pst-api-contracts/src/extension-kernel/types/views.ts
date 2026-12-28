@@ -92,8 +92,11 @@ export type ViewChild =
       label?: Localizable<string>;
       /** Give the view's main action the filled button. */
       variant?: "primary";
-      /** A floating action lies over the top right corner of the body, or the bottom one when declared after it. */
-      placement?: "header" | "floating";
+      /**
+       * A floating action lies over the top right corner of the body, or the bottom one when declared after it.
+       * A page action joins the page's buttons when the view has a toolbar of its own.
+       */
+      placement?: "header" | "floating" | "page";
       layout: import("../view-presentation").ViewNode[];
       when?: { metadata: Record<string, string | number | boolean | null> };
       disabledWhen?: { metadata: Record<string, string | number | boolean | null> };
@@ -188,8 +191,6 @@ export interface PlacementTabSnapshot extends Struct {
     readonly color?: string;
     readonly label?: Localizable<string>;
   };
-  /** @deprecated Compose controls with the view body. */
-  readonly menu?: readonly PlacementTabMenuGroup[];
 }
 
 export interface PlacementTabPresentation {

@@ -5,7 +5,7 @@ import type { NativeDocumentTarget } from "pst-api-contracts";
 import { parseExtensionWebviewPath } from "pst-api-contracts/extension-host";
 import type { WebviewSizing } from "pst-extensions/bridge/contract";
 import { createHostEventPublisher } from "pst-extensions/bridge/host";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -133,7 +133,28 @@ const useWebviewFeedback = (
   };
 };
 
-export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
+type WebviewMountProps = Pick<ExtensionWebviewFrameProps, "visible" | "statusWidget" | "placement"> & {
+  children: ReactNode;
+};
+
+// Check visibility after the lazy import resolves. An earlier open may have
+// ended before the guest started. Connected guests keep their state when hidden.
+export const WebviewMount = (props: WebviewMountProps) => {
+  const ready =
+    props.visible !== false || props.statusWidget === true || props.placement?.mountStrategy === "keep-mounted";
+  const [started, setStarted] = useState(ready);
+  if (!started && !ready) return null;
+  if (!started) setStarted(true);
+  return props.children;
+};
+
+export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => (
+  <WebviewMount visible={props.visible} statusWidget={props.statusWidget} placement={props.placement}>
+    <ConnectedExtensionWebviewFrame {...props} />
+  </WebviewMount>
+);
+
+const ConnectedExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const identity = props.placement?.placementIdentity;
   const connection = useWebviewConnection(props.workbench, identity);
   // The mounted surface stays warm while its adapters follow the current viewer generation.

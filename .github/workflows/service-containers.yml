@@ -84,6 +84,15 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
       - name: Isolate public Docker pulls (ADR 0180)
         run: echo "DOCKER_CONFIG=$RUNNER_TEMP/public-test-docker" >> "$GITHUB_ENV"
+      - uses: docker/setup-docker-action@v5
+        if: matrix.service != 'psx'
+        with:
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+          set-host: true
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.service != 'psx'
+        with:
+          platforms: arm64
       - uses: docker/setup-buildx-action@v3
       - uses: docker/metadata-action@v5
         id: metadata
@@ -95,7 +104,9 @@ jobs:
         with:
           context: .
           file: infra/${{ matrix.service }}/Dockerfile
-          outputs: type=docker,dest=/tmp/${{ matrix.service }}.tar
+          platforms: ${{ matrix.service == 'psx' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
+          provenance: false
+          outputs: type=${{ matrix.service == 'psx' && 'docker' || 'oci' }},dest=/tmp/${{ matrix.service }}.tar
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.service }}
@@ -108,16 +119,7 @@ jobs:
           SERVICE: ${{ matrix.service }}
           SMOKE_MODULE: ${{ matrix.module }}
           SMOKE_EXPORT: ${{ matrix.export }}
-        run: |
-          archive="/tmp/${SERVICE}.tar"
-          docker load --input "$archive"
-          image="$(tar -xOf "$archive" manifest.json | jq -er '.[0].RepoTags[0]')"
-          docker image inspect "$image" >/dev/null
-          expected_bun="$(node -p 'require("./package.json").packageManager.replace(/^bun@/, "")')"
-          actual_bun="$(docker run --rm --entrypoint bun "$image" --version)"
-          test "$actual_bun" = "$expected_bun"
-          docker run --rm --entrypoint bun -e SMOKE_MODULE -e SMOKE_EXPORT "$image" \
-            -e 'const module = await import(process.env.SMOKE_MODULE); if (typeof module[process.env.SMOKE_EXPORT] !== "function") throw new Error("Built service export is missing");'
+        run: node scripts/ci/service-image.ts /tmp/${{ matrix.service }}.tar
       - name: Record the exact built image bytes and source
         if: inputs.version != ''
         env:

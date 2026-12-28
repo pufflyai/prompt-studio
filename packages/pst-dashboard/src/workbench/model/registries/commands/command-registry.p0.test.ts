@@ -99,3 +99,67 @@ describe("createCommandRegistry", () => {
     expect(commands.isCommandVisible("project.close")).toBe(true);
   });
 });
+
+test("extension catalogs register and retire as atomic command sets", () => {
+  const commands = createCommandRegistry();
+  const updates: number[] = [];
+  const stop = commands.store.subscribe(({ commands }) => updates.push(Object.keys(commands).length));
+  const entries = ["first", "second"].map((id) => ({
+    command: { id, label: id },
+    handler: { execute: () => id },
+    metadata: { ownerId: "tool" },
+  }));
+  const before = commands.store.getState().commands;
+  const catalog = commands.registerCommands(entries);
+  const loaded = commands.store.getState().commands;
+  expect(loaded.first.ownerId).toBe("tool");
+  expect(() =>
+    commands.registerCommands([{ ...entries[0], command: { id: "next", label: "Next" } }, entries[1]]),
+  ).toThrow("Command already registered");
+  expect(commands.getCommand("next")).toBeUndefined();
+  catalog.dispose();
+  catalog.dispose();
+  stop();
+  expect(updates).toEqual([2, 0]);
+  expect(Object.keys(before)).toEqual([]);
+  expect(Object.keys(loaded)).toEqual(["first", "second"]);
+});
+
+test("unconditional visibility consults the handler without enumerating unrelated resource metadata", () => {
+  const commands = createCommandRegistry();
+  const context = {
+    resource: {
+      type: "document",
+      id: "chosen",
+      metadata: {
+        get unrelated(): string {
+          throw new Error("Unconditional command read unrelated metadata");
+        },
+      },
+    },
+  };
+  commands.registerCommand(
+    { id: "open", label: "Open" },
+    { execute() {}, isVisible: (args, current) => args === "show" && current === context },
+  );
+  expect(commands.isCommandVisible("open", "show", context)).toBe(true);
+  expect(commands.isCommandVisible("open", "hide", context)).toBe(false);
+  expect(commands.isCommandVisible("open", "show")).toBe(false);
+});
+
+test("an explicit empty subject never borrows the active resource's metadata", () => {
+  const context = createContextKeyService();
+  const commands = createCommandRegistry({ context });
+  context.set("workbench.resource.metadata.allowed", true);
+  commands.registerCommand(
+    { id: "inspect", label: "Inspect", when: "workbench.resource.metadata.allowed" },
+    { execute() {} },
+  );
+  expect(commands.isCommandVisible("inspect")).toBe(true);
+  expect(commands.isCommandVisible("inspect", undefined, {})).toBe(false);
+  context.delete("workbench.resource.metadata.allowed");
+  expect(commands.isCommandVisible("inspect")).toBe(false);
+  const resource = { type: "document", id: "selected", metadata: { allowed: true } };
+  expect(commands.isCommandVisible("inspect", undefined, { resource })).toBe(true);
+  expect(context.get("workbench.resource.metadata.allowed")).toBeUndefined();
+});

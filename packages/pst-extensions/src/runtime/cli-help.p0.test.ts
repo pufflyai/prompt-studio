@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { defineExtension, projectSlots } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { defineExtension, menuSlotRef } from "../test-utils/host-format";
 import { buildCliHelpTree } from "./cli-help";
 import type { LoadedExtensionSource } from "./loader";
 import { normalizeExtensionSources } from "./normalize";
@@ -28,7 +28,7 @@ const labFixture = () =>
         ref: { kind: "command", id: "say-hello" },
         title: "Say hello",
         cli: true,
-        menus: [{ slot: projectSlots.headerPrimary, label: "Lab: Say hello" }],
+        menus: [{ slot: menuSlotRef({ id: "project" }, "headerPrimary"), label: "Lab: Say hello" }],
         run: async () => undefined,
       },
       {
@@ -36,7 +36,7 @@ const labFixture = () =>
         ref: { kind: "command", id: "counter.bump" },
         title: "Bump counter",
         cli: true,
-        menus: [{ slot: projectSlots.headerOverflow, label: "Bump" }],
+        menus: [{ slot: menuSlotRef({ id: "project" }, "headerOverflow"), label: "Bump" }],
         run: async () => undefined,
       },
       { id: "hidden", ref: { kind: "command", id: "hidden" }, title: "Hidden", run: async () => undefined },

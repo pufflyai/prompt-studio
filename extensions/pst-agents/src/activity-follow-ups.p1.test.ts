@@ -3,7 +3,8 @@ import { activityAnswers } from "./activity-answers";
 import { activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
-import { routineFixture } from "./routine.test-fixture";
+import { plannerActivity, routineFixture } from "./routine.test-fixture";
+import { previousPlanOpening } from "./supervisor-defaults";
 import { mergeActivity } from "./ui/model";
 
 const plan =
@@ -64,7 +65,9 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
     expect(input?.anchor?.id).toBe(agentId);
     return { items: [{ ...session, id: first.sessionId, createdAt: root.createdAt }], nextCursor: null };
   };
+  ctx.sessions.listActivity = async (id) => plannerActivity(id);
   const page = await activitySessions.run(ctx, { agentId });
+  expect(page.items[0].actions).toMatchObject([{ id: "change", href: expect.stringContaining("ticket/ticket-id") }]);
   const { items } = await activityList.run(ctx, { agentId, threadId: root.id });
   const turns = mergeActivity(items, page.items);
   expect(turns.map((row) => [row.markdown, row.answer?.text])).toEqual([
@@ -119,7 +122,10 @@ test("Activity shows channel messages without Slack instructions and keeps unans
   expect(turns[2].actor.name).toBe("You");
 });
 
-test("an alert reply stays in the routine thread and never exposes the automated prompt", async () => {
+test.each([
+  false,
+  true,
+])("alert replies hide the automated prompt (legacy turn without request ID: %s)", async (legacy) => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
   await ctx.storage.records.defineIndexes([runIndex]);
@@ -140,7 +146,9 @@ test("an alert reply stays in the routine thread and never exposes the automated
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
-      user(first.requestId, "Internal routine instructions"),
+      legacy
+        ? { ...user("previous", `${previousPlanOpening}Internal routine instructions`), sender: undefined }
+        : user(first.requestId, "Internal routine instructions"),
       answer("first", "I checked"),
       user(
         "alert-reply",

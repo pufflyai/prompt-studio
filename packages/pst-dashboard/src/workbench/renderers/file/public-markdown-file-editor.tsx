@@ -65,7 +65,10 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
             onOpenLink={props.onOpenLink}
             onSourceSelection={props.onSourceSelection}
             onActiveSectionChange={onActiveSectionChange}
-            isEditable={open && presentation.owns(session) && state.editable && !state.closing}
+            // The inert panel blocks input while hidden. Keep previously typed edits writable until drained.
+            isEditable={
+              presentation.owns(session) && state.editable && !state.closing && state.error?.code !== "session_closed"
+            }
           />
         ) : (
           !error && <FileRendererLoading />
