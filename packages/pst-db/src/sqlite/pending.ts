@@ -1,5 +1,12 @@
 import type { Database } from "bun:sqlite";
-import type { OrderedDecision, OrderedOperation, OrderedRecord } from "pst-sync/records";
+import {
+  type OrderedDecision,
+  type OrderedOperation,
+  type OrderedRecord,
+  type OrderedSkip,
+  orderedBody,
+} from "pst-sync/records";
+import { assertStorageLimits, assetSchema } from "pst-sync-contracts";
 
 // Only records with outstanding edits need an additional copy of the canonical value.
 // Keep the original across edits until the last overlapping group has settled.
@@ -15,7 +22,7 @@ export function track(db: Database, operation: OrderedOperation) {
 export function addJournal(db: Database) {
   db.exec(`
  CREATE TABLE stream (singleton INTEGER PRIMARY KEY CHECK(singleton=1),epoch TEXT NOT NULL, document TEXT NOT NULL, cursor INTEGER NOT NULL);
- CREATE TABLE decisions (id TEXT PRIMARY KEY, admission TEXT NOT NULL, result TEXT NOT NULL, rejected TEXT) WITHOUT ROWID;
+ CREATE TABLE decisions (id TEXT PRIMARY KEY, admission TEXT NOT NULL, result TEXT NOT NULL, rejected TEXT, skipped TEXT) WITHOUT ROWID;
  CREATE TABLE originals (id TEXT PRIMARY KEY, body TEXT) WITHOUT ROWID;
  CREATE TABLE touches (record TEXT NOT NULL, operation TEXT NOT NULL REFERENCES operations(id),PRIMARY KEY(record,operation)) WITHOUT ROWID;
  CREATE INDEX pending ON operations(seq) WHERE envelope IS NOT NULL;
@@ -67,14 +74,16 @@ export function settle(
   result: OrderedDecision,
   operation: OrderedOperation,
   canonical: Map<string, OrderedRecord>,
+  skipped: OrderedSkip[],
 ) {
   const id = operation.operationId;
-  db.run("INSERT INTO decisions VALUES(?,?,?,(SELECT envelope FROM operations WHERE id=? AND ?='refused'))", [
+  db.run("INSERT INTO decisions VALUES(?,?,?,(SELECT envelope FROM operations WHERE id=? AND ?='refused'),?)", [
     id,
     admission,
     JSON.stringify(result),
     id,
     result.state,
+    skipped.length ? JSON.stringify(skipped) : null,
   ]);
   db.run("UPDATE operations SET envelope=NULL WHERE id=?", [id]);
   for (const { recordId } of operation.edits) {
@@ -84,4 +93,17 @@ export function settle(
       db.run("UPDATE originals SET body=? WHERE id=?", [base ? JSON.stringify(base) : null, recordId]);
     } else db.run("DELETE FROM originals WHERE id=?", [recordId]);
   }
+}
+
+// A delete may supply new content. The ordered tombstone retains that body
+// for restore, so validate newly written bytes even when no card is visible.
+export function assetsFor(records: OrderedRecord[], operation: OrderedOperation) {
+  const changes = new Set(operation.edits.filter((edit) => edit.changes.length).map((edit) => edit.recordId));
+  const saved = records.filter((record) => !record.deleted || changes.has(record.recordId));
+  if (saved.some((record) => record.deleted))
+    assertStorageLimits(saved.map((record) => ({ recordId: record.recordId, deleted: false, ...orderedBody(record) })));
+  return saved.flatMap((record) => {
+    const body = orderedBody(record);
+    return body.asset ? [assetSchema.parse(body.asset)] : [];
+  });
 }

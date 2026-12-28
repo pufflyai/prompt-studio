@@ -47,7 +47,24 @@ function identity(owner: string) {
     manager.search
   )
     throw Error("Uncertain private history owner");
-  return owner;
+  return account;
+}
+
+function verifyIdentity(row: Row) {
+  const account = identity(row.extension_id);
+  if (!row.project_id || !row.device_id || !row.record_id) throw Error("Uncertain private history owner");
+  if (!["sessions", "workspaces", "queues", "workspace_sessions", "heads", "publications"].includes(row.kind))
+    throw Error("Uncertain private history owner");
+  if (row.value === null) return;
+  const value = JSON.parse(row.value);
+  if (value?.id !== row.record_id || ("project_id" in value && value.project_id !== row.project_id))
+    throw Error("Uncertain private history owner");
+  const device = value.device;
+  if (
+    (device !== undefined || !["heads", "publications"].includes(row.kind)) &&
+    (device?.id !== row.device_id || device.ownerId !== account)
+  )
+    throw Error("Uncertain private history owner");
 }
 
 const columns = "project,owner,kind,device,record,value,seed";
@@ -76,17 +93,9 @@ export async function stagePrivateIndex(source: PGlite, db: Database) {
         );
         if (!page.rows.length) break;
         for (const row of page.rows) {
-          if (!row.project_id || !row.extension_id) throw Error("Uncertain private history owner");
+          verifyIdentity(row);
           if (row.pending_id !== null) throw Error("Active private edits require separate staging");
-          insert.run(
-            row.project_id,
-            identity(row.extension_id),
-            row.kind,
-            row.device_id,
-            row.record_id,
-            row.value,
-            row.seed_id,
-          );
+          insert.run(row.project_id, row.extension_id, row.kind, row.device_id, row.record_id, row.value, row.seed_id);
           after = [row.owner_id, row.kind, row.device_id, row.record_id];
         }
       }
@@ -105,7 +114,8 @@ export async function stagePrivateIndex(source: PGlite, db: Database) {
 }
 
 export function readPrivateIndex(db: Database, who: Principal, kind: string, device: string, record: string) {
-  const owner = identity(JSON.stringify(["pstdio.personal-history.logs-v2", who.managerOrigin, who.accountId]));
+  const owner = JSON.stringify(["pstdio.personal-history.logs-v2", who.managerOrigin, who.accountId]);
+  identity(owner);
   const result = db
     .query<{ value: string | null }, [string, string, string, string, string]>(
       "SELECT value FROM main.private_history WHERE project=? AND owner=? AND kind=? AND device=? AND record=?",

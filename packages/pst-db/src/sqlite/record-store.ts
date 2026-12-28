@@ -9,19 +9,10 @@ import {
   orderedProjection,
   projectBoundedOrderedOperation,
 } from "pst-sync/records";
-import {
-  type Asset,
-  assertStorageLimits,
-  assetSchema,
-  fingerprint,
-  type Json,
-  jsonSchema,
-  type Scope,
-  storageLimits,
-} from "pst-sync-contracts";
-import { orderedStream } from "./ordered-sync";
+import { type Asset, fingerprint, type Json, jsonSchema, type Scope, storageLimits } from "pst-sync-contracts";
+import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
-import { decision, track } from "./pending";
+import { assetsFor, decision, track } from "./pending";
 
 interface Slice {
   position: string;
@@ -83,19 +74,6 @@ function rebuild(db: Database, project: Options["project"]) {
     for (const row of rows) publish(JSON.parse(row.body) as OrderedRecord);
     after = rows.at(-1)!.id;
   }
-}
-
-// A delete may supply new content. The ordered tombstone retains that body
-// for restore, so validate newly written bytes even when no card is visible.
-function assetsFor(records: OrderedRecord[], operation: OrderedOperation) {
-  const changes = new Set(operation.edits.filter((edit) => edit.changes.length).map((edit) => edit.recordId));
-  const saved = records.filter((record) => !record.deleted || changes.has(record.recordId));
-  if (saved.some((record) => record.deleted))
-    assertStorageLimits(saved.map((record) => ({ recordId: record.recordId, deleted: false, ...orderedBody(record) })));
-  return saved.flatMap((record) => {
-    const body = orderedBody(record);
-    return body.asset ? [assetSchema.parse(body.asset)] : [];
-  });
 }
 
 const outcome = (pending: boolean) => ({ state: pending ? ("pending" as const) : ("refused" as const) });
@@ -198,7 +176,7 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       const { prior, current } = snapshot;
       if (prior || snapshot.settled) return previousResult(snapshot, request);
       const operation = await compileOrderedGroup(group, current);
-      const records = await projectBoundedOrderedOperation(current, operation);
+      const records = await projectBoundedOrderedOperation(current, operation, dependencies(db, operation));
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
       if (persist.immediate(snapshot, request, operation, records)) return outcome(records.length > 0);

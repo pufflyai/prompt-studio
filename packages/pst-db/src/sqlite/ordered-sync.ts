@@ -6,19 +6,20 @@ import {
   type OrderedDecision,
   type OrderedOperation,
   type OrderedRecord,
+  type OrderedSkip,
   operationDependencies,
-  orderedBody,
   projectBoundedOrderedOperation,
 } from "pst-sync/records";
 import {
+  checkRecordStreamPage,
   type DocumentRelay,
   decodeOrderedEntry,
   decodeRecordFrame,
   encodeOrderedEntry,
   encodeRecordFrame,
 } from "pst-sync/relay";
-import { assertStorageLimits, fingerprint, type Json, type Scope, type StoredUpdate } from "pst-sync-contracts";
-import { decision, readOverlap, settle } from "./pending";
+import { fingerprint, type Json, type Scope, type StoredUpdate } from "pst-sync-contracts";
+import { assetsFor, decision, readOverlap, settle } from "./pending";
 
 interface Store {
   db: Database;
@@ -44,12 +45,23 @@ function structured(operation: OrderedOperation) {
     operation.supersedes?.length ||
     operation.edits.some(
       (edit) =>
-        edit.texts?.length || edit.changes.some((change) => change.path[0] !== "value" && change.path[0] !== "shared"),
+        edit.texts?.length ||
+        edit.changes.some(
+          (change) =>
+            change.path[0] !== "value" &&
+            change.path[0] !== "shared" &&
+            !(
+              edit.deleted === false &&
+              change.path.length === 1 &&
+              change.path[0] === "nativeSources" &&
+              "remove" in change
+            ),
+        ),
     )
   )
     throw Error("Unsupported structured admission");
 }
-function dependencies(db: Database, operation: OrderedOperation, latest?: OrderedDecision) {
+export function dependencies(db: Database, operation: OrderedOperation, latest?: OrderedDecision) {
   const known = new Map<string, OrderedDecision>();
   for (const [id, identity] of operationDependencies(operation)) {
     const result = latest?.operationId === id ? latest : decision(db, id);
@@ -85,6 +97,26 @@ async function unpack(space: SyncSpace, documentId: string, update: StoredUpdate
   return entry.admission;
 }
 
+async function replay(
+  db: Database,
+  canonical: Map<string, OrderedRecord>,
+  remaining: OrderedOperation[],
+  latest: OrderedDecision,
+) {
+  const visible = new Map(canonical);
+  const suppressed = new Set<string>();
+  for (const other of remaining) {
+    if ([...operationDependencies(other).keys()].some((id) => suppressed.has(id))) {
+      suppressed.add(other.operationId);
+      continue;
+    }
+    const projected = await projectBoundedOrderedOperation(visible, other, dependencies(db, other, latest));
+    if (!projected.length) suppressed.add(other.operationId);
+    for (const record of projected) visible.set(record.recordId, record);
+  }
+  return visible;
+}
+
 async function reconcile(store: Store, admission: OrderedAdmission, identity: string) {
   const { db } = store;
   const { operation, epoch } = admission;
@@ -106,21 +138,23 @@ async function reconcile(store: Store, admission: OrderedAdmission, identity: st
   }
   const { ids, canonical, remaining } = readOverlap(db, operation);
   const result = await applyBoundedOrderedOperation(canonical, operation, epoch, undefined, known);
-  if (result.records.some((record) => record.deleted))
-    assertStorageLimits(
-      result.records.map((record) => ({ recordId: record.recordId, deleted: false, ...orderedBody(record) })),
-    );
+  if (assetsFor(result.records, operation).length) throw Error("Unsupported structured asset");
   for (const record of result.records) canonical.set(record.recordId, record);
-  const visible = new Map(canonical);
-  for (const other of remaining) {
-    const projected = await projectBoundedOrderedOperation(visible, other, dependencies(db, other, result.decision));
-    for (const record of projected) visible.set(record.recordId, record);
-  }
+  const visible = await replay(db, canonical, remaining, result.decision);
   return () => {
-    settle(db, identity, result.decision, operation, canonical);
+    settle(db, identity, result.decision, operation, canonical, result.skipped);
     for (const id of ids) store.replace(id, visible.get(id));
     store.finish();
   };
+}
+
+async function readPage(relay: DocumentRelay, after: number) {
+  const page = await relay.read(after);
+  if (page.status !== "updates" || page.state || page.lastSequence < after) throw Error("Stream recovery required");
+  const updates = checkRecordStreamPage(page, after);
+  if (page.more && !updates.length) throw Error("No relay progress");
+  if ((updates.at(-1)?.sequence ?? after) > page.lastSequence) throw Error("Unexpected sequence");
+  return { updates, more: page.more };
 }
 
 export function orderedStream(store: Store) {
@@ -167,15 +201,21 @@ export function orderedStream(store: Store) {
       }).immediate();
     };
     const pull = async () => {
-      const page = await relay.read(cursor());
-      if (page.status !== "updates" || page.state || page.lastSequence < cursor())
-        throw Error("Stream recovery required");
-      for (const update of page.updates) await receive(update);
+      for (;;) {
+        const after = cursor();
+        const { updates, more } = await readPage(relay, after);
+        for (const update of updates) await receive(update);
+        if (!more) return;
+      }
+    };
+    const replaced = (id: string) => {
+      const row = db.query<{ skipped: string | null }, [string]>("SELECT skipped FROM decisions WHERE id=?").get(id);
+      return row?.skipped ? (JSON.parse(row.skipped) as OrderedSkip[]) : [];
     };
     const refused = (id: string) => {
       const row = db.query<{ rejected: string | null }, [string]>("SELECT rejected FROM decisions WHERE id=?").get(id);
       return row?.rejected ? (JSON.parse(row.rejected) as OrderedOperation) : undefined;
     };
-    return { push, pull, cursor, refused };
+    return { push, pull, cursor, refused, replaced };
   };
 }

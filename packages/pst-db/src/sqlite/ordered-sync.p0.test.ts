@@ -164,3 +164,117 @@ test("an unsupported file edit cannot disappear from the outbox or advance eithe
   expect(stream.cursor()).toBe(0);
   expect(a.pending(1)).toHaveLength(1);
 });
+
+test("an observation of a pending save is still current after its exact receipt and a restored record can sync", async () => {
+  using f = await setup();
+  const { a, b, connect } = f;
+  const sender = await connect(a);
+  const receiver = await connect(b);
+  await a.commit(seed);
+  const expectedRevision = (await a.read("r")).revision;
+  await sender.push();
+  await sender.pull();
+  expect(
+    await a.commit({
+      operationId: "change",
+      edits: [{ recordId: "r", expectedRevision, set: { "/title": "updated" } }],
+    }),
+  ).toEqual({ state: "pending" });
+  await sender.push();
+  await sender.pull();
+  await a.commit({ operationId: "delete", edits: [{ recordId: "r", deleted: true }] });
+  await sender.push();
+  await sender.pull();
+  await a.commit({ operationId: "restore", edits: [{ recordId: "r", deleted: false }] });
+  await sender.push();
+  await sender.pull();
+  await receiver.pull();
+  expect((await b.read("r")).value).toEqual({ title: "updated", status: "open" });
+  expect(a.pending(1)).toHaveLength(0);
+});
+
+test("a missing tail fails and paginated downloads read every sequence", async () => {
+  using f = await setup();
+  const sender = await f.connect(f.a);
+  const peer = await f.connect(f.b);
+  await f.a.commit(seed);
+  await f.a.commit({ operationId: "second", edits: [{ recordId: "b", replace: { title: "next" } }] });
+  await sender.push();
+  const read = f.host.relay.read;
+  let more = false;
+  f.host.relay.read = async (after) => {
+    const page = await read(after);
+    if (page.status !== "updates") throw Error("unexpected state");
+    return { ...page, updates: page.updates.slice(0, 1), more: more && page.updates.length > 1 };
+  };
+  await expect(peer.pull()).rejects.toThrow("every update");
+  expect(peer.cursor()).toEqual(0);
+  more = true;
+  await peer.pull();
+  expect(peer.cursor()).toEqual(2);
+  expect((await f.b.read("b")).value).toEqual({ title: "next" });
+});
+
+test("an unconditional concurrent update keeps a durable description of paths replaced by the relay order", async () => {
+  using f = await setup();
+  const sender = await f.connect(f.a);
+  const peer = await f.connect(f.b);
+  await f.a.commit(seed);
+  await sender.push();
+  await sender.pull();
+  await peer.pull();
+  const save = (value: string) => ({ operationId: value, edits: [{ recordId: "r", set: { "/title": value } }] });
+  await f.a.commit(save("winner"));
+  await f.b.commit(save("loser"));
+  await sender.push();
+  await peer.push();
+  await peer.pull();
+  f.b.close();
+  using reopened = f.open("b");
+  expect((await reopened.read("r")).value).toEqual({ title: "winner", status: "open" });
+  expect((await f.connect(reopened)).replaced("loser")).toEqual([
+    { recordId: "r", paths: ["/value/title"], whole: false },
+  ]);
+});
+
+test("an edit of a dependent child cannot expose part of a suppressed group", async () => {
+  using f = await setup();
+  const sender = await f.connect(f.a);
+  const peer = await f.connect(f.b);
+  await f.a.commit(seed);
+  await sender.push();
+  await sender.pull();
+  await peer.pull();
+  const expectedRevision = (await f.b.read("r")).revision;
+  await f.b.commit({
+    operationId: "parent",
+    edits: [
+      { recordId: "r", expectedRevision, set: { "/title": "local" } },
+      { recordId: "child", replace: { title: "child" } },
+    ],
+  });
+  await f.b.commit({ operationId: "later", edits: [{ recordId: "child", set: { "/status": "modified" } }] });
+  await f.a.commit({ operationId: "remote", edits: [{ recordId: "r", set: { "/title": "remote" } }] });
+  await sender.push();
+  await peer.pull();
+  expect((await f.b.read("child")).exists).toBe(false);
+  expect(f.b.pending(10)).toHaveLength(2);
+});
+
+test("a grouped delete does not charge old tombstones against the write limit", async () => {
+  using f = await setup();
+  const sender = await f.connect(f.a);
+  const peer = await f.connect(f.b);
+  const ids = Array.from({ length: 20 }, (_, i) => `id${i}`);
+  for (const recordId of ids)
+    await f.a.commit({ operationId: recordId, edits: [{ recordId, replace: { body: "x".repeat(220 * 1024) } }] });
+  await sender.push();
+  await sender.pull();
+  await peer.pull();
+  await f.a.commit({ operationId: "delete", edits: ids.map((recordId) => ({ recordId, deleted: true })) });
+  await sender.push();
+  await sender.pull();
+  await peer.pull();
+  expect(f.a.page(1).rows).toHaveLength(0);
+  expect(f.b.page(1).rows).toHaveLength(0);
+}, 30000);

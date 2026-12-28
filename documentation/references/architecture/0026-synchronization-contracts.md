@@ -298,7 +298,9 @@ does not handle team spaces, latest-state adoption, receipt compaction, relay
 loss, multiple admissions per frame, native text or file transfer. Retry and
 visibility measurements use a local relay with no network latency. A chain of
 overlapping pending groups can still require replaying the entire chain.
-The experiment cannot replace the production stream store.
+The relay's 1 MiB inline limit can block a valid larger local save until blob
+frames are supported. Refused changes and skipped paths stay available for
+inspection. The experiment cannot replace the production stream store.
 
 The 0.48 history check starts from an offline copy after the existing PGlite
 upgrader has applied its local-only cutoff. It stages the device index separately,
