@@ -26,6 +26,7 @@ export interface ChatPanelComposerProps {
   attachmentList?: ReactNode;
   chatInputAutoFocus: boolean;
   chatInputPlaceholder: string;
+  suggestedReply?: string;
   chatInputQuestionPrompt?: ChatInputQuestionPrompt;
   keepDraftVisibleForQuestion?: boolean;
   questionSubmitDisabled?: boolean;

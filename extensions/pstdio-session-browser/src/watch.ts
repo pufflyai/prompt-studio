@@ -1,7 +1,6 @@
 import type { ApprovalRequest, ChatDraft, SessionMessage } from "@pstdio/sdk/extensions";
 import {
   applySessionMessagePatch,
-  type ChatRendererEvent,
   type ChatRendererSnapshot,
   type ChatRendererStreamEvent,
   type CommandContext,
@@ -13,7 +12,6 @@ import {
   streamOf,
 } from "@pstdio/sdk/extensions";
 import { createStreamObservation } from "./changes";
-import { diagnosticChatFrames } from "./chat-stream-diagnostics";
 import { conversationOperations } from "./controls";
 import { conversationState } from "./conversation-state";
 import { confirmNativeInputs } from "./native-submission";
@@ -23,6 +21,8 @@ import { sessionId } from "./resource";
 import { selectedHarness } from "./selection";
 import { createSessionMetadataQuery, retainCurrentMetadata, type SessionMetadata } from "./session-metadata-query";
 import { executionNotice, type readSessionSnapshot } from "./snapshot";
+import { watchSuggestedReply } from "./suggested-reply";
+import { approvalSnapshot, type ChatWatchUpdate, createFrameWriter, type RendererSupport } from "./watch-frames";
 import {
   createTranscriptWatch,
   readWhileWatching,
@@ -30,29 +30,6 @@ import {
   runStatusSnapshot,
   startedAt,
 } from "./watch-transcript";
-
-type ChatWatchUpdate =
-  | { turnIdle: boolean }
-  | { snapshot: ChatRendererSnapshot }
-  | { recoverDraft: ChatDraft }
-  | { patch: Extract<ChatRendererEvent, { patch: unknown }>["patch"] };
-
-export const approvalSnapshot = (approval?: ApprovalRequest): ChatRendererSnapshot["approval"] => {
-  if (!approval) return null;
-  // Name what the tool will do, so the person can judge the request before allowing it.
-  // The tool call in the transcript keeps the full command; a long one would push the form off screen.
-  const input = (approval.toolInput as { command?: unknown } | null)?.command;
-  const command = typeof input === "string" ? input.trim() : "";
-  const shown = command.length > 200 ? `${command.slice(0, 200)}…` : command;
-  return {
-    id: approval.id,
-    title: shown ? `Allow ${approval.toolName} to run: ${shown}` : `Allow ${approval.toolName}?`,
-    choices: [
-      { id: "approve", label: "Allow" },
-      { id: "deny", label: "Deny" },
-    ],
-  };
-};
 
 const matchesCanonicalMessages = (messages: SessionMessage[], displayed: SessionMessage[]) =>
   displayed.length === messages.length && displayed.every((message, index) => message === messages[index]);
@@ -93,16 +70,6 @@ const matchesDisplayedQueue = (ids: string[], displayed: ReturnType<typeof displ
   (ids.length === displayed.queuedFollowUps.length &&
     displayed.queuedFollowUps.every(({ id }, index) => id === ids[index]));
 
-const writeFrames = async (ctx: CommandContext, id: string, revision: number, event: ChatWatchUpdate) => {
-  if (ctx.signal.aborted) return;
-  // The pinned SDK predates this fixed-size snapshot. Only send it to renderers that accept it.
-  if ("turnIdle" in event) return ctx.stream.write({ revision, snapshot: { turnIdle: event.turnIdle } });
-  for (const frame of diagnosticChatFrames(id, { revision, ...event })) {
-    if (ctx.signal.aborted) return;
-    await ctx.stream.write(JSON.parse(JSON.stringify(frame)));
-  }
-};
-
 const returnInput =
   (signal: AbortSignal, write: (event: ChatWatchUpdate) => Promise<void>) => async (recoverDraft: ChatDraft) => {
     await write({ recoverDraft });
@@ -113,9 +80,8 @@ const watchSavedConversation = async (
   ctx: CommandContext,
   id: string,
   draftClientId?: string,
-  supportsTurnIdle?: boolean,
+  supports: RendererSupport = {},
 ) => {
-  let revision = 0;
   let messages: SessionMessage[] = [];
   let queued: Awaited<ReturnType<typeof readQueue>> | undefined;
   let approvals: ApprovalRequest[] = [];
@@ -129,7 +95,6 @@ const watchSavedConversation = async (
   let followsConversation = false;
   let queueClock = 0;
   let runClock = 0;
-  let writes = Promise.resolve();
   let wake = Promise.withResolvers<void>();
   const changed = () => wake.resolve();
   const metadataPresented = Promise.withResolvers<void>();
@@ -142,23 +107,27 @@ const watchSavedConversation = async (
   let failure: unknown;
   let stopMetadata = () => {};
   const queueRecovery = createRecoveryBackoff(() => metadata.refresh("queue"));
-  const recoverQueue = (readOnly: boolean) => {
-    if (remote && available && readOnly) queueRecovery.failed();
-    else queueRecovery.succeeded();
+  const recoverQueue = (readOnly: boolean) =>
+    remote && available && readOnly ? queueRecovery.failed() : queueRecovery.succeeded();
+  const frames = createFrameWriter(ctx, id, (error) => {
+    failure = error;
+    abort();
+  });
+  // A suggestion answers the latest message, so an approval or a queued message comes first.
+  const answerable = () =>
+    hasTranscript && available && !remote && !approvals.length && !queued?.queue?.requests.length;
+  const suggestions = watchSuggestedReply(ctx, {
+    sessionId: id,
+    signal: stopping.signal,
+    supported: supports.supportsSuggestedReply,
+    readMessages: () => (answerable() ? messages : []),
+    publish: (suggestedReply) => writeEvent({ suggestedReply }),
+  });
+  const writeEvent = (event: ChatWatchUpdate) => {
+    suggestions.observe("snapshot" in event ? event.snapshot : undefined);
+    return frames.write(event);
   };
-  const enqueue = (send: () => Promise<unknown>) => {
-    writes = writes.then(send).then(() => {});
-    // Own a rejected write while other public stream callbacks are pending.
-    void writes.catch((error) => {
-      failure = error;
-      abort();
-    });
-    return writes;
-  };
-  const writeEvent = (event: ChatWatchUpdate) => enqueue(() => writeFrames(ctx, id, revision++, event));
-  const observe = createStreamObservation(ctx, id, (observation) =>
-    writeFrames(ctx, id, revision++, { snapshot: observation }),
-  );
+  const observe = createStreamObservation(ctx, id, (observation) => frames.send({ snapshot: observation }));
   const observation = () =>
     observe(metadata.query.getSnapshot().data?.session, hasTranscript ? messages : undefined, approvals[0]?.id);
   const write = (snapshot: ChatRendererSnapshot) => {
@@ -166,7 +135,7 @@ const watchSavedConversation = async (
     if (snapshot.queuedFollowUps) displayedQueueIds = snapshot.queuedFollowUps.map(({ id }) => id);
     writeEvent({ snapshot });
     const send = observation();
-    return send ? enqueue(send) : writes;
+    return send ? frames.enqueue(send) : frames.settled();
   };
   const display = () => displayConversation(id, messages, queued, harnessId, remote, hasTranscript, hasQueueSnapshot);
   const notice = () => watchNotice(metadata.query.getSnapshot().data, queued?.error);
@@ -178,8 +147,7 @@ const watchSavedConversation = async (
   const patch = async (data: Extract<ExtensionSessionStreamEvent, { event: "patch" }>["data"]) => {
     if (data.path === "/approval_requests") {
       approvals = Array.isArray(data.value) ? (data.value as ApprovalRequest[]) : [];
-      await write({ approval: approvalSnapshot(approvals[0]) });
-      return;
+      return write({ approval: approvalSnapshot(approvals[0]) });
     }
     const next = applySessionMessagePatch(messages, data);
     if (next === messages) return;
@@ -202,7 +170,7 @@ const watchSavedConversation = async (
           ...(data.op === "remove" ? {} : { value: messages[Number(data.path.slice("/messages/".length))] }),
         },
       });
-      await (send ? enqueue(send) : writes);
+      await (send ? frames.enqueue(send) : frames.settled());
     } else await write(displayed);
   };
   const acceptQueued = async (data: Extract<ExtensionSessionStreamEvent, { event: "queued_messages" }>["data"]) => {
@@ -210,12 +178,11 @@ const watchSavedConversation = async (
     if ("error" in data) {
       queued = { messages: queued?.messages ?? [], queue: queued?.queue, error: data.error };
       recoverQueue(true);
-      await write({
+      return write({
         notice: data.error,
         queueReadOnly: true,
         operations: conversationOperations(remote, true),
       });
-      return;
     }
     queued = { ...data, error: undefined };
     hasQueueSnapshot = true;
@@ -257,7 +224,7 @@ const watchSavedConversation = async (
       }
     },
     (error) => write({ notice: error instanceof Error ? error.message : String(error) }),
-    supportsTurnIdle ? (turnIdle) => writeEvent({ turnIdle }) : undefined,
+    supports.supportsTurnIdle ? (turnIdle) => writeEvent({ turnIdle }) : undefined,
   );
   const metadata = createSessionMetadataQuery(ctx, id, () => ({ queue: queueClock, run: runClock }));
   const applyMetadata = async (result: SessionMetadata) => {
@@ -324,7 +291,8 @@ const watchSavedConversation = async (
     metadata.dispose();
     ctx.signal.removeEventListener("abort", abort);
     await transcript.close();
-    await writes;
+    await suggestions.finished;
+    await frames.settled();
   }
 };
 
@@ -332,14 +300,14 @@ export const watchConversation = async (
   ctx: CommandContext,
   resource?: ResourceRef,
   draftClientId?: string,
-  supportsTurnIdle?: boolean,
+  supports?: RendererSupport,
 ) => {
   const id = sessionId(resource);
   // A visible draft retains its shared watch until disposal, without reconnect churn.
   if (!id) return retainDraftWatch(ctx.signal);
   const hold = await ctx.sessions.retainResources(id);
   try {
-    await watchSavedConversation(ctx, id, draftClientId, supportsTurnIdle);
+    await watchSavedConversation(ctx, id, draftClientId, supports);
   } finally {
     hold.close();
   }
@@ -350,16 +318,11 @@ export const watch = defineCommand({
   title: "Watch conversation",
   stream: streamOf<ChatRendererStreamEvent & JsonObject>(),
   params: {
-    renderer: params.json<{ resource?: ResourceRef; supportsTurnIdle?: boolean }>(),
+    renderer: params.json<{ resource?: ResourceRef } & RendererSupport>(),
     // Routes failed accepted input only to its invoking native owner; no saved drafts are read.
     draftClientId: params.text(),
     draftKey: params.text(),
   },
   run: (ctx, input) =>
-    watchConversation(
-      ctx,
-      input.renderer?.resource ?? ctx.resource,
-      input.draftClientId,
-      input.renderer?.supportsTurnIdle,
-    ),
+    watchConversation(ctx, input.renderer?.resource ?? ctx.resource, input.draftClientId, input.renderer),
 });
