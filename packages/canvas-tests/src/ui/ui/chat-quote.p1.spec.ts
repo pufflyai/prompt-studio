@@ -56,13 +56,25 @@ test("a selection across messages leaves out the time and actions between them",
     transcript.ownerDocument.getSelection()?.selectAllChildren(transcript);
   });
   await preview.getByRole("button", { name: "Quote", exact: true }).click();
-  const lines = (await draftLines(preview)).filter((line) => line !== ">" && line !== "");
-  expect(lines).toEqual([
+  expect(await draftLines(preview)).toEqual([
     "> Is the release ready?",
+    ">",
     "> Every check passed.",
+    ">",
     "> The Windows installer is still unsigned.",
+    ">",
     "> Ask Sam for the certificate.",
     "> Run the installer check again.",
+    ">",
+    "> Changed src/app.ts and the release notes, as asked.",
+    ">",
+    "> File State",
+    "> Installer Unsigned",
+    ">",
+    "> bun install",
+    "> bun run sign",
+    "",
+    "",
   ]);
 });
 
@@ -79,4 +91,26 @@ test("quoting is offered only for transcript text while the draft can change", a
   preview = await openCanvasPreview(page, canvas, "Locked composer");
   await preview.getByText("Every check passed.").click({ clickCount: 3 });
   await expect(quote()).toHaveCount(0);
+});
+
+test("the button follows the composer when it locks or unlocks during a selection", async ({ page }) => {
+  const preview = await openCanvasPreview(page, canvas, "Lock while selected");
+  const quote = preview.getByRole("button", { name: "Quote", exact: true });
+  await preview.getByText("Every check passed.").click({ clickCount: 3 });
+  await expect(quote).toBeVisible();
+  // Lock without a click, which would end the selection.
+  await preview.getByRole("button", { name: "Lock composer" }).dispatchEvent("click");
+  await expect(quote).toHaveCount(0);
+  await preview.getByRole("button", { name: "Unlock composer" }).dispatchEvent("click");
+  await expect(quote).toBeVisible();
+});
+
+test("the button sits above the last paragraph of a message", async ({ page }) => {
+  const preview = await openCanvasPreview(page, canvas, "Started draft");
+  const last = preview.getByText("bun run sign");
+  await last.click({ clickCount: 3 });
+  const button = (await preview.getByRole("button", { name: "Quote", exact: true }).boundingBox())!;
+  const text = (await last.boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(text.y + text.height);
+  expect(text.y - button.y).toBeLessThan(80);
 });

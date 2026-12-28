@@ -1,6 +1,7 @@
 import { Box, Button } from "@chakra-ui/react";
 import { TextQuote } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { readRangeText } from "./chat-quote-text";
 
 export interface ChatQuoteTarget {
   /** False while the draft cannot change, such as during a pending question. */
@@ -18,26 +19,27 @@ interface QuoteSelection {
 const ACTION_HEIGHT = 40;
 const ACTION_WIDTH = 96;
 
-export const readSelectedText = (selection: Selection | null, container: Element) => {
+const readSelection = (container: Element) => {
+  const selection = container.ownerDocument.getSelection();
   if (!selection || selection.isCollapsed || !selection.rangeCount) return;
-  const { startContainer, endContainer, endOffset } = selection.getRangeAt(0);
-  const inTranscript = (node: Node) => {
-    const element = node instanceof Element ? node : node.parentElement;
-    const transcript = element?.closest("[data-chat-transcript]");
-    return Boolean(transcript && container.contains(transcript));
+  const range = selection.getRangeAt(0).cloneRange();
+  const findTranscript = (node: Node) => {
+    const transcript = (node instanceof Element ? node : node.parentElement)?.closest("[data-chat-transcript]");
+    return transcript && container.contains(transcript) ? transcript : undefined;
   };
-  if (!inTranscript(startContainer)) return;
-  // Triple-clicking the last paragraph ends the selection at the start of whatever follows the transcript.
-  if (!inTranscript(endContainer) && endOffset !== 0) return;
-  return selection
-    .toString()
-    .replace(/\r\n?/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const transcript = findTranscript(range.startContainer);
+  if (!transcript) return;
+  if (!findTranscript(range.endContainer)) {
+    // Triple-clicking the last paragraph ends the selection at the start of whatever follows the transcript.
+    if (range.endOffset !== 0) return;
+    range.setEnd(transcript, transcript.childNodes.length);
+  }
+  const text = readRangeText(range);
+  return text ? { text, rect: range.getBoundingClientRect() } : undefined;
 };
 
 /** Offers to quote the text selected in the transcript. */
-export const ChatQuoteAction = ({ target }: { target: RefObject<ChatQuoteTarget | null> }) => {
+export const ChatQuoteAction = ({ target }: { target: ChatQuoteTarget | null }) => {
   const layer = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<QuoteSelection>();
 
@@ -50,14 +52,13 @@ export const ChatQuoteAction = ({ target }: { target: RefObject<ChatQuoteTarget 
     let selecting = false;
     const update = () => {
       if (selecting) return;
-      const selection = document.getSelection();
-      const text = target.current?.enabled ? readSelectedText(selection, container) : undefined;
-      if (!text || !selection) return setSelected(undefined);
-      const range = selection.getRangeAt(0).getBoundingClientRect();
+      const selection = readSelection(container);
+      if (!selection) return setSelected(undefined);
+      const range = selection.rect;
       const frame = element.getBoundingClientRect();
       const above = range.top - frame.top - ACTION_HEIGHT;
       setSelected({
-        text,
+        text: selection.text,
         top: above >= 0 ? above : Math.min(range.bottom - frame.top + 4, frame.height - ACTION_HEIGHT),
         left: Math.max(0, Math.min(range.left - frame.left, frame.width - ACTION_WIDTH)),
       });
@@ -84,11 +85,11 @@ export const ChatQuoteAction = ({ target }: { target: RefObject<ChatQuoteTarget 
       view.removeEventListener("pointerup", finish, true);
       view.removeEventListener("pointercancel", finish, true);
     };
-  }, [target]);
+  }, []);
 
   return (
     <Box ref={layer} position="absolute" inset="0" overflow="hidden" pointerEvents="none" zIndex="2">
-      {selected && (
+      {selected && target?.enabled && (
         <Box position="absolute" style={{ top: selected.top, left: selected.left }} pointerEvents="auto">
           <Button
             layerStyle="floatingBar"
@@ -99,7 +100,7 @@ export const ChatQuoteAction = ({ target }: { target: RefObject<ChatQuoteTarget 
             onClick={() => {
               layer.current?.ownerDocument.getSelection()?.removeAllRanges();
               setSelected(undefined);
-              target.current?.quote(selected.text);
+              target.quote(selected.text);
             }}
           >
             <TextQuote />

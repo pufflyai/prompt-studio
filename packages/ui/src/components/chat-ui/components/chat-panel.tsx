@@ -1,6 +1,6 @@
 import { Flex, useRecipe } from "@chakra-ui/react";
 import { MessageCircleIcon } from "lucide-react";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { PromptCommand } from "@/components/rich-text";
 import { ViewLayout } from "@/components/view-layout";
@@ -196,7 +196,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
   } = props;
 
   const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
-  const quoteTarget = useRef<ChatQuoteTarget>(null);
+  const [quoteTarget, setQuoteTarget] = useState<ChatQuoteTarget | null>(null);
   const [workspaceActivityHost, setWorkspaceActivityHost] = useState<HTMLDivElement | null>(null);
   const panelStyles = useRecipe({ recipe: chatPanelRecipe })();
   const outlineStyles = useRecipe({ key: "chatOutline" })();
@@ -350,7 +350,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   streaming={streaming}
                   workspaceHub={workspaceHub}
                   workspaceActivityRef={setWorkspaceActivityHost}
-                  quoteRef={quoteTarget}
+                  quoteRef={setQuoteTarget}
                 />
               ),
             }}

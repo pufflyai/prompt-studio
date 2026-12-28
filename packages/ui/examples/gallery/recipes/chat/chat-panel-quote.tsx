@@ -1,6 +1,7 @@
-import { Box } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ChatPanel } from "@/components/chat-ui/components/chat-panel";
+import { useState } from "react";
+import { ChatPanel, type ChatPanelProps } from "@/components/chat-ui/components/chat-panel";
 import type { SessionMessage } from "@/components/chat-ui/components/message-types";
 import { createExamples } from "../../create-examples";
 
@@ -18,7 +19,7 @@ const messages: SessionMessage[] = [
     parts: [
       {
         type: "text",
-        text: "Every check passed.\n\nThe Windows installer is still **unsigned**.\n\n- Ask Sam for the certificate.\n- Run the installer check again.",
+        text: "Every check passed.\n\nThe Windows installer is still **unsigned**.\n\n- Ask Sam for the certificate.\n- Run the installer check again.\n\nChanged `src/app.ts` and [the release notes](docs/release.md), as asked.\n\n| File | State |\n| --- | --- |\n| Installer | Unsigned |\n\n```sh\nbun install\nbun run sign\n```",
       },
     ],
   },
@@ -32,6 +33,7 @@ const meta = {
     emptyStateDescription: "Send a message to start.",
     chatInputPlaceholder: "Reply to the agent",
     onSubmitMessage: () => undefined,
+    linkHandler: { resolveHref: ({ source }) => `/projects/demo/workspace?document=${source}`, open: () => undefined },
   },
   render: (args) => (
     <Box h="var(--gallery-viewport)">
@@ -51,4 +53,31 @@ export const LockedComposer: Story = {
   args: { inputDisabled: true },
 };
 
-export const ChatPanelQuoteExamples = createExamples(meta, { EmptyDraft, StartedDraft, LockedComposer });
+const LockingChat = (props: ChatPanelProps) => {
+  const [locked, setLocked] = useState(false);
+  return (
+    <Box h="var(--gallery-viewport)">
+      <Button
+        position="absolute"
+        zIndex="3"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setLocked(!locked)}
+      >
+        {locked ? "Unlock composer" : "Lock composer"}
+      </Button>
+      <ChatPanel {...props} inputDisabled={locked} />
+    </Box>
+  );
+};
+/** A question can arrive while text is selected. */
+export const LockWhileSelected: Story = {
+  id: "chat-chatpanel-quote--lock-while-selected",
+  render: (args) => <LockingChat {...args} />,
+};
+
+export const ChatPanelQuoteExamples = createExamples(meta, {
+  EmptyDraft,
+  StartedDraft,
+  LockedComposer,
+  LockWhileSelected,
+});
