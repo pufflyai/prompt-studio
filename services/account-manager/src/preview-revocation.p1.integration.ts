@@ -277,9 +277,28 @@ test("open preview cookies follow device removal and account disable across work
       async () => new Response("private upstream body", { status: 410 }),
     );
     await checkError(ended, 410, /ended/i, accountId);
+    const signOut = await manager(
+      new Request(`${config.origin}/api/auth/sign-out`, {
+        method: "POST",
+        headers: { cookie: another, origin: config.origin, "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(signOut.status).toBe(200);
+    expect(await (await visit(auth, gateway, secondLink, another)).text()).toContain('value="google"');
+    const delayed = {
+      ...auth,
+      previewAccount: async (headers: Headers) => {
+        const session = await auth.previewAccount(headers);
+        await Bun.sleep(100);
+        return session;
+      },
+    };
+    const expiring = secondLink.replace(/\d{13}/, String(Date.now() + 50));
+    await checkError(await visit(delayed, gateway, expiring, browser), 410, /expired/i, accountId);
     const a = await open(firstLink, browser);
     const b = await open(secondLink, browser);
-    const c = await open(secondLink, another);
+    const c = await open(secondLink, await login.cookie(accountId));
     const d = await open(
       await link(await owner.registerDevice({ accountId: otherId, ...deviceProfile() })),
       unauthorized,
@@ -289,7 +308,7 @@ test("open preview cookies follow device removal and account disable across work
     beforeRegistration = async () => {
       await owner.removeDevice({ accountId, deviceId: first.deviceId });
     };
-    expect((await visit(auth, gateway, firstLink, browser)).status).toBe(401);
+    await checkError(await visit(auth, gateway, firstLink, browser), 401, /service/i, accountId);
     expect(upstream.lastKeyRevoked()).toBe(true);
     beforeRegistration = undefined;
     // Simulate a deployment with a mismatched service token while the user grant is valid.

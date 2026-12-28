@@ -39,7 +39,18 @@ document.querySelectorAll("button").forEach(button => button.onclick = async () 
 });
 `;
 const hash = new Bun.CryptoHasher("sha256").update(script).digest("base64");
-function page(auth: Authentication, status: number, message: string, account: string | null = null) {
+type Viewer = Awaited<ReturnType<Authentication["previewAccount"]>>;
+
+async function displayAccount(viewer: Viewer) {
+  if (!viewer) return null;
+  if (!viewer.provider) return "your current account";
+  const provider = providers[viewer.provider];
+  const profile = await viewer.profile().catch(() => undefined);
+  return profile?.email ? `${profile.email} (${provider})` : provider;
+}
+
+async function page(auth: Authentication, status: number, message: string, viewer: Viewer = null) {
+  const account = await displayAccount(viewer);
   const enabled = (["google", "microsoft", "github"] as const).filter(auth.supportsSignIn);
   return new Response(previewPage(message, account && Bun.escapeHTML(account), enabled, script), {
     status,
@@ -68,20 +79,19 @@ export async function previewWeb(
     return new Response("Method not allowed.", { status: 405, headers });
   const [, workspaceId, name, until, reference] = match;
   const deadline = Number(until);
-  const expired = deadline <= Date.now();
+  const expired = () => deadline <= Date.now();
   if (
     request.method === "HEAD" ||
     ["purpose", "sec-purpose"].some((key) => request.headers.get(key)?.includes("prefetch"))
   )
-    return new Response(null, { status: expired ? 410 : 204, headers });
-  let display: string | null = null;
+    return new Response(null, { status: expired() ? 410 : 204, headers });
+  let account: Viewer = null;
   try {
     const cookie = request.headers.get("cookie");
-    const account = cookie && (await auth.previewAccount(new Headers({ cookie })));
-    if (account) display = account.provider ? `${account.email} (${providers[account.provider]})` : account.email;
-    if (expired) return page(auth, 410, reasons.expired, display);
+    if (cookie) account = await auth.previewAccount(new Headers({ cookie }));
+    if (expired()) return page(auth, 410, reasons.expired, account);
     if (!account) return page(auth, 200, signInMessage(url));
-    if (!account.id) return page(auth, 403, reasons.denied, display);
+    if (!account.id) return page(auth, 403, reasons.denied, account);
     const viewer = await access.preview(account.id, previewPath(workspaceId!, name!), deadline, reference!);
     // Only the configured Workspaces API receives this short-lived, path-scoped grant.
     const response = await send(viewer.url, {
@@ -90,28 +100,27 @@ export async function previewWeb(
       redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(40000)]),
     });
-    return await previewResponse(auth, response, display, workspaceId!, name!);
+    return await previewResponse(auth, response, account, workspaceId!, name!);
   } catch (error) {
-    if (expired) return page(auth, 410, reasons.expired, display);
-    if (error instanceof DeviceAccessDenied) return page(auth, 403, reasons.denied, display);
-    return page(auth, 503, reasons.unavailable, display);
+    if (expired()) return page(auth, 410, reasons.expired, account);
+    if (error instanceof DeviceAccessDenied) return page(auth, 403, reasons.denied, account);
+    return page(auth, 503, reasons.unavailable, account);
   }
 }
 
 async function previewResponse(
   auth: Authentication,
   response: Response,
-  display: string | null,
+  account: Viewer,
   workspaceId: string,
   name: string,
 ) {
   if (!response.ok) {
     await response.body?.cancel();
     const status = response.status >= 500 ? 503 : response.status;
-    if (status === 409) return page(auth, status, reasons.inactive, display);
-    if (status === 404 || status === 410) return page(auth, status, reasons.ended, display);
-    if (status === 401 || status === 403) return page(auth, status, reasons.denied, display);
-    return page(auth, status, reasons.unavailable, display);
+    if (status === 409) return page(auth, status, reasons.inactive, account);
+    if (status === 404 || status === 410) return page(auth, status, reasons.ended, account);
+    return page(auth, status, reasons.unavailable, account);
   }
   const invitation = new URL(z.object({ url: z.url() }).parse(await response.json()).url);
   if (
@@ -123,6 +132,6 @@ async function previewResponse(
     invitation.hash ||
     !invitation.hostname.startsWith(`${workspaceId.replaceAll("-", "")}-${name}.`)
   )
-    return page(auth, 502, reasons.unavailable, display);
+    return page(auth, 502, reasons.unavailable, account);
   return new Response(null, { status: 303, headers: { ...headers, location: invitation.href } });
 }
