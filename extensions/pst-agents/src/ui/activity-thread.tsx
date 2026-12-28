@@ -66,12 +66,12 @@ function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
 }
 
 function RunPost({
-  turnId,
+  item,
   post,
   view,
   divider,
 }: {
-  turnId: string;
+  item: ActivityTurn;
   post: RunMessage;
   view: ThreadView;
   divider: boolean;
@@ -79,7 +79,7 @@ function RunPost({
   const slack = post.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
   return (
     <Activity.Reply
-      data-activity-item={turnId}
+      data-activity-item={item.id}
       data-activity-part={post.sentTo ? `post-${post.id}` : "opening"}
       actor={{ name: view.name }}
       borderTopWidth={divider ? "1px" : "0"}
@@ -94,7 +94,7 @@ function RunPost({
           </Text>
         </HStack>
       )}
-      <MessageText key={post.text} message={post} part="opening" turnId={turnId} view={view} />
+      <MessageText key={post.text} message={post} part="opening" turn={item} view={view} />
     </Activity.Reply>
   );
 }
@@ -113,7 +113,7 @@ function RunPosts({
 }) {
   const posts = [...(item.opening && !inRoot ? [item.opening] : []), ...(item.posts ?? [])];
   return posts.map((post, index) => (
-    <RunPost turnId={item.id} key={post.id} post={post} view={view} divider={!!divider || index > 0} />
+    <RunPost item={item} key={post.id} post={post} view={view} divider={!!divider || index > 0} />
   ));
 }
 
@@ -133,11 +133,11 @@ function Response({
 }) {
   const { t, name, onAction } = view;
   const message = item.answer && (
-    <MessageText key={item.answer.text} message={item.answer} part="answer" turnId={item.id} view={view} />
+    <MessageText key={item.answer.text} message={item.answer} part="answer" turn={item} view={view} />
   );
   // An automated run starts its thread with the opening message; the final message follows as a reply.
   if (root && item.opening) {
-    return <MessageText key={item.opening.text} message={item.opening} part="opening" turnId={item.id} view={view} />;
+    return <MessageText key={item.opening.text} message={item.opening} part="opening" turn={item} view={view} />;
   }
   if (root && message && !item.posts?.length) return message;
   if (root && item.posts?.length) return <Text>{name}</Text>;
@@ -162,7 +162,7 @@ function Response({
       {/* A one-time wake can finish before its reply is saved with the run. Read it from the session. */}
       {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
         <Box px="md" py="xs">
-          <MessageText message={{ text: "", truncated: true }} part="answer" turnId={item.id} view={view} />
+          <MessageText message={{ text: "", truncated: true }} part="answer" turn={item} view={view} />
         </Box>
       )}
       {(!item.answer || item.status !== "completed") && (

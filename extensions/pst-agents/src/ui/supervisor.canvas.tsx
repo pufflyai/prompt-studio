@@ -201,6 +201,14 @@ function LongReplyPreview({ offline }: { offline?: boolean }) {
     return [
       {
         ...turn,
+        id: "deleted",
+        threadId: "deleted",
+        markdown: "What did the deleted session report?",
+        answer: { text: "The start of a report whose session was deleted.", truncated: true },
+        canOpen: false,
+      },
+      {
+        ...turn,
         id: "long",
         threadId: "long",
         markdown: "Which pull requests can merge today?",

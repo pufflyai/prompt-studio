@@ -1,19 +1,19 @@
 import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import { LazyRichMessage } from "@pstdio/ui";
 import { useState } from "react";
-import type { ThreadView } from "./activity-view";
+import type { ActivityTurn, ThreadView } from "./activity-view";
 
 export type MessagePart = "opening" | "answer";
 
 interface MessageTextProps {
   message: { text: string; truncated?: boolean };
   part: MessagePart;
-  turnId: string;
+  turn: Pick<ActivityTurn, "id" | "canOpen">;
   view: ThreadView;
 }
 
 /** A message in a thread. Activity loads the start of a long one and reads the rest when it is expanded. */
-export function MessageText({ message, part, turnId, view }: MessageTextProps) {
+export function MessageText({ message, part, turn, view }: MessageTextProps) {
   const { t, linkHandler, readMessage, onExpand } = view;
   const [full, setFull] = useState<string>();
   const [expanded, setExpanded] = useState(false);
@@ -31,7 +31,7 @@ export function MessageText({ message, part, turnId, view }: MessageTextProps) {
     setLoading(true);
     setFailed(false);
     try {
-      setFull(await readMessage(turnId, part));
+      setFull(await readMessage(turn.id, part));
       // The reader may have returned to the end of the list while the message loaded.
       onExpand();
       setExpanded(true);
@@ -45,7 +45,7 @@ export function MessageText({ message, part, turnId, view }: MessageTextProps) {
   return (
     <>
       {text && <LazyRichMessage key={text} defaultState={text} linkHandler={linkHandler} fullWidth />}
-      {message.truncated && readMessage && (
+      {message.truncated && turn.canOpen && readMessage && (
         <HStack gap="xs">
           <Button
             size="2xs"
