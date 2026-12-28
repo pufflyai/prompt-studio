@@ -34,6 +34,7 @@
   },
   "icon": "Kanban",
   "exports": {
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./testing/records": "./src/testing-records.ts"
   }
 }

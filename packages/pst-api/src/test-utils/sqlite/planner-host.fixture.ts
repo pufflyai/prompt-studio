@@ -6,7 +6,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_STATUSES, readTicketViewPage, ticketViewIndex } from "planner/testing";
+import { DEFAULT_STATUSES, readTicketViewPage, ticketViewIndex } from "planner/testing/records";
 import { createProjectTable, openRecordStore, projectExtensionId, sqliteProjects } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
