@@ -39,6 +39,7 @@ export const movePageContent = (
       location: {
         section: source.section,
         position: source.position,
+        viewTab: state.location!.tab,
         pageContext: source.pageContext ?? {
           page: state.location!.page,
           parent: state.location!.parent,

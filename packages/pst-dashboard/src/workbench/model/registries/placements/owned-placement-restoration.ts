@@ -30,6 +30,7 @@ export const restoreOwnedPlacementState = (input: {
           section: current.section,
           position: current.position,
           pageContext: current.pageContext,
+          viewTab: current.viewTab,
         });
       else state.staticLocations.delete(placement.id);
       continue;
@@ -49,6 +50,7 @@ export const restoreOwnedPlacementState = (input: {
           section: candidate.section,
           position: candidate.position,
           pageContext: candidate.pageContext,
+          viewTab: candidate.viewTab,
           title: candidate.title,
           ...(candidate.tabRetention === "preview" && candidate.relatedSource
             ? { relatedSource: candidate.relatedSource }

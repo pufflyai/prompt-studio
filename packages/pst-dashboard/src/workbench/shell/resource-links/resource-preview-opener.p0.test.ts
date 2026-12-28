@@ -133,6 +133,47 @@ for (const region of ["side", "secondary"] as const) {
   });
 }
 
+test("a preview opens the linked section only when it shows the view of the page", () => {
+  const { workbench: w, source, controller } = setup();
+  w.views.registerView({ id: "source", title: "Source", body: { kind: "react", render: () => null } });
+  const documents = [{ kind: "resource-kind" as const, id: "document", extensionId: "example" }];
+  const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
+  for (const [id, view, viewTab] of [
+    ["same", "document", "history"],
+    ["other", "source", undefined],
+    ["none", undefined, "history"],
+  ] as const) {
+    // The panel takes only some of the resources of the page.
+    const kinds = [...documents, { ...documents[0]!, id: "draft" }];
+    const panel = { kind: "placement" as const, extensionId: "example", id: `${id}-viewer` };
+    const page = { kind: "page" as const, extensionId: "example", id };
+    if (view)
+      w.modePlacements.registerPlacement({
+        id: panel.id,
+        ref: panel,
+        modeId: "project",
+        region: "side",
+        item: { kind: "binding", binding: { kinds: documents, view: { kind: "view", id: view } } },
+      });
+    w.pages.registerPage({
+      id,
+      ref: page,
+      path: id,
+      modeId: "project",
+      parentId: "home",
+      resource: { kinds },
+      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" },
+      panelView: view && panel,
+      slots: [],
+    });
+    const target = { kind: "page" as const, page, resource: ref("document", id), tab: "history" };
+    expect(opener.open(target, source, opening(id, "side"))).toBe(true);
+    expect(w.layout.getActivePanel("side")).toMatchObject({ resource: { id }, viewTab });
+  }
+  opener.dispose();
+  controller.dispose();
+});
+
 test("an invalid related target does not abort the next opening", () => {
   const { workbench: w, source, controller, target } = setup();
   const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
