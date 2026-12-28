@@ -90,3 +90,11 @@ sort of the whole owner. Other keys enforce identities and uniqueness. On
 1,663 cards plus 167 from another owner, the queue index cost 48 KiB.
 This creation-only test cannot settle edits. A local transaction cannot
 guarantee that two separate relay streams become visible at once.
+
+[Resource allocation](0008-extension-resource-identities.md) already permits
+gaps. Planner requests a number before it saves a ticket. An interruption
+between the calls can leave an unused number. That reservation must survive
+and its number must stay unavailable. Keep the two owner streams independent.
+A ticket arriving before its identity waits for the identity to become
+visible. The creation test measured one possible local transaction and
+does not justify changing the allocator or the extension contract.
