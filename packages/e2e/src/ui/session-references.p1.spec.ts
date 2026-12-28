@@ -142,3 +142,22 @@ test("the project compose page links a picked session to the new conversation", 
   expect(resource.id).not.toBe(previous.id);
   expect(anchors.map((target: { id: string }) => target.id)).toEqual([previous.id]);
 });
+
+test("Enter sends the draft again after the # menu is scrolled out of view", async ({ page, request }) => {
+  const { sessions } = await openSessionsInOneSidePanelTab(page, request, "Scrolled references");
+  expect(sessions.length).toBeGreaterThan(0);
+  const editor = page
+    .locator('[data-workbench-region="side"] .ps-chat-composer__input:visible')
+    .getByTestId("content-editable");
+  const menu = page.locator("[data-reference-menu]");
+  await editor.fill("A long draft ".repeat(170));
+  await editor.press("ControlOrMeta+End");
+  await editor.pressSequentially(" #Session");
+  await expect(menu.getByRole("option", { name: "Session A", exact: true })).toBeVisible();
+  await editor.hover();
+  await page.mouse.wheel(0, -5000);
+  await expect(menu).toBeHidden();
+  await page.mouse.wheel(0, 5000);
+  await editor.press("Enter");
+  await expect(editor).toHaveText("");
+});

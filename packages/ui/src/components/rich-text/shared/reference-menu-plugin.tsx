@@ -35,7 +35,8 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
   const pending = results?.query !== query || results.pending;
   const rows = results?.options ?? [];
   const [editor] = useLexicalComposerContext();
-  const pick = useRef<() => void>(undefined);
+  // Chooses the highlighted row. Unset while the menu has nothing to choose yet.
+  const pickRef = useRef<"hidden" | (() => void)>(undefined);
   useLayoutEffect(() => {
     if (query === null) return;
     // Lexical can take Enter only some time after it shows a row, and passes the key on until then.
@@ -43,11 +44,14 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
     return editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
+        const pick = pickRef.current;
+        // Scrolling the token out of view hides the menu without ending the query.
+        if (pick === "hidden") return false;
         if (event.isComposing || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false;
         if (event.key !== "Enter" && (event.key !== "Tab" || (!pending && !rows.length))) return false;
         event.preventDefault();
         event.stopImmediatePropagation();
-        pick.current?.();
+        pick?.();
         return true;
       },
       COMMAND_PRIORITY_CRITICAL,
@@ -57,7 +61,10 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
     <LexicalTypeaheadMenuPlugin<ReferenceOption>
       options={pending ? [] : rows}
       commandPriority={COMMAND_PRIORITY_HIGH}
-      onQueryChange={setQuery}
+      onQueryChange={(next) => {
+        if (pickRef.current === "hidden") pickRef.current = undefined;
+        setQuery(next);
+      }}
       onClose={() => {
         setQuery(null);
         setResults(undefined);
@@ -84,7 +91,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
           ? createPortal(
               <ReferenceList
                 anchor={anchor}
-                pick={pick}
+                pickRef={pickRef}
                 options={rows}
                 pending={pending}
                 more={pending ? undefined : results?.more}
