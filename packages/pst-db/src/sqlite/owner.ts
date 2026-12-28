@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { canonicalJson, type Scope, scopeSchema, storageLimits } from "pst-sync-contracts";
+import { addJournal } from "./pending";
 
 // An experimental file belongs to one owner. An arbitrary SQLite file is never a migration input.
 const applicationId = 0x50535231;
@@ -59,10 +60,11 @@ export function openOwner(
       const version = db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version;
       if (!app && !version && !db.query("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
         db.exec(schema);
+        addJournal(db);
         db.run("INSERT INTO owner VALUES(1,?,?,?,0)", [identity, layout, crypto.randomUUID()]);
         return;
       }
-      if (app !== applicationId || (version !== 1 && version !== 2))
+      if (app !== applicationId || (version !== 1 && version !== 2 && version !== 3))
         throw Error("Unsupported SQLite record store version");
       const saved = db
         .query<{ scope: string; layout: string }, []>("SELECT scope,layout FROM owner WHERE singleton=1")
@@ -73,6 +75,7 @@ export function openOwner(
           INSERT INTO counts SELECT category,count(*) FROM projection GROUP BY category;`);
         if (saved.layout === layout) checkGroups(db);
       }
+      if (version < 3) addJournal(db);
       if (saved.layout === layout) return;
       if (saved.layout !== upgradeFrom) throw Error("Unexpected projection layout");
       rebuild(db);

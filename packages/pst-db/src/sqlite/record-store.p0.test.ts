@@ -286,7 +286,7 @@ test("readers see the previous snapshot while a second projection is being writt
 function restoreEarlierIndex(path: string, overflow = false) {
   const legacy = new Database(path);
   legacy.exec(
-    "DROP TRIGGER added; DROP TRIGGER removed; DROP TRIGGER moved; DROP TABLE counts; CREATE INDEX counts ON projection(category); PRAGMA user_version=1",
+    "DROP INDEX pending; DROP TABLE stream; DROP TABLE decisions; DROP TABLE touches; DROP TABLE originals; DROP TRIGGER added; DROP TRIGGER removed; DROP TRIGGER moved; DROP TABLE counts; CREATE INDEX counts ON projection(category); PRAGMA user_version=1",
   );
   if (overflow) legacy.run("UPDATE projection SET category=id");
   legacy.close();

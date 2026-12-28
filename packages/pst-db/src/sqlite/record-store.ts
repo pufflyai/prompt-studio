@@ -19,7 +19,9 @@ import {
   type Scope,
   storageLimits,
 } from "pst-sync-contracts";
+import { orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
+import { decision, track } from "./pending";
 
 interface Slice {
   position: string;
@@ -98,6 +100,13 @@ function assetsFor(records: OrderedRecord[], operation: OrderedOperation) {
 
 const outcome = (pending: boolean) => ({ state: pending ? ("pending" as const) : ("refused" as const) });
 
+function copyStructured(input: GroupCommit) {
+  const group = structuredClone(input);
+  if (group.edits.some((edit) => edit.text || edit.shared?.some((change) => change.kind.startsWith("text."))))
+    throw Error("Collaborative text requires file storage");
+  return group;
+}
+
 // Internal disk trial for structured records. It never opens the application's PGlite home.
 export function openRecordStore({ path, scope, layout, upgradeFrom, project, verifyComplete }: Options) {
   const db = openOwner(path, scope, layout, upgradeFrom, (db) => rebuild(db, project));
@@ -133,6 +142,19 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
   const remember = db.query("INSERT INTO operations(id,request,envelope) VALUES(?,?,?)");
   const save = db.query("INSERT INTO records VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body");
   const publish = projectionWriter(db, project);
+  const replace = (id: string, record: OrderedRecord | undefined) => {
+    if (!record) {
+      db.run("DELETE FROM projection WHERE id=?", [id]);
+      db.run("DELETE FROM records WHERE id=?", [id]);
+      return;
+    }
+    save.run(key(record.recordId), JSON.stringify(record));
+    publish(record);
+  };
+  const finish = () => {
+    checkGroups(db);
+    db.run("UPDATE owner SET revision=revision+1");
+  };
   const prepare = db.transaction((group: GroupCommit) => {
     const current = new Map<string, OrderedRecord>();
     const source = new Map<string, string | undefined>();
@@ -143,11 +165,11 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
         source.set(recordId, body);
         if (body) current.set(recordId, JSON.parse(body) as OrderedRecord);
       }
-    return { prior, current, source, at: revision() };
+    return { prior, settled: decision(db, group.operationId), current, source, at: revision() };
   });
   const changed = (input: ReturnType<typeof prepare>, id: string) => {
     if (input.at === revision()) return false;
-    if (seen.get(id)) return true;
+    if (seen.get(id) || decision(db, id)) return true;
     for (const [recordId, body] of input.source) if (lookup.get(recordId)?.body !== body) return true;
     return false;
   };
@@ -155,29 +177,26 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
   const persist = db.transaction(
     (snapshot: ReturnType<typeof prepare>, request: string, operation: OrderedOperation, records: OrderedRecord[]) => {
       if (changed(snapshot, operation.operationId)) return false;
-      for (const record of records) {
-        save.run(key(record.recordId), JSON.stringify(record));
-        publish(record);
-      }
-      checkGroups(db);
       remember.run(operation.operationId, request, records.length ? JSON.stringify(operation) : null);
-      db.run("UPDATE owner SET revision=revision+1");
+      if (records.length) track(db, operation);
+      for (const record of records) replace(record.recordId, record);
+      finish();
       return true;
     },
   );
+  const previousResult = (snapshot: ReturnType<typeof prepare>, request: string) => {
+    const { prior, settled } = snapshot;
+    if (!prior) throw Error("Operation identity already settled remotely");
+    if (prior.request !== request) throw Error("Operation identity reused with changed payload");
+    return settled ? { state: settled.state } : outcome(prior.envelope !== null);
+  };
   const commit = async (input: GroupCommit) => {
-    const group = structuredClone(input);
-    if (group.edits.some((edit) => edit.text || edit.shared?.some((change) => change.kind.startsWith("text."))))
-      throw Error("Collaborative text requires file storage");
+    const group = copyStructured(input);
     const request = await fingerprint(jsonSchema.parse(group));
     for (let attempt = 0; attempt < 8; attempt++) {
       const snapshot = prepare(group);
       const { prior, current } = snapshot;
-      if (prior) {
-        if (prior.request !== request) throw Error("Operation identity reused with changed payload");
-        return outcome(prior.envelope !== null);
-      }
-
+      if (prior || snapshot.settled) return previousResult(snapshot, request);
       const operation = await compileOrderedGroup(group, current);
       const records = await projectBoundedOrderedOperation(current, operation);
       const assets = assetsFor(records, operation);
@@ -214,10 +233,11 @@ export function openRecordStore({ path, scope, layout, upgradeFrom, project, ver
       )
       .all(bounded(limit))
       .map((r) => JSON.parse(r.envelope) as OrderedOperation);
+  const stream = orderedStream({ db, scope: structuredClone(scope), revision, pending, replace, finish });
   let closed = false;
   const close = () => {
     if (!closed) db.close();
     closed = true;
   };
-  return { read, commit, page, pending, close, [Symbol.dispose]: close };
+  return { read, commit, page, pending, stream, close, [Symbol.dispose]: close };
 }

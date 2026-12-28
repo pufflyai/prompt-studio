@@ -278,6 +278,36 @@ Each extension owner syncs its records through one relay document, named
 A save inside a data migration uses deterministic Yjs authors per record document, so two devices
 that run the same migration write identical updates.
 
+### Isolated SQLite experiment (PS-1693)
+
+The internal store in `packages/pst-db/src/sqlite` tests structured edits in
+a private space. It has no application entry point. PGlite still owns installed
+projects. The experiment uses the existing ordered operation, encrypted update,
+record frame and relay formats.
+
+A save writes the current value, query row, group totals and unsent operation
+together. While a record has pending edits, the store also keeps its last
+confirmed value. Receiving an update starts from that value, applies the ordered
+decision and replays overlapping pending edits in local order. The decision,
+visible rows and relay cursor commit together. Upload alone never clears a save.
+The sender retains refused edits for inspection.
+
+The test relay carries a single structured admission per update. Stop on a gap,
+a changed stream identity, unreadable content or unsupported data. This trial
+does not handle team spaces, latest-state adoption, receipt compaction, relay
+loss, multiple admissions per frame, native text or file transfer. Retry and
+visibility measurements use a local relay with no network latency. A chain of
+overlapping pending groups can still require replaying the entire chain.
+The experiment cannot replace the production stream store.
+
+The 0.48 history check starts from an offline copy after the existing PGlite
+upgrader has applied its local-only cutoff. It stages the device index separately,
+preserving the exact project, manager URL including its path, account, device,
+kind and record ID. A bare `history` owner lacks account evidence. Staging stops
+with the prior data intact. Active sync sources and pending identifiers require
+separate handling. This check covers neither local session claim documents nor
+log and transcript migration.
+
 ## Encrypted document transport
 
 A connection keeps an in-memory replica of what the relay holds and a sequence cursor.
