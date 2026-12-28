@@ -35,7 +35,11 @@ export async function preparePackagedExtensionSource(
   mkdirSync(root, { recursive: true });
   const source = join(root, "extension-source");
   rmSync(source, { recursive: true, force: true });
-  const declared = options.dependencies === "declared" || (options.dependencies === undefined && pinsSdk(packagePath));
+  // Only UI Canvas has migrated its tree to the new composed view. The general
+  // candidate fixture profile still needs the old declarations in other extensions.
+  const canvasCandidate =
+    options.dependencies === "candidate" && resolve(packagePath) === join(repoRoot, "extensions/canvas");
+  const declared = options.dependencies === "declared" || (pinsSdk(packagePath) && !canvasCandidate);
   // Test unpublished APIs through installed public packages, leaving release dependencies unchanged.
   cpSync(packagePath, source, {
     recursive: true,
