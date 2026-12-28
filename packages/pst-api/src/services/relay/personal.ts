@@ -221,8 +221,9 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
       void connection
         .admit(() => activity.run("receiving-history", () => catchUp(id, space, documents.relayFor(space), format)))
         .catch(() => {
+          // Admission already schedules recovery. Restarting here lets a reader
+          // subscription interrupt backoff and count the same missing log twice.
           readAll = true;
-          connection.retry();
         });
     },
     received: personalLiveReceiver(liveReceiver, () => documents.space),

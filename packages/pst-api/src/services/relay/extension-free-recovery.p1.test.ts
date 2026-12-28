@@ -15,7 +15,8 @@ import { startCoreRecordSync } from "./core-records";
 test("a fresh device downloads project records and file bytes without installing their extension", async () => {
   const author = await createTestApp();
   const storageRoot = await mkdtemp(join(tmpdir(), "cloud-extension-free-"));
-  const reader = await createTestApp({ storageRoot });
+  const databasePath = join(storageRoot, "pstdio.db");
+  const reader = await createTestApp({ storageRoot, databasePath });
   reader.deps.accountService.devices = async () => [];
   const authorProject = await author.deps.projectService.create({ name: "Existing Cloud project" });
   const peer = documentPeer([authorProject.id]);
@@ -52,7 +53,7 @@ test("a fresh device downloads project records and file bytes without installing
     });
     expect(await until(async () => (await records.outcome("note"))?.state === "synced")).toBe(true);
     const { environmentId } = await reader.deps.environmentService.get();
-    const store = createNativeStore(nativeAccountFile(":memory:", storageRoot));
+    const store = createNativeStore(nativeAccountFile(databasePath, storageRoot));
     await store.save({
       managerOrigin: peer.origin,
       relayOrigin: peer.origin,
@@ -98,21 +99,31 @@ test("a fresh device downloads project records and file bytes without installing
     expect((await reader.deps.projectService.list()).map(({ id }) => id)).toEqual([authorProject.id]);
     // The author can see the rename before this device receives its acknowledgement.
     // Settle that write before counting just the directory and record stream.
-    const pendingCount = (count: number) => until(async () => (await syncStatus())?.pendingItems === count, 8000);
-    expect(await pendingCount(0)).toBe(true);
+    // A fresh progress read can have an unknown total while another owner refreshes.
+    // Check the state and count from the same observation.
+    const waitForPending = async (count: number) => {
+      const deadline = Date.now() + 8000;
+      let status = await syncStatus();
+      while (status?.pendingItems !== count && Date.now() < deadline) {
+        await Bun.sleep(5);
+        status = await syncStatus();
+      }
+      expect(status?.pendingItems).toBe(count);
+      return status;
+    };
+    await waitForPending(0);
     // Migration markers belong to the directory even if the record stream has no queued edits.
     const directory = reader.deps.extensionStorageService.documents.open("records");
     await directory.transaction(owner, async ({ document }) => {
       document.getMap("data-migrations").set(JSON.stringify(["notes", 1]), true);
     });
-    expect(await pendingCount(1)).toBe(true);
+    await waitForPending(1);
     // A disabled tool can still have local saves from before the device reconnected.
     await recovered.records.commit({
       operationId: "offline-save",
       edits: [{ recordId: "private-note", replace: "Unsent" }],
     });
-    expect(await pendingCount(2)).toBe(true);
-    const waiting = await syncStatus();
+    const waiting = await waitForPending(2);
     expect(waiting?.state).toBe("waiting-to-sync");
     expect(waiting?.sources?.find(({ id }) => id === owner.extensionId)?.pending).toBe(true);
     expect((await records.read("private-note")).exists).toBe(false);

@@ -25,7 +25,7 @@ const until = async (condition: () => boolean | Promise<boolean>) => {
 test("an indexed conversation stays incomplete until its advertised log arrives and recovers without source edits", async () => {
   const source = await createTestApp();
   const receiverRoot = await mkdtemp(join(tmpdir(), "personal-history-recovery-"));
-  const receiver = await createTestApp({ storageRoot: receiverRoot });
+  const receiver = await createTestApp({ storageRoot: receiverRoot, databasePath: join(receiverRoot, "pstdio.db") });
   const receiverId = (await receiver.deps.environmentService.get()).environmentId;
   const withhold = new Map<string, () => void>();
   const firstRead = Promise.withResolvers<void>();
