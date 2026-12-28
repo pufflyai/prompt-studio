@@ -31,8 +31,6 @@ const ShortLabel = ({ label }: { label: string }) => {
   return `${characters.slice(0, 21).join("")}…${characters.slice(-13).join("")}`;
 };
 
-const toggleId = Symbol("toggle");
-
 export const ActivityResources = <Resource extends ActivityResource>(props: ActivityResourcesProps<Resource>) => {
   const {
     resources,
@@ -43,18 +41,20 @@ export const ActivityResources = <Resource extends ActivityResource>(props: Acti
     lessLabel = "Show fewer",
   } = props;
   const [expanded, setExpanded] = useState(false);
-  // Links change while someone uses the list. The focused button stays, whatever the new count is.
-  const [focused, setFocused] = useState<string | typeof toggleId>();
+  // Links change while someone uses the list. The resource and toggle they last used stay in place.
+  // Blur does not release them: that would move buttons during a click or drop focus on a window switch.
+  const [lastUsed, setLastUsed] = useState<string>();
+  const [toggleUsed, setToggleUsed] = useState(false);
   if (!resources.length) return null;
   // A button that hides one resource takes the space of that resource.
-  const collapsible = resources.length > (focused === toggleId ? limit : limit + 1);
+  const collapsible = resources.length > (toggleUsed ? limit : limit + 1);
   const visible = resources.filter(
-    (resource, index) => !collapsible || expanded || index < limit || resource.id === focused,
+    (resource, index) => !collapsible || expanded || index < limit || resource.id === lastUsed,
   );
   const hiddenCount = resources.length - visible.length;
 
   return (
-    <Wrap gap="2xs" role="group" aria-label={label} onBlur={() => setFocused(undefined)}>
+    <Wrap gap="2xs" role="group" aria-label={label}>
       {visible.map((resource) => {
         const name = resource.kind ? `${resource.kind}: ${resource.label}` : resource.label;
         return (
@@ -66,7 +66,7 @@ export const ActivityResources = <Resource extends ActivityResource>(props: Acti
               maxW="full"
               minW="0"
               aria-label={name}
-              onFocus={() => setFocused(resource.id)}
+              onFocus={() => setLastUsed(resource.id)}
               onClick={() => onSelect(resource)}
             >
               <Icon
@@ -88,8 +88,11 @@ export const ActivityResources = <Resource extends ActivityResource>(props: Acti
           variant="ghost"
           color="fg.muted"
           aria-expanded={expanded}
-          onFocus={() => setFocused(toggleId)}
-          onClick={() => setExpanded(!expanded)}
+          onFocus={() => setToggleUsed(true)}
+          onClick={() => {
+            setLastUsed(undefined);
+            setExpanded(!expanded);
+          }}
         >
           {expanded ? lessLabel : moreLabel(hiddenCount)}
         </Button>

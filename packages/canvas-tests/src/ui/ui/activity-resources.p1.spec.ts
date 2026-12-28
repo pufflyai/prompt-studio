@@ -27,4 +27,14 @@ test("a new link keeps the focused resource and its focus", async ({ page }) => 
   await last.press("Enter");
   await expect(links.getByRole("button", { name: "Show 1 more" })).toBeVisible();
   await expect(last).toBeFocused();
+
+  // A window switch blurs the button without moving focus elsewhere in the page.
+  await last.evaluate((button) => button.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  await expect(last).toBeFocused();
+
+  // Pressing the toggle moves focus off the last resource. The toggle must not move before the click lands.
+  await links.getByRole("button", { name: "Show 1 more" }).click();
+  await expect(links.getByRole("button", { name: "Session: Session 6" })).toBeVisible();
+  await links.getByRole("button", { name: "Show fewer" }).click();
+  await expect(links.getByRole("button", { name: /^Session: / })).toHaveCount(4);
 });
