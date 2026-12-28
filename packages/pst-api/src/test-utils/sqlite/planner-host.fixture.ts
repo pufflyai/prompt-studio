@@ -1,3 +1,5 @@
+/// <reference lib="es2023.array" />
+// Planner targets ES2023 and uses findLast in its migration reader.
 // One generated current-schema project. Metadata is immutable during the run.
 // This harness calls the host's storage boundary and the extension's real page
 // reader in process. Project routes run without a listener, renderer or worker.
@@ -5,11 +7,11 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_STATUSES, readTicketViewPage, ticketViewIndex } from "planner/testing";
-import { projectReadApi } from "pst-api/testing/project-reads";
-import { createStorageApi } from "pst-api/testing/storage";
 import { createProjectTable, openRecordStore, projectExtensionId, sqliteProjects } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
+import { createStorageApi } from "../../features/extensions/command-environment/storage";
+import { projectReadApi } from "../project-reads";
 import { boardQueries } from "./queries.fixture";
 
 const projectId = "p",

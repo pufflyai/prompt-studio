@@ -4,8 +4,6 @@
   "exports": {
     "./extension-input-inspector": "./src/features/extensions/webview-input-inspector.ts",
     "./extension-watch-worker": "./src/features/extensions/extension-watch-worker.entry.ts",
-    "./testing/project-reads": "./src/test-utils/project-reads.ts",
-    "./testing/storage": "./src/features/extensions/command-environment/storage.ts",
     "./app": "./src/app.ts",
     "./runtime": "./src/features/runtime/routes.ts"
   },
