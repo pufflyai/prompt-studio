@@ -49,7 +49,7 @@ export const bookmarksNavigation = defineNavigationItem({
 
 List the results in `defineExtension({ views, pages, navigationItems })`.
 
-A view's `body.kind` chooses what it shows: `dataTable`, `kanban`, `controls`, `tree`, `file`, or `webview`, among others. Native views read their data in a `query` callback and run commands for their actions.
+A view is `composed` from built-in components, such as `Table`, `Kanban`, `Controls`, `Tree` and `File`, or it is a `webview` that draws its own content. Components read their data in a `query` callback and run commands for their actions. See [Composed views](../../references/extensions/0036-composed-views.md).
 
 A view supplies content. A page owns an address and the panels on it. A mode owns the panels shared across its pages and the bars around the content, such as the sidebar. Most tools only need views and pages.
 
@@ -61,4 +61,4 @@ A view supplies content. A page owns an address and the panels on it. A mode own
 - [Contributions](../../references/extensions/0004-contribution-api.md) lists every contribution kind, and [Tables and boards](../../references/extensions/0037-tables-and-boards.md) lists the table options.
 - [Webviews and storage](../../references/extensions/0005-webview-and-storage-api.md) covers custom views.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

@@ -1,12 +1,18 @@
 import {
-  defineExtension,
   defineMode,
   definePage,
   defineResourceKind,
-  defineView,
+  type ExtensionDefinition,
   packageAsset,
+  type ViewContribution,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+
+// This fixture keeps the format of extensions that were built before composed views. Prompt Studio still runs them.
+const defineView = <const View extends Omit<ViewContribution, "ref">>(view: View) => ({
+  ...view,
+  ref: { kind: "view" as const, id: view.id },
+});
 
 const view = defineView({
   id: "download",
@@ -60,9 +66,10 @@ const exportPage = definePage({
   main: { kind: "view", view: exportView.ref, cardinality: "one" },
   slots: [],
 });
-export default defineExtension({
+const definition: ExtensionDefinition = {
   resourceKinds: [resource],
   modes: [mode],
   views: [view, actions, exportView],
   pages: [page, exportHome, exportPage],
-});
+};
+export default definition;

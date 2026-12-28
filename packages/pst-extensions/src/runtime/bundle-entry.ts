@@ -60,6 +60,9 @@ const preserveImportMetaUrlPlugin = (packagePath: string) => {
           },
           loader,
           target: "bun",
+          // The transpiler otherwise leaves out the import that its JSX calls need.
+          autoImportJSX: true,
+          tsconfig: { compilerOptions: { jsx: "react-jsx" } },
         });
 
         return { contents: transpiler.transformSync(source, loader), loader: "js" as const };

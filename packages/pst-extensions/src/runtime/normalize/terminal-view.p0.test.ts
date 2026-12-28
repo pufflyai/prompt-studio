@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { defineExtension, defineView } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION, workbenchExtensionViewRecordSchema } from "pst-api-contracts";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "../../workbench/metadata/workbench-extension-metadata";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "../host-capabilities";
 import type { LoadedExtensionSource } from "../loader";

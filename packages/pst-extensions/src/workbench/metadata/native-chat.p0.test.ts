@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { defineCommand, defineExtension, defineView } from "@pstdio/sdk/extensions";
+import { defineCommand } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "../../runtime/host-capabilities";
 import { normalizeExtensionSources } from "../../runtime/normalize";
 import { viewDeclarationSchema } from "../../runtime/normalize/view-declaration";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 test("an independent extension declares native chat with normal private callbacks and a scoped stream command", () => {

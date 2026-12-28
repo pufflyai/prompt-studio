@@ -24,7 +24,10 @@ Change visibility > Public, once; a public package cannot become private again. 
 release checks that both images can be pulled without logging in, and stops before it
 publishes the GitHub release if one cannot.
 
-Use the release version tag to find the image, then record its immutable digest.
+Both images support `linux/amd64` and `linux/arm64`, including Relay’s bundled
+Alloy collector. Each release tag points to one image index per service. Run
+`docker buildx imagetools inspect <image>:<version>` and pin the top-level
+`Digest` as `<image>@sha256:…`. Docker selects the matching platform on each host.
 The deployment examples require digests. A pull request build does not publish a
 release. CI also runs the existing isolated relay smoke, which now uses the actual
 manager runtime image and checks data and device removal after replacing both containers.

@@ -30,6 +30,7 @@ import { workbenchExtensionPageRecordSchema } from "./page-metadata";
 import { regionSettingsSchema, workbenchPlacementPresentationSchema } from "./placement-metadata";
 import { workbenchHarnessRecordSchema, workbenchWorkspaceTypeRecordSchema } from "./provider-metadata";
 import { extensionFileRendererRecordSchema, extensionTreeRendererRecordSchema } from "./renderers";
+import { resourceActionRecordSchema } from "./resource-actions";
 import { placementItemSchema } from "./resource-binding-metadata";
 import { resourceHierarchyProviderMetadataSchema, resourcePresentationRecordSchema } from "./resource-presentation";
 import { extensionSettingDefinitionRecordSchema, extensionSettingsSectionRecordSchema } from "./settings";
@@ -315,6 +316,7 @@ export const workbenchExtensionMetadataSchema = z.object({
   placements: z.array(workbenchExtensionPlacementRecordSchema),
   resourceChangeProviders: z.array(resourceChangeProviderMetadataSchema).optional(),
   resourceKinds: z.array(workbenchExtensionResourceKindRecordSchema),
+  resourceActions: z.array(resourceActionRecordSchema).optional(),
   boardLanes: z.array(kanbanLaneRecordSchema).optional(),
   resourcePresentations: z.array(resourcePresentationRecordSchema).optional(),
   resourceHierarchyProviders: z.array(resourceHierarchyProviderMetadataSchema).optional(),

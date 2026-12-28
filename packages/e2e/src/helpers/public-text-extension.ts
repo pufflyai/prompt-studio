@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { installBuiltSdk } from "./installed-sdk";
@@ -21,7 +21,7 @@ export const writePublicTextExtensions = (root: string) => {
         publisher,
         version: "1.0.0",
         type: "module",
-        main: "./extension.ts",
+        main: existsSync(join(source, "extension.tsx")) ? "./extension.tsx" : "./extension.ts",
         engines: { pstdio: `^${EXTENSION_API_VERSION}` },
         dependencies,
         devDependencies,

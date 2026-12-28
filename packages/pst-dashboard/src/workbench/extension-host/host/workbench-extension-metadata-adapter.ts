@@ -287,6 +287,7 @@ export const toInternalWorkbenchExtensionMetadata = (
         ]),
       ),
     })),
+    resourceActions: metadata.resourceActions,
     resourceHierarchyProviders: (metadata.resourceHierarchyProviders ?? []).map((record) => ({
       id: record.id,
       extensionId: record.extensionId,

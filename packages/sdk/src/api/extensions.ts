@@ -36,6 +36,7 @@ export type {
   LocalizableString,
   MarketplaceExtension,
   ProjectExtensionInstance,
+  ProjectExtensionRelease,
   SavedExtensionSignIn,
   UpdateExtensionSettingRequest,
   UpgradeProjectExtensionResponse,

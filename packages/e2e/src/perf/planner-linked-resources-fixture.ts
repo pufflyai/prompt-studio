@@ -56,7 +56,7 @@ export const installLinkedResourceFixture = async (
   const source = join(root, "linked-resource-owner");
   mkdirSync(source, { recursive: true });
   const built = await Bun.build({
-    entrypoints: [join(import.meta.dir, "planner-linked-resources-extension.fixture.ts")],
+    entrypoints: [join(import.meta.dir, "planner-linked-resources-extension.fixture.tsx")],
     outdir: source,
     naming: "extension.js",
     target: "bun",

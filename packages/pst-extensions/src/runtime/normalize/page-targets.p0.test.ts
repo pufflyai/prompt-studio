@@ -1,16 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
-  defineExtension,
   defineNavigationItem,
   definePage,
   definePlacement,
   defineResourceKind,
-  defineView,
   packageAsset,
   workbenchModes,
   workbenchPages,
 } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 import { isRuntimeNavigationTargetAvailable } from "./page-target-validation";

@@ -2,6 +2,7 @@ import type {
   ActivityItemContribution,
   ContributionKind,
   ContributionRef,
+  LegacyViewMenus,
   NavigationItemContribution,
   NavigationTreeContribution,
   SettingsPanelContribution,
@@ -96,7 +97,7 @@ const registerViewMenus = (ext: NormalizedExtension, source: LoadedExtensionSour
     source,
     runtime,
     kind: "view-menu",
-    contributions: contributionArray<ViewMenuContribution>(source.definition.viewMenus),
+    contributions: contributionArray<ViewMenuContribution>((source.definition as LegacyViewMenus).viewMenus),
   });
   for (const contribution of contributions) {
     const base = recordBase(ext, source, "view-menu", contribution.id);
