@@ -73,8 +73,11 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     activity,
     subscribe: (spaceOwner, id) => connection.subscribe(spaceOwner, id),
     interested: (id) => channel.watching(id),
-    // Keep the publication queued for the admission owner's next attempt.
-    failed: (id) => changedSessions.add(id),
+    failed: (id) => {
+      // Work from an old socket can reject after the new connection has already drained.
+      changedSessions.add(id);
+      connection.wake();
+    },
     wake: () => connection.wake(),
     admit: (work) => connection.admit(work),
   });
@@ -222,6 +225,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
           // Admission already schedules recovery. Restarting here lets a reader
           // subscription interrupt backoff and count the same missing log twice.
           readAll = true;
+          connection.wake();
         });
     },
     received: personalLiveReceiver(liveReceiver, () => documents.space),

@@ -163,6 +163,7 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     expect(await receiver.deps.personalHistoryService.logs.read(namespace, healthy.id)).toEqual(messages.slice(0, -1));
 
     const readsBeforeOpening = missingReads;
+    const beforeOpening = await receiverSync.status();
     const frames: { event: string; data: unknown }[] = [];
     reading = streamPersonalSession(session.id, receiver.deps, {
       get aborted() {
@@ -176,7 +177,7 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     });
     // A local patch can precede admission. Opening the reader must leave the scheduled retry intact.
     await until(() => subscribed && frames.some(({ event }) => event === "patch"));
-    expect(await receiverSync.status()).toMatchObject({ busy: false, downloaded: false });
+    expect(await receiverSync.status()).toMatchObject({ startedAt: beforeOpening.startedAt, downloaded: false });
     expect(missingReads).toBe(readsBeforeOpening);
     peer.documents.set(logId, saved);
     peer.states.set(logId, savedState);
