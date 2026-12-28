@@ -17,8 +17,7 @@ const createFixture = (modeLabel: string, showHeader: boolean) => {
       title: id,
       path: id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id },
     });
   }
   workbench.navigationTrees.registerContribution({

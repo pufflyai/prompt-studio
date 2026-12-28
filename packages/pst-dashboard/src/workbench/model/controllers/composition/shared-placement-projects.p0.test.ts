@@ -12,8 +12,7 @@ test("shared resources remain isolated across projects and modes after restart",
       ref: page("other"),
       path: "other",
       modeId: "other",
-      main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "editor" },
     });
     w.modePlacements.registerPlacement({
       id: "other-shared",

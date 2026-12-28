@@ -32,8 +32,7 @@ for (const [behavior, code] of [
   ["invalid", 2],
   ["malformed", 2],
   ["repo", 0],
-  ["panels", 0],
-  ["empty-panels", 0],
+  ["sections", 0],
 ] as const) {
   const runSmoke = async () => {
     const root = mkdtempSync(join(tmpdir(), "extension-smoke-consumer-"));
@@ -75,15 +74,13 @@ for (const [behavior, code] of [
         expect(result.browser.name).toBe("chromium");
       }
       if (behavior === "commands") expect(result.coverage.visited).toEqual([]);
-      if (behavior === "panels") {
-        // Only the active main tab mounts; the inactive fixed panel must be reported, not passed.
-        const panels = ["test.smoke.view.overview", "test.smoke.view.details"];
+      if (behavior === "sections") {
+        // Only the open section mounts; the other one must be reported, not passed.
+        const sections = ["test.smoke.view.overview", "test.smoke.view.details"];
         const unexercised = result.coverage.unexercised.map((item: { contributionId: string }) => item.contributionId);
-        expect(panels.filter((id) => result.coverage.visited.includes(id))).toHaveLength(1);
-        expect(panels.filter((id) => unexercised.includes(id))).toHaveLength(1);
-        expect(result.coverage.visited).not.toContain("test.smoke.view.empty");
+        expect(sections.filter((id) => result.coverage.visited.includes(id))).toHaveLength(1);
+        expect(sections.filter((id) => unexercised.includes(id))).toHaveLength(1);
       }
-      if (behavior === "empty-panels") expect(result.coverage.visited).toContain("test.smoke.view.empty");
       if (behavior === "denied")
         expect(result.checks).toContainEqual(
           expect.objectContaining({ code: "undeclared_webview_capability", capability: "notification.show" }),

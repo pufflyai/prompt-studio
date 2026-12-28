@@ -13,8 +13,7 @@ test("a saved group URL keeps contextual ancestry when opening its default child
     path: "messages",
     modeId: "project",
     params: { filter: { type: "string", default: "all" } },
-    main: { kind: "group", default: child },
-    slots: [],
+    defaultPage: child,
   });
   harness.registry.registerPage({
     id: "compose",
@@ -22,8 +21,7 @@ test("a saved group URL keeps contextual ancestry when opening its default child
     path: "compose",
     modeId: "project",
     parentId: "messages",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "compose" } },
-    slots: [],
+    view: { kind: "view", id: "compose" },
   });
   const location: PageLocation = {
     page: group,

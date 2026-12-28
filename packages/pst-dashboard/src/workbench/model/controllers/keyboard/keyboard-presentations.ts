@@ -67,10 +67,12 @@ export const listKeyboardTabs = (core: WorkbenchCore, strips: KeyboardTabStrips 
 export const visibleKeyboardTargets = (core: WorkbenchCore, isVisible: (id: string) => boolean = () => true) =>
   visibleKeyboardRegions(core).flatMap((region) => {
     const layout = core.layout.getLayout();
+    // The page in Main lives outside the tab layout.
+    const page = region === "main" ? core.pages.getContent() : undefined;
     return [region, `${region}-left-menu`, `${region}-right-menu`].flatMap((id) => {
       const state = layout.regions[id as keyof typeof layout.regions];
       if (!state.visible) return [];
-      const visible = state.widgets.filter((tab) => isVisible(tab.widgetId));
+      const visible = (id === "main" && page ? [page] : state.widgets).filter((tab) => isVisible(tab.widgetId));
       const tab = visible.find((candidate) => candidate.widgetId === state.activeWidgetId) ?? visible[0];
       if (!tab) return [];
       return [

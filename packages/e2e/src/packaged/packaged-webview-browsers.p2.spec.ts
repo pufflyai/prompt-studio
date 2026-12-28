@@ -28,7 +28,7 @@ import { packagedFixtureExtensions } from "./packaged-fixture-extensions";
 import { buildBinary } from "./packaged-helpers";
 import { verifyPackagedNoteHeadings } from "./packaged-note-headings";
 import { verifyPackagedOpaqueWebview } from "./packaged-opaque-webview";
-import { verifyPackagedPanelMenuTabs } from "./packaged-panel-menu-tabs";
+import { verifyPackagedPanelMenus } from "./packaged-panel-menus";
 import { verifyPackagedPreviewSelection } from "./packaged-preview-selection";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { verifyPackagedSessionMenus } from "./packaged-session-menus";
@@ -239,7 +239,7 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       phase("notes checked; preview selection start");
       await verifyPackagedPreviewSelection(page, project.id, started.descriptor);
       phase("preview checked; panel menus start");
-      await verifyPackagedPanelMenuTabs(page, started.baseUrl, project.id);
+      await verifyPackagedPanelMenus(page, started.baseUrl, project.id);
       phase("panel menus checked; collection start");
       await verifyPackagedCollectionBreadcrumb(
         page,

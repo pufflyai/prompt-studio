@@ -24,15 +24,7 @@ results inherit the destination from the Add action.
 
 Main shows one page with its breadcrumbs. Opening another page replaces it.
 
-A page can also declare its own Main panels. It keeps the standard page header, and
-its tab tray sits inside Main, above the selected view and its menu header.
-These tabs and their selection persist separately for each such page. Resource
-routes under a tabbed collection share that collection's Main tray. Side and
-Bottom stay shared within the mode. A static page browser declared in Main
-is offered only in that collection's Main. Resource viewers with an Add command
-remain available in other eligible pages. Independent panel views declared in
-Side or Bottom remain available across pages. These Add rules do not restrict
-where an existing tab can move.
+[Sections and panels](../extensions/0036-composed-views.md) of a page live inside its view.
 
 A resource binding with an Add command uses the command's label and icon in the
 **+** menu and default placeholder cards. The opened resource keeps the view's
@@ -51,17 +43,17 @@ to an unchanged project or locale reuses its accepted presentation.
 Hover over a tab or focus it with the keyboard to see its full title in a tooltip.
 The tooltip appears below the tab after 300 ms.
 
-Views in tab panels have closable tabs. The Main header shows history and page breadcrumbs with a resource-action dropdown. A page that shows one view owns Main directly. Its `tab` presentation supplies the label and icon of its breadcrumb. Pages with their own Main panels place their tab tray and the selected view’s menu row below the header, and keep that row even when one tab remains.
+Views in Side and Bottom have closable tabs. The Main header shows history and page breadcrumbs with a resource-action dropdown. The `tab` presentation of a page supplies the label and icon of its breadcrumb.
 
-Drag empty page-header space to transfer that individual live view to an auxiliary panel or its tab strip. It becomes a tab there. The same Move actions are available in its resource dropdown and header context menu. Moving the page out of Main returns Main to its configured default. Whole tabbed panels retain their existing layout-position gestures and never become tabs or merge groups. When Side is closed, move the Bottom panel to the left or right to open its complete tray in Side. The two trays swap, preserving the former Side tabs in the closed Bottom panel. Header Move actions offer the same destinations, subject to the mode's movement and panel policies.
+Drag empty page-header space to transfer the live page to an auxiliary panel or its tab strip. It becomes a tab there. The same Move actions are available in its resource dropdown and header context menu. Moving the page out of Main returns Main to its configured default. Whole panels keep their own position gestures and never become tabs or merge groups. When Side is closed, move the Bottom panel to the left or right to open its complete tray in Side. The two trays swap, preserving the former Side tabs in the closed Bottom panel. Header Move actions offer the same destinations, subject to the mode's movement and panel policies.
 
 Opening a resource explicitly uses its requested destination. An existing view in that panel is selected; a compatible view elsewhere moves there. A requested different renderer is opened as that semantic view while the conflicting independent representation is retired. Main page navigation brings a resource out of Side when necessary. Panel opens with no explicit host region retain that declared placement's existing location. Passive restoration and background completion preserve placement.
 
-Tabs can be dragged onto other tab panels, including webview content. A page that shows one view takes no dropped tabs; dropping a tab that has a page of its own opens that page. During dragging, host pointer handling keeps iframe content from interrupting a drop. Outside dragging, webviews receive normal pointer and native file events.
+Tabs can be dragged onto other tab panels, including webview content. Main takes no tabs. Dropping a tab that has a page of its own on Main opens that page. Other tabs, such as a terminal, stay where they are. During dragging, host pointer handling keeps iframe content from interrupting a drop. Outside dragging, webviews receive normal pointer and native file events.
 
 ## Panel menus
 
-The header controls open and close panel menus. Page and tab presentations keep these controls in the same Main header. The opener attaches the menu directly when its panel is wider than 580 px and has room
+The header controls open and close panel menus. The opener attaches the menu directly when its panel is wider than 580 px and has room
 for the menu, other attached menus, resize handles, and at least 120 px of content.
 Menu minimum widths come from their contributions. Panels 580 px wide or narrower
 keep their full width for content, so their menus float even when a menu would fit.

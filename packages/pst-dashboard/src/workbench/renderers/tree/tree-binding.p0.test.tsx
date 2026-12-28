@@ -11,15 +11,10 @@ const activateHostPage = (workbench: ReturnType<typeof createWorkbench>) => {
     ref: { extensionId: "pstdio", kind: "page", id: "host" },
     modeId: "project",
     path: "",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "host",
-      },
-      cardinality: "one",
+      id: "host",
     },
-    slots: [],
   });
   workbench.pageLocations.setProject("project-1");
   workbench.pageLocations.navigate({

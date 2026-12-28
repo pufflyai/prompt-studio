@@ -1,4 +1,5 @@
-import type { NavigationTargetPage, PageRef, PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { NavigationTargetPage, PageRef } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import type { ResolvedOwnedPlacement } from "../../registries/layout/placement-reconciliation";
 import { createNavigationTreeRegistry } from "../../registries/navigation/navigation-tree-registry";
 import {
@@ -51,7 +52,7 @@ const createRegistry = () => {
       placement({ kind: "mode", modeId, placementId: "shared", instanceKey: "default" }, `mode:${modeId}`),
     ],
     resolvePagePlacement: (input: WorkbenchPagePlacementInput) =>
-      `${input.pageId}:${input.viewId}:${input.resource?.id ?? "default"}`,
+      `${input.page.id}:${input.viewId}:${input.resource?.id ?? "default"}`,
     resources,
     valuesEqual: (left, right) => left === right,
   });
@@ -61,15 +62,10 @@ const createRegistry = () => {
     title: "Start",
     path: "",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "start",
-      },
-      cardinality: "one",
+      id: "start",
     },
-    slots: [],
   });
   registry.registerPage({
     id: "tickets",
@@ -78,15 +74,10 @@ const createRegistry = () => {
     path: "tickets",
     modeId: "project",
     parentId: "start",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "tickets",
-      },
-      cardinality: "one",
+      id: "tickets",
     },
-    slots: [],
   });
   registry.registerPage({
     id: "ticket",
@@ -103,15 +94,10 @@ const createRegistry = () => {
         },
       ],
     },
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "ticket",
-      },
-      cardinality: "many",
+      id: "ticket",
     },
-    slots: [],
   });
   registry.registerPage({
     id: "workspaces",
@@ -129,15 +115,10 @@ const createRegistry = () => {
         },
       ],
     },
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "workspace",
-      },
-      cardinality: "many",
+      id: "workspace",
     },
-    slots: [],
   });
   registry.registerPage({
     id: "sessions",
@@ -145,15 +126,10 @@ const createRegistry = () => {
     title: "Sessions",
     path: "sessions",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "sessions",
-      },
-      cardinality: "one",
+      id: "sessions",
     },
-    slots: [],
   });
   registry.registerPage({
     id: "session",
@@ -170,15 +146,10 @@ const createRegistry = () => {
         },
       ],
     },
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "session",
-      },
-      cardinality: "many",
+      id: "session",
     },
-    slots: [],
   });
   registry.registerPage({
     id: "notes",
@@ -186,15 +157,10 @@ const createRegistry = () => {
     title: "Notes",
     path: "notes",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "notes",
-      },
-      cardinality: "one",
+      id: "notes",
     },
-    slots: [],
   });
   // The Lab mode hides the project Sidenav, so its page leaves the project navigation.
   registry.registerPage({
@@ -203,8 +169,7 @@ const createRegistry = () => {
     title: "Lab",
     path: "lab",
     modeId: "lab",
-    main: { kind: "view", view: { kind: "view", id: "lab" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "lab" },
   });
   return registry;
 };

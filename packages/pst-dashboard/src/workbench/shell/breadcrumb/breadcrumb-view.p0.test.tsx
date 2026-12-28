@@ -27,8 +27,7 @@ test("shows the resource owner's changing icon in the page breadcrumb", async ()
     title: "Sessions",
     path: "sessions",
     modeId: "project",
-    main: { kind: "group", default: page },
-    slots: [],
+    defaultPage: page,
   });
   workbench.pages.registerPage({
     id: page.id,
@@ -38,13 +37,7 @@ test("shows the resource owner's changing icon in the page breadcrumb", async ()
     modeId: "project",
     parentId: "sessions",
     resource: { kinds: [{ kind: "resource-kind", id: "publication" }] },
-    main: {
-      kind: "view",
-      presentation: "page",
-      cardinality: "one",
-      view: { kind: "view", id: page.id },
-    },
-    slots: [],
+    view: { kind: "view", id: page.id },
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page, resource });
@@ -94,8 +87,7 @@ test("a page tab without a label shows its resource's title in the breadcrumb", 
     title: "Notes",
     path: "notes",
     modeId: "project",
-    main: { kind: "group", default: page },
-    slots: [],
+    defaultPage: page,
   });
   workbench.pages.registerPage({
     id: page.id,
@@ -105,15 +97,8 @@ test("a page tab without a label shows its resource's title in the breadcrumb", 
     modeId: "project",
     parentId: "notes",
     resource: { kinds: [{ kind: "resource-kind", id: "note" }] },
-    main: {
-      kind: "view",
-      presentation: "page",
-      cardinality: "one",
-      view: { kind: "view", id: page.id },
-      // A removed note's tab answers without a label.
-      tab: { getSnapshot: () => ({}) },
-    },
-    slots: [],
+    view: { kind: "view", id: page.id },
+    tab: { getSnapshot: () => ({}) },
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page, resource });

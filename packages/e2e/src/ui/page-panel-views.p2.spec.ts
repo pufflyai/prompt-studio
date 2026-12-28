@@ -84,7 +84,7 @@ panelTest(
 );
 
 panelTest(
-  "a reusable viewer moved into a collection stays in that collection when selected and switched",
+  "a viewer moved to Main opens the page of its letter and keeps switching there",
   async ({ page, request }) => {
     const created = await request.post(`${uiOrigin}/v1/projects`, {
       data: folderProjectInput({ name: "Collection viewer" }),
@@ -94,7 +94,7 @@ panelTest(
     try {
       await prepare(page);
       await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
-      await expect(panel(page, "main").getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
+      await expect(panel(page, "main").locator('iframe[title="Letter browser"]')).toBeVisible();
       await openTool(page, "New letter viewer");
       const side = panel(page, "side");
       const source = side.getByRole("tab", { name: /^Letter draft-/ });
@@ -102,16 +102,13 @@ panelTest(
       await source.click({ button: "right" });
       await page.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
       const main = panel(page, "main");
-      const moved = main.getByRole("tab", { name: /^Letter draft-/ });
-      await expect(moved).toBeVisible();
-      await moved.click();
-      const collectionUrl = `/projects/${id}/extensions/test.panel-views/collection`;
-      await expect(page).toHaveURL(collectionUrl);
+      await expect(source).toHaveCount(0);
+      const letterUrl = new RegExp(`/projects/${id}/extensions/test\\.panel-views/letters\\?`);
+      await expect(page).toHaveURL(letterUrl);
       const reader = main.frameLocator('iframe[title="Letter viewer"]:visible');
       await reader.getByRole("button", { name: "Switch to B", exact: true }).click();
       await expect(reader.getByText("Viewing B", { exact: true })).toBeVisible();
-      await expect(main.getByRole("tab", { name: "Letter B", exact: true })).toHaveAttribute("aria-selected", "true");
-      await expect(page).toHaveURL(collectionUrl);
+      await expect(page).toHaveURL(letterUrl);
     } finally {
       await request.delete(`${uiOrigin}/v1/projects/${id}`);
     }

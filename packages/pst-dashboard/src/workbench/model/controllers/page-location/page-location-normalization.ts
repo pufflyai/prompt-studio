@@ -236,10 +236,16 @@ const normalizePageTarget = (input: {
 }): { pageId: string; location: PageLocation; open?: NavigationTargetPage["open"] } => {
   const page = pageForRef(input.pages, input.target.page);
   if (!page) throw new Error(`Unknown page: ${workbenchPageRefKey(input.target.page)}`);
+  // Naming only a section of the open page keeps the resource it shows.
+  const shown =
+    input.target.tab && input.active && workbenchPageRefKey(input.active.page) === workbenchPageRefKey(page.ref)
+      ? input.active
+      : undefined;
+  const resource = input.target.resource ?? shown?.resource;
   const candidate = createLocation({
     page,
     resources: input.resources,
-    ...(input.target.resource ? { resource: input.target.resource } : {}),
+    ...(resource ? { resource } : {}),
     ...(input.target.section ? { section: input.target.section } : {}),
     ...(input.target.position ? { position: { ...input.target.position } } : {}),
     params: normalizePageParams(page.params, input.target.params),

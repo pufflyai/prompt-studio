@@ -23,8 +23,8 @@ export const writeNavigationExtension = (root: string) => {
       modes: [{ id: "policy", ref: { kind: "mode", id: "policy" }, label: "Policy", regions: ["main", "side", "secondary"], regionSettings: { side: { canOpen: true, canClose: false, acceptsTabs: true, resizable: false, movable: false, floatable: false } } }],
       resourceKinds: [{ id: "record", ref: { kind: "resource-kind", id: "record" } }],
       views: [{ id: "document", ref: { kind: "view", id: "document" }, title: "Document", body: { kind: "file", resourceKind: { kind: "resource-kind", id: "record" }, load: () => ({ content: "probe", editable: false }) } }],
-      placements: [{ id: "reader", ref: { kind: "placement", id: "reader" }, mode: { kind: "mode", extensionId: "pstdio", id: "project" }, region: "side", replaces: [{ kind: "page-slot", page: { kind: "page", id: "record" }, id: "legacy" }], item: { kind: "binding", binding: { kinds: [{ kind: "resource-kind", id: "record" }], view: { kind: "view", id: "document" }, cardinality: "many" } } }],
-      pages: [{ id: "record", ref: { kind: "page", id: "record" }, title: "Record", path: "record", parent: { kind: "page", id: "messages" }, mode: { kind: "mode", extensionId: "pstdio", id: "project" }, resource: { kinds: [{ kind: "resource-kind", id: "record" }] }, document: { metadataKey: "documentId" }, regionSettings: { main: { showHeader: false } }, panelView: { kind: "placement", id: "reader" }, main: { kind: "view", presentation: "page", view: { kind: "view", id: "document" }, cardinality: "one", empty: { view: { kind: "view", id: "document" }, breadcrumb: { label: "New record", icon: "add", menu: [{ id: "record", rows: [{ id: "open", label: "Open record", action: { kind: "page", page: { kind: "page", id: "record" }, resource: { type: "record", id: "record-1" } } }] }] } } }, slots: [], panels: {} },
+      placements: [{ id: "reader", ref: { kind: "placement", id: "reader" }, mode: { kind: "mode", extensionId: "pstdio", id: "project" }, region: "side", item: { kind: "binding", binding: { kinds: [{ kind: "resource-kind", id: "record" }], view: { kind: "view", id: "document" }, cardinality: "many" } } }],
+      pages: [{ id: "record", ref: { kind: "page", id: "record" }, title: "Record", path: "record", parent: { kind: "page", id: "messages" }, mode: { kind: "mode", extensionId: "pstdio", id: "project" }, resource: { kinds: [{ kind: "resource-kind", id: "record" }] }, document: { metadataKey: "documentId" }, panelView: { kind: "placement", id: "reader" }, main: { kind: "view", presentation: "page", view: { kind: "view", id: "document" }, cardinality: "one", empty: { view: { kind: "view", id: "document" }, breadcrumb: { label: "New record", icon: "add", menu: [{ id: "record", rows: [{ id: "open", label: "Open record", action: { kind: "page", page: { kind: "page", id: "record" }, resource: { type: "record", id: "record-1" } } }] }] } } }, slots: [], panels: {} },
         { id: "messages", ref: { kind: "page", id: "messages" }, title: "Messages", path: "messages", mode: { kind: "mode", extensionId: "pstdio", id: "project" }, main: { kind: "group", default: { kind: "page", id: "compose" } }, slots: [], panels: {} },
         { id: "compose", ref: { kind: "page", id: "compose" }, title: "New message", path: "compose", mode: { kind: "mode", extensionId: "pstdio", id: "project" }, parent: { kind: "page", id: "messages" }, main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" }, slots: [], panels: {} },
       ],
@@ -76,7 +76,6 @@ export const expectPackagedNavigation = async (input: {
     expect.objectContaining({
       localId: "record",
       document: { metadataKey: "documentId" },
-      regionSettings: { main: { showHeader: false } },
       panelView: { kind: "placement", id: "reader", extensionId: "test.navigation-probe" },
       main: expect.objectContaining({
         presentation: "page",
@@ -104,14 +103,6 @@ export const expectPackagedNavigation = async (input: {
           },
         },
       }),
-    }),
-  );
-  expect(metadata.placements).toContainEqual(
-    expect.objectContaining({
-      localId: "reader",
-      replaces: [
-        { kind: "page-slot", page: { kind: "page", id: "record", extensionId: "test.navigation-probe" }, id: "legacy" },
-      ],
     }),
   );
   const replaced = await fetch(

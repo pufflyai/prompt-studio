@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createNavigationRegistry, type NavigationDispatcherContext } from "./navigation-registry";
 
 const page = { extensionId: "acme.planner", kind: "page" as const, id: "tickets" };
-const panel = { extensionId: "acme.planner", kind: "page-slot" as const, page, id: "details" };
+const panel = { extensionId: "acme.planner", kind: "placement" as const, id: "details" };
 
 describe("createNavigationRegistry", () => {
   test("blocks executable URLs before they reach the browser", async () => {

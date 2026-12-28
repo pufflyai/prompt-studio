@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbenchWebviewHostCapabilities } from "@/workbench/public/extensions";
 import { batchWorkbenchChanges, createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
+import type { PlacementIdentity } from "../../../workbench/model/registries/layout/placement-identity";
 import { useWebviewConnection } from "./use-webview-connection";
 
 interface HarnessProps {
@@ -37,8 +37,6 @@ test("a webview renews its connection and preserves its mounted state on a separ
     title: "Home",
     path: "home",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pageLocations.setProject("project");
   expect(workbench.pageLocations.navigate({ kind: "page", page: home }).ok).toBe(true);
@@ -114,8 +112,7 @@ test("navigating away from a retained page keeps its connected frame mounted", a
     title: "Reader",
     path: page.id,
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "reader" },
   });
   workbench.pages.registerPage({
     id: away.id,
@@ -123,8 +120,6 @@ test("navigating away from a retained page keeps its connected frame mounted", a
     title: "Away",
     path: away.id,
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pageLocations.setProject("project");
   expect(workbench.pageLocations.navigate({ kind: "page", page }).ok).toBe(true);
@@ -168,7 +163,7 @@ test("navigating away from a retained page keeps its connected frame mounted", a
 test("transferring a live viewer to a new placement keeps its frame and guest state", async () => {
   const workbench = createWorkbench();
   const side = { kind: "mode", modeId: "project", placementId: "reader", instanceKey: "file" } as const;
-  const main = { kind: "page", pageId: "home", slotId: "main", instanceKey: "file" } as const;
+  const main = { kind: "page", pageId: "home", instanceKey: "file" } as const;
   const generation = spyOn(workbench.viewers, "getOpenGeneration").mockImplementation((identity) =>
     identity.kind === "mode" ? 1 : 2,
   );

@@ -1,31 +1,56 @@
-import type { WorkbenchRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { LayoutModel } from "../../registries/layout/layout-model-types";
+import { carryWorkbenchRegionState } from "../../registries/layout/layout-scope";
+import {
+  createDefaultWorkbenchLayout,
+  type WorkbenchLayout,
+  type WorkbenchRegion,
+  type WorkbenchWidgetPlacement,
+} from "../../registries/layout/layout-types";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { createDisposable } from "../../shared/disposable";
-import type { WorkbenchCore } from "../../workbench-core-types";
-import { pageContextChanged, pageLayoutContext } from "./page-main-tabs";
+import type {
+  createWorkbenchInput,
+  WorkbenchCore,
+  WorkbenchPagePersistenceScopeInput,
+} from "../../workbench-core-types";
+import { pageLayoutContext } from "./page-context";
 import type { createWorkbenchLayoutCache } from "./workbench-layout-cache";
 
-export const createPageLayoutCacheHandlers = (cache: ReturnType<typeof createWorkbenchLayoutCache>) => ({
-  loadPageLayout: (state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>) =>
-    cache.loadPageLayout(pageLayoutContext(state), state.pages[state.activePageId ?? ""]),
-  savePageMain: (
-    state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-    layout: Parameters<typeof cache.savePageMain>[1],
-    beforePreviewRemoval?: Parameters<typeof cache.savePageMain>[1],
-  ) =>
-    cache.savePageMain(pageLayoutContext(state), layout, state.pages[state.activePageId ?? ""], beforePreviewRemoval),
+type State = WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>;
+
+export const createPageHeaderHandlers = (cache: ReturnType<typeof createWorkbenchLayoutCache>) => ({
+  loadPageHeaders: (state: State) => cache.loadPageHeaders(pageLayoutContext(state)),
+  savePageHeaders: (state: State, layout: WorkbenchLayout) => cache.savePageHeaders(pageLayoutContext(state), layout),
 });
+
+export const loadWorkbenchLocationLayout = (
+  input: createWorkbenchInput,
+  context: WorkbenchPagePersistenceScopeInput,
+  liveLayout?: Pick<LayoutModel, "getLayout" | "getPersistenceScope">,
+) => {
+  const resolved = input.resolvePagePersistenceScope?.({
+    ...context,
+    currentScope: liveLayout?.getPersistenceScope() ?? context.currentScope,
+  });
+  const saved =
+    input.persistence?.getSnapshot(resolved?.scope)?.layout ?? input.layoutPersistence?.getLayout(resolved?.scope);
+  if (!liveLayout || !resolved?.carryRegions?.length) return saved;
+  return carryWorkbenchRegionState(
+    liveLayout.getLayout(),
+    saved ?? createDefaultWorkbenchLayout(),
+    resolved.carryRegions,
+  );
+};
 
 const caches = new WeakMap<WorkbenchCore, ReturnType<typeof createWorkbenchLayoutCache>>();
 
 export const captureCachedWorkbenchPlacement = (core: WorkbenchCore, region: WorkbenchRegion, widgetId: string) => {
   const cache = caches.get(core);
-  if (!cache) return;
+  if (!cache || region === "main") return;
   const pages = getWorkbenchPageRegistryInternals(core.pages);
   const scopeOf = (state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>) => {
     const context = pageLayoutContext(state);
-    if (region === "main") return cache.pageMainScope(context, state.pages[context.pageId ?? ""]);
     if (context.modeId) return cache.modeScope(context.projectId, context.modeId);
   };
   const scope = scopeOf(pages.getPublishingState());
@@ -46,13 +71,9 @@ export const getWorkbenchPanelLayout = (
   const current = core.pages.store.getState();
   const projectId = proposed?.projectId ?? current.projectId;
   const defaults = core.layout.store.getInitialState().layout;
-  const layout =
-    modeId && (modeId !== core.modes.getActiveModeId() || projectId !== current.projectId)
-      ? (cache?.readMode(projectId, modeId) ?? defaults)
-      : core.layout.getLayout();
-  if (!proposed || !pageContextChanged(proposed, current)) return layout;
-  const pageLayout = cache?.loadPageLayout(pageLayoutContext(proposed), proposed.pages[proposed.activePageId ?? ""]);
-  return { ...layout, regions: { ...layout.regions, main: pageLayout?.regions.main ?? defaults.regions.main } };
+  return modeId && (modeId !== core.modes.getActiveModeId() || projectId !== current.projectId)
+    ? (cache?.readMode(projectId, modeId) ?? defaults)
+    : core.layout.getLayout();
 };
 
 export const createShellLayoutContext = (resolve: () => WorkbenchCore) => ({
@@ -75,7 +96,7 @@ export const connectModeLayoutCache = (core: WorkbenchCore, cache: ReturnType<ty
     if (state.activeModeId)
       cache.saveMode(state.projectId, state.activeModeId, core.layout.getLayout(), activatedWidgetId);
     if (state.activeModeId === core.modes.getActiveModeId())
-      cache.savePageMain(pageLayoutContext(state), core.layout.getLayout(), state.pages[state.activePageId ?? ""]);
+      cache.savePageHeaders(pageLayoutContext(state), core.layout.getLayout());
   };
   const stopLayout = core.layout.store.subscribe(() => {
     // The page runtime saves the outgoing mode before publishing the incoming layout.

@@ -32,15 +32,10 @@ const createHarness = () => {
     title: "Tickets",
     path: "tickets",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "tickets-view",
-      },
-      cardinality: "one",
+      id: "tickets-view",
     },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "pstdio.planner.page.ticket",
@@ -57,15 +52,10 @@ const createHarness = () => {
         },
       ],
     },
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "ticket-view",
-      },
-      cardinality: "one",
+      id: "ticket-view",
     },
-    slots: [],
   });
   workbench.pageLocations.setProject("project-1");
   workbench.pageLocations.navigate({

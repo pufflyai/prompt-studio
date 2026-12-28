@@ -22,29 +22,6 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   });
   await terminalInput.pressSequentially("export PSTDIO_PACKAGED_STATE=retained");
   await terminalInput.press("Enter");
-  const mainTray = page.locator('[data-workbench-tab-tray="main"]');
-  await expect(mainTray).toBeVisible();
-  const terminalTab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { selected: true });
-  const start = (await terminalTab.boundingBox())!;
-  const end = (await iframe.boundingBox())!;
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2 + 10, start.y + start.height / 2, { steps: 3 });
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 10 });
-  await page.mouse.up();
-  await expect(mainTray.getByRole("tab")).toHaveCount(2);
-  await expect(
-    page.locator('[data-workbench-region="main"]').getByRole("textbox", { name: "Terminal input" }),
-  ).toBeVisible();
-  expect(
-    await terminalInput.evaluate(
-      (element) => element === (window as Window & { retainedTerminalInput?: Element }).retainedTerminalInput,
-    ),
-  ).toBe(true);
-  await terminalInput.click();
-  await terminalInput.pressSequentially('printf "__packaged_%s__\\n" "$PSTDIO_PACKAGED_STATE"');
-  await terminalInput.press("Enter");
-  await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__packaged_retained__");
   const destination = new URL(page.url());
   destination.pathname = `/projects/${projectId}/sessions`;
   destination.search = "";
@@ -56,9 +33,10 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   await expect(
     page.locator('[data-workbench-panel="main"]').getByTestId("content-editable").filter({ visible: true }),
   ).toBeVisible();
-  await expect(terminalInput).toHaveCount(0);
+  // The terminal stays in Side while Main shows another page.
+  await expect(terminalInput).toBeVisible();
   await page.goBack();
-  await expect(mainTray).toBeVisible();
+  await expect(iframe.contentFrame().getByRole("heading", { name: "Host contract" })).toBeVisible();
   await expect(terminalInput).toBeVisible();
   expect(
     await terminalInput.evaluate(

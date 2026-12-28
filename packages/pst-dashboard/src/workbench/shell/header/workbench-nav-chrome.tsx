@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
-import { isSingleViewPage } from "../../model/registries/pages/page-main";
 import { WorkbenchBreadcrumbView } from "../breadcrumb/breadcrumb-view";
 import { useFloatingMenu } from "../panel-menu/floating-menu-context";
 import { useModeChrome } from "../region/mode-chrome";
@@ -100,15 +99,15 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
 
 const MainPageControls = (props: {
   workbench: WorkbenchCore;
-  tabbed: boolean;
+  hasPage: boolean;
   fillsHeader: boolean;
   grow: boolean;
 }) => {
-  const { workbench, tabbed, fillsHeader, grow } = props;
-  if (tabbed && fillsHeader) return null;
+  const { workbench, hasPage, fillsHeader, grow } = props;
+  if (!hasPage && fillsHeader) return null;
   return (
     <Box flex={grow ? "1" : undefined} minW="0" h="full">
-      {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
+      {hasPage ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
     </Box>
   );
 };
@@ -220,9 +219,8 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
     panelControls = true,
     fullscreenControlsInTitleBar = false,
   } = props;
-  const tabbed = useWorkbenchStore(
-    workbench.pages.store,
-    (state) => !isSingleViewPage(state.pages[state.activePageId ?? ""]),
+  const hasPage = useWorkbenchStore(workbench.pages.store, (state) =>
+    Boolean(state.pages[state.activePageId ?? ""]?.view),
   );
   const menus = useFloatingMenu();
   const border = useWorkbenchStore(workbench.layout.store, () => workbench.layout.getRegionHeaderBorderBottom("nav"));
@@ -245,7 +243,7 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
     <WorkbenchChrome>
       <MainPageControls
         workbench={workbench}
-        tabbed={tabbed}
+        hasPage={hasPage}
         fillsHeader={Boolean(chrome && hasNav && !fullscreen)}
         grow={!singleHeader}
       />

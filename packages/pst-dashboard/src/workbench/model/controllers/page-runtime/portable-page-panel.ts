@@ -1,8 +1,6 @@
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import type { WorkbenchModePlacementRegistry } from "../../registries/modes/mode-placement-registry";
-import { isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry";
-import { createDisposable } from "../../shared/disposable";
 
 const generatedRef = (page: WorkbenchPageContribution) => ({
   kind: "placement" as const,
@@ -10,92 +8,39 @@ const generatedRef = (page: WorkbenchPageContribution) => ({
   id: `page/${encodeURIComponent(page.ref.extensionId!)}/${encodeURIComponent(page.ref.id)}`,
 });
 
+/** The panel that shows a page's content beside other pages. A page group has no content to show. */
 export const portablePagePanel = (page: WorkbenchPageContribution, registry: WorkbenchModePlacementRegistry) => {
-  if (page.main.kind !== "view" || (!isSingleViewPage(page) && !page.resource)) return page.panelView;
-  const declared = page.panelView && registry.getPlacement(page.panelView);
-  const item = declared?.item;
+  if (!page.view) return undefined;
+  const item = page.panelView && registry.getPlacement(page.panelView)?.item;
   const compatible =
     item &&
-    contributionRefId(item.kind === "view" ? item.view : item.binding.view) === contributionRefId(page.main.view) &&
+    contributionRefId(item.kind === "view" ? item.view : item.binding.view) === contributionRefId(page.view) &&
     (page.resource
       ? item.kind === "binding" &&
         page.resource.kinds.every((kind) =>
           item.binding.kinds.some((candidate) => contributionRefId(kind) === contributionRefId(candidate)),
         )
       : item.kind === "view");
-  return compatible ? page.panelView : generatedRef(page);
+  return compatible ? page.panelView! : generatedRef(page);
 };
-
-const registerMainPagePanel = (page: WorkbenchPageContribution, registry: WorkbenchModePlacementRegistry) => {
-  if (page.main.kind !== "view" || (!isSingleViewPage(page) && !page.resource)) return;
-  const ref = portablePagePanel(page, registry)!;
-  if (registry.getPlacement(ref)) return;
-  const {
-    view,
-    cardinality: _cardinality,
-    presentation: _presentation,
-    kind: _kind,
-    empty: _empty,
-    ...metadata
-  } = page.main;
-  return registry.registerPlacement({
-    ...metadata,
-    id: `workbench.portable.${page.id}`,
-    ref,
-    modeId: page.modeId,
-    region: "side",
-    addableIn: [],
-    item: page.resource
-      ? { kind: "binding", binding: { ...page.resource, view } }
-      : { kind: "view", view, presence: "closed" },
-  });
-};
-
-export const portablePageSlotPanel = (page: WorkbenchPageContribution, slotId: string) => ({
-  ...generatedRef(page),
-  id: `${generatedRef(page).id}/slot/${encodeURIComponent(slotId)}`,
-});
 
 export const registerPortablePagePanel = (
   page: WorkbenchPageContribution,
   registry: WorkbenchModePlacementRegistry,
 ) => {
-  const main = registerMainPagePanel(page, registry);
-  const registrations = main ? [main] : [];
-  const dispose = () => {
-    for (const registration of registrations.reverse()) registration.dispose();
-  };
-  try {
-    for (const slot of page.slots) {
-      if (page.resource && slot.region === "main" && slot.item.kind === "view") {
-        registrations.push(
-          registry.registerPlacement({
-            ...slot,
-            id: `workbench.portable.${page.id}.${encodeURIComponent(slot.id)}`,
-            ref: portablePageSlotPanel(page, slot.id),
-            modeId: page.modeId,
-            addableIn: [],
-            item: { kind: "binding", binding: { ...page.resource, view: slot.item.view } },
-          }),
-        );
-        continue;
-      }
-      if (slot.item.kind !== "binding" || slot.openOn === "page-resource") continue;
-      const { cardinality: _cardinality, ...binding } = slot.item.binding;
-      registrations.push(
-        registry.registerPlacement({
-          ...slot,
-          id: `workbench.portable.${page.id}.${encodeURIComponent(slot.id)}`,
-          ref: portablePageSlotPanel(page, slot.id),
-          modeId: page.modeId,
-          addableIn: [],
-          item: { kind: "binding", binding },
-        }),
-      );
-    }
-  } catch (error) {
-    dispose();
-    throw error;
-  }
-  return createDisposable(dispose);
+  if (page.panelView && registry.getPlacement(page.panelView)?.modeId !== page.modeId)
+    throw new Error(`Page "${page.id}" requires a panel view in its mode`);
+  const ref = portablePagePanel(page, registry);
+  if (!ref || !page.view || registry.getPlacement(ref)) return undefined;
+  return registry.registerPlacement({
+    id: `workbench.portable.${page.id}`,
+    ref,
+    modeId: page.modeId,
+    region: "side",
+    addableIn: [],
+    tab: page.tab,
+    item: page.resource
+      ? { kind: "binding", binding: { ...page.resource, view: page.view } }
+      : { kind: "view", view: page.view, presence: "closed" },
+  });
 };

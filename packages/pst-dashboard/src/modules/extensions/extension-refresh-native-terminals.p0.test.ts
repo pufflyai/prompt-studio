@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { toPanelInstance } from "@/workbench/model/registries/layout/panel-api";
 import { createWorkbench } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadata } from "./module-test-fixtures";
@@ -32,7 +33,7 @@ test("an installed terminal survives a contribution refresh that temporarily unr
       }).ok,
     ).toBe(true);
     const nativeBinding = () => {
-      const panel = w.layout.listPanelInstances("main").find((panel) => panel.viewId === viewId)!;
+      const panel = toPanelInstance(w.pages.getContent()!);
       const body = w.views.getView(viewId)!.body;
       if (body.kind !== "terminal") throw new Error("Expected a native terminal view");
       const rendered = body.render({ workbench: w, instance: panel } as never) as {

@@ -15,8 +15,7 @@ test.each([
     ref: home,
     path: "home",
     modeId: "project",
-    slots: [],
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one", presentation: "page" },
+    view: { kind: "view", id: "home" },
   });
   w.pageLocations.setProject("project");
   const selection = () =>
@@ -125,8 +124,6 @@ test("Files stays selected when the workspace opens a document", () => {
     path: "files",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace", extensionId: "pstdio" }] },
     document: { metadataKey: "workspaceFilePath" },
-    main: { kind: "panels" },
-    slots: [],
   });
   const workspace = { type: "workspace", id: "project-folder", extensionId: "pstdio" };
   const active = { ...workspace, metadata: { workspaceFilePath: "README.md" } };

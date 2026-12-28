@@ -1,7 +1,7 @@
 import { Box, Flex, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { useEffect, useId, useRef, useState } from "react";
 import { createWorkbench, type ResourceRef, type WorkbenchCore, type WorkbenchRegion } from "../../../model/index";
+import type { PlacementIdentity } from "../../../model/registries/layout/placement-identity";
 import { useTabContextMenu } from "../../../shell/region/use-tab-context-menu";
 import { WorkbenchIcon } from "../../../shell/shared/icon";
 import { Workbench } from "../../../shell/workbench/workbench";

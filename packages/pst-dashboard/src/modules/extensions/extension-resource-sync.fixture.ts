@@ -23,8 +23,7 @@ export const openNoteWorkbench = (
     path: "note",
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "note" }] },
-    main: { kind: "panels", empty: { kind: "view", id: "note" } },
-    slots: [],
+    view: { kind: "view", id: "note" },
   });
   const resolved: ResourceRef[] = [];
   const subscription = watchOpenExtensionResource(workbench, {

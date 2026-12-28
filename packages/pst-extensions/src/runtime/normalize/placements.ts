@@ -1,4 +1,9 @@
-import type { ContributionKind, ContributionRef, PlacementContribution } from "@pstdio/sdk/extensions";
+import type {
+  ContributionKind,
+  ContributionRef,
+  ExtensionPanelRegion,
+  PlacementContribution,
+} from "@pstdio/sdk/extensions";
 import type { NormalizedExtension, RuntimePlacementContribution } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import type { Accumulator, RegistryIndex } from "./accumulator";
@@ -9,6 +14,9 @@ import { normalizePlacementTab } from "./placement-tab";
 import { normalizeContributionRef } from "./references";
 import { normalizePlacementItem } from "./resource-binding";
 
+/** Main shows one page, so what an installed extension placed there opens in Side. */
+const besideMain = (region: ExtensionPanelRegion) => (region === "main" ? "side" : region);
+
 const normalizePlacement = (input: {
   ext: NormalizedExtension;
   source: LoadedExtensionSource;
@@ -17,7 +25,7 @@ const normalizePlacement = (input: {
   contribution: PlacementContribution;
   placementId: string;
 }): RuntimePlacementContribution => {
-  const { tab: _tab, ...contribution } = input.contribution;
+  const { tab: _tab, replaces: _replaces, region, addableIn, movableTo, ...contribution } = input.contribution;
   const tab = normalizePlacementTab({ ...input, id: input.placementId, tab: input.contribution.tab });
   const normalizeRef = <Kind extends ContributionKind>(ref: ContributionRef<Kind>) =>
     normalizeContributionRef(input.ext, ref);
@@ -25,9 +33,9 @@ const normalizePlacement = (input: {
     ...contribution,
     ref: normalizeRef(input.contribution.ref),
     mode: normalizeRef(input.contribution.mode),
-    ...(input.contribution.replaces
-      ? { replaces: input.contribution.replaces.map((ref) => ({ ...ref, page: normalizeRef(ref.page) })) }
-      : {}),
+    region: besideMain(region),
+    ...(addableIn ? { addableIn: [...new Set(addableIn.map(besideMain))] } : {}),
+    ...(movableTo ? { movableTo: [...new Set(movableTo.map(besideMain))] } : {}),
     ...(tab ? { tab } : {}),
     item: normalizePlacementItem(input.ext, input.contribution.item),
   };

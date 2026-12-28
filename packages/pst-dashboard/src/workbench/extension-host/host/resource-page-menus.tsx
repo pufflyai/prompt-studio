@@ -66,8 +66,8 @@ export const registerResourcePageMenus = (input: InternalRegisterWorkbenchExtens
   const disposables = [];
   const activityOwners = new Set<string>();
   for (const page of input.metadata.pages) {
-    if (!page.resource || page.main.kind !== "view") continue;
-    const ownerViewId = workbench.views.getView(contributionRefId(page.main.view))?.id;
+    if (!page.resource || !page.view) continue;
+    const ownerViewId = workbench.views.getView(contributionRefId(page.view))?.id;
     if (!ownerViewId) continue;
     if (!placesResources(workbench.views, workbench.views.getView(ownerViewId)))
       disposables.push(...registerResources(workbench, page, ownerViewId, projectId));
