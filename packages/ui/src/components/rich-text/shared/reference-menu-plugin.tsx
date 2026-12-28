@@ -10,7 +10,7 @@ import {
   KEY_DOWN_COMMAND,
   PASTE_COMMAND,
 } from "lexical";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type ReferenceSearch, ReferenceSearchContext } from "./reference-context";
 import { ReferenceList } from "./reference-list";
@@ -35,22 +35,19 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
   const pending = results?.query !== query || results.pending;
   const rows = results?.options ?? [];
   const [editor] = useLexicalComposerContext();
-  useEffect(() => {
-    if (query === null || (!pending && rows.length)) return;
-    // Lexical passes Enter through when it has no selectable option. Keep the draft in that case.
+  const pick = useRef<() => void>(undefined);
+  useLayoutEffect(() => {
+    if (query === null) return;
+    // Lexical can take Enter only some time after it shows a row, and passes the key on until then.
+    // Decide here instead, so an open search never sends the draft.
     return editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
-        if (
-          event.isComposing ||
-          event.shiftKey ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.altKey ||
-          (event.key !== "Enter" && (!pending || event.key !== "Tab"))
-        )
-          return false;
+        if (event.isComposing || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false;
+        if (event.key !== "Enter" && (event.key !== "Tab" || (!pending && !rows.length))) return false;
         event.preventDefault();
+        event.stopImmediatePropagation();
+        pick.current?.();
         return true;
       },
       COMMAND_PRIORITY_CRITICAL,
@@ -87,6 +84,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
           ? createPortal(
               <ReferenceList
                 anchor={anchor}
+                pick={pick}
                 options={rows}
                 pending={pending}
                 more={pending ? undefined : results?.more}

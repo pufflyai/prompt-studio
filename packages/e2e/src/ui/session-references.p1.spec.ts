@@ -123,12 +123,17 @@ test("the project compose page links a picked session to the new conversation", 
   const editor = page
     .locator('[data-workbench-region="main"] [data-testid="content-editable"][contenteditable="true"]')
     .first();
-  await editor.pressSequentially("Compare #Previous");
-  const option = page
-    .locator("[data-reference-menu]")
-    .getByRole("option", { name: "Previous discussion", exact: true });
-  await expect(option).toBeVisible();
-  await editor.press("Enter");
+  // Press Enter in the same moment the row appears, before the browser paints it.
+  await editor.evaluate((field) => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('[data-reference-menu][aria-busy="false"] [aria-label="Previous discussion"]'))
+        return;
+      observer.disconnect();
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+  });
+  await editor.fill("Compare #Previous");
   await expect(editor).toHaveText(/Compare #Previous-discussion/);
   const added = page.waitForRequest((req) => req.url().endsWith("/resource-anchors/add"));
   await editor.press("Enter");
