@@ -159,6 +159,8 @@ test("projection upgrades either replace the entire layout or leave the prior vi
   expect(upgraded.page(2).groups).toEqual([{ group: "new group", count: 3 }]);
   expect(() => upgraded.page(2, original.next)).toThrow("stale");
   expect(() => db.page(2)).toThrow("layout");
+  expect(() => db.selection.aggregate({ select: () => "null" }, 1)).toThrow("layout");
+  expect(() => db.selection.ordered(() => "null", "$.instant", 1)).toThrow("layout");
   await expect(db.commit({ operationId: "old", edits: [{ recordId: "a", deleted: true }] })).rejects.toThrow("layout");
   expect(upgraded.pending(10)).toHaveLength(1);
 });

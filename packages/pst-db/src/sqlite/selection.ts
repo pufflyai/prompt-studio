@@ -33,7 +33,7 @@ SELECT selected_bin(fields,
  json_extract(fields,?1) IN (SELECT e.value FROM active,json_each(active.edges) AS e)) AS bucket FROM projection`;
 const plain = "SELECT selected_bin(fields,0,0) AS bucket FROM projection";
 
-export function selectionReader(db: Database) {
+export function selectionReader(db: Database, revision: () => string) {
   let current: Selection | undefined;
   // Query-local functions cannot outlive one synchronous SQLite statement.
   db.function("selected_bin", (body: string, outgoing: number, incoming: number) => {
@@ -44,11 +44,15 @@ export function selectionReader(db: Database) {
     if (!current?.relation) throw Error("Missing relation");
     return Number(current.relation.active(JSON.parse(body)));
   });
+  const snapshot = db.transaction((run: () => unknown) => {
+    revision();
+    return run();
+  });
   const usingSelection = <T>(selection: Selection, run: () => T) => {
     if (current) throw Error("Nested projection query");
     current = selection;
     try {
-      return run();
+      return snapshot(run) as T;
     } finally {
       current = undefined;
     }

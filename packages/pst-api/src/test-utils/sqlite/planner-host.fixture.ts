@@ -20,7 +20,7 @@ import { createResourcesApi } from "../../features/extensions/command-environmen
 import { createStorageApi } from "../../features/extensions/command-environment/storage";
 import { publishedOwner } from "../../features/extensions/publication/catalog";
 import { projectReadApi } from "../project-reads";
-import { checkMetadata, seedMetadata, statusAddress, unpublished, validateMetadata } from "./metadata.fixture";
+import { checkMetadata, seedMetadata, statusAddress, summary, unpublished, validateMetadata } from "./metadata.fixture";
 import { boardQueries } from "./queries.fixture";
 
 const projectId = "p",
@@ -29,20 +29,6 @@ const owner = { workbenchId: projectId, extensionId };
 const instance = projectExtensionId(projectId, extensionId);
 const address = (type: string, id: string, key: string) => storageRecordId([type, id, "kv"], key);
 const namespace = (key: string) => address("project", projectId, key);
-const summary = [
-  "id",
-  "title",
-  "parentId",
-  "archived",
-  "statusId",
-  "tags",
-  "createdAt",
-  "createdInstant",
-  "blockedReason",
-  "updatedAt",
-  "dependsOn",
-  "position",
-];
 const date = "2026-01-01T00:00:00.000Z";
 const schema = ticketViewIndex as StorageRecordIndex;
 const numbersPath = (root: string) => join(root, "numbers.sqlite");
@@ -61,16 +47,19 @@ export function projectCard(identity: (id: string) => { shorthand: string } | nu
   return (value: Json, recordId: string) => {
     if (validateMetadata(recordId, value)) return;
     const fields: Record<string, Json> = {};
-    for (const name of summary) fields[name] = typedFieldValue(value, schema.fields[name]!, recordId) ?? null;
+    for (const name of summary) {
+      const field = typedFieldValue(value, schema.fields[name]!, recordId);
+      if (field !== undefined) fields[name] = field;
+    }
     const { id, position, statusId } = fields;
     if (
       typeof id !== "string" ||
       recordId !== namespace(`ticket:${id}`) ||
-      fields.parentId !== null ||
+      fields.parentId != null ||
       typeof fields.createdInstant !== "number" ||
       typeof fields.createdAt !== "string" ||
       fields.createdAt.length === 10 ||
-      fields.blockedReason !== null ||
+      fields.blockedReason != null ||
       typeof position !== "string" ||
       typeof statusId !== "string"
     )

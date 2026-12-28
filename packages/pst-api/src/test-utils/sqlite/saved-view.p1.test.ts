@@ -74,6 +74,10 @@ test("a saved Planner filter uses created order, stable ties, statistics, and li
       using host = openProject(root, "local");
       const { storage } = host.connect("p", extensionId);
       const first = await view(storage, 3);
+      const count = async (op: "missing" | "exists") =>
+        (await storage.records.aggregate({ index: "ticket-view-native", where: { field: "blockedReason", op } })).count;
+      expect(await count("missing")).toBe(10);
+      expect(await count("exists")).toBe(0);
       expect(first.page).toMatchObject({ total: 7, filteredTotal: 6 });
       expect(ids(first.rows)).toEqual(["row-8", "row-9", "row-6"]);
       expect(first.page.cursor).toBeTruthy();

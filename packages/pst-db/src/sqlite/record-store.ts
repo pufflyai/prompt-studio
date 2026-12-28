@@ -318,7 +318,7 @@ export function openRecordStore({
     commit,
     commands,
     namespacePage,
-    selection: selectionReader(db),
+    selection: selectionReader(db, revision),
     legacy: legacyRecords({ read, revision, namespacePage, saveGroup, race }),
     revision,
     page,

@@ -15,6 +15,8 @@ import type {
   StorageRelatedSelection,
 } from "pst-sync-contracts";
 
+import { projectedFields } from "./metadata.fixture";
+
 type Store = ReturnType<typeof openRecordStore>;
 type Links = { outgoing: boolean; incoming: boolean };
 const forward = [{ sourceField: "dependsOn", relatedField: "id", op: "contains" }];
@@ -52,7 +54,7 @@ export function selection(index: StorageRecordIndex, where?: StoragePredicate, g
       relationship(condition, links, active);
     const get = (name: string, up = 0): Json | undefined => {
       if (up) throw Error("Unsupported parent");
-      if (Object.hasOwn(fields, name)) return fields[name];
+      if (projectedFields.has(name)) return fields[name];
       if (name === "deadlineId") return;
       const field = queryField(index, name);
       if (field.cases) {

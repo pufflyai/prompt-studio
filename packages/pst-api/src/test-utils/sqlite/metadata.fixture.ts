@@ -3,6 +3,21 @@ import type { openRecordStore } from "pst-db/test-fixtures";
 import { initialRecordRevision, storageRecordId } from "pst-sync/records";
 import type { Json } from "pst-sync-contracts";
 
+export const summary = [
+  "id",
+  "title",
+  "parentId",
+  "archived",
+  "statusId",
+  "tags",
+  "createdAt",
+  "createdInstant",
+  "blockedReason",
+  "updatedAt",
+  "dependsOn",
+  "position",
+];
+export const projectedFields = new Set([...summary, "shorthand", "breadcrumb"]);
 type Owner = ReturnType<typeof openRecordStore>;
 const settings = new Map<string, Json>([
   ["__pstdio-planner:default-statuses-seeded", true],

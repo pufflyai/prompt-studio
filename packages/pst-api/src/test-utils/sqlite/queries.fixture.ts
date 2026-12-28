@@ -19,6 +19,7 @@ import type {
   StorageRecordIndex,
   StorageRecordQuery,
 } from "pst-sync-contracts";
+import { projectedFields } from "./metadata.fixture";
 import { filteredAggregate, selection } from "./selection.fixture";
 
 function selected(where?: StoragePredicate): string | null | undefined {
@@ -182,14 +183,14 @@ async function ticketRows(
   rows: ReturnType<typeof db.page>["rows"],
   fields: string[],
 ) {
+  for (const field of fields) if (!projectedFields.has(field)) throw Error(`Unprojected field ${field}`);
   return Promise.all(
     rows.map(async (row) => {
       const values = row.fields as Record<string, Json>;
       const record = await db.read(row.id);
       const requested: Record<string, Json> = {};
       for (const field of fields) {
-        if (!Object.hasOwn(values, field)) throw Error(`Unprojected field ${field}`);
-        requested[field] = values[field]!;
+        requested[field] = values[field] ?? null;
       }
       return { recordId: row.id, revision: record.revision, fields: requested };
     }),
