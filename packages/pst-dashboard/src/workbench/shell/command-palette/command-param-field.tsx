@@ -11,6 +11,7 @@ export interface CommandParamFieldProps extends FormFieldProps {
     lockIdentity?: boolean;
     preserveSettings?: boolean;
     settingsMode?: "overrides" | "resolved";
+    requires?: "text-generation";
   };
   context?: WorkbenchCommandExecutionContext;
 }
