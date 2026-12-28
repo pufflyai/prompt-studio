@@ -403,6 +403,11 @@ test("an idle view answers a new member once and local motion survives an exhaus
     expect(JSON.stringify(updates)).toContain('"x":40');
     expect(JSON.stringify(updates)).not.toContain('"x":39');
     expect(sent.length).toBe(12);
+    first.close();
+    expect(sent.length).toBe(12);
+    await advance(400);
+    // Departure takes the first available slot even with pending announcements.
+    expect(sent[12]).toBe(first.viewId);
   } finally {
     manager.close();
     jest.useRealTimers();

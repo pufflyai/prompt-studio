@@ -3,14 +3,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { type BoardEvents, type BoardState, interpolateBoard } from "./board-state";
 
 export type People = Extract<ResourceLiveUpdate<BoardState, BoardEvents>, { kind: "snapshot" }>["people"];
-type Motion = { from: BoardState; to: BoardState; start: number; duration: number };
+type Motion = { from: BoardState; to: BoardState; start: number; interval: number; duration: number };
 
-const sample = (motion: Motion, time: number) =>
+export const sample = (motion: Motion, time: number) =>
   motion.duration
     ? interpolateBoard(motion.from, motion.to, Math.max(0, time - motion.start) / motion.duration)
     : motion.to;
 
-const retarget = (people: People, tracks: Map<string, Motion>, now: number) => {
+export const retarget = (people: People, tracks: Map<string, Motion>, now: number) => {
   const active = new Map<string, Motion>();
   for (const person of people) {
     for (const { viewId, state } of person.views) {
@@ -20,11 +20,15 @@ const retarget = (people: People, tracks: Map<string, Motion>, now: number) => {
         active.set(viewId, previous);
         continue;
       }
+      // Two packets can arrive together after a delay. Keep the slower of the two
+      // recent intervals plus one frame of slack, then adapt back to local cadence.
+      const interval = previous ? now - previous.start : 0;
       active.set(viewId, {
         from: previous ? sample(previous, now) : state,
         to: state,
         start: now,
-        duration: previous ? Math.min(140, Math.max(24, now - previous.start)) : 0,
+        interval,
+        duration: previous ? Math.min(180, Math.max(24, interval, previous.interval) + 12) : 0,
       });
     }
   }
