@@ -55,14 +55,25 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
     return selected.map((file) => uploaded.get(file)!);
   }
 
+  /** An edited message is a new request. Allow that only once Activity confirms that the first one left no run. */
+  async function confirmUnsent(failed: PendingMessage) {
+    const found = await client.commands["ui.activity.list"]({ agentId, ids: [failed.id], deferAnswers: true }).catch(
+      () => undefined,
+    );
+    if (!found || found.items.some((item) => item.id === failed.id)) return;
+    setPending((current) => current.map((item) => (item === failed ? { ...item, uncertain: false } : item)));
+  }
+
   async function deliver(message: PendingMessage) {
     const { key, requestKey, threadId, prompt } = message;
     let refused = false;
+    let submitted = false;
     let { id } = message;
     try {
       id = await wakeRunId(agentId, requestKey);
       setPending((current) => current.map((item) => (item.key === key ? { ...item, id } : item)));
       const attachments = await attach(message.files);
+      submitted = true;
       const result = await client.commands["ui.activity.submit"]({
         agentId,
         key: requestKey,
@@ -75,12 +86,14 @@ export function useSendMessages({ client, agentId, t, enabled, saved, refresh }:
         throw new Error(result.reason ?? t("agents.sendRefused", "Supervisor did not accept this message."));
       void refresh();
     } catch (cause) {
-      const failed = { ...message, id, refused, error: errorMessage(cause) };
+      const uncertain = !refused && (submitted || message.uncertain);
+      const failed = { ...message, id, refused, uncertain, error: errorMessage(cause) };
       setPending((current) =>
         [...current.filter((item) => item.key !== key), failed].sort((a, b) => a.createdAt - b.createdAt),
       );
       // A lost response can hide an accepted message. Reload to find out.
       void refresh();
+      if (uncertain) void confirmUnsent(failed);
     } finally {
       setSending((count) => count - 1);
     }

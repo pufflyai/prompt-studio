@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ActivityTurn } from "./activity-view";
-import { groupThreads, withPending } from "./model";
+import { groupThreads, type PendingMessage, withPending } from "./model";
 import { activityStatus } from "./status";
 
 test("threads stay in the order they started when an earlier one gets a reply", () => {
@@ -48,11 +48,12 @@ test("a message being sent shows last in its thread until Activity has the saved
   expect(rest).toEqual([]);
 
   // Editing takes the message back, so it must not have arrived and its thread must still have a field.
-  const canEdit = (thread: ActivityTurn, pending: ReturnType<typeof message>) =>
+  const canEdit = (thread: ActivityTurn, pending: PendingMessage) =>
     withPending([thread], [{ ...pending, error: "Offline" }]).find((turn) => turn.sendKey)?.canEdit;
   expect(failed.canEdit).toBe(false);
   expect(canEdit({ ...items[1], status: "refused" }, message("b"))).toBe(true);
   expect(canEdit(items[0], message("new"))).toBe(true);
+  expect(canEdit(items[0], { ...message("new"), uncertain: true })).toBe(false);
   expect(canEdit(items[0], message("reply", "a"))).toBe(false);
   expect(canEdit({ ...items[0], canReply: true }, message("reply", "a"))).toBe(true);
 });

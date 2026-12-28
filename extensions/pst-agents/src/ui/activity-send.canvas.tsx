@@ -28,6 +28,7 @@ const turn = (id: string, markdown: string, extra: Partial<ActivityTurn> = {}): 
 
 /**
  * Activity with a slow stand-in host. A message that contains "fail" fails until it is sent again with the same request key.
+ * One that contains "lose" is saved, but its answer is lost and Activity cannot reload until it is sent again.
  * The first message that contains "refuse" is refused for good, so sending it again needs a new request key.
  */
 function createSlowHost(): Client {
@@ -40,15 +41,19 @@ function createSlowHost(): Client {
   const listeners = new Set<() => void>();
   const failed = new Set<string>();
   let refusedKey: string | undefined;
+  let offline = false;
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const commands = {
-    "ui.activity.list": async () => ({
-      agent: { id: "agent", name: "Supervisor", enabled: true },
-      stateRevision: "1",
-      items: rows.slice().reverse(),
-      upcoming: [],
-      nextCursor: null,
-    }),
+    "ui.activity.list": async () => {
+      if (offline) throw new Error("Connection lost.");
+      return {
+        agent: { id: "agent", name: "Supervisor", enabled: true },
+        stateRevision: "1",
+        items: rows.slice().reverse(),
+        upcoming: [],
+        nextCursor: null,
+      };
+    },
     "ui.activity.sessions": async () => ({ items: [], nextCursor: null }),
     "ui.activity.answers": async () => [],
     "ui.activity.submit": async (input: { agentId: string; key: string; prompt: string; threadId?: string }) => {
@@ -63,9 +68,14 @@ function createSlowHost(): Client {
       }
       const id = await wakeRunId(input.agentId, input.key);
       const root = rows.find((row) => row.id === input.threadId);
-      rows.push(
-        turn(id, input.prompt, root && { threadId: root.id, threadCreatedAt: root.createdAt, startsSession: false }),
-      );
+      if (!rows.some((row) => row.id === id))
+        rows.push(
+          turn(id, input.prompt, root && { threadId: root.id, threadCreatedAt: root.createdAt, startsSession: false }),
+        );
+      if (input.prompt.includes("lose")) {
+        offline = !offline;
+        if (offline) throw new Error("Connection lost.");
+      }
       // Activity can hear about the saved message before the sender gets its answer.
       for (const listener of listeners) listener();
       await wait(300);

@@ -259,6 +259,8 @@ export interface PendingMessage {
   error?: string;
   /** Supervisor turned the request down. Sending again needs a new request. */
   refused?: boolean;
+  /** The request went out and nothing has confirmed yet that no run was saved for it. */
+  uncertain?: boolean;
 }
 
 /** A saved run whose message has not reached a session. */
@@ -285,14 +287,14 @@ export function withPending(saved: ActivityTurn[], pending: readonly PendingMess
   const threadStarts = new Map(items.map((item) => [item.threadId, item.threadCreatedAt]));
   // The device that saves the message can have a different clock. New threads still belong last.
   let latest = Math.max(0, ...items.map((item) => Date.parse(item.threadCreatedAt)));
-  for (const { key, id, threadId, prompt, files, createdAt, error } of pending) {
+  for (const { key, id, threadId, prompt, files, createdAt, error, uncertain } of pending) {
     if (known.has(id) || (threadId ? !threadStarts.has(threadId) : queryThread)) continue;
     latest = Math.max(latest + 1, createdAt);
     items.push({
       id,
       sendKey: key,
       unsent: error,
-      canEdit: hasField(threadId ?? id, threadId),
+      canEdit: !uncertain && hasField(threadId ?? id, threadId),
       threadId: threadId ?? id,
       threadCreatedAt: (threadId && threadStarts.get(threadId)) || new Date(latest).toISOString(),
       actor: { name: "You" },

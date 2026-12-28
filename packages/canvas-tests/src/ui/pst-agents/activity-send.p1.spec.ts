@@ -130,3 +130,19 @@ test("a message that finishes sending leaves the reader where they scrolled", as
   await expect(preview.getByText("Supervisor is typing")).toHaveCount(3, { timeout: 8000 });
   expect(await list.evaluate((node) => node.scrollTop)).toBe(0);
 });
+
+test("a message that may have arrived can only be sent again as it is", async ({ page }) => {
+  const preview = await openCanvasPreview(page, canvas);
+  const prompts = preview.locator('[data-activity-part="prompt"]');
+  await preview.getByRole("textbox", { name: /Message Supervisor/ }).click();
+  await page.keyboard.type("Please lose the answer");
+  await page.keyboard.press("Enter");
+  const problem = preview.getByRole("alert").filter({ hasText: "Not sent. Connection lost." });
+  await expect(problem).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  // The notice for the failed reload has its own Retry.
+  await problem.locator("xpath=..").getByRole("button", { name: "Retry" }).click();
+  await expect(preview.getByText("Supervisor is typing")).toBeVisible();
+  await expect(problem).toHaveCount(0);
+  await expect(prompts).toHaveCount(2);
+});
