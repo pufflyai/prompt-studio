@@ -19,7 +19,7 @@ const messages: SessionMessage[] = [
     parts: [
       {
         type: "text",
-        text: "Every check passed.\n\nThe Windows installer is still **unsigned**.\n\n- Ask Sam for the certificate.\n- Run the installer check again.\n\nChanged `src/app.ts` and [the release notes](docs/release.md), as asked.\n\n| File | State |\n| --- | --- |\n| Installer | Unsigned |\n\n```sh\nbun install\nbun run sign\n```",
+        text: "Every check passed.\n\nThe Windows installer is still **unsigned**.\n\n- Ask Sam for the certificate.\n- Run the installer check again.\n\nChanged `src/app.ts` and [the release notes](docs/release.md), as asked.\n\n| File | State |\n| --- | --- |\n| Installer | Unsigned |\n\n```sh\nbun install\n\n\nbun run sign\n```",
       },
     ],
   },

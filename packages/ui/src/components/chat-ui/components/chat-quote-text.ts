@@ -47,5 +47,5 @@ export const readRangeText = (range: Range) => {
     else if (node instanceof Element) visitElement(node, inline);
   };
   visit(range.commonAncestorContainer, false);
-  return text.replace(/\n{3,}/g, "\n\n").trim();
+  return text.trim();
 };
