@@ -7,7 +7,8 @@ export const stopProcessTree = async (child: ChildProcessWithoutNullStreams, exi
   const killTree = async (signal: NodeJS.Signals) => {
     if (!child.pid) return;
     if (process.platform === "win32") {
-      if (killer) return;
+      // Completed prompts already waited for close. taskkill cannot target an exited PID.
+      if (killer || child.exitCode !== null || child.signalCode !== null) return;
       killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
         windowsHide: true,
         stdio: "ignore",
