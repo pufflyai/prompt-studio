@@ -59,7 +59,7 @@ These columns still hold bytes. Each needs a move or a recorded size bound; new 
 ## Isolated SQLite host study
 
 PS-1698 exercises one generated Planner project in
-`packages/e2e/src/helpers/sqlite`. The project list and lookup routes run in process with the same project visibility checks as the installed host. The current host storage API calls a
+`packages/pst-api/src/test-utils/sqlite`. The project list and lookup routes run in process with the same project visibility checks as the installed host. The current host storage API calls a
 test adapter. Planner uses its normal page reader and index declarations.
 The adapter accepts position order and a single status filter. The owner
 maintains one ordering index and counts per group. It rejects stale cursors
