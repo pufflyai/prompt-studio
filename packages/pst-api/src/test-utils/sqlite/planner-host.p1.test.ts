@@ -79,7 +79,7 @@ test("the project refuses unsupported writes and unsupported probes without repo
       storage.records.commit({ operationId: "unconditional", edits: [{ recordId: id, set: { "/statusId": "done" } }] }),
     ).rejects.toThrow("Unsupported publication");
     expect(await storage.records.read(id)).toEqual(saved);
-    expect(host.pending(10)).toHaveLength(1);
+    expect(host.pending(20)).toHaveLength(10); // nine settings and definitions plus one ticket batch
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -111,7 +111,7 @@ test("the project endpoints and storage agree on which project is available", as
       }),
     ).rejects.toThrow("removing");
     await host.work.drain("p");
-    expect(host.pending(10)).toHaveLength(1);
+    expect(host.pending(20)).toHaveLength(10); // nine settings and definitions plus one ticket batch
     host.work.hide("p");
     expect((await api.request("/v1/projects/p")).status).toBe(404);
     expect(await (await api.request("/v1/projects/query")).json()).toEqual({ items: [], nextCursor: null });
@@ -156,7 +156,7 @@ test("the host preserves a reservation through a gap, independent ticket save an
       aliases: [],
     });
     expect((await page()).rows.find((row) => row.resource?.id === id)?.resource?.shorthand).toBe("P-7003");
-    expect(host.pending(10)).toHaveLength(2);
+    expect(host.pending(20)).toHaveLength(11);
     expect(host.reservations(10)).toHaveLength(3);
     host.work.freeze("p");
     await expect(resources.allocate({ kind: "ticket" })).rejects.toThrow();

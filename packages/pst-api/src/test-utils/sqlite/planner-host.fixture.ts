@@ -1,12 +1,12 @@
 /// <reference lib="es2023.array" />
 // Planner targets ES2023 and uses findLast in its migration reader.
-// One generated current-schema project. Metadata is immutable during the run.
+// One generated current-schema project. Only the project shell is immutable.
 // This harness calls the host's storage boundary and the extension's real page
 // reader in process. Project routes run without a listener, renderer or worker.
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_STATUSES, readTicketViewPage, ticketViewIndex } from "planner/testing/records";
+import { readTicketViewPage, ticketViewIndex } from "planner/testing/records";
 import {
   createProjectTable,
   openRecordStore,
@@ -18,7 +18,9 @@ import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/rec
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { createResourcesApi } from "../../features/extensions/command-environment/resources";
 import { createStorageApi } from "../../features/extensions/command-environment/storage";
+import { publishedOwner } from "../../features/extensions/publication/catalog";
 import { projectReadApi } from "../project-reads";
+import { checkMetadata, seedMetadata, statusAddress, unpublished, validateMetadata } from "./metadata.fixture";
 import { boardQueries } from "./queries.fixture";
 
 const projectId = "p",
@@ -53,8 +55,9 @@ function allocations(root: string, authority: Authority) {
     first: 7000,
   });
 }
-function records(root: string, numbers: ReturnType<typeof allocations>, authority: Authority) {
-  const project = (value: Json, recordId: string) => {
+export function projectCard(identity: (id: string) => { shorthand: string } | null) {
+  return (value: Json, recordId: string) => {
+    if (validateMetadata(recordId, value)) return;
     const fields: Record<string, Json> = {};
     for (const name of summary) fields[name] = typedFieldValue(value, schema.fields[name]!, recordId) ?? null;
     const { id, position, statusId } = fields;
@@ -66,17 +69,19 @@ function records(root: string, numbers: ReturnType<typeof allocations>, authorit
       typeof statusId !== "string"
     )
       throw Error("Unsupported fixture ticket");
-    const saved = numbers.identity(id);
+    const saved = identity(id);
     if (!saved) throw Error("Unknown ticket number");
     fields.shorthand = fields.breadcrumb = saved.shorthand;
     return { position, group: statusId, fields };
   };
+}
+function records(root: string, numbers: ReturnType<typeof allocations>, authority: Authority) {
   return openRecordStore({
     authority,
     scope: { ...owner, accountId: "account" },
     path: join(root, "records.sqlite"),
     layout: "cards/1",
-    project,
+    project: projectCard(numbers.identity),
     verifyComplete: async () => {
       throw Error("No file service");
     },
@@ -103,6 +108,14 @@ export function ticket(i: number) {
 }
 
 export async function createProject(root: string, count: number, authority: Authority = "relay") {
+  return initialize(root, count, authority);
+}
+
+export async function createImportShell(root: string) {
+  return initialize(root, undefined, "local");
+}
+
+async function initialize(root: string, count: number | undefined, authority: Authority) {
   if (
     existsSync(numbersPath(root)) ||
     existsSync(join(root, "core.sqlite")) ||
@@ -112,8 +125,7 @@ export async function createProject(root: string, count: number, authority: Auth
   using core = new Database(join(root, "core.sqlite"), { create: true, strict: true });
   createProjectTable(core);
   core.exec(`CREATE TABLE installed(project TEXT,extension TEXT,PRIMARY KEY(project,extension)) WITHOUT ROWID;
- CREATE TABLE definitions(collection TEXT,id TEXT,body TEXT,PRIMARY KEY(collection,id)) WITHOUT ROWID;
- CREATE TABLE kv(key TEXT PRIMARY KEY,value TEXT) WITHOUT ROWID;
+ CREATE TABLE manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),owners TEXT NOT NULL);
  CREATE TABLE migrations(type TEXT,id TEXT,version INTEGER,PRIMARY KEY(type,id)) WITHOUT ROWID`);
   core.transaction(() => {
     core.run("INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES(?,?,?,?,?)", [
@@ -125,14 +137,11 @@ export async function createProject(root: string, count: number, authority: Auth
     ]);
     core.run("INSERT INTO installed VALUES(?,?)", [projectId, extensionId]);
     core.run("INSERT INTO migrations VALUES('project',?,5),('migration','timeline.placements',1)", [projectId]);
-    for (const status of DEFAULT_STATUSES)
-      core.run("INSERT INTO definitions VALUES('ticket-statuses',?,?)", [status.id, JSON.stringify(status)]);
-    for (const key of ["__pstdio-planner:default-statuses-seeded", "__pstdio-planner:default-tags-seeded"])
-      core.run("INSERT INTO kv VALUES(?,'true')", [key]);
-    core.run("INSERT INTO kv VALUES('timeline.deadlines',?)", [JSON.stringify({ deadlines: [] })]);
   })();
   using numbers = allocations(root, authority);
   using db = records(root, numbers, authority);
+  if (count === undefined) return;
+  await seedMetadata(db, instance);
   for (let i = 0; i < count; i += 50) {
     await numbers.reserve(Array.from({ length: Math.min(count - i, 50) }, (_, j) => `row-${i + j}`));
     await db.commit({
@@ -140,7 +149,7 @@ export async function createProject(root: string, count: number, authority: Auth
       edits: Array.from({ length: Math.min(count - i, 50) }, (_, j) => ticket(i + j)),
     });
   }
-  core.run("INSERT INTO kv VALUES('fixture.owners',?)", [JSON.stringify([numbers.incarnation, db.incarnation])]);
+  core.run("INSERT INTO manifest VALUES(1,?)", [JSON.stringify([numbers.incarnation, db.incarnation])]);
 }
 type Scope = { scope_type: string; scope_id: string; extension_instance_id: string };
 function forProject(scope: Scope) {
@@ -154,7 +163,7 @@ export function openProject(root: string, authority: Authority = "relay") {
   const core = new Database(join(root, "core.sqlite"), { readonly: true, strict: true });
   const manifest = (() => {
     try {
-      const row = core.query<{ value: string }, []>("SELECT value FROM kv WHERE key='fixture.owners'").get();
+      const row = core.query<{ value: string }, []>("SELECT owners AS value FROM manifest WHERE singleton=1").get();
       if (!row) throw Error("Incomplete project");
       return row.value;
     } catch (error) {
@@ -203,13 +212,18 @@ export function openProject(root: string, authority: Authority = "relay") {
       db.commands.watch((recordIds) => {
         if (work.canRead(projectId)) receive({ ...owner, recordIds });
       }),
-    async getKv(scope: Scope, key: string) {
-      check();
-      forProject(scope);
-      const row = core.query<{ value: string }, [string]>("SELECT value FROM kv WHERE key=?").get(key);
-      if (!row) throw Error("Unknown fixture setting");
-      return { value_json: JSON.parse(row.value) };
-    },
+    ...db.legacy({
+      check(scope) {
+        check();
+        forProject(scope);
+      },
+      validate(id, deleting) {
+        checkMetadata(id);
+        if (deleting && db.page(1).groups.some((row) => statusAddress(row.group) === id))
+          throw Error("Status is in use");
+      },
+      write: (run) => work.run(projectId, run),
+    }),
     async migrate(scope: Scope, version: number) {
       check();
       if (
@@ -221,6 +235,12 @@ export function openProject(root: string, authority: Authority = "relay") {
         throw Error("Unsupported migration");
     },
     async open(input: { owner: typeof owner }) {
+      if (
+        authority === "local" &&
+        input.owner.workbenchId === projectId &&
+        input.owner.extensionId === publishedOwner(projectId).extensionId
+      )
+        return unpublished(check);
       if (input.owner.extensionId !== extensionId || input.owner.workbenchId !== projectId)
         throw Error("Unknown owner");
       return {
@@ -233,7 +253,8 @@ export function openProject(root: string, authority: Authority = "relay") {
                 !edit.recordId.startsWith(namespace("ticket:").slice(0, -2)) ||
                 Object.keys(edit).some((key) => !["recordId", "expectedRevision", "set"].includes(key)) ||
                 Object.keys(edit.set ?? {}).length !== 1 ||
-                !DEFAULT_STATUSES.some((option) => option.id === status)
+                typeof status !== "string" ||
+                !db.value(statusAddress(status))
               )
                 throw Error("Unsupported fixture edit");
             }
@@ -247,14 +268,13 @@ export function openProject(root: string, authority: Authority = "relay") {
               check();
               return db.read(id);
             },
-            ...boardQueries(db, core, owner, check),
+            ...boardQueries(db, owner, check),
             commit: async () => {
               throw Error("Unsupported unconditional save");
             },
             commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
               check();
-              save(group);
-              return work.run(projectId, () => db.commands.commitIfCurrent(group));
+              return work.run(projectId, () => db.commands.commitIfCurrent(group, save));
             },
           };
         },
@@ -262,10 +282,11 @@ export function openProject(root: string, authority: Authority = "relay") {
     },
   };
   const deps = {
-    // The local fixture has no managed publication service. Never grant
-    // permission for a write that needs it.
+    // Publication state is unknown in the relay trial.
     accountService: {
-      readCachedManagedProjectPolicy: async () => {
+      readCachedManagedProjectPolicy: async (id: string) => {
+        check();
+        if (authority === "local" && id === projectId) return [];
         throw Error("Unsupported publication check");
       },
     },
@@ -313,7 +334,9 @@ export function openProject(root: string, authority: Authority = "relay") {
           const recordId = namespace(`ticket:${id}`);
           const replace = { ...ticket(0).replace, id, position: id };
           return work.run(projectId, async () => {
-            if (!(await db.appendAtRevision({ operationId: id, edits: [{ recordId, replace }] }, db.revision())))
+            const revision = db.revision();
+            if (!db.value(statusAddress(replace.statusId))) throw Error("Missing initial status");
+            if (!(await db.appendAtRevision({ operationId: id, edits: [{ recordId, replace }] }, revision)))
               throw Error("Concurrent change");
           });
         },

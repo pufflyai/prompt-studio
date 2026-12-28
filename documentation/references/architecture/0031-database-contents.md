@@ -65,7 +65,7 @@ The adapter accepts position order and a single status filter. The owner
 maintains one ordering index and counts per group. It rejects stale cursors
 and compares the observed revision again before publishing a conditional edit.
 
-The fixture fixes project membership, definitions and schema versions.
+The fixture fixes project membership and schema versions.
 PS-1701 adds a separate core record owner for the one declared prefix.
 The host reserves a number before Planner saves a ticket. Each owner saves
 its own record and pending operation in one transaction. An unused number
@@ -103,4 +103,21 @@ cannot reopen it with local authority. A local file cannot connect to a
 relay or accept a foreign pending dependency. This experiment has no
 transition between the two types. Joining a relay would require adopting
 the canonical records and retry history under the existing sync rules.
-The immutable definitions and settings still live outside either journal.
+
+### Planner settings and definitions
+
+The extension owner stores three settings and six initial statuses alongside
+the tickets. Both backends use the same SDK mapping for key and collection
+operations. A status query reads a range of record IDs from the primary key.
+Tombstones stay in the journal and are omitted from the page. A changed
+owner revision invalidates the cursor. There is no second copy of the
+definitions or extra index for each collection.
+
+Each conditional update reads the current value and stages one edit.
+The writer rechecks the owner revision before committing. A concurrent
+change makes the SDK condition run again. A move requires an existing
+status, and a status with cards cannot be deleted. These checks cover one
+generated project with no published packages. The relay fixture rejects
+writes that need publication state. Notifications reach listeners on
+the writing handle only. General extension migrations and published
+package selection remain untested.

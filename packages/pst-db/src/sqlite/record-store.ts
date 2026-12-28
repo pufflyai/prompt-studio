@@ -21,6 +21,8 @@ import {
   type StorageCurrentGroup,
   type StorageSaveOutcome,
 } from "pst-sync-contracts";
+import { legacyRecords } from "./legacy-records";
+import { notifications } from "./notifications";
 import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
 import { assetsFor, decision, track } from "./pending";
@@ -94,27 +96,6 @@ function checkCreation(operation: OrderedOperation, current: ReadonlyMap<string,
   }
 }
 
-function notifications() {
-  const observers = new Set<(ids: string[]) => void>();
-  const watch = (receive: (ids: string[]) => void) => {
-    observers.add(receive);
-    return () => observers.delete(receive);
-  };
-  const notify = (records: OrderedRecord[]) => {
-    if (!records.length) return;
-    for (const receive of [...observers]) {
-      try {
-        receive(records.map((row) => row.recordId));
-      } catch {
-        // A failed consumer cannot revoke a committed operation or prevent
-        // delivery to other consumers. Drop it before the next notification.
-        observers.delete(receive);
-      }
-    }
-  };
-  return { watch, notify };
-}
-
 async function applySave(
   db: Database,
   current: Map<string, OrderedRecord>,
@@ -157,19 +138,7 @@ export function openRecordStore({
     const row = lookup.get(key(id));
     return row ? (JSON.parse(row.body) as OrderedRecord) : undefined;
   };
-  const read = async (id: string) => {
-    const record = get(id);
-    if (record) return orderedProjection(record);
-    return {
-      recordId: id,
-      exists: false,
-      deleted: false,
-      value: null,
-      asset: null,
-      shared: null,
-      revision: await observeOrderedRecord(undefined),
-    };
-  };
+  const read = reader(get);
   const seen = db.query<{ request: string; envelope: string | null }, [string]>(
     "SELECT request,envelope FROM operations WHERE id=?",
   );
@@ -240,7 +209,7 @@ export function openRecordStore({
   };
   const race = new Error("Owner changed while comparing revisions");
   const { watch, notify } = notifications();
-  const saveGroup = async (input: GroupCommit, expectedOwner?: string) => {
+  const saveGroup = async (input: GroupCommit, expectedOwner?: string, validate?: () => void) => {
     const group = copyStructured(input);
     const request = await fingerprint(jsonSchema.parse(group));
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -248,6 +217,7 @@ export function openRecordStore({
       if (expectedOwner !== undefined && expectedOwner !== snapshot.at) throw race;
       const { prior, current } = snapshot;
       if (prior || snapshot.settled) return previousResult(snapshot, request);
+      validate?.();
       const operation = await compileOrderedGroup(group, current);
       checkCreation(operation, current);
       const saved = await applySave(db, current, operation, localEpoch);
@@ -306,8 +276,9 @@ export function openRecordStore({
     commit: async (group: GroupCommit) => result(group.operationId, await commit(group)),
     // Recheck the read snapshot before publishing. SQLite takes the writer
     // lock only after asynchronous comparison and compilation have finished.
-    commitIfCurrent: async (input: StorageCurrentGroup) => {
+    commitIfCurrent: async (input: StorageCurrentGroup, validate?: (input: GroupCommit) => void) => {
       const captured = structuredClone(input);
+      const guard = validate ? () => validate(captured) : undefined;
       for (let i = 0; i < 8; i++) {
         const at = revision();
         try {
@@ -317,7 +288,7 @@ export function openRecordStore({
                 run({
                   read,
                   outcome: commands.outcome,
-                  commit: async (group) => result(group.operationId, await saveGroup(group, at)),
+                  commit: async (group) => result(group.operationId, await saveGroup(group, at, guard)),
                 }),
             },
             captured,
@@ -330,7 +301,7 @@ export function openRecordStore({
       throw race;
     },
   };
-  const { page, pending } = readers(db, revision);
+  const { page, pending, namespacePage } = readers(db, revision);
   const stream = localEpoch
     ? async () => {
         throw Error("Cannot join a local owner without migration");
@@ -345,6 +316,8 @@ export function openRecordStore({
     read,
     commit,
     commands,
+    namespacePage,
+    legacy: legacyRecords({ read, revision, namespacePage, saveGroup, race }),
     revision,
     page,
     pending,
@@ -355,5 +328,21 @@ export function openRecordStore({
     lastPosition,
     value,
     [Symbol.dispose]: close,
+  };
+}
+
+function reader(get: (id: string) => OrderedRecord | undefined) {
+  return async (id: string) => {
+    const record = get(id);
+    if (record) return orderedProjection(record);
+    return {
+      recordId: id,
+      exists: false,
+      deleted: false,
+      value: null,
+      asset: null,
+      shared: null,
+      revision: await observeOrderedRecord(undefined),
+    };
   };
 }

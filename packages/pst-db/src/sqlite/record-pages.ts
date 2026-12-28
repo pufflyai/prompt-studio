@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import type { OrderedOperation } from "pst-sync/records";
+import { type OrderedOperation, type OrderedRecord, orderedProjection } from "pst-sync/records";
 import { type Json, storageLimits } from "pst-sync-contracts";
 
 interface Cursor {
@@ -48,5 +48,20 @@ export function readers(db: Database, revision: () => string) {
       )
       .all(bounded(limit))
       .map((r) => JSON.parse(r.envelope) as OrderedOperation);
-  return { page, pending };
+  // Namespace addresses end in a comma. The next byte bounds the exact
+  // primary-key range even for names containing quotes, % or non-ASCII text.
+  const namespacePage = async (prefix: string, limit: number, after?: string) => {
+    if (!key(prefix).endsWith(",") || (after !== undefined && !key(after).startsWith(prefix)))
+      throw Error("Invalid namespace");
+    const rows = db
+      .query<{ body: string }, [string, string, number]>(
+        "SELECT body FROM records WHERE id>? AND id<? AND json_extract(body,'$.deleted')=0 ORDER BY id LIMIT ?",
+      )
+      .all(after ?? prefix, `${prefix.slice(0, -1)}-`, bounded(limit) + 1);
+    const records = await Promise.all(
+      rows.slice(0, limit).map((row) => orderedProjection(JSON.parse(row.body) as OrderedRecord)),
+    );
+    return { records, next: rows.length > limit ? records.at(-1)!.recordId : undefined };
+  };
+  return { page, pending, namespacePage };
 }

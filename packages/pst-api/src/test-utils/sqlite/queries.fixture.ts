@@ -1,7 +1,12 @@
-import type { Database } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { openRecordStore } from "pst-db/test-fixtures";
-import { encodeQueryCursor, prepareRecordQuery, requestedRecordIndex, typedFieldValue } from "pst-sync/records";
+import {
+  collectionRecordPrefix,
+  encodeQueryCursor,
+  prepareRecordQuery,
+  requestedRecordIndex,
+  typedFieldValue,
+} from "pst-sync/records";
 import type {
   Json,
   StorageAggregateQuery,
@@ -23,7 +28,6 @@ function selected(where?: StoragePredicate): string | undefined {
 // collections and records without positions cannot be created in this fixture.
 export function boardQueries(
   db: ReturnType<typeof openRecordStore>,
-  core: Database,
   owner: { workbenchId: string; extensionId: string },
   check: () => void,
 ) {
@@ -53,15 +57,24 @@ export function boardQueries(
     )
       throw Error("Unsupported order");
   };
-  const lookup = (q: StorageRecordQuery, limit: number, fields: string[], revision: string) => {
-    if (q.where || q.cursor || q.orderBy || fields.join() !== "body") throw Error("Unsupported definition lookup");
-    const rows = core
-      .query<{ id: string; body: string }, [string, number]>(
-        "SELECT id,body FROM definitions WHERE collection=? ORDER BY id LIMIT ?",
-      )
-      .all(q.index.slice(12), limit + 1);
-    if (rows.length > limit) throw Error("Fixture exceeds definition bound");
-    return rows.map((row) => ({ recordId: row.id, fields: { body: JSON.parse(row.body) }, revision }));
+  const lookup = async (
+    q: StorageRecordQuery,
+    index: StorageRecordIndex,
+    prepared: Awaited<ReturnType<typeof prepareRecordQuery>>,
+    revision: string,
+  ) => {
+    const { limit, fields, identity, after } = prepared;
+    const result: StorageQueryPage = { records: [], cursor: null, revision };
+    const prefix = definitionPrefix(q, index, fields, owner.workbenchId);
+    const page = await db.namespacePage(prefix, limit, after?.recordId);
+    if (db.revision() !== revision) throw Error("Stale page");
+    result.records = page.records.map((row) => ({
+      recordId: row.recordId,
+      revision: row.revision,
+      fields: { body: (row.value as { value: Json }).value },
+    }));
+    if (page.next) result.cursor = encodeQueryCursor({ identity, revision, values: [], recordId: page.next });
+    return result;
   };
   return {
     async defineIndexes(indexes: StorageRecordIndex[]) {
@@ -73,13 +86,13 @@ export function boardQueries(
       const revision = db.revision();
       const index = requestedRecordIndex(resolve(q.index), q);
       validate(q);
-      const { limit, fields, identity, after } = await prepareRecordQuery(owner, index, q, revision, resolve);
+      const prepared = await prepareRecordQuery(owner, index, q, revision, resolve);
+      const { limit, fields, identity, after } = prepared;
       const result: StorageQueryPage = { records: [], cursor: null, revision };
       if (!limit) return result;
       if (q.index === "ticket-missing-position" || q.index === "unmigrated-planner-tickets") return result;
       if (q.index === "definitions:ticket-statuses" || q.index === "definitions:ticket-tags") {
-        result.records = lookup(q, limit, fields, revision);
-        return result;
+        return lookup(q, index, prepared, revision);
       }
       checkOrder(q, index);
       const group = selected(q.where);
@@ -89,18 +102,7 @@ export function boardQueries(
         after ? { position: String(after.values[0]), id: after.recordId, revision, group } : undefined,
         group,
       );
-      result.records = await Promise.all(
-        page.rows.map(async (row) => {
-          const values = row.fields as Record<string, Json>;
-          const record = await db.read(row.id);
-          const requested: Record<string, Json> = {};
-          for (const field of fields) {
-            if (!Object.hasOwn(values, field)) throw Error(`Unprojected field ${field}`);
-            requested[field] = values[field]!;
-          }
-          return { recordId: row.id, revision: record.revision, fields: requested };
-        }),
-      );
+      result.records = await ticketRows(db, page.rows, fields);
       if (db.revision() !== revision) throw Error("Stale page");
       if (page.next)
         result.cursor = encodeQueryCursor({ identity, revision, values: [page.next.position], recordId: page.next.id });
@@ -140,4 +142,40 @@ export function boardQueries(
       return { revision, count, groups: [...counts].map(([value, count]) => ({ value: [value], count })) };
     },
   };
+}
+
+function definitionPrefix(q: StorageRecordQuery, index: StorageRecordIndex, fields: string[], workbenchId: string) {
+  const prefix = collectionRecordPrefix("project", workbenchId, q.index.slice("definitions:".length));
+  if (
+    q.where ||
+    q.orderBy ||
+    q.computed ||
+    fields.length !== 1 ||
+    fields[0] !== "body" ||
+    index.prefix !== prefix ||
+    index.orderBy?.length ||
+    !isDeepStrictEqual(index.fields.body, { path: ["value"], type: "object" })
+  )
+    throw Error("Unsupported definition lookup");
+
+  return prefix;
+}
+
+async function ticketRows(
+  db: ReturnType<typeof openRecordStore>,
+  rows: ReturnType<typeof db.page>["rows"],
+  fields: string[],
+) {
+  return Promise.all(
+    rows.map(async (row) => {
+      const values = row.fields as Record<string, Json>;
+      const record = await db.read(row.id);
+      const requested: Record<string, Json> = {};
+      for (const field of fields) {
+        if (!Object.hasOwn(values, field)) throw Error(`Unprojected field ${field}`);
+        requested[field] = values[field]!;
+      }
+      return { recordId: row.id, revision: record.revision, fields: requested };
+    }),
+  );
 }
