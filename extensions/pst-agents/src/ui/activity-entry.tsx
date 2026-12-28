@@ -1,6 +1,7 @@
 // Chat UI loads language grammars that expect Prism on the webview global.
 import "prismjs";
 import { useCallback, useEffect, useState } from "react";
+import type { MessagePart } from "./activity-message";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";
 import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, useDraftGuard, usePages } from "./shared";
@@ -29,12 +30,19 @@ function useLinkedSessions(client: ScreenProps["client"], agentId: string, query
   return linked;
 }
 
-export function AgentActivity(props: ScreenProps) {
-  const { client, agentId, t, pageParams = {} } = props;
+function useActivityReaders(client: ScreenProps["client"], agentId: string) {
   const readImage = useCallback(
     (runId: string, fileId: string) => client.commands["ui.activity.image"]({ agentId, runId, fileId }),
     [client, agentId],
   );
+  const readMessage = async (id: string, part: MessagePart) =>
+    (await client.commands["ui.activity.message"]({ agentId, id, part })).text;
+  return { readImage, readMessage };
+}
+
+export function AgentActivity(props: ScreenProps) {
+  const { client, agentId, t, pageParams = {} } = props;
+  const { readImage, readMessage } = useActivityReaders(client, agentId);
   const [files, setFiles] = useState<Record<string, File[]>>({});
   const [uploaded] = useState(() => new WeakMap<File, { fileId: string; name: string }>());
   async function attach(selected: File[]) {
@@ -173,6 +181,7 @@ export function AgentActivity(props: ScreenProps) {
       enabled={enabled}
       files={files}
       readImage={readImage}
+      readMessage={readMessage}
       linkHandler={linkHandler}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}

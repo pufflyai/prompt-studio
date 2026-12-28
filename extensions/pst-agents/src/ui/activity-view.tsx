@@ -4,6 +4,7 @@ import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import type { ActivitySource } from "./activity-links";
+import type { MessagePart } from "./activity-message";
 import { type RunMessage, Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
 import { groupThreads } from "./model";
@@ -54,10 +55,17 @@ export interface ActivityViewProps {
   onToggle(enabled: boolean): void;
   onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
+  /** Reads the whole text of a message that Activity shows shortened. */
+  readMessage?(turnId: string, part: MessagePart): Promise<string>;
   /** Opens Prompt Studio links in messages through the host. */
   linkHandler?: ChatLinkHandler;
   /** Scroll to this message part once it renders, for example after Back from a followed link. */
   focus?: ActivitySource;
+}
+
+export interface ThreadView extends ActivityViewProps {
+  /** An expanded message grows below the reader, so the list stops following its end. */
+  onExpand(): void;
 }
 
 const Down = resolveIconComponent("arrow-down");
@@ -114,6 +122,12 @@ export function ActivityView(props: ActivityViewProps) {
     observer.observe(body);
     return () => observer.disconnect();
   }, [queryThread, loading, accepted]);
+  const view = {
+    ...props,
+    onExpand: () => {
+      followsTail.current = false;
+    },
+  };
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
@@ -142,7 +156,7 @@ export function ActivityView(props: ActivityViewProps) {
             <Activity.Feed gap="md" aria-busy={loading}>
               {loading && <LoadingIndicator t={t} />}
               {groupThreads(items).map((turns) => (
-                <Thread key={turns[0].threadId} turns={turns} view={props} />
+                <Thread key={turns[0].threadId} turns={turns} view={view} />
               ))}
               {!loading && !items.length && !error && (
                 <EmptyState

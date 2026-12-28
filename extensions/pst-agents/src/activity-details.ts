@@ -26,6 +26,7 @@ function indexConversation({ messages }: Conversation) {
 function conversationAnswer(
   { messages, assistant }: ReturnType<typeof indexConversation>,
   receipt: SessionSubmissionReceipt,
+  limit?: number,
 ) {
   if (!receipt.assistantMessageIds.length) return undefined;
   const indices: number[] = [];
@@ -44,7 +45,7 @@ function conversationAnswer(
       if (message.role === "tool") turn.push(message);
     }
   }
-  return finalAnswer(turn.reverse());
+  return finalAnswer(turn.reverse(), limit);
 }
 
 // The host appends waiting prompts to the transcript. Only a delivered prompt
@@ -82,6 +83,7 @@ function recoveredAnswer(
   { messages }: Pick<Conversation, "messages">,
   requestId: string,
   assistantMessageIds: string[] = [],
+  limit?: number,
 ) {
   const turn = splitHistoryTurns(messages).find(
     ([message]) => message.role === "user" && (message.sender?.requestId ?? message.harnessRequestId) === requestId,
@@ -90,10 +92,10 @@ function recoveredAnswer(
   // A partial receipt prefix may only contain progress. Wait for the final message.
   const last = turn.filter((message) => message.role === "assistant").at(-1);
   if (!last || assistantMessageIds.slice(0, -1).includes(last.id)) return null;
-  return finalAnswer(turn.reverse()) ?? null;
+  return finalAnswer(turn.reverse(), limit) ?? null;
 }
 
-export function finalAnswer(newestFirst: Conversation["messages"]) {
+export function finalAnswer(newestFirst: Conversation["messages"], limit?: number) {
   for (const message of newestFirst) {
     if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
@@ -105,8 +107,8 @@ export function finalAnswer(newestFirst: Conversation["messages"]) {
       continue;
     }
     return {
-      ...activityExcerpt(text),
-      opening: openingOf([...newestFirst].reverse(), text),
+      ...activityExcerpt(text, limit),
+      opening: openingOf([...newestFirst].reverse(), text, limit),
       ...(message.createdAt == null ? {} : { createdAt: message.createdAt }),
     };
   }
@@ -333,11 +335,33 @@ export function activityActions(ctx: ExtensionContextBase) {
   };
 }
 
-function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt) {
+/** The whole message behind an Activity excerpt, read from the session when someone expands it. */
+export async function readFullReply(
+  ctx: ExtensionContextBase,
+  run: AgentRun,
+  part: "opening" | "answer",
+  limit: number,
+) {
+  const { receipt, sessionId } = await readActivityTurn(ctx, run, readSessions(ctx));
+  const conversation = sessionId && (await activityConversation(ctx.sessions.getConversation(sessionId), 15_000));
+  if (!conversation) return;
+  const requestId = receipt?.requestId ?? run.requestId;
+  const answer =
+    (receipt && conversationAnswer(indexConversation(conversation), receipt, limit)) ||
+    (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
+  if (part === "answer") return answer;
+  return answer?.opening ?? (receipt ? requestOpening(conversation.messages, receipt, limit) : undefined);
+}
+
+function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt, limit?: number) {
   const turn = splitHistoryTurns(messages).find(
     ([user]) => (user.sender?.requestId ?? user.harnessRequestId) === receipt.requestId,
   );
-  if (turn) return openingOf(turn);
+  if (turn) return openingOf(turn, undefined, limit);
   const ids = new Set(receipt.assistantMessageIds);
-  return openingOf(messages.filter((message) => ids.has(message.id)));
+  return openingOf(
+    messages.filter((message) => ids.has(message.id)),
+    undefined,
+    limit,
+  );
 }

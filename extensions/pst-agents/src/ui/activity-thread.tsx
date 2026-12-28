@@ -1,8 +1,9 @@
-import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { Fragment } from "react";
 import { Files } from "./activity-files";
-import type { ActivityTurn, ActivityViewProps } from "./activity-view";
+import { MessageText } from "./activity-message";
+import type { ActivityTurn, ThreadView } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import type { Translate } from "./shared";
 import { activityStatus, isTyping } from "./status";
@@ -11,6 +12,7 @@ import { activityStatus, isTyping } from "./status";
 export interface RunMessage {
   id: string;
   text: string;
+  truncated?: boolean;
   createdAt?: number;
   /** Where the message was delivered. Activity posts show only here; Slack posts are mirrored with their channel. */
   sentTo?: { kind: "activity" } | { kind: "slack"; channel: string };
@@ -71,7 +73,7 @@ function RunPost({
 }: {
   turnId: string;
   post: RunMessage;
-  view: ActivityViewProps;
+  view: ThreadView;
   divider: boolean;
 }) {
   const slack = post.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
@@ -92,7 +94,7 @@ function RunPost({
           </Text>
         </HStack>
       )}
-      <LazyRichMessage key={post.text} defaultState={post.text} linkHandler={view.linkHandler} fullWidth />
+      <MessageText key={post.text} message={post} part="opening" turnId={turnId} view={view} />
     </Activity.Reply>
   );
 }
@@ -105,7 +107,7 @@ function RunPosts({
   inRoot,
 }: {
   item: ActivityTurn;
-  view: ActivityViewProps;
+  view: ThreadView;
   divider?: boolean;
   inRoot?: boolean;
 }) {
@@ -123,7 +125,7 @@ function Response({
   inRoot,
 }: {
   item: ActivityTurn;
-  view: ActivityViewProps;
+  view: ThreadView;
   divider?: boolean;
   root?: boolean;
   /** The thread's root already shows this turn's first message. */
@@ -131,23 +133,11 @@ function Response({
 }) {
   const { t, name, onAction } = view;
   const message = item.answer && (
-    <>
-      <LazyRichMessage
-        key={item.answer.text}
-        defaultState={item.answer.text}
-        linkHandler={view.linkHandler}
-        fullWidth
-      />
-      {item.answer.truncated && item.canOpen && (
-        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-          {t("agents.fullAnswer", "Read full answer ↗")}
-        </Button>
-      )}
-    </>
+    <MessageText key={item.answer.text} message={item.answer} part="answer" turnId={item.id} view={view} />
   );
   // An automated run starts its thread with the opening message; the final message follows as a reply.
   if (root && item.opening) {
-    return <LazyRichMessage defaultState={item.opening.text} linkHandler={view.linkHandler} fullWidth />;
+    return <MessageText key={item.opening.text} message={item.opening} part="opening" turnId={item.id} view={view} />;
   }
   if (root && message && !item.posts?.length) return message;
   if (root && item.posts?.length) return <Text>{name}</Text>;
@@ -169,17 +159,18 @@ function Response({
           {message}
         </Activity.Reply>
       )}
+      {/* A one-time wake can finish before its reply is saved with the run. Read it from the session. */}
+      {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
+        <Box px="md" py="xs">
+          <MessageText message={{ text: "", truncated: true }} part="answer" turnId={item.id} view={view} />
+        </Box>
+      )}
       {(!item.answer || item.status !== "completed") && (
         <HStack px="md" py="sm">
           <HStack role="status" gap="xs" color="fg.muted">
             {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
             <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
           </HStack>
-          {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
-            <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-              {t("agents.fullAnswer", "Read full answer ↗")}
-            </Button>
-          )}
           {item.needsResolution && (
             <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
               {t("agents.reviewActivity", "Review task")}
@@ -191,7 +182,7 @@ function Response({
   );
 }
 
-export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityViewProps }) {
+export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadView }) {
   const { t, onThread, onAction } = view;
   const [first, ...rest] = turns;
   const id = first.threadId;

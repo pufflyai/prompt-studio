@@ -6,17 +6,26 @@ import {
   submittedPrompt,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
+import {
+  activityConversation,
+  conversationTurns,
+  finalAnswer,
+  readFullReply,
+  readTurnReceipt,
+} from "./activity-details";
 import { readPosts } from "./activity-post";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
 import { activitySessionTarget } from "./navigation";
-import { agentRef } from "./profiles";
+import { type Agent, agentRef } from "./profiles";
 import { withFreshCursor } from "./query-cursor";
 import { activityExcerpt, openingOf } from "./routine-reply";
 import { loadRun, runKind } from "./runs";
 import { hash } from "./storage";
 import { planOpening, previousPlanOpening } from "./supervisor-defaults";
+
+const runId = z.string().regex(/^[a-f0-9]{64}$/);
+const linkedTurnId = z.tuple([z.string(), z.string()]);
 
 type Session = Awaited<ReturnType<CommandContext["sessions"]["query"]>>["items"][number];
 
@@ -126,15 +135,15 @@ function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
   };
 }
 
-function directMessage(turn: Turn, status: string) {
+function directMessage(turn: Turn, status: string, limit?: number) {
   const [user, ...messages] = turn;
   const files = user.parts.flatMap((part) => (part.type === "file" && part.filename ? [part.filename] : []));
   const prompt = submittedPrompt(user) || files.join(", ");
   if (!prompt) return;
   const content = messageContent(prompt);
-  const answer = status === "completed" ? finalAnswer([...messages].reverse()) : null;
+  const answer = status === "completed" ? finalAnswer([...messages].reverse(), limit) : null;
   return {
-    opening: answer ? answer.opening : openingOf(messages),
+    opening: answer ? answer.opening : openingOf(messages, undefined, limit),
     actor: content.actor,
     markdown: activityExcerpt(content.markdown, 65536).text,
     status,
@@ -142,8 +151,13 @@ function directMessage(turn: Turn, status: string) {
   };
 }
 
-async function linkedTurns(ctx: CommandContext, agentId: string, session: Session) {
-  const conversation = await activityConversation(ctx.sessions.getConversation(session.id), 4000);
+async function linkedTurns(
+  ctx: CommandContext,
+  agentId: string,
+  session: Session,
+  { timeout = 4000, limit }: { timeout?: number; limit?: number } = {},
+) {
+  const conversation = await activityConversation(ctx.sessions.getConversation(session.id), timeout);
   if (!conversation) return null;
   const runs = await withFreshCursor(() => sessionRuns(ctx, agentId, session));
   if (runs.some((run) => run.triggerKind === "learning")) return [];
@@ -159,7 +173,7 @@ async function linkedTurns(ctx: CommandContext, agentId: string, session: Sessio
       createdAt = run.createdAt;
       continue;
     }
-    const message = directMessage(turn, status);
+    const message = directMessage(turn, status, limit);
     if (!message) continue;
     const startsSession: boolean = !runs.length && !result.length;
     if (user.createdAt != null) createdAt = new Date(user.createdAt).toISOString();
@@ -178,6 +192,44 @@ async function linkedTurns(ctx: CommandContext, agentId: string, session: Sessio
   }
   return result;
 }
+
+// Longer than any reply worth reading in a thread. Sessions still has the original.
+const messageLimit = 1024 * 1024;
+
+async function linkedReply(ctx: CommandContext, agent: Agent, id: string, part: "opening" | "answer") {
+  const sessionId = id.startsWith("session:") ? id.slice("session:".length) : linkedTurnId.parse(JSON.parse(id))[0];
+  const page = await ctx.sessions.query({
+    anchor: agentRef(ctx, agent),
+    ids: [sessionId],
+    includeArchived: true,
+    limit: 1,
+  });
+  const session = page.items.find((item) => item.id === sessionId);
+  const turns = session && (await linkedTurns(ctx, agent.id, session, { timeout: 15_000, limit: messageLimit }));
+  return turns?.find((turn) => turn.id === id)?.[part];
+}
+
+export const activityMessage = defineCommand({
+  id: "ui.activity.message",
+  title: "Read a full Supervisor message",
+  params: {
+    agentId: params.text({ required: true }),
+    id: params.text({ required: true }),
+    part: params.text({ required: true }),
+  },
+  async run(ctx, input) {
+    const agent = await ownedAgent(ctx, input.agentId);
+    const part = z.enum(["opening", "answer"]).parse(input.part);
+    let message: { text: string } | null | undefined;
+    if (runId.safeParse(input.id).success) {
+      const run = (await loadRun(ctx.storage, input.id))?.run;
+      if (run?.agentId === agent.id && run.projectId === ctx.projectId && run.triggerKind !== "learning")
+        message = await readFullReply(ctx, run, part, messageLimit);
+    } else message = await linkedReply(ctx, agent, input.id, part);
+    if (!message) throw new Error("The full message is unavailable.");
+    return { text: message.text };
+  },
+});
 
 export const activitySessions = defineCommand({
   id: "ui.activity.sessions",
