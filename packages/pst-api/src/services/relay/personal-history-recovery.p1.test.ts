@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSyncSpace } from "pst-sync/encryption";
+import { createLiveConnection, type LiveConnection } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { streamPersonalSession } from "../../features/sessions/endpoints/stream-personal-session";
 import { inertSessionChannelHooks } from "../../features/sessions/session-store.test-utils";
@@ -31,8 +32,10 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
   const firstRead = Promise.withResolvers<void>();
   const releaseRead = Promise.withResolvers<void>();
   let missingLog: string | undefined;
+  let missingReads = 0;
   const peer = documentPeer([], {
     beforeRead: async (deviceId, logId) => {
+      if (deviceId === receiverId && logId === missingLog) missingReads++;
       if (deviceId !== receiverId || missingLog || !withhold.has(logId)) return;
       // Withhold the first log the receiver actually selects; SQL row order is not a contract.
       missingLog = logId;
@@ -44,6 +47,8 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
   const controller = new AbortController();
   const syncs: ReturnType<typeof startRelayPersonalHistory>[] = [];
   let reading: Promise<boolean> | undefined;
+  let receiverLive: LiveConnection | undefined;
+  let subscribed = false;
   let aborted = false;
   let wake = () => {};
   try {
@@ -88,11 +93,24 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
       });
       app.deps.accountService.devices = async () => [];
       await app.deps.personalHistoryService.refreshIdentity();
+      const access = async () => ({ token: deviceId, expiresAt: new Date(Date.now() + 60_000).toISOString() });
+      if (app === receiver) {
+        receiverLive = createLiveConnection({
+          origin: peer.origin,
+          projectId: project.id,
+          access,
+          signal: controller.signal,
+        });
+        receiverLive.listen((event) => {
+          if (event.type === "subscribed" && missingLog === `~${event.topic}`) subscribed = true;
+        });
+      }
       const sync = startRelayPersonalHistory({
         deps: app.deps,
         config: { ...config, environmentId: deviceId },
         signal: controller.signal,
-        access: async () => ({ token: deviceId, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+        access,
+        live: receiverLive,
       });
       syncs.push(sync);
       return sync;
@@ -144,6 +162,7 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     expect(await receiverSync.status()).toMatchObject({ downloaded: false, firstDownloaded: false });
     expect(await receiver.deps.personalHistoryService.logs.read(namespace, healthy.id)).toEqual(messages.slice(0, -1));
 
+    const readsBeforeOpening = missingReads;
     const frames: { event: string; data: unknown }[] = [];
     reading = streamPersonalSession(session.id, receiver.deps, {
       get aborted() {
@@ -155,7 +174,10 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
         frames.push({ event, data });
       },
     });
-    await until(() => frames.some(({ event }) => event === "patch"));
+    // A local patch can precede admission. Opening the reader must leave the scheduled retry intact.
+    await until(() => subscribed && frames.some(({ event }) => event === "patch"));
+    expect(await receiverSync.status()).toMatchObject({ busy: false, downloaded: false });
+    expect(missingReads).toBe(readsBeforeOpening);
     peer.documents.set(logId, saved);
     peer.states.set(logId, savedState);
     // The failed source's scheduled retry must recover without a source edit or a manual reset.
@@ -177,6 +199,7 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     for (const sync of syncs) sync.close();
     controller.abort();
     await Promise.all(syncs.map((sync) => sync.done));
+    await receiverLive?.done;
     await peer.close();
     await receiver.close();
     await rm(receiverRoot, { recursive: true, force: true });

@@ -73,10 +73,8 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     activity,
     subscribe: (spaceOwner, id) => connection.subscribe(spaceOwner, id),
     interested: (id) => channel.watching(id),
-    failed: (id) => {
-      changedSessions.add(id);
-      connection.retry();
-    },
+    // Keep the publication queued for the admission owner's next attempt.
+    failed: (id) => changedSessions.add(id),
     wake: () => connection.wake(),
     admit: (work) => connection.admit(work),
   });
