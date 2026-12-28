@@ -40,6 +40,13 @@ const setup = () => {
           region: "side",
           item: { kind: "view", presence: "open", view: { kind: "view", id: "tools" } },
         }),
+      closeTools: () =>
+        workbench.modePlacements.closePlacement({
+          kind: "mode",
+          modeId: "project",
+          placementId: "project.tools",
+          instanceKey: "default",
+        }),
       sideTabs: () => workbench.layout.getLayout().regions.side.widgets.length,
       async leave() {
         await Bun.sleep(0);
@@ -67,27 +74,44 @@ describe("a panel that opens by default", () => {
     expect(visit.sideTabs()).toBe(1);
   });
 
-  test("stays closed after a person closes it, also when a visit saves the layout without it", async () => {
-    const load = setup();
-    const first = load();
-    first.addTools();
-    first.openPage();
-    first.workbench.modePlacements.closePlacement({
-      kind: "mode",
-      modeId: "project",
-      placementId: "project.tools",
-      instanceKey: "default",
-    });
-    await first.leave();
+  const closed = async (load: ReturnType<typeof setup>) => {
+    const visit = load();
+    visit.addTools();
+    visit.openPage();
+    visit.closeTools();
+    await visit.leave();
+  };
 
+  test.each(["before", "after"])("stays closed when it is declared %s the page on later visits", async (order) => {
+    const load = setup();
+    await closed(load);
     const withoutTools = load();
     withoutTools.openPage();
     withoutTools.workbench.layout.setRegionSize("side", 420);
     await withoutTools.leave();
 
-    const visit = load();
-    visit.addTools();
+    for (let visits = 0; visits < 2; visits++) {
+      const visit = load();
+      if (order === "before") visit.addTools();
+      visit.openPage();
+      if (order === "after") visit.addTools();
+      expect(visit.sideTabs()).toBe(0);
+      await visit.leave();
+    }
+  });
+
+  test("keeps its state when its extension reloads", async () => {
+    const visit = setup()();
+    const first = visit.addTools();
     visit.openPage();
+    await Bun.sleep(0);
+    first.dispose();
+    const second = visit.addTools();
+    expect(visit.sideTabs()).toBe(1);
+    visit.closeTools();
+    await Bun.sleep(0);
+    second.dispose();
+    visit.addTools();
     expect(visit.sideTabs()).toBe(0);
   });
 });

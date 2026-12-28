@@ -255,9 +255,10 @@ export const createWorkbenchModePlacementRegistry = (input: {
       );
       placements.set(registered.id, registered);
       refs.set(refKey, registered);
-      // Late bindings need their saved resources; a new static view uses its declared presence.
-      if (registered.item.kind === "binding")
-        state = preparation.restore!({ modeId: registered.modeId, projectId: input.getProjectId?.() });
+      // A late placement gets its saved tabs back. A static view the saved layout never knew uses its declared presence.
+      const context = { modeId: registered.modeId, projectId: input.getProjectId?.() };
+      if (registered.item.kind === "binding" || input.loadLayout?.(context)?.knownPlacements?.includes(registered.id))
+        state = preparation.restore!(context);
       emitChange();
       return observation.own(() => {
         if (placements.get(registered.id) !== registered) return;
