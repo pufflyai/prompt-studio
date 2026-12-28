@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compileOrderedGroup } from "pst-sync/records";
-import { createDb } from "../connection.pglite";
+import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
+import { createDb, type DbClient } from "../connection.pglite";
 import { openPglite } from "../open-pglite";
 import { pgliteIdentity } from "../pglite-identity";
 import { acquirePgliteLock } from "../pglite-lock";
@@ -15,28 +15,50 @@ import { initialize } from "./schema";
 
 // All paths are private and generated here. No input path, installed home
 // or upgrade hook. Changing the application default would bypass this test.
+const owner = { workbenchId: "p", extensionId: "example.records" };
+const unsent = {
+  operationId: "unsent",
+  edits: [
+    { recordId: "r", replace: { title: "pending" } },
+    { recordId: "x\\y", replace: { title: "escaped" } },
+  ],
+};
+async function retry(db: DbClient) {
+  const service = createDocumentStorageDBService(db);
+  const records = service.open({ owner }).records;
+  const before = await records.read("r");
+  await records.commit(unsent);
+  expect(await records.read("r")).toEqual(before);
+  expect(before.value).toEqual({ title: "pending" });
+  expect((await records.read("x\\y")).value).toEqual({ title: "escaped" });
+  expect(await records.outcome("unsent")).toMatchObject({ state: "saved-locally" });
+  await service.flushStatistics();
+}
+
 async function seed(path: string) {
   const source = await createDb({ path });
   try {
-    const pending = await compileOrderedGroup(
-      { operationId: "unsent", edits: [{ recordId: "r", replace: { title: "pending" } }] },
-      new Map(),
-    );
-    const envelope = Buffer.from(JSON.stringify(pending));
     await source.pglite.exec(`
  INSERT INTO projects(id,name,shorthand,created_at,updated_at)
  VALUES ('p','Before','P','2026-01-02T03:04:05.123456+01:00',now());
- INSERT INTO owners(project_id,extension_id) VALUES('p','example.records');
+ INSERT INTO owners(project_id,extension_id,joined,epoch) VALUES('p','example.records',true,'remote');
  INSERT INTO resource_numbers(project_id,shorthand,resource_id,extension_id,kind,prefix,value,current)
  VALUES('p','P-42','r','example.records','task','P',42,true);
  INSERT INTO history_rows(owner_id,device_id,kind,record_id,value)
  SELECT id,'laptop','sessions','s','{"title":"keep"}' FROM owners WHERE extension_id='example.records';
  INSERT INTO records(owner_id,record_id,deleted,value,revision)
  SELECT o.id,'row-'||i,false,to_jsonb('123'::text),'revision' FROM owners o CROSS JOIN generate_series(1,151) i WHERE extension_id='example.records';
- INSERT INTO operations(owner_id,operation_id,fingerprint,envelope,touches)
- SELECT id,'unsent','fingerprint',decode('${envelope.toString("hex")}','hex'), ARRAY['r','x'||chr(92)||'y'] FROM owners WHERE extension_id='example.records';
  SELECT setval('owners_id_seq',500);`);
-    return envelope;
+    const service = createDocumentStorageDBService(source.db);
+    const records = service.open({ owner }).records;
+    await records.commit(unsent);
+    await service.flushStatistics();
+    const row = (
+      await source.pglite.query<{ envelope: Uint8Array }>(
+        "SELECT envelope FROM operations WHERE operation_id='unsent' AND settled_epoch IS NULL",
+      )
+    ).rows[0]!;
+    return Buffer.from(row.envelope);
   } finally {
     await source.close();
   }
@@ -61,7 +83,7 @@ async function generatedSwitch(root: string) {
   const draft = join(root, "staging");
   try {
     await sourceCopy.waitReady;
-    await mkdir(draft);
+    await cp(backup, draft, { recursive: true, filter: (file) => file !== dbPath(backup) });
     const target = new Database(dbPath(draft), { strict: true, create: true, readwrite: true });
     try {
       target.exec("PRAGMA foreign_keys=ON");
@@ -101,11 +123,14 @@ async function generatedSwitch(root: string) {
   await rename(draft, active);
   const app = createSqliteDb({ path: dbPath(active) });
   try {
+    await retry(app.db);
     await sqliteRead(app.db, (db) => {
       expect(db.query("SELECT name,created_at FROM projects").values()).toEqual([
         ["Before", "2026-01-02T02:04:05.123456Z"],
       ]);
-      expect(db.query("SELECT count(*) FROM records WHERE json_type(value)='text'").values()).toEqual([[151]]);
+      expect(
+        db.query("SELECT count(*) FROM records WHERE json_type(value)='text' AND record_id LIKE 'row-%'").values(),
+      ).toEqual([[151]]);
       expect(db.query("SELECT shorthand FROM resource_numbers").values()).toEqual([["P-42"]]);
       expect(db.query("SELECT device_id,json_extract(value,'$.title') FROM history_rows").values()).toEqual([
         ["laptop", "keep"],
@@ -124,15 +149,26 @@ async function generatedSwitch(root: string) {
   await rename(active, join(root, "post-switch"));
   const rollback = active;
   await cp(backup, rollback, { recursive: true });
-  const original = await openPglite(dbPath(rollback), pgliteIdentity);
+  const original = await createDb({ path: dbPath(rollback) });
   try {
-    expect((await original.query("SELECT encode(envelope,'hex') AS pending FROM operations")).rows).toEqual([
+    await retry(original.db);
+    expect((await original.pglite.query("SELECT encode(envelope,'hex') AS pending FROM operations")).rows).toEqual([
       { pending: envelope.toString("hex") },
     ]);
-    expect((await original.query("SELECT name FROM projects")).rows).toEqual([{ name: "Before" }]);
-    expect((await original.query("SELECT count(*)::int AS n FROM owners")).rows).toEqual([{ n: 1 }]);
+    expect((await original.pglite.query("SELECT name FROM projects")).rows).toEqual([{ name: "Before" }]);
+    expect((await original.pglite.query("SELECT count(*)::int AS n FROM owners")).rows).toEqual([{ n: 1 }]);
   } finally {
     await original.close();
+  }
+  const retained = createSqliteDb({ path: dbPath(join(root, "post-switch")) });
+  try {
+    await sqliteRead(retained.db, (db) => {
+      expect(db.query("SELECT name FROM projects").values()).toEqual([["After"]]);
+      expect(db.query("SELECT id FROM owners WHERE extension_id='example.new'").values()).toEqual([[501]]);
+      expect(db.query("SELECT count(*) FROM operations").values()).toEqual([[1]]);
+    });
+  } finally {
+    await retained.close();
   }
 }
 
