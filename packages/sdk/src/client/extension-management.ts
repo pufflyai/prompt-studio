@@ -6,6 +6,7 @@ import type {
   InspectGitHub,
   InspectInstallTarget,
   InstallTarget,
+  MarketplaceExtensionMetadata,
   ProjectExtensionInstance,
   ProjectExtensionRelease,
   WebviewArtifactFile,
@@ -36,7 +37,7 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
   contributions: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>
     request<WorkbenchExtensionMetadata>(`${projectExtensionPath(projectId, instanceId)}/contributions`, options),
   marketplaceContributions: (projectId: string, installName: string, options?: { signal?: AbortSignal }) =>
-    request<WorkbenchExtensionMetadata>(
+    request<MarketplaceExtensionMetadata>(
       `${projectPath(projectId)}/marketplace/${encodeURIComponent(installName)}/contributions`,
       options,
     ),

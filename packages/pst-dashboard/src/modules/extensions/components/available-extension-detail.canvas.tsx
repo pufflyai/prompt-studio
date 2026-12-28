@@ -1,6 +1,8 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { AvailableExtensionDetail } from "./available-extension-detail";
 
+import { DetailContext } from "./extensions-dialog-header";
+
 const noop = () => undefined;
 const metadata = {
   extensions: [
@@ -70,6 +72,15 @@ const meta: CanvasMeta<typeof AvailableExtensionDetail> = {
   title: "Product/Settings/Extensions/Available extension",
   component: AvailableExtensionDetail,
   fullscreen: true,
+  decorators: [
+    (Frame, { args }) => (
+      <DetailContext.Provider
+        value={{ link: `https://example.com/projects/project-1/extensions/${args.extension.extensionId}` }}
+      >
+        <Frame />
+      </DetailContext.Provider>
+    ),
+  ],
   args: {
     extension: {
       installName: "planner",
@@ -99,7 +110,7 @@ export const Contributions: Story = {
 };
 export const RepositorySource: Story = {
   id: "projectsettings-availableextensiondetail--repository-source",
-  // Repository sources have no registry release, so the header shows no release date.
+  // Repository sources have no registry release, so the info section omits Released.
   args: {
     extension: { ...meta.args!.extension!, registry: undefined },
     metadata: { ...(metadata as object), publishedAt: undefined } as never,

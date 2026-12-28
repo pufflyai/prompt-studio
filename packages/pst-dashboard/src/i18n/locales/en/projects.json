@@ -168,7 +168,9 @@
       "detail": {
         "back": "Extensions",
         "sourcePath": "Source folder",
-        "released": "Released {{date}}",
+        "author": "Author",
+        "enabledFor": "Enabled for",
+        "released": "Released",
         "configure": "Configure",
         "noContributions": "This extension declares no contributions.",
         "noSettings": "This extension declares no settings.",

@@ -8,12 +8,15 @@ import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDetailHeader } from "./extension-detail-header";
+import { ExtensionInfo } from "./extension-info";
 import { ProjectAccess, SourceDetails } from "./extension-source";
+import { InstallationMenu } from "./installation-menu";
 
 interface AvailableExtensionDetailProps {
   extension: MarketplaceExtension<true>;
   metadata: MarketplaceExtensionMetadata | undefined;
   contributionsError?: string;
+  releaseUnavailable?: boolean;
   loadingContributions: boolean;
   action?: ExtensionActionState;
   onDismissAction?: (action: ExtensionActionState) => void;
@@ -40,11 +43,7 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
     <PageContentLayout
       testId="available-extension-detail"
       header={
-        <ExtensionDetailHeader
-          extension={extension}
-          version={owner?.version}
-          releasedAt={contributionsError ? undefined : metadata?.publishedAt}
-        >
+        <ExtensionDetailHeader extension={extension} version={owner?.version}>
           <ExtensionActionButton
             variant="primary"
             size="sm"
@@ -57,6 +56,7 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
           >
             {t("projectSettings.extensionsPanel.marketplace.install")}
           </ExtensionActionButton>
+          <InstallationMenu />
         </ExtensionDetailHeader>
       }
     >
@@ -66,6 +66,14 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
             {extension.description}
           </Text>
         )}
+        <ExtensionInfo
+          author={extension.publisher ? { kind: "publisher", publisher: extension.publisher } : undefined}
+          releasedAt={
+            extension.registry && owner?.version && !props.releaseUnavailable && !contributionsError
+              ? metadata?.publishedAt
+              : undefined
+          }
+        />
         <ProjectAccess metadata={metadata} extensionId={owner?.id ?? extensionId} />
         {loadingContributions && <Spinner size="sm" />}
         {!loadingContributions && contributionsError && (

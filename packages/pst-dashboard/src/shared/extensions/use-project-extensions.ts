@@ -21,6 +21,8 @@ const useCatalogQuery = <T>(query: ScopedQuery<T>, active: boolean) => {
   const snapshot = useScopedQuery(query, active);
   return {
     ...snapshot,
+    // The SDK suppresses connection errors for presentation while retrying with cached data.
+    readFailed: Boolean(query.getSnapshot().error),
     isLoading: active && snapshot.data === undefined && !snapshot.error,
     isSuccess: snapshot.data !== undefined && !snapshot.error,
   };

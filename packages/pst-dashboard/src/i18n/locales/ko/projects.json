@@ -166,7 +166,9 @@
       "detail": {
         "back": "확장",
         "sourcePath": "소스 폴더",
-        "released": "{{date}} 출시",
+        "author": "작성자",
+        "enabledFor": "사용 범위",
+        "released": "출시일",
         "configure": "설정 열기",
         "noContributions": "이 확장은 기여를 선언하지 않습니다.",
         "noSettings": "이 확장은 설정을 선언하지 않습니다.",

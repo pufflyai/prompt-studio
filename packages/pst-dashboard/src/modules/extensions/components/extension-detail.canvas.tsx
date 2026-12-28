@@ -236,6 +236,8 @@ export const IncompatibleLocalSource: Story = {
 
 // A registry release shows when its version was published. Folder sources, as in Loaded, show no date.
 export const ManageInstallation: Story = {
+  description:
+    "Author, Enabled for and Released share the info section. Open the overflow menu to configure or copy the link.",
   args: {
     onExport: noop,
     releasedAt: "2026-12-03T10:00:00.000Z",

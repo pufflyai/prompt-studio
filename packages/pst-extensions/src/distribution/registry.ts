@@ -116,9 +116,12 @@ export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000
   };
   const idPath = (id: string) => identity.parse(id).replace(".", "/");
   const versions = async (id: string, signal?: AbortSignal) => {
-    const body = z
-      .object({ versions: z.array(releaseSchema) })
-      .parse(await (await request(`/api/${idPath(id)}/versions`, signal)).json());
+    const response = await request(`/api/${idPath(id)}/versions`, signal);
+    const text = await response.text().catch((cause) => {
+      signal?.throwIfAborted();
+      throw new ExtensionRegistryUnavailableError("The registry response was interrupted. Try again later.", { cause });
+    });
+    const body = z.object({ versions: z.array(releaseSchema) }).parse(JSON.parse(text));
     if (body.versions.some((release) => release.id !== id))
       throw new Error("Registry returned a different extension identity");
     return body.versions;

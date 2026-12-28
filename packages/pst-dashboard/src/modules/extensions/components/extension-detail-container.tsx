@@ -164,7 +164,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
         extension={extension}
         // A read can finish after an upgrade the inventory has not shown yet; a failed refresh shows no date.
         releasedAt={
-          !release.error && release.data?.version === extension.version ? release.data?.publishedAt : undefined
+          !release.readFailed && release.data?.version === extension.version ? release.data?.publishedAt : undefined
         }
         metadata={contributions}
         unavailableHarnesses={unavailableExtensionHarnesses(

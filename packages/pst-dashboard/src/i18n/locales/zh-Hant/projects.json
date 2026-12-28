@@ -166,7 +166,9 @@
       "detail": {
         "back": "擴充功能",
         "sourcePath": "來源資料夾",
-        "released": "發佈於 {{date}}",
+        "author": "作者",
+        "enabledFor": "啟用範圍",
+        "released": "發佈日期",
         "configure": "設定",
         "noContributions": "此擴充功能未宣告任何貢獻。",
         "noSettings": "此擴充功能未宣告任何設定。",

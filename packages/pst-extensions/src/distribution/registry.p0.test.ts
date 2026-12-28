@@ -6,6 +6,7 @@ import { createPackageArchive } from "./package-archive";
 import {
   chooseCompatibleRelease,
   createRegistryClient,
+  ExtensionRegistryUnavailableError,
   parseRegistrySourceRef,
   registrySourceRef,
   selectReleaseBundle,
@@ -173,6 +174,28 @@ test("downloads a verified runtime only across explicitly supported API versions
         "host",
       );
     }
+  } finally {
+    await registry.stop(true);
+  }
+});
+
+test("reports a connection lost during the versions response as unavailable", async () => {
+  const registry = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"versions":['));
+          },
+        }),
+      ),
+  });
+  try {
+    await expectRejection(createRegistryClient(registry.url.origin, 200).versions("pstdio.notes")).toBeInstanceOf(
+      ExtensionRegistryUnavailableError,
+    );
   } finally {
     await registry.stop(true);
   }

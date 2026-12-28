@@ -130,7 +130,8 @@ test("configures a tool connection from Settings and returns to the extension", 
   await openExtensions(page, project.id);
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
   const detail = page.getByTestId("extension-detail");
-  await detail.getByRole("button", { name: "Configure" }).click();
+  await detail.getByTestId("extension-manage").click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const reports = page.getByRole("group", { name: "Reports", exact: true });
   const form = page.getByRole("form", { name: "Reports", exact: true });
   const options = reports.getByRole("button", { name: "Reports options" });
@@ -178,7 +179,8 @@ test("tests a new credential itself and keeps the form open when the service ref
   });
   await openExtensions(page, project.id);
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  await page.getByTestId("extension-detail").getByRole("button", { name: "Configure" }).click();
+  await page.getByTestId("extension-detail").getByTestId("extension-manage").click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const archive = page.getByRole("group", { name: "Archive", exact: true });
   const form = page.getByRole("form", { name: "Archive", exact: true });
   await archive.getByRole("button", { name: "Connect", exact: true }).click();
@@ -226,8 +228,10 @@ test("signs in with a device code and disconnects from the menu", async ({ page,
   });
   await openExtensions(page, project.id);
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
-  await configure.focus();
+  const manage = page.getByTestId("extension-detail").getByTestId("extension-manage");
+  await manage.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Configure" })).toHaveAttribute("data-highlighted", "");
   await page.keyboard.press("Enter");
   const device = page.getByRole("group", { name: "Device", exact: true });
   const connect = device.getByRole("button", { name: "Connect", exact: true });
@@ -246,7 +250,7 @@ test("signs in with a device code and disconnects from the menu", async ({ page,
   await expect(connect).toBeEnabled();
   expect(status).toBe("disconnected");
   await page.keyboard.press("Escape");
-  await expect(configure).toBeFocused();
+  await expect(manage).toBeFocused();
 });
 
 // Critical risk: people must be able to remove access without running a disabled extension.
@@ -264,8 +268,9 @@ test("a disabled extension keeps saved sign-in removal in Settings", async ({ pa
   await page.keyboard.press("Space");
   await expect(toggle).not.toBeChecked();
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
-  await configure.click();
+  const manage = page.getByTestId("extension-detail").getByTestId("extension-manage");
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const archive = page.getByRole("button", { name: "Archive options" });
   await archive.click();
   await expect(page.getByRole("menuitem", { name: "Reconnect" })).toHaveCount(0);
@@ -283,7 +288,7 @@ test("a disabled extension keeps saved sign-in removal in Settings", async ({ pa
   expect((await disconnected).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Device options" })).toBeHidden();
   await page.keyboard.press("Escape");
-  await expect(configure).toBeFocused();
+  await expect(manage).toBeFocused();
   await expect(toggle).not.toBeChecked();
 });
 
