@@ -1,7 +1,12 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { StorageOwner } from "pst-sync";
 import type { Json, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
-import { projectionBytesTag, projectionKey, projectionStringBytes } from "./record-projection-codec";
+import {
+  projectionBytesTag,
+  projectionKey,
+  projectionStringBytes,
+  projectionStringTag,
+} from "./record-projection-codec";
 
 function prefixEnd(prefix: string) {
   const chars = Array.from(prefix);
@@ -29,6 +34,11 @@ export function scope(owner: StorageOwner, index: StorageRecordIndex, after?: st
         })
         .join(" OR ") +
       ")";
+  }
+  if (index.legacyRecordPrefix && index.prefix) {
+    where +=
+      " AND (starts_with(records.record_id,?) OR NOT EXISTS(SELECT 1 FROM records old WHERE old.owner_id=records.owner_id AND old.record_id=?||substr(records.record_id,length(?)+1) AND old.revision IS NOT NULL AND NOT old.deleted))";
+    params.push(index.legacyRecordPrefix, index.legacyRecordPrefix, index.prefix);
   }
   if (after !== undefined) {
     where += " AND record_id>?";
@@ -92,11 +102,17 @@ export function scalarSelection(
   where?: StoragePredicate,
   page?: { limit: number; offset: number; after?: Cursor },
 ) {
-  if (index.identity || index.legacyRecordPrefix || index.hierarchy) return;
+  if (index.legacyRecordPrefix) return;
   const scopeSql = scope(owner, index);
   const { params } = scopeSql;
   const bind = (value: SQLQueryBindings) => `?${params.push(value)}`;
-  const field = (name: string) => {
+  const field = (name: string, raw = false) => {
+    if (
+      name === index.hierarchy?.breadcrumbField ||
+      name === index.identity?.aliasesField ||
+      name === index.identity?.shorthandField
+    )
+      return;
     const f = index.fields[name];
     if (!f?.path || f.derive || f.lookup || f.cases || f.format || f.expression) return;
     const keys = f.path.map(projectionKey);
@@ -107,6 +123,20 @@ export function scalarSelection(
     if (f.type === "number") return `(CASE WHEN ${type} IN ('integer','real') THEN ${value} END)`;
     if (f.type === "boolean") return `(CASE WHEN ${type} IN ('true','false') THEN ${value} END)`;
     if (f.type === "string") {
+      if (raw) {
+        const encoded = bind(
+          `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}.${JSON.stringify(projectionStringTag)}`,
+        );
+        return (
+          "(CASE " +
+          type +
+          " WHEN 'text' THEN " +
+          value +
+          " WHEN 'object' THEN decode_text(json_extract(records.value," +
+          encoded +
+          ")) END)"
+        );
+      }
       const bytes = bind(
         `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}.${JSON.stringify(projectionBytesTag)}`,
       );
@@ -124,6 +154,20 @@ export function scalarSelection(
   const filter = filterSql(field, bind, where);
   if (!filter) return;
   let clause = `${scopeSql.where} AND (${filter})`;
+  if (index.identity) {
+    const id = field(index.identity.idField, true);
+    if (!id) return;
+    clause +=
+      " AND EXISTS(SELECT 1 FROM resource_numbers n JOIN owners o ON o.project_id=n.project_id AND o.extension_id='pstdio' JOIN records core ON core.owner_id=o.id AND core.record_id=n.resource_id WHERE n.current AND core.revision IS NOT NULL AND NOT core.deleted AND n.project_id=" +
+      bind(owner.workbenchId) +
+      " AND n.extension_id=" +
+      bind(owner.extensionId) +
+      " AND n.kind=" +
+      bind(index.identity.kind) +
+      " AND n.resource_id=" +
+      id +
+      ")";
+  }
   if (!page) return { clause, params };
   const orders: string[] = [];
   let later = `record_id>${page.after ? bind(page.after.recordId) : "''"}`;

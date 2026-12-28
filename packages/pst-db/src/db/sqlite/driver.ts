@@ -38,6 +38,10 @@ function binding(value: unknown): SQLQueryBindings {
   throw Error("Unsupported SQLite parameter");
 }
 
+function decodeColumns(rows: unknown[][], columns: number[], decode: (value: unknown) => unknown) {
+  for (const i of columns) for (const row of rows) if (row[i] !== null) row[i] = decode(row[i]);
+}
+
 class Queue {
   private tail = Promise.resolve();
   private closed = false;
@@ -98,13 +102,16 @@ class Session extends PgSession<PgliteQueryResultHKT, Schema, Tables> {
       })(query, undefined, undefined);
     }
     // Drizzle's result mapper handles joined rows, column codecs and aliases.
+    const arrays =
+      fields?.flatMap(({ field }, i) => ("dataType" in field && field.dataType === "array" ? [i] : [])) ?? [];
     const booleans =
       fields?.flatMap(({ field }, i) => ("dataType" in field && field.dataType === "boolean" ? [i] : [])) ?? [];
     const session = new PgRemoteSession(
       (sql, params) =>
         queue.run(() => {
           const rows: unknown[][] = database.query(sql).values(...params.map(binding));
-          for (const i of booleans) for (const row of rows) if (row[i] !== null) row[i] = Boolean(row[i]);
+          decodeColumns(rows, arrays, (value) => JSON.parse(String(value)));
+          decodeColumns(rows, booleans, Boolean);
           return { rows };
         }),
       dialect,

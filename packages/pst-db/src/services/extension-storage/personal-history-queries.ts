@@ -19,6 +19,7 @@ type Row = Record<string, unknown> & {
   last_request_started?: string | null;
   last_request_ended?: string | null;
 };
+const decodeRow = (value: unknown): Row => (typeof value === "string" ? JSON.parse(value) : (value as Row));
 const field = (name: string) => sql<string>`${history.value}->>${name}`;
 const activity = sql<string>`greatest(${field("created_at")}, ${field("updated_at")}, ${field("last_request_started")}, ${field("last_request_ended")})`;
 const order = (input: ExtensionSessionQuery) => {
@@ -51,7 +52,7 @@ const sessionConditions = (owner: StorageOwner, login: Login, input: ExtensionSe
     conditions.push(
       dialectExpression(
         sql`position(lower(${input.search}) in lower(${field("title")})) > 0`,
-        sql`instr(lower(${field("title")}),lower(${input.search})) > 0`,
+        sql`instr(unicode_lower(${field("title")}),unicode_lower(${input.search})) > 0`,
       ),
     );
   if (input.createdFrom) conditions.push(sql`${field("created_at")} >= ${new Date(input.createdFrom).toISOString()}`);
@@ -95,9 +96,7 @@ export const queryPersonalSessions = async (
     : history.value;
   const query = db
     .select({
-      value: sql<Row>`${value}`.mapWith(
-        (value: unknown): Row => (typeof value === "string" ? JSON.parse(value) : (value as Row)),
-      ),
+      value: sql<Row>`${value}`.mapWith(decodeRow),
     })
     .from(history)
     .where(and(...conditions))
@@ -138,7 +137,7 @@ export const queryPersonalWorkspaces = async (
   const scope = `workspaces:${owner.workbenchId}`;
   const after = pageBoundary(input.cursor, scope);
   const rows = await db
-    .select({ value: sql<Row>`${history.value}` })
+    .select({ value: sql<Row>`${history.value}`.mapWith(decodeRow) })
     .from(history)
     .where(
       and(

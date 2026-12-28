@@ -26,10 +26,12 @@ function columnDefinition(column: PgColumn) {
   else if (column.primary) parts.push("PRIMARY KEY", column.generatedIdentity ? "AUTOINCREMENT" : "");
   if (column.notNull) parts.push("NOT NULL");
   if (column.default !== undefined) {
-    const value = column.mapToDriverValue(column.default);
+    const value =
+      column.dataType === "array" ? JSON.stringify(column.default) : column.mapToDriverValue(column.default);
     parts.push("DEFAULT", typeof value === "string" ? literal(value) : String(value));
   }
   if (kind === "boolean") parts.push(`CHECK(${name} IN (0,1))`);
+  if (kind === "text[]") parts.push(`CHECK(json_type(${name})='array')`);
   if (kind === "jsonb") parts.push(`CHECK(${name} IS NULL OR json_valid(${name}))`);
   if (column.enumValues?.length) parts.push(`CHECK(${name} IN (${column.enumValues.map(literal).join(",")}))`);
   return parts.join(" ");

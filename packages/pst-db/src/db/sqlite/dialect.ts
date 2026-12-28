@@ -1,5 +1,6 @@
-import { getTableColumns, is, Param, SQL, Subquery, sql } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
+import { getTableColumns, is, Param, SQL, type SQLChunk, Subquery, sql } from "drizzle-orm";
+import { PgColumn, PgDialect } from "drizzle-orm/pg-core";
+import { timestampSortKey } from "../schemas/iso-timestamp";
 
 // Keep dialect choices on typed expressions, before parameters are bound.
 // The outer SQL node survives Drizzle's single-table column qualification.
@@ -9,11 +10,24 @@ export function dialectExpression<T>(postgres: SQL<T>, sqlite: SQL) {
   return sql<T>`${postgres}`;
 }
 export const binaryOrder = dialectExpression(sql`COLLATE "C"`, sql`COLLATE BINARY`);
+function sqliteParameter(chunk: Param) {
+  if (chunk.value == null || !is(chunk.encoder, PgColumn)) return chunk;
+  if (chunk.encoder.dataType === "array") return sql.param(JSON.stringify(chunk.value));
+  if (chunk.encoder.getSQLType() === "timestamp with time zone" && typeof chunk.value === "string")
+    return sql.param(`${timestampSortKey(chunk.value)}Z`);
+  return chunk;
+}
 function sqliteExpression(query: SQL): SQL {
   const alternative = alternatives.get(query);
   if (alternative) return sqliteExpression(alternative);
   let changed = false;
-  const chunks = query.queryChunks.map((chunk) => {
+  function convert(chunk: SQLChunk): SQLChunk {
+    if (Array.isArray(chunk)) return chunk.map(convert);
+    if (is(chunk, Param)) {
+      const mapped = sqliteParameter(chunk);
+      if (mapped !== chunk) changed = true;
+      return mapped;
+    }
     if (is(chunk, Subquery)) {
       const { sql, selectedFields, alias, isWith, usedTables } = chunk._;
       const next = sqliteExpression(sql);
@@ -25,7 +39,8 @@ function sqliteExpression(query: SQL): SQL {
     const next = sqliteExpression(chunk);
     if (next !== chunk) changed = true;
     return next;
-  });
+  }
+  const chunks = query.queryChunks.map(convert);
   return changed ? new SQL(chunks) : query;
 }
 

@@ -9,6 +9,8 @@ import { seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import { createDb } from "../../db/connection.pglite";
 import { documents, file_projections } from "../../db/schemas.pg";
+import { sqliteRead } from "../../db/sqlite/driver";
+import { createSqliteDb } from "../../db/sqlite/open";
 import { readFileDocumentHead } from "./document-file-persistence";
 import { pruneDocumentFiles } from "./document-file-retention";
 import { documentFilesFor } from "./document-files";
@@ -20,10 +22,18 @@ import { ensureStorageOwner } from "./storage-owner-key";
 const folder = (path: string, project: string, id: number) =>
   join(`${path}-documents`, `p-${Buffer.from(project).toString("hex")}`, String(id));
 
-test("a rejected save keeps the committed text and collects its unpublished file generation before retry", async () => {
+test.each([
+  "pglite",
+  "sqlite",
+])("%s keeps committed text and collects a rejected generation before retry", async (engine) => {
+  const open = async (path: string) => {
+    if (engine === "sqlite") return createSqliteDb({ path });
+
+    return createDb({ path });
+  };
   const root = await mkdtemp(join(tmpdir(), "document-save-rollback-"));
   const path = join(root, "database");
-  const connection = await createDb({ path });
+  const connection = await open(path);
   const f = await populateExtensionStorageFixture(connection);
   const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
   const text = f.svc.openTextDocument({ owner, fileId: "notes" });
@@ -32,10 +42,18 @@ test("a rejected save keeps the committed text and collects its unpublished file
     const [row] = await f.db.select().from(documents).where(eq(documents.key, '["text-file","notes"]'));
     const directory = folder(path, owner.workbenchId, row!.id);
     const before = (await readdir(directory)).sort();
-    await connection.pglite.exec(`CREATE FUNCTION reject_document_save() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    if ("pglite" in connection)
+      await connection.pglite.exec(`CREATE FUNCTION reject_document_save() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
       IF NEW.key='["text-file","notes"]' THEN RAISE EXCEPTION 'reject publication'; END IF; RETURN NEW; END $$;
       CREATE TRIGGER reject_document_save BEFORE UPDATE ON documents FOR EACH ROW EXECUTE FUNCTION reject_document_save()`);
-    await expect(text.save("Rejected replacement")).rejects.toThrow("Failed query");
+    else
+      await sqliteRead(f.db, (db) =>
+        db.exec(`CREATE TRIGGER reject_document_save BEFORE UPDATE ON documents
+ WHEN NEW.key='["text-file","notes"]' BEGIN SELECT RAISE(ABORT,'reject publication'); END`),
+      );
+    await expect(text.save("Rejected replacement")).rejects.toThrow(
+      engine === "sqlite" ? "reject publication" : "Failed query",
+    );
     const cold = createDocumentStorageDBService(f.db);
     try {
       expect(await cold.openTextDocument({ owner, fileId: "notes" }).read()).toBe("Committed 日本語\0");
@@ -43,7 +61,8 @@ test("a rejected save keeps the committed text and collects its unpublished file
       await cold.flushStatistics();
     }
     expect((await readdir(directory)).sort()).toEqual(before);
-    await connection.pglite.exec("DROP TRIGGER reject_document_save ON documents");
+    if ("pglite" in connection) await connection.pglite.exec("DROP TRIGGER reject_document_save ON documents");
+    else await sqliteRead(f.db, (db) => db.exec("DROP TRIGGER reject_document_save"));
     await text.save("Successful retry");
     expect(await text.read()).toBe("Successful retry");
   } finally {

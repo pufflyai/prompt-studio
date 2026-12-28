@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { parsePgArray } from "drizzle-orm/pg-core";
+
 import { createDeferredDocumentSweep } from "../../services/extension-storage/document-file-retention";
 import { attachFiles, idleCollection } from "../attach-files";
 import { scheduleCleanup } from "../dead-row-cleanup";
@@ -76,10 +76,13 @@ export function createSqliteDb(options: { path: string; onLocked?: () => void })
     sqlite.function("merge_objects", (base, patch) =>
       JSON.stringify({ ...JSON.parse(String(base)), ...JSON.parse(String(patch)) }),
     );
-    sqlite.function("array_json", (data) => JSON.stringify(parsePgArray(String(data))));
-    sqlite.function("array_contains", (data, item) => Number(parsePgArray(String(data)).includes(item)));
+    sqlite.function("array_contains", (data, item) => Number(JSON.parse(String(data)).includes(item)));
+    sqlite.function("unicode_lower", (text) => (text === null ? null : String(text).toLowerCase()));
     sqlite.function("greatest", { varargs: true }, (...values) =>
       values.reduce((best, value) => (best === null || (value !== null && value > best) ? value : best), null),
+    );
+    sqlite.function("decode_text", (hex) =>
+      typeof hex === "string" ? Buffer.from(hex, "hex").toString("utf16le") : null,
     );
     sqlite.function("decode", (data, format) => {
       if (data === null) return null;

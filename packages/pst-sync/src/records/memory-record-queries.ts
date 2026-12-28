@@ -25,11 +25,11 @@ import { indexedRecordMatches } from "./record-query-collection";
 import { loadQueryIndexDependencies } from "./record-query-dependencies";
 import { relatedQueryIndexes, requestedRecordIndex, validateRelatedQueryFields } from "./record-query-options";
 import { compareRecordQueryText } from "./record-query-text-order";
-import { recordQueryValue } from "./record-query-value";
+import { type QuerySource, recordQueryValue, relatedRecords } from "./record-query-value";
 
 export const createQueryPredicate = (
-  saved: StorageRecord[],
-  identities: QueryIdentities,
+  saved: QuerySource,
+  identities: Pick<QueryIdentities, "get">,
   resolve: (name: string) => StorageRecordIndex,
 ) => {
   type Scope = { index: StorageRecordIndex; record: StorageRecord };
@@ -61,26 +61,24 @@ export const createQueryPredicate = (
       where,
       (_index, _value, selection) => {
         const index = resolve(selection.index);
-        const related = (names: typeof variables) =>
-          saved.filter(
-            (record) =>
-              !record.deleted &&
-              (!index.identity || Boolean(recordQueryIdentity(index, record, identities))) &&
-              indexedRecordMatches(index, record, saved) &&
-              selection.on.every((join) => {
-                const left = fields(join.sourceField);
-                const right = read(index, record, join.relatedField);
-                return matchesJoin(left, right, join.op);
-              }) &&
-              matches({ index, record }, selection.where, [source, ...ancestors], names),
-          );
-        if (!selection.every) return related(variables).length > 0;
+        const joins = selection.on.map((join) => ({ ...join, value: fields(join.sourceField) }));
+        const countRelated = (names: typeof variables, limit: number) => {
+          let found = 0;
+          for (const record of relatedRecords(saved, index, joins, identities)) {
+            if (!joins.every((join) => matchesJoin(join.value, read(index, record, join.relatedField), join.op)))
+              continue;
+            if (matches({ index, record }, selection.where, [source, ...ancestors], names)) found++;
+            if (found >= limit) break;
+          }
+          return found;
+        };
+        if (!selection.every) return countRelated(variables, 1) > 0;
         const every = selection.every;
         const values = fields(every.field);
         return (
           Array.isArray(values) &&
           values.every((value) => {
-            const count = related({ ...variables, [every.as]: value }).length;
+            const count = countRelated({ ...variables, [every.as]: value }, every.matches === "one" ? 2 : 1);
             return every.matches === "one" ? count === 1 : count > 0;
           })
         );

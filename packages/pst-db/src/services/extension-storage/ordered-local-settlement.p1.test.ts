@@ -11,6 +11,7 @@ import { dialectExpression } from "../../db/sqlite/dialect";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { openFixtureDatabase } from "./extension-storage.fixture";
+import { createOrderedCanonical } from "./ordered-canonical";
 import { createAssets, createRelay } from "./record-stream-relay.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -470,4 +471,21 @@ test("first adoption uploads the asset captured by a locally settled whole-recor
   expect(first.assets.files.get(sha256)).toEqual(bytes);
   expect(first.failures).toEqual([]);
   expect(second.failures).toEqual([]);
+});
+
+test("confirmed JSON-looking strings stay strings when replaying a record", async () => {
+  const [first] = await peers(":memory:", true);
+  await first.records.commit({ operationId: "string-literals", edits: [{ recordId: "a", replace: "123" }] });
+  const result = await first.db.transaction((tx) => createOrderedCanonical(tx, first.owner).canonical(["a"]));
+  expect(result.get("a")?.value).toMatchObject({ value: "123" });
+});
+
+test("pending touches keep the confirmed base for escaped record IDs", async () => {
+  const [first] = await peers(":memory:", true);
+  const recordId = "item\\a";
+  await first.records.commit({ operationId: "first", edits: [{ recordId, replace: "before" }] });
+  await first.sync.synchronize();
+  await first.records.commit({ operationId: "next", edits: [{ recordId, replace: "unsent" }] });
+  const result = await first.db.transaction((tx) => createOrderedCanonical(tx, first.owner).canonical([recordId]));
+  expect(result.get(recordId)?.value).toMatchObject({ value: "before" });
 });

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import { withRuntimeOperationOrigin } from "pst-diagnostics";
+import { documentFilesFor, trackDocumentFiles } from "../../services/extension-storage/document-files";
 import { projects } from "../schemas.pg";
 import { createDbInWorker, waitForDatabaseWorkersIdle } from "./open";
 
@@ -22,6 +23,21 @@ test("the database opens in its worker and reports each startup phase", () => {
   expect(database.path).toBe(":memory:");
   expect(phases).toContain("database_opened");
   expect(phases).toContain("database_migrated");
+});
+
+test("worker client collects unpublished document generations after rollback", async () => {
+  const project = "rollback";
+  const id = 71;
+  await expect(
+    database.db.transaction(async (tx) => {
+      trackDocumentFiles(tx, project, id);
+      await documentFilesFor(tx).put(project, id, "state", new Uint8Array([9]));
+      throw Error("rollback");
+    }),
+  ).rejects.toThrow("rollback");
+  const names = [];
+  for await (const name of documentFilesFor(database.db).names(project, id)) names.push(name);
+  expect(names).toEqual([]);
 });
 
 test("Drizzle queries run against the worker's database", async () => {

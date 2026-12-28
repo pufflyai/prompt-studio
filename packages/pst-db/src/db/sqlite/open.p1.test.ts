@@ -3,8 +3,12 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { createExtensionCredentialsDBService } from "../../services/extension-connections/credentials";
+import { createProjectsDBService } from "../../services/projects/projects";
+import { createSessionsDBService } from "../../services/sessions/sessions";
 import { retainCurrentStorage } from "../retired-storage-cleanup";
+import { sessions } from "../schemas.pg";
 import { sqliteRead } from "./driver";
 import { createSqliteDb } from "./open";
 
@@ -122,4 +126,41 @@ test("process death releases ownership and only committed WAL entries survive", 
   const { db } = open(path);
   expect((await db.execute(sql`SELECT seq FROM events`)).rows).toEqual([{ seq: 1 }]);
   expect((await db.execute(sql`PRAGMA integrity_check`)).rows).toEqual([{ integrity_check: "ok" }]);
+});
+
+test("a shared sign-in can refresh the same credential", async () => {
+  const { db } = open(temporaryPath());
+  const service = createExtensionCredentialsDBService(db);
+  const key = {
+    extensionId: "example.store",
+    contributionId: "global:access",
+    projectId: null,
+    provider: "https://example.test",
+    authType: "bearer" as const,
+  };
+  const original = await service.upsert({ ...key, secretRef: "first" });
+  expect(await service.upsert({ ...key, secretRef: "second" })).toMatchObject({
+    id: original.id,
+    secret_ref: "second",
+  });
+});
+
+test("session search and cursors preserve non-ASCII text and microsecond ordering across offsets", async () => {
+  const { db } = open(temporaryPath());
+  const project = await createProjectsDBService(db).create({ name: "project" });
+  const service = createSessionsDBService(db);
+  const ids = [];
+  for (const created_at of [
+    "2026-11-22T12:00:00.123+02:00",
+    "2026-11-22T10:00:00.123001Z",
+    "2026-11-22T09:00:00.000Z",
+  ]) {
+    const { id } = await service.create({ project_id: project.id, title: "ZÜRICH", agent: "codex" });
+    ids.push(id);
+    await db.update(sessions).set({ created_at }).where(eq(sessions.id, id));
+  }
+  expect((await service.query(project.id, {})).rows.map((x) => x.id)).toEqual([ids[1], ids[0], ids[2]]);
+  const page = await service.query(project.id, { search: "zürich", limit: 2 });
+  expect(page.rows.map((x) => x.id)).toEqual([ids[1], ids[0]]);
+  expect((await service.query(project.id, { cursor: page.nextCursor! })).rows.map((x) => x.id)).toEqual([ids[2]]);
 });

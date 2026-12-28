@@ -9,9 +9,7 @@ import {
   loadQueryIndexDependencies,
   orderDependencyRecords,
   prepareRecordQuery,
-  queryIdentityKey,
   recordQueryIdentity,
-  relatedQueryIndexes,
   requestedRecordIndex,
   validateComputedConditions,
   validatePredicate,
@@ -46,20 +44,20 @@ type Metadata = Awaited<ReturnType<typeof metadata>>;
 function identities(db: Database, owner: StorageOwner) {
   const rows = db.query<
     { resource_id: string; kind: string; shorthand: string; aliases: string },
-    [string, string]
+    [string, string, string, string]
   >(`SELECT n.kind,n.resource_id,n.shorthand,
  (SELECT json_group_array(a.shorthand ORDER BY a.shorthand) FROM resource_numbers a
  WHERE a.alias AND a.project_id=n.project_id AND a.resource_id=n.resource_id) as aliases
  FROM resource_numbers n JOIN owners o ON o.project_id=n.project_id AND o.extension_id='pstdio'
  JOIN records r ON r.owner_id=o.id AND r.record_id=n.resource_id
- WHERE n.current AND n.project_id=? AND n.extension_id=? AND r.revision IS NOT NULL AND NOT r.deleted`);
-  const result = new Map<string, { shorthand: string; aliases: string[] }>();
-  for (const row of rows.iterate(owner.workbenchId, owner.extensionId))
-    result.set(queryIdentityKey(row.kind, row.resource_id), {
-      shorthand: row.shorthand,
-      aliases: JSON.parse(row.aliases),
-    });
-  return result;
+ WHERE n.current AND n.project_id=? AND n.extension_id=? AND n.kind=? AND n.resource_id=? AND r.revision IS NOT NULL AND NOT r.deleted`);
+  return {
+    get(key: string) {
+      const [kind, id] = JSON.parse(key);
+      const row = rows.get(owner.workbenchId, owner.extensionId, kind, id);
+      return row ? { shorthand: row.shorthand, aliases: JSON.parse(row.aliases) as string[] } : undefined;
+    },
+  };
 }
 
 // The composite primary key bounds each scan by owner, address prefix and
@@ -72,52 +70,46 @@ function selection(
   after?: string,
   native?: ReturnType<typeof scalarSelection>,
 ) {
-  const { index, definitions, resolve } = meta;
+  const { index, resolve } = meta;
   const registry = meta.hasIdentity ? identities(db, owner) : new Map();
   let materialized = 0;
-  function* scan(index: StorageRecordIndex, cursor?: string, plan?: typeof native) {
+  function* scan(index: StorageRecordIndex, cursor?: string, plan?: typeof native, related = false) {
     const { where, params } = plan ? { where: plan.clause, params: plan.params } : scope(owner, index, cursor);
-    const statement = db.query<{ record_id: string; revision: string; value: string | null }, SQLQueryBindings[]>(
-      `SELECT record_id,revision,value FROM records WHERE ${where}${plan ? "" : " ORDER BY record_id"}`,
+    const statement = db.prepare<{ record_id: string; revision: string; value: string | null }, SQLQueryBindings[]>(
+      `SELECT record_id,revision,value FROM records WHERE ${where}${plan && !related ? "" : " ORDER BY record_id"}`,
     );
-    for (const row of statement.iterate(...params)) {
-      materialized++;
-      yield {
-        recordId: row.record_id,
-        exists: true,
-        deleted: false,
-        revision: row.revision,
-        value: row.value === null ? null : decodeProjectionValue(JSON.parse(row.value)),
-        asset: null,
-        shared: null,
-      };
+    try {
+      for (const row of statement.iterate(...params)) {
+        materialized++;
+        yield {
+          recordId: row.record_id,
+          exists: true,
+          deleted: false,
+          revision: row.revision,
+          value: row.value === null ? null : decodeProjectionValue(JSON.parse(row.value)),
+          asset: null,
+          shared: null,
+        };
+      }
+    } finally {
+      statement.finalize();
     }
   }
-  // Related lookups need a consistent set of candidates across definitions.
-  const related =
-    definitions.length > 1 ||
-    relatedQueryIndexes(query.where).length > 0 ||
-    definitions.some(
-      (definition) =>
-        definition.hierarchy ||
-        definition.legacyRecordPrefix ||
-        Object.values(definition.fields).some((field) => field.lookup || field.cases),
-    );
-  const saved = new Map<string, StorageRecord>();
-  if (related)
-    for (const definition of definitions) for (const record of scan(definition)) saved.set(record.recordId, record);
-  const pool = [...saved.values()];
-  const predicate = createQueryPredicate(pool, registry, resolve);
+  // Evaluate related fields only when read. Nested iterators need independent
+  // statements, even for a self-reference to the same collection.
+  const predicate = createQueryPredicate(
+    (target, equalities) => {
+      const plan = scalarSelection(owner, target, {
+        all: equalities.map(({ field, value }) => ({ field, value, op: "eq" })),
+      });
+      return scan(target, undefined, plan, true);
+    },
+    registry,
+    resolve,
+  );
   function* matching() {
     for (const record of scan(index, after, native)) {
-      if (
-        index.prefix &&
-        index.legacyRecordPrefix &&
-        !record.recordId.startsWith(index.legacyRecordPrefix) &&
-        saved.has(index.legacyRecordPrefix + record.recordId.slice(index.prefix.length))
-      )
-        continue;
-      if (index.identity && !recordQueryIdentity(index, record, registry)) continue;
+      if (!native && index.identity && !recordQueryIdentity(index, record, registry)) continue;
       if (native || predicate.matches({ index, record }, query.where)) yield record;
     }
   }
@@ -127,13 +119,7 @@ function selection(
 type Page = Awaited<ReturnType<typeof prepareRecordQuery>>;
 function pageSelection(owner: StorageOwner, query: StorageRecordQuery, meta: Metadata, page: Page) {
   const { index } = meta;
-  return !query.dependencyOrder &&
-    !query.textOrder &&
-    meta.definitions.length === 1 &&
-    !Object.values(index.fields).some((f) => f.lookup || f.cases) &&
-    !relatedQueryIndexes(query.where).length
-    ? scalarSelection(owner, index, query.where, page)
-    : undefined;
+  return !query.dependencyOrder && !query.textOrder ? scalarSelection(owner, index, query.where, page) : undefined;
 }
 function readPage(db: Database, owner: StorageOwner, query: StorageRecordQuery, meta: Metadata, page: Page) {
   const { index } = meta;
@@ -186,14 +172,15 @@ export async function sqlitePage(
   return sqliteRead(tx, (db) => {
     const { source, visible, hasMore } = readPage(db, owner, query, meta, page);
     const last = visible.at(-1);
+    const records = visible.map(({ record }) => ({
+      recordId: record.recordId,
+      revision: record.revision,
+      fields: Object.fromEntries(page.fields.map((field) => [field, source.read(index, record, field) ?? null])),
+    }));
     diagnostics?.({ phase: "records-queried", owner, records: visible.length, materialized: source.materialized() });
     return {
       revision,
-      records: visible.map(({ record }) => ({
-        recordId: record.recordId,
-        revision: record.revision,
-        fields: Object.fromEntries(page.fields.map((field) => [field, source.read(index, record, field) ?? null])),
-      })),
+      records,
       cursor:
         last && hasMore
           ? encodeQueryCursor({ identity: page.identity, revision, recordId: last.recordId, values: last.values })

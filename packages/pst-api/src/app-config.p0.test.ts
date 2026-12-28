@@ -11,6 +11,7 @@ describe("resolveAppConfig", () => {
     const PSTDIO_HOME = resolve(env.HOME, "trial");
     expect(() => run({ PSTDIO_HOME, PSTDIO_DB_PATH: "other" })).toThrow("paths");
     expect(() => run({ PSTDIO_HOME, PSTDIO_STORAGE_PATH: "other" })).toThrow("paths");
+    expect(() => run({ PSTDIO_HOME, PSTDIO_ACCOUNT_FILE: "other" })).toThrow("paths");
     expect(run({ PSTDIO_HOME }).database).toEqual({ engine: "sqlite", path: resolve(PSTDIO_HOME, "pstdio.db") });
   });
   test("standalone hosts default to the public registry", () => {

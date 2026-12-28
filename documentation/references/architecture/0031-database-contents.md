@@ -4,11 +4,11 @@ The local database (PGlite, `PSTDIO_HOME/pstdio.db`) holds structured data and r
 
 ## Isolated SQLite application
 
-PS-1698 lets a local source build or its compiled host open a fresh SQLite home. The default remains PGlite. Unset database and storage overrides, use a new directory, and keep it separate from installed runtimes and backups.
+PS-1698 lets a local source build or its compiled host open a fresh SQLite home. The default remains PGlite. Unset database, account and storage overrides, use a new directory, and keep it separate from installed runtimes and backups.
 
 ```sh
 trial=$(mktemp -d)
-env -u PSTDIO_DB_PATH -u PSTDIO_STORAGE_PATH PSTDIO_HOME="$trial" PSTDIO_DB_ENGINE=sqlite \
+env -u PSTDIO_DB_PATH -u PSTDIO_STORAGE_PATH -u PSTDIO_ACCOUNT_FILE PSTDIO_HOME="$trial" PSTDIO_DB_ENGINE=sqlite \
   bun --no-env-file packages/pstdio/src/index.ts serve --foreground --host 127.0.0.1 --port 0
 ```
 
@@ -25,7 +25,7 @@ flowchart TD
   D --> O[Operations and sync state]
 ```
 
-The SQLite session uses the existing typed table definitions, a serial transaction queue, foreign keys and a write-ahead log. A service transaction owns the connection until it finishes. Nested transactions use savepoints. An extension declares query fields and ordering as data. It cannot create a physical index for each view. Simple scalar pages select rows in SQL. Complex filters, lookups and dependency ordering can scan or retain an entire collection on the host thread.
+The SQLite session uses the existing typed table definitions, a serial transaction queue, foreign keys and a write-ahead log. A service transaction owns the connection until it finishes. Nested transactions use savepoints. An extension declares query fields and ordering as data. It cannot create a physical index for each view. Simple scalar pages select rows in SQL. The host resolves relationships on demand and scopes equality lookups in SQL. Complex filters and sorts can still scan a collection on the host thread. Dependency ordering can retain all matches.
 
 The source and packaged process tests create a project, execute commands in two installed extensions and check the same edits and number after restart. PS-1691 tracks performance and gaps. Qualification still needs large-home import and recovery, interactive latency under load, browser rendering and live multi-device sync. Do not point the trial at a working home.
 

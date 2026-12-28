@@ -64,7 +64,7 @@ const queryConditions = (db: DbClient, projectId: string, input: ExtensionSessio
     conditions.push(
       dialectExpression(
         sql`position(lower(${input.search}) in lower(${sessions.title})) > 0`,
-        sql`instr(lower(${sessions.title}),lower(${input.search})) > 0`,
+        sql`instr(unicode_lower(${sessions.title}),unicode_lower(${input.search})) > 0`,
       ),
     );
   if (input.createdFrom) conditions.push(gte(sessions.created_at, new Date(input.createdFrom).toISOString()));
@@ -121,14 +121,12 @@ const queryConditions = (db: DbClient, projectId: string, input: ExtensionSessio
     );
   }
   const cursor = input.cursor ? decodeSessionQueryCursor(input.cursor, projectId, input.orderBy) : null;
-  if (cursor)
+  if (cursor) {
+    const instant = sql.param(cursor.timestamp, sessions.created_at);
     conditions.push(
-      or(
-        lt(queryOrder(input), cursor.timestamp),
-        and(eq(queryOrder(input), cursor.timestamp), lt(sessions.id, cursor.id)),
-      )!,
+      or(lt(queryOrder(input), instant), and(eq(queryOrder(input), instant), lt(sessions.id, cursor.id)))!,
     );
-
+  }
   return conditions;
 };
 

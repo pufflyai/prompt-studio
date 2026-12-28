@@ -4,7 +4,11 @@ import { queryField, typedFieldValue } from "./record-query-field";
 
 export type QueryIdentities = ReadonlyMap<string, { shorthand: string; aliases?: string[] }>;
 export const queryIdentityKey = (kind: string, id: string) => JSON.stringify([kind, id]);
-export const recordQueryIdentity = (index: StorageRecordIndex, record: StorageRecord, identities?: QueryIdentities) => {
+export const recordQueryIdentity = (
+  index: StorageRecordIndex,
+  record: StorageRecord,
+  identities?: Pick<QueryIdentities, "get">,
+) => {
   if (!index.identity) return undefined;
   const id = typedFieldValue(
     indexedRecordValue(index, record),

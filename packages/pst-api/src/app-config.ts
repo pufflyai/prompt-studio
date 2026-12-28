@@ -70,8 +70,8 @@ export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {
     const env = input.env;
     if (!env.PSTDIO_HOME?.trim() || resolvePstHome({ env }) === resolvePstHome({ env: { HOME: env.HOME } }))
       throw Error("SQLite requires an isolated PSTDIO_HOME");
-    if (env.PSTDIO_DB_PATH || env.PSTDIO_STORAGE_PATH)
-      throw Error("SQLite requires database and storage paths derived from PSTDIO_HOME");
+    if (env.PSTDIO_DB_PATH || env.PSTDIO_STORAGE_PATH || env.PSTDIO_ACCOUNT_FILE)
+      throw Error("SQLite requires database, account and storage paths derived from PSTDIO_HOME");
   }
   const home = input.env.HOME?.trim() || undefined;
   return {

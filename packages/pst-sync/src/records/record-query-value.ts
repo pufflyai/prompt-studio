@@ -10,12 +10,47 @@ import { compareQueryValues } from "./record-query";
 import { indexedRecordMatches, indexedRecordValue } from "./record-query-collection";
 import { queryField, typedFieldValue } from "./record-query-field";
 
+// A database can restrict the candidates before decoding any document.
+// Providers return live, in-scope rows in record ID order. The shared
+// evaluator always checks joins and identity visibility itself.
+export type QuerySource =
+  | StorageRecord[]
+  | ((index: StorageRecordIndex, equalities: { field: string; value: Json }[]) => Iterable<StorageRecord>);
+type Lookup = { relatedField: string; op?: string; value: Json | undefined };
+export function* relatedRecords(
+  records: QuerySource,
+  index: StorageRecordIndex,
+  joins: Lookup[],
+  identities?: Pick<QueryIdentities, "get">,
+) {
+  if (joins.some((join) => join.value == null)) return;
+  const conditions = joins.flatMap((join) =>
+    join.op === "contains" || join.op === "containedBy" ? [] : [{ field: join.relatedField, value: join.value! }],
+  );
+  const candidates = typeof records === "function" ? records(index, conditions) : records;
+  for (const row of candidates) {
+    if (row.deleted || (Array.isArray(records) && !indexedRecordMatches(index, row, records))) continue;
+    if (index.identity && !recordQueryIdentity(index, row, identities)) continue;
+    yield row;
+  }
+}
+
+function firstMatching(source: QuerySource, rows: Iterable<StorageRecord>, matches: (row: StorageRecord) => boolean) {
+  let selected: StorageRecord | undefined;
+  for (const row of rows) {
+    if (!matches(row)) continue;
+    if (typeof source === "function") return row;
+    if (!selected || compareQueryValues(row.recordId, selected.recordId) < 0) selected = row;
+  }
+  return selected;
+}
+
 export const recordQueryValue = (
   index: StorageRecordIndex,
   record: StorageRecord,
   name: string,
-  identities?: QueryIdentities,
-  records: StorageRecord[] = [],
+  identities?: Pick<QueryIdentities, "get">,
+  records: QuerySource = [],
   resolve?: (name: string) => StorageRecordIndex,
   matches?: (index: StorageRecordIndex, record: StorageRecord, predicate: StoragePredicate) => boolean,
 ): Json | undefined => {
@@ -46,22 +81,20 @@ const lookupValue = (
   if (!resolve) throw new Error("Related field needs installed indexes");
   const lookup = descriptor.lookup;
   const target = resolve(lookup.index);
-  const selected = records
-    .filter(
-      (candidate) =>
-        !candidate.deleted &&
-        indexedRecordMatches(target, candidate, records) &&
-        (!target.identity || Boolean(recordQueryIdentity(target, candidate, identities))) &&
-        lookup.on.every((join) => {
-          const left = recordQueryValue(index, record, join.sourceField, identities, records, resolve, matches);
-          const right = recordQueryValue(target, candidate, join.relatedField, identities, records, resolve, matches);
-          if (left == null || right == null) return false;
-          if (join.op === "contains") return Array.isArray(left) && left.includes(right);
-          if (join.op === "containedBy") return Array.isArray(right) && right.includes(left);
-          return canonicalJson(left) === canonicalJson(right);
-        }),
-    )
-    .sort((a, b) => compareQueryValues(a.recordId, b.recordId))[0];
+  const joins = lookup.on.map((join) => ({
+    ...join,
+    value: recordQueryValue(index, record, join.sourceField, identities, records, resolve, matches),
+  }));
+  const selected = firstMatching(records, relatedRecords(records, target, joins, identities), (candidate) =>
+    joins.every((join) => {
+      const left = join.value;
+      const right = recordQueryValue(target, candidate, join.relatedField, identities, records, resolve, matches);
+      if (left == null || right == null) return false;
+      if (join.op === "contains") return Array.isArray(left) && left.includes(right);
+      if (join.op === "containedBy") return Array.isArray(right) && right.includes(left);
+      return canonicalJson(left) === canonicalJson(right);
+    }),
+  );
   return selected ? recordQueryValue(target, selected, lookup.field, identities, records, resolve, matches) : undefined;
 };
 
@@ -79,16 +112,12 @@ const breadcrumbValue = (
     if (typeof label === "string") labels.push(label);
     const parent = recordQueryValue(index, current, index.hierarchy.parentField, identities, records, resolve, matches);
     if (parent == null) break;
-    current = records
-      .filter(
-        (candidate) =>
-          !candidate.deleted &&
-          indexedRecordMatches(index, candidate, records) &&
-          (!index.identity || Boolean(recordQueryIdentity(index, candidate, identities))) &&
-          recordQueryValue(index, candidate, index.hierarchy!.idField, identities, records, resolve, matches) ===
-            parent,
-      )
-      .sort((a, b) => compareQueryValues(a.recordId, b.recordId))[0];
+    const id = index.hierarchy.idField;
+    current = firstMatching(
+      records,
+      relatedRecords(records, index, [{ relatedField: id, value: parent }], identities),
+      (candidate) => recordQueryValue(index, candidate, id, identities, records, resolve, matches) === parent,
+    );
   }
   return labels.length ? labels.reverse().join(index.hierarchy.separator) : undefined;
 };

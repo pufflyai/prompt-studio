@@ -44,7 +44,7 @@ export const personalWorkspaceSessionCondition = (
           and w.value->'device'->>'ownerId' = ${login.accountId}
           and w.value->'device'->>'id' <> ${login.deviceId}
           and w.value->>'project_id' = ${owner.workbenchId}
-          and coalesce(w.value->>'archived', 'false') = 'false' and w.value->>'deleted_at' is null
+          and ${dialectExpression(sql`coalesce(w.value->>'archived', 'false') = 'false'`, sql`NOT coalesce(w.value->>'archived',0)`)} and w.value->>'deleted_at' is null
           and (${personalAnchorCondition(owner.workbenchId, anchor, sql`w.value`)}
             or ${workspaceAnchorCondition(owner.workbenchId, anchor, sql`select w.value->>'id'`)})
         union

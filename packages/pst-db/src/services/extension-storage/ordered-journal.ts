@@ -227,7 +227,7 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
         const result = await tx.execute(sql`
           SELECT operation_id,local_sequence FROM operations
           WHERE owner_id=${storageOwnerKey(owner)} AND envelope IS NOT NULL AND settled_epoch IS NULL
-            AND ${dialectExpression(sql`touches && ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(recordIds.slice(offset, offset + 1_000))}::jsonb))`, sql`EXISTS(SELECT 1 FROM json_each(array_json(touches)) touched INNER JOIN json_each(${JSON.stringify(recordIds.slice(offset, offset + 1000))}) requested ON requested.value=touched.value)`)}
+            AND ${dialectExpression(sql`touches && ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(recordIds.slice(offset, offset + 1_000))}::jsonb))`, sql`EXISTS(SELECT 1 FROM json_each(touches) touched INNER JOIN json_each(${JSON.stringify(recordIds.slice(offset, offset + 1000))}) requested ON requested.value=touched.value)`)}
             AND local_sequence>${options.after ?? 0}
           ORDER BY local_sequence LIMIT ${limit}`);
         for (const row of result.rows as { operation_id: string; local_sequence: number | string }[])

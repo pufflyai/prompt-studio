@@ -111,7 +111,7 @@ export const orderedProjectionFacets = async (
           ids.map((id) => sql`${id}`),
           sql`, `,
         )}]::text[]`,
-            sql`SELECT DISTINCT touched.value AS record_id FROM operations JOIN json_each(array_json(touches)) touched
+            sql`SELECT DISTINCT touched.value AS record_id FROM operations JOIN json_each(touches) touched
  WHERE owner_id=(SELECT id FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId}) AND envelope IS NOT NULL AND settled_epoch IS NULL AND touched.value IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
           ),
         )

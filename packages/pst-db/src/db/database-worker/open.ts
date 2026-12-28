@@ -153,7 +153,7 @@ export const createDbInWorker = async (
   const db = drizzle(pglite, { schema });
   const { path, unadmittedOwners, projectionRefusals } = ready;
   // This handle publishes files through the same SQL transaction queue as the worker.
-  attachFiles(db, path, indexNodesPath);
+  attachFiles(db, path, indexNodesPath).startCollector();
   for (const { owner, cause } of unadmittedOwners) retainUnadmittedOwner(db, owner, deserializeDatabaseError(cause));
   if (projectionRefusals) attachArtifactProjectionRefusals(db, projectionRefusals);
   return {

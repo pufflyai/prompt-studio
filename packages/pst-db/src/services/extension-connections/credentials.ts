@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { SavedExtensionSignIn } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { credentials } from "../../db/schemas/credentials";
+import { isSqlite } from "../../db/sqlite/driver";
 export interface CredentialKey {
   extensionId: string;
   contributionId: string;
@@ -116,7 +117,12 @@ export const createExtensionCredentialsDBService = (db: Client) => {
           created_at: stamp,
         })
         .onConflictDoUpdate({
-          target: [credentials.extension_id, credentials.contribution_id, credentials.project_id],
+          ...(isSqlite(db) && input.projectId === null
+            ? {
+                target: [credentials.extension_id, credentials.contribution_id],
+                targetWhere: isNull(credentials.project_id),
+              }
+            : { target: [credentials.extension_id, credentials.contribution_id, credentials.project_id] }),
           set: values,
         })
         .returning();
