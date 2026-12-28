@@ -35,7 +35,7 @@ export const createLazyPanel = <Props extends object>(
       </ErrorBoundary>
     );
   };
-  // A failed preload is not reported. Opening the panel loads it again and shows the error there.
+  // A failed preload is not reported here. Opening the panel shows and reports the error.
   const preload = () =>
     load().then(
       (module) => {

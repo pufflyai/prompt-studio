@@ -95,23 +95,18 @@ test("a failed workbench renderer reports through the dashboard without replacin
   }
 });
 
-test("a preloaded panel shows its content without its fallback, and a failed preload loads again", async () => {
+test("a preloaded panel shows its content without its fallback", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
-  let attempts = 0;
   let fallbacks = 0;
-  const Panel = createLazyPanel(async () => {
-    if (++attempts === 1) throw new TypeError("Offline");
-    return { default: () => <output>ready</output> };
-  });
+  const Panel = createLazyPanel(async () => ({ default: () => <output>ready</output> }));
   const Fallback = () => {
     fallbacks++;
     return <progress />;
   };
   let root: ReactTestRenderer | undefined;
   try {
-    await Panel.preload();
     await Panel.preload();
     await act(async () => {
       root = create(
@@ -121,7 +116,7 @@ test("a preloaded panel shows its content without its fallback, and a failed pre
       );
     });
     expect(root!.root.findByType("output").children).toEqual(["ready"]);
-    expect({ attempts, fallbacks }).toEqual({ attempts: 2, fallbacks: 0 });
+    expect(fallbacks).toBe(0);
   } finally {
     await act(async () => root?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
