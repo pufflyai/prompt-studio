@@ -18,7 +18,7 @@ const endpoint = (owners: Map<number, RecordOwner>, ownerId: number, type: strin
   return { extensionId: canonicalExtensionId(owner.extensionId), type, id };
 };
 const itemId = (targets: Targets, resource: Endpoint) => {
-  const row = targets.resolve(resource);
+  const row = targets.resolve({ extensionId: resource.extensionId, id: resource.id, kind: resource.type });
   if (!row || row.deleted) throw new Error("Missing legacy link item");
   return recordId(resource.extensionId, row.id);
 };
