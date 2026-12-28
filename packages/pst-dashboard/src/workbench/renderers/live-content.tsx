@@ -1,6 +1,6 @@
-import { Button } from "@chakra-ui/react";
+import { Button, IconButton } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { ActionLayout } from "@pstdio/ui";
+import { ActionLayout, Tooltip } from "@pstdio/ui";
 import type { WorkbenchPanelInstance, WorkbenchPanelRenderInput } from "../model";
 import { placementRowAction } from "../shell/shared/placement-menu-actions";
 import { usePlacementTab } from "../shell/shared/use-placement-tab";
@@ -27,17 +27,23 @@ const LiveControls = ({ input, viewId, placement }: LiveControlsProps) => {
   return snapshot.content?.map((group) =>
     group.rows.map((row) => {
       const item = placementRowAction(workbench, row, resource, context, invocation);
+      const button = {
+        size: "xs",
+        variant: "ghost",
+        "aria-label": item.label,
+        "aria-pressed": item.isSelected,
+        disabled: item.isDisabled || !row.action,
+        onClick: item.onClick,
+      } as const;
+      // The header of a popover is narrow, so an icon stands for its action there.
+      if (input.statusBar && item.icon)
+        return (
+          <Tooltip key={JSON.stringify([group.id, row.id])} content={item.label}>
+            <IconButton {...button}>{item.icon}</IconButton>
+          </Tooltip>
+        );
       return (
-        <Button
-          key={JSON.stringify([group.id, row.id])}
-          size="xs"
-          variant="ghost"
-          aria-label={item.label}
-          title={group.label}
-          aria-pressed={item.isSelected}
-          disabled={item.isDisabled || !row.action}
-          onClick={item.onClick}
-        >
+        <Button key={JSON.stringify([group.id, row.id])} {...button} title={group.label}>
           <ActionLayout layout={item.actionLayout} icon={item.icon} label={item.label} />
         </Button>
       );

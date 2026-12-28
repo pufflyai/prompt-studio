@@ -18,7 +18,7 @@ Install the SDK version that matches your Prompt Studio app, such as `bun add @p
 | --- | --- |
 | `@pstdio/sdk/extensions` | Contribution helpers, typed refs, command and renderer contexts, storage contracts, and the webview client |
 | `@pstdio/sdk/extensions/keyboard` | Keyboard forwarding for managed webviews and nested frames |
-| `@pstdio/sdk/extensions/components` | JSX helpers such as `renderView`, `Action` and `Live` for [composed views](../../guides/extensions/0013-compose-a-view.md). Requires a preview SDK and host with extension API 0.7.0. Stable 0.53.0 lacks this entry. |
+| `@pstdio/sdk/extensions/components` | Components such as `Table`, `Kanban`, `Panel` and `Action` for [composed views](../extensions/0036-composed-views.md). Requires a preview SDK and host with extension API 0.7.0. Stable 0.53.0 lacks this entry. |
 | `@pstdio/sdk/extensions/react` | React Query hooks for webviews: `useCommandQuery` and `useCommandMutation` |
 | `@pstdio/sdk/client` | The HTTP client for the Prompt Studio API: `createClient` and `PstdioApiError` |
 | `@pstdio/sdk/api` | HTTP request and response types |
@@ -47,4 +47,4 @@ People who build their own host app on the workbench should read the [Workbench]
 
 Mode authors can declare independent panel capabilities through `ModeRegionSettings`: `canOpen`, `canClose`, `acceptsTabs`, `movable`, `resizable` and Side `floatable`. The SDK and host release must ship before extension adoption. Published `collapsible`, `floatingPanels` and header behavior remain compatible during deprecation. See [modes and layout](../extensions/0009-modes-and-layout.md#panel-policy).
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

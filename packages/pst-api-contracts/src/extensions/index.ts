@@ -26,6 +26,7 @@ export * from "./placement-metadata";
 export * from "./process-environment";
 export * from "./related-resource-opening";
 export * from "./renderers";
+export { resourceActionSchema } from "./resource-actions";
 export * from "./settings";
 export * from "./targets";
 export * from "./upgrade-review";

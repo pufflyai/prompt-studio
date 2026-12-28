@@ -59,7 +59,7 @@ test("legacy Markdown uses public text admission and shares edits and chrome pre
       publisher: "paper",
       version: "1.0.0",
       type: "module",
-      main: "./extension.ts",
+      main: "./extension.tsx",
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
   );

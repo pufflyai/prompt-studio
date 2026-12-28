@@ -57,9 +57,25 @@ export const viewActions = (
       return [{ item, own, key: JSON.stringify([commandId, subject]) }];
     });
   });
+  const offered = resource && !viewId && !buttons ? workbench.resources.listActions() : [];
+  const resourceActions = offered.flatMap((action) => {
+    if (action.resource.id !== resource?.type) return [];
+    if (action.resource.extensionId !== (resource.extensionId ?? "pstdio")) return [];
+    if (action.when && !matches(action.when)) return [];
+    const commandId = commandRefId(action.command);
+    const item = {
+      id: action.id,
+      commandId,
+      label: action.label ? text(action.label) : undefined,
+      icon: action.icon,
+      readOnly: !!action.disabledWhen && matches(action.disabledWhen),
+      disabledReason: action.disabledReason ? text(action.disabledReason) : undefined,
+    };
+    return [{ item, own: false, key: JSON.stringify([commandId, "resource"]) }];
+  });
   // Views that share a wrapper declare the same action. List it once, and prefer the current view's own.
   const listed = new Set(actions.filter(({ own }) => own).map(({ key }) => key));
-  return actions.flatMap(({ item, own, key }) => {
+  return [...resourceActions, ...actions].flatMap(({ item, own, key }) => {
     if (!own && listed.has(key)) return [];
     listed.add(key);
     return [item];

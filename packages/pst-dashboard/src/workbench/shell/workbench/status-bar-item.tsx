@@ -78,7 +78,7 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
   const ids = items.filter((entry) => entry.slot === item?.slot).map((entry) => entry.id);
   const drag = useDraggable({ id, disabled: !sortable });
   const target = useDroppable({ id, disabled: !sortable, data: { slot: item?.slot, itemId: id } });
-  const title = placement.title ?? id;
+  const title = registered?.label ?? placement.title ?? id;
   const canDrag = (surface: Element, target: Element) =>
     sortable &&
     surface.contains(target) &&

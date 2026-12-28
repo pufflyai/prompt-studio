@@ -1,30 +1,15 @@
 import { Stack } from "@chakra-ui/react";
-import type { GuestHost } from "@pstdio/sdk/extensions";
-import { composeView, Row } from "@pstdio/sdk/extensions/components";
+import type { GuestHost, ViewPresentation } from "@pstdio/sdk/extensions";
 import { createReactView } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme, ViewComposition } from "@pstdio/ui";
 import { Board } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
 
-const presentation = composeView(
-  "kanban",
-  ({ toolbar, content, dialog }) => (
-    <>
-      {toolbar}
-      {content}
-      {dialog}
-    </>
-  ),
-  ({ heading, title, properties }) => (
-    <>
-      <Row>
-        {title}
-        {heading}
-      </Row>
-      {properties}
-    </>
-  ),
-);
+const presentation: ViewPresentation = {
+  kind: "kanban",
+  layout: ["toolbar", "content", "dialog"],
+  card: [{ direction: "row", children: ["title", "heading"] }, "properties"],
+};
 const entry = createReactView<{ title: string }>(({ props }) => {
   const [actions, setActions] = useState<string[]>([]);
   const record = (action: string) => setActions((current) => [...current, action]);

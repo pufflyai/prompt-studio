@@ -327,6 +327,8 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
     }
     disposables.push(...registerStatusBarItems(input));
     disposables.push(...registerResourceKinds(input));
+    if (input.metadata.resourceActions?.length)
+      disposables.push(input.workbench.resources.registerActions(input.metadata.resourceActions));
     disposables.push(...registerModes(input));
     disposables.push(...registerResourcePageMenus(input));
     disposables.push(...registerModePlacements(input));

@@ -35,39 +35,40 @@ export const viewPresentationSchema: z.ZodType<ViewPresentation> = z
   .refine(isViewPresentation);
 
 const id = z.string().min(1);
-const ref = <T extends string>(kind: T) => z.strictObject({ id, kind: z.literal(kind), extensionId: id.optional() });
+export const localRefOf = <T extends string>(kind: T) =>
+  z.strictObject({ id, kind: z.literal(kind), extensionId: id.optional() });
 const conditionValue = z.union(
   [z.string(), z.number(), z.boolean(), z.null()],
   "Expected a string, number, boolean or null",
 );
-const condition = z.strictObject({ metadata: z.record(z.string(), conditionValue) }).optional();
+export const actionConditionSchema = z.strictObject({ metadata: z.record(z.string(), conditionValue) }).optional();
 export const viewChildSchema: z.ZodType<Exclude<ViewChild, { kind: "live" }> | { kind: "live" }> = z.discriminatedUnion(
   "kind",
   [
     z.strictObject({ kind: z.literal("body") }),
     z.strictObject({ kind: z.enum(["views", "filters", "spacer", "activity"]) }),
     z.strictObject({ kind: z.literal("live") }),
-    z.strictObject({ kind: z.literal("include"), view: ref("view") }),
+    z.strictObject({ kind: z.literal("include"), view: localRefOf("view") }),
     z.strictObject({
       kind: z.literal("action"),
-      command: ref("command"),
+      command: localRefOf("command"),
       subject: z.union(
-        [ref("resource-kind"), z.enum(["selection", "view"])],
+        [localRefOf("resource-kind"), z.enum(["selection", "view"])],
         'Expected "view", "selection" or a resource kind reference',
       ),
       icon: z.string().optional(),
       label: localizableStringSchema.optional(),
       variant: z.literal("primary").optional(),
-      placement: z.enum(["header", "floating"]).optional(),
+      placement: z.enum(["header", "floating", "page"]).optional(),
       layout: actionLayoutSchema,
-      when: condition,
-      disabledWhen: condition,
+      when: actionConditionSchema,
+      disabledWhen: actionConditionSchema,
       disabledReason: localizableStringSchema.optional(),
     }),
     z.strictObject({
       kind: z.literal("panel"),
       id,
-      view: ref("view"),
+      view: localRefOf("view"),
       side: z.enum(["left", "right"]),
       defaultOpen: z.boolean().optional(),
       toggle: z.enum(["header", "floating"]).optional(),

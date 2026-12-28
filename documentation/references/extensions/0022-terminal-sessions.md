@@ -10,24 +10,26 @@ The host terminal panel runs shells in a PTY (pseudo-terminal).
 
 ## Native terminal views
 
-Declare a terminal with `defineView` from `@pstdio/sdk/extensions`. This needs
-extension API 0.4.0 or later and a host advertising `view.terminal.v1`. Hosts missing this capability
+Show a terminal with the `Terminal` component in a [composed view](0036-composed-views.md). This needs
+a host advertising `view.terminal.v1`. Hosts missing this capability
 report the ordinary `extension_host_capability_missing` diagnostic. Hosts without
 a PTY supervisor reject opening the session. The SDK and compatible host must
 be released before a production extension adopts this declaration.
 
-```ts
+```tsx
 const shell = defineView({
   id: "shell",
   title: "Shell",
   body: {
-    kind: "terminal",
-    session: (_ctx, { renderer }) => ({
-      workspaceId: renderer.resource?.type === "workspace"
-        ? renderer.resource.id
-        : undefined,
-      env: { TOOL_NAME: "my-console" },
-    }),
+    kind: "composed",
+    render: () => (
+      <Terminal
+        session={(_ctx, { renderer }) => ({
+          workspaceId: renderer.resource?.type === "workspace" ? renderer.resource.id : undefined,
+          env: { TOOL_NAME: "my-console" },
+        })}
+      />
+    ),
   },
 });
 ```
@@ -91,4 +93,4 @@ Existing projects adopt the extracted default tool once. Its host-local adoption
 
 The host retains hidden compatibility for `workbench.terminal.open` and `dashboard.openWorkspaceTerminal`, delegating to the installed tool. Saved host-terminal tabs migrate to its ordinary placement while preserving their title, workspace and chosen region. The exported workbench terminal module and helper are deprecated for existing embedders; the dashboard uses the installed tool.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

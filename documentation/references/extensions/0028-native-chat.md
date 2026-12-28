@@ -1,23 +1,27 @@
 # Native chat views
 
-The native `chat` view body renders the shared conversation and composer in the
-workbench document. It loads no extension React code, webview or guest runtime.
-It needs API 0.4.0 or later.
+The `Chat` component renders the shared conversation and composer in the
+workbench document. Use it in a [composed view](0036-composed-views.md).
 
-```ts
+```tsx
 import { defineView } from "@pstdio/sdk/extensions";
+import { Chat } from "@pstdio/sdk/extensions/components";
 
 const conversation = defineView({
   id: "conversation",
   title: "Conversation",
   body: {
-    kind: "chat",
-    draftKey: "compose",
-    initial: { messages: [], values: {} },
-    query: async () => ({ messages: [] }),
-    onAction: async () => {
-      throw new Error("Connect conversation actions to your tool before use.");
-    },
+    kind: "composed",
+    render: () => (
+      <Chat
+        draftKey="compose"
+        initial={{ messages: [], values: {} }}
+        query={async () => ({ messages: [] })}
+        onAction={async () => {
+          throw new Error("Connect conversation actions to your tool before use.");
+        }}
+      />
+    ),
   },
 });
 ```
@@ -376,4 +380,4 @@ ordinary callers continue to recall from `messages` by default.
 Edits made while provider storage loads already belong to the live draft; they are
 not replayed as saved control overrides over a newer query result.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*
