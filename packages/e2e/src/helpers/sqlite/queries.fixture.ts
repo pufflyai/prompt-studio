@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import type { openRecordStore } from "pst-db/test-fixtures";
 import { encodeQueryCursor, prepareRecordQuery, requestedRecordIndex, typedFieldValue } from "pst-sync/records";
 import type {
@@ -32,6 +33,13 @@ export function boardQueries(
     return index;
   };
   const validate = (q: StorageRecordQuery) => {
+    if (
+      q.index === "ticket-missing-position" &&
+      !isDeepStrictEqual(q.where, { field: "position", op: "in", value: [null, ""] })
+    )
+      throw Error("Unsupported position probe");
+    if (q.index === "ticket-view" && q.limit !== 0) throw Error("Unsupported view");
+
     if (q.related || q.textOrder || q.dependencyOrder || q.offset || Object.keys(q.formats ?? {}).length)
       throw Error("Unsupported query");
   };

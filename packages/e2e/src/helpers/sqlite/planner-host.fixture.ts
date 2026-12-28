@@ -154,13 +154,12 @@ export function openProject(root: string) {
           if (type !== "project" || id !== projectId) throw Error("Unsupported scope");
           const save = (group: GroupCommit) => {
             for (const edit of group.edits) {
+              const status = edit.set?.["/statusId"];
               if (
                 !edit.recordId.startsWith(namespace("ticket:").slice(0, -2)) ||
-                edit.deleted !== undefined ||
-                edit.replace !== undefined ||
-                edit.asset !== undefined ||
-                edit.shared ||
-                edit.text
+                Object.keys(edit).some((key) => !["recordId", "expectedRevision", "set"].includes(key)) ||
+                Object.keys(edit.set ?? {}).length !== 1 ||
+                !DEFAULT_STATUSES.some((option) => option.id === status)
               )
                 throw Error("Unsupported fixture edit");
             }
@@ -168,9 +167,8 @@ export function openProject(root: string) {
           return {
             ...db.commands,
             ...boardQueries(db, core, owner),
-            commit: async (group: GroupCommit) => {
-              save(group);
-              return db.commands.commit(group);
+            commit: async () => {
+              throw Error("Unsupported unconditional save");
             },
             commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
               save(group);
@@ -182,6 +180,13 @@ export function openProject(root: string) {
     },
   };
   const deps = {
+    // The local fixture has no managed publication service. Never grant
+    // permission for a write that needs it.
+    accountService: {
+      readCachedManagedProjectPolicy: async () => {
+        throw Error("Unsupported publication check");
+      },
+    },
     extensionStorageService: service,
     extensionService: {
       getProjectExtensionInstance: async (id: string, key: string) =>

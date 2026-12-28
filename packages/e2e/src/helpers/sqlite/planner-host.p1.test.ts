@@ -47,3 +47,40 @@ test("the isolated SDK host discovers a generated project, filters, edits and re
     rmSync(root, { recursive: true, force: true });
   }
 }, 30000);
+
+test("the project refuses unsupported writes and unsupported probes without reporting empty results", async () => {
+  const root = mkdtempSync(join(tmpdir(), "planner-unsupported-"));
+  try {
+    await createProject(root, 1);
+    using host = openProject(root);
+    const { storage, page } = host.connect("p", "pstdio.planner");
+    await page();
+    const id = storage.records.id("ticket:row-0");
+    const saved = await storage.records.read(id);
+    const set = { "/shorthand": "P-999" };
+    const attempt = storage.records.commitIfCurrent({
+      operationId: "renumber",
+      edits: [{ recordId: id, set, expectedRevision: saved.revision }],
+    });
+    const probe = storage.records.query({ index: "ticket-missing-position", fields: ["id"], limit: 1 });
+    const outcomes = await Promise.allSettled([attempt, probe]);
+    expect(outcomes.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    const invalid: Parameters<typeof storage.records.commitIfCurrent>[0]["edits"] = [
+      { recordId: id, expectedRevision: saved.revision, set: { "": "invalid" } },
+      { recordId: id, expectedRevision: saved.revision, unset: ["/statusId"] },
+      { recordId: id, expectedRevision: saved.revision, set: { "/statusId": "unknown" } },
+    ];
+    for (const change of invalid) {
+      await expect(storage.records.commitIfCurrent({ operationId: "invalid", edits: [change] })).rejects.toThrow(
+        "Unsupported fixture edit",
+      );
+    }
+    await expect(
+      storage.records.commit({ operationId: "unconditional", edits: [{ recordId: id, set: { "/statusId": "done" } }] }),
+    ).rejects.toThrow("Unsupported publication");
+    expect(await storage.records.read(id)).toEqual(saved);
+    expect(host.pending(10)).toHaveLength(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);
