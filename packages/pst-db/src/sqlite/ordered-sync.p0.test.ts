@@ -278,3 +278,32 @@ test("a grouped delete does not charge old tombstones against the write limit", 
   expect(f.a.page(1).rows).toHaveLength(0);
   expect(f.b.page(1).rows).toHaveLength(0);
 }, 30000);
+
+test("a skipped creation never sends a later fragment as a new record", async () => {
+  using f = await setup();
+  const sender = await f.connect(f.a);
+  const peer = await f.connect(f.b);
+  await f.a.commit(seed);
+  await sender.push();
+  await sender.pull();
+  await peer.pull();
+  await f.b.commit({
+    operationId: "parent",
+    edits: [
+      { recordId: "r", set: { "/title": "local" } },
+      { recordId: "child", replace: { title: "child" } },
+    ],
+  });
+  await f.b.commit({ operationId: "later", edits: [{ recordId: "child", set: { "/status": "modified" } }] });
+  await f.a.commit({ operationId: "remote", edits: [{ recordId: "r", set: { "/title": "remote" } }] });
+  await sender.push();
+  await peer.pull();
+  await peer.push();
+  await peer.pull();
+  expect(peer.replaced("parent").some((skip) => skip.recordId === "child" && skip.whole)).toBe(true);
+  expect((await f.b.read("child")).exists).toBe(false);
+  await expect(peer.push()).rejects.toThrow("missing base");
+  expect(f.b.pending(10).map((operation) => operation.operationId)).toEqual(["later"]);
+  await sender.pull();
+  expect((await f.a.read("child")).exists).toBe(false);
+});

@@ -71,8 +71,28 @@ export function dependencies(db: Database, operation: OrderedOperation, latest?:
   }
   return known;
 }
+function replaced(db: Database, id: string) {
+  const row = db.query<{ skipped: string | null }, [string]>("SELECT skipped FROM decisions WHERE id=?").get(id);
+  return row?.skipped ? (JSON.parse(row.skipped) as OrderedSkip[]) : [];
+}
+
+// A whole group can be accepted while its child creation was skipped.
+// Do not turn a later field edit into a new partial record. Keep the edit for review.
+function missingBase(db: Database, operation: OrderedOperation, latest?: { id: string; skipped: OrderedSkip[] }) {
+  for (const edit of operation.edits) {
+    const root = edit.base?.stamps[""];
+    if (!edit.base?.exists || !root) continue;
+    const [kind, id] = JSON.parse(root);
+    if (kind !== "pending") continue;
+    const skipped = latest?.id === id ? latest!.skipped : replaced(db, id);
+    if (skipped.some((row) => row.whole && row.recordId === edit.recordId)) return true;
+  }
+  return false;
+}
+
 function admissionFor(db: Database, epoch: string, operation: OrderedOperation) {
   structured(operation);
+  if (missingBase(db, operation)) throw Error("Pending edit has a missing base");
   const known = dependencies(db, operation);
   if (known.size !== operationDependencies(operation).size) return;
   return {
@@ -102,11 +122,15 @@ async function replay(
   canonical: Map<string, OrderedRecord>,
   remaining: OrderedOperation[],
   latest: OrderedDecision,
+  skipped: OrderedSkip[],
 ) {
   const visible = new Map(canonical);
   const suppressed = new Set<string>();
   for (const other of remaining) {
-    if ([...operationDependencies(other).keys()].some((id) => suppressed.has(id))) {
+    if (
+      missingBase(db, other, { id: latest.operationId, skipped }) ||
+      [...operationDependencies(other).keys()].some((id) => suppressed.has(id))
+    ) {
       suppressed.add(other.operationId);
       continue;
     }
@@ -136,11 +160,12 @@ async function reconcile(store: Store, admission: OrderedAdmission, identity: st
     const result = known.get(dep.operationId);
     if (result?.fingerprint !== dep.fingerprint || result.epoch !== dep.epoch) throw Error("Incorrect dependency");
   }
+  if (missingBase(db, operation)) throw Error("Downloaded edit has a missing base");
   const { ids, canonical, remaining } = readOverlap(db, operation);
   const result = await applyBoundedOrderedOperation(canonical, operation, epoch, undefined, known);
   if (assetsFor(result.records, operation).length) throw Error("Unsupported structured asset");
   for (const record of result.records) canonical.set(record.recordId, record);
-  const visible = await replay(db, canonical, remaining, result.decision);
+  const visible = await replay(db, canonical, remaining, result.decision, result.skipped);
   return () => {
     settle(db, identity, result.decision, operation, canonical, result.skipped);
     for (const id of ids) store.replace(id, visible.get(id));
@@ -208,14 +233,10 @@ export function orderedStream(store: Store) {
         if (!more) return;
       }
     };
-    const replaced = (id: string) => {
-      const row = db.query<{ skipped: string | null }, [string]>("SELECT skipped FROM decisions WHERE id=?").get(id);
-      return row?.skipped ? (JSON.parse(row.skipped) as OrderedSkip[]) : [];
-    };
     const refused = (id: string) => {
       const row = db.query<{ rejected: string | null }, [string]>("SELECT rejected FROM decisions WHERE id=?").get(id);
       return row?.rejected ? (JSON.parse(row.rejected) as OrderedOperation) : undefined;
     };
-    return { push, pull, cursor, refused, replaced };
+    return { push, pull, cursor, refused, replaced: (id: string) => replaced(db, id) };
   };
 }
