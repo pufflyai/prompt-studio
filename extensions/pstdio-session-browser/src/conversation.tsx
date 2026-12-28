@@ -55,10 +55,10 @@ export const conversation = defineView({
           onAction={act}
         />
         <Action subject="selection" command={askAgent.ref} icon="sparkles" />
-        {/* The composer of a new session has no use for these, so it keeps the height of their row. */}
+        {/* The Sessions page starts with a composer that has no session yet, so it keeps the height of this row. */}
         <Live>
           {(_ctx, { renderer }) =>
-            renderer.resource?.type === "session" && (
+            renderer.resource && (
               <>
                 <Action id="new-session" command={newInViewer.ref} icon="message-circle" />
                 <Action id="switch-session" command={switchConversation.ref} icon="search" />

@@ -39,9 +39,9 @@ test("New session in an existing viewer starts a draft immediately with its work
     return content.flatMap((group) => group.rows.map((row) => row.id));
   };
   expect(await buttons(resource)).toEqual(["new-session", "switch-session"]);
-  // A composer shows no buttons, so its header takes no height.
+  expect(await buttons({ type: "session-draft", id: "draft" })).toEqual(["new-session", "switch-session"]);
+  // The composer of the Sessions page has no session yet, so its header takes no height.
   expect(await buttons()).toEqual([]);
-  expect(await buttons({ type: "session-draft", id: "draft" })).toEqual([]);
   const command = extension.commands?.find((command) => command.id === newInViewer.id);
   if (!command) throw new Error("The provider must declare its New session action.");
   // The view action needs no form; workspace/device come from its captured resource.
