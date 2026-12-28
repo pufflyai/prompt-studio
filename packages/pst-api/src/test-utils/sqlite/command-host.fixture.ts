@@ -35,7 +35,7 @@ function changes(root: string) {
   return entries;
 }
 
-export async function openCommandProject(root: string) {
+export async function openCommandOwner(root: string) {
   const host = openProject(root, "local");
   try {
     const access = host.connect(projectId, extensionId);
@@ -47,60 +47,11 @@ export async function openCommandProject(root: string) {
       entries[Symbol.dispose]();
       throw error;
     }
-    const resource = (id: string) => ({ projectId, extensionId, type: "ticket", id });
-    const check = () => {
-      if (!host.work.canRead(projectId)) throw Error("Unavailable owner");
-    };
-    const move = async (id: string, status: string) =>
-      host.work.run(projectId, async () => {
-        check();
-        await delivery.recover();
-        let activityId: string | undefined;
-        const writer = delivery.writer(id, access);
-        const ctx = {
-          projectId,
-          extensionId,
-          storage: writer.storage,
-          resources: access.resources,
-          settings: access.settings([]),
-          activity: {
-            async publish(ref: ResourceRef, input: PublishResourceActivity) {
-              if (
-                ref.projectId !== projectId ||
-                ref.extensionId !== extensionId ||
-                ref.type !== "ticket" ||
-                ref.id !== id ||
-                input.kind !== "change"
-              )
-                throw Error("Invalid change");
-              const entry = await writer.publish();
-              activityId = entry.id;
-              return entry;
-            },
-          },
-          events: {
-            async emit(_event: unknown, value: { ticketId?: string }) {
-              if (value.ticketId !== id) throw Error("Unexpected event");
-              host.eventBus.emit("planner", "set", { ticketId: id, activityId });
-            },
-          },
-        };
-        const ticket = await updateTicketCommand.run(ctx as unknown as Parameters<typeof updateTicketCommand.run>[0], {
-          id,
-          status,
-        });
-        return { ticket, activityId };
-      });
     return {
-      ...access,
-      eventBus: host.eventBus,
-      work: host.work,
-      move,
-      api: host.api,
-      async change(id: string, key: string) {
-        check();
-        return entries.get(resource(id), key);
-      },
+      host,
+      access,
+      entries,
+      delivery,
       [Symbol.dispose]() {
         entries[Symbol.dispose]();
         host[Symbol.dispose]();
@@ -110,4 +61,65 @@ export async function openCommandProject(root: string) {
     host[Symbol.dispose]();
     throw error;
   }
+}
+
+export async function openCommandProject(root: string) {
+  const owner = await openCommandOwner(root);
+  const { host, access, entries, delivery } = owner;
+  const resource = (id: string) => ({ projectId, extensionId, type: "ticket", id });
+  const check = () => {
+    if (!host.work.canRead(projectId)) throw Error("Unavailable owner");
+  };
+  const move = async (id: string, status: string) =>
+    host.work.run(projectId, async () => {
+      check();
+      await delivery.recover();
+      let activityId: string | undefined;
+      const writer = delivery.writer(id, access);
+      const ctx = {
+        projectId,
+        extensionId,
+        storage: writer.storage,
+        resources: access.resources,
+        settings: access.settings([]),
+        activity: {
+          async publish(ref: ResourceRef, input: PublishResourceActivity) {
+            if (
+              ref.projectId !== projectId ||
+              ref.extensionId !== extensionId ||
+              ref.type !== "ticket" ||
+              ref.id !== id ||
+              input.kind !== "change"
+            )
+              throw Error("Invalid change");
+            const entry = await writer.publish();
+            activityId = entry.id;
+            return entry;
+          },
+        },
+        events: {
+          async emit(_event: unknown, value: { ticketId?: string }) {
+            if (value.ticketId !== id) throw Error("Unexpected event");
+            host.eventBus.emit("planner", "set", { ticketId: id, activityId });
+          },
+        },
+      };
+      const ticket = await updateTicketCommand.run(ctx as unknown as Parameters<typeof updateTicketCommand.run>[0], {
+        id,
+        status,
+      });
+      return { ticket, activityId };
+    });
+  return {
+    ...access,
+    eventBus: host.eventBus,
+    work: host.work,
+    move,
+    api: host.api,
+    async change(id: string, key: string) {
+      check();
+      return entries.get(resource(id), key);
+    },
+    [Symbol.dispose]: owner[Symbol.dispose],
+  };
 }

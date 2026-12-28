@@ -134,8 +134,18 @@ starting another move retries pending requests with their original keys and
 labels. A failed retry blocks the command host until the journal works again.
 Readers may see a changed ticket before its Activity appears. Recovery records
 the delivery time and does not replay the local event.
-The test does not dispatch through the installed command runtime, enforce
-account permissions or support attachments.
+The direct test calls the command in process. A separate worker test loads
+the workspace Planner package with the project runtime catalog. The host
+dispatches the same API command, resolves the resource through Planner,
+checks Activity access and emits the extension change event. The normal
+Activity store uses a single lookup on the existing ordering index for
+retry detection. Batch identity and record reads accept at most 100 IDs.
+
+The catalog registers logical definitions in memory. Loading it adds no
+physical Planner indexes. Only the queries covered by the fixture work.
+The enabled source and local project are generated. The page read runs
+in process. The test excludes account permissions, installed upgrades,
+attachments, remote changes and the desktop.
 
 ### Local save decisions
 

@@ -49,21 +49,53 @@ export type ActivityStore = ReturnType<typeof createResourceActivityStore>;
 type ActivityRecords = Awaited<ReturnType<ReturnType<typeof createExtensionStorageDBService>["open"]>>["records"];
 type LockedActivityRecords = Parameters<Parameters<ActivityRecords["transaction"]>[0]>[0];
 
-interface EntryWriter {
-  read: LockedActivityRecords["read"];
-  commit(input: Parameters<LockedActivityRecords["commit"]>[0]): Promise<unknown>;
-  hasRetry(scope: string, retryKey: string): Promise<boolean>;
-}
-interface EntryRecords {
-  read: LockedActivityRecords["read"];
-  transaction<T>(run: (locked: EntryWriter) => Promise<T>): Promise<T>;
-}
+const replayActivity = async (
+  locked: LockedActivityRecords,
+  input: { receiptId: string; request: string; recordId: string; scope: string; retryKey: string },
+) => {
+  const receipt = await locked.read(input.receiptId);
+  if (receipt.exists) {
+    const previous = receipt.value as { request: string; id: string };
+    if (previous.request !== input.request) throw new Error("Activity key was reused with changed content.");
+    return locked.read(`entry/${previous.id}`);
+  }
+  // Content-derived IDs preserve both pieces of evidence after offline key reuse.
+  const existing = await locked.read(input.recordId);
+  if (existing.exists) return existing;
+  const previous = await locked.query({
+    index: "activity",
+    fields: [],
+    where: {
+      all: [
+        { field: "scope", op: "eq", value: input.scope },
+        { field: "retryKey", op: "eq", value: input.retryKey },
+      ],
+    },
+    limit: 1,
+  });
+  if (previous.records.length) throw new Error("Activity key was reused with changed content.");
+};
 
-export function activityEntries(
+/** Core-owned records use the same durable journals, indexed queries and Cloud sync as other shared resources. */
+export const createResourceActivityStore = (
+  service: ReturnType<typeof createExtensionStorageDBService>,
   projectId: string,
-  records: () => Promise<EntryRecords>,
-  content?: { stage(id: string, body: string): Promise<AssetReference>; read(asset: AssetReference): Promise<string> },
-) {
+  content?: {
+    assets: AssetStore;
+    stage(id: string, body: string): Promise<AssetReference>;
+    read(asset: AssetReference): Promise<string>;
+  },
+) => {
+  const owner = activityStorageOwner(projectId);
+  let opened: ReturnType<typeof service.open> | undefined;
+  let ready: Promise<void> | undefined;
+  const records = async () => {
+    opened ??= service.open({ owner, assets: content?.assets });
+    const store = (await opened).records;
+    ready ??= service.installIndexes([{ owner, definitions: resourceActivityIndexes, hostManaged: true }]);
+    await ready;
+    return store;
+  };
   const identity = (resource: ResourceRef) => {
     if (resource.projectId !== projectId || !resource.extensionId)
       throw new Error("Activity requires the complete resource identity.");
@@ -151,79 +183,6 @@ export function activityEntries(
     });
     return hydrate(result);
   };
-  return { identity, hydrate, get, append };
-}
-
-const replayActivity = async (
-  locked: EntryWriter,
-  input: { receiptId: string; request: string; recordId: string; scope: string; retryKey: string },
-) => {
-  const receipt = await locked.read(input.receiptId);
-  if (receipt.exists) {
-    const previous = receipt.value as { request: string; id: string };
-    if (previous.request !== input.request) throw new Error("Activity key was reused with changed content.");
-    return locked.read(`entry/${previous.id}`);
-  }
-  // Content-derived IDs preserve both pieces of evidence after offline key reuse.
-  const existing = await locked.read(input.recordId);
-  if (existing.exists) return existing;
-  if (await locked.hasRetry(input.scope, input.retryKey))
-    throw new Error("Activity key was reused with changed content.");
-};
-
-async function hasRetry(locked: LockedActivityRecords, scope: string, retryKey: string) {
-  const previous = await locked.query({
-    index: "activity",
-    fields: [],
-    where: {
-      all: [
-        { field: "scope", op: "eq", value: scope },
-        { field: "retryKey", op: "eq", value: retryKey },
-      ],
-    },
-    limit: 1,
-  });
-  return !!previous.records.length;
-}
-
-/** Core-owned records use the same durable journals, indexed queries and Cloud sync as other shared resources. */
-export const createResourceActivityStore = (
-  service: ReturnType<typeof createExtensionStorageDBService>,
-  projectId: string,
-  content?: {
-    assets: AssetStore;
-    stage(id: string, body: string): Promise<AssetReference>;
-    read(asset: AssetReference): Promise<string>;
-  },
-) => {
-  const owner = activityStorageOwner(projectId);
-  let opened: ReturnType<typeof service.open> | undefined;
-  let ready: Promise<void> | undefined;
-  const records = async () => {
-    opened ??= service.open({ owner, assets: content?.assets });
-    const store = (await opened).records;
-    ready ??= service.installIndexes([{ owner, definitions: resourceActivityIndexes, hostManaged: true }]);
-    await ready;
-    return store;
-  };
-  const { identity, hydrate, get, append } = activityEntries(
-    projectId,
-    async () => {
-      const store = await records();
-      return {
-        read: (id) => store.read(id),
-        transaction: (run) =>
-          store.transaction((locked) =>
-            run({
-              read: (id) => locked.read(id),
-              commit: (group) => locked.commit(group),
-              hasRetry: (scope, retryKey) => hasRetry(locked, scope, retryKey),
-            }),
-          ),
-      };
-    },
-    content,
-  );
   const unresolved = async (resource: ResourceRef) =>
     (
       await (

@@ -36,8 +36,9 @@ export function boardQueries(
   db: ReturnType<typeof openRecordStore>,
   owner: { workbenchId: string; extensionId: string },
   check: () => void,
+  initial: StorageRecordIndex[] = [],
 ) {
-  const definitions = new Map<string, StorageRecordIndex>();
+  const definitions = new Map<string, StorageRecordIndex>(initial.map((d) => [d.name, d]));
   const resolve = (name: string) => {
     const index = definitions.get(name);
     if (!index) throw Error("Unknown query");

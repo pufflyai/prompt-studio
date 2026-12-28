@@ -63,7 +63,11 @@ export function readers(db: Database, revision: () => string) {
     );
     return { records, next: rows.length > limit ? records.at(-1)!.recordId : undefined };
   };
-  return { page, pending, namespacePage };
+  const firstAt = (position: string) =>
+    db
+      .query<{ id: string }, [string]>("SELECT id FROM projection WHERE position=? ORDER BY id LIMIT 1")
+      .get(key(position))?.id;
+  return { page, pending, namespacePage, firstAt };
 }
 
 export function reader(get: (id: string) => OrderedRecord | undefined) {

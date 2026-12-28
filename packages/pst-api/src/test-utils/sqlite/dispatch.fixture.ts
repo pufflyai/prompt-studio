@@ -1,0 +1,143 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { projectExtensionId } from "pst-db/test-fixtures";
+import type { StorageRecordIndex } from "pst-sync-contracts";
+import { activityStorageOwner } from "../../features/activity/resource-activity-store";
+import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { executeProjectExtensionCommand } from "../../features/extensions/execute-project-extension-command";
+import type { ExtensionStorageIndexService } from "../../features/extensions/extension-storage-indexes";
+import { createProjectExtensionRuntimeCatalog } from "../../features/extensions/project-extension-runtime-catalog";
+import { createTestExtensionProcessOwners } from "../create-test-extension-process-owners";
+import { validateActivity } from "./activity.fixture";
+import { openCommandOwner } from "./command-host.fixture";
+
+const projectId = "p",
+  extensionId = "pstdio.planner";
+type Owner = Awaited<ReturnType<typeof openCommandOwner>>;
+
+// Register logical definitions at catalog admission. The generated owner
+// rejects unsupported requests when they reach the actual query reader.
+function bindings({ host, entries }: Owner) {
+  let definitions: StorageRecordIndex[] | undefined;
+  const installIndexes: ExtensionStorageIndexService["installIndexes"] = async (owners, validate) => {
+    let next = definitions;
+    for (const input of owners) {
+      if (input.owner.extensionId === extensionId && input.owner.workbenchId === projectId && !input.hostManaged) {
+        next = structuredClone(input.definitions);
+      } else validateActivity(input);
+    }
+    validate?.();
+    definitions = next;
+  };
+  const storage = (base: Owner["access"]["extensionStorageService"]) => ({
+    ...base,
+    installIndexes,
+    async open(input: Parameters<typeof entries.open>[0]) {
+      if (input.owner.extensionId === activityStorageOwner(projectId).extensionId) return entries.open(input);
+      const store = await base.open(input as Parameters<typeof base.open>[0]);
+      if (!("scopedRecords" in store)) return store;
+      return {
+        scopedRecords(type: string, id: string) {
+          if (!definitions) throw Error("Missing Planner definitions");
+          return store.scopedRecords(type, id, definitions);
+        },
+      };
+    },
+  });
+  return {
+    storage,
+    count: () => definitions?.length ?? 0,
+    service: storage(host.dependencies.extensionStorageService),
+  };
+}
+
+// Only the bundled workspace source and an API status move. No entrypoint
+// for arbitrary packages, commands, workspaces, listeners or real homes.
+export async function openDispatch(root: string) {
+  const source = resolve(dirname(fileURLToPath(import.meta.resolve("planner/testing/records"))), "..");
+  const owner = await openCommandOwner(root);
+  const { host, entries, delivery, access } = owner;
+  const extensionService = host.dependencies.extensionService;
+  const instance = projectExtensionId(projectId, extensionId);
+  const enabled = {
+    instance: { id: instance },
+    installedSource: {
+      id: extensionId,
+      extension_id: extensionId,
+      source_kind: "local_path",
+      source_path: source,
+      status: "loaded",
+    },
+  };
+  const listEnabledSourcesForProject = async (id: string) => {
+    if (!(await extensionService.getProjectExtensionInstance(id, instance))) throw Error("Unknown project");
+    return [enabled];
+  };
+  const processes = createTestExtensionProcessOwners(listEnabledSourcesForProject);
+  const close = async () => {
+    try {
+      await processes.dispose();
+    } finally {
+      owner[Symbol.dispose]();
+    }
+  };
+  try {
+    const registration = bindings(owner);
+    const services = {
+      ...host.dependencies,
+      extensionService: { ...extensionService, listEnabledSourcesForProject },
+      extensionStorageService: registration.service,
+      extensionSettingsService: host.extensionSettingsService,
+      projectService: host.projects,
+      eventBus: host.eventBus,
+      workspaceService: { getDefault: async () => null, list: async () => [] },
+      extensionProcessOwners: processes,
+    };
+    const catalog = createProjectExtensionRuntimeCatalog(
+      services as unknown as Parameters<typeof createProjectExtensionRuntimeCatalog>[0],
+    );
+    const start = async () => {
+      const { runtime } = await catalog.get(projectId);
+      if (!runtime.commands.some((c) => c.id === "pstdio.planner.command.update-ticket"))
+        throw Error("Planner unavailable");
+      return { commands: runtime.commands.length, definitions: registration.count() };
+    };
+    const move = async (id: string, status: string) =>
+      host.work.run(projectId, async () => {
+        if (!host.work.canRead(projectId)) throw Error("Unavailable project");
+        await delivery.recover();
+        const writer = delivery.writer(id, access);
+        const deps = {
+          ...services,
+          extensionRuntimeCatalog: catalog,
+          extensionStorageService: registration.storage(writer.extensionStorageService),
+        };
+        const result = await executeProjectExtensionCommand(deps as unknown as ExtensionsRouteDeps, {
+          projectId,
+          commandId: "pstdio.planner.command.update-ticket",
+          body: { source: "api", params: { id, status } },
+        });
+        if (!result.outcome.ok) throw Error(result.outcome.reason);
+        // The host published through the normal Activity API. Match its receipt
+        // by replay key before retiring the original durable request.
+        await delivery.recover();
+        return { ticket: result.outcome.value, eventIds: result.eventIds };
+      });
+    return {
+      start,
+      move,
+      page: access.page,
+      storage: access.storage,
+      work: host.work,
+      eventBus: host.eventBus,
+      async change(id: string, key: string) {
+        if (!host.work.canRead(projectId)) throw Error("Unavailable project");
+        return entries.get({ projectId, extensionId, type: "ticket", id }, key);
+      },
+      [Symbol.asyncDispose]: close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

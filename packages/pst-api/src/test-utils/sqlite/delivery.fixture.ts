@@ -56,12 +56,13 @@ export function deliverChanges(host: Host, entries: ReturnType<typeof openChange
   return {
     writer(id: string, access: Access) {
       let pending: Pending | undefined;
-      const { storage } = host.connect("p", extensionId, async (group, before) => {
+      const { storage, extensionStorageService } = host.connect("p", extensionId, async (group, before) => {
         pending = await capture(id, access, group, before);
         return pending?.message;
       });
       return {
         storage,
+        extensionStorageService,
         async publish() {
           if (!pending) throw Error("Missing pending Activity");
           return send(pending);

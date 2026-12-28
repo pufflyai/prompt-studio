@@ -6,7 +6,6 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 import { readTicketViewPage, ticketViewIndex } from "planner/testing/records";
 import { openCore, openRecordStore, openReservations, projectExtensionId } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
@@ -16,6 +15,7 @@ import { createStorageApi } from "../../features/extensions/command-environment/
 import { publishedOwner } from "../../features/extensions/publication/catalog";
 import { coreServices } from "./core-services.fixture";
 import { checkMetadata, seedMetadata, statusAddress, summary, unpublished, validateMetadata } from "./metadata.fixture";
+import { isTicketProbe, supportedMove, validateMove } from "./moves.fixture";
 import { boardQueries } from "./queries.fixture";
 
 const projectId = "p",
@@ -150,69 +150,17 @@ function forProject(scope: Scope) {
     throw Error("Unknown owner");
 }
 
-function isTicketProbe(id: string) {
-  const [type, scope, area, name, key, ...rest] = JSON.parse(id);
-  return (
-    type === "project" &&
-    scope === projectId &&
-    name === "tickets" &&
-    !rest.length &&
-    ((area === "collection" && typeof key === "string" && key) || (area === "collection-moved" && key === undefined))
-  );
-}
-
-function isTicket(id: string) {
+function manifestOf(home: ReturnType<typeof openCore>) {
   try {
-    const key = JSON.parse(id)[3];
-    return typeof key === "string" && key.startsWith("ticket:") && key.length > 7 && namespace(key) === id;
-  } catch {
-    return false;
+    const row = home.db.query<{ value: string }, []>("SELECT owners AS value FROM manifest WHERE singleton=1").get();
+    if (!row) throw Error("Incomplete project");
+    return row.value;
+  } catch (error) {
+    home[Symbol.dispose]();
+    throw error;
   }
 }
 
-const supportedMove = (group: GroupCommit) => {
-  for (const edit of group.edits) {
-    if (
-      edit.replace &&
-      typeof edit.replace === "object" &&
-      !Array.isArray(edit.replace) &&
-      isTicket(edit.recordId) &&
-      Object.keys(edit).every((key) => ["recordId", "replace", "expectedRevision"].includes(key)) &&
-      typeof edit.replace.statusId === "string" &&
-      typeof edit.replace.updatedAt === "string" &&
-      Number.isFinite(Date.parse(edit.replace.updatedAt)) &&
-      new Date(edit.replace.updatedAt).toISOString() === edit.replace.updatedAt
-    )
-      continue;
-    const status = edit.set?.["/statusId"];
-    if (
-      !isTicket(edit.recordId) ||
-      Object.keys(edit).some((key) => !["recordId", "expectedRevision", "set"].includes(key)) ||
-      Object.keys(edit.set ?? {}).length !== 1 ||
-      typeof status !== "string"
-    )
-      throw Error("Unsupported fixture edit");
-  }
-};
-// The actual command replaces the whole stored ticket. Compare under
-// the owner revision guard so only status and update time may change.
-function validateMove(db: ReturnType<typeof records>, request: GroupCommit) {
-  for (const edit of request.edits) {
-    let status = edit.set?.["/statusId"];
-    if (edit.replace && typeof edit.replace === "object" && !Array.isArray(edit.replace)) {
-      const current = db.value(edit.recordId);
-      const { statusId, updatedAt } = edit.replace;
-      if (
-        !current ||
-        typeof current !== "object" ||
-        !isDeepStrictEqual(edit.replace, { ...current, statusId, updatedAt })
-      )
-        throw Error("Unsupported fixture edit");
-      status = statusId;
-    }
-    if (!db.value(statusAddress(String(status)))) throw Error("Unsupported fixture edit");
-  }
-}
 type Prepare = (group: GroupCommit, before: Json | undefined) => Promise<string | undefined>;
 
 export function openProject(root: string, authority: Authority = "relay") {
@@ -220,16 +168,7 @@ export function openProject(root: string, authority: Authority = "relay") {
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
   const home = openCore(root, "existing");
   const core = home.db;
-  const manifest = (() => {
-    try {
-      const row = core.query<{ value: string }, []>("SELECT owners AS value FROM manifest WHERE singleton=1").get();
-      if (!row) throw Error("Incomplete project");
-      return row.value;
-    } catch (error) {
-      home[Symbol.dispose]();
-      throw error;
-    }
-  })();
+  const manifest = manifestOf(home);
   const numbers = (() => {
     try {
       return allocations(root, authority);
@@ -305,7 +244,7 @@ export function openProject(root: string, authority: Authority = "relay") {
       if (input.owner.extensionId !== extensionId || input.owner.workbenchId !== projectId)
         throw Error("Unknown owner");
       return {
-        scopedRecords(type: string, id: string) {
+        scopedRecords(type: string, id: string, initial?: StorageRecordIndex[]) {
           if (type !== "project" || id !== projectId) throw Error("Unsupported scope");
           return {
             outcome: async (id: string) => {
@@ -316,7 +255,15 @@ export function openProject(root: string, authority: Authority = "relay") {
               check();
               return db.read(id);
             },
-            ...boardQueries(db, owner, check),
+            async readMany(ids: string[]) {
+              if (ids.length > 100) throw Error("A batch can read at most 100 records");
+              check();
+              const at = db.revision();
+              const rows = await Promise.all(ids.map(db.read));
+              if (db.revision() !== at) throw Error("Stale batch");
+              return rows;
+            },
+            ...boardQueries(db, owner, check, initial),
             commit: async () => {
               throw Error("Unsupported unconditional save");
             },
@@ -350,6 +297,17 @@ export function openProject(root: string, authority: Authority = "relay") {
         if (input.kind !== "ticket" || input.prefix !== "P") throw Error("Unsupported declaration");
         return work.run(projectId, () => numbers.allocate(input.idPrefix));
       },
+      identityMany: async (input: { projectId: string; extensionId: string; kind: string; ids: string[] }) => {
+        check();
+        if (
+          input.projectId !== projectId ||
+          input.extensionId !== extensionId ||
+          input.kind !== "ticket" ||
+          input.ids.length > 100
+        )
+          throw Error("Unsupported identity request");
+        return input.ids.map(numbers.identity);
+      },
       identity: async ({ id }: { id: string }) => {
         check();
         return numbers.identity(id);
@@ -372,6 +330,7 @@ export function openProject(root: string, authority: Authority = "relay") {
   attachPreferences(deps.extensionService);
   return {
     ...services,
+    dependencies: deps,
     delivery: db.delivery,
     connect(id: string, extension: string, prepare?: Prepare) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
@@ -382,9 +341,11 @@ export function openProject(root: string, authority: Authority = "relay") {
           extensionInstanceId: instance,
           settings: definitions,
         });
-      const access = board(prepare ? { ...deps, extensionStorageService: service(prepare) } : deps, settings([]));
+      const extensionStorageService = prepare ? service(prepare) : deps.extensionStorageService;
+      const access = board({ ...deps, extensionStorageService }, settings([]));
       return {
         ...access,
+        extensionStorageService,
         settings,
         resources: createResourcesApi(deps as unknown as Parameters<typeof createResourcesApi>[0], {
           projectId,

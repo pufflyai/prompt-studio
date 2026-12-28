@@ -83,5 +83,14 @@ export function coreServices(dbs: Core, projectId: string) {
     await dbs.settingsDBService.get();
     return identity;
   };
-  return { start, projects, api, work: projects.work, eventBus, attachPreferences, settingsFor };
+  return {
+    extensionSettingsService,
+    start,
+    projects,
+    api,
+    work: projects.work,
+    eventBus,
+    attachPreferences,
+    settingsFor,
+  };
 }

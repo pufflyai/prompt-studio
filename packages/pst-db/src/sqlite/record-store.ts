@@ -315,7 +315,7 @@ export function openRecordStore({
       throw race;
     },
   };
-  const { page, pending, namespacePage } = readers(db, revision);
+  const { page, pending, namespacePage, firstAt } = readers(db, revision);
   const stream = localEpoch
     ? async () => {
         throw Error("Cannot join a local owner without migration");
@@ -342,8 +342,7 @@ export function openRecordStore({
     appendAtRevision,
     lastPosition,
     delivery,
-    hasPosition: (position: string) =>
-      !!db.query("SELECT 1 FROM projection WHERE position=? LIMIT 1").get(key(position)),
+    firstAt,
     value,
     [Symbol.dispose]: close,
   };
