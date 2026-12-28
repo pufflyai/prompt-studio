@@ -26,15 +26,6 @@ const stamp = "2026-12-10T12:00:00.000Z";
 const project = { id: "p", name: "Project", shorthand: "P", created_at: stamp, updated_at: stamp };
 
 describe("experimental local SQLite database", () => {
-  test("close releases the staged database immediately even with a retained statement", () => {
-    const connection = open();
-    const statement = connection.sqlite.prepare("SELECT 1");
-    statement.get();
-    connection.close();
-    renameSync(connection.path, join(connection.home, "closed.db"));
-    expect(() => statement.get()).toThrow();
-  });
-
   test("requires explicit opt-in and refuses an existing home without changing it", () => {
     const path = home();
     expect(() => openSqliteDatabase({ home: path, experimental: false })).toThrow("disabled");
@@ -187,6 +178,15 @@ describe("experimental local SQLite database", () => {
     ).toThrow();
     expect(connection.db.select().from(projects).all()).toEqual([]);
   });
+});
+
+test("close releases the staged database immediately even with a retained statement", () => {
+  const connection = open();
+  const statement = connection.sqlite.prepare("SELECT 1");
+  statement.get();
+  connection.close();
+  renameSync(connection.path, join(connection.home, "closed.db"));
+  expect(() => statement.get()).toThrow();
 });
 
 test("a killed writer leaves committed rows durable and releases ownership", async () => {
