@@ -82,6 +82,11 @@ the 0.7.0 SDK, change these declarations:
 
 Commands cannot add entries to the menus of projects or of other extensions' resources.
 
+API 0.7.0 adds `ctx.sessions.generateText`, which asks a model for a short text without creating a session. Harnesses
+support it with the optional `generateText` method, and a `harness` control with `requires: "text-generation"` lists only
+those that do. It also adds `suggestedReply` to [native chat snapshots](0028-native-chat.md#suggested-replies). The watch
+command receives `renderer.supportsSuggestedReply` on hosts that accept this field.
+
 API 0.7.0 deprecates navigation trees owned by a page in the `content` slot, which replace the project navigation while
 that page is open. Existing trees keep working. See [Sidenav levels](0038-navigation-and-bars.md#sidenav-levels) for what to
 use instead. The `workspacePages.create` and `workspacePages.form` references are deprecated too, because both are now

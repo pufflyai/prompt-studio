@@ -1,7 +1,7 @@
 import { mergeRefs } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { Header } from "@pstdio/ui";
-import type { ComponentProps, MouseEvent, TouchEvent } from "react";
+import { type ComponentProps, type MouseEvent, type TouchEvent, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
@@ -57,8 +57,18 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
 const interactive =
   'button,a,input,textarea,select,iframe,[role="tab"],[role="treeitem"],[role="button"],[role="menuitem"],[contenteditable="true"],[data-workbench-tab],[data-tree-list-focus-id],[data-tree-list-sortable-id],[data-action-bar-item]';
 
-/** Only unused header space starts a whole-panel drag. Tab and control gestures keep their owners. */
-export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
+/** The top of a panel without a header of its own. As tall as the header of the other panels. */
+const PANEL_TOP_PX = 40;
+
+/**
+ * Only unused space at the top of a panel starts a whole-panel drag. Tab and control gestures keep their owners.
+ * A surface that includes the panel's content sets `includesContent`, so a press lower down leaves the panel alone.
+ */
+export const usePanelDragSurface = (
+  workbench: WorkbenchCore,
+  region: WorkbenchPositionedRegion,
+  includesContent = false,
+) => {
   const { t: translate } = useWorkbenchTranslation();
   const positions = usePanelMovePositions(workbench, region);
   const page = useWorkbenchStore(workbench.pages.store, (state) =>
@@ -84,7 +94,13 @@ export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchP
     data: content ? { pageContent: true } : { panelRegion: region },
     disabled,
   });
+  const [overContent, setOverContent] = useState(false);
+  const inContent = (event: MouseEvent | TouchEvent) => {
+    const { clientY } = "touches" in event ? event.touches[0]! : event;
+    return includesContent && clientY - event.currentTarget.getBoundingClientRect().top > PANEL_TOP_PX;
+  };
   const empty = (event: MouseEvent | TouchEvent) => {
+    if (inContent(event)) return false;
     const target = event.target as Element;
     if (!event.currentTarget.contains(target)) return false;
     const control = target.closest(interactive);
@@ -107,7 +123,9 @@ export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchP
     "data-workbench-page-drag": content?.widgetId,
     "data-panel-draggable": !disabled || undefined,
     "data-panel-dragging": drag.isDragging || undefined,
-    layerStyle: "panelDragSurface",
+    // The grab cursor shows only where a press would move the panel.
+    layerStyle: overContent && !drag.isDragging ? undefined : "panelDragSurface",
+    onMouseMove: includesContent ? (event: MouseEvent<HTMLElement>) => setOverContent(inContent(event)) : undefined,
     onMouseDown: (event: MouseEvent<HTMLElement>) => {
       if (empty(event)) drag.listeners?.onMouseDown?.(event);
     },

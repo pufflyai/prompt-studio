@@ -42,5 +42,8 @@
   "quotas.read": "读取智能体配额",
   "quotas.history": "读取会话中保存的配额历史记录",
   "quota.restart.title": "配额重置后重新启动",
-  "quota.availability.title": "读取智能体运行环境的可用配额"
+  "quota.availability.title": "读取智能体运行环境的可用配额",
+  "suggestions.title": "聊天输入建议",
+  "suggestions.enabled": "建议回复",
+  "suggestions.model": "建议模型"
 }

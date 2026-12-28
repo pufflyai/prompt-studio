@@ -55,7 +55,11 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
   const preserveSettings = props.inline || props.harness?.preserveSettings;
   const projectId = getDashboardSelectedProjectId(workbench);
   const { data: project } = useProject(projectId);
-  const { data: agents = [], isLoading: isAgentsLoading } = useAgents(projectId);
+  const { data: enabledAgents = [], isLoading: isAgentsLoading } = useAgents(projectId);
+  const agents =
+    props.harness?.requires === "text-generation"
+      ? enabledAgents.filter((agent) => agent.supportsTextGeneration)
+      : enabledAgents;
   const { harnessId, model, params } = readHarness(value);
   // A stored selection can point at a harness whose extension is disabled; treat it as
   // unselected so the menu shows its empty state instead of fetching 404ing models.
