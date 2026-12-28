@@ -11,6 +11,8 @@ test("a long reply expands and collapses in place without moving the reader", as
   await expect(ending).toHaveCount(0);
 
   const start = preview.getByText("I checked every open pull request.");
+  // Focusing the button scrolls it into view. Only the expansion itself must leave the reader in place.
+  await more.focus();
   const before = await start.boundingBox();
   await more.press("Enter");
   await expect(ending).toBeAttached();
@@ -19,9 +21,11 @@ test("a long reply expands and collapses in place without moving the reader", as
 
   const less = preview.getByRole("button", { name: "Show less" });
   await expect(less).toBeFocused();
+  await less.scrollIntoViewIfNeeded();
   await less.press("Enter");
   await expect(ending).toHaveCount(0);
   await expect(more).toBeFocused();
+  await expect(more).toBeInViewport();
 });
 
 test("a reply that cannot load keeps its start and offers another try", async ({ page }) => {

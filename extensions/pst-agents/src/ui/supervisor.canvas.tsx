@@ -206,13 +206,15 @@ function LongReplyPreview({ offline }: { offline?: boolean }) {
         markdown: "Which pull requests can merge today?",
         answer: { text: longReply.slice(0, 700), truncated: true },
       },
-      {
-        ...turn,
-        id: "short",
-        threadId: "short",
-        markdown: "Is the release ready?",
-        answer: { text: "Yes. Every check passed.", truncated: false },
-      },
+      ...["Is the release ready?", "Did the nightly pass?", "Are the docs published?", "Is staging healthy?"].map(
+        (markdown) => ({
+          ...turn,
+          id: markdown,
+          threadId: markdown,
+          markdown,
+          answer: { text: "Yes. Every check passed.", truncated: false },
+        }),
+      ),
     ];
   });
   return (
