@@ -347,6 +347,42 @@ export const FailedLocalExtension: Story = {
     diagnostics: [],
   },
 };
+// Bundler errors repeat for every view and can run to hundreds of lines. The message scrolls inside
+// the popover, so the title and Copy error stay in reach.
+export const FailedWithLongError: Story = {
+  id: "projectsettings-extensionspanel--failed-with-long-error",
+  args: {
+    extensions: [
+      {
+        ...failedExtension,
+        lastError: {
+          code: "extension_webview_build_failed",
+          message: [
+            "board-nav",
+            "board-inspector",
+            "triage-nav",
+            "triage-inspector",
+            "reports-nav",
+            "reports-inspector",
+          ]
+            .map((view) =>
+              [
+                `acme.issue-tracker.view.${view} (/home/user/projects/issue-tracker/.pstdio/extensions/issue-tracker): Extension webviews cannot activate:`,
+                `1 | export * from "/home/user/projects/issue-tracker/.pstdio/extensions/issue-tracker/src/views/${view}.tsx";`,
+                "                  ^",
+                `error: Could not resolve: "/home/user/projects/issue-tracker/.pstdio/extensions/issue-tracker/src/views/${view}.tsx"`,
+                "    at /home/user/.pstdio/cache/prepared-webviews/batch-8f30fec1-0da3-4fc3-a4e1-15ae905d202c/entry-0.ts:1:15",
+              ].join("\n"),
+            )
+            .join("\n"),
+        },
+        canUpgrade: true,
+      },
+    ],
+    marketplace,
+    diagnostics: [],
+  },
+};
 // Each row that can take a newer release shows an upgrade button, and the header offers one action
 // for all of them.
 export const UpgradesAvailable: Story = {

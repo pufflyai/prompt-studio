@@ -1,6 +1,6 @@
 import { Button, HStack, Icon, Popover, Portal, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
-import { CopyButton } from "@pstdio/ui";
+import { CopyButton, ScrollArea } from "@pstdio/ui";
 import { ArrowUpCircle, CircleAlert, TriangleAlert } from "lucide-react";
 import type { AgentInfo } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
@@ -52,10 +52,22 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content width="320px" data-testid="extension-health-popover">
-            <Popover.Body padding="0">
-              <Stack gap="0">
-                <HStack paddingX="md" paddingY="sm" borderBottomWidth="1px" borderColor="border.subtle" gap="xs">
+          <Popover.Content
+            width="320px"
+            maxH="min(24rem, var(--available-height))"
+            overflow="hidden"
+            data-testid="extension-health-popover"
+          >
+            <Popover.Body padding="0" display="flex" minH="0">
+              <Stack gap="0" flex="1" minW="0" minH="0">
+                <HStack
+                  paddingX="md"
+                  paddingY="sm"
+                  borderBottomWidth="1px"
+                  borderColor="border.subtle"
+                  gap="xs"
+                  flexShrink="0"
+                >
                   <Icon boxSize="3.5" color={palette}>
                     {failed ? <CircleAlert /> : <TriangleAlert />}
                   </Icon>
@@ -73,41 +85,56 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
                   )}
                 </HStack>
 
-                <Stack paddingX="md" paddingY="sm" gap="2xs">
-                  {failed && (
-                    <>
-                      {errorTitle && (
-                        <Text textStyle="label/XS" fontFamily="mono" color="fg.error">
-                          {errorTitle}
+                <ScrollArea minH="0" viewportProps={{ minH: "0", flex: "1" }}>
+                  <Stack paddingX="md" paddingY="sm" gap="2xs">
+                    {failed && (
+                      <>
+                        {errorTitle && (
+                          <Text textStyle="label/XS" fontFamily="mono" color="fg.error">
+                            {errorTitle}
+                          </Text>
+                        )}
+                        <Text textStyle="label/XS" color="fg.muted" whiteSpace="pre-wrap" overflowWrap="anywhere">
+                          {loadErrorField(extension.lastError, "message") ??
+                            t("projectSettings.extensionsPanel.health.unknownError")}
                         </Text>
-                      )}
-                      <Text textStyle="label/XS" color="fg.muted">
-                        {loadErrorField(extension.lastError, "message") ??
-                          t("projectSettings.extensionsPanel.health.unknownError")}
+                      </>
+                    )}
+                    {issues.slice(0, 4).map((diagnostic, index) => (
+                      <Text
+                        key={`${diagnostic.code}-${index}`}
+                        textStyle="label/XS"
+                        color="fg.muted"
+                        whiteSpace="pre-wrap"
+                        overflowWrap="anywhere"
+                      >
+                        {diagnostic.code}: {diagnostic.message}
                       </Text>
-                    </>
-                  )}
-                  {issues.slice(0, 4).map((diagnostic, index) => (
-                    <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS" color="fg.muted">
-                      {diagnostic.code}: {diagnostic.message}
-                    </Text>
-                  ))}
-                  {unavailableHarnesses.map((harness) => (
-                    <Stack key={harness.id} gap="0" minW="0">
-                      <Text textStyle="label/XS" color="fg.muted" wordBreak="break-word">
-                        {harness.name} is unavailable
-                      </Text>
-                      {harness.availability.reason && (
-                        <Text textStyle="label/XS" color="fg.muted" whiteSpace="pre-wrap" wordBreak="break-word">
-                          {harness.availability.reason}
+                    ))}
+                    {unavailableHarnesses.map((harness) => (
+                      <Stack key={harness.id} gap="0" minW="0">
+                        <Text textStyle="label/XS" color="fg.muted" wordBreak="break-word">
+                          {harness.name} is unavailable
                         </Text>
-                      )}
-                    </Stack>
-                  ))}
-                </Stack>
+                        {harness.availability.reason && (
+                          <Text textStyle="label/XS" color="fg.muted" whiteSpace="pre-wrap" wordBreak="break-word">
+                            {harness.availability.reason}
+                          </Text>
+                        )}
+                      </Stack>
+                    ))}
+                  </Stack>
+                </ScrollArea>
 
                 {failed && (
-                  <HStack paddingX="md" paddingY="sm" borderTopWidth="1px" borderColor="border.subtle" gap="xs">
+                  <HStack
+                    paddingX="md"
+                    paddingY="sm"
+                    borderTopWidth="1px"
+                    borderColor="border.subtle"
+                    gap="xs"
+                    flexShrink="0"
+                  >
                     {extension.canUpgrade && onUpgrade && (
                       <Button
                         variant="primary"
