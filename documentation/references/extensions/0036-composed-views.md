@@ -49,7 +49,7 @@ A view holds one main component. Its `id`, saved views and links belong to the v
 | `Table` | Rows and columns. See [Tables and boards](0037-tables-and-boards.md). |
 | `Kanban` | A board with columns and cards |
 | `List` | Resources in rows, with optional groups and child rows |
-| `Tree` | Nested rows |
+| `Tree` | Nested rows. `loadChildren` reads the rows under a row when it opens |
 | `Controls` | A form |
 | `File` | A document or code editor |
 | `Chat` | A conversation. See [Native chat](0028-native-chat.md). |

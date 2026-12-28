@@ -69,6 +69,7 @@ the 0.7.0 SDK, change these declarations:
 | Before | With the 0.7.0 SDK |
 | --- | --- |
 | `kind: "kanban"`, `"resourceList"`, `"dataTable"`, `"tree"`, `"controls"`, `"file"`, `"chat"`, `"terminal"`, `"actionBar"` | `kind: "composed"` with `Kanban`, `List`, `Table`, `Tree`, `Controls`, `File`, `Chat`, `Terminal`, `ActionBar` |
+| `children` of a `"tree"` body | `loadChildren` on `<Tree>` |
 | `toolbarActions`, `rowActions`, `selectionActions` | `Action` with `subject="view"`, `"row"` or `"rows"`. `Controls` keeps them as `actions`. |
 | `viewMenus` | `Panel` |
 | A view's `header`, and the `menu` of a tab | `Action` or `Live` |

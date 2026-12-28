@@ -28,7 +28,11 @@ type WithoutActions<T> = Omit<T, "rowActions" | "selectionActions" | "selectionM
 export type KanbanProps = WithParts & WithoutActions<Source<"kanban">>;
 export type ListProps = WithParts & WithoutActions<Source<"resourceList">>;
 export type TableProps = WithParts & WithoutActions<Source<"dataTable">>;
-export type TreeProps = WithParts & Source<"tree">;
+export type TreeProps = WithParts &
+  Omit<Source<"tree">, "children"> & {
+    /** Reads the rows under a row when someone opens it. */
+    loadChildren?: Source<"tree">["children"];
+  };
 export type FileProps = WithParts & Source<"file">;
 export type ChatProps = WithParts & Source<"chat">;
 export type TerminalProps = ContentIdentity & Source<"terminal">;
