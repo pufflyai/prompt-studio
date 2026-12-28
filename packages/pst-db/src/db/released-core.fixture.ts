@@ -1,8 +1,8 @@
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { createTextLogOwnerFixture, journals } from "pstdio-legacy-import/test-fixtures";
-
 import { stageSqliteCore } from "./stage-core";
+import { interruptAtCheckpoint } from "./upgrade-interruption.fixture";
 
 export { journals };
 export const seedReleasedCore = async (home: string, journal: (typeof journals)[number], count: number) => {
@@ -36,6 +36,6 @@ if (import.meta.main) {
     if (table !== "sessions") return;
     expected += 1000;
     if (copied !== expected) throw new Error(`Expected page through ${expected}, got ${copied}`);
-    if (copied === boundary) process.kill(process.pid, "SIGKILL");
+    if (copied === boundary) interruptAtCheckpoint(boundary);
   });
 }

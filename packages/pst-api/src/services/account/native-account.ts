@@ -46,7 +46,11 @@ import {
   retryProjectSync,
   type SendDeviceCommand,
 } from "./native-account-commands";
-import { createNativeAccountReader, createNativeProjectReaders } from "./native-account-readers";
+import {
+  createNativeAccountReader,
+  createNativeProjectReaders,
+  createPublisherIdentity,
+} from "./native-account-readers";
 import { createNativeManagedExtensions } from "./native-managed-extensions";
 
 const RETRY_MS = 60_000;
@@ -82,21 +86,6 @@ const readNativeStatus = async (input: {
   };
   return result;
 };
-
-const createPublisherIdentity =
-  (current: () => Promise<DeviceLogin>, call: ReturnType<typeof createNativeManagerCall>) =>
-  async (signal?: AbortSignal) => {
-    const login = await current();
-    const result = await call("/v1/publisher-identity", {}, login.token, signal, login);
-    const latest = await current();
-    if (
-      latest.token !== login.token ||
-      latest.accountId !== login.accountId ||
-      latest.managerOrigin !== login.managerOrigin
-    )
-      throw new AccountRequestError("Account changed while preparing publisher identity");
-    return result;
-  };
 
 interface NativeAccountInput {
   file: string;
