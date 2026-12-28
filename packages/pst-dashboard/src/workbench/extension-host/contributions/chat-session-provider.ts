@@ -154,7 +154,11 @@ export const createChatSessionProvider = (source: {
               projectId: input.projectId,
               resource: renderer.resource,
               slot,
-              params: { renderer: { ...renderer, supportsTurnIdle: true }, draftKey, draftClientId },
+              params: {
+                renderer: { ...renderer, supportsTurnIdle: true, supportsSuggestedReply: true },
+                draftKey,
+                draftClientId,
+              },
               source: "dashboard",
             },
             signal,

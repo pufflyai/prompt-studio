@@ -42,5 +42,8 @@
   "quotas.read": "エージェントの利用枠を確認",
   "quotas.history": "セッションに保存された利用枠の履歴を確認",
   "quota.restart.title": "利用枠のリセット後に再開",
-  "quota.availability.title": "エージェント実行環境の利用可能な枠を確認"
+  "quota.availability.title": "エージェント実行環境の利用可能な枠を確認",
+  "suggestions.title": "チャット入力の候補",
+  "suggestions.enabled": "返信を提案",
+  "suggestions.model": "提案に使うモデル"
 }

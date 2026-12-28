@@ -49,6 +49,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
     ].map((text, index) => ({
       id: index ? "routine-follow-up" : "routine",
       threadId: "routine",
+      threadCreatedAt: new Date(Date.now() - 8 * 3600000).toISOString(),
       isAutomated: true,
       actor: { name: "Supervisor" },
       createdAt: new Date(Date.now() - (8 - index * 4) * 3600000).toISOString(),
@@ -77,6 +78,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
     {
       id: "first",
       threadId: "first",
+      threadCreatedAt: new Date(Date.now() - 24 * 60000).toISOString(),
       actor: { name: "You" },
       createdAt: new Date(Date.now() - 24 * 60000).toISOString(),
       markdown: "Review the open tickets and pick the next issue.",
@@ -105,6 +107,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
     {
       id: "follow-up",
       threadId: "first",
+      threadCreatedAt: new Date(Date.now() - 24 * 60000).toISOString(),
       actor: { name: "You" },
       createdAt: new Date(Date.now() - 9 * 60000).toISOString(),
       markdown: "What happens when the ticket list is narrow?",
@@ -150,6 +153,8 @@ function ActivityPreview({ loading }: { loading: boolean }) {
           {
             id,
             threadId: threadId ?? id,
+            threadCreatedAt:
+              current.find((item) => item.threadId === threadId)?.threadCreatedAt ?? new Date().toISOString(),
             actor: { name: "You" },
             markdown: prompt || "Files attached.",
             attachments: files[threadId ?? ""],

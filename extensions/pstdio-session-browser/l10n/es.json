@@ -42,5 +42,8 @@
   "quotas.read": "Consultar las cuotas de los agentes",
   "quotas.history": "Consultar el historial guardado de cuotas de Sesiones",
   "quota.restart.title": "Reiniciar cuando se restablezca la cuota",
-  "quota.availability.title": "Consultar la cuota disponible de los entornos de agentes"
+  "quota.availability.title": "Consultar la cuota disponible de los entornos de agentes",
+  "suggestions.title": "Sugerencias en el chat",
+  "suggestions.enabled": "Sugerir respuestas",
+  "suggestions.model": "Modelo de sugerencias"
 }

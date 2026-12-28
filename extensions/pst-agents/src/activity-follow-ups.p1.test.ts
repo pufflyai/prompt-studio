@@ -77,6 +77,8 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
     ["Check", "Still ready"],
   ]);
   expect(turns.every((turn) => turn.threadId === root.id)).toBe(true);
+  // Every source reports when the thread started, so a reply on its own page keeps the thread in place.
+  expect(new Set(turns.map((turn) => turn.threadCreatedAt))).toEqual(new Set([root.createdAt]));
 });
 
 test("a shortened message can be read in full from Activity, whether Supervisor or Sessions sent the prompt", async () => {

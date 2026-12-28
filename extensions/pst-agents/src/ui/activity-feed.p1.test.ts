@@ -6,6 +6,7 @@ const at = (minute: number) => new Date(minute * 60000).toISOString();
 const turn = (id: string, minute: number): ActivityTurn => ({
   id,
   threadId: id,
+  threadCreatedAt: at(minute),
   actor: { name: "You" },
   markdown: id,
   createdAt: at(minute),
@@ -17,19 +18,26 @@ const turn = (id: string, minute: number): ActivityTurn => ({
   startsSession: true,
   needsResolution: false,
 });
-test("Planner changes from overlapping session and run pages appear once between cards ordered by latest turn", () => {
+test("Planner changes from overlapping session and run pages appear once between cards ordered by thread start", () => {
   const a = turn("a", 1),
     b = turn("b", 2);
-  const reply = { ...turn("reply", 6), threadId: a.id };
+  const reply = { ...turn("reply", 6), threadId: a.id, threadCreatedAt: a.createdAt };
   const change = (id: string, minute: number) => ({ id, summary: id, createdAt: at(minute) });
-  a.actions = [change("manual", 4)];
+  a.actions = [change("manual", 1.5)];
   b.isAutomated = true;
   b.actions = [change("routine", 3)];
   const rows = activityFeed([a, b, reply], [change("linked", 5), ...b.actions]);
   expect(rows).toEqual([
-    { turns: [b] },
-    { actions: [...b.actions, ...a.actions, change("linked", 5)] },
     { turns: [a, reply] },
+    { actions: a.actions },
+    { turns: [b] },
+    { actions: [...b.actions, change("linked", 5)] },
+  ]);
+  // On its own, a thread keeps its latest reply below the changes made before it.
+  expect(activityFeed([a, reply], [change("linked", 5), change("later", 7)], true)).toEqual([
+    { actions: [...a.actions, change("linked", 5)] },
+    { turns: [a, reply] },
+    { actions: [change("later", 7)] },
   ]);
 });
 

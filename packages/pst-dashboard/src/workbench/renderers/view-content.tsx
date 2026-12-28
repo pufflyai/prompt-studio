@@ -1,6 +1,7 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { LoadingState, ViewComposition } from "@pstdio/ui";
-import { createContext, type ReactNode, Suspense, useContext, useLayoutEffect } from "react";
+import { SettingsContentSkeleton, ViewComposition } from "@pstdio/ui";
+import { KanbanRendererSkeleton } from "@pstdio/ui/kanban-skeleton";
+import { createContext, type ReactNode, Suspense, useContext, useEffect, useLayoutEffect } from "react";
 import {
   getWorkbenchRenderers,
   rendererReadKey,
@@ -11,7 +12,7 @@ import {
 import { getWorkbenchQueries } from "../model/workbench-queries";
 import type { CommandParamFieldRenderer } from "../shell/command-palette/command-params-dialog";
 import type { SidenavContextActionsChange } from "../shell/shared/sidenav-context-actions";
-import { WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
+import { preloadDataTable, WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
 import { getFileContentCache } from "./file/file-renderer-load-state";
 import { WorkbenchFileRendererView } from "./file/file-renderer-view";
 import { createLazyPanel } from "./lazy-panel";
@@ -45,6 +46,15 @@ export const ViewEnvironment = (props: ViewOptions & { workbench: WorkbenchCore;
     });
     return () => subscription.dispose();
   }, [workbench]);
+  // Startup leaves out the built-in views' code. Load it once the app is idle, so their first page opens at once.
+  useEffect(() => {
+    const preload = () => {
+      for (const load of [Board.preload, ResourceList.preload, WorkbenchControlsView.preload, preloadDataTable])
+        void load();
+    };
+    const timer = setTimeout(preload, 500);
+    return () => clearTimeout(timer);
+  }, []);
   return <ViewContext value={{ renderParamField, onSidenavContextActionsChange }}>{children}</ViewContext>;
 };
 
@@ -94,7 +104,7 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
     case "controls": {
       const contribution = sources.getControlsRenderer(binding.id);
       return contribution ? (
-        <Suspense fallback={<LoadingState />}>
+        <Suspense fallback={<SettingsContentSkeleton />}>
           <WorkbenchControlsView {...common} contribution={contribution} />
         </Suspense>
       ) : null;
@@ -107,9 +117,11 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
     case "resourceList": {
       const contribution = sources.getKanbanRenderer(binding.id);
       if (!contribution) return null;
-      const Collection = binding.component === "resourceList" ? ResourceList : Board;
+      const isList = binding.component === "resourceList";
+      const Collection = isList ? ResourceList : Board;
+      const viewMode = isList ? "list" : (contribution.defaultSettings?.viewMode ?? "board");
       return (
-        <Suspense fallback={<LoadingState />}>
+        <Suspense fallback={<KanbanRendererSkeleton viewMode={viewMode} />}>
           <Collection {...common} contribution={contribution} />
         </Suspense>
       );

@@ -164,6 +164,7 @@ async function linkedTurns(
   if (runs.some((run) => run.triggerKind === "learning")) return [];
   const match = matchSubmission(runs);
   const threadId = String(runs[0]?.threadId ?? runs[0]?.id ?? `session:${session.id}`);
+  const threadCreatedAt = runs[0]?.createdAt ?? session.createdAt;
   const turns = conversationTurns(conversation.messages, { id: session.id, status: conversation.session.status });
   const result = [];
   let createdAt = session.createdAt;
@@ -181,6 +182,7 @@ async function linkedTurns(
     result.push({
       id: startsSession ? threadId : JSON.stringify([session.id, user.id]),
       threadId,
+      threadCreatedAt,
       ...message,
       posts: await readPosts(ctx, agentId, session.id, user.sender?.requestId ?? user.harnessRequestId),
       createdAt,
