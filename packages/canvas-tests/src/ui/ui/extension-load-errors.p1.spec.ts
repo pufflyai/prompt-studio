@@ -7,16 +7,19 @@ test("a long extension error scrolls inside its popover and keeps its actions vi
     page,
     "packages/pst-dashboard/src/modules/extensions/components/extensions-panel.canvas.tsx#FailedWithLongError",
   );
-  await preview.getByTestId("extension-health-trigger").click();
+  await preview.getByTestId("extension-health-trigger").press("Enter");
   const popover = preview.getByTestId("extension-health-popover");
   const copy = popover.getByTestId("extension-copy-error");
   await expect(copy).toBeInViewport({ ratio: 0.99 });
-  await expect(popover.getByTestId("extension-health-upgrade")).toBeInViewport({ ratio: 0.99 });
+  const upgrade = popover.getByTestId("extension-health-upgrade");
+  await expect(upgrade).toBeInViewport({ ratio: 0.99 });
+  await expect(upgrade).toBeFocused();
 
   const viewport = popover
     .locator("[data-scope='scroll-area'][data-part='viewport']")
     .filter({ hasText: "Extension webviews cannot activate" });
-  await viewport.focus();
+  await upgrade.press("Shift+Tab");
+  await expect(viewport).toBeFocused();
   await viewport.press("End");
   await expect
     .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))

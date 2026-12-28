@@ -6,9 +6,9 @@ import type { AgentInfo } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { loadErrorClipboardText, loadErrorField } from "./extension-load-error";
 
-// The viewport is focusable until it measures its content. Without data-no-autofocus, a short
-// message takes the popover's initial focus and then drops it.
-const messageViewportProps = { minH: "0", flex: "1", "data-no-autofocus": "" };
+// Initial focus belongs on the first action. tabIndex keeps a long message scrollable from the
+// keyboard, because the popover's Tab order skips a viewport without one.
+const messageViewportProps = { minH: "0", flex: "1", tabIndex: 0, "data-no-autofocus": "" };
 
 export interface ExtensionHealthPopoverProps {
   extension: ProjectExtensionInstance;
