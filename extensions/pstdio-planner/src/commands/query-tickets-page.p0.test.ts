@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "../data/collections";
+import { DEFAULT_TAGS } from "../data/seed";
 import { nativeTicketViewIndex } from "../data/storage-indexes";
 import { putTicket } from "../data/ticket-context.fixture";
 import { createDeadlineCommand } from "../milestones/deadline-commands";
@@ -367,4 +368,67 @@ test("filter statistics share bounded counts across single-select fields and pre
     ["\ue001", 1],
     ["𐌀", 1],
   ]);
+});
+
+test("dense UUID tag combinations keep repeated filter results small enough for local reuse", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  for (const tag of DEFAULT_TAGS) await putTag(storage, tag());
+  const dimensions = [6, 7, 7].map((size) => Array.from({ length: size }, () => crypto.randomUUID()));
+  for (const [index, values] of dimensions.entries()) {
+    await putTag(storage, {
+      id: `dense-${index}`,
+      name: `Dense ${index}`,
+      type: "single_select",
+      sortOrder: 100 + index,
+      options: values.map((id, sortOrder) => ({
+        id,
+        name: id,
+        sortOrder,
+        color: "blue",
+        icon: null,
+        description: null,
+      })),
+    });
+  }
+  let i = 0;
+  for (const a of dimensions[0])
+    for (const b of dimensions[1])
+      for (const c of dimensions[2]) {
+        i++;
+        await putTicket(storage, {
+          id: `row-${i}`,
+          shorthand: `T-${i}`,
+          title: "Test",
+          content: "# Test",
+          statusId: "ready",
+          tags: { "dense-0": [a], "dense-1": [b], "dense-2": [c] },
+          archived: false,
+          position: String(i),
+          createdAt: "2026-01-01",
+          updatedAt: "2026-01-01",
+        });
+      }
+  const aggregate = storage.records.aggregate.bind(storage.records);
+  const requests: string[] = [];
+  storage.records.aggregate = async (input) => {
+    const result = await aggregate(input);
+    if (JSON.stringify(input.groupBy ?? "").includes("tag:dense-")) {
+      requests.push(JSON.stringify(input));
+      expect(JSON.stringify(input).length + JSON.stringify(result).length).toBeLessThan(32768 - 2048);
+    }
+    return result;
+  };
+  const page = { limit: 0, offset: 0, fields: ["title"], search: "" };
+  const first = await queryTickets(ctx, { page });
+  const initial = requests.splice(0);
+  expect(initial.length).toBeGreaterThan(0);
+  const second = await queryTickets(ctx, { page });
+  expect(requests).toEqual(initial);
+  expect(first.page.statistics).toEqual(second.page.statistics);
+  for (const [index, values] of dimensions.entries()) {
+    const stat = second.page.statistics?.[`dense-${index}`];
+    if (stat?.type !== "top-values") throw Error("Expected dense option counts");
+    expect(stat.values.map(({ count }) => count)).toEqual(values.map(() => 294 / values.length));
+  }
 });

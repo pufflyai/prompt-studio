@@ -41,8 +41,7 @@ const jointCounts = async (
   formats: NonNullable<StorageAggregateQuery["formats"]>,
 ) => {
   const results = new Map<string, Map<string, number>>();
-  const flush = async (batch: Dimension[]) => {
-    if (batch.length < 2) return;
+  const request = (batch: Dimension[]) => {
     const groupBy = batch.map(({ field }) => field);
     if (new Set(groupBy).size !== groupBy.length) return;
     const selected = ticketViewComputedFields(computed, [
@@ -51,7 +50,23 @@ const jointCounts = async (
       ...Object.values(formats),
     ]);
     if (Object.keys(selected).length + Object.keys(formats).length > 32) return;
-    const { groups } = await count({ where: { all }, groupBy, groupLimit: 500, computed: selected });
+    const input = { where: { all }, groupBy, groupLimit: 500, computed: selected };
+    // Budget the full result on dense projects. The local aggregate cache counts
+    // both query and result as UTF-16. Reserve room for owner, revision and index.
+    let width = 40;
+    let combinations = 1;
+    for (const { options } of batch) {
+      combinations *= options.length + 1;
+      width += 1 + options.reduce((n, value) => Math.max(n, JSON.stringify(value).length), 4);
+    }
+    const length = JSON.stringify({ ...input, formats }).length + width * combinations;
+    if (length <= 32_768 - 2048) return input;
+  };
+  const flush = async (batch: Dimension[]) => {
+    if (batch.length < 2) return;
+    const input = request(batch);
+    if (!input) return;
+    const { groups } = await count(input);
     addColumnCounts(results, batch, groups);
   };
   let batch: Dimension[] = [],
@@ -60,7 +75,7 @@ const jointCounts = async (
     const size = dimension.options.length + 1;
     // The existing scalar reader orders non-BMP strings by Unicode code point.
     if (size <= 1 || size > 500 || dimension.options.some((value) => /[\uD800-\uDFFF]/.test(value))) continue;
-    if (bound * size > 500 || batch.length >= 8) {
+    if (bound * size > 500 || batch.length >= 8 || (batch.length && !request([...batch, dimension]))) {
       await flush(batch);
       batch = [];
       bound = 1;
