@@ -185,9 +185,15 @@ package selection remain untested.
 The second query path measures a saved view with archive, status and
 priority filters, a text search and newest-first ordering. It reads a
 projection of each card, with a numeric creation time for ordering.
-SQLite sorts the matching keys and reads at most one extra result.
-Equal creation times use position and then record ID. Each cursor carries
-all three keys and the revision.
+SQLite sorts the matching keys and fetches fields for at most one extra
+result. Equal creation times use position and then record ID. Each cursor
+carries all three keys and the revision.
+
+After a stale continuation the dashboard can request the same offset
+without the old cursor or revision. Both supported ticket orders apply
+the offset in SQL after filtering. A deep offset still visits earlier
+matches. Sorting by creation time can retain as many keys as the offset
+plus the page size and one extra. The ordinary next page uses a cursor.
 
 Filter counts use the same predicates as pages. For dependency counts
 SQLite builds two temporary sets of active ticket links. The Planner SDK
@@ -198,7 +204,8 @@ This cost grows with the project.
 The worker test dispatches the board query with the saved filter and sort
 parameters. In 1,000 generated tickets it searches 975 matches, checks
 two pages, moves a ticket, rejects the stale cursor and reopens the ticket
-and board. A counts-only request returns no rows and has no cursor. Keep
+and board. It also checks a narrower search, restarts at row 50, continues
+using a fresh cursor and reads the last five matches by offset. A counts-only request returns no rows and has no cursor. Keep
 the continuation from the page that returned rows. The test supplies
 the view settings directly. It does not load a user’s saved view.
 

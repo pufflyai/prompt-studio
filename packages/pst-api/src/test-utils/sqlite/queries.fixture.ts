@@ -63,7 +63,13 @@ export function boardQueries(
     )
       throw Error("Unsupported view");
 
-    if (q.related || q.textOrder || q.dependencyOrder || q.offset || Object.keys(q.formats ?? {}).length)
+    if (
+      q.related ||
+      q.textOrder ||
+      q.dependencyOrder ||
+      (q.offset && q.index !== "ticket-view-native") ||
+      Object.keys(q.formats ?? {}).length
+    )
       throw Error("Unsupported query");
   };
   const checkOrder = (q: StorageRecordQuery, index: StorageRecordIndex) => {
@@ -234,6 +240,7 @@ function readPage(
       "$.createdInstant",
       limit,
       after ? { instant: Number(instant), position: String(position), id: after.recordId } : undefined,
+      prepared.offset,
     );
     return {
       rows,
@@ -250,6 +257,7 @@ function readPage(
     limit,
     after ? { position: String(after.values[0]), id: after.recordId, revision, group } : undefined,
     group,
+    prepared.offset,
   );
   return {
     rows,

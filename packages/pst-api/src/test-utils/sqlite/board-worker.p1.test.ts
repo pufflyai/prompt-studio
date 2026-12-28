@@ -59,6 +59,8 @@ test("the Planner view worker returns a continuation and keeps a moved search re
       await using app = await openDispatch(root);
       const initial = await app.query(view("", 50));
       expect(initial.page).toMatchObject({ total: 1000, filteredTotal: 1000 });
+      const focus = await app.query(view("Generated focus", 50));
+      expect(focus.rows.map((row) => row.id)).toEqual(Array.from({ length: 25 }, (_, i) => `row-${24 - i}`));
       const first = await app.query(view(search, 50));
       const counts = await app.query(view(search, 0));
       expect(counts.rows).toHaveLength(0);
@@ -77,6 +79,22 @@ test("the Planner view worker returns a continuation and keeps a moved search re
       expect(updated.rows[21]).toMatchObject({ id: row.id, attributes: { status: "in-progress" } });
       expect(updated.page?.revision).not.toBe(first.page?.revision);
       await expect(app.query(view(search, 50, first.page))).rejects.toThrow("revision is stale");
+      await expect(app.query(view(search, 50, { ...first.page!, revision: updated.page!.revision }))).rejects.toThrow(
+        "cursor is stale",
+      );
+      const restart = view(search, 50);
+      restart.page!.offset = 50;
+      const window = await app.query(restart);
+      expect(window.rows.map((r) => r.id)).toEqual(second.rows.map((r) => r.id));
+      expect(window.page?.revision).toBe(updated.page?.revision);
+      const continuation = view(search, 50, window.page);
+      continuation.page!.offset = 100;
+      const third = await app.query(continuation);
+      expect(third.rows.map((r) => r.id)).toEqual(Array.from({ length: 50 }, (_, i) => `row-${899 - i}`));
+      restart.page!.offset = 970;
+      const tail = await app.query(restart);
+      expect(tail.rows.map((row) => row.id)).toEqual(["row-29", "row-28", "row-27", "row-26", "row-25"]);
+      expect(tail.page?.cursor).toBeNull();
     }
     await using next = await openDispatch(root);
     expect(await next.get("row-978")).toMatchObject({ statusId: "in-progress", title: "Generated background 979" });

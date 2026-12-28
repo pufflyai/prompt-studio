@@ -1,6 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { type Json, storageLimits } from "pst-sync-contracts";
 
+import { pageOffset } from "./record-pages";
+
 interface Links {
   outgoing: boolean;
   incoming: boolean;
@@ -69,9 +71,9 @@ export function selectionReader(db: Database, revision: () => string) {
       return rows.map(({ bucket, total }) => ({ value: JSON.parse(bucket) as Json, count: total }));
     });
 
-  // An alternate numeric order uses a bounded top-N sort of keys. Only the
+  // A restart by offset needs the first offset + size + 1 sorted keys. Only the
   // selected IDs fetch the result fields. Position and ID break equal timestamps.
-  const ordered = (select: Selection["select"], path: string, size: number, after?: Boundary) =>
+  const ordered = (select: Selection["select"], path: string, size: number, after?: Boundary, offset = 0) =>
     usingSelection({ select }, () => {
       const cursor = after ? "AND (-json_extract(fields,?1),position,id)>(?,?,?)" : "";
       const rows = db
@@ -79,11 +81,16 @@ export function selectionReader(db: Database, revision: () => string) {
           `WITH hits AS MATERIALIZED (
  SELECT id,position,json_extract(fields,?1) AS instant FROM projection
  WHERE selected_bin(fields,0,0) IS NOT NULL ${cursor}
- ORDER BY instant DESC,position,id LIMIT ?)
+ ORDER BY instant DESC,position,id LIMIT ? OFFSET ?)
  SELECT hits.*,projection.fields FROM hits JOIN projection USING(id)
  ORDER BY instant DESC,hits.position,hits.id`,
         )
-        .all(path, ...(after ? [-after.instant, after.position, after.id] : []), limit(size));
+        .all(
+          path,
+          ...(after ? [-after.instant, after.position, after.id] : []),
+          limit(size),
+          pageOffset(offset, after),
+        );
       const last = rows[size - 1];
       const next = rows.length > size ? { instant: last.instant, position: last.position, id: last.id } : undefined;
       return { next, rows: rows.slice(0, size).map(({ fields, id }) => ({ id, fields: JSON.parse(fields) as Json })) };

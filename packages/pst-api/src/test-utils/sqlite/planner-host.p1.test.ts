@@ -18,6 +18,13 @@ test("the isolated SDK host discovers a generated project, filters, edits and re
       expect(first.rows.length).toBe(50);
       expect(first.rows[0]?.resource).toMatchObject({ id: "row-0", shorthand: "P-7000" });
       expect(first.rows[0]?.title).toBe("Card 0");
+      const position = await storage.records.query({
+        index: "ticket-view-native",
+        fields: ["id"],
+        offset: 50,
+        limit: 2,
+      });
+      expect(position.records.map((row) => row.fields.id)).toEqual(["row-50", "row-51"]);
       const ready = await page("ready");
       expect(ready.rows).toHaveLength(40);
       expect(ready.rows.every((row) => row.attributes.status === "ready")).toBe(true);

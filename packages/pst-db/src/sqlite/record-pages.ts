@@ -18,16 +18,27 @@ const bounded = (limit: number) => {
   return limit;
 };
 
+export function pageOffset(offset: number, after: unknown) {
+  if (!Number.isSafeInteger(offset) || offset < 0 || (offset > 0 && after)) throw Error("Invalid page offset");
+  return offset;
+}
+
 export function readers(db: Database, revision: () => string) {
-  const page = db.transaction((limit: number, after?: Cursor, group?: string) => {
+  const page = db.transaction((limit: number, after?: Cursor, group?: string, offset = 0) => {
     const at = revision();
     if (after && (after.revision !== at || after.group !== group)) throw Error("Page cursor is stale");
     const filter = group === undefined ? "" : " AND category=?";
     const rows = db
       .query<{ id: string; position: string; fields: string }, (string | number)[]>(
-        `SELECT id,position,fields FROM projection WHERE (position,id)>(?,?)${filter} ORDER BY position,id LIMIT ?`,
+        `SELECT id,position,fields FROM projection WHERE (position,id)>(?,?)${filter} ORDER BY position,id LIMIT ? OFFSET ?`,
       )
-      .all(after?.position ?? "", after?.id ?? "", ...(group === undefined ? [] : [key(group)]), bounded(limit) + 1);
+      .all(
+        after?.position ?? "",
+        after?.id ?? "",
+        ...(group === undefined ? [] : [key(group)]),
+        bounded(limit) + 1,
+        pageOffset(offset, after),
+      );
     const last = rows[limit - 1];
     const next = rows.length > limit ? { position: last.position, id: last.id, revision: at, group } : undefined;
     return {
