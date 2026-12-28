@@ -54,6 +54,18 @@ test("an item in Side keeps its section across pages and opens as a page when dr
   await expect(history).toHaveAttribute("aria-selected", "true");
 });
 
+// Risk: only people who can drag a tab can open it as a page.
+test("the menu of a tab in Side opens it as a page", async ({ page }) => {
+  await openLink(page, "side");
+  const tab = page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name: "Blue parcel" });
+  await tab.focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toContain("/parcel");
+  await expect(tab).toHaveCount(0);
+  await expect(page.getByText("Two kilograms", { exact: true })).toBeVisible();
+});
+
 // Risk: a panel and a section with the same id share their data, so one of them never loads.
 test("a section and a panel with the same id each show their own content", async ({ page }) => {
   await openLink(page, "red");
