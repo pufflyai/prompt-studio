@@ -15,10 +15,10 @@ import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workben
 import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
 import {
   limitResourceTypes,
+  type PlacementIdentity,
   type WorkbenchModuleContext,
   type WorkbenchModuleContribution,
 } from "@/workbench/public/index";
-import type { PlacementIdentity } from "../../workbench/model/registries/layout/placement-identity";
 
 interface RecentResource {
   resource: ResourceRef;

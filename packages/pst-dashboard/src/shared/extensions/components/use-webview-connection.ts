@@ -1,7 +1,6 @@
 import { hashKey } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
-import type { WorkbenchCore } from "@/workbench/public/index";
-import type { PlacementIdentity } from "../../../workbench/model/registries/layout/placement-identity";
+import type { PlacementIdentity, WorkbenchCore } from "@/workbench/public/index";
 
 export const useWebviewConnection = (workbench?: WorkbenchCore, identity?: PlacementIdentity) => {
   const subscribe = (notify: () => void) => {

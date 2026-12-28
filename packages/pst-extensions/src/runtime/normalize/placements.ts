@@ -1,8 +1,9 @@
-import type {
-  ContributionKind,
-  ContributionRef,
-  ExtensionPanelRegion,
-  PlacementContribution,
+import {
+  type ContributionKind,
+  type ContributionRef,
+  contributionRefId,
+  type ExtensionPanelRegion,
+  type PlacementContribution,
 } from "@pstdio/sdk/extensions";
 import type { NormalizedExtension, RuntimePlacementContribution } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
@@ -16,6 +17,15 @@ import { normalizePlacementItem } from "./resource-binding";
 
 /** Main shows one page, so what an installed extension placed there opens in Side. */
 const besideMain = (region: ExtensionPanelRegion) => (region === "main" ? "side" : region);
+
+/** A mode that only offered Main needs Side for the placements that moved there. */
+const provideSide = (runtime: Accumulator, { mode }: RuntimePlacementContribution) => {
+  const record = runtime.modes.find(
+    ({ contribution }) => contributionRefId(contribution.ref) === contributionRefId(mode),
+  );
+  if (!record || record.contribution.regions.includes("side")) return;
+  record.contribution = { ...record.contribution, regions: [...record.contribution.regions, "side"] };
+};
 
 const normalizePlacement = (input: {
   ext: NormalizedExtension;
@@ -67,9 +77,8 @@ export const registerPlacements = (
       })
     )
       continue;
-    runtime.placements.push({
-      ...base,
-      contribution: normalizePlacement({ ext, source, runtime, index, contribution, placementId: base.id }),
-    });
+    const placement = normalizePlacement({ ext, source, runtime, index, contribution, placementId: base.id });
+    if (contribution.region === "main") provideSide(runtime, placement);
+    runtime.placements.push({ ...base, contribution: placement });
   }
 };

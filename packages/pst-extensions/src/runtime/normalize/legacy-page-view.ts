@@ -10,7 +10,8 @@ import { type PageSlotItem, pagePlaceholderView } from "pst-api-contracts/extens
 import type { NormalizedExtension } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import type { Accumulator, RegistryIndex } from "./accumulator";
-import { contributionArray } from "./contribution-collection";
+import { contributionArray, contributionRecordBase } from "./contribution-collection";
+import { addPageDiagnostic } from "./page-validation";
 import { normalizeContributionRef } from "./references";
 import { registerView } from "./ui-model";
 
@@ -46,17 +47,33 @@ const sectionsOf = (input: LegacyPageInput, slots: PageContribution["slots"]) =>
   return [...sections.values()];
 };
 
+/** The extension's own declaration of a view. One that failed its checks was reported and is not registered. */
+const declaredView = ({ ext, source, runtime }: LegacyPageInput, ref: ViewRef) => {
+  const id = contributionRefId(normalizeContributionRef(ext, ref));
+  if (
+    !runtime.views.some(
+      ({ extensionId, contribution }) => extensionId === ext.id && contributionRefId(contribution.ref) === id,
+    )
+  )
+    return;
+  return contributionArray<ViewContribution>(source.definition.views).find((view) => view.id === ref.id);
+};
+
 /** What stood in the first tab of Main without being one of its slots. */
 const leadingSection = (input: LegacyPageInput): Section[] => {
-  const { main } = input.page;
-  if (main.kind === "view") return [{ id: "main", view: main.view, tab: main.tab }];
+  const { ext, source, runtime, page } = input;
+  const { main, slots } = page;
+  // Links name slots, so a slot keeps its id.
+  const freeId = (id: string) => (slots.some((slot) => slot.id === id) ? `${id}-page` : id);
+  if (main.kind === "view") return [{ id: freeId("main"), view: main.view, tab: main.tab }];
   if (main.kind !== "panels" || !main.landing || typeof main.landing === "string") return [];
   const { id } = main.landing;
-  const landing = contributionArray<PlacementContribution>(input.source.definition.placements).find(
-    (placement) => placement.id === id,
-  );
+  const valid = runtime.placements.some(({ extensionId, localId }) => extensionId === ext.id && localId === id);
+  const landing = valid
+    ? contributionArray<PlacementContribution>(source.definition.placements).find((placement) => placement.id === id)
+    : undefined;
   const view = landing && itemView(input, landing.item);
-  return view ? [{ id, view, tab: landing.tab }] : [];
+  return view ? [{ id: freeId(id), view, tab: landing.tab }] : [];
 };
 
 const landingId = ({ main, slots }: PageContribution, sections: readonly Section[]) => {
@@ -89,7 +106,6 @@ const copyMenus = ({ ext, runtime, page }: LegacyPageInput, from: ViewRef, to: V
 export const legacyPageView = (input: LegacyPageInput) => {
   const { ext, source, runtime, index, page } = input;
   const { main, slots } = page;
-  const views = contributionArray<ViewContribution>(source.definition.views);
   const sections = [
     ...leadingSection(input),
     ...sectionsOf(
@@ -101,14 +117,24 @@ export const legacyPageView = (input: LegacyPageInput) => {
   if (!sections.length && empty) sections.push({ id: "main", view: empty });
 
   const beside = slots.filter((slot) => slot.region !== "main");
-  const panels = sectionsOf(input, beside).map(({ id, view }) => {
-    const item = beside.find((slot) => slot.id === id)?.item;
-    const defaultOpen = item?.kind === "view" ? item.presence !== "closed" : false;
-    return { kind: "panel" as const, id, view, side: "right" as const, defaultOpen };
+  const panels = sectionsOf(input, beside).flatMap(({ id, view }) => {
+    if (!declaredView(input, view)) {
+      addPageDiagnostic(runtime, {
+        code: "extension_page_panel_invalid",
+        fieldPath: `pages.${page.id}.slots.${id}`,
+        failedReference: view.id,
+        message: `Page "${page.id}" can only show views of its own extension in panel "${id}"`,
+        record: contributionRecordBase(ext, source, "page", page.id),
+      });
+      return [];
+    }
+    const slot = beside.find((slot) => slot.id === id);
+    const defaultOpen = slot?.item.kind === "view" ? slot.item.presence !== "closed" : Boolean(slot?.openOn);
+    return [{ kind: "panel" as const, id, view, side: "right" as const, defaultOpen }];
   });
   const only = sections.length === 1 ? sections[0] : undefined;
   const tab = main.kind === "view" ? main.tab : only?.tab;
-  const single = only && views.find((view) => view.id === only.view.id);
+  const single = only && declaredView(input, only.view);
   // A view of another extension cannot hold this page's panels.
   if (only && (!single || !panels.length)) return { view: only.view, tab };
 
@@ -120,7 +146,7 @@ export const legacyPageView = (input: LegacyPageInput) => {
       kind: "tabs",
       default: landingId(page, sections),
       tabs: sections.map(({ id, view }) => {
-        const shown = views.find((candidate) => candidate.id === view.id);
+        const shown = declaredView(input, view);
         return { id, title: shown?.title ?? id, icon: shown?.icon, view };
       }),
     },

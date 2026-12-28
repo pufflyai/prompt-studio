@@ -34,11 +34,18 @@ const selectPlacements = (
   }
   return { ...layout, regions };
 };
-/** Pages do not own tabs. A layout that was saved with some loses them. */
-const withoutPageTabs = (layout: WorkbenchLayout) =>
-  Object.values(layout.regions).some((region) => region.widgets.some((p) => p.placementIdentity?.kind === "page"))
-    ? selectPlacements(layout, (placement) => placement.placementIdentity?.kind !== "page")
-    : layout;
+/** Pages do not own tabs. A layout that was saved with some loses them, and closes a panel that had no others. */
+const withoutPageTabs = (layout: WorkbenchLayout) => {
+  if (!Object.values(layout.regions).some(({ widgets }) => widgets.some((p) => p.placementIdentity?.kind === "page")))
+    return layout;
+  const kept = selectPlacements(layout, (placement) => placement.placementIdentity?.kind !== "page");
+  for (const id of ["side", "secondary"] as const)
+    if (layout.regions[id].widgets.length && !kept.regions[id].widgets.length)
+      kept.regions[id] = { ...kept.regions[id], visible: false };
+  return kept;
+};
+/** The tabs of Main were saved for each page. Main has none now. */
+const isMainTabsScope = (scope: string | undefined) => /^workbench-(collection-)?main:/.test(scope ?? "");
 const modeScope = (projectId: string | undefined, modeId: string) =>
   `workbench-mode:${JSON.stringify([projectId ?? null, modeId])}`;
 const isModePlacement = (placement: WorkbenchWidgetPlacement, region: (typeof workbenchRegions)[number]) =>
@@ -124,6 +131,14 @@ export const createWorkbenchLayoutCache = (
     });
     inventory.set(scope, adapter.removeLayout ? undefined : adapter.getLayout(scope));
   };
+  const rememberSaved = () => {
+    restored = true;
+    for (const { scope, layout } of adapter.listLayouts?.() ?? []) {
+      if (isMainTabsScope(scope))
+        runWorkbenchEffect(`remove tabs of Main in ${scope}`, () => adapter.removeLayout?.(scope!));
+      else remember(scope, layout);
+    }
+  };
   const headers = createPageHeaderCache({ read, write, clear, identityId });
   const restoreInventory = (current: WorkbenchLayout) => {
     const pages = getPages();
@@ -131,10 +146,7 @@ export const createWorkbenchLayoutCache = (
       knownPages = pages;
       restored = false;
     }
-    if (!restored) {
-      restored = true;
-      for (const { scope, layout } of adapter.listLayouts?.() ?? []) remember(scope, layout);
-    }
+    if (!restored) rememberSaved();
     inventory.setCurrent(current);
     return inventory;
   };
@@ -150,10 +162,7 @@ export const createWorkbenchLayoutCache = (
       if (context.modeId && context.pageId) headers.save(context, layout);
     },
     removeResource(resource: ResourceRef) {
-      if (!restored) {
-        restored = true;
-        for (const { scope, layout } of adapter.listLayouts?.() ?? []) remember(scope, layout);
-      }
+      if (!restored) rememberSaved();
       const scopes = inventory.getScopes(resource);
       for (const scope of scopes) {
         const layout = read(scope);

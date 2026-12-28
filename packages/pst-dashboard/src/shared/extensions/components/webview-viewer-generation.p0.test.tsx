@@ -2,8 +2,12 @@ import { expect, spyOn, test } from "bun:test";
 import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbenchWebviewHostCapabilities } from "@/workbench/public/extensions";
-import { batchWorkbenchChanges, createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
-import type { PlacementIdentity } from "../../../workbench/model/registries/layout/placement-identity";
+import {
+  batchWorkbenchChanges,
+  createWorkbench,
+  type PlacementIdentity,
+  type WorkbenchCore,
+} from "@/workbench/public/index";
 import { useWebviewConnection } from "./use-webview-connection";
 
 interface HarnessProps {

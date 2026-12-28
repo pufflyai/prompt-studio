@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  defineMode,
   defineNavigationItem,
   definePlacement,
   defineResourceKind,
@@ -182,7 +183,8 @@ describe("panels that a page declares", () => {
       main: { kind: "view", view: label.ref, cardinality: "one" },
       slots: [
         { ...staticSlot("past", history), region: "side" },
-        { ...boundSlot("details", overview), region: "secondary", openOn: "page-resource" },
+        { ...boundSlot("follower", history), region: "side", openOn: "page-resource" },
+        { ...boundSlot("details", overview), region: "secondary" },
         { ...boundSlot("truck", overview, truck), region: "side" },
       ],
     });
@@ -192,6 +194,7 @@ describe("panels that a page declares", () => {
     expect(view?.content).toMatchObject([
       { kind: "body" },
       { kind: "panel", id: "past", side: "right", defaultOpen: true, view: { id: "history" } },
+      { kind: "panel", id: "follower", side: "right", defaultOpen: true, view: { id: "history" } },
       { kind: "panel", id: "details", side: "right", defaultOpen: false, view: { id: "overview" } },
     ]);
   });
@@ -228,6 +231,66 @@ describe("panels that a page declares", () => {
     );
     expect(metadata.viewMenus.map(({ owner }) => owner.id)).toEqual(["label", "depot.page-view"]);
   });
+});
+
+describe("mistakes in a page that declares tabs", () => {
+  const beside = { ...staticSlot("past", history), region: "side" as const };
+
+  test("are reported and do not stop the other extensions", () => {
+    const broken = { ...label, body: undefined } as never;
+    const withoutBody = load({ main: { kind: "view", view: label.ref, cardinality: "one" }, slots: [beside] }, {
+      views: [overview, history, broken, nothing],
+    } as never);
+    expect(withoutBody.metadata.pages[0]?.id).toBe(`${extensionId}.page.home`);
+    expect(withoutBody.diagnostics.length).toBeGreaterThan(0);
+
+    const viewer = { id: "viewer", ref: { kind: "placement", id: "viewer" }, mode, region: "main" } as never;
+    const withoutItem = load(
+      { main: { kind: "panels", landing: { kind: "placement", id: "viewer" } } },
+      { placements: [viewer] },
+    );
+    expect(withoutItem.metadata.pages[0]?.id).toBe(`${extensionId}.page.home`);
+    expect(withoutItem.diagnostics.length).toBeGreaterThan(0);
+  });
+
+  test("name the page's panel when it shows another extension's view", () => {
+    const foreign = { ...history, ref: { ...history.ref, extensionId: "example.other" } };
+    const { diagnostics, record, view } = load({
+      slots: [staticSlot("now", overview), { ...staticSlot("theirs", foreign), region: "side" }],
+    });
+    expect(diagnostics).toMatchObject([
+      { code: "extension_page_panel_invalid", metadata: { fieldPath: "pages.depot.slots.theirs" } },
+    ]);
+    expect(record.main).toMatchObject({ view: { id: "overview" } });
+    expect(view?.content).toBeUndefined();
+  });
+
+  test("a tab called main keeps its id beside the page's view", () => {
+    const { view } = load({
+      main: { kind: "view", view: overview.ref, cardinality: "one" },
+      slots: [staticSlot("main", history)],
+    });
+    expect(sections(view)).toMatchObject({
+      tabs: [
+        { id: "main-page", view: { id: "overview" } },
+        { id: "main", view: { id: "history" } },
+      ],
+    });
+  });
+});
+
+test("a mode that only offered Main gets Side for a panel that moved there", () => {
+  const review = defineMode({ id: "review", label: "Review", regions: ["main"] });
+  const tool = definePlacement({
+    id: "tool",
+    mode: review.ref,
+    region: "main",
+    item: { kind: "view", view: label.ref, presence: "open" },
+  });
+  const { diagnostics, metadata } = load({}, { modes: [review], placements: [tool] });
+  expect(diagnostics).toEqual([]);
+  expect(metadata.modes[0]?.regions).toEqual(["main", "side"]);
+  expect(review.regions).toEqual(["main"]);
 });
 
 describe("links to a page's tab", () => {

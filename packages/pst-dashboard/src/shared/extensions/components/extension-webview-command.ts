@@ -7,8 +7,7 @@ import {
   isWorkbenchWebviewReadCommand,
   runWorkbenchWebviewCommandOperation,
 } from "@/workbench/public/extensions";
-import type { WorkbenchCore } from "@/workbench/public/index";
-import type { PlacementIdentity } from "../../../workbench/model/registries/layout/placement-identity";
+import type { PlacementIdentity, WorkbenchCore } from "@/workbench/public/index";
 
 interface ExtensionCommandInput {
   commandId: string;
