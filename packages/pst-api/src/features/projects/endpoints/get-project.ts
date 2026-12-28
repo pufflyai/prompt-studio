@@ -30,7 +30,9 @@ export const getProjectRoute = createRoute({
   },
 });
 
-export const getProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<typeof getProjectRoute> => {
+export const getProjectHandler = (deps: {
+  projectService: Pick<ProjectsRouteDeps["projectService"], "get" | "isSettingUp">;
+}): AppRouteHandler<typeof getProjectRoute> => {
   return async (c) => {
     const { id } = c.req.valid("param");
     const project = await deps.projectService.get(id);

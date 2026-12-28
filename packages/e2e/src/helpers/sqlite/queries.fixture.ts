@@ -25,6 +25,7 @@ export function boardQueries(
   db: ReturnType<typeof openRecordStore>,
   core: Database,
   owner: { workbenchId: string; extensionId: string },
+  check: () => void,
 ) {
   const definitions = new Map<string, StorageRecordIndex>();
   const resolve = (name: string) => {
@@ -68,6 +69,7 @@ export function boardQueries(
       for (const index of indexes) definitions.set(index.name, index);
     },
     async query(q: StorageRecordQuery): Promise<StorageQueryPage> {
+      check();
       const revision = db.revision();
       const index = requestedRecordIndex(resolve(q.index), q);
       validate(q);
@@ -105,6 +107,7 @@ export function boardQueries(
       return result;
     },
     async aggregate(q: StorageAggregateQuery) {
+      check();
       if (
         q.index !== "ticket-view-native" ||
         !Array.isArray(q.groupBy) ||

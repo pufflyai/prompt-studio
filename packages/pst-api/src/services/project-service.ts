@@ -10,6 +10,16 @@ export type ProjectServiceDeps = {
   work?: ReturnType<typeof createProjectWork>;
 };
 
+export const createProjectReader = (
+  db: Pick<ProjectServiceDeps["projectsDBService"], "query"> & {
+    get(id: string): Promise<Awaited<ReturnType<ProjectServiceDeps["projectsDBService"]["get"]>> | null>;
+  },
+  work: ReturnType<typeof createProjectWork>,
+) => ({
+  get: async (id: string) => (!work.canRead(id) ? null : db.get(id)),
+  query: (input?: Parameters<typeof db.query>[0]) => db.query(input, work.hiddenIds()),
+});
+
 export const createProjectService = (deps: ProjectServiceDeps) => {
   const db = deps.projectsDBService;
   const work = deps.work ?? createProjectWork();
@@ -27,7 +37,7 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
   const drainSetups = async () => {
     await Promise.allSettled(pendingSetups);
   };
-  const get = async (id: string) => (!work.canRead(id) ? null : db.get(id));
+
   const publish = <T extends { id: string } | null>(project: T) => {
     if (project) {
       const creation = initializing.get(project.id);
@@ -81,9 +91,8 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
     return true;
   };
   return {
-    query: (input?: Parameters<typeof db.query>[0]) => db.query(input, work.hiddenIds()),
+    ...createProjectReader(db, work),
     list: async () => (await db.list()).filter(({ id }) => !work.hidden(id)),
-    get,
     create,
     update,
     setDefaults,

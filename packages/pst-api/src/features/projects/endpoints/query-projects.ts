@@ -21,7 +21,7 @@ export const queryProjectsRoute = createRoute({
     },
   },
 });
-export const queryProjectsHandler = (deps: ProjectsRouteDeps) => {
+export const queryProjectsHandler = (deps: { projectService: Pick<ProjectsRouteDeps["projectService"], "query"> }) => {
   const handler: AppRouteHandler<typeof queryProjectsRoute> = async (c) => {
     const page = await deps.projectService.query(c.req.valid("query"));
     return c.json({ items: page.rows.map(toProjectResponse), nextCursor: page.nextCursor }, 200);

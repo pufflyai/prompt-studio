@@ -10,7 +10,7 @@ test("the isolated SDK host discovers a generated project, filters, edits and re
     await createProject(root, 120);
     {
       using host = openProject(root);
-      expect(host.projects()).toEqual([{ id: "p", name: "Generated" }]);
+      expect((await host.api.request("/v1/projects/p")).status).toBe(200);
       expect(() => host.connect("other", "pstdio.planner")).toThrow("owner");
       expect(() => host.connect("p", "other")).toThrow("owner");
       const { page, storage } = host.connect("p", "pstdio.planner");
@@ -80,6 +80,32 @@ test("the project refuses unsupported writes and unsupported probes without repo
     ).rejects.toThrow("Unsupported publication");
     expect(await storage.records.read(id)).toEqual(saved);
     expect(host.pending(10)).toHaveLength(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);
+
+test("the project endpoints and storage agree on which project is available", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sqlite-routes-"));
+  try {
+    await createProject(root, 1);
+    using host = openProject(root);
+    const api = host.api;
+    const list = await api.request("/v1/projects/query?limit=1");
+    expect(list.status).toBe(200);
+    const body = await list.json();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({ id: "p", name: "Generated", shorthand: "P", deletedAt: null });
+    const project = await api.request("/v1/projects/p");
+    expect(await project.json()).toEqual(body.items[0]);
+    expect((await api.request("/v1/projects/absent")).status).toBe(404);
+    expect((await api.request("/v1/projects/query?extra=1")).status).toBe(400);
+    const active = host.connect("p", "pstdio.planner");
+    host.work.hide("p");
+    expect((await api.request("/v1/projects/p")).status).toBe(404);
+    expect(await (await api.request("/v1/projects/query")).json()).toEqual({ items: [], nextCursor: null });
+    expect(() => host.connect("p", "pstdio.planner")).toThrow("owner");
+    await expect(active.page()).rejects.toThrow("owner");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

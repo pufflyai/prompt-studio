@@ -5,8 +5,9 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_STATUSES, readTicketViewPage, ticketViewIndex } from "planner/testing";
+import { projectReadApi } from "pst-api/testing/project-reads";
 import { createStorageApi } from "pst-api/testing/storage";
-import { openRecordStore, projectExtensionId } from "pst-db/test-fixtures";
+import { createProjectTable, openRecordStore, projectExtensionId, sqliteProjects } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { boardQueries } from "./queries.fixture";
@@ -84,13 +85,21 @@ export async function createProject(root: string, count: number) {
   if (existsSync(join(root, "core.sqlite")) || existsSync(join(root, "records.sqlite")))
     throw Error("Fixture already exists");
   using core = new Database(join(root, "core.sqlite"), { create: true, strict: true });
-  core.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,name TEXT,extension TEXT);
+  createProjectTable(core);
+  core.exec(`CREATE TABLE installed(project TEXT,extension TEXT,PRIMARY KEY(project,extension)) WITHOUT ROWID;
  CREATE TABLE numbers(id TEXT PRIMARY KEY,shorthand TEXT UNIQUE) WITHOUT ROWID;
  CREATE TABLE definitions(collection TEXT,id TEXT,body TEXT,PRIMARY KEY(collection,id)) WITHOUT ROWID;
  CREATE TABLE kv(key TEXT PRIMARY KEY,value TEXT) WITHOUT ROWID;
  CREATE TABLE migrations(type TEXT,id TEXT,version INTEGER,PRIMARY KEY(type,id)) WITHOUT ROWID`);
   core.transaction(() => {
-    core.run("INSERT INTO projects VALUES(?,?,?)", [projectId, "Generated", extensionId]);
+    core.run("INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES(?,?,?,?,?)", [
+      projectId,
+      "Generated",
+      "P",
+      date,
+      date,
+    ]);
+    core.run("INSERT INTO installed VALUES(?,?)", [projectId, extensionId]);
     core.run("INSERT INTO migrations VALUES('project',?,5),('migration','timeline.placements',1)", [projectId]);
     for (const status of DEFAULT_STATUSES)
       core.run("INSERT INTO definitions VALUES('ticket-statuses',?,?)", [status.id, JSON.stringify(status)]);
@@ -124,20 +133,34 @@ export function openProject(root: string) {
       throw err;
     }
   })();
-  const projects = () => core.query<{ id: string; name: string }, []>("SELECT id,name FROM projects").all();
+  const { api, work } = projectReadApi(sqliteProjects(core));
   const installed = (id: string, extension: string) =>
-    Boolean(core.query("SELECT 1 FROM projects WHERE id=? AND extension=?").get(id, extension));
+    work.canRead(id) &&
+    Boolean(
+      core
+        .query(
+          "SELECT 1 FROM installed JOIN projects ON id=project WHERE project=? AND extension=? AND deleted_at IS NULL",
+        )
+        .get(id, extension),
+    );
+  const check = () => {
+    if (!work.canRead(projectId)) throw Error("Unavailable owner");
+  };
   const service = {
     recordId: address,
     watch: (receive: (change: typeof owner & { recordIds: string[] }) => void) =>
-      db.commands.watch((recordIds) => receive({ ...owner, recordIds })),
+      db.commands.watch((recordIds) => {
+        if (work.canRead(projectId)) receive({ ...owner, recordIds });
+      }),
     async getKv(scope: Scope, key: string) {
+      check();
       forProject(scope);
       const row = core.query<{ value: string }, [string]>("SELECT value FROM kv WHERE key=?").get(key);
       if (!row) throw Error("Unknown fixture setting");
       return { value_json: JSON.parse(row.value) };
     },
     async migrate(scope: Scope, version: number) {
+      check();
       if (
         scope.extension_instance_id !== instance ||
         !core
@@ -165,12 +188,20 @@ export function openProject(root: string) {
             }
           };
           return {
-            ...db.commands,
-            ...boardQueries(db, core, owner),
+            outcome: async (id: string) => {
+              check();
+              return db.commands.outcome(id);
+            },
+            read: async (id: string) => {
+              check();
+              return db.read(id);
+            },
+            ...boardQueries(db, core, owner, check),
             commit: async () => {
               throw Error("Unsupported unconditional save");
             },
             commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
+              check();
               save(group);
               return db.commands.commitIfCurrent(group);
             },
@@ -195,10 +226,18 @@ export function openProject(root: string) {
     extensionRuntimeCatalog: { get: async () => ({ runtime: { extensions: [{ id: extensionId, definition: {} }] } }) },
   };
   return {
-    projects,
+    api,
+    work,
     connect(id: string, extension: string) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
-      return board(deps);
+      const access = board(deps);
+      return {
+        ...access,
+        page: async (status?: string) => {
+          check();
+          return access.page(status);
+        },
+      };
     },
     pending: db.pending,
     [Symbol.dispose]() {
