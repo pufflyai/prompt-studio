@@ -64,11 +64,10 @@ export const WORKBENCH_STATUS_BAR_HEIGHT = "2rem";
 export const WorkbenchActivityBar = (props: WorkbenchRegionPanelProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
+  const drag = usePanelDragSurface(workbench, "activity");
+  const positionActions = usePanelPositionActions(workbench, "activity");
   const edge = useWorkbenchArrangement(workbench).activity;
   const horizontal = edge === "top" || edge === "bottom";
-  // Laid flat, the whole bar is as short as a header.
-  const drag = usePanelDragSurface(workbench, "activity", !horizontal);
-  const positionActions = usePanelPositionActions(workbench, "activity");
 
   return (
     <ResourceContextMenu actions={positionActions}>
