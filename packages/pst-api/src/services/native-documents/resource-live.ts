@@ -191,7 +191,26 @@ export const createResourceLive = () => {
     if (message.kind !== "leave" && !room.views.has(viewId)) return false;
     return channel.send({ version: 1, sequence, recipients, viewId, message, at: Date.now() }).catch(() => false);
   };
+  // An announcement burst can use the last slot just before a drag ends or a tab closes.
+  // Keep the channel open for the departure, but never send it after the project unbinds.
+  const departures = new Set<{ project: Project; release: (send: boolean) => void }>();
+  const leave = (project: Project, room: Room, view: View) => {
+    const deliver = () => send(room, view.viewId, { kind: "leave" });
+    if (take()) return deliver();
+    if (!view.sent || departures.size >= 64) return;
+    return new Promise<boolean>((resolve, reject) => {
+      departures.add({ project, release: (allowed) => (allowed ? deliver().then(resolve, reject) : resolve(false)) });
+    });
+  };
+  const flushDepartures = () => {
+    for (const departure of departures) {
+      if (!take()) break;
+      departures.delete(departure);
+      departure.release(true);
+    }
+  };
   const tick = () => {
+    flushDepartures();
     const now = Date.now();
     const due: Array<{ room: Room; view: View }> = [];
     for (const project of projects.values()) {
@@ -206,11 +225,9 @@ export const createResourceLive = () => {
       view.sent = now;
       view.dirty = false;
       void send(room, view.viewId, { kind: "state", value: view.state })
+        .catch(() => false)
         .then((ok) => {
           if (!ok) view.dirty = true;
-        })
-        .catch(() => {
-          view.dirty = true;
         });
     }
   };
@@ -219,6 +236,11 @@ export const createResourceLive = () => {
   const remove = (projectId: string, project: Project) => {
     if (projects.get(projectId) !== project) return;
     projects.delete(projectId);
+    for (const departure of departures) {
+      if (departure.project !== project) continue;
+      departures.delete(departure);
+      departure.release(false);
+    }
     for (const [id, sender] of senders) if (sender.projectId === projectId) senders.delete(id);
     closeProject(project);
   };
@@ -276,8 +298,8 @@ export const createResourceLive = () => {
       const close = () => {
         senders.delete(token);
         if (!room.views.delete(viewId)) return;
-        if (take()) {
-          const leaving = send(room, viewId, { kind: "leave" });
+        const leaving = leave(project, room, view);
+        if (leaving) {
           room.leaves.add(leaving);
           const done = () => room.leaves.delete(leaving);
           void leaving.then(done, done);
