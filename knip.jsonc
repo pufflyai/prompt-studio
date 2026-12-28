@@ -162,9 +162,9 @@
         // UI Canvas discovers public-build regression fixtures by path.
         "src/**/*.canvas.tsx",
         // Packaged smoke tests bundle these extension entries by path.
-        "src/packaged/fixtures/*-extension.ts",
+        "src/packaged/fixtures/*-extension.{ts,tsx}",
         // Specs install fixture extensions by path.
-        "src/fixtures/**/extension.ts",
+        "src/fixtures/**/extension.{ts,tsx}",
         // Extension manifests load this webview entry by packageAsset path.
         "src/fixtures/{editing-session,document,mode,settings,file-download,render-highlights,background-webview}/view.ts",
         "src/fixtures/file-download/export-view.ts",
@@ -256,6 +256,8 @@
     "packages/pst-dashboard": {
       "entry": [
         "scripts/build-workbench-browser-fixtures.ts",
+        // The icon sprite plugin injects this runtime module during the Vite build.
+        "src/lib/icon-sprite-registry.ts",
         "scripts/workbench-browser-fixtures.tsx",
         // Dashboard product modules use these Workbench entry points.
         "src/workbench/public/*.ts",
@@ -292,7 +294,7 @@
       "entry": [
         "package.json",
         "rolldown.*.config.ts",
-        "src/{api,client,extensions,extensions/keyboard,extensions/react,prompts,hooks,resources,testing,data}/index.ts",
+        "src/{api,client,extensions,extensions/components,extensions/keyboard,extensions/react,prompts,hooks,resources,testing,data}/index.ts",
         "src/**/*.test.{ts,tsx}",
         "src/**/*.typecheck.{ts,tsx}"
       ],
@@ -316,6 +318,7 @@
         "src/theme/index.ts",
         // The Canvas build loads these themes by absolute path.
         "src/theme/custom/vscode-theme.canvas-fixture.ts",
+        "src/components/kanban-renderer/contributions.ts",
         "src/components/{canvas,charts,dependency-timeline,keyframe-timeline,rich-text,chat-ui,diff-viewer,kanban-renderer,collection-view,command-form,param-editor,data-table,mermaid-renderer,terminal}/index.ts",
         "src/components/collection-view/model.ts",
         "src/components/diff-viewer/monaco-bundle.ts",

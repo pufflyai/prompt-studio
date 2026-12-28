@@ -21,12 +21,12 @@ const writeExtension = (root: string) => {
       name: "resource-removal",
       publisher: "e2e",
       version: "0.1.0",
-      main: "extension.ts",
+      main: "extension.tsx",
       type: "module",
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
   );
-  cpSync(join(import.meta.dirname, "../fixtures/resource-removal/extension.ts"), join(source, "extension.ts"));
+  cpSync(join(import.meta.dirname, "../fixtures/resource-removal/extension.tsx"), join(source, "extension.tsx"));
   installBuiltSdk(source);
 };
 

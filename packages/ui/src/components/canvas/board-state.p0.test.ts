@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { boardState, followCamera, followSession, presenterView, screenPoint } from "./board-state";
+import {
+  boardState,
+  followCamera,
+  followSession,
+  interpolateBoard,
+  pointerPosition,
+  presenceSummary,
+  presenterView,
+  screenPoint,
+} from "./board-state";
 
 test("the pointer stays in world coordinates and the shared center fits a different viewport", () => {
   const camera = { x: -40, y: 20, zoom: 2 };
@@ -40,4 +49,24 @@ test("a fresh snapshot cannot steal a local pan before the next paint or hide th
       "original",
     ),
   ).toBe("original");
+});
+
+test("remote motion advances between samples and clears immediately when a gesture ends", () => {
+  const local = { camera: { x: 0, y: 0, zoom: 1 }, width: 800, height: 600, selected: "card" };
+  const sample = (x: number) =>
+    boardState({ ...local, camera: { ...local.camera, x }, drag: { id: "card", x, y: x } }, { x: 2 * x, y: x }, true);
+  const a = sample(0),
+    b = sample(100);
+  const middle = interpolateBoard(a, b, 0.5);
+  expect(middle).toMatchObject({ x: 50, y: 50, left: 50, top: 50, centerX: 350 });
+  expect(interpolateBoard(a, b, 1)).toEqual(b);
+  expect(interpolateBoard(b, boardState(local, undefined, false), 0.2)).toEqual(boardState(local, undefined, false));
+  expect(interpolateBoard(a, { ...b, dragging: "other" }, 0.5).left).toBe(100);
+});
+
+test("one person with another view counts once and edge pointers remain visible at different zoom levels", () => {
+  expect(presenceSummary([{ self: true, viewCount: 2 }, { viewCount: 1 }])).toEqual({ count: 2, views: 4 });
+  expect(presenceSummary([{ viewCount: 1 }])).toEqual({ count: 2, views: 2 });
+  expect(pointerPosition({ x: 880, y: 180 }, 480, 340)).toMatchObject({ x: 480, y: 180, direction: "→" });
+  expect(pointerPosition({ x: 80, y: 50 }, 480, 340)).toMatchObject({ x: 80, y: 50, direction: "↖" });
 });

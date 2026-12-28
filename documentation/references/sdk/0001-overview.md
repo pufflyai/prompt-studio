@@ -10,14 +10,15 @@ bun add @pstdio/sdk
 
 The package is ESM-only and has no root entry point. Import one of its subpaths.
 
-Install the SDK version that matches your Prompt Studio app, such as `bun add @pstdio/sdk@0.43.1` for app 0.43.1. The SDK provides types and helpers; the app decides which APIs exist at run time. Updating the SDK does not update the app. The SDK reference follows the source on `main` and marks APIs that the current stable release does not have. See [App, SDK, and extension API versions](../extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
+Install the SDK version that matches your Prompt Studio app, such as `bun add @pstdio/sdk@0.53.0` for app 0.53.0. The SDK provides types and helpers; the app decides which APIs exist at run time. Updating the SDK does not update the app. The SDK reference follows the source on `main` and names the release that an API needs if the current stable release does not have it. See [App, SDK, and extension API versions](../extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
 ## Entry points
 
 | Entry point | Purpose |
 | --- | --- |
 | `@pstdio/sdk/extensions` | Contribution helpers, typed refs, command and renderer contexts, storage contracts, and the webview client |
-| `@pstdio/sdk/extensions/keyboard` | Keyboard forwarding for managed webviews and nested frames; available on `main`, after SDK 0.46.0. |
+| `@pstdio/sdk/extensions/keyboard` | Keyboard forwarding for managed webviews and nested frames |
+| `@pstdio/sdk/extensions/components` | Components such as `Table`, `Kanban`, `Panel` and `Action` for [composed views](../extensions/0036-composed-views.md). Requires a preview SDK and host with extension API 0.7.0. Stable 0.53.0 lacks this entry. |
 | `@pstdio/sdk/extensions/react` | React Query hooks for webviews: `useCommandQuery` and `useCommandMutation` |
 | `@pstdio/sdk/client` | The HTTP client for the Prompt Studio API: `createClient` and `PstdioApiError` |
 | `@pstdio/sdk/api` | HTTP request and response types |
@@ -27,15 +28,14 @@ Install the SDK version that matches your Prompt Studio app, such as `bun add @p
 | `@pstdio/sdk/data` | Draft layout, frontmatter, and ID or name lookup helpers |
 | `@pstdio/sdk/testing` | Command contexts and in-memory storage, file, and resource adapters for extension tests |
 
-`requireRepoFiles` from `/data` is also deprecated in 0.44. Planner and Reports keep using it until
-the named extension file handle from PRD 0009 ships and they adopt its published SDK. The pure
+`requireRepoFiles` from `/data` is also deprecated. The pure
 frontmatter, draft-layout, name-resolution and prompt-rendering helpers remain supported.
 
-Every entry except `@pstdio/sdk/extensions/react` works without React. That entry needs the optional peer dependencies `react` (19) and `@tanstack/react-query` (5). The type declarations include every type they reference, so they also type-check with `skipLibCheck: false`.
+Both `@pstdio/sdk/extensions/components` and `@pstdio/sdk/extensions/react` need React 19. The webview hooks in `@pstdio/sdk/extensions/react` also need `@tanstack/react-query` 5. The type declarations include every type they reference, so they also type-check with `skipLibCheck: false`.
 
 The [method reference](0003-api.md) lists the client groups and what each entry exports.
 
-`createMemoryStorageDevices` from `/testing` creates two offline devices for the same extension data. Its `devices` tuple contains two storage APIs; `merge()` applies the product's merge rules to both and returns `MemoryStorageReplacement` entries for competing edits. `MemoryStorageOptions` accepts the same seeds as `createMemoryStorage`. See [Test offline edits on two devices](../../guides/extensions/0006-smoke-checks.md#test-offline-edits-on-two-devices). This addition ships after SDK 0.44.0.
+`createMemoryStorageDevices` from `/testing` creates two offline devices for the same extension data. Its `devices` tuple contains two storage APIs; `merge()` applies the product's merge rules to both and returns `MemoryStorageReplacement` entries for competing edits. `MemoryStorageOptions` accepts the same seeds as `createMemoryStorage`. See [Test offline edits on two devices](../../guides/extensions/0006-smoke-checks.md#test-offline-edits-on-two-devices).
 
 ## Where to start
 
@@ -47,4 +47,4 @@ People who build their own host app on the workbench should read the [Workbench]
 
 Mode authors can declare independent panel capabilities through `ModeRegionSettings`: `canOpen`, `canClose`, `acceptsTabs`, `movable`, `resizable` and Side `floatable`. The SDK and host release must ship before extension adoption. Published `collapsible`, `floatingPanels` and header behavior remain compatible during deprecation. See [modes and layout](../extensions/0009-modes-and-layout.md#panel-policy).
 
-*Updated at: 2026-11-02*
+*Updated at: 2026-12-28*

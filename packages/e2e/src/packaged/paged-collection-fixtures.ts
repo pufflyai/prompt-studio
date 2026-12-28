@@ -8,7 +8,7 @@ export const writePagedCollectionFixtures = (root: string) => {
   const bundlePath = join(root, "paged-fixture.js");
   execFileSync("bun", [
     "build",
-    join(import.meta.dirname, "fixtures/paged-collection-extension.ts"),
+    join(import.meta.dirname, "fixtures/paged-collection-extension.tsx"),
     "--target",
     "bun",
     "--outfile",

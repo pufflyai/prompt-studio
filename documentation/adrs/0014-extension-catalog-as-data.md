@@ -35,7 +35,7 @@ follow PSX updates. No startup rewrite or Git fallback is needed. A publisher
 name alone cannot establish trust. Private project publications and runtime
 contribution snapshots remain separate.
 
-Operators must [migrate custom catalogs](../references/extensions/0002-manifest-and-installation.md#migrate-a-custom-catalog)
+Operators with a custom catalog must move to a [private registry](../references/extensions/0002-manifest-and-installation.md#use-a-private-registry)
 before discovery resumes. Scripts need a full PSX ID or a direct source.
 Explicit GitHub installs require Git and repository access on the host.
 This trades branch aliases and automatic Git updates for explicit approval

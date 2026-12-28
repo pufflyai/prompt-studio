@@ -11,6 +11,7 @@ export const createResourceActionSource = (
   const inputs = () => [
     workbench.resources.preview.store.getState().changes,
     workbench.resources.store.getState().kinds,
+    workbench.resources.store.getState().actions,
     workbench.commands.store.getState().commands,
     workbench.context.store.getState().values,
     workbench.layout.menuStore.getState().itemsByPath,

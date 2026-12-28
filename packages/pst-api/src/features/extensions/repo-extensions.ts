@@ -11,6 +11,7 @@ import {
   loadExtensionSource,
   readExtensionSourceMetadata,
 } from "./extension-runtime";
+import type { InstalledExtensionSource } from "./install-extension-source-types";
 import { type RepoExtensionWorkspace, readyRepoExtensionFolder } from "./repo-extension-roots";
 
 type ExtensionService = Pick<
@@ -23,7 +24,10 @@ type InstalledSourcesService = Pick<
   "get" | "listBySourcePathPrefix" | "markStatus"
 >;
 
+type ValidatedDefault = Pick<InstalledExtensionSource, "preparedRevision" | "metadata" | "manifest" | "sourceHash">;
+
 type SyncRepoExtensionsForProjectInput = {
+  installedDefaults?: ReadonlyMap<string, ValidatedDefault>;
   discover?: boolean;
   /**
    * Which newly discovered folders to enable. Omit it to enable every new folder. A folder
@@ -129,8 +133,42 @@ const loadRepoExtension = async (sourcePath: string, manifestOnly: boolean, load
   }
 };
 
-const readRepoExtension = async (sourcePath: string, manifestOnly: boolean, { hash, load }: RepoExtensionReaders) => {
+// A promoted default was validated before registration. Reuse its manifest
+// only while both the installed files and accepted revision still match.
+const currentRepoDefault = async (
+  sourcePath: string,
+  installed: ValidatedDefault,
+  hash: RepoExtensionReaders["hash"],
+) => {
+  const validated = installed.preparedRevision;
+  if (!validated) return;
   try {
+    const [currentHash, accepted] = await Promise.all([hash(sourcePath), readAcceptedRevision(sourcePath)]);
+    if (
+      currentHash === installed.sourceHash &&
+      accepted?.sourceHash === currentHash &&
+      accepted.id === validated.id &&
+      accepted.host === validated.host &&
+      accepted.entryPath === validated.entryPath
+    )
+      return { loaded: installed, sourceHash: currentHash };
+  } catch {
+    // A racing removal or unreadable revision goes through ordinary discovery.
+    return;
+  }
+};
+
+const readRepoExtension = async (
+  sourcePath: string,
+  manifestOnly: boolean,
+  { hash, load }: RepoExtensionReaders,
+  installed?: ValidatedDefault,
+) => {
+  try {
+    if (installed && !manifestOnly) {
+      const current = await currentRepoDefault(sourcePath, installed, hash);
+      if (current) return current;
+    }
     const loaded = await loadRepoExtension(sourcePath, manifestOnly, load);
     if (!loaded || loaded === "denied") return loaded;
     return { loaded, sourceHash: await hash(sourcePath) };
@@ -141,7 +179,7 @@ const readRepoExtension = async (sourcePath: string, manifestOnly: boolean, { ha
 };
 
 const sourceInputFor = (
-  loaded: Awaited<ReturnType<typeof loadExtensionSource>>,
+  loaded: Pick<ValidatedDefault, "metadata" | "manifest">,
   source: { name: string; projectId: string; sourceHash: string; sourcePath: string },
   existing?: Awaited<ReturnType<ExtensionService["listProjectExtensionInstances"]>>[number],
 ) =>
@@ -181,7 +219,12 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     const existing = instancesBySourcePath.get(sourcePath);
     const register = keepsOff(input, name, existing);
 
-    const read = await readRepoExtension(sourcePath, register || existing?.instance.enabled === false, { hash, load });
+    const read = await readRepoExtension(
+      sourcePath,
+      register || existing?.instance.enabled === false,
+      { hash, load },
+      existing ? undefined : input.installedDefaults?.get(sourcePath),
+    );
     // A denied folder still exists. Treating it as removed would turn the extension off.
     if (read) presentSourcePaths.add(sourcePath);
     if (!read || read === "denied") {

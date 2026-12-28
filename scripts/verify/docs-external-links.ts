@@ -17,8 +17,8 @@ const CONCURRENCY = 8;
 const TIMEOUT_MS = 20_000;
 // Sites answer these to bots or under load; a second request after a pause tells them apart from a dead link.
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
-// Bot protection, such as on npmjs.com, refuses scripted requests to pages that work in a browser.
-const BLOCKED_STATUSES = new Set([401, 403]);
+// Bot protection and rate limits that persist after retry leave the link unverified.
+const BLOCKED_STATUSES = new Set([401, 403, 429]);
 
 export interface ExternalLinkResult {
   url: string;
@@ -69,7 +69,9 @@ const check = async (url: string) => {
   const first = await probe(url);
   if (first === undefined || (typeof first === "number" && !RETRY_STATUSES.has(first))) return first;
   await Bun.sleep(2_000);
-  return probe(url);
+  const retry = await probe(url);
+  // A rate-limited retry cannot rule out the original error.
+  return retry === 429 ? first : retry;
 };
 
 /** Broken links, and links whose site refused a scripted request so they could not be verified. */

@@ -2,7 +2,7 @@ import { SettingsField } from "@pstdio/ui";
 import { useTranslation } from "react-i18next";
 import { getDashboardLocalePreference } from "@/i18n/config";
 import { DASHBOARD_LOCALES, isDashboardLocalePreference } from "@/i18n/languages";
-import type { WorkbenchCore } from "@/workbench/public/index";
+import { runUserAction, type WorkbenchCore } from "@/workbench/public/index";
 
 export const DashboardLanguageSetting = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
@@ -21,8 +21,10 @@ export const DashboardLanguageSetting = (props: { workbench: WorkbenchCore }) =>
           ...Object.entries(DASHBOARD_LOCALES).map(([id, name]) => ({ id, name })),
         ],
         onChange: (value) => {
-          if (isDashboardLocalePreference(value))
-            void workbench.preferences.setValue("dashboard.locale", value, { scope: "user" });
+          if (!isDashboardLocalePreference(value)) return;
+          return runUserAction(workbench, t("appearance.language"), () =>
+            workbench.preferences.setValue("dashboard.locale", value, { scope: "user" }),
+          );
         },
       }}
     />

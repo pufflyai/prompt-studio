@@ -1,6 +1,6 @@
 # Invocation authority
 
-On `main`, extension API 0.6.6 adds `ctx.invocation.authority` to command and
+Extension API 0.6.6 adds `ctx.invocation.authority` to command and
 middleware contexts. A supporting host sets `{ version: 1, projectId, deviceId,
 subject }`, including `subject: null` for an unverified caller. Older hosts omit
 the field. Detect support with `ctx.invocation.authority?.version === 1`.
@@ -135,7 +135,7 @@ check from a healthy dashboard shell or an authenticated ordinary browser.
 
 ## Check an action on a shared resource
 
-On main, extension API 0.7.0 adds `ctx.resources.checkAccess(resource, operation)`.
+Extension API 0.7.0 (preview) adds `ctx.resources.checkAccess(resource, operation)`.
 The first release covers only resources already shared with authorized members
 of a Teams project. The team owner manages membership. Project members manage
 project grants through Teams. The account manager verifies the device and its

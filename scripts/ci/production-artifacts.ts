@@ -61,6 +61,7 @@ export const productionPolicyFiles = () =>
     "scripts/verify/packaged-runtime-tests.ts",
     ".github/workflows/test-and-build.yml",
     ".github/workflows/release-packages.yml",
+    ".github/workflows/service-containers.yml",
     ".github/workflows/release-desktop.yml",
     ".github/workflows/verify-packaged-toolchain.yml",
     ".github/workflows/verify-project-upgrade.yml",

@@ -28,7 +28,7 @@ test("opening a nested document retains expanded rows throughout its tree refres
   let value: ReturnType<typeof useTreeData> | undefined;
   const snapshots: string[][] = [];
   const Capture = ({ path, workspace = "one" }: { path: string; workspace?: string }) => {
-    value = useTreeData(workbench, "files", { type: "workspace", id: workspace, metadata: { path } });
+    value = useTreeData(workbench, "files", { resource: { type: "workspace", id: workspace, metadata: { path } } });
     const ids = (nodes: TreeNode[]): string[] => nodes.flatMap((node) => [node.id, ...ids(node.children ?? [])]);
     snapshots.push(value.body.flatMap((section) => ids(section.nodes)));
     return null;

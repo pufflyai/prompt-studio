@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
 import { createWorkbench } from "../../workbench-core";
-import { directShortcutHint } from "./shortcut-catalog";
+import { directShortcutHint, isShortcutBindingAvailable } from "./shortcut-catalog";
 import { shortcutOpeningChord } from "./shortcut-menu";
 
 test("inactive tree and menu hints avoid discovery providers and layout measurements", () => {
@@ -249,4 +249,82 @@ test("a status-bar widget's shortcut is listed only while the widget is drawn an
   core.statusBar.setItemHidden("acme.status-bar-item.sessions", false);
   drawn.dispose();
   expect(listed()).toHaveLength(0);
+});
+
+test("direct hints skip context copies and still respect live visibility and enablement", () => {
+  const core = createWorkbench();
+  const action = { kind: "command" as const, commandId: "inspect" };
+  let visible = true;
+  let enabled = true;
+  core.commands.registerCommand(
+    { id: action.commandId, label: "Inspect" },
+    { execute() {}, isVisible: () => visible, isEnabled: () => enabled },
+  );
+  core.keybindings.registerKeybinding({ action, keybinding: "Alt+J" });
+  const snapshot = core.context.snapshot;
+  let copies = 0;
+  core.context.snapshot = () => {
+    copies++;
+    return snapshot();
+  };
+  try {
+    expect(directShortcutHint(core, action)).toBe("Alt+J");
+    visible = false;
+    expect(directShortcutHint(core, action)).toBeUndefined();
+    visible = true;
+    enabled = false;
+    expect(directShortcutHint(core, action)).toBeUndefined();
+    expect(copies).toBe(0);
+  } finally {
+    core.context.snapshot = snapshot;
+    core.dispose();
+  }
+});
+
+test("targeted shortcuts use the chosen resource and view without changing global context", () => {
+  const core = createWorkbench();
+  const action = { kind: "command" as const, commandId: "inspect" };
+  core.commands.registerCommand({ id: action.commandId, label: "Inspect" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    action,
+    keybinding: "I",
+    layer: "current",
+    targetScope: "panel",
+    when: 'workbench.view.id == "second" && workbench.resource.metadata.allowed',
+  });
+  const [binding] = core.keybindings.listKeybindings().filter((item) => item.action === action);
+  core.context.set("workbench.view.id", "first");
+  core.context.set("workbench.resource.metadata.allowed", true);
+  const target = { id: "p", widgetId: "p", contributionId: "p", label: "Panel", number: 1, region: "main" as const };
+  const resource = { id: "r", type: "document", metadata: { allowed: true } };
+  expect(isShortcutBindingAvailable(core, binding, () => [{ ...target, viewId: "second" }])).toBe(false);
+  expect(isShortcutBindingAvailable(core, binding, () => [{ ...target, viewId: "first", resource }])).toBe(false);
+  expect(isShortcutBindingAvailable(core, binding, () => [{ ...target, viewId: "second", resource }])).toBe(true);
+  expect(core.context.get("workbench.view.id")).toBe("first");
+  expect(core.context.get("workbench.resource.metadata.allowed")).toBe(true);
+  core.dispose();
+});
+
+test("an unconditional panel shortcut passes the chosen resource without inspecting unrelated metadata", () => {
+  const core = createWorkbench();
+  const action = { kind: "command" as const, commandId: "open" };
+  const resource = {
+    type: "document",
+    id: "chosen",
+    metadata: {
+      get unrelated(): string {
+        throw new Error("Unconditional shortcut read unrelated metadata");
+      },
+    },
+  };
+  core.commands.registerCommand(
+    { id: action.commandId, label: "Open" },
+    { execute() {}, isVisible: (_, subject) => subject?.resource === resource },
+  );
+  core.keybindings.registerKeybinding({ action, keybinding: "O", layer: "current", targetScope: "panel" });
+  const [binding] = core.keybindings.listKeybindings().filter((item) => item.action === action);
+  const target = { id: "p", widgetId: "p", contributionId: "p", label: "Panel", number: 1, region: "main" as const };
+  expect(isShortcutBindingAvailable(core, binding, () => [target])).toBe(false);
+  expect(isShortcutBindingAvailable(core, binding, () => [{ ...target, resource }])).toBe(true);
+  core.dispose();
 });

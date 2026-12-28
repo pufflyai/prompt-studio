@@ -1,4 +1,9 @@
-import { type CommandDefinition, contributionRefId, type MenuContribution } from "@pstdio/sdk/extensions";
+import {
+  type CommandDefinition,
+  contributionRefId,
+  type LegacyCommandMenus,
+  type MenuContribution,
+} from "@pstdio/sdk/extensions";
 import { canonicalCliPath, historicalCliPaths } from "pst-api-contracts/extension-host";
 import { normalizeCliPath } from "../../artifacts/path-normalization";
 import type { NormalizedExtension, RuntimeCliContribution, RuntimeCommandRecord } from "../../types/runtime";
@@ -188,7 +193,7 @@ export const registerCommands = (
     source,
     runtime,
     kind: "command",
-    contributions: contributionArray<CommandDefinition>(source.definition.commands),
+    contributions: contributionArray<CommandDefinition & LegacyCommandMenus>(source.definition.commands),
   });
 
   for (const command of definitions) {

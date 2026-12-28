@@ -4,7 +4,7 @@ import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, ViewLayout } from "@pstdio/ui";
 import { resolveParamEditorValues } from "@pstdio/ui/param-editor";
 import { controlValuesSchema } from "pst-api-contracts";
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
@@ -98,28 +98,21 @@ const useControlsForm = (props: WorkbenchControlsViewProps) => {
   const locale = settingsPage ? i18n.resolvedLanguage : undefined;
   const query = {
     sourceId: contribution.id,
+    refreshKey: locale,
     queryScope: contribution.queryScope,
     dependency: { resourceKey: resourceKey(resource), resourceId: resource?.id },
     queryKey: JSON.stringify([contribution.id, resourceKey(resource), pageParams, supportsCredentials]),
   };
   const read = useRendererRead({
     ...query,
+    enabled: props.visible !== false,
     notice: { title: contribution.title, visible: props.visible },
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,
-    load: async (signal) => ({
-      ...(await contribution.executeQuery(resource, signal, pageParams, supportsCredentials, locale)),
-      displayLocale: locale,
-    }),
+    load: (signal) => contribution.executeQuery(resource, signal, pageParams, supportsCredentials, locale),
     subscribe: contribution.subscribe,
   });
-  const lastLocale = useRef(read.acceptedValue ? read.acceptedValue.displayLocale : locale);
-  useEffect(() => {
-    if (lastLocale.current === locale) return;
-    lastLocale.current = locale;
-    void read.retry();
-  }, [locale, read.retry]);
   const row = { id: resource?.id ?? "controls", resource };
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;

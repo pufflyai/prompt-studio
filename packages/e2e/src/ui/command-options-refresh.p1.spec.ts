@@ -17,7 +17,7 @@ test("dependent choice refresh preserves the open picker and focus when six choi
   const sourcePath = mkdtempSync(join(parent, "command-options-refresh-"));
   execFileSync("bun", [
     "build",
-    join(import.meta.dirname, "../fixtures/command-options-refresh/extension.ts"),
+    join(import.meta.dirname, "../fixtures/command-options-refresh/extension.tsx"),
     "--target=bun",
     "--outfile",
     join(sourcePath, "extension.ts"),

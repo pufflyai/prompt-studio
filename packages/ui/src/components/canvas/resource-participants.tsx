@@ -1,8 +1,9 @@
 import { Button, Flex, Popover, Portal, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
+import { presenceSummary } from "./board-state";
 
 export interface ResourceParticipantsProps {
-  people: readonly { personId: string; displayName: string; presenting?: string }[];
+  people: readonly { personId: string; displayName: string; presenting?: string; self?: boolean; viewCount?: number }[];
   visible: boolean;
   available: boolean;
   following?: string;
@@ -15,7 +16,11 @@ export interface ResourceParticipantsProps {
 export const ResourceParticipants = (props: ResourceParticipantsProps) => {
   const { people, visible, available, following, onFollow } = props;
   const presenter = people.find((p) => p.presenting && p.presenting === following);
-  const count = visible && available ? people.length + 1 : 0;
+  const summary = presenceSummary(people);
+  const count = visible && available ? summary.count : 0;
+  const companion = people.find((person) => !person.self);
+  const extra = summary.views > count ? `${summary.views} views` : companion?.displayName;
+  const presence = `${count} ${count === 1 ? "person" : "people"} here`;
   const label = visible ? "Live unavailable" : "Join live";
   return (
     <Flex align="center" gap="xs" wrap="wrap" data-canvas-control>
@@ -24,15 +29,18 @@ export const ResourceParticipants = (props: ResourceParticipantsProps) => {
           <Button
             size="xs"
             variant="outline"
-            aria-label={count ? `${count} ${count === 1 ? "person" : "people"} here. Visible to teammates` : label}
+            maxW="full"
+            aria-label={count ? `${presence}. Visible to teammates${extra ? `. ${extra}` : ""}` : label}
           >
             {count ? (
               <>
                 <span aria-hidden>●</span>
-                {count}
-                <Text as="span" hideBelow="md">
-                  here · Visible
-                </Text>
+                {count} here
+                {extra && (
+                  <Text as="span" truncate>
+                    · {extra}
+                  </Text>
+                )}
               </>
             ) : (
               label
@@ -58,7 +66,11 @@ export const ResourceParticipants = (props: ResourceParticipantsProps) => {
                     <>
                       {people.map((p) => (
                         <Flex key={p.personId} align="center" justify="space-between" gap="xs">
-                          <Text>{p.displayName}</Text>
+                          <Text>
+                            {p.displayName}
+                            {p.self && " (you)"}
+                            {(p.viewCount ?? 1) > 1 && ` · ${p.viewCount! + Number(!!p.self)} views`}
+                          </Text>
                           {p.presenting && onFollow && p.presenting !== following && (
                             <Button
                               size="xs"

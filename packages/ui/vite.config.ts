@@ -2,8 +2,10 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { entries, isExternal } from "./build-entries.ts";
+import { lucideIconAliases } from "./src/utils/lucide-icon-aliases.ts";
 
 export default defineConfig({
+  define: { PSTDIO_LUCIDE_ICON_ALIASES: JSON.stringify(lucideIconAliases()) },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),

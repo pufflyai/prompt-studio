@@ -96,7 +96,7 @@ Choose a group label that names your tool, such as its display name, rather than
 
 Set `TreeNode.resource` to the subject of row actions. `target` remains the normal-click destination. Session rows in the Sessions level, workspace group, and Planner ticket section use the same session reference for both. The shared tree resolves resource menu contributions and keeps the clicked resource in command context, including parameter dialogs. Opening or dismissing a menu does not navigate.
 
-Extension actions belong to the view that composes them with `renderView`. An `Action` whose subject is a resource kind appears in every menu of that resource: its rows, its tab and the page breadcrumb. The workbench resolves one ordered resource group for the explicit subject of each menu. Navigation-specific actions supplement that group; a row's menu path does not replace it. Tab menus and the menu beside the page breadcrumb share one order. The resource's actions and the view's own actions come first, without a heading, followed by menu sections that installed extensions declare. **Panel** holds the moves and, for a tab, Pin and Close. **Location** holds **Copy link**, which a tab offers when it is the page's own tab.
+An extension declares a resource's [actions](../extensions/0036-composed-views.md#actions-on-a-resource) on its resource kind. They appear in every menu of that resource: its rows, its tab and the page breadcrumb. The workbench resolves one ordered resource group for the explicit subject of each menu. Navigation-specific actions supplement that group; a row's menu path does not replace it. Tab menus and the menu beside the page breadcrumb share one order. The resource's actions and the view's own actions come first, without a heading, followed by menu sections that installed extensions declare. **Panel** holds the moves and, for a tab, Pin and Close. **Location** holds **Copy link**, which a tab offers when it is the page's own tab.
 
 A view's custom tab controls belong only to the current breadcrumb with the same declared document reference. A parent resource breadcrumb never inherits those document controls, even when both references share a resource ID.
 
@@ -179,4 +179,4 @@ Workspaces declares its own ordinary page references for its grouped list, Files
 
 Bare workspace references use the project’s configured public resource opener. Workspaces owns its normal page references and capability-to-page choices. An ordinary extension can present the same core resource kind through its own declared pages. Core keeps ownership of workspace data and file services.
 
-*Updated at: 2026-12-13*
+*Updated at: 2026-12-28*

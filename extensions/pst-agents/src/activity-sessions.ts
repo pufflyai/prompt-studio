@@ -6,7 +6,13 @@ import {
   submittedPrompt,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
+import {
+  activityConversation,
+  conversationTurns,
+  finalAnswer,
+  readSessionActions,
+  readTurnReceipt,
+} from "./activity-details";
 import { readPosts } from "./activity-post";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
@@ -16,7 +22,7 @@ import { withFreshCursor } from "./query-cursor";
 import { activityExcerpt, openingOf } from "./routine-reply";
 import { loadRun, runKind } from "./runs";
 import { hash } from "./storage";
-import { planOpening } from "./supervisor-defaults";
+import { planOpening, previousPlanOpening } from "./supervisor-defaults";
 
 type Session = Awaited<ReturnType<CommandContext["sessions"]["query"]>>["items"][number];
 
@@ -94,6 +100,20 @@ function messageContent(prompt: string) {
 
 type Turn = ReturnType<typeof splitHistoryTurns>[number];
 
+function submissionHashes(user: Turn[number]) {
+  const raw = user.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("\n");
+  const prompts = new Set([raw, submittedPrompt(user)]);
+  for (const prompt of [...prompts]) {
+    for (const prefix of [planOpening, previousPlanOpening]) {
+      if (prompt.startsWith(prefix)) prompts.add(prompt.slice(prefix.length));
+    }
+  }
+  return Promise.all([...prompts].map(hash));
+}
+
 function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
   const requests = new Map(runs.filter((run) => run.requestId).map((run) => [run.requestId, run]));
   const hasUnconfirmed = runs.some((item) => !item.requestId);
@@ -102,20 +122,7 @@ function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
     const requestId = queuedId ?? user.sender?.requestId ?? user.harnessRequestId;
     let run = requestId ? requests.get(requestId) : undefined;
     if (!run && runs.length && (!requestId || hasUnconfirmed)) {
-      const raw = user.parts
-        .filter((part) => part.type === "text")
-        .map((part) => part.text)
-        .join("\n");
-      const digests = await Promise.all(
-        [
-          ...new Set([
-            raw,
-            submittedPrompt(user),
-            raw.replace(planOpening, ""),
-            submittedPrompt(user).replace(planOpening, ""),
-          ]),
-        ].map(hash),
-      );
+      const digests = await submissionHashes(user);
       run = runs.find(
         (item) => (!requestId || !item.requestId) && !seen.has(item.id) && digests.includes(String(item.promptHash)),
       );
@@ -209,11 +216,15 @@ export const activitySessions = defineCommand({
     });
     const items = await Promise.all(
       page.items.map(async (session) => {
-        const turns = await linkedTurns(ctx, agent.id, session);
+        const [turns, actions] = await Promise.all([
+          linkedTurns(ctx, agent.id, session),
+          readSessionActions(ctx, session.id),
+        ]);
         return {
           id: session.id,
           sessionId: session.id,
           turns: turns ?? [],
+          actions,
           unavailable: !turns,
           target: activitySessionTarget(ctx, session),
         };

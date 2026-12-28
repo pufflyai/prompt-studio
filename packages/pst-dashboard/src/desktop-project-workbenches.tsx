@@ -92,6 +92,7 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
             <DashboardWorkbenchView
               panelControlsPlacement="host"
               workbench={entry.workbench}
+              restoreProjectId={visible ? entry.projectId : undefined}
               storage={storage}
               titleBar={
                 <>

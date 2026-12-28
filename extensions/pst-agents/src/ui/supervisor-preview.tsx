@@ -2,8 +2,8 @@ import { Button, Card, HStack, Stack } from "@chakra-ui/react";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { MemoryCategory } from "../memory-categories";
-import { nextOccurrence } from "../routine-config";
-import { projectStatusCheck } from "../supervisor-defaults";
+import { nextOccurrence, type Routine } from "../routine-config";
+import { projectStatusCheck, weeklyReview } from "../supervisor-defaults";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList } from "./memory-card";
 import { AddRoutine, RoutineCard } from "./routine-card";
 import { RoutineEditor } from "./routine-editor";
@@ -93,7 +93,7 @@ export function PreviewMemories({ t }: { t: Translate }) {
 }
 
 interface PreviewRoutine {
-  cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
+  cadence?: Routine["cadence"];
   id: string;
   name: string;
   prompt: string;
@@ -133,15 +133,26 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
         projectStatusCheck.cadence,
       ),
     },
-    routine("review", "Review open pull requests", "Summarize changes that need a review.", "13:30"),
-    routine("blockers", "Check blocked tickets", "Find tickets waiting on another team.", "16:00"),
+    {
+      ...weeklyReview,
+      id: "weekly",
+      enabled: true,
+      dueAt: nextOccurrence(weeklyReview.time, weeklyReview.timezone, new Date(), weeklyReview.cadence),
+    },
+    routine(
+      "review",
+      "Review open pull requests and flag changes that still need a second reviewer",
+      "Summarize changes that need a review.",
+      "13:30",
+    ),
+    routine("blockers", "Blockers", "Find tickets waiting on another team.", "16:00"),
   ]);
   const [edit, setEdit] = useState<PreviewRoutine>();
   const [running, setRunning] = useState<string>();
   const [wake] = useState(() => ({
     id: "wake",
     kind: "wake" as const,
-    title: "Check the pull request after CI finishes.",
+    title: "Check the pull request after CI finishes and summarize any failing checks for the release team.",
     dueAt: new Date(Date.now() + 30 * 60000).toISOString(),
   }));
   const [cancelled, setCancelled] = useState<string[]>([]);
