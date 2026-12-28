@@ -88,8 +88,11 @@ can scan many positions. Measure both costs before adding indexes.
 
 The isolated host opens an explicitly created `core.sqlite`. It checks the
 application and schema versions before admitting a home. The application
-stores projects by ID and preferences by scope, owner ID, extension and
-key. Environment identity and global settings use the existing preference
+stores projects by ID. One preference owner represents a scope, owner ID
+and extension. A partial index links those owners to their projects for
+deletion. Individual preferences use a small owner number and a key.
+This avoids repeating long identifiers in every value and cascade index.
+Environment identity and global settings use the existing preference
 keys. A partial settings change commits in one transaction. The normal
 settings routes publish the resulting row only after it commits.
 

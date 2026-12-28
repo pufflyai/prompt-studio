@@ -51,7 +51,15 @@ export function sqliteProjects(db: Database) {
       return defaults.get(Number(a !== undefined), a ?? null, Number(m !== undefined), m ?? null, now(), id);
     },
     async remove(id) {
-      return db.run("UPDATE projects SET deleted_at=? WHERE id=? AND deleted_at IS NULL", [now(), id]).changes === 1;
+      return db
+        .transaction(() => {
+          if (db.query("SELECT 1 FROM installed WHERE project=?").get(id))
+            throw Error("Cannot remove an installed project");
+          return (
+            db.run("UPDATE projects SET deleted_at=? WHERE id=? AND deleted_at IS NULL", [now(), id]).changes === 1
+          );
+        })
+        .immediate();
     },
     async hardDelete(id) {
       // An installed extension may own a separate journal. Its FK refuses

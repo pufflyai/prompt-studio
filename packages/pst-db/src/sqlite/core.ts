@@ -1,13 +1,14 @@
 import { Database } from "bun:sqlite";
 import { closeSync, lstatSync, openSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createPreferencesTable, sqlitePreferences } from "./preferences";
 import { createProjectTable, sqliteProjects } from "./projects";
 
 // This format belongs to generated, private homes. There is deliberately no
 // path discovery, fallback creation, legacy migration or production switch.
 const application = 0x50534331;
-const version = 1;
+const version = 2;
 
 function validate(db: Database) {
   if (
@@ -24,6 +25,13 @@ function checkPath(path: string, create: boolean) {
     if (!file && !suffix && !create) throw Error("Missing core");
   }
   if (create) closeSync(openSync(path, "wx", 0o600));
+  else {
+    // The format marker commits before WAL is enabled. Probe that immutable
+    // header first. Normal reads can recover a foreign journal or change its SHM.
+    const readOnlyUri = 0x01 | 0x40; // SQLITE_OPEN_READONLY | SQLITE_OPEN_URI
+    using probe = new Database(`${pathToFileURL(path).href}?immutable=1`, readOnlyUri);
+    validate(probe);
+  }
 }
 
 export function openCore(root: string, mode: "existing" | "create") {

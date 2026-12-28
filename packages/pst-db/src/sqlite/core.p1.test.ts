@@ -114,3 +114,82 @@ test("project defaults preserve explicit nulls, delete cascades owned preference
   expect(await prefs.get(key)).toBeNull();
   expect(await projects.hardDelete("p")).toBeNull();
 });
+
+test("foreign WAL recovery cannot run during admission", () => {
+  const root = home(),
+    path = join(root, "core.sqlite");
+  const child = Bun.spawnSync([
+    process.execPath,
+    "-e",
+    `
+ import {Database} from "bun:sqlite";
+ const db=new Database(process.argv[1]);
+ db.exec("PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE foreign_log(value);INSERT INTO foreign_log VALUES(42)");
+ process.exit(0);
+ `,
+    path,
+  ]);
+  expect(child.exitCode).toBe(0);
+  const snapshot = () => ["", "-wal", "-shm"].map((s) => readFileSync(path + s));
+  const before = snapshot();
+  expect(() => openCore(root, "existing")).toThrow("Unknown core format");
+  expect(snapshot().every((v, i) => v.equals(before[i]))).toBeTrue();
+});
+
+test("installed projects stay discoverable when a soft delete is attempted", async () => {
+  using core = openCore(home(), "create");
+  await core.projectsDBService.create({ id: "p", name: "One" });
+  core.db.run("INSERT INTO installed VALUES('p','example')");
+  await expect(core.projectsDBService.remove("p")).rejects.toThrow();
+  expect(await core.projectsDBService.get("p")).not.toBeNull();
+});
+
+test("project preferences cannot detach or transfer to a different project on update", async () => {
+  using core = openCore(home(), "create");
+  const prefs = core.preferencesDBService,
+    projects = core.projectsDBService;
+  await projects.create({ id: "p", name: "One" });
+  await projects.create({ id: "q", name: "Two" });
+  const value = {
+    scope: "project",
+    scope_id: "p",
+    extension_id: "",
+    key: "test",
+    sync: "device",
+    value: true,
+  } as const;
+  await prefs.set({ ...value, project_id: "p" });
+  await prefs.set({ ...value, value: false });
+  expect((await prefs.get(value))?.project_id).toBe("p");
+  await expect(prefs.set({ ...value, project_id: "q" })).rejects.toThrow();
+  await projects.hardDelete("p");
+  await projects.create({ id: "p", name: "Another" });
+  expect(await prefs.get(value)).toBeNull();
+});
+
+test("instance and device owners use the project lifetime, personal preferences remain independent", async () => {
+  using core = openCore(home(), "create");
+  await core.projectsDBService.create({ id: "p", name: "One" });
+  const prefs = core.preferencesDBService;
+  const item = {
+    scope: "project",
+    scope_id: 'project-extension:["p","ext"]',
+    extension_id: "ext",
+    key: "test",
+    value: 1,
+    sync: "team",
+  } as const;
+  await expect(prefs.set(item)).rejects.toThrow("Unknown extension instance");
+  core.db.run("INSERT INTO installed VALUES('p','ext')");
+  expect((await prefs.set(item)).project_id).toBe("p");
+  await expect(prefs.set({ ...item, extension_id: "another" })).rejects.toThrow();
+  const device = { ...item, scope: "device", scope_id: "p", sync: "device" } as const;
+  const user = { ...item, scope: "user", scope_id: "p", sync: "personal" } as const;
+  await prefs.set(device);
+  await prefs.set(user);
+  core.db.run("DELETE FROM installed");
+  await core.projectsDBService.hardDelete("p");
+  expect(await prefs.get(item)).toBeNull();
+  expect(await prefs.get(device)).toBeNull();
+  expect((await prefs.get(user))?.value).toBe(1);
+});
