@@ -280,6 +280,9 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
   // A transfer changes the widget ID but keeps the same live host. Its destination
   // menu may not have a slot until the user opens it for the first time.
   const mountedMenus = useRef<ViewerHost[]>([]);
+  const keepMounted = (placement: WorkbenchWidgetPlacement) =>
+    placement.mountStrategy === "keep-mounted" ||
+    (placement.role === "panel-menu" && mountedMenus.current.some((host) => host.widgetId === placement.widgetId));
   const current = [
     ...(content ? [content] : []),
     ...viewRegions.flatMap((region) => {
@@ -287,16 +290,11 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
       // An unopened menu has no content slot. Honor explicit eager mounts,
       // but wait for an actual destination before selecting other menu views.
       if (!isPanel(region) && !slots.content[region]) {
-        const eager = (placement: WorkbenchWidgetPlacement) =>
-          placement.mountStrategy === "keep-mounted" ||
-          mountedMenus.current.some((host) => host.widgetId === placement.widgetId);
-        return layout.regions[region].widgets.some(eager) ? eligibleIn(region).filter(eager) : [];
+        return layout.regions[region].widgets.some(keepMounted) ? eligibleIn(region).filter(keepMounted) : [];
       }
       const eligible = eligibleIn(region);
       const selected = getActivePlacement({ ...layout.regions[region], widgets: eligible });
-      return eligible.filter(
-        (placement) => placement.widgetId === selected?.widgetId || placement.mountStrategy === "keep-mounted",
-      );
+      return eligible.filter((placement) => placement.widgetId === selected?.widgetId || keepMounted(placement));
     }),
   ];
   for (const placement of current) reopenViewerHost(workbench, placement.widgetId);
