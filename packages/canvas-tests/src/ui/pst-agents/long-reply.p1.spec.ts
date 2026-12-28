@@ -59,6 +59,18 @@ test("an expanded message stays open when its session gets a new turn", async ({
   expect(missing).toBe(0);
 });
 
+test("an expanded message keeps its place when later messages collapse the thread", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+  );
+  await preview.getByRole("button", { name: "Show more" }).click();
+  await expect(preview.getByText("The report ends here.")).toBeVisible();
+  await preview.getByRole("button", { name: "Add two replies" }).click();
+  await expect(preview.getByRole("button", { name: "Show 3 additional messages" })).toBeVisible();
+  await expect(preview.getByText("The report ends here.")).toBeVisible();
+});
+
 test("a finished wake without a reply says so instead of offering another try", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,

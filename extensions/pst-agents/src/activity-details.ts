@@ -340,7 +340,7 @@ export async function taskText(
   );
 }
 
-/** The whole message behind an Activity excerpt. Null when the run wrote none, undefined when its session cannot be read. */
+/** The whole message behind an Activity excerpt. Null when the run wrote none, undefined when that is not certain. */
 export async function readFullReply(
   ctx: ExtensionContextBase,
   run: AgentRun,
@@ -351,11 +351,14 @@ export async function readFullReply(
   const conversation = sessionId && (await activityConversation(ctx.sessions.getConversation(sessionId), 15_000));
   if (!conversation) return;
   const requestId = receipt?.requestId ?? run.requestId;
+  const recorded = receipt ? conversationAnswer(indexConversation(conversation), receipt, limit) : undefined;
   const answer =
-    (receipt && conversationAnswer(indexConversation(conversation), receipt, limit)) ||
-    (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
-  if (part === "answer") return answer ?? null;
-  return answer?.opening ?? (receipt && requestOpening(conversation.messages, receipt, limit)) ?? null;
+    recorded || (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
+  // History can lose or rename messages. Only a matching receipt proves that there was no reply.
+  const wroteNone = recorded === null || (receipt?.status === "completed" && !receipt.assistantMessageIds.length);
+  const missing = wroteNone ? null : undefined;
+  if (part === "answer") return answer || missing;
+  return answer?.opening ?? (receipt && requestOpening(conversation.messages, receipt, limit)) ?? missing;
 }
 
 function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt, limit?: number) {

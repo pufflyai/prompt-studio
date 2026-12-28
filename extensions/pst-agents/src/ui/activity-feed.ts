@@ -26,7 +26,15 @@ export function activityFeed(items: ActivityTurn[], linked: PlannerChange[] = []
 
 export type ThreadRow = { item: ActivityTurn; part: string; post?: RunMessage };
 
-export function threadRows(turns: ActivityTurn[], expansion?: boolean, focus?: ActivitySource) {
+export const rowKey = ({ item, part }: ThreadRow) => JSON.stringify([item.id, part]);
+
+/** Rows in `opened` were expanded by the reader and never collapse with the rest of the thread. */
+export function threadRows(
+  turns: ActivityTurn[],
+  expansion?: boolean,
+  focus?: ActivitySource,
+  opened?: ReadonlySet<string>,
+) {
   const rows: ThreadRow[] = [];
   for (const item of turns) {
     if (!item.isAutomated) rows.push({ item, part: "prompt" });
@@ -37,7 +45,7 @@ export function threadRows(turns: ActivityTurn[], expansion?: boolean, focus?: A
   }
   const messages = rows.filter((row) => row.part !== "status");
   if (messages.length <= 6) return { rows, expanded: false, additionalCount: 0 };
-  const middle = messages.slice(2, -2);
+  const middle = messages.slice(2, -2).filter((row) => !opened?.has(rowKey(row)));
   // Restoring a link reveals its message until the person explicitly collapses the thread.
   const expanded = expansion ?? middle.some((row) => row.item.id === focus?.id && row.part === focus.part);
   if (expanded) return { rows, expanded, additionalCount: middle.length };

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { activityFeed, threadRows } from "./activity-feed";
+import { activityFeed, rowKey, threadRows } from "./activity-feed";
 import type { ActivityTurn } from "./activity-view";
 
 const at = (minute: number) => new Date(minute * 60000).toISOString();
@@ -51,6 +51,10 @@ test("six bubbles stay visible, seven collapse until expanded or the hidden part
   expect(threadRows(turns, undefined, focus)).toEqual(expanded);
   expect(threadRows(turns, false, focus)).toEqual(threadRows(turns));
   expect(threadRows(turns, undefined, { id: root.id, part: "prompt" })).toEqual(threadRows(turns));
+  // A message the reader opened keeps its place when newer ones collapse the thread.
+  const opened = threadRows(turns, undefined, undefined, new Set([rowKey({ item: root, part: "answer" })]));
+  expect(opened.rows.map((row) => row.part)).toEqual(["prompt", "opening", "expand", "answer", "prompt", "answer"]);
+  expect(opened.additionalCount).toBe(2);
   root.isAutomated = true;
   reply.status = "running";
   expect(parts()).toEqual(["opening", "post-p", "post-more", "answer", "prompt", "answer", "status"]);

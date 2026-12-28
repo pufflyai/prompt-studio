@@ -123,6 +123,12 @@ test("a shortened message can be read in full from Activity, whether Supervisor 
     messages: [...messages, { id: "report", role: "assistant", parts: [{ type: "tool", tool: "read" }] }],
   });
   expect(await read(run.id, "answer")).toEqual({ text: null });
+  // Recovered history can rename messages, so a reply that cannot be matched is not a missing one.
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ ...user("other", "Report"), harnessRequestId: undefined }, answer("renamed", "Result")],
+  });
+  await expect(read(run.id, "answer")).rejects.toThrow("The full message is unavailable.");
   ctx.sessions.getConversation = async () => {
     throw new Error("Offline");
   };

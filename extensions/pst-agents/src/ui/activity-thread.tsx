@@ -1,7 +1,7 @@
 import { Box, Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { type MouseEvent, useRef, useState } from "react";
-import { type PlannerChange, type ThreadRow, threadRows } from "./activity-feed";
+import { type PlannerChange, rowKey, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
 import { MessageText } from "./activity-message";
 import type { ActivityTurn, ActivityViewProps, ThreadView } from "./activity-view";
@@ -155,10 +155,12 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadVie
   const { t, onThread, onAction, onExpand } = view;
   const [first] = turns;
   const [expansion, setExpansion] = useState<boolean>();
-  const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus, opened);
   const toggle = useRef<HTMLButtonElement>(null);
   const toggleMessages = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!expanded) onExpand();
+    if (expanded) setOpened(new Set());
+    else onExpand();
     setExpansion(!expanded);
     // The control moves between the replies and the header. Keep keyboard focus on it.
     if (event.detail === 0) requestAnimationFrame(() => toggle.current?.focus());
@@ -234,9 +236,15 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadVie
           </Button>
         ) : (
           <Message
-            key={JSON.stringify([row.item.id, row.part])}
+            key={rowKey(row)}
             row={row}
-            view={view}
+            view={{
+              ...view,
+              onExpand: () => {
+                onExpand();
+                setOpened((current) => new Set(current).add(rowKey(row)));
+              },
+            }}
             divider={index > 0 || row.item !== first}
           />
         ),
