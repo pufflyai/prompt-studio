@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { preferences } from "../../db/schemas/preferences";
+import { isSqlite } from "../../db/sqlite/driver";
 import { preferenceProjectId, type WebviewPreferenceKey, webviewPreferenceKey } from "../preferences/preference-owners";
 import { preferenceOwnerWhere } from "../preferences/preferences";
 
@@ -17,7 +18,8 @@ export const createWebviewPreferencesDBService = (db: DbClient) => ({
     const size = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
     if (size(input.value_json) > 16384) throw new Error("preference_too_large: value exceeds 16 KiB");
     await db.transaction(async (tx) => {
-      await tx.execute(sql`LOCK TABLE preferences IN SHARE ROW EXCLUSIVE MODE`);
+      // SQLite already acquired its write reservation with BEGIN IMMEDIATE.
+      if (!isSqlite(tx)) await tx.execute(sql`LOCK TABLE preferences IN SHARE ROW EXCLUSIVE MODE`);
       const rows = await tx
         .select()
         .from(preferences)

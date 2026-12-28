@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { assertStorageLimits } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
+import { jsonRows } from "../../db/json-rows";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { jsonBatches } from "./json-batches";
 import { type NativeProjectedRecord, projectNativeRecordText } from "./native-record-projection";
 import type { orderedProjectionFacets } from "./ordered-record-publication";
@@ -14,7 +16,9 @@ type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 type OrderedFacets = Awaited<ReturnType<typeof orderedProjectionFacets>>;
 
 const jsonInput = (value: unknown) =>
-  value === null || value === undefined ? sql`NULL::jsonb` : sql`${JSON.stringify(value)}::jsonb`;
+  value === null || value === undefined
+    ? sql`NULL`
+    : dialectExpression(sql`${JSON.stringify(value)}::jsonb`, sql`${JSON.stringify(value)}`);
 
 /** Writes the query rows of saved records in their commit's transaction. Unchanged rows stay as they are. */
 export const publishProjectedRecords = async (tx: Transaction, owner: StorageOwner, input: NativeProjectedRecord[]) => {
@@ -60,13 +64,12 @@ export const writeProjectedRecords = async (
       yield sql`VALUES (${storageOwnerKey(owner)}, ${row.record_id}, ${row.deleted},
         ${jsonInput(row.value)}, ${jsonInput(row.query_values)}, ${jsonInput(row.asset)}, ${jsonInput(row.shared)},
         ${row.revision}, ${jsonInput(row.native_sources)}, ${jsonInput(row.native_versions)}, ${row.record_lifetime},
-        ${jsonInput(row.meta)}, decode(${row.base}::text, 'hex'))`;
+        ${jsonInput(row.meta)}, decode(CAST(${row.base} AS TEXT), 'hex'))`;
       return;
     }
     for (const batch of jsonBatches(rows))
       yield sql`SELECT ${storageOwnerKey(owner)}, input.record_id, input.deleted, input.value, input.query_values, input.asset, input.shared, input.revision, input.native_sources, input.native_versions, input.record_lifetime, input.meta, decode(input.base,'hex')
-        FROM jsonb_to_recordset(${batch}::jsonb)
-          AS input(record_id text, deleted boolean, value jsonb, query_values jsonb, asset jsonb, shared jsonb, revision text, native_sources jsonb, native_versions jsonb, record_lifetime text, meta jsonb, base text)`;
+        FROM ${jsonRows(batch, "input", "record_id text, deleted boolean, value jsonb, query_values jsonb, asset jsonb, shared jsonb, revision text, native_sources jsonb, native_versions jsonb, record_lifetime text, meta jsonb, base text")} WHERE true`;
   };
   const published = facets ? new Set<string>() : undefined;
   for (const input of inputs()) {
@@ -75,7 +78,7 @@ export const writeProjectedRecords = async (
       ${input}
       ON CONFLICT (owner_id, record_id) DO UPDATE SET
         deleted = excluded.deleted, value = excluded.value,
-        query_values = excluded.query_values || ${owner.extensionId === "pstdio" ? sql`CASE WHEN records.query_values ? ${identityQueryKey} THEN jsonb_build_object(${identityQueryKey}::text, records.query_values -> ${identityQueryKey}) ELSE '{}'::jsonb END` : sql`'{}'::jsonb`},
+        query_values = ${dialectExpression(sql`excluded.query_values || ${owner.extensionId === "pstdio" ? sql`CASE WHEN records.query_values ? ${identityQueryKey} THEN jsonb_build_object(${identityQueryKey}::text, records.query_values -> ${identityQueryKey}) ELSE '{}'::jsonb END` : sql`'{}'::jsonb`}`, owner.extensionId === "pstdio" ? sql`CASE WHEN json_type(records.query_values,${`$.${JSON.stringify(identityQueryKey)}`}) IS NOT NULL THEN json_set(excluded.query_values,${`$.${JSON.stringify(identityQueryKey)}`},json(records.query_values->${identityQueryKey})) ELSE excluded.query_values END` : sql`excluded.query_values`)},
         asset = excluded.asset, shared = excluded.shared, revision = excluded.revision,
         native_sources = excluded.native_sources, native_versions = excluded.native_versions,
         record_lifetime = excluded.record_lifetime
@@ -102,12 +105,12 @@ export const writeProjectedRecords = async (
         base,
       }));
     for (const batch of jsonBatches(unchanged))
-      await tx.execute(sql`UPDATE records target SET meta=input.meta,base=decode(input.base,'hex'),
+      await tx.execute(sql`UPDATE records AS target SET meta=input.meta,base=decode(input.base,'hex'),
         value=CASE WHEN input.deleted THEN input.value ELSE target.value END,
         asset=CASE WHEN input.deleted THEN input.asset ELSE target.asset END,
         shared=CASE WHEN input.deleted THEN input.shared ELSE target.shared END,
         native_sources=CASE WHEN input.deleted THEN input.native_sources ELSE target.native_sources END
-        FROM jsonb_to_recordset(${batch}::jsonb) AS input(record_id text,deleted boolean,value jsonb,asset jsonb,shared jsonb,native_sources jsonb,meta jsonb,base text)
+        FROM ${jsonRows(batch, "input", "record_id text, deleted boolean, value jsonb, asset jsonb, shared jsonb, native_sources jsonb, meta jsonb, base text")}
         WHERE target.owner_id=${storageOwnerKey(owner)} AND target.record_id=input.record_id
           AND (target.meta IS DISTINCT FROM input.meta OR target.base IS DISTINCT FROM decode(input.base,'hex')
             OR (input.deleted AND (target.value,target.asset,target.shared,target.native_sources)

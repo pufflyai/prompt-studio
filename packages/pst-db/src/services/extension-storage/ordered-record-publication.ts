@@ -2,6 +2,7 @@ import { and, inArray, isNull, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { OrderedRecord } from "pst-sync/records";
 import { records } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { confirmedRecordBase, orderedRecordMetadata, stableRecordColumns } from "./ordered-record-row";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { readCanonicalRecord, readRetainedRecord } from "./retained-records";
@@ -67,7 +68,7 @@ export const finishOrderedRecordWrites = async (tx: OrderedTransaction, owner: S
       if (!canonical) continue;
       const touched = await tx.execute<{ pending: boolean }>(sql`SELECT EXISTS(SELECT 1 FROM operations
         WHERE owner_id=${row.owner_id} AND envelope IS NOT NULL AND settled_epoch IS NULL
-          AND touches @> ARRAY[${row.record_id}]) AS pending`);
+          AND ${dialectExpression(sql`touches @> ARRAY[${row.record_id}]`, sql`array_contains(touches,${row.record_id})`)}) AS pending`);
       await tx
         .update(records)
         .set({
@@ -102,12 +103,18 @@ export const orderedProjectionFacets = async (
     const touched = hasPending
       ? await tx.execute<{
           record_id: string;
-        }>(sql`SELECT DISTINCT unnest(touches) AS record_id FROM operations
+        }>(
+          dialectExpression(
+            sql`SELECT DISTINCT unnest(touches) AS record_id FROM operations
       WHERE owner_id=(SELECT id FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId})
         AND envelope IS NOT NULL AND settled_epoch IS NULL AND touches && ARRAY[${sql.join(
           ids.map((id) => sql`${id}`),
           sql`, `,
-        )}]::text[]`)
+        )}]::text[]`,
+            sql`SELECT DISTINCT touched.value AS record_id FROM operations JOIN json_each(array_json(touches)) touched
+ WHERE owner_id=(SELECT id FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId}) AND envelope IS NOT NULL AND settled_epoch IS NULL AND touched.value IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+          ),
+        )
       : undefined;
     const pending = new Set(touched?.rows.map((row) => row.record_id));
     const storedIds = ids.filter((id) => pending.has(id) && !confirmed?.has(id));

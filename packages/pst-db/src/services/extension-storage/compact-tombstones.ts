@@ -1,6 +1,7 @@
 import { and, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
+import { rowBytes } from "../../db/json-rows";
 import { owners, records } from "../../db/schemas.pg";
 import { withOrderedOwner } from "./ordered-journal";
 import { canonicalRecordFromRow } from "./ordered-record-row";
@@ -14,7 +15,7 @@ export const compactOrderedTombstones = (db: DbClient, owner: StorageOwner) =>
     const candidates = await tx
       .select({
         id: records.record_id,
-        bytes: sql<number>`octet_length(row_to_json(records)::text)`,
+        bytes: rowBytes(records),
       })
       .from(records)
       .where(
@@ -24,7 +25,7 @@ export const compactOrderedTombstones = (db: DbClient, owner: StorageOwner) =>
           isNull(records.base),
           isNotNull(records.meta),
           isNotNull(records.revision),
-          sql`${records.meta}->'retained' IS DISTINCT FROM '1'::jsonb`,
+          sql`${records.meta}->'retained' IS DISTINCT FROM '1'`,
         ),
       )
       .orderBy(records.record_id)
@@ -75,7 +76,7 @@ export const compactStorageTombstones = async (db: DbClient, stopped: () => bool
       .from(owners)
       .where(sql`${owners.id}>${after} AND EXISTS (
       SELECT 1 FROM records WHERE owner_id=${owners.id} AND deleted=true AND base IS NULL
-        AND meta IS NOT NULL AND revision IS NOT NULL AND meta->'retained' IS DISTINCT FROM '1'::jsonb
+        AND meta IS NOT NULL AND revision IS NOT NULL AND meta->'retained' IS DISTINCT FROM '1'
     )`)
       .orderBy(owners.id)
       .limit(1);

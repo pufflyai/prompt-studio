@@ -5,6 +5,7 @@ import type { DbClient } from "../../db/connection.pglite";
 import type { ExtensionConnectionCheck } from "../../db/schemas/credentials";
 import { preferences } from "../../db/schemas/preferences";
 import type { JsonObject } from "../../db/schemas/types";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import {
   type CredentialKey,
   createExtensionCredentialsDBService,
@@ -139,7 +140,10 @@ export const createExtensionConnectionsDBService = (db: DbClient) => {
         .onConflictDoUpdate({
           target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
           set: {
-            value: sql`${preferences.value} || ${JSON.stringify({ base_url: value.base_url, auth_type: value.auth_type, auth_header_name: value.auth_header_name })}::jsonb`,
+            value: dialectExpression(
+              sql`${preferences.value} || ${JSON.stringify({ base_url: value.base_url, auth_type: value.auth_type, auth_header_name: value.auth_header_name })}::jsonb`,
+              sql`json_set(${preferences.value},'$.base_url',${value.base_url},'$.auth_type',${value.auth_type},'$.auth_header_name',${value.auth_header_name ?? null})`,
+            ),
             updated_at: stamp,
           },
         });

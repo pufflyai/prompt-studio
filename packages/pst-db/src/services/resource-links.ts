@@ -2,6 +2,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { ResourceAnchor, ResourceRef, ResourceRole } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { resource_links as edges } from "../db/schemas/resource-links";
+import { dialectExpression } from "../db/sqlite/dialect";
 import { ensureStorageOwner, storageOwnerKey } from "./extension-storage/storage-owner-key";
 import { queryRelatedResources } from "./related-resource-query";
 import {
@@ -105,12 +106,15 @@ export const writeResourceLinks = async (
   }
   if (!rows.size) return [];
   // An identity-only link refresh must retain saved presentation at both endpoints.
-  const mergedDetails = sql`(excluded.details || jsonb_strip_nulls(jsonb_build_object(
+  const mergedDetails = dialectExpression(
+    sql`(excluded.details || jsonb_strip_nulls(jsonb_build_object(
     'label', coalesce(excluded.details->'label', ${edges.details}->'label'),
     'icon', coalesce(excluded.details->'icon', ${edges.details}->'icon'),
     'shorthand', coalesce(excluded.details->'shorthand', ${edges.details}->'shorthand')
   )) || jsonb_build_object('sourceRef',
-    coalesce(${edges.details}->'sourceRef', '{}'::jsonb) || (excluded.details->'sourceRef')))`;
+    coalesce(${edges.details}->'sourceRef', '{}'::jsonb) || (excluded.details->'sourceRef')))`,
+    sql`json_patch(json_patch('{}',json_object('label',${edges.details}->'label','icon',${edges.details}->'icon','shorthand',${edges.details}->'shorthand','sourceRef',json(coalesce(${edges.details}->'sourceRef','{}')))),excluded.details)`,
+  );
   const changed = await db
     .insert(edges)
     .values([...rows.values()])
@@ -120,9 +124,12 @@ export const writeResourceLinks = async (
       // Identity and role are already stored in dedicated columns. Legacy details may omit them.
       setWhere: preserveExisting
         ? sql`false`
-        : sql`${edges.role} is distinct from excluded.role or
+        : dialectExpression(
+            sql`${edges.role} is distinct from excluded.role or
         (${edges.details} - array['extensionId', 'projectId', 'type', 'id', 'role']) is distinct from
         (${mergedDetails} - array['extensionId', 'projectId', 'type', 'id', 'role'])`,
+            sql`${edges.role} IS DISTINCT FROM excluded.role OR NOT json_equal(json_remove(${edges.details},'$.extensionId','$.projectId','$.type','$.id','$.role'),json_remove(${mergedDetails},'$.extensionId','$.projectId','$.type','$.id','$.role'))`,
+          ),
     })
     .returning();
   return (await resolveResourceLinkRows(db, changed)).map(item);

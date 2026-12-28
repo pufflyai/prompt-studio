@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { combinePending } from "./combine-pending";
 import { setDispatchSenderBoundary } from "./dispatch-senders";
 import { movePending } from "./move-pending";
@@ -54,7 +55,12 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     const matches = await db
       .select({ position: session_queue_entries.queue_position })
       .from(session_queue_entries)
-      .where(sql`${session_queue_entries.attachments_json} @> ${JSON.stringify([{ file_id: fileId }])}::jsonb`)
+      .where(
+        dialectExpression(
+          sql`${session_queue_entries.attachments_json} @> ${JSON.stringify([{ file_id: fileId }])}::jsonb`,
+          sql`EXISTS (SELECT 1 FROM json_each(${session_queue_entries.attachments_json}) attachment WHERE attachment.value->>'file_id'=${fileId})`,
+        ),
+      )
       .limit(1);
     return matches.length > 0;
   };

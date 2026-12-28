@@ -4,6 +4,7 @@ import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_personal_history as history } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { pageBoundary, pageLimit, queryPage } from "../query-page";
 import { decodeSessionQueryCursor } from "../sessions/session-query";
 import { sessionAnchorCondition, workspaceAnchorCondition } from "../sessions/workspace-anchor-query";
@@ -36,11 +37,23 @@ const ownerWhere = (owner: StorageOwner, login: Login, kind: string) =>
 
 const sessionConditions = (owner: StorageOwner, login: Login, input: ExtensionSessionQuery) => {
   const conditions = [ownerWhere(owner, login, "sessions")];
-  if (!input.includeArchived) conditions.push(sql`coalesce(${field("archived")}, 'false') = 'false'`);
+  if (!input.includeArchived)
+    conditions.push(
+      dialectExpression(
+        sql`coalesce(${field("archived")}, 'false') = 'false'`,
+        sql`NOT coalesce(${field("archived")},0)`,
+      ),
+    );
   if (input.status) conditions.push(inArray(field("status"), input.status));
   if (input.agent) conditions.push(sql`${field("agent")} = ${input.agent}`);
   if (input.ids) conditions.push(inArray(history.record_id, input.ids));
-  if (input.search) conditions.push(sql`position(lower(${input.search}) in lower(${field("title")})) > 0`);
+  if (input.search)
+    conditions.push(
+      dialectExpression(
+        sql`position(lower(${input.search}) in lower(${field("title")})) > 0`,
+        sql`instr(lower(${field("title")}),lower(${input.search})) > 0`,
+      ),
+    );
   if (input.createdFrom) conditions.push(sql`${field("created_at")} >= ${new Date(input.createdFrom).toISOString()}`);
   if (input.createdTo) conditions.push(sql`${field("created_at")} <= ${new Date(input.createdTo).toISOString()}`);
   if (input.updatedFrom) conditions.push(sql`${field("updated_at")} >= ${new Date(input.updatedFrom).toISOString()}`);
@@ -75,10 +88,17 @@ export const queryPersonalSessions = async (
   const cursor = input.cursor ? decodeSessionQueryCursor(input.cursor, owner.workbenchId, input.orderBy) : null;
   if (cursor) conditions.push(sql`(${order(input)}, ${field("id")}) < (${cursor.timestamp}, ${cursor.id})`);
   const value = input.workspaceId
-    ? sql`${history.value} || jsonb_build_object('workspace_id', ${input.workspaceId}::text)`
+    ? dialectExpression(
+        sql`${history.value} || jsonb_build_object('workspace_id', ${input.workspaceId}::text)`,
+        sql`json_set(${history.value},'$.workspace_id',${input.workspaceId})`,
+      )
     : history.value;
   const query = db
-    .select({ value: sql<Row>`${value}` })
+    .select({
+      value: sql<Row>`${value}`.mapWith(
+        (value: unknown): Row => (typeof value === "string" ? JSON.parse(value) : (value as Row)),
+      ),
+    })
     .from(history)
     .where(and(...conditions))
     .orderBy(desc(order(input)), desc(field("id")))
@@ -123,7 +143,12 @@ export const queryPersonalWorkspaces = async (
     .where(
       and(
         ownerWhere(owner, login, "workspaces"),
-        input.includeArchived ? undefined : sql`coalesce(${field("archived")}, 'false') = 'false'`,
+        input.includeArchived
+          ? undefined
+          : dialectExpression(
+              sql`coalesce(${field("archived")}, 'false') = 'false'`,
+              sql`NOT coalesce(${field("archived")},0)`,
+            ),
         sql`${field("deleted_at")} is null`,
         after ? sql`${field("id")} > ${after}` : undefined,
         input.anchors !== undefined

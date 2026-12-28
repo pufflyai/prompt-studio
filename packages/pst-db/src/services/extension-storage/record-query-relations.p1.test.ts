@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import type { StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -36,7 +36,7 @@ const definitions: StorageRecordIndex[] = [
   },
 ];
 const fixture = async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   cleanup.push(f.close);
   const service = createDocumentStorageDBService(f.db);
   const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };

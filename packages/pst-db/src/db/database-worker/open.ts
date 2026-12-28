@@ -1,16 +1,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { pruneDocumentFiles } from "../../services/extension-storage/document-file-retention";
-import { attachDocumentCollector, documentFilesFor } from "../../services/extension-storage/document-files";
-import {
-  attachIndexNodeFiles,
-  createIndexNodeFiles,
-  createMemoryIndexNodeFiles,
-} from "../../services/extension-storage/index-node-files";
-import { recoveryFilesFor } from "../../services/extension-storage/recovery-files";
 import { attachArtifactProjectionRefusals } from "../artifact-projection-admission";
+import { attachFiles } from "../attach-files";
 import type { DbOpenPhase } from "../connection.pglite";
-import { attachDatabaseAuthority } from "../database-authority";
 import type { LegacyConversionFailure } from "../legacy-record-upgrade";
 import { observePgliteQueries } from "../query-diagnostics";
 import * as schema from "../schemas.pg";
@@ -161,18 +153,9 @@ export const createDbInWorker = async (
   const db = drizzle(pglite, { schema });
   const { path, unadmittedOwners, projectionRefusals } = ready;
   // This handle publishes files through the same SQL transaction queue as the worker.
-  attachDatabaseAuthority(db, path);
-  recoveryFilesFor(db, path);
-  documentFilesFor(db, path);
-  attachDocumentCollector(db, (projectId, ids) => pruneDocumentFiles(db, projectId, ids));
+  attachFiles(db, path, indexNodesPath);
   for (const { owner, cause } of unadmittedOwners) retainUnadmittedOwner(db, owner, deserializeDatabaseError(cause));
   if (projectionRefusals) attachArtifactProjectionRefusals(db, projectionRefusals);
-  // Index nodes are files, so this thread reads the same folder the worker upgraded at startup.
-  attachIndexNodeFiles(
-    db,
-    path === ":memory:" ? createMemoryIndexNodeFiles() : createIndexNodeFiles(indexNodesPath ?? `${path}-index-nodes`),
-  );
-
   return {
     close,
     db,

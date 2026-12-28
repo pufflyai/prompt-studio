@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { files, session_queue_entries, session_submissions, sessions, workspaces } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { sessionColumns, workspaceColumns } from "../legacy-resource-links";
 import { createResourceLinksDBService } from "../resource-links";
 import { workspaceSessionLink } from "../workspace-sessions/workspace-sessions";
@@ -52,7 +53,7 @@ const removeCheckpoint = async (
   const references = await tx.execute<{ used: boolean }>(sql`select
     exists(select 1 from sessions where session_file_id = ${file.id} or original_session_id = ${session.id})
     or exists(select 1 from workspaces where startup_log_file_id = ${file.id})
-    or exists(select 1 from session_queue_entries where attachments_json @> ${JSON.stringify([{ file_id: file.id }])}::jsonb)
+    or exists(select 1 from session_queue_entries where ${dialectExpression(sql`attachments_json @> ${JSON.stringify([{ file_id: file.id }])}::jsonb`, sql`EXISTS (SELECT 1 FROM json_each(attachments_json) attachment WHERE attachment.value->>'file_id'=${file.id})`)})
     or exists(select 1 from resource_links where
       (source_kind = 'file' and source_id = ${file.id}) or (target_kind = 'file' and target_id = ${file.id})) as used`);
   if (references.rows[0]?.used) return;

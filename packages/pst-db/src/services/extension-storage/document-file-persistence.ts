@@ -3,6 +3,7 @@ import type { StorageOwner } from "pst-sync";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents } from "../../db/schemas/documents";
+import { isSqlite } from "../../db/sqlite/driver";
 import { withDocumentFileBatch } from "./document-file-context";
 import { type DocumentFileHead, documentFilesFor, trackDocumentFiles } from "./document-files";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
@@ -94,14 +95,14 @@ export const saveLocalFileDocumentStates = async (
     rows.map((row) => async (writer) => {
       trackDocumentFiles(tx, owner.workbenchId, row.id);
       const values = await prepareFileDocumentState(writer, owner.workbenchId, row, states.get(row.key)!);
-      return sql`(${row.id}::bigint, ${values.revision}::bigint, ${values.state_sha256}::text, ${values.state_bytes}::bigint)`;
+      return sql`(CAST(${row.id} AS BIGINT), CAST(${values.revision} AS BIGINT), CAST(${values.state_sha256} AS TEXT), CAST(${values.state_bytes} AS BIGINT))`;
     }),
   );
   if (replacements.length)
-    await tx.execute(sql`UPDATE documents AS document
+    await tx.execute(sql`WITH incoming(id, revision, state_sha256, state_bytes) AS (VALUES ${sql.join(replacements, sql`, `)}) UPDATE documents AS document
       SET revision = incoming.revision, folded_revision = incoming.revision,
           state_sha256 = incoming.state_sha256, state_bytes = incoming.state_bytes
-      FROM (VALUES ${sql.join(replacements, sql`, `)}) AS incoming(id, revision, state_sha256, state_bytes)
+      FROM incoming
       WHERE document.id = incoming.id`);
 
   const existing = new Set(rows.map((row) => row.key));
@@ -193,9 +194,17 @@ const prepareFileDocument = async (tx: Transaction, files: Files, input: FileDoc
 /** Allocate and publish one bounded restore batch without per-document SQL round trips. */
 export const insertFileDocuments = async (tx: Transaction, files: Files, inputs: FileDocumentInput[]) => {
   if (!inputs.length) return [];
-  const { rows: allocated } = await tx.execute<{ id: string }>(
-    sql`SELECT nextval(pg_get_serial_sequence('documents','id'))::text AS id FROM generate_series(1,${inputs.length})`,
-  );
+  // The SQLite writer owns the sequence until this batch is inserted. Files
+  // are content addressed and only the committed row publishes their head.
+  const allocated = isSqlite(tx)
+    ? await tx
+        .execute<{ seq: number }>(sql`SELECT seq FROM sqlite_sequence WHERE name='documents'`)
+        .then(({ rows }) => inputs.map((_, index) => ({ id: (rows[0]?.seq ?? 0) + index + 1 })))
+    : (
+        await tx.execute<{ id: string }>(
+          sql`SELECT nextval(pg_get_serial_sequence('documents','id'))::text AS id FROM generate_series(1,${inputs.length})`,
+        )
+      ).rows;
   const values = await withDocumentFileBatch(
     files,
     inputs.map((input, index) => (writer) => prepareFileDocument(tx, writer, input, Number(allocated[index]!.id))),

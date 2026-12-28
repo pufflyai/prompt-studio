@@ -2,6 +2,33 @@
 
 The local database (PGlite, `PSTDIO_HOME/pstdio.db`) holds structured data and references. Bytes live in files. PGlite has no autovacuum, every startup opens the whole database, and every storage owner's work reads it, so anything large or unbounded there slows the whole app and is hard to reclaim. Rule [0006.2.16](../../guidance/0006-engineering.md#2-system-design) states the rule; this page explains how to apply it.
 
+## Isolated SQLite application
+
+PS-1698 lets a local source build or its compiled host open a fresh SQLite home. The default remains PGlite. Unset database and storage overrides, use a new directory, and keep it separate from installed runtimes and backups.
+
+```sh
+trial=$(mktemp -d)
+env -u PSTDIO_DB_PATH -u PSTDIO_STORAGE_PATH PSTDIO_HOME="$trial" PSTDIO_DB_ENGINE=sqlite \
+  bun --no-env-file packages/pstdio/src/index.ts serve --foreground --host 127.0.0.1 --port 0
+```
+
+Reuse the same trial directory after clean shutdown to check persistence. The host refuses a PGlite directory, another application’s database and incompatible table definitions. There is no conversion or version upgrade. Keep the whole home together, including files and journals.
+
+```mermaid
+flowchart TD
+  A[Dashboard and CLI] --> H[API and extension host]
+  H --> S[Shared database services]
+  S --> D[One SQLite connection per home]
+  S --> F[Local file stores]
+  D --> C[Projects, workspaces, sessions and settings]
+  D --> R[Owners, records and resource numbers]
+  D --> O[Operations and sync state]
+```
+
+The SQLite session uses the existing typed table definitions, a serial transaction queue, foreign keys and a write-ahead log. A service transaction owns the connection until it finishes. Nested transactions use savepoints. An extension declares query fields and ordering as data. It cannot create a physical index for each view. Simple scalar pages select rows in SQL. Complex filters, lookups and dependency ordering can scan or retain an entire collection on the host thread.
+
+The source and packaged process tests create a project, execute commands in two installed extensions and check the same edits and number after restart. PS-1691 tracks performance and gaps. Qualification still needs large-home import and recovery, interactive latency under load, browser rendering and live multi-device sync. Do not point the trial at a working home.
+
 ## Belongs in the database
 
 | Data | Examples |

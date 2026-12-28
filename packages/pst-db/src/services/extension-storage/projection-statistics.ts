@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { analyzeRecordProjection } from "../../db/record-projection-statistics";
+import { isSqlite } from "../../db/sqlite/driver";
 
 /**
  * PGlite runs no autovacuum, so storage keeps planner statistics for its query projection.
@@ -34,6 +35,7 @@ export const createProjectionStatistics = (
   return {
     /** Runs after the committed write, never inside a read or a write transaction. */
     record: (rows: number) => {
+      if (isSqlite(db)) return;
       changed += rows;
       // Even an empty table needs more than 50 changes before statistics can be stale.
       if (pending || changed <= 50) return;

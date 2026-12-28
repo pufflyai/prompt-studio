@@ -1,13 +1,17 @@
-import { createDb } from "../../db/connection.pglite";
+import { createDb, type DbClient } from "../../db/connection.pglite";
 import { projects } from "../../db/schemas.pg";
+import { createSqliteDb } from "../../db/sqlite/open";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createExtensionStorageDBService } from "./extension-storage";
 
-export const populateExtensionStorageFixture = async ({
+export const populateExtensionStorageFixture = async <T extends DbClient>({
   db,
   close,
-}: Pick<Awaited<ReturnType<typeof createDb>>, "db" | "close">) => {
+}: {
+  db: T;
+  close: () => Promise<void>;
+}) => {
   const svc = createExtensionStorageDBService(db);
   const sources = createInstalledExtensionSourcesDBService(db);
   const instances = createExtensionInstancesDBService(db);
@@ -38,5 +42,11 @@ export const populateExtensionStorageFixture = async ({
   return { db, close, svc, projectAId, projectBId, instanceAId: a.id, instanceBId: b.id };
 };
 
+export async function openFixtureDatabase(options: { path: string }) {
+  if (process.env.PSTDIO_TEST_DB_ENGINE === "sqlite") return createSqliteDb(options);
+  return createDb(options);
+}
 export const createExtensionStorageFixture = async (path = ":memory:") =>
   populateExtensionStorageFixture(await createDb({ path }));
+export const createSharedStorageFixture = async (path = ":memory:") =>
+  populateExtensionStorageFixture(await openFixtureDatabase({ path }));

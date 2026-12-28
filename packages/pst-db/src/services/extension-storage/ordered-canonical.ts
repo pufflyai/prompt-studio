@@ -10,8 +10,10 @@ import { type OrderedTransaction, orderedAddress, orderedOwnerWhere as ownerWher
 import { hasRetainedRecords, readCanonicalRecord, readRetainedRecord } from "./retained-records";
 
 const confirmed = alias(records, "confirmed_record");
-const bodyUnlessPending = (column: SQLWrapper) =>
-  sql<Json>`CASE WHEN ${confirmed.base} IS NULL THEN ${column} ELSE NULL END`;
+const bodyUnlessPending = (column: SQLWrapper & { mapFromDriverValue(value: unknown): unknown }) =>
+  sql<Json>`CASE WHEN ${confirmed.base} IS NULL THEN ${column} ELSE NULL END`.mapWith(
+    (value: unknown) => column.mapFromDriverValue(value) as Json,
+  );
 const canonicalColumns = {
   record_id: confirmed.record_id,
   deleted: confirmed.deleted,
@@ -48,9 +50,9 @@ const readCanonicalPage = async (
   const rows = await tx
     .select({
       ...canonicalColumns,
-      published: sql<boolean>`${confirmed.revision} IS NOT NULL`,
+      published: sql<boolean>`${confirmed.revision} IS NOT NULL`.mapWith(Boolean),
       visibleSources: confirmed.native_sources,
-      retained: sql<boolean>`coalesce(${confirmed.meta}->>'retained'='1', false)`,
+      retained: sql<boolean>`coalesce(CAST(${confirmed.meta}->>'retained' AS TEXT)='1', false)`.mapWith(Boolean),
     })
     .from(confirmed)
     .where(where);

@@ -13,6 +13,7 @@ import {
 
 export interface TestAppOptions {
   databasePath?: string;
+  engine?: "pglite" | "sqlite";
   storageRoot?: string;
   eventBufferSize?: number;
   automationRunsPerMinute?: number;
@@ -33,7 +34,10 @@ export const createTestApp = async (options: TestAppOptions = {}) => {
     const handle = await createApp(
       {
         config: {
-          database: { path: options.databasePath ?? ":memory:" },
+          database: {
+            path: options.databasePath ?? ":memory:",
+            engine: options.engine ?? (process.env.PSTDIO_TEST_DB_ENGINE === "sqlite" ? "sqlite" : "pglite"),
+          },
           storage: { root: options.storageRoot ?? join(tempRoot!, "storage") },
           sync: { eventBufferSize: options.eventBufferSize ?? 1000 },
           automation: { runsPerMinute: options.automationRunsPerMinute ?? 60 },

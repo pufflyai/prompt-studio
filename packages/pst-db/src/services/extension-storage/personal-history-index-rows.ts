@@ -59,7 +59,7 @@ const updatePersonalIndexRow = (
         or(
           delta.value === null
             ? isNotNull(rows.value)
-            : sql`${rows.value} IS DISTINCT FROM ${JSON.stringify(delta.value)}::jsonb`,
+            : sql`${rows.value} IS DISTINCT FROM ${JSON.stringify(delta.value)}`,
           sql`${rows.seed_id} IS DISTINCT FROM ${delta.seedId ?? null}`,
           sql`${rows.pending_id} IS DISTINCT FROM ${pendingId ?? null}`,
         ),

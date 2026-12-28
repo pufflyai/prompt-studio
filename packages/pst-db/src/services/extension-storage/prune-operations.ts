@@ -1,6 +1,7 @@
 import { and, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
+import { rowBytes } from "../../db/json-rows";
 import { operations, owners } from "../../db/schemas.pg";
 import { withOrderedOwner } from "./ordered-journal";
 import { operationIndexedAt } from "./ordered-receipt-values";
@@ -12,12 +13,12 @@ import { createRetainedPages } from "./retained-pages";
 export const pruneSettledOperations = (db: DbClient, owner: StorageOwner, now = new Date()) =>
   withOrderedOwner(db, owner, async (_journal, tx) => {
     const candidates = await tx
-      .select({ id: operations.operation_id, bytes: sql<number>`octet_length(row_to_json(operations)::text)` })
+      .select({ id: operations.operation_id, bytes: rowBytes(operations) })
       .from(operations)
       .where(
         and(
           orderedOwnerWhere(operations, owner),
-          sql`${operations.indexed_at} <= ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz
+          sql`${operations.indexed_at} <= ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}
         AND ${operations.envelope} IS NULL AND ${operations.admission} IS NULL AND ${operations.receipt_indexed}=true
         AND (${operations.request_fingerprint} IS NULL OR ${operations.settled_epoch} IS NOT NULL)`,
         ),
@@ -64,7 +65,7 @@ export const pruneStorageOperations = async (db: DbClient, stopped: () => boolea
       .from(owners)
       .where(sql`${owners.id}>${after} AND EXISTS (
         SELECT 1 FROM operations WHERE owner_id=${owners.id}
-          AND indexed_at <= ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}::timestamptz
+          AND indexed_at <= ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}
           AND envelope IS NULL AND admission IS NULL AND receipt_indexed=true
           AND (request_fingerprint IS NULL OR settled_epoch IS NOT NULL)
       )`)

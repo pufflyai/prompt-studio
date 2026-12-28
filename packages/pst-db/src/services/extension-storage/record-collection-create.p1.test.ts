@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { createCollectionRecordsIfAbsent } from "@pstdio/sdk/data";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 test("bounded collection creation preserves existing and concurrently created records in DB and memory", async () => {
-  const fixture = await createExtensionStorageFixture();
+  const fixture = await createSharedStorageFixture();
   try {
     const native = await fixture.svc.open({ owner: { workbenchId: fixture.projectAId, extensionId: "ext.example" } });
     for (const records of [

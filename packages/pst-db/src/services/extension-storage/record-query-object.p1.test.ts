@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import type { StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 test("indexed object key selection matches memory and filters before paging", async () => {
-  const fixture = await createExtensionStorageFixture();
+  const fixture = await createSharedStorageFixture();
   try {
     const host = createDocumentStorageDBService(fixture.db).open({
       owner: { workbenchId: fixture.projectAId, extensionId: "ext.example" },
@@ -43,7 +43,7 @@ test("indexed object key selection matches memory and filters before paging", as
 });
 
 test("root projections and derived root conditions match memory after a record changes", async () => {
-  const fixture = await createExtensionStorageFixture();
+  const fixture = await createSharedStorageFixture();
   try {
     const host = createDocumentStorageDBService(fixture.db).open({
       owner: { workbenchId: fixture.projectAId, extensionId: "ext.root" },

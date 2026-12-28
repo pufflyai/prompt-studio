@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import type { StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -21,7 +21,7 @@ const definition: StorageRecordIndex = {
 };
 
 test("derived titles filter canonical content after index installation, record changes and restart", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   cleanup.push(f.close);
   const owner = { workbenchId: f.projectAId, extensionId: "ext.documents" };
   const service = createDocumentStorageDBService(f.db);
@@ -69,7 +69,7 @@ test("derived titles filter canonical content after index installation, record c
 });
 
 test("native text changes refresh a derived query field in the same committed revision", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   cleanup.push(f.close);
   const owner = { workbenchId: f.projectAId, extensionId: "ext.documents" };
   const service = createDocumentStorageDBService(f.db);
@@ -90,7 +90,7 @@ test("native text changes refresh a derived query field in the same committed re
 });
 
 test("unrelated index field changes do not read canonical bodies or rebuild title projections", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   cleanup.push(f.close);
   let read = 0;
   const records = createDocumentStorageDBService(f.db, undefined, (event) => {
@@ -111,7 +111,7 @@ test("unrelated index field changes do not read canonical bodies or rebuild titl
 });
 
 test("changing a derived definition reads its prefixes and preserves other indexes", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   cleanup.push(f.close);
   let read = 0;
   const records = createDocumentStorageDBService(f.db, undefined, (event) => {
@@ -143,7 +143,7 @@ test("changing a derived definition reads its prefixes and preserves other index
 });
 
 test("concurrent installations derive values from the final committed definition", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   cleanup.push(f.close);
   const records = createDocumentStorageDBService(f.db).open({
     owner: { workbenchId: f.projectAId, extensionId: "ext.documents" },

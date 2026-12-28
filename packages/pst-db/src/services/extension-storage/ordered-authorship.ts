@@ -1,9 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { OrderedAdmission, OrderedOperation } from "pst-sync/records";
-import type { OperationReceipt } from "../../db/schemas/storage-ordered-records";
 import { storage_ordered_operations as operations } from "../../db/schemas.pg";
-import { operationReceipt } from "./ordered-receipt-values";
+import { operationReceipt, receiptAt } from "./ordered-receipt-values";
 import { decodeOrderedJson as decode, type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import type { RetainedOperation } from "./retained-operations";
 
@@ -28,7 +27,7 @@ export const createOrderedAuthorship = (
   const where = (id: string) => and(orderedOwnerWhere(operations, owner), eq(operations.operation_id, id));
   const receipt = async (id: string, epoch: string) => {
     const [row] = await tx
-      .select({ receipt: sql<OperationReceipt | null>`${operations.receipt}->${epoch}::text` })
+      .select({ receipt: receiptAt(epoch) })
       .from(operations)
       .where(where(id));
     if (row) return row.receipt ?? undefined;

@@ -63,28 +63,38 @@ export const startDeadRowCleanup = (
   onError: (error: unknown, table?: string) => void,
   isQuiet: () => boolean,
 ) => {
-  let stopped = false;
   let firstPassPending = true;
+  return scheduleCleanup(isQuiet, onError, async (interrupted) => {
+    const all = firstPassPending;
+    let vacuumFailed = false;
+    await cleanupRetiredRows(interrupted);
+    if (!interrupted())
+      await vacuumDeadRows(db, {
+        all,
+        stopped: interrupted,
+        onError: (error, table) => {
+          vacuumFailed = true;
+          onError(error, table);
+        },
+      });
+    if (interrupted()) return;
+    if (!vacuumFailed) firstPassPending = false;
+    if (!all) await analyzeMissingRecordStatistics(db);
+  });
+};
+
+export const scheduleCleanup = (
+  isQuiet: () => boolean,
+  onError: (error: unknown) => void,
+  cleanup: (stopped: () => boolean) => Promise<void>,
+) => {
+  let stopped = false;
   let running: Promise<unknown> | undefined;
   const interrupted = () => stopped || !isQuiet();
   const pass = () => {
     if (interrupted()) return;
-    const all = firstPassPending;
     running ??= withRuntimeOperationOrigin({ kind: "background", name: "database.dead-row-cleanup" }, async () => {
-      let vacuumFailed = false;
-      await cleanupRetiredRows(interrupted);
-      if (!interrupted())
-        await vacuumDeadRows(db, {
-          all,
-          stopped: interrupted,
-          onError: (error, table) => {
-            vacuumFailed = true;
-            onError(error, table);
-          },
-        });
-      if (interrupted()) return;
-      if (!vacuumFailed) firstPassPending = false;
-      if (!all) await analyzeMissingRecordStatistics(db);
+      await cleanup(interrupted);
     })
       .catch((error) => onError(error))
       .finally(() => {

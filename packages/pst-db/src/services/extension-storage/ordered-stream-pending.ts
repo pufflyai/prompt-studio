@@ -23,7 +23,7 @@ export const readOrderedPending = async (db: Pick<OrderedTransaction, "select">,
         OR EXISTS (SELECT 1 FROM documents d WHERE d.owner_id=${storageOwnerKey(owner)}
           AND d.key=${retainedPageKey("tombstones", "")}))
     )
-  `,
+  `.mapWith(Boolean),
     })
     .from(owners)
     .where(orderedOwnerWhere(owners, owner));

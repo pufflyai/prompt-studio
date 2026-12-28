@@ -4,6 +4,7 @@ import { canonicalOwner } from "pst-api-contracts/extension-host";
 import type { StorageOwner } from "pst-sync";
 import { assertArtifactProjectionAdmitted } from "../../db/artifact-projection-admission";
 import type { DbClient } from "../../db/connection.pglite";
+import { jsonRows } from "../../db/json-rows";
 import { file_projections as projections } from "../../db/schemas/file-projections";
 import { installed_extension_sources, project_extensions, workspaces } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
@@ -16,7 +17,7 @@ const write = async (tx: Transaction, ownerId: number, root: string, state: Arti
     await tx.execute(sql`
       INSERT INTO file_projections (owner_id,root,path,state)
       SELECT ${ownerId},${root},entry.path,entry.state
-      FROM jsonb_to_recordset(${batch}::jsonb) AS entry(path text,state jsonb)
+      FROM ${jsonRows(batch, "entry", "path text, state jsonb")} WHERE true
       ON CONFLICT (owner_id,root,path) DO UPDATE SET state=excluded.state
       WHERE file_projections.state IS DISTINCT FROM excluded.state`);
 };

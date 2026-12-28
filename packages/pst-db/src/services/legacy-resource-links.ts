@@ -2,6 +2,7 @@ import { eq, getTableColumns, sql } from "drizzle-orm";
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { sessions, workspaces } from "../db/schemas.pg";
+import { dialectExpression } from "../db/sqlite/dialect";
 import { resourceLinkRows } from "./resource-link-rows";
 import { createResourceLinksDBService, writeResourceLinks } from "./resource-links";
 
@@ -18,22 +19,44 @@ export const hostResourceRef = (kind: "workspace" | "session", row: { id: string
 };
 
 // These read fields survive only until released extensions adopt ctx.resources.
+const decodeAnchors = (value: unknown): ResourceAnchor[] =>
+  typeof value === "string" ? JSON.parse(value) : (value as ResourceAnchor[]);
+const sqliteAnchors = (table: typeof workspaces | typeof sessions, kind: string, history = false) => {
+  const outgoing = sql`select json_remove(details,'$.sourceRef') as anchor from ${resourceLinkRows} linked
+ where project_id=${table.project_id} and source_owner='pstdio' and source_kind=${kind} and source_id=${table.id}`;
+  if (!history)
+    return sql`(select json_group_array(json(anchor)) from (${outgoing} order by target_owner,target_kind,target_id))`;
+  return sql`(select json_group_array(json(anchor)) from (${outgoing} union
+ select json_object('type',source_kind,'id',source_id,'extensionId',source_owner,'projectId',project_id)
+ from ${resourceLinkRows} linked where project_id=${table.project_id}
+ and target_owner='pstdio' and target_kind=${kind} and target_id=${table.id} order by anchor))`;
+};
 const anchorProjection = (table: typeof workspaces | typeof sessions, kind: string) =>
-  sql<ResourceAnchor[]>`(
+  dialectExpression(
+    sql<ResourceAnchor[]>`(
   select coalesce(jsonb_agg(details - 'sourceRef' order by target_owner, target_kind, target_id), '[]'::jsonb)
   from ${resourceLinkRows} linked
   where project_id = ${table.project_id} and source_owner = 'pstdio' and source_kind = ${kind} and source_id = ${table.id}
-)`.as("anchors_json");
+)`,
+    sqliteAnchors(table, kind),
+  )
+    .mapWith(decodeAnchors)
+    .as("anchors_json");
 /** Private history retains both directions, independent of this device's shared link index. */
 export const historyAnchorProjection = (table: typeof workspaces | typeof sessions, kind: string) =>
-  sql<ResourceAnchor[]>`(select coalesce(jsonb_agg(anchor order by anchor::text), '[]'::jsonb) from (
+  dialectExpression(
+    sql<ResourceAnchor[]>`(select coalesce(jsonb_agg(anchor order by anchor::text), '[]'::jsonb) from (
     select details - 'sourceRef' as anchor from ${resourceLinkRows} linked
     where project_id = ${table.project_id} and source_owner = 'pstdio' and source_kind = ${kind} and source_id = ${table.id}
     union
     select jsonb_build_object('type', source_kind, 'id', source_id, 'extensionId', source_owner, 'projectId', project_id)
     from ${resourceLinkRows} linked where project_id = ${table.project_id}
       and target_owner = 'pstdio' and target_kind = ${kind} and target_id = ${table.id}
-  ) linked)`.as("anchors_json");
+  ) linked)`,
+    sqliteAnchors(table, kind, true),
+  )
+    .mapWith(decodeAnchors)
+    .as("anchors_json");
 
 export const workspaceColumns = {
   ...getTableColumns(workspaces),

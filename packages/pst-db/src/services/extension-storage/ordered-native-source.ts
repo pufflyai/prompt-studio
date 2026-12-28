@@ -23,6 +23,7 @@ import { importTextSource } from "pst-sync/text";
 import { fingerprint, type Json } from "pst-sync-contracts";
 import { documents } from "../../db/schemas/documents";
 import { records as current, owners } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { registerSharedDocument } from "./document-directory";
 import { runDocumentTransaction } from "./document-persistence";
 import { nativeDocumentId, readNativeTextIn } from "./native-record-projection";
@@ -96,7 +97,10 @@ export const findOrderedNativeField = async (
         orderedOwnerWhere(current, owner),
         sql`${current.revision} IS NOT NULL`,
         eq(current.deleted, false),
-        sql`${current.native_sources} ? ${projectionKey(key)}`,
+        dialectExpression(
+          sql`${current.native_sources} ? ${projectionKey(key)}`,
+          sql`EXISTS(SELECT 1 FROM json_each(${current.native_sources}) source WHERE source.key=${projectionKey(key)})`,
+        ),
       ),
     )
     .limit(1);

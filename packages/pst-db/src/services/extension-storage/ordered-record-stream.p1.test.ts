@@ -4,10 +4,10 @@ import { createSyncSpace, openBlob, openUpdate } from "pst-sync/encryption";
 import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, recordFrameLimit } from "pst-sync/relay";
 import type { Json } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
 import { projects } from "../../db/schemas.pg";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
+import { openFixtureDatabase } from "./extension-storage.fixture";
 import { createNativeDocumentRoomsDBService } from "./native-document-rooms";
 import { createRelay } from "./record-stream-relay.fixture";
 
@@ -51,7 +51,7 @@ const peers = async (textFields: { prefix: string; fields: string[] }[] = []) =>
   const wire = createRelay();
   const { relay } = wire;
   const device = async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = await openFixtureDatabase({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db

@@ -12,6 +12,7 @@ import {
 import type { Json, StorageRecordIndex, StorageRecordQueries, StorageRecordQuery } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { type records as current, owners as projections } from "../../db/schemas.pg";
+import { isSqlite } from "../../db/sqlite/driver";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { traceStorageQuery } from "./query-trace";
 import { aggregateCacheEpochs, aggregateCacheFor } from "./record-aggregate-cache";
@@ -31,6 +32,7 @@ import { recordVisibilitySql } from "./record-query-visibility";
 import { loadRelatedQueryIndexes, relatedRecordPredicateSql } from "./record-related-query";
 import { prepareTextOrder } from "./record-text-order";
 import { identityQueryVersion, prepareResourceQueryValues } from "./resource-query-values";
+import { sqliteAggregate, sqlitePage } from "./sqlite-record-queries";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 import { storageOwnerKey } from "./storage-owner-key";
 
@@ -79,14 +81,14 @@ const prepareQueryMetadata = async (
   return { declared, index, related };
 };
 
-export const createRecordQueries = (db: DbClient, owner: StorageOwner, diagnostics?: StorageDiagnostics) => {
+function catalog(db: DbClient, owner: StorageOwner) {
   const ownerWhere = (table: typeof current | typeof indexes | typeof projections) => {
     if (table === indexes) return eq(indexes.owner_id, storageOwnerKey(owner));
     if (table === projections) return eq(projections.id, storageOwnerKey(owner));
     return currentWhere(owner);
   };
   const physicalNames = new WeakMap<StorageRecordIndex, string>();
-  const aggregateCache = aggregateCacheFor(db);
+
   const readIndex = async (connection: Reader, name: string, indexedDeclarations: Set<string>) => {
     const [index] = await connection
       .select()
@@ -128,6 +130,22 @@ export const createRecordQueries = (db: DbClient, owner: StorageOwner, diagnosti
         throw new Error("Resource identity projection is stale; upgrade before reading");
       identityRevision = `:${core?.ownerId ?? 0}:${core?.projected ?? 0}:${identityQueryVersion}`;
     }
+    if (isSqlite(connection)) {
+      const [row] = await connection
+        .select({ revision: projections.revision, definitions: projections.record_indexes })
+        .from(projections)
+        .where(ownerWhere(projections));
+      const names = Object.values(row?.definitions ?? {})
+        .map((value) => value.database_name)
+        .filter((name) => !name.startsWith(formatDatabasePrefix))
+        .sort();
+      return (
+        String(row?.revision ?? 0) +
+        ":" +
+        new Bun.CryptoHasher("sha256").update(JSON.stringify(names)).digest("hex") +
+        identityRevision
+      );
+    }
     const projection = connection
       .select({ revision: projections.revision })
       .from(projections)
@@ -140,8 +158,22 @@ export const createRecordQueries = (db: DbClient, owner: StorageOwner, diagnosti
       .where(and(ownerWhere(indexes), sql`NOT starts_with(${indexes.database_name}, ${formatDatabasePrefix})`));
     return row.revision + identityRevision;
   };
+  return { queryCatalog, getRevision, physicalNames, ownerWhere };
+}
+export const createRecordQueries = (db: DbClient, owner: StorageOwner, diagnostics?: StorageDiagnostics) => {
+  const { queryCatalog, getRevision, physicalNames, ownerWhere } = catalog(db, owner);
+  const aggregateCache = aggregateCacheFor(db);
   const queryIn = async (tx: Parameters<Parameters<DbClient["transaction"]>[0]>[0], query: StorageRecordQuery) => {
     const { firstMatches, getIndex } = queryCatalog();
+    if (isSqlite(tx))
+      return sqlitePage(
+        tx,
+        owner,
+        query,
+        (name) => getIndex(tx, name),
+        (identity) => getRevision(tx, identity),
+        diagnostics,
+      );
     const queryOwner = { ...(await readQueryOwner(tx, owner)), firstMatches };
     traceStorageQuery("query-start", query.index);
     const { declared, index, related } = await prepareQueryMetadata(db, tx, owner, query, getIndex, diagnostics);
@@ -207,6 +239,17 @@ export const createRecordQueries = (db: DbClient, owner: StorageOwner, diagnosti
       const query = structuredClone(input);
       let cacheKey: string | undefined;
       let reused = false;
+      if (isSqlite(db))
+        return db.transaction((tx) => {
+          const { getIndex } = queryCatalog();
+          return sqliteAggregate(
+            tx,
+            owner,
+            query,
+            (name) => getIndex(tx, name),
+            (identity) => getRevision(tx, identity),
+          );
+        });
       const result = await db.transaction(async (tx) => {
         const { firstMatches, getIndex } = queryCatalog();
         const queryOwner = { ...(await readQueryOwner(tx, owner)), firstMatches };

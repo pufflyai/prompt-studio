@@ -27,7 +27,7 @@ import { relatedQueryIndexes, requestedRecordIndex, validateRelatedQueryFields }
 import { compareRecordQueryText } from "./record-query-text-order";
 import { recordQueryValue } from "./record-query-value";
 
-const memoryPredicate = (
+export const createQueryPredicate = (
   saved: StorageRecord[],
   identities: QueryIdentities,
   resolve: (name: string) => StorageRecordIndex,
@@ -111,7 +111,7 @@ interface OrderedRecord {
   recordId: string;
   values: Json[];
 }
-const compareRecords = (index: StorageRecordIndex, left: OrderedRecord, right: OrderedRecord) => {
+export const compareRecords = (index: StorageRecordIndex, left: OrderedRecord, right: OrderedRecord) => {
   for (const [position, sort] of (index.orderBy ?? []).entries()) {
     const a = left.values[position];
     const b = right.values[position];
@@ -174,7 +174,7 @@ export const createMemoryRecordQueries = (
           requestedRecordIndex(indexFor(document, name), query.related?.[name] ?? {}),
         );
         const identities = await memoryQueryIdentities(dependencies.definitions, saved, source?.identity);
-        const predicate = memoryPredicate(saved, identities, dependencies.resolve);
+        const predicate = createQueryPredicate(saved, identities, dependencies.resolve);
         const revision = await revisionFor(document, saved, identities, token);
         const page = await prepareRecordQuery(owner, index, query, revision, predicate.resolve);
         if (page.limit === 0) return { revision, records: [], cursor: null };
@@ -226,7 +226,7 @@ export const createMemoryRecordQueries = (
           requestedRecordIndex(indexFor(document, name), query.related?.[name] ?? {}),
         );
         const identities = await memoryQueryIdentities(dependencies.definitions, saved, source?.identity);
-        const predicate = memoryPredicate(saved, identities, dependencies.resolve);
+        const predicate = createQueryPredicate(saved, identities, dependencies.resolve);
         validatePredicate(index, query.where, 0, predicate.resolve);
         validateComputedConditions(index, predicate.resolve);
         const selected = saved.filter(

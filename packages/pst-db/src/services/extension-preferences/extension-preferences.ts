@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { preferences } from "../../db/schemas/preferences";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { instancePreferenceOwner } from "../preferences/preference-owners";
 import { instancePreferenceIdentity, instancePreferenceWhere } from "./instance-preferences";
 
@@ -67,7 +68,13 @@ export const createExtensionSkillPreferencesDBService = (db: DbClient) => ({
         })
         .onConflictDoUpdate({
           target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
-          set: { value: sql`${preferences.value} || ${JSON.stringify(patch)}::jsonb`, updated_at: stamp },
+          set: {
+            value: dialectExpression(
+              sql`${preferences.value} || ${JSON.stringify(patch)}::jsonb`,
+              sql`merge_objects(${preferences.value},${JSON.stringify(patch)})`,
+            ),
+            updated_at: stamp,
+          },
         })
         .returning();
       return result(row!);

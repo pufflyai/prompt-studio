@@ -3,7 +3,9 @@ import type { StorageOwner } from "pst-sync";
 import { indexedRecordValue, typedFieldValue } from "pst-sync/records";
 import { canonicalJson, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
+import { jsonRows } from "../../db/json-rows";
 import { records as current } from "../../db/schemas.pg";
+import { binaryOrder, dialectExpression } from "../../db/sqlite/dialect";
 import { recordIndexRows as indexes } from "./record-index-rows";
 import { decodeProjectionValue, encodeProjectionValue, projectionKey } from "./record-projection-codec";
 import type { StorageDiagnostics } from "./storage-diagnostics";
@@ -56,7 +58,10 @@ export const readDerivedQueryIndexes = async (tx: Pick<DbClient, "select">, owne
     .where(
       and(
         eq(indexes.owner_id, storageOwnerKey(owner)),
-        sql`jsonb_path_exists(${indexes.definition}, '$.fields.*.derive')`,
+        dialectExpression(
+          sql`jsonb_path_exists(${indexes.definition}, '$.fields.*.derive')`,
+          sql`EXISTS (SELECT 1 FROM json_each(${indexes.definition},'$.fields') AS field WHERE json_type(field.value,'$.derive') IS NOT NULL)`,
+        ),
       ),
     );
   return rows.map((row) => decodeProjectionValue(row.definition as unknown as Json) as unknown as StorageRecordIndex);
@@ -110,10 +115,10 @@ export const rebuildDerivedQueryValues = async (
         and(
           eq(current.owner_id, storageOwnerKey(owner)),
           scope,
-          after === undefined ? undefined : sql`${current.record_id} COLLATE "C" > ${after}`,
+          after === undefined ? undefined : sql`${current.record_id} ${binaryOrder} > ${after}`,
         ),
       )
-      .orderBy(sql`${current.record_id} COLLATE "C"`)
+      .orderBy(sql`${current.record_id} ${binaryOrder}`)
       .limit(100);
     if (!rows.length) return;
     diagnostics?.({ phase: "index-records-read", owner, records: rows.length });
@@ -126,9 +131,15 @@ export const rebuildDerivedQueryValues = async (
         }),
       ),
     }));
-    const merged = sql`(target.query_values - ${removed}) || input.query_values`;
+    const merged = dialectExpression(
+      sql`(target.query_values - ${removed}) || input.query_values`,
+      sql`json_patch(json_remove(target.query_values,${sql.join(
+        changes.names.map((name) => sql`${`$.${JSON.stringify(projectionKey(name))}`}`),
+        sql`,`,
+      )}),input.query_values)`,
+    );
     await tx.execute(sql`UPDATE records AS target SET query_values = ${merged}
-      FROM jsonb_to_recordset(${JSON.stringify(input)}::jsonb) AS input(record_id text, query_values jsonb)
+      FROM ${jsonRows(JSON.stringify(input), "input", "record_id text, query_values jsonb")}
       WHERE target.owner_id = ${storageOwnerKey(owner)}
         AND target.record_id = input.record_id AND target.query_values IS DISTINCT FROM (${merged})`);
     after = rows.at(-1)!.recordId;

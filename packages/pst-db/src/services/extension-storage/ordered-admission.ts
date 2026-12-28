@@ -37,7 +37,7 @@ export const admitOrderedOperation = async (tx: OrderedTransaction, owner: Stora
   const [row] = await tx
     .select({
       fingerprint: operations.fingerprint,
-      pending: sql<boolean>`${operations.envelope} IS NOT NULL`,
+      pending: sql<boolean>`${operations.envelope} IS NOT NULL`.mapWith(Boolean),
       settled: operations.settled_epoch,
       epoch: operations.admission_epoch,
       identity: operations.admission_fingerprint,

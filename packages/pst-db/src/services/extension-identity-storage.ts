@@ -15,7 +15,7 @@ const otherStorage = [
 export const textOnlyOwnerSql = (alias: string) => {
   const owner = sql.identifier(alias);
   return sql`${owner}.history_cursor IS NULL AND NOT ${owner}.history_migrated
-    AND ${owner}.record_indexes = '{}'::jsonb
+    AND ${owner}.record_indexes = '{}'
     AND ${owner}.revision = 0 AND ${owner}.numbers_revision = 0 AND ${owner}.live_count = 0
     AND ${owner}.epoch IS NULL AND NOT ${owner}.joined AND ${owner}.after = 0
     AND ${owner}.state_id IS NULL AND ${owner}.through = 0 AND ${owner}.pending_bytes = 0

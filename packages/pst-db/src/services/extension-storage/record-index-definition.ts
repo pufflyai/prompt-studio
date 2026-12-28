@@ -4,6 +4,7 @@ import type { StorageOwner } from "pst-sync";
 import { compareQueryValues, validateIndexes } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
+import { isSqlite } from "../../db/sqlite/driver";
 import { traceStorageQuery } from "./query-trace";
 import { retainDateFormatIndexes } from "./record-date-format";
 import { derivedQueryChanges, rebuildDerivedQueryValues } from "./record-derived-fields";
@@ -77,6 +78,7 @@ export const defineRecordIndexes = async (
   kind: Registration,
   diagnostics?: StorageDiagnostics,
 ) => {
+  if (isSqlite(db)) kind = "query";
   const scope = and(eq(indexes.owner_id, storageOwnerKey(owner)))!;
   traceStorageQuery("indexes-start", definitions.map(({ name }) => name).join(","));
   validateIndexes(definitions);

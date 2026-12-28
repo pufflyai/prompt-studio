@@ -1,0 +1,125 @@
+import { Database } from "bun:sqlite";
+import { afterEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { retainCurrentStorage } from "../retired-storage-cleanup";
+import { sqliteRead } from "./driver";
+import { createSqliteDb } from "./open";
+
+const cleanup: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const task of cleanup.splice(0).reverse()) await task();
+});
+function temporaryPath() {
+  const root = mkdtempSync(join(tmpdir(), "sqlite-runtime-"));
+  cleanup.push(() => rmSync(root, { recursive: true, force: true }));
+  return join(root, "pstdio.db");
+}
+function open(path: string) {
+  const service = createSqliteDb({ path });
+  cleanup.push(service.close);
+  return service;
+}
+
+test("file ownership, integrity, maintenance and shutdown belong to the same runtime", async () => {
+  const path = temporaryPath();
+  const service = open(path);
+  const { db } = service;
+  expect(() => open(path)).toThrow("in use");
+  await sqliteRead(db, (sqlite) => {
+    expect(sqlite.query("PRAGMA journal_mode").values()).toEqual([["wal"]]);
+    expect(sqlite.query("PRAGMA synchronous").values()).toEqual([[2]]);
+    expect(sqlite.query("PRAGMA foreign_keys").values()).toEqual([[1]]);
+  });
+  await retainCurrentStorage(db, () => false);
+  const stop = service.startCleanup(
+    () => true,
+    (error) => {
+      throw error;
+    },
+  );
+  await stop();
+  const writing = db.transaction(async (tx) => {
+    await Bun.sleep(5);
+    await tx.execute(
+      sql`INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('1','Demo','D','2026-10-01','2026-10-01')`,
+    );
+  });
+  await Promise.all([writing, service.close(), service.close()]);
+  await expect(db.execute(sql`SELECT 1`).execute()).rejects.toThrow("closed");
+  expect((await open(path).db.execute(sql`SELECT name FROM projects`)).rows).toEqual([{ name: "Demo" }]);
+});
+
+test("refuse existing directories, foreign files, symlinks and unrecognized format versions", () => {
+  const path = temporaryPath();
+  mkdirSync(path);
+  expect(() => open(path)).toThrow("private");
+  const file = temporaryPath();
+  writeFileSync(file, "unrelated");
+  expect(() => open(file)).toThrow("Unrecognized");
+  const link = temporaryPath();
+  symlinkSync(file, `${link}-wal`);
+  expect(() => open(link)).toThrow("private");
+  const foreign = temporaryPath();
+  const sqlite = new Database(foreign, { create: true });
+  sqlite.exec("PRAGMA user_version=9");
+  sqlite.close();
+  expect(() => open(foreign)).toThrow("Unrecognized");
+});
+
+test("an incompatible schema is never silently recreated", async () => {
+  const path = temporaryPath();
+  const service = open(path);
+  await service.db.execute(sql`ALTER TABLE projects ADD COLUMN unknown_field TEXT`);
+  await service.close();
+  expect(() => open(path)).toThrow("Incompatible");
+});
+
+test("savepoint failure rolls back only its writes and outsiders wait for commit", async () => {
+  const { db } = open(temporaryPath());
+  await db.execute(sql`CREATE TABLE events(seq INTEGER)`);
+  let late: (() => Promise<unknown>) | undefined;
+  const write = db.transaction(async (tx) => {
+    late = async () => await tx.execute(sql`INSERT INTO events VALUES(5)`);
+    await tx.execute(sql`INSERT INTO events VALUES(1)`);
+    await expect(
+      tx.transaction(async (child) => {
+        await child.execute(sql`INSERT INTO events VALUES(2)`);
+        throw Error("cancel");
+      }),
+    ).rejects.toThrow("cancel");
+    await tx.execute(sql`INSERT INTO events VALUES(3)`);
+  });
+  const read = db.execute(sql`SELECT seq FROM events ORDER BY seq`).execute();
+  await write;
+  expect((await read).rows).toEqual([{ seq: 1 }, { seq: 3 }]);
+  await expect(late!()).rejects.toThrow("closed");
+  await expect(
+    db.transaction(async (tx) => {
+      await tx.execute(sql`DELETE FROM events`);
+      throw Error("cancel");
+    }),
+  ).rejects.toThrow("cancel");
+  expect((await db.execute(sql`SELECT count(*) AS n FROM events`)).rows).toEqual([{ n: 2 }]);
+});
+
+test("process death releases ownership and only committed WAL entries survive", async () => {
+  const path = temporaryPath();
+  const source = `
+ import {createSqliteDb} from ${JSON.stringify(join(import.meta.dir, "open.ts"))};
+ import {sqliteRead} from ${JSON.stringify(join(import.meta.dir, "driver.ts"))};
+ const {db}=createSqliteDb({path:${JSON.stringify(path)}});
+ await sqliteRead(db,sqlite=>{
+  sqlite.exec("CREATE TABLE events(seq INTEGER); INSERT INTO events VALUES(1); BEGIN IMMEDIATE; INSERT INTO events VALUES(2)");
+  process.kill(process.pid,"SIGKILL");
+ });
+ `;
+  const child = Bun.spawn([process.execPath, "--no-env-file", "-e", source], { stdout: "ignore", stderr: "inherit" });
+  await child.exited;
+  expect(child.signalCode).toBe("SIGKILL");
+  const { db } = open(path);
+  expect((await db.execute(sql`SELECT seq FROM events`)).rows).toEqual([{ seq: 1 }]);
+  expect((await db.execute(sql`PRAGMA integrity_check`)).rows).toEqual([{ integrity_check: "ok" }]);
+});

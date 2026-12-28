@@ -51,7 +51,7 @@ export const createOrderedDependencyCache = (
           epoch: owners.epoch,
           ownerId: owners.id,
           id: operations.operation_id,
-          pending: sql<boolean>`${operations.envelope} IS NOT NULL`,
+          pending: sql<boolean>`${operations.envelope} IS NOT NULL`.mapWith(Boolean),
           admission_epoch: operations.admission_epoch,
           settled_epoch: operations.settled_epoch,
           receipt_epoch: operations.receipt_epoch,

@@ -12,7 +12,6 @@ import {
   closeAppDatabase,
   createAppTerminalSupervisor,
   startAppArtifactMountWatch,
-  startAppDeadRowCleanup,
   startAppExtensionScheduler,
   startAppLifecycle,
 } from "./app-runtime";
@@ -304,7 +303,7 @@ export const buildApp = async (
   let stopDeadRowCleanup = async () => {};
 
   try {
-    registerBenchmarkCounters(app, db, runtimeHost);
+    if (database.engine === "pglite") registerBenchmarkCounters(app, db, runtimeHost);
     registerAppRuntime(app, deps, input, {
       admission,
       extensionScheduler,
@@ -330,7 +329,7 @@ export const buildApp = async (
       closeDb: () => closeAppDatabase(deps, closeDb),
     });
     const connected = await account.connectAccountRelay({ app, close, deps, eventBus });
-    stopDeadRowCleanup = startAppDeadRowCleanup(database, requestQuietPeriod.isQuiet);
+    stopDeadRowCleanup = database.startCleanup(requestQuietPeriod.isQuiet);
     return { ...connected, extensionsReady: extensionStartup, startupSettled };
   } catch (error) {
     // createApp closes the database on a failed startup; the cleanup must not outlive it.

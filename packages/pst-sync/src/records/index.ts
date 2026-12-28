@@ -5,7 +5,9 @@ export { documentRecordTypes, type RecordType, readDocumentRecord } from "./docu
 export { type DocumentSnapshot, findDocumentReplacements, snapshotDocumentRecords } from "./document-replacements";
 export { createDocumentStorage, type LockedRecords } from "./document-storage";
 export { createLegacyRecordStorage } from "./legacy";
-export { createMemoryRecordQueries } from "./memory-record-queries";
+export { queryIdentityKey, recordQueryIdentity } from "./memory-query-identities";
+export { memoryRecordAggregate as aggregateSelection } from "./memory-record-aggregate";
+export { compareRecords, createMemoryRecordQueries, createQueryPredicate } from "./memory-record-queries";
 export {
   collectionMoveMarkerId,
   collectionRecordPrefix,
@@ -96,6 +98,7 @@ export {
   writeProjectInfo,
 } from "./project-info";
 export { adoptionEdit, mergeJson } from "./record-adoption";
+export { orderDependencyRecords } from "./record-dependency-order";
 export { hasEarlierRecordLifetime, recordLifetime } from "./record-lifetime";
 export {
   compareQueryValues,

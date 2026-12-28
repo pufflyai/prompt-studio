@@ -43,7 +43,7 @@ export const publishOrderedProjection = async (
           recordId: current.record_id,
           deleted: current.deleted,
           nativeSources: current.native_sources,
-          retained: sql<boolean>`coalesce(${current.meta}->>'retained'='1', false)`,
+          retained: sql<boolean>`coalesce(CAST(${current.meta}->>'retained' AS TEXT)='1', false)`.mapWith(Boolean),
         })
         .from(current)
         .where(

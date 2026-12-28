@@ -10,6 +10,7 @@ import {
   records as current,
   storage_ordered_operations as operations,
 } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { loadFileDocument } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 import { nativeDocumentId } from "./document-kind";
@@ -127,7 +128,10 @@ async function* pendingText(tx: OrderedTransaction, owner: StorageOwner, recordI
       .where(
         and(
           orderedOwnerWhere(operations, owner),
-          sql`${operations.touches} @> ARRAY[${recordId}]::text[]`,
+          dialectExpression(
+            sql`${operations.touches} @> ARRAY[${recordId}]::text[]`,
+            sql`array_contains(${operations.touches},${recordId})`,
+          ),
           isNotNull(operations.envelope),
           isNull(operations.settled_epoch),
           gt(operations.local_sequence, after),

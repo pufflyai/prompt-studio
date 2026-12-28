@@ -15,10 +15,10 @@ import { memoryColumnStatistic } from "./record-statistics";
 export const memoryRecordAggregate = async (
   index: StorageRecordIndex,
   query: StorageAggregateQuery,
-  selected: StorageRecord[],
+  selected: Iterable<StorageRecord>,
   revision: string,
   identities?: QueryIdentities,
-  records: StorageRecord[] = selected,
+  records: StorageRecord[] = [],
   resolve?: (name: string) => StorageRecordIndex,
   read?: (index: StorageRecordIndex, record: StorageRecord, name: string) => Json | undefined,
 ) => {
@@ -44,7 +44,15 @@ export const memoryRecordAggregate = async (
   };
   const total = metrics();
   const groups = new Map<string, { value: Json; count: number; metrics: ReturnType<typeof metrics> }>();
+  let count = 0;
+  const statistics = options.statistics.map(() => [] as { id: string; value: Json | undefined }[]);
+  const fingerprints: [string, ...Json[]][] = [];
   for (const record of selected) {
+    count++;
+    for (const [position, [, statistic]] of options.statistics.entries())
+      statistics[position]!.push({ id: record.recordId, value: readField(record, statistic.field) });
+    if (query.fingerprint)
+      fingerprints.push([record.recordId, ...query.fingerprint.map((field) => readField(record, field) ?? null)]);
     add(total, record);
     if (!options.groupBy.length) continue;
     const fields = options.groupBy.map((field) => readField(record, field) ?? null);
@@ -70,16 +78,13 @@ export const memoryRecordAggregate = async (
         };
   return {
     revision,
-    count: selected.length,
+    count,
     ...(query.statistics
       ? {
           statistics: Object.fromEntries(
-            options.statistics.map(([name, statistic]) => [
+            options.statistics.map(([name, statistic], position) => [
               name,
-              memoryColumnStatistic(
-                selected.map((record) => ({ id: record.recordId, value: readField(record, statistic.field) })),
-                statistic,
-              ),
+              memoryColumnStatistic(statistics[position]!, statistic),
             ]),
           ),
         }
@@ -87,18 +92,7 @@ export const memoryRecordAggregate = async (
     ...resultMetrics(total),
     ...(query.fingerprint
       ? {
-          fingerprint: await fingerprint(
-            selected
-              .slice()
-              .sort((a, b) => {
-                if (a.recordId === b.recordId) return 0;
-                return a.recordId < b.recordId ? -1 : 1;
-              })
-              .map((record) => [
-                record.recordId,
-                ...query.fingerprint!.map((field) => readField(record, field) ?? null),
-              ]),
-          ),
+          fingerprint: await fingerprint(fingerprints.sort(([a], [b]) => Number(a > b) - Number(a < b))),
         }
       : {}),
     groups: [...groups.values()]

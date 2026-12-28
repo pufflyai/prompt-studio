@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { StorageOwner } from "pst-sync";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { legacyResourceOwner } from "../legacy-resource-links";
 import { workspaceAnchorCondition } from "../sessions/workspace-anchor-query";
 import { storageOwnerKey } from "./storage-owner-key";
@@ -22,7 +23,7 @@ export const personalAnchorCondition = (projectId: string, anchor: ResourceRef, 
       ? sql`exists (select 1 from jsonb_array_elements(coalesce(${value}->'anchors_json', '[]'::jsonb)) ref
       where ref->>'type' = ${anchor.type} and ref->>'id' = ${anchor.id} and coalesce(ref->>'extensionId', '') = '')`
       : sql`false`;
-  return sql`(${anchor.projectId ? sql`${projectId} = ${anchor.projectId}` : sql`true`} and (${explicit} or ${legacy}))`;
+  return sql`(${anchor.projectId ? sql`${projectId} = ${anchor.projectId}` : sql`true`} and ${dialectExpression(sql`(${explicit} or ${legacy})`, sql`EXISTS (SELECT 1 FROM json_each(${value},'$.anchors_json') ref WHERE ref.value->>'type'=${anchor.type} AND ref.value->>'id'=${anchor.id} ${anchor.extensionId ? sql`AND coalesce(nullif(ref.value->>'extensionId',''),${legacyOwner ?? null})=${anchor.extensionId}` : sql``})`)})`;
 };
 
 /** Keep private workspace relations scoped to the signed-in account before selecting their sessions. */

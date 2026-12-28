@@ -1,6 +1,7 @@
 import { and, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedOperation, type OrderedRecord, orderedBody, orderedProjection } from "pst-sync/records";
+import { jsonRows } from "../../db/json-rows";
 import { records as current, owners as projections } from "../../db/schemas.pg";
 import { jsonBatches } from "./json-batches";
 import { orderedCommitVersionColumns } from "./ordered-commit-cache";
@@ -41,7 +42,7 @@ export const publishOrderedSharedProjection = async (input: {
   // Read only the base's presence. An existing pending base stays inside PostgreSQL;
   // only the first optimistic shared edit captures the unchanged confirmed view.
   const baseline = await tx
-    .select({ id: current.record_id, pending: sql<boolean>`${current.base} IS NOT NULL` })
+    .select({ id: current.record_id, pending: sql<boolean>`${current.base} IS NOT NULL`.mapWith(Boolean) })
     .from(current)
     .where(
       and(
@@ -67,12 +68,12 @@ export const publishOrderedSharedProjection = async (input: {
   }));
   for (const batch of jsonBatches(rows)) {
     const changed = await tx.execute(sql`
-      UPDATE records current SET shared = input.shared, revision = input.revision,
+      UPDATE records AS current SET shared = input.shared, revision = input.revision,
         meta = input.meta, base = COALESCE(current.base, decode(input.base, 'hex'))
-      FROM jsonb_to_recordset(${batch}::jsonb) AS input(record_id text, shared jsonb, revision text, lifetime text, meta jsonb, base text)
+      FROM ${jsonRows(batch, "input", "record_id text, shared jsonb, revision text, lifetime text, meta jsonb, base text")}
       WHERE current.owner_id = ${storageOwnerKey(owner)}
         AND current.record_id = input.record_id AND current.record_lifetime = input.lifetime AND NOT current.deleted AND current.revision IS NOT NULL
-      RETURNING current.record_id
+      RETURNING 1
     `);
     projected += changed.rows.length;
   }

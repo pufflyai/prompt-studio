@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { preferences } from "../../db/schemas/preferences";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { instancePreferenceOwner } from "../preferences/preference-owners";
 import { instancePreferenceIdentity, instancePreferenceWhere } from "./instance-preferences";
 export type SetAutomationPreferenceInput = {
@@ -52,7 +53,10 @@ export const createExtensionAutomationPreferencesDBService = (db: DbClient) => (
         .onConflictDoUpdate({
           target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
           set: {
-            value: sql`jsonb_set(${preferences.value}, '{enabled}', excluded.value->'enabled')`,
+            value: dialectExpression(
+              sql`jsonb_set(${preferences.value}, '{enabled}', excluded.value->'enabled')`,
+              sql`json_set(${preferences.value},'$.enabled',excluded.value->'enabled')`,
+            ),
             updated_at: stamp,
           },
         })

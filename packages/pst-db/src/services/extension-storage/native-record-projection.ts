@@ -6,6 +6,7 @@ import { fingerprint, type Json, type StorageRecord } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { projects, owners as recordOwners, records } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { noteStoragePublication } from "./asset-collection-revision";
 import { orderedAssetRevision } from "./ordered-native-assets";
 import { derivedQueryValues, readDerivedQueryIndexes } from "./record-derived-fields";
@@ -83,7 +84,10 @@ export const refreshNativeRecordText = async (tx: Transaction, owner: StorageOwn
         eq(records.owner_id, storageOwnerKey(owner)),
         eq(records.deleted, false),
         sql`${records.revision} IS NOT NULL`,
-        sql`${records.native_sources} ? ${projectionKey(key)}`,
+        dialectExpression(
+          sql`${records.native_sources} ? ${projectionKey(key)}`,
+          sql`EXISTS(SELECT 1 FROM json_each(${records.native_sources}) source WHERE source.key=${projectionKey(key)})`,
+        ),
       ),
     );
   let changed = 0;

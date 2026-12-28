@@ -14,6 +14,7 @@ import {
 import { canonicalJson, type Json } from "pst-sync-contracts";
 import { documents } from "../../db/schemas/documents";
 import { storage_ordered_operations as operations, owners } from "../../db/schemas.pg";
+import { isSqlite } from "../../db/sqlite/driver";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";
 import { readOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata";
@@ -299,6 +300,13 @@ const foldScope = async (journal: OrderedJournal, tx: OrderedTransaction, owner:
 };
 
 const unfoldedRecords = async (tx: Pick<OrderedTransaction, "selectDistinct">, owner: StorageOwner) => {
+  if (isSqlite(tx)) {
+    const rows = await tx
+      .selectDistinct({ touches: operations.touches })
+      .from(operations)
+      .where(and(pendingWhere(owner), eq(operations.delivered, false), unfolded));
+    return [...new Set(rows.flatMap((row) => row.touches))];
+  }
   const rows = await tx
     .selectDistinct({ recordId: sql<string>`unnest(${operations.touches})` })
     .from(operations)
@@ -368,8 +376,8 @@ export const canAppendOrderedProjection = async (tx: OrderedTransaction, owner: 
     .select({
       joined: owners.joined,
       epoch: owners.epoch,
-      hasMarker: sql<boolean>`EXISTS (${markers})`,
-      overLimit: sql<boolean>`EXISTS (${unfoldedPastLimit(tx, owner)})`,
+      hasMarker: sql<boolean>`EXISTS ${markers}`.mapWith(Boolean),
+      overLimit: sql<boolean>`EXISTS ${unfoldedPastLimit(tx, owner)}`.mapWith(Boolean),
     })
     .from(owners)
     .where(orderedOwnerWhere(owners, owner));

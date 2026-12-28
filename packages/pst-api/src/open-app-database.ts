@@ -1,4 +1,4 @@
-import { createDbInWorker } from "pst-db";
+import { createDbInWorker, createSqliteDb, startDeadRowCleanup } from "pst-db";
 import type { AppLifecycle } from "./app-contracts";
 import { apiLogger } from "./lib/logger";
 import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "./lib/pglite-recovery-hint";
@@ -10,17 +10,43 @@ const pgliteRecoveryHint = (error: unknown, dbPath: string) => {
   return `PGlite failed to open ${dbPath}. ${pgliteRecoverySteps(dbPath)}.`;
 };
 
-// The database runs in its own thread (PS-525): PGlite executes and decodes statements synchronously,
-// so a long query or a burst of writes there leaves requests, health checks and cancellation free.
+const startCleanup = (
+  database: Pick<Awaited<ReturnType<typeof createDbInWorker>>, "path" | "pglite" | "cleanupRetiredRows">,
+  isQuiet: () => boolean,
+) => {
+  if (database.path === ":memory:") return async () => {};
+  return startDeadRowCleanup(
+    database.pglite,
+    database.cleanupRetiredRows,
+    (err, table) =>
+      apiLogger.warn({ err, table, event: "db.dead_row_cleanup.error" }, "Database cleanup failed; it will retry"),
+    isQuiet,
+  );
+};
+
+// Both engines provide one service connection and a drainable cleanup lifecycle.
+// PGlite runs in a worker (PS-525). SQLite currently runs on the host thread.
 export const openAppDatabase = async (
   path: string,
   lifecycle: AppLifecycle = {},
   storageRoot?: string,
+  engine: "sqlite" | "pglite" = "pglite",
   onReleasedUpgrade?: () => void,
 ) => {
-  apiLogger.info({ event: "db.open", thread: "worker" }, "Opening the database");
+  apiLogger.info({ event: "db.open", engine }, "Opening the database");
   try {
-    return await createDbInWorker({
+    if (engine === "sqlite") {
+      const database = createSqliteDb({ path, onLocked: () => lifecycle.onDatabaseLockAcquired?.() });
+      return {
+        ...database,
+        engine,
+        startCleanup: (isQuiet: () => boolean) =>
+          database.startCleanup(isQuiet, (err) =>
+            apiLogger.warn({ err, event: "db.cleanup.error" }, "Database cleanup failed and will retry"),
+          ),
+      };
+    }
+    const database = await createDbInWorker({
       path,
       deferCleanup: true,
       storageRoot,
@@ -43,10 +69,17 @@ export const openAppDatabase = async (
           throw error;
         }),
     });
+    return {
+      db: database.db,
+      path: database.path,
+      close: database.close,
+      engine,
+      startCleanup: (isQuiet: () => boolean) => startCleanup(database, isQuiet),
+    };
   } catch (err) {
     if (process.env.PSTDIO_DESKTOP_SIDECAR === "1") process.stdout.write('{"event":"db.open.failed"}\n');
-    const hint = pgliteRecoveryHint(err, path);
-    apiLogger.error({ dataDir: path, err, event: "db.open.failed", hint }, hint ?? "PGlite database failed to open");
+    const hint = engine === "pglite" ? pgliteRecoveryHint(err, path) : null;
+    apiLogger.error({ dataDir: path, err, event: "db.open.failed", hint }, hint ?? "Database failed to open");
     if (!hint) throw err;
     throw new Error(hint, { cause: err });
   }

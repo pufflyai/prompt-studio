@@ -2,10 +2,10 @@ import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace, openUpdate } from "pst-sync/encryption";
 import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, type RecordStreamStore } from "pst-sync/relay";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
 import { projects, storage_ordered_operations } from "../../db/schemas.pg";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
+import { openFixtureDatabase } from "./extension-storage.fixture";
 import { readOperationReceipts } from "./operation-facts.fixture";
 import { createRelay } from "./record-stream-relay.fixture";
 
@@ -24,7 +24,7 @@ const fixture = async () => {
   const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
   const relay = createRelay();
   const device = async (wrap: (store: RecordStreamStore) => RecordStreamStore = (store) => store) => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = await openFixtureDatabase({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db

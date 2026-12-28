@@ -1,0 +1,158 @@
+import type { SQLQueryBindings } from "bun:sqlite";
+import type { StorageOwner } from "pst-sync";
+import type { Json, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
+import { projectionBytesTag, projectionKey, projectionStringBytes } from "./record-projection-codec";
+
+function prefixEnd(prefix: string) {
+  const chars = Array.from(prefix);
+  while (chars.length) {
+    const code = chars.pop()!.codePointAt(0)!;
+    if (code < 0x10ffff) return chars.join("") + String.fromCodePoint(code === 0xd7ff ? 0xe000 : code + 1);
+  }
+}
+
+export function scope(owner: StorageOwner, index: StorageRecordIndex, after?: string) {
+  let where =
+    "owner_id=(SELECT id FROM owners WHERE project_id=? AND extension_id=?) AND revision IS NOT NULL AND NOT deleted";
+  const params: SQLQueryBindings[] = [owner.workbenchId, owner.extensionId];
+  if (index.prefix) {
+    const prefixes = [index.prefix, ...(index.legacyRecordPrefix ? [index.legacyRecordPrefix] : [])];
+    where +=
+      " AND (" +
+      prefixes
+        .map((prefix) => {
+          const end = prefixEnd(prefix);
+          params.push(prefix);
+          if (!end) return "record_id>=?";
+          params.push(end);
+          return "(record_id>=? AND record_id<?)";
+        })
+        .join(" OR ") +
+      ")";
+  }
+  if (after !== undefined) {
+    where += " AND record_id>?";
+    params.push(after);
+  }
+  return { where, params };
+}
+
+type Cursor = { recordId: string; values: Json[] };
+function parameter(value: Json) {
+  if (typeof value === "string") return projectionStringBytes(value);
+  if (typeof value === "boolean") return Number(value);
+  return typeof value === "number" ? value : null;
+}
+
+function filterSql(
+  field: (name: string) => string | undefined,
+  bind: (v: SQLQueryBindings) => string,
+  where?: StoragePredicate,
+) {
+  function predicate(condition?: StoragePredicate): string | undefined {
+    if (!condition) return "1";
+    if ("not" in condition) {
+      const child = predicate(condition.not);
+      return child ? `NOT (${child})` : undefined;
+    }
+    if ("all" in condition) return group(condition.all, " AND ", "1");
+    if ("any" in condition) return group(condition.any, " OR ", "0");
+    return compare(condition);
+  }
+  function group(children: StoragePredicate[], separator: string, empty: string) {
+    if (!children.length) return empty;
+    const parts = children.map(predicate);
+    if (parts.every(Boolean)) return `(${parts.join(separator)})`;
+  }
+  function compare(condition: StoragePredicate): string | undefined {
+    if (!("field" in condition)) return;
+    const key = field(condition.field);
+    if (!key) return;
+    if (condition.op === "eq" || condition.op === "ne")
+      return key + (condition.op === "eq" ? " IS " : " IS NOT ") + bind(parameter(condition.value));
+    if (condition.op === "in" || condition.op === "notIn") {
+      const values = bind(JSON.stringify(condition.value.map(parameter)));
+      return (
+        (condition.op === "notIn" ? "NOT " : "") +
+        "EXISTS(SELECT 1 FROM json_each(" +
+        values +
+        ") AS chosen WHERE chosen.value IS " +
+        key +
+        ")"
+      );
+    }
+  }
+  return predicate(where);
+}
+// Only fixed SQL fragments and parameter numbers are interpolated. JSON keys,
+// comparison values and cursors are bound, even for extension-defined paths.
+export function scalarSelection(
+  owner: StorageOwner,
+  index: StorageRecordIndex,
+  where?: StoragePredicate,
+  page?: { limit: number; offset: number; after?: Cursor },
+) {
+  if (index.identity || index.legacyRecordPrefix || index.hierarchy) return;
+  const scopeSql = scope(owner, index);
+  const { params } = scopeSql;
+  const bind = (value: SQLQueryBindings) => `?${params.push(value)}`;
+  const field = (name: string) => {
+    const f = index.fields[name];
+    if (!f?.path || f.derive || f.lookup || f.cases || f.format || f.expression) return;
+    const keys = f.path.map(projectionKey);
+    if (keys.some((key) => JSON.stringify(key).includes("\\"))) return;
+    const path = bind(`$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`);
+    const type = `json_type(records.value,${path})`;
+    const value = `json_extract(records.value,${path})`;
+    if (f.type === "number") return `(CASE WHEN ${type} IN ('integer','real') THEN ${value} END)`;
+    if (f.type === "boolean") return `(CASE WHEN ${type} IN ('true','false') THEN ${value} END)`;
+    if (f.type === "string") {
+      const bytes = bind(
+        `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}.${JSON.stringify(projectionBytesTag)}`,
+      );
+      return (
+        "(CASE " +
+        type +
+        " WHEN 'text' THEN lower(hex(" +
+        value +
+        ")) WHEN 'object' THEN json_extract(records.value," +
+        bytes +
+        ") END)"
+      );
+    }
+  };
+  const filter = filterSql(field, bind, where);
+  if (!filter) return;
+  let clause = `${scopeSql.where} AND (${filter})`;
+  if (!page) return { clause, params };
+  const orders: string[] = [];
+  let later = `record_id>${page.after ? bind(page.after.recordId) : "''"}`;
+  for (const [i, sort] of [...(index.orderBy ?? []).entries()].reverse()) {
+    const key = field(sort.field);
+    if (!key) return;
+    const desc = sort.direction === "desc";
+    orders.unshift(`${key + (desc ? " DESC" : " ASC")} NULLS LAST`);
+    if (!page.after) continue;
+    const last = bind(parameter(page.after.values[i]!));
+    later =
+      "((" +
+      key +
+      " IS " +
+      last +
+      " AND " +
+      later +
+      ") OR (" +
+      last +
+      " IS NOT NULL AND (" +
+      key +
+      " IS NULL OR " +
+      key +
+      (desc ? "<" : ">") +
+      last +
+      ")))";
+  }
+  if (page.after) clause += ` AND ${later}`;
+  orders.push("record_id");
+  clause += ` ORDER BY ${orders.join(",")} LIMIT ${bind(page.limit + 1)} OFFSET ${bind(page.offset)}`;
+  return { clause, params };
+}

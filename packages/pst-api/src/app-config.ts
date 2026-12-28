@@ -1,4 +1,4 @@
-import { expandHomePath, isPackagedRuntime, resolvePstDbPath, resolvePstStoragePath } from "pst-paths";
+import { expandHomePath, isPackagedRuntime, resolvePstDbPath, resolvePstHome, resolvePstStoragePath } from "pst-paths";
 
 export const DEFAULT_REGISTRY_REF = "psx:https://base.prompt.studio/psx";
 const DEFAULT_EVENT_BUFFER_SIZE = 1000;
@@ -12,7 +12,7 @@ export type ExtensionRelease =
 export interface AppConfig {
   /** Private file with this device's cloud login. Defaults to `native-account.json` beside the database. */
   accountFile?: string;
-  database: { path: string };
+  database: { path: string; engine?: "pglite" | "sqlite" };
   storage: { root: string };
   sync: { eventBufferSize: number };
   automation: { runsPerMinute: number };
@@ -64,10 +64,20 @@ const resolveRelease = (input: ResolveAppConfigInput): ExtensionRelease | null =
 };
 
 export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {
+  const engine = input.env.PSTDIO_DB_ENGINE?.trim();
+  if (engine && engine !== "pglite" && engine !== "sqlite") throw Error("Unknown PSTDIO_DB_ENGINE");
+  if (engine === "sqlite") {
+    const env = input.env;
+    if (!env.PSTDIO_HOME?.trim() || resolvePstHome({ env }) === resolvePstHome({ env: { HOME: env.HOME } }))
+      throw Error("SQLite requires an isolated PSTDIO_HOME");
+    if (env.PSTDIO_DB_PATH || env.PSTDIO_STORAGE_PATH)
+      throw Error("SQLite requires database and storage paths derived from PSTDIO_HOME");
+  }
   const home = input.env.HOME?.trim() || undefined;
   return {
     ...(input.env.PSTDIO_ACCOUNT_FILE ? { accountFile: input.env.PSTDIO_ACCOUNT_FILE } : {}),
     database: {
+      ...(engine === "sqlite" ? { engine: "sqlite" as const } : {}),
       path: resolvePath(input.env.PSTDIO_DB_PATH, resolvePstDbPath({ env: input.env }), home),
     },
     storage: {

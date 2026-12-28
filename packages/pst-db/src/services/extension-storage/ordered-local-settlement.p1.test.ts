@@ -6,10 +6,11 @@ import { isNotNull, sql } from "drizzle-orm";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
 import { projects, storage_ordered_operations, owners as streamOwners } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
+import { openFixtureDatabase } from "./extension-storage.fixture";
 import { createAssets, createRelay } from "./record-stream-relay.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -27,7 +28,7 @@ const peers = async (path = ":memory:", single = false) => {
   const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
   const { relay } = createRelay();
   const device = async (path = ":memory:") => {
-    const { db, close } = await createDb({ path });
+    const { db, close } = await openFixtureDatabase({ path });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db
@@ -117,11 +118,13 @@ test("pending progress reads stay read-only after initialization across local an
   const [first, second] = await peers();
   expect(await first.store.pending()).toBe(false);
   const pendingRead = async () => {
-    await first.db.execute(sql`SET default_transaction_read_only = on`);
+    await first.db.execute(dialectExpression(sql`SET default_transaction_read_only = on`, sql`PRAGMA query_only=on`));
     try {
       return await first.store.pending();
     } finally {
-      await first.db.execute(sql`SET default_transaction_read_only = off`);
+      await first.db.execute(
+        dialectExpression(sql`SET default_transaction_read_only = off`, sql`PRAGMA query_only=off`),
+      );
     }
   };
   await first.records.commit({ operationId: "status-local", edits: [{ recordId: "card", replace: 1 }] });

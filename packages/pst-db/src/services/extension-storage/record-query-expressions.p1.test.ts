@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { evaluateStorageExpression, type StorageExpression, type StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 test("selection fingerprints change for selected projections while ignoring unrelated records and fields", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "fingerprints" };
     for (const records of [
@@ -46,7 +46,7 @@ test("selection fingerprints change for selected projections while ignoring unre
 });
 
 test("expression comparisons preserve numeric types and UTF-16 string order in database and memory", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "comparisons" };
     for (const records of [
@@ -87,7 +87,7 @@ test("expression comparisons preserve numeric types and UTF-16 string order in d
 });
 
 test("timestamp projections aggregate valid instants without materializing source records", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "dates" };
     for (const records of [
@@ -115,7 +115,7 @@ test("timestamp projections aggregate valid instants without materializing sourc
 });
 
 test("computed fields and correlated form answers select before paging and counting", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "forms" };
     const indexes: StorageRecordIndex[] = [
@@ -183,7 +183,7 @@ test("computed fields and correlated form answers select before paging and count
 });
 
 test("recursive breadcrumb search includes deep ancestors and cross-separator matches before LIMIT", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "hierarchy" };
     for (const records of [
@@ -239,7 +239,7 @@ test("recursive breadcrumb search includes deep ancestors and cross-separator ma
 });
 
 test("core identity eligibility and shorthand changes participate in selection and cursor revisions", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "numbered" };
     const service = createDocumentStorageDBService(f.db);
@@ -288,7 +288,7 @@ test("core identity eligibility and shorthand changes participate in selection a
 });
 
 test("JSON expressions retain decoded string, own-key, quantifier and missing-value semantics", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "json-forms" };
     const field = { field: "body" } as const;
@@ -387,7 +387,7 @@ test("JSON expressions retain decoded string, own-key, quantifier and missing-va
 });
 
 test("expression expansion budgets and reserved computed names agree between engines", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "bounded-expressions" };
     const large: StorageExpression = {
@@ -435,7 +435,7 @@ test("expression expansion budgets and reserved computed names agree between eng
 });
 
 test("Unicode core shorthand joins use the same string identity as collection fields", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "unicode-identities" };
     const service = createDocumentStorageDBService(f.db);
@@ -479,7 +479,7 @@ test("Unicode core shorthand joins use the same string identity as collection fi
 });
 
 test("related field projections filter and aggregate before selecting the page", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "related-fields" };
     for (const records of [
@@ -529,7 +529,7 @@ test("related field projections filter and aggregate before selecting the page",
 });
 
 test("conditional related projections support global groups and filters before paging", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "conditional-fields" };
     for (const records of [

@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, type OrderedOperation, type OrderedRecord } from "pst-sync/records";
+import { jsonRows } from "../../db/json-rows";
 import { resource_numbers as numbers } from "../../db/schemas.pg";
+import { binaryOrder, dialectExpression } from "../../db/sqlite/dialect";
 import { jsonBatches } from "./json-batches";
 import type { OrderedJournal } from "./ordered-journal";
 import { type OrderedNumberIndex, repairOrderedNumbers } from "./ordered-number-repair";
@@ -71,8 +73,7 @@ const saveNumbers = async (tx: OrderedTransaction, owner: StorageOwner, records:
       await tx.execute(sql`INSERT INTO resource_numbers
       (project_id,resource_id,shorthand,prefix,value,extension_id,kind,canonical,canonical_current)
       SELECT project_id,resource_id,shorthand,prefix,value,extension_id,kind,true,canonical_current
-      FROM jsonb_to_recordset(${batch}::jsonb) AS r(project_id text,resource_id text,shorthand text,prefix text,
-        value bigint,extension_id text,kind text,canonical boolean,canonical_current boolean)
+      FROM ${jsonRows(batch, "r", "project_id text, resource_id text, shorthand text, prefix text, value bigint, extension_id text, kind text, canonical boolean, canonical_current boolean")} WHERE true
       ON CONFLICT(project_id,shorthand,resource_id) DO UPDATE SET canonical=true,canonical_current=excluded.canonical_current,
         extension_id=CASE WHEN resource_numbers.current THEN resource_numbers.extension_id ELSE excluded.extension_id END,
         kind=CASE WHEN resource_numbers.current THEN resource_numbers.kind ELSE excluded.kind END`);
@@ -123,13 +124,12 @@ const canonicalNumberIndex = (
       // Every other current holder of a requested number is itself a claimant, so the losers are the
       // claimants after the first one per number, found in one pass instead of one prefix scan per number.
       const rows = await tx.execute(sql`SELECT resource_id FROM (
-          SELECT i.resource_id, min(i.resource_id COLLATE "C")
+          SELECT i.resource_id, min(i.resource_id ${binaryOrder})
             OVER (PARTITION BY i.extension_id, i.kind, i.prefix, i.value) AS first
           FROM resource_numbers i
-          INNER JOIN (SELECT DISTINCT extension_id, kind, prefix, value FROM jsonb_to_recordset(${batch}::jsonb)
-            AS k(extension_id text, kind text, prefix text, value bigint)) k USING(extension_id, kind, prefix, value)
+          INNER JOIN (SELECT DISTINCT extension_id, kind, prefix, value FROM ${jsonRows(batch, "k", "extension_id text, kind text, prefix text, value bigint")}) k USING(extension_id, kind, prefix, value)
           WHERE i.project_id = ${owner.workbenchId} AND i.canonical_current = true
-        ) claims WHERE resource_id COLLATE "C" > first`);
+        ) claims WHERE resource_id ${binaryOrder} > first`);
       for (const row of rows.rows as { resource_id: string }[]) losers.add(row.resource_id);
     }
     return [...losers].sort();
@@ -199,10 +199,10 @@ export const canProjectOrderedNumbers = async (
   const touched = JSON.stringify(records.map((record) => record.recordId));
   for (const batch of jsonBatches(keys)) {
     const result =
-      await tx.execute(sql`SELECT 1 FROM jsonb_to_recordset(${batch}::jsonb) AS k(extension_id text, kind text, prefix text, value bigint)
+      await tx.execute(sql`SELECT 1 FROM ${jsonRows(batch, "k", "extension_id text, kind text, prefix text, value bigint")}
       INNER JOIN resource_numbers c USING(extension_id,kind,prefix,value)
       WHERE c.project_id=${owner.workbenchId} AND c.canonical_current=true
-      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(${touched}::jsonb) touched(id) WHERE touched.id=c.resource_id)
+      AND NOT EXISTS (SELECT 1 FROM ${dialectExpression(sql`jsonb_array_elements_text(${touched}::jsonb) touched(id)`, sql`(SELECT value AS id FROM json_each(${touched})) touched`)} WHERE touched.id=c.resource_id)
       AND EXISTS (SELECT 1 FROM resource_numbers floor WHERE floor.project_id=c.project_id
         AND floor.prefix=k.prefix AND floor.canonical=true AND floor.value>=${Number.MAX_SAFE_INTEGER}) LIMIT 1`);
     if (result.rows.length) return false;

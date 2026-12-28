@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { RelatedResourceQuery, ResourceRef } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
+import { dialectExpression } from "../db/sqlite/dialect";
 import { resourceLinkRows } from "./resource-link-rows";
 
 type Input = RelatedResourceQuery & { resources: (ResourceRef & { extensionId: string; projectId: string })[] };
@@ -44,10 +45,10 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
   const queries = [];
   if (direction !== "incoming")
     queries.push(sql`select project_id, target_owner as owner, target_kind as kind, target_id as id,
-    details - 'sourceRef' - 'role' as presentation, 0 as priority from ${resourceLinkRows} linked where (${match("source")}) ${role}`);
+    ${dialectExpression(sql`details - 'sourceRef' - 'role'`, sql`json_remove(details,'$.sourceRef','$.role')`)} as presentation, 0 as priority from ${resourceLinkRows} linked where (${match("source")}) ${role}`);
   if (direction !== "outgoing")
     queries.push(sql`select project_id, source_owner as owner, source_kind as kind, source_id as id,
-    coalesce(details->'sourceRef', '{}'::jsonb) as presentation, 1 as priority from ${resourceLinkRows} linked where (${match("target")}) ${role}`);
+    coalesce(details->'sourceRef', '{}') as presentation, 1 as priority from ${resourceLinkRows} linked where (${match("target")}) ${role}`);
   const result = await db.execute<{
     project_id: string;
     owner: string;
@@ -56,7 +57,7 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
     presentation: ResourceRef;
   }>(sql`
     with related as (${sql.join(queries, sql` union all `)}), distinct_resources as (
-      select distinct on (project_id, owner, kind, id) * from related
+      select *,row_number() OVER (PARTITION BY project_id,owner,kind,id ORDER BY priority,CAST(presentation AS TEXT)) AS position from related
       where true ${input.kind ? sql`and kind = ${input.kind}` : sql``} ${input.owner ? sql`and owner = ${input.owner}` : sql``}
       ${
         input.excludeKinds?.length
@@ -66,8 +67,7 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
             )})`
           : sql``
       }
-      order by project_id, owner, kind, id, priority, presentation::text
-    ) select * from distinct_resources where true
+    ) select * from distinct_resources where position=1
     ${
       after
         ? sql`and (project_id, owner, kind, id) > (${sql.join(
@@ -82,7 +82,7 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
   const last = page.at(-1);
   return {
     items: page.map(({ project_id, owner, kind, id, presentation }) => ({
-      ...presentation,
+      ...(typeof presentation === "string" ? JSON.parse(presentation) : presentation),
       projectId: project_id,
       extensionId: owner,
       type: kind,

@@ -1,7 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
+import { rowBytes } from "../../db/json-rows";
 import { owners, records } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { type OrderedJournal, withOrderedOwner } from "./ordered-journal";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { orderedOwnerJoinedCloud, readOrderedOwner } from "./ordered-stream-state";
@@ -9,9 +11,9 @@ import { createRetainedPages } from "./retained-pages";
 import { canonicalRetainedRecord, type RetainedRecord, readRetainedRecord } from "./retained-records";
 
 const eligibleRows = () => sql`${records.deleted}=true AND ${records.base} IS NULL
-  AND ${records.revision} IS NOT NULL AND ${records.meta}->>'retained'='1'
+  AND ${records.revision} IS NOT NULL AND CAST(${records.meta}->>'retained' AS TEXT)='1'
   AND NOT EXISTS (SELECT 1 FROM operations pending WHERE pending.owner_id=${records.owner_id}
-    AND pending.envelope IS NOT NULL AND pending.settled_epoch IS NULL AND pending.touches @> ARRAY[${records.record_id}])`;
+    AND pending.envelope IS NOT NULL AND pending.settled_epoch IS NULL AND ${dialectExpression(sql`pending.touches @> ARRAY[${records.record_id}]`, sql`array_contains(pending.touches,${records.record_id})`)})`;
 
 const publishedDeletion = async (journal: OrderedJournal, lifetime: string) => {
   let stamp: unknown;
@@ -53,7 +55,7 @@ const readPurgeAuthority = async (tx: OrderedTransaction, owner: StorageOwner, i
 export const purgeOrderedTombstones = (db: DbClient, owner: StorageOwner, now = new Date(), after?: string) =>
   withOrderedOwner(db, owner, async (journal, tx) => {
     const candidates = await tx
-      .select({ id: records.record_id, bytes: sql<number>`octet_length(row_to_json(records)::text)` })
+      .select({ id: records.record_id, bytes: rowBytes(records) })
       .from(records)
       .where(
         and(
@@ -92,7 +94,7 @@ export const purgeStorageTombstones = async (db: DbClient, stopped: () => boolea
       .select({ id: owners.id, project_id: owners.project_id, extension_id: owners.extension_id })
       .from(owners)
       .where(sql`${owners.id}>${afterOwner} AND EXISTS (SELECT 1 FROM records
-        WHERE owner_id=${owners.id} AND deleted=true AND base IS NULL AND revision IS NOT NULL AND meta->>'retained'='1')`)
+        WHERE owner_id=${owners.id} AND deleted=true AND base IS NULL AND revision IS NOT NULL AND CAST(meta->>'retained' AS TEXT)='1')`)
       .orderBy(owners.id)
       .limit(1);
     if (!owner) return;

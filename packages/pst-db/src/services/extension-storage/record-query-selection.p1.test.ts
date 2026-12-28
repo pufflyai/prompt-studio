@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 test("selection queries resolve legacy choices and concurrent scalar/map edits before filtering", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
     const definition: StorageRecordIndex = {

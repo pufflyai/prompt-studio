@@ -2,19 +2,12 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
-import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
+import { drizzle } from "drizzle-orm/pglite";
 import { normalizeEmbeddedFileName } from "pst-paths";
-import { pruneDocumentFiles } from "../services/extension-storage/document-file-retention";
-import { attachDocumentCollector, documentFilesFor } from "../services/extension-storage/document-files";
-import {
-  attachIndexNodeFiles,
-  createIndexNodeFiles,
-  createMemoryIndexNodeFiles,
-} from "../services/extension-storage/index-node-files";
-import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
 import { prepareAppPreferencesUpgrade } from "./app-preferences-upgrade";
 import { prepareArtifactProjectionUpgrade } from "./artifact-projection-upgrade";
 import { prepareAssetOwnerUpgrade } from "./asset-owner-upgrade";
+import { attachFiles, idleCollection } from "./attach-files";
 import { prepareAutomationOwnersUpgrade } from "./automation-owners-upgrade";
 import {
   captureToolUpgradeSources,
@@ -26,9 +19,10 @@ import { importBatchOwners, importBatchRows, stageBatchReimport } from "./batch-
 import { batchBackup, batchPayload, recoverBatchHome } from "./batch-reimport-home";
 import { prepareBoardDefaultsUpgrade } from "./board-defaults-upgrade";
 import { prepareBoardOwnersUpgrade } from "./board-owners-upgrade";
-import { collectUnreferencedFiles } from "./collect-unreferenced-files";
+import type { DbClient } from "./client";
+
 import { prepareConnectionCredentialsUpgrade } from "./connection-credentials-upgrade";
-import { attachDatabaseAuthority } from "./database-authority";
+
 import { prepareDocumentOwnerUpgrade } from "./document-owner-upgrade";
 import { prepareExtensionPreferencesUpgrade } from "./extension-preferences-upgrade";
 import { prepareFileOwnersUpgrade } from "./file-owners-upgrade";
@@ -186,12 +180,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
     onPhase("database_opened");
 
     const db = drizzle(openedPglite, { schema });
-    attachDatabaseAuthority(db, dbPath);
-    recoveryFilesFor(db, dbPath);
-    documentFilesFor(db, dbPath);
-    // The node folder belongs to this database, so another database can never clean it up.
-    const indexNodes = dbPath === ":memory:" ? createMemoryIndexNodeFiles() : createIndexNodeFiles(nodesPath);
-    attachIndexNodeFiles(db, indexNodes);
+    const { indexNodes, startCollector } = attachFiles(db, dbPath, nodesPath);
     const storageRoot = options?.storageRoot ?? path.join(path.dirname(dbPath), "storage");
     const finishLocal = () => finishLocalUpgrade(db, openedPglite, storageRoot);
     let migrated = false;
@@ -297,22 +286,11 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       current: current && !releasedJournal && proof?.matched === true,
     });
     const admissionEvidence = storage.complete ? await proof?.evidence() : undefined;
-    let cleanupFiles = collectUnreferencedFiles(db, indexNodes);
-    const collectWhileIdle = async (stopped: () => boolean) => {
-      while (!stopped()) {
-        try {
-          if ((await cleanupFiles.next()).done) return;
-        } catch (error) {
-          cleanupFiles = collectUnreferencedFiles(db, indexNodes);
-          throw error;
-        }
-        await Bun.sleep(0);
-      }
-    };
-    const cleanup = createStorageCleanup(db, dbPath, storage.deferredOwners, deferCleanup, collectWhileIdle);
+    const files = idleCollection(db, indexNodes);
+    const cleanup = createStorageCleanup(db, dbPath, storage.deferredOwners, deferCleanup, files.run);
     await cleanup.prepare();
     // Foreground writes still collect their own superseded files after commit.
-    attachDocumentCollector(db, (projectId, ids) => pruneDocumentFiles(db, projectId, ids));
+    startCollector();
     if (migrated && !deferCleanup) await maintainDatabase(openedPglite, db, dbPath, fresh, onPhase, storage.changed);
     if (reimport) await fs.promises.rm(payload, { recursive: true, force: true });
     onPhase("database_migrated");
@@ -324,7 +302,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       closed = true;
       try {
         try {
-          await cleanup.close().finally(() => cleanupFiles.return());
+          await cleanup.close().finally(files.close);
         } finally {
           await openedPglite.close();
         }
@@ -347,4 +325,4 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
   }
 };
 
-export type DbClient = PgliteDatabase<typeof schema>;
+export type { DbClient } from "./client";

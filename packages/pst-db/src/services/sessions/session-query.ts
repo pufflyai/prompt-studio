@@ -3,6 +3,7 @@ import { sessionStatusSchema } from "pst-api-contracts";
 import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { resource_links, sessions, workspaces } from "../../db/schemas.pg";
+import { dialectExpression } from "../../db/sqlite/dialect";
 import { storageOwnerKey } from "../extension-storage/storage-owner-key";
 import { historyAnchorProjection, sessionColumns } from "../legacy-resource-links";
 import { resourceLinkRows } from "../resource-link-rows";
@@ -59,7 +60,13 @@ const queryConditions = (db: DbClient, projectId: string, input: ExtensionSessio
   }
   if (input.agent) conditions.push(eq(sessions.agent, input.agent));
   if (input.ids) conditions.push(inArray(sessions.id, input.ids));
-  if (input.search) conditions.push(sql`position(lower(${input.search}) in lower(${sessions.title})) > 0`);
+  if (input.search)
+    conditions.push(
+      dialectExpression(
+        sql`position(lower(${input.search}) in lower(${sessions.title})) > 0`,
+        sql`instr(lower(${sessions.title}),lower(${input.search})) > 0`,
+      ),
+    );
   if (input.createdFrom) conditions.push(gte(sessions.created_at, new Date(input.createdFrom).toISOString()));
   if (input.createdTo) conditions.push(lte(sessions.created_at, new Date(input.createdTo).toISOString()));
   if (input.updatedFrom) conditions.push(gte(sessions.updated_at, new Date(input.updatedFrom).toISOString()));

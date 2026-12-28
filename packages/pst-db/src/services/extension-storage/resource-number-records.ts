@@ -3,11 +3,13 @@ import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, type NumberedResource, retainedResourceValue } from "pst-sync/records";
 import type { StorageRecord } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
+import { jsonRows } from "../../db/json-rows";
 import {
   resource_numbers as identities,
   owners as projections,
   resource_prefixes as sequences,
 } from "../../db/schemas.pg";
+import { binaryOrder } from "../../db/sqlite/dialect";
 import { jsonBatches } from "./json-batches";
 import { numberOwner } from "./number-owner";
 import { loadResourceDocuments, resourceDocumentId } from "./resource-document-persistence";
@@ -143,7 +145,7 @@ export const projectNumberRecords = async (
     await tx.execute(sql`INSERT INTO resource_numbers
       (project_id, resource_id, extension_id, kind, prefix, value, shorthand,current)
       SELECT ${owner.workbenchId}, i.resource_id, i.extension_id, i.kind, i.prefix, i.value, i.shorthand,true
-      FROM jsonb_to_recordset(${batch}::jsonb) AS i(resource_id text, extension_id text, kind text, prefix text, value bigint, shorthand text)
+      FROM ${jsonRows(batch, "i", "resource_id text, extension_id text, kind text, prefix text, value bigint, shorthand text")} WHERE true
       ON CONFLICT(project_id,shorthand,resource_id) DO UPDATE SET current=true,
         extension_id=excluded.extension_id,kind=excluded.kind,prefix=excluded.prefix,value=excluded.value`);
   }
@@ -175,7 +177,7 @@ export const projectNumberRecords = async (
   )) {
     await tx.execute(sql`INSERT INTO resource_numbers (project_id, resource_id, shorthand, prefix, value,extension_id,kind,alias)
       SELECT ${owner.workbenchId}, i.resource_id, i.shorthand, i.prefix, i.value,i.extension_id,i.kind,true
-      FROM jsonb_to_recordset(${batch}::jsonb) AS i(resource_id text, shorthand text, prefix text, value bigint,extension_id text,kind text)
+      FROM ${jsonRows(batch, "i", "resource_id text, shorthand text, prefix text, value bigint, extension_id text, kind text")} WHERE true
       ON CONFLICT(project_id,shorthand,resource_id) DO UPDATE SET alias=true`);
   }
   const aliasesById = new Map<string, string[]>();
@@ -207,7 +209,7 @@ export const projectNumberRecords = async (
     await tx.execute(sql`INSERT INTO resource_prefixes
       (project_id, extension_id, kind, prefix, next_value)
       SELECT ${owner.workbenchId}, i.extension_id, i.kind, i.prefix, max(i.value) + 1
-      FROM jsonb_to_recordset(${batch}::jsonb) AS i(extension_id text, kind text, prefix text, value bigint)
+      FROM ${jsonRows(batch, "i", "extension_id text, kind text, prefix text, value bigint")}
       GROUP BY i.extension_id, i.kind, i.prefix
       ON CONFLICT (project_id, extension_id, kind) DO UPDATE
       SET next_value = greatest(resource_prefixes.next_value, excluded.next_value)`);
@@ -230,15 +232,14 @@ export const numberCollisions = async (tx: Transaction, owner: StorageOwner, rec
     keys.map((r) => ({ extension_id: r.extensionId, kind: r.kind, shorthand: `${r.prefix}-${r.value}` })),
   )) {
     const result = await tx.execute(sql`SELECT i.* FROM resource_numbers i
-      INNER JOIN (SELECT DISTINCT extension_id, kind, shorthand FROM jsonb_to_recordset(${batch}::jsonb)
-        AS k(extension_id text, kind text, shorthand text)) k
+      INNER JOIN (SELECT DISTINCT extension_id, kind, shorthand FROM ${jsonRows(batch, "k", "extension_id text, kind text, shorthand text")}) k
       USING (extension_id, kind, shorthand)
       WHERE i.current AND i.project_id = ${owner.workbenchId}
       AND EXISTS (SELECT 1 FROM resource_numbers other
         WHERE other.current AND other.project_id = i.project_id AND other.extension_id = i.extension_id
         AND other.kind = i.kind AND other.shorthand = i.shorthand
-        AND other.resource_id COLLATE "C" < i.resource_id COLLATE "C")
-      ORDER BY i.resource_id COLLATE "C"`);
+        AND other.resource_id ${binaryOrder} < i.resource_id ${binaryOrder})
+      ORDER BY i.resource_id ${binaryOrder}`);
     rows.push(...(result.rows as typeof rows));
   }
   return [...new Map(rows.map((row) => [row.resource_id, row])).values()].sort((a, b) =>

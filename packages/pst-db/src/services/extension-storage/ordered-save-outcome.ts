@@ -1,9 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { StorageSaveOutcome } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import type { OperationReceipt } from "../../db/schemas/storage-ordered-records";
 import { operations } from "../../db/schemas.pg";
+import { receiptAt } from "./ordered-receipt-values";
 import type { OrderedTransaction } from "./ordered-sql";
 import { orderedOwnerWhere } from "./ordered-sql";
 import { readRetainedOperation } from "./retained-operations";
@@ -15,7 +16,7 @@ export const readOrderedSaveOutcome = async (db: DbClient | OrderedTransaction, 
     .select({
       request: operations.request_fingerprint,
       epoch: operations.settled_epoch,
-      receipt: sql<OperationReceipt | null>`${operations.receipt}->${operations.settled_epoch}`,
+      receipt: receiptAt(operations.settled_epoch),
     })
     .from(operations)
     .where(and(orderedOwnerWhere(operations, owner), eq(operations.operation_id, id)));

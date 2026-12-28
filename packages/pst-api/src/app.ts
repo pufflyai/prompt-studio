@@ -24,6 +24,7 @@ export const createApp = async (input: CreateAppInput, dependencies?: AppDepende
       },
     },
     input.config.storage.root,
+    input.config.database.engine,
   );
   try {
     const app = await (await services!).buildApp(input, dependencies, database);

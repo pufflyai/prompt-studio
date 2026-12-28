@@ -1,0 +1,125 @@
+import { Database } from "bun:sqlite";
+import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { parsePgArray } from "drizzle-orm/pg-core";
+import { createDeferredDocumentSweep } from "../../services/extension-storage/document-file-retention";
+import { attachFiles, idleCollection } from "../attach-files";
+import { scheduleCleanup } from "../dead-row-cleanup";
+import { acquirePgliteLock as acquireHomeLock } from "../pglite-lock";
+import { retainCurrentStorage } from "../retired-storage-cleanup";
+import { client } from "./driver";
+import { applicationId, initialize, verifySchema, version } from "./schema";
+
+function regularFile(path: string) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat && (!stat.isFile() || stat.nlink !== 1))
+    throw Error("SQLite requires a private file. Refusing directory, link or PGlite home.");
+  return stat !== undefined;
+}
+
+function verifyFile(path: string) {
+  const exists = regularFile(path);
+  for (const suffix of ["-wal", "-shm", "-journal"]) {
+    if (regularFile(path + suffix) && !exists) throw Error("Orphaned SQLite sidecar");
+  }
+  if (!exists) return false;
+  const header = Buffer.alloc(100);
+  const fd = openSync(path, "r");
+  try {
+    if (
+      readSync(fd, header) !== 100 ||
+      header.toString("ascii", 0, 16) !== "SQLite format 3\0" ||
+      header.readUInt32BE(68) !== applicationId ||
+      header.readUInt32BE(60) !== version
+    )
+      throw Error("Unrecognized Prompt Studio SQLite database or schema version");
+  } finally {
+    closeSync(fd);
+  }
+  return true;
+}
+
+export function createSqliteDb(options: { path: string; onLocked?: () => void }) {
+  const memory = options.path === ":memory:";
+  const path = memory ? options.path : resolve(options.path);
+  if (!memory) {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    regularFile(path);
+    for (const suffix of ["", "-journal", "-wal", "-shm"]) regularFile(`${path}.lock.sqlite${suffix}`);
+  }
+  const release = memory ? () => {} : acquireHomeLock(path);
+  let database: Database | undefined;
+  function dispose() {
+    try {
+      database?.close();
+    } finally {
+      release();
+    }
+  }
+  try {
+    const exists = !memory && verifyFile(path);
+    options.onLocked?.();
+    const sqlite = new Database(path, { create: !exists, readwrite: true, strict: true });
+    database = sqlite;
+    sqlite.exec("PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;PRAGMA synchronous=FULL");
+    if (!exists) initialize(sqlite);
+    else verifySchema(sqlite);
+    if (
+      sqlite.query("PRAGMA application_id").values()[0]?.[0] !== applicationId ||
+      sqlite.query("PRAGMA user_version").values()[0]?.[0] !== version
+    )
+      throw Error("Unexpected SQLite database or schema version");
+    if (!memory && sqlite.query("PRAGMA journal_mode=WAL").values()[0]?.[0] !== "wal")
+      throw Error("SQLite requires WAL mode on disk");
+    sqlite.function("json_equal", (a, b) => Number(isDeepStrictEqual(JSON.parse(String(a)), JSON.parse(String(b)))));
+    sqlite.function("merge_objects", (base, patch) =>
+      JSON.stringify({ ...JSON.parse(String(base)), ...JSON.parse(String(patch)) }),
+    );
+    sqlite.function("array_json", (data) => JSON.stringify(parsePgArray(String(data))));
+    sqlite.function("array_contains", (data, item) => Number(parsePgArray(String(data)).includes(item)));
+    sqlite.function("greatest", { varargs: true }, (...values) =>
+      values.reduce((best, value) => (best === null || (value !== null && value > best) ? value : best), null),
+    );
+    sqlite.function("decode", (data, format) => {
+      if (data === null) return null;
+      if (typeof data !== "string" || format !== "hex") throw Error("Unsupported binary payload");
+      return Buffer.from(data, "hex");
+    });
+    sqlite.function("starts_with", (value, prefix) =>
+      value === null || prefix === null ? null : Number(String(value).startsWith(String(prefix))),
+    );
+    const { db, drain } = client(sqlite);
+    const { indexNodes, startCollector } = attachFiles(db, path);
+    startCollector();
+    let closing: Promise<void> | undefined;
+    let stop: (() => Promise<void>) | undefined;
+    function startCleanup(isQuiet: () => boolean, onError: (error: unknown) => void) {
+      if (closing) throw Error("Database closing");
+      if (stop) return stop;
+      if (memory) return async () => {};
+      const sweep = createDeferredDocumentSweep(db);
+      const files = idleCollection(db, indexNodes);
+      const cancel = scheduleCleanup(isQuiet, onError, async (interrupted) => {
+        await sweep.run(interrupted);
+        await files.run(interrupted);
+        if (!interrupted()) await retainCurrentStorage(db, interrupted);
+      });
+      let stopped: Promise<void> | undefined;
+      stop = () =>
+        (stopped ??= cancel().then(async () => {
+          await sweep.close().finally(files.close);
+        }));
+      return stop;
+    }
+    return {
+      db,
+      path,
+      startCleanup,
+      close: () => (closing ??= (stop?.() ?? Promise.resolve()).finally(drain).finally(dispose)),
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}

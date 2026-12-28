@@ -20,7 +20,7 @@ export const readOrderedAuthoredState = async (tx: OrderedTransaction, owner: St
     .select({
       epoch: owners.epoch,
       joined: owners.joined,
-      pending: sql<boolean>`EXISTS (${pending})`,
+      pending: sql<boolean>`EXISTS ${pending}`.mapWith(Boolean),
     })
     .from(owners)
     .where(orderedOwnerWhere(owners, owner));
@@ -50,8 +50,8 @@ export const saveOrderedCursor = (
     .set({
       // Before ordered admission, joined remembers released Cloud membership. A
       // transport cursor is admitted only once it has a remote epoch.
-      joined: sql`CASE WHEN ${epoch ?? owners.epoch}::text IS NULL OR ${epoch ?? owners.epoch}::text = ''
-        OR ${epoch ?? owners.epoch}::text LIKE 'local:%' THEN ${owners.joined} OR ${cursor.joined}
+      joined: sql`CASE WHEN CAST(${epoch ?? owners.epoch} AS TEXT) IS NULL OR CAST(${epoch ?? owners.epoch} AS TEXT) = ''
+        OR CAST(${epoch ?? owners.epoch} AS TEXT) LIKE 'local:%' THEN ${owners.joined} OR ${cursor.joined}
         ELSE ${cursor.joined} END`,
       after: cursor.after,
       state_id: cursor.stateId,

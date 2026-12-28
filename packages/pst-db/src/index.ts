@@ -1,11 +1,13 @@
 export { and, eq, sql } from "drizzle-orm";
-export type { DbClient, DbOpenPhase } from "./db/connection.pglite";
+export type { DbClient } from "./db/client";
+export type { DbOpenPhase } from "./db/connection.pglite";
 export { createDb } from "./db/connection.pglite";
 export { createDbInWorker, waitForDatabaseWorkersIdle } from "./db/database-worker/open";
 export { startDeadRowCleanup } from "./db/dead-row-cleanup";
 export { resolveDbPath } from "./db/paths";
 export { bundledSchemaVersion } from "./db/schema-version";
 export * from "./db/schemas.pg";
+export { createSqliteDb } from "./db/sqlite/open";
 export { createActivityEventsDBService } from "./services/activity-events/activity-events";
 export { createAssetTransfersDBService } from "./services/asset-transfers/asset-transfers";
 export { createAutomationDBService, RUN_RETENTION_MS } from "./services/automation/automation";

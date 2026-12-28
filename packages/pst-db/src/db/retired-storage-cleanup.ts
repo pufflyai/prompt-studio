@@ -99,17 +99,21 @@ export const createStorageCleanup = (
       await folderCopyCatalogs(stopped);
       await sweep?.run(stopped);
       await collectFiles(stopped);
-      const before = new Date(Date.now() - RUN_RETENTION_MS).toISOString();
-      const automation = createAutomationDBService(db);
-      while (!stopped() && (await automation.pruneTerminalRuns(before, BATCH_SIZE)).length === BATCH_SIZE) {
-        await Bun.sleep(0);
-      }
-      if (!stopped()) await compactStorageTombstones(db, stopped);
-      if (!stopped()) await purgeStorageTombstones(db, stopped);
-      if (!stopped()) await pruneStorageOperations(db, stopped);
+      await retainCurrentStorage(db, stopped);
     },
     async close() {
       await sweep?.close();
     },
   };
 };
+
+export async function retainCurrentStorage(db: DbClient, stopped: () => boolean) {
+  const before = new Date(Date.now() - RUN_RETENTION_MS).toISOString();
+  const automation = createAutomationDBService(db);
+  while (!stopped() && (await automation.pruneTerminalRuns(before, BATCH_SIZE)).length === BATCH_SIZE) {
+    await Bun.sleep(0);
+  }
+  if (!stopped()) await compactStorageTombstones(db, stopped);
+  if (!stopped()) await purgeStorageTombstones(db, stopped);
+  if (!stopped()) await pruneStorageOperations(db, stopped);
+}

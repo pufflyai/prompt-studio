@@ -3,6 +3,16 @@ import { resolve } from "node:path";
 import { resolveAppConfig } from "./app-config";
 
 describe("resolveAppConfig", () => {
+  test("SQLite requires a private home without inherited database or storage overrides", () => {
+    const env = { HOME: resolve("/home/tester"), PSTDIO_DB_ENGINE: "sqlite" };
+    const run = (overrides: Record<string, string>) => resolveAppConfig({ env: { ...env, ...overrides } });
+    expect(() => run({})).toThrow("isolated");
+    expect(() => run({ PSTDIO_HOME: resolve(env.HOME, ".pstdio") })).toThrow("isolated");
+    const PSTDIO_HOME = resolve(env.HOME, "trial");
+    expect(() => run({ PSTDIO_HOME, PSTDIO_DB_PATH: "other" })).toThrow("paths");
+    expect(() => run({ PSTDIO_HOME, PSTDIO_STORAGE_PATH: "other" })).toThrow("paths");
+    expect(run({ PSTDIO_HOME }).database).toEqual({ engine: "sqlite", path: resolve(PSTDIO_HOME, "pstdio.db") });
+  });
   test("standalone hosts default to the public registry", () => {
     expect(resolveAppConfig({ env: {} }).extensions.release).toEqual({
       source: "registry",

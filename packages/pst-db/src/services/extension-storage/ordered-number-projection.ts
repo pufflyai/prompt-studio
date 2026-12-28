@@ -11,6 +11,7 @@ import {
 } from "pst-sync/records";
 import { fingerprint, type Json, type StorageRecord } from "pst-sync-contracts";
 import { resource_numbers as identities, owners as projections } from "../../db/schemas.pg";
+import { binaryOrder } from "../../db/sqlite/dialect";
 import type { OrderedJournal } from "./ordered-journal";
 import type { OrderedNumberRepair } from "./ordered-number-limits";
 import { type OrderedNumberIndex, repairOrderedNumbers } from "./ordered-number-repair";
@@ -230,7 +231,7 @@ export const projectPendingNumberAlias = async (
       and(
         where,
         eq(identities.value, number.value),
-        sql`${identities.resource_id} COLLATE "C" < ${record.recordId} COLLATE "C"`,
+        sql`${identities.resource_id} ${binaryOrder} < ${record.recordId} ${binaryOrder}`,
       ),
     )
     .limit(1);

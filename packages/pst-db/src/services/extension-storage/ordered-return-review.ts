@@ -44,7 +44,7 @@ export const orderedReturnSummary = async (journal: OrderedJournal) => {
 /** Live records as this device shows them; tombstones do not dilute the share of deletions. */
 const liveCount = async (tx: OrderedTransaction, owner: StorageOwner) => {
   const [row] = await tx
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`CAST(count(*) AS INTEGER)` })
     .from(current)
     .where(and(orderedOwnerWhere(current, owner), eq(current.deleted, false), sql`${current.revision} IS NOT NULL`));
   return row?.count ?? 0;

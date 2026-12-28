@@ -6,6 +6,7 @@ import {
 } from "pst-api-contracts/extension-host";
 import type { DbClient } from "../db/connection.pglite";
 import * as s from "../db/schemas.pg";
+import { dialectExpression } from "../db/sqlite/dialect";
 import { unadmittedExtensionProjects, unadmittedStorageOwners } from "../db/storage-admission";
 import { availableIdentityProject, mergeTextOwnerHistories, textOnlyOwnerSql } from "./extension-identity-storage";
 import { indexNodeFilesFor } from "./extension-storage/index-node-files";
@@ -44,7 +45,7 @@ const assertNoConflicts = async (tx: Transaction, from: string, to: string, excl
   const scopes =
     await tx.execute(sql`SELECT scope FROM (${owners}) owners WHERE ${availableIdentityProject(sql`scope`, excluded)} GROUP BY scope
     HAVING count(DISTINCT extension_id) > 1 AND (
-      (bool_or(NOT text_file AND extension_id = ${from}) AND bool_or(NOT text_file AND extension_id = ${to}))
+      (count(*) FILTER(WHERE NOT text_file AND extension_id = ${from})>0 AND count(*) FILTER(WHERE NOT text_file AND extension_id = ${to})>0)
       OR EXISTS (SELECT 1 FROM documents a JOIN owners ao ON a.owner_id=ao.id
         JOIN owners bo ON bo.project_id=ao.project_id JOIN documents b ON b.owner_id=bo.id AND b.key=a.key
         WHERE ao.project_id=owners.scope AND ao.extension_id=${from} AND bo.extension_id=${to})
@@ -56,14 +57,14 @@ const assertNoConflicts = async (tx: Transaction, from: string, to: string, excl
   for (const [table, scope] of [
     [
       s.preferences,
-      sql`jsonb_build_array(scope,
+      sql`${dialectExpression(sql`jsonb_build_array`, sql`json_array`)}(scope,
       CASE WHEN scope = 'user' AND scope_id = ${from} AND starts_with(key, 'setting:')
         THEN ${to} ELSE scope_id END)`,
     ],
-    [s.credentials, sql`jsonb_build_array(project_id, contribution_id)`],
-    [s.board_views, sql`jsonb_build_array(project_id, board_id)`],
-    [s.resource_prefixes, sql`to_jsonb(project_id)`],
-    [s.resource_numbers, sql`to_jsonb(project_id)`],
+    [s.credentials, sql`${dialectExpression(sql`jsonb_build_array`, sql`json_array`)}(project_id, contribution_id)`],
+    [s.board_views, sql`${dialectExpression(sql`jsonb_build_array`, sql`json_array`)}(project_id, board_id)`],
+    [s.resource_prefixes, sql`project_id`],
+    [s.resource_numbers, sql`project_id`],
   ] as const) {
     const result = await tx.execute(sql`SELECT ${scope} AS scope FROM ${table} WHERE ${ownerColumn} IN (${from}, ${to})
       AND ${availableIdentityProject(projectColumn(table), excluded)} GROUP BY 1 HAVING count(DISTINCT extension_id) > 1 LIMIT 1`);
@@ -120,8 +121,8 @@ export const migrateExtensionIdentities = async (
         ),
         sql`SELECT extension_id FROM ${s.installed_extension_sources} WHERE ${ownerColumn} IN (${oldOwners})`,
         sql`SELECT owner AS extension_id FROM ${s.files} WHERE ${availableSource(s.files.project_id, s.files.owner)} AND owner IN (${oldOwners})`,
-        sql`SELECT substring(principal from 11) AS extension_id FROM ${s.automation_runs}
-          WHERE ${availableSource(s.automation_runs.project_id, sql`substring(principal from 11)`)} AND principal IN (${sql.join(
+        sql`SELECT substr(principal,11) AS extension_id FROM ${s.automation_runs}
+          WHERE ${availableSource(s.automation_runs.project_id, sql`substr(principal,11)`)} AND principal IN (${sql.join(
             oldIds.map((id) => sql`${`extension:${id}`}`),
             sql`, `,
           )})`,
@@ -154,7 +155,7 @@ export const migrateExtensionIdentities = async (
           WHERE extension_id = ${to} AND scope = 'user' AND scope_id = ${from} AND starts_with(key, 'setting:')`);
         await tx.execute(sql`UPDATE ${s.installed_extension_sources} SET extension_id = ${to},
         install_name = CASE WHEN install_name IN (${previous.name}, ${from}, ${canonical.name}, ${to}) THEN ${canonical.name} ELSE install_name END,
-        manifest_json = CASE WHEN manifest_json->>'name' = ${previous.name} THEN jsonb_set(manifest_json, '{name}', to_jsonb(${canonical.name}::text)) ELSE manifest_json END WHERE extension_id = ${from}`);
+        manifest_json = CASE WHEN manifest_json->>'name' = ${previous.name} THEN ${dialectExpression(sql`jsonb_set(manifest_json, '{name}', to_jsonb(${canonical.name}::text))`, sql`json_set(manifest_json,'$.name',${canonical.name})`)} ELSE manifest_json END WHERE extension_id = ${from}`);
         await tx.execute(sql`UPDATE ${s.automation_runs} SET principal = ${`extension:${to}`}
           WHERE principal = ${`extension:${from}`} AND ${availableIdentityProject(s.automation_runs.project_id, excluded)}`);
         await tx.execute(sql`UPDATE ${s.installed_extension_sources} SET status = 'pending', last_error_json = NULL

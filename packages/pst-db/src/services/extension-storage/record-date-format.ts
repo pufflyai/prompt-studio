@@ -2,7 +2,9 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { fingerprint, formatViewDate, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
+import { jsonRows } from "../../db/json-rows";
 import { records as current } from "../../db/schemas.pg";
+import { binaryOrder } from "../../db/sqlite/dialect";
 import { formatCacheFields, formatCachePrefix, formatCacheSource, formatDatabasePrefix } from "./record-format-key";
 import { deleteRecordIndexRows, recordIndexRows as indexes, saveRecordIndexRow } from "./record-index-rows";
 import { decodeProjectionValue, encodeProjectionValue, projectionKey } from "./record-projection-codec";
@@ -86,10 +88,10 @@ export const prepareDateFormatIndexes = async (
         .where(
           and(
             recordScopeSql(owner, { ...declared, identity: undefined }, undefined, true),
-            after === undefined ? undefined : sql`${current.record_id} COLLATE "C" > ${after}`,
+            after === undefined ? undefined : sql`${current.record_id} ${binaryOrder} > ${after}`,
           ),
         )
-        .orderBy(sql`${current.record_id} COLLATE "C"`)
+        .orderBy(sql`${current.record_id} ${binaryOrder}`)
         .limit(100);
       if (!rows.length) break;
       diagnostics?.({ phase: "format-index-records-read", owner, records: rows.length });
@@ -100,7 +102,7 @@ export const prepareDateFormatIndexes = async (
         ),
       }));
       await tx.execute(sql`UPDATE records AS target SET query_values = target.query_values || jsonb_build_object(${projectionKey(name)}::text, jsonb_build_object('value', input.formatted))
-        FROM jsonb_to_recordset(${JSON.stringify(input)}::jsonb) AS input(record_id text, formatted jsonb)
+        FROM ${jsonRows(JSON.stringify(input), "input", "record_id text, formatted jsonb")}
         WHERE target.owner_id = ${storageOwnerKey(owner)} AND target.record_id = input.record_id`);
       after = rows.at(-1)!.recordId;
     }

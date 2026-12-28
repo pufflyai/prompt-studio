@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { readCollectionPage } from "@pstdio/sdk/data";
 import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { createSharedStorageFixture } from "./extension-storage.fixture";
 
 test("a new resource's page selects and counts 5,000 records without materializing the collection", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const materialized: number[] = [];
     const records = createDocumentStorageDBService(f.db, undefined, (event) => {
@@ -69,7 +69,7 @@ test("a new resource's page selects and counts 5,000 records without materializi
 });
 
 test("index replacement between global counts and a database page rejects the mixed scope", async () => {
-  const f = await createExtensionStorageFixture();
+  const f = await createSharedStorageFixture();
   try {
     const records = createDocumentStorageDBService(f.db).open({
       owner: { workbenchId: f.projectAId, extensionId: "ext.example" },

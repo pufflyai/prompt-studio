@@ -1,5 +1,8 @@
+import { sql } from "drizzle-orm";
 import type { OrderedDecision } from "pst-sync/records";
 import type { OperationReceipts } from "../../db/schemas/storage-ordered-records";
+import { type OperationReceipt, operations } from "../../db/schemas/storage-ordered-records";
+import { dialectExpression } from "../../db/sqlite/dialect";
 
 export const operationReceipt = (receipts: OperationReceipts, epoch: string) =>
   Object.getOwnPropertyDescriptor(receipts, epoch)?.value as OperationReceipts[string] | undefined;
@@ -41,3 +44,12 @@ export const recordOperationReceipt = (
     indexed_at: operationIndexedAt(receipt),
   };
 };
+
+// Read the exact epoch as a key. An epoch may contain JSON path characters.
+export const receiptAt = (epoch: string | typeof operations.settled_epoch) =>
+  dialectExpression(
+    sql<OperationReceipt | null>`${operations.receipt}->CAST(${epoch} AS TEXT)`,
+    sql`(SELECT fact.value FROM json_each(${operations.receipt}) AS fact WHERE fact.key=${epoch})`,
+  ).mapWith((value: unknown): OperationReceipt | null =>
+    typeof value === "string" ? JSON.parse(value) : (value as OperationReceipt | null),
+  );
