@@ -116,17 +116,17 @@ export const matchingResourcePlacement = (
   );
 };
 
-/** The page that leaves Main keeps the section in the URL. A panel keeps its own, unless a link says which one to open. */
+/** A link decides the section. Without one, the page that leaves Main keeps the section in the URL and a panel its own. */
 const openSection = (
   { location, pages, activePageId }: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
   source: WorkbenchWidgetPlacement,
   requested: PanelLocation | undefined,
 ) => {
+  if (requested && "viewTab" in requested) return requested.viewTab;
   const leavesMain =
     isPageContent(pages[activePageId ?? ""], source.placementIdentity) &&
     resourceKey(location?.resource) === resourceKey(source.resource);
-  if (leavesMain) return requested?.viewTab ?? location?.tab;
-  return requested && "viewTab" in requested ? requested.viewTab : source.viewTab;
+  return leavesMain ? location?.tab : source.viewTab;
 };
 
 export const panelTransferLocation = (

@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
-import { openTreeTab } from "../../../renderers/tree/tree-tab-drop";
 import type { WorkbenchPanelRegion } from "../../registries/layout/layout-types";
 import {
   createResourceViewerFixture,
@@ -8,6 +7,7 @@ import {
   viewerPanel,
   viewerResource,
 } from "../resource-viewers/resource-viewer-test-fixture";
+import { movePageContent } from "./page-content-move";
 import { panelPageDropTarget } from "./panel-page-drop";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "./reopen-tab";
 
@@ -58,7 +58,7 @@ test("a page that opens in a panel keeps its section", async () => {
   expect(shown(w, "side").viewTab).toBe("history");
 });
 
-test("a page without a panel of its own keeps its section when it opens in Side", async () => {
+test("a page without a panel of its own keeps its section when it moves to Side, and a link opens the default one", async () => {
   const plain = viewerPage("plain");
   const { w } = createResourceViewerFixture({
     homePage: true,
@@ -76,9 +76,14 @@ test("a page without a panel of its own keeps its section when it opens in Side"
       }),
   });
   const note = viewerResource("n1", "note");
-  w.pageLocations.navigate({ kind: "page", page: plain, resource: note, tab: "history" });
-  await openTreeTab(w, { kind: "page", page: plain, resource: note }, "side");
+  const link = { kind: "page" as const, page: plain, resource: note };
+  w.pageLocations.navigate({ ...link, tab: "history" });
+  movePageContent(w, "side", "end");
   expect(shown(w, "side")).toMatchObject({ resource: { id: "n1" }, viewTab: "history" });
+
+  w.pageLocations.navigate({ ...link, tab: "history" });
+  await w.navigation.openTarget({ ...link, region: "side" }, { projectId: "project" });
+  expect(shown(w, "side")).toMatchObject({ resource: { id: "n1" }, viewTab: undefined });
 });
 
 test("a panel hands its section only to a page with the same view", async () => {
