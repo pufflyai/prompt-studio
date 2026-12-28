@@ -342,7 +342,7 @@ test("live actions read the current resource and run a command or open a page", 
   });
   expect(snapshot?.content).toEqual([
     {
-      id: "actions",
+      id: "loose-actions",
       rows: [
         {
           id: "remove",
@@ -440,5 +440,12 @@ test("actions that share a command need ids of their own", async () => {
   const problem = 'have the id "add". Give each an id of its own';
   await expect(read(bar)).rejects.toThrow(`Two actions in ActionBar ${problem}`);
   await expect(read(live)).rejects.toThrow(`Two actions in Section ${problem}`);
+  const [repeated] = compose(
+    composed("repeated", () => [
+      <Live key="live">{() => [<Section key="a" id="a" />, <Section key="b" id="a" />]}</Live>,
+      <Table key="table" query={query} />,
+    ]),
+  );
+  await expect(read(repeated)).rejects.toThrow('Two sections in Live have the id "a"');
   expect((await read(named)).items?.map(({ id }) => id)).toEqual(["pen", "move"]);
 });

@@ -24,11 +24,11 @@ const rejectOtherProps = (action: object, allowed: readonly string[], place: str
 export const checkViewAction = (action: ActionProps, view: string) =>
   rejectOtherProps(action, viewProps, `in view "${view}"`, ". Put an action with params, open or selected inside Live");
 
-/** The host tells the actions of one group apart by their ids. */
-const withOwnIds = <Row extends { id: string }>(rows: Row[], place: string) => {
+/** The host tells sections, and the actions in one group, apart by their ids. */
+const withOwnIds = <Row extends { id: string }>(rows: Row[], place: string, name = "actions") => {
   const ids = rows.map(({ id }) => id);
   const repeated = ids.find((id, index) => ids.indexOf(id) !== index);
-  if (repeated) throw new Error(`Two actions in ${place} have the id "${repeated}". Give each an id of its own`);
+  if (repeated) throw new Error(`Two ${name} in ${place} have the id "${repeated}". Give each an id of its own`);
   return rows;
 };
 
@@ -65,7 +65,7 @@ export const createActionReader = (commands: readonly Pick<CommandDefinition, "i
     const loose: PlacementTabMenuRow[] = [];
     for (const [index, { name, props }] of readElements(nodes, ["Section", "Action"], "Live").entries()) {
       if (name === "Action") {
-        if (!loose.length) sections.push({ id: "actions", rows: loose });
+        if (!loose.length) sections.push({ id: "loose-actions", rows: loose });
         loose.push(liveRow(props as unknown as LiveActionProps, index, "Live"));
         continue;
       }
@@ -73,7 +73,7 @@ export const createActionReader = (commands: readonly Pick<CommandDefinition, "i
       sections.push({ ...section, rows: liveRows(children, "Section") });
     }
     withOwnIds(loose, "Live");
-    return sections;
+    return withOwnIds(sections, "Live", "sections");
   };
 
   const actionBar = ({ children, ...bar }: Omit<ActionBarProps, "id">): ViewBody => ({

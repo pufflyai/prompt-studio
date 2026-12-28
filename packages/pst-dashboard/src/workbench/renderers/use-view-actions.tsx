@@ -32,8 +32,7 @@ export const useViewActions = (
     menuPath: [],
     items: viewActions(workbench, { viewId, resource, ownerOnly: options.ownerOnly, buttons: true }),
     context: { resource, placement: instance.placementIdentity, projectId: workbench.pages.store.getState().projectId },
-    onRequestParams: ({ request }) =>
-      workbench.commandPalette.requestParams({ ...request, submitLabel: request.label }),
+    onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
   });
   const children = workbench.views.getView(viewId)?.content?.children ?? [];
   return new Map(
