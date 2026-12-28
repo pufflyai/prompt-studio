@@ -12,6 +12,8 @@ import { type UpcomingAction, UpcomingActions } from "./upcoming-actions";
 export interface ActivityTurn {
   id: string;
   threadId: string;
+  /** When the thread started, even if its first message is not loaded. */
+  threadCreatedAt: string;
   actor: { name: string };
   isAutomated?: boolean;
   isScheduled?: boolean;
@@ -76,7 +78,9 @@ export function ActivityView(props: ActivityViewProps) {
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
-  const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  const threads = groupThreads(items);
+  // A reply in an earlier thread stays where it was written. Only the last thread continues at the end of the list.
+  const accepted = threads.at(-1)?.some((item) => item.id === props.sentId) ? props.sentId : undefined;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
@@ -141,7 +145,7 @@ export function ActivityView(props: ActivityViewProps) {
             {end}
             <Activity.Feed gap="md" aria-busy={loading}>
               {loading && <LoadingIndicator t={t} />}
-              {groupThreads(items).map((turns) => (
+              {threads.map((turns) => (
                 <Thread key={turns[0].threadId} turns={turns} view={props} />
               ))}
               {!loading && !items.length && !error && (

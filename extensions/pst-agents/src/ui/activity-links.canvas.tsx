@@ -14,6 +14,7 @@ const ticketPath = `/projects/planner-project/extensions/pstdio.planner/ticket?r
 const turn = (id: string, markdown: string, answer: string): ActivityTurn => ({
   id,
   threadId: "planning",
+  threadCreatedAt: new Date(Date.now() - 60 * 60000).toISOString(),
   actor: { name: "You" },
   createdAt: new Date(Date.now() - 60 * 60000).toISOString(),
   markdown,
