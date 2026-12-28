@@ -59,8 +59,8 @@ Controls with `onApply` keep edited values during background refreshes. Apply sa
 Dashboard UI contributions have one ownership model:
 
 - a view owns its body, which is `composed` from built-in components or a `webview`
-- a page owns a route, mode, optional resource constraint, Main presentation, and extra slots
-- a non-rendering parent uses `main: { kind: "group", default: child.ref }`; the default child opens without a resource in the same mode, while the group remains a breadcrumb label and navigation-tree owner
+- a page owns a route, mode, optional resource constraint, and the view that Main shows
+- `Tabs` inside a composed view holds the fixed sections of a page
 - a placement owns a shared mode panel with a static-view or resource-binding item
 - a navigation item uses a typed action instead of encoded route or command fields
 - a navigation tree adds a tree view to a mode or page in the shared Sidenav

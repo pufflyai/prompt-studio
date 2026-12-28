@@ -2,7 +2,6 @@ import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchWidgetPlacement } from "../layout/layout-types";
 import type { OwnedPlacementState, WorkbenchOwnedPlacementItem } from "./owned-placement-lifecycle";
-import { SINGLE_RESOURCE_INSTANCE_KEY } from "./placement-instance-key";
 
 export const restoreOwnedPlacementState = (input: {
   state: OwnedPlacementState;
@@ -42,8 +41,7 @@ export const restoreOwnedPlacementState = (input: {
         return [];
       return [
         {
-          instanceKey:
-            binding.cardinality === "one" ? SINGLE_RESOURCE_INSTANCE_KEY : candidate.placementIdentity.instanceKey,
+          instanceKey: candidate.placementIdentity.instanceKey,
           resource: candidate.resource,
           section: candidate.section,
           position: candidate.position,
@@ -52,13 +50,11 @@ export const restoreOwnedPlacementState = (input: {
           ...(candidate.tabRetention === "preview" && candidate.relatedSource
             ? { relatedSource: candidate.relatedSource }
             : {}),
-          ...(binding.cardinality === "many"
-            ? { open: candidate.tabRetention === "preview" ? ("preview" as const) : ("pin" as const) }
-            : {}),
+          open: candidate.tabRetention === "preview" ? ("preview" as const) : ("pin" as const),
         },
       ];
     });
-    state.resourceInstances.set(placement.id, binding.cardinality === "one" ? instances.slice(-1) : instances);
+    state.resourceInstances.set(placement.id, instances);
   }
   return state;
 };

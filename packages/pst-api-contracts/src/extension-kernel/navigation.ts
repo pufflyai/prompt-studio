@@ -26,6 +26,7 @@ const isPageTarget = (value: unknown, ancestors = new Set<unknown>()): boolean =
   if (!isOpenIntent(value.open)) return false;
   if (!isPanelRegion(value.region)) return false;
   if (value.region !== undefined && value.region !== "main" && value.resource === undefined) return false;
+  if (value.tab !== undefined && (typeof value.tab !== "string" || !value.tab)) return false;
   if (value.intent !== undefined && value.intent !== "open" && value.intent !== "restore") return false;
   if (value.parent === undefined) return true;
   const next = new Set(ancestors);

@@ -247,7 +247,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
           id: modePlacementContributionId(registered.id),
           viewId: placementItemViewId(registered.item),
           role: registered.region === "main" ? "location" : "sub-panel",
-          singleton: registered.item.kind === "view" || registered.item.binding.cardinality === "one",
+          singleton: registered.item.kind === "view",
           closable: staticPlacementClosable(registered.item),
         },
         input.viewMenus,

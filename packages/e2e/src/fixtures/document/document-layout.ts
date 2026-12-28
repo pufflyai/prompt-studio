@@ -1,4 +1,17 @@
-import { definePage, type PageRef, type ResourceKindRef, type ViewRef, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  type PageContribution,
+  type PageRef,
+  type ResourceKindRef,
+  type ViewRef,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
+
+// This fixture keeps the page format of extensions that were built before `<Tabs>`. Prompt Studio still runs them.
+export const definePage = (page: Omit<PageContribution, "ref" | "panels">) => ({
+  ...page,
+  ref: { kind: "page" as const, id: page.id },
+  panels: {},
+});
 
 export const createDocumentLayoutPages = (
   parent: PageRef,

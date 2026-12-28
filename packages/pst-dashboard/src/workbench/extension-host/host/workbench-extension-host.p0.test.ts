@@ -118,7 +118,6 @@ const metadata = {
         binding: {
           kinds: [{ extensionId, kind: "resource-kind", id: "artifact" }],
           view: { extensionId, kind: "view", id: "detail" },
-          cardinality: "many",
         },
       },
       region: "side",
@@ -445,7 +444,6 @@ test.each([
           kind: "binding",
           binding: {
             kinds: [{ kind: "resource-kind", extensionId, id: "artifact" }],
-            cardinality: "many",
             view: { kind: "view", extensionId, id: "filters" },
           },
         },

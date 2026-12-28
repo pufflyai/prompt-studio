@@ -48,9 +48,9 @@ test("typed webview settings delete restores the fallback across reloads", async
         "translations",
       ]),
     );
-    await expect(frame.locator("#page")).toHaveText('{"tab":"overview"}');
+    await expect(frame.locator("#page")).toHaveText('{"area":"overview"}');
     await frame.getByRole("button", { name: "Update page", exact: true }).click();
-    await expect(frame.locator("#page")).toHaveText('{"tab":"files"}');
+    await expect(frame.locator("#page")).toHaveText('{"area":"files"}');
     await frame.getByRole("button", { name: "Undeclared navigation", exact: true }).click();
     await expect(frame.locator("#details")).toHaveText(
       '{"code":"undeclared_webview_capability","data":{"capability":"navigation.open"}}',

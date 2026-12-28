@@ -16,7 +16,6 @@ test("scoped resets leave unrelated primary and background resource resolvers id
       binding: {
         kinds: [{ kind: "resource-kind", id: "note" }],
         view: { kind: "view", id: "note" },
-        cardinality: "many",
       },
     },
   });

@@ -51,7 +51,6 @@ const createSessionPlacementWorkbench = () => {
           kind: "view",
           id: "session",
         },
-        cardinality: "many",
       },
     },
     region: "side",

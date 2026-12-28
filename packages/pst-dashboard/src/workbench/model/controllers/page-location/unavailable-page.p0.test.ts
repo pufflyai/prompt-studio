@@ -15,7 +15,6 @@ const registerDrafts = (fixture: ReturnType<typeof modePanelFixture>) =>
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });

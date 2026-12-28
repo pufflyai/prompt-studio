@@ -23,6 +23,7 @@ export const dashboardExtensionHostCapabilities = {
     "view.chat.v1": { version: 1, since: "0.47.0" },
     "view.chat.browser-draft.v1": { version: 1, since: "0.48.1" },
     "view.terminal.v1": { version: 1, since: "0.47.0" },
+    "view.tabs.v1": { version: 1, since: "0.54.0" },
     "view.kanban.v1": { version: 1, since: "0.26.0" },
     "view.data-table.v1": { version: 1, since: "0.26.0" },
     "placement.v1": { version: 1, since: "0.26.0" },

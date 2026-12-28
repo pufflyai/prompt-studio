@@ -1,0 +1,138 @@
+import { Box, Flex, Tabs } from "@chakra-ui/react";
+import { resourceKey } from "@pstdio/sdk/extensions";
+import { Header, ScrollArea } from "@pstdio/ui";
+import { sizesToContentHeight } from "pst-extensions/bridge/contract";
+import { type ReactNode, useState } from "react";
+import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../../model";
+import { isPageContent } from "../../model/registries/pages/page-main";
+import { ControlSlot } from "../../shell/header/control-slot";
+import { WorkbenchIcon } from "../../shell/shared/icon";
+import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
+
+export type RenderChildView = (binding: WorkbenchRendererRegistration, input: WorkbenchPanelRenderInput) => ReactNode;
+
+interface Props {
+  input: WorkbenchPanelRenderInput;
+  viewId: string;
+  renderChild: RenderChildView;
+}
+
+/** The page's URL names its section. A view that is not the open page keeps the section it last showed. */
+const useSelectedTab = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
+  const [kept, setKept] = useState<string>();
+  const ownsPage = !instance.viewPanelPath?.length;
+  const routed = useWorkbenchStore(
+    workbench.pages.store,
+    (state) => ownsPage && isPageContent(state.pages[state.activePageId ?? ""], instance.placementIdentity),
+  );
+  const routedTab = useWorkbenchStore(workbench.pages.store, (state) => state.location?.tab);
+  const selected = routed ? routedTab : kept;
+  // Another page's location says nothing about this view, so remember the section before this page is left.
+  if (selected !== kept) setKept(selected);
+  const select = (tab: string | undefined) => (routed ? workbench.pageLocations.selectTab(tab) : setKept(tab));
+  return [selected, select] as const;
+};
+
+/** Fixed sections of one view, with its actions and those of the open section beside them. Each loads when it is first opened, and keeps its state while another one shows. */
+const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
+  const { workbench, instance, visible } = input;
+  const body = useWorkbenchStore(workbench.views.store, (state) => state.views[viewId]?.body);
+  const [selected, select] = useSelectedTab(input);
+  const [opened, setOpened] = useState<readonly string[]>([]);
+  if (body?.kind !== "tabs") return null;
+  const { tabs } = body;
+  const initial = tabs.find(({ id }) => id === body.default) ?? tabs[0];
+  const active = tabs.find(({ id }) => id === selected) ?? initial;
+  if (!active) return null;
+  if (!opened.includes(active.id)) setOpened([...opened, active.id]);
+  const contentSized = sizesToContentHeight(input.sizing);
+  return (
+    <Tabs.Root
+      value={active.id}
+      onValueChange={({ value }) => select(value === initial?.id ? undefined : value)}
+      size="sm"
+      variant="outline"
+      display="flex"
+      flexDirection="column"
+      h={contentSized ? "auto" : "full"}
+      minH="0"
+      data-view-tabs={viewId}
+    >
+      <Header
+        as="div"
+        variant="main"
+        flexShrink="0"
+        minW="0"
+        gap="xs"
+        overflow="hidden"
+        // The selected tab covers this line, which a border of the row would not allow.
+        boxShadow="inset 0 -1px {colors.border.subtle}"
+      >
+        <ScrollArea
+          height="full"
+          flex="1"
+          minW="0"
+          size="xs"
+          showVerticalScrollbar={false}
+          showHorizontalScrollbar
+          contentProps={{ h: "full" }}
+        >
+          <Tabs.List h="full">
+            {tabs.map((tab) => (
+              <Tabs.Trigger key={tab.id} value={tab.id} flexShrink="0">
+                {tab.icon && <WorkbenchIcon name={tab.icon} size={14} />}
+                {tab.title}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        </ScrollArea>
+        {tabs.map(({ id }) => (
+          <ControlSlot
+            key={id}
+            name={`view-actions:${instance.instanceId}:${id}`}
+            flexShrink="0"
+            hidden={id !== active.id}
+          />
+        ))}
+        <ControlSlot name={`view-actions:${instance.instanceId}`} flexShrink="0" />
+      </Header>
+      {tabs.map((tab) => {
+        const shown = tab.id === active.id;
+        const binding = getWorkbenchRenderers(workbench).getRenderer(tab.viewId);
+        return (
+          <Tabs.Content key={tab.id} value={tab.id} asChild>
+            <Flex direction="column" flex={contentSized ? "0 0 auto" : "1"} minH="0" minW="0" p="0">
+              {binding && (shown || opened.includes(tab.id)) && (
+                <Box flex="1" minH="0" minW="0">
+                  {renderChild(binding, {
+                    ...input,
+                    visible: visible !== false && shown,
+                    viewId: tab.viewId,
+                    statusBar: false,
+                    instance: {
+                      ...instance,
+                      instanceId: `${instance.instanceId}:${tab.id}`,
+                      panelId: tab.viewId,
+                      viewId: tab.viewId,
+                      // Reads and saved state belong to a placement and this path.
+                      viewPanelPath: [...(instance.viewPanelPath ?? []), tab.id],
+                      menuOwnerWidgetId: instance.menuOwnerWidgetId ?? instance.instanceId,
+                      tab: undefined,
+                    },
+                    panel: { ...input.panel, id: tab.viewId, rendererId: tab.viewId },
+                  })}
+                </Box>
+              )}
+            </Flex>
+          </Tabs.Content>
+        );
+      })}
+    </Tabs.Root>
+  );
+};
+
+/** Another resource starts with the section its link names, and loads the others again. */
+export const ViewTabs = (props: Props) => {
+  const { resource } = props.input.instance;
+  return <ViewTabSections key={resource ? resourceKey(resource) : ""} {...props} />;
+};

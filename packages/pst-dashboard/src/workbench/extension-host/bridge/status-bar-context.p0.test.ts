@@ -62,7 +62,7 @@ test("status context follows selected tabs in Side while keeping the routed Main
   core.shellPlacements.registerPlacement({
     id: "sessions",
     region: "side",
-    item: { kind: "binding", binding: { view, kinds: [kind], cardinality: "many" } },
+    item: { kind: "binding", binding: { view, kinds: [kind] } },
   });
   core.pageLocations.setProject("p1");
   core.pageLocations.navigate({ kind: "page", page });

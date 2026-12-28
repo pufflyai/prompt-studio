@@ -8,7 +8,6 @@ const validLanding = (record: RuntimePageRecord, placement: Accumulator["placeme
   const page = record.contribution;
   const kinds = new Set(item.binding.kinds.map((kind) => normalizedRefId(kind, placement.extensionId)));
   return (
-    item.binding.cardinality === "many" &&
     placement.contribution.region === "main" &&
     Boolean(page.resource?.kinds.every((kind) => kinds.has(normalizedRefId(kind, record.extensionId))))
   );

@@ -32,7 +32,6 @@ test.each(["shell", "mode", "host"] as const)("a pinned %s tab moved into Main b
         binding: {
           kinds: [{ kind: "resource-kind", id: "document" }],
           view: { kind: "view", id: "document" },
-          cardinality: "many",
         },
       },
     });

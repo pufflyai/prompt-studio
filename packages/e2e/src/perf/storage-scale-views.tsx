@@ -168,8 +168,7 @@ export const createScaleViews = (kind: Workload, index: number, count: number) =
         title: view.title,
         path: view.id,
         mode: workbenchModes.project,
-        main: { kind: "view", view: view.ref, cardinality: "one" },
-        slots: [],
+        view: view.ref,
       }),
     ),
   };

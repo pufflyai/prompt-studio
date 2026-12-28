@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { PlacementItem } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { shellPlacementContributionId } from "../../registries/placements/shell-placement-registry";
 import { createWorkbench } from "../../workbench-core";
 import { createOwnedAddablePanels } from "./owned-addable-panels";
@@ -27,7 +27,6 @@ test("command-backed singleton Add can create a tab again after it closes", asyn
       binding: {
         view: { kind: "view", id: "tool" },
         kinds: [{ kind: "resource-kind", id: "tool" }],
-        cardinality: "one",
         add: { kind: "command", target: { command: { kind: "command", id: "open-tool" } } },
       },
     },
@@ -66,7 +65,7 @@ for (const owner of ["shell", "mode", "page"] as const) {
           },
         },
       );
-      const item: PlacementItem =
+      const item: PageSlotItem =
         kind === "view"
           ? { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" }
           : {

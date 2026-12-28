@@ -1,9 +1,9 @@
 import type { PageOpenIntent, PlacementItem, ViewLocation } from "@pstdio/sdk/extensions";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { type WorkbenchRegion, workbenchPanelRegions } from "../layout/layout-types";
 import type { ResourceRef } from "../resources/resource-registry";
-import { SINGLE_RESOURCE_INSTANCE_KEY } from "./placement-instance-key";
 export type WorkbenchOwnedPlacementItem = PlacementItem;
 export const placementItemForRegion = (item: PlacementItem, region: WorkbenchRegion) => {
   if (item.kind === "view" && item.presence === "fixed" && workbenchPanelRegions.some((panel) => panel === region)) {
@@ -12,6 +12,9 @@ export const placementItemForRegion = (item: PlacementItem, region: WorkbenchReg
   return { ...item };
 };
 export const staticPlacementClosable = (item: PlacementItem) => item.kind !== "view" || item.presence !== "fixed";
+/** Panels open each resource in its own tab. A panel of a page in the old form can keep to a single one. */
+export const opensTabPerResource = (item: PlacementItem | PageSlotItem | undefined) =>
+  item?.kind === "binding" && !("cardinality" in item.binding && item.binding.cardinality === "one");
 export const placementItemViewId = (item: PlacementItem) =>
   contributionRefId(item.kind === "view" ? item.view : item.binding.view);
 /** A user's explicit open or close of an optional static placement. */
@@ -74,16 +77,9 @@ export const closeStaticPlacement = (input: {
   state.staticLocations?.delete(id);
 };
 const retainResourceInstances = (
-  item: Extract<
-    WorkbenchOwnedPlacementItem,
-    {
-      kind: "binding";
-    }
-  >,
   current: readonly OwnedResourceInstance[],
   next: OwnedResourceInstance,
 ): readonly OwnedResourceInstance[] => {
-  if (item.binding.cardinality === "one") return [next];
   const existing = current.find((candidate) => candidate.instanceKey === next.instanceKey);
   const open: PageOpenIntent = existing?.open === "pin" || next.open === "pin" ? "pin" : "preview";
   const retained = current.filter((candidate) => candidate.instanceKey !== next.instanceKey);
@@ -122,22 +118,16 @@ export const openResourcePlacement = (input: {
   if (!resourceMatchesConstraint(item.binding, input.resource)) {
     throw new Error(`${label} "${id}" does not accept resource kind "${input.resource.type}"`);
   }
-  if (input.open && item.binding.cardinality !== "many") {
-    throw new Error(`${label} "${id}" accepts open intent only with many cardinality`);
-  }
   const current = state.resourceInstances.get(id) ?? [];
   const instance: OwnedResourceInstance = {
-    instanceKey:
-      item.binding.cardinality === "one"
-        ? SINGLE_RESOURCE_INSTANCE_KEY
-        : resourceInstanceKey(current, input.resource, input.keyOfResource),
+    instanceKey: resourceInstanceKey(current, input.resource, input.keyOfResource),
     resource: input.resource,
     ...input.location,
-    ...(item.binding.cardinality === "many" ? { open: input.open ?? ("preview" as const) } : {}),
+    open: input.open ?? ("preview" as const),
     ...(input.title ? { title: input.title } : {}),
     ...(input.relatedSource && input.open !== "pin" ? { relatedSource: input.relatedSource } : {}),
   };
-  state.resourceInstances.set(id, retainResourceInstances(item, current, instance));
+  state.resourceInstances.set(id, retainResourceInstances(current, instance));
   return instance.instanceKey;
 };
 export const closeOwnedPlacementInstance = (input: {

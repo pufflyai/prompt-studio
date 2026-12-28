@@ -278,7 +278,7 @@ export const createWorkbenchShellPlacementRegistry = (
           id: shellPlacementContributionId(registered.id),
           viewId: placementItemViewId(registered.item),
           role: roleForRegion(registered.region),
-          singleton: registered.item.kind === "view" || registered.item.binding.cardinality === "one",
+          singleton: registered.item.kind === "view",
           closable: staticPlacementClosable(registered.item),
         },
         input.viewMenus,

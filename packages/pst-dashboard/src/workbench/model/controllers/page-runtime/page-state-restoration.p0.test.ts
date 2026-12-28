@@ -112,7 +112,6 @@ test("restoring a saved route preserves the replacement after its last primary p
         binding: {
           kinds: [{ kind: "resource-kind", id: "file" }],
           view: { kind: "view", id: "editor" },
-          cardinality: "many",
         },
       },
     });
