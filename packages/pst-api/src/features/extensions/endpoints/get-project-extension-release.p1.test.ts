@@ -86,3 +86,10 @@ test("cannot read an instance from a different project", async () => {
   const { app } = setup(registryInstall);
   expect((await app.request("/projects/other/extensions/instance/release")).status).toBe(404);
 });
+
+test("does not date a registry source without an installed version", async () => {
+  const { app, requests } = setup((registry) => ({ ...registryInstall(registry), version: null }));
+  const response = await app.request("/projects/project/extensions/instance/release");
+  expect(await response.json()).toEqual({ version: null, publishedAt: null });
+  expect(requests).toEqual([]);
+});

@@ -377,3 +377,67 @@ test("automation settings keep keyboard focus, queue the latest choice and recov
   await expect(heartbeat).toBeChecked();
   await expect(heartbeat).toBeFocused();
 });
+
+// Critical risk: returning to a detail must not present an unconfirmed cached release after PSX goes offline.
+test("rechecks registry dates when reopening installed and available details", async ({ page, request }) => {
+  const project = await createProject(request);
+  const url = `${apiBase}/v1/projects/${project.id}/extensions`;
+  const inventory = await (await request.get(url)).json();
+  const installed = inventory.extensions.find(
+    (entry: { displayName: string }) => entry.displayName === "Automation fixture",
+  );
+  const publishedAt = "2026-12-03T10:00:00.000Z";
+  const catalog = {
+    installName: "alice.notes",
+    extensionId: "alice.notes",
+    displayName: "Notes fixture",
+    publisher: "alice",
+    description: "Notes",
+    installed: false,
+    origin: { kind: "registry", url: "https://registry.example", ref: "psx:https://registry.example", path: "" },
+    registry: { url: "https://registry.example", extensionId: "alice.notes" },
+  };
+  Object.assign(installed, { visibility: "public", version: "1.0.0" });
+  inventory.marketplace.push(catalog);
+  await page.route(`${url}*`, (route) => route.fulfill({ json: inventory }));
+  const metadata = await (await request.get(`${url}/${installed.id}/contributions`)).json();
+  await openExtensions(page, project.id);
+  for (const [row, name, path, result] of [
+    ["extension-entry", installed.displayName, "**/extensions/*/release", { version: installed.version, publishedAt }],
+    [
+      "marketplace-extension-entry",
+      catalog.displayName,
+      "**/marketplace/*/contributions",
+      {
+        ...metadata,
+        publishedAt,
+        extensions: [
+          {
+            id: catalog.extensionId,
+            name: "notes",
+            displayName: catalog.displayName,
+            version: "1.1.0",
+            sourcePath: "",
+          },
+        ],
+      },
+    ],
+  ] as const) {
+    let offline = false;
+    await page.route(path, (route) =>
+      route.fulfill(offline ? { status: 503, json: { error: "PSX unavailable" } } : { json: result }),
+    );
+    const entry = page.getByTestId(row).filter({ hasText: name });
+    const back = page.getByRole("button", { name: "Back to Extensions" });
+    await entry.click();
+    const date = page.getByTestId("extension-released");
+    await expect(date).toHaveAttribute("datetime", publishedAt);
+    await back.click();
+    offline = true;
+    const failed = page.waitForResponse((response) => response.status() === 503 && response.url().includes(project.id));
+    await entry.click();
+    await failed;
+    await expect(date).toHaveCount(0);
+    await back.click();
+  }
+});

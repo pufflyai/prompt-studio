@@ -45,6 +45,7 @@ export const createRegistryExtensionSource = (
     upgradeTarget,
     /** The recorded PSX release of an installed source, or undefined when the source no longer runs that release's version. */
     installedRelease: async (source: RegistryUpgradeSource, signal?: AbortSignal) => {
+      if (!source.version) return;
       const target = reachableRegistry(source);
       if (!target) return;
       const releases = await createRegistryClient(target.registry).versions(target.id, signal);

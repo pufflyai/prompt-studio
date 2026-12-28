@@ -284,7 +284,7 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
           <AvailableExtensionDetail
             extension={selectedMarketplace}
             metadata={marketplaceContributions.data}
-            releaseUnavailable={marketplaceContributions.readFailed}
+            releaseUnavailable={marketplaceContributions.releaseUnavailable}
             contributionsError={
               marketplaceContributions.error instanceof Error ? marketplaceContributions.error.message : undefined
             }

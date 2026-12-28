@@ -24,8 +24,13 @@ export const ExtensionInfo = (props: ExtensionInfoProps) => {
       ),
     },
     {
-      label: enabled ? t("detail.enabledFor") : t("scope.label"),
-      value: scope && <ExtensionScopeBadge scope={scope} />,
+      label: t("scope.label"),
+      value: scope && (!enabled || scope === "global") && <ExtensionScopeBadge scope={scope} />,
+    },
+    {
+      // Enablement is a project choice even when the source is installed globally.
+      label: t("detail.enabledFor"),
+      value: enabled && <ExtensionScopeBadge scope="repo" />,
     },
     {
       label: t("detail.released"),

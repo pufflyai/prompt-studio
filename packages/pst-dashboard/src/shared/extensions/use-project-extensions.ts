@@ -21,11 +21,21 @@ const useCatalogQuery = <T>(query: ScopedQuery<T>, active: boolean) => {
   const snapshot = useScopedQuery(query, active);
   return {
     ...snapshot,
-    // The SDK suppresses connection errors for presentation while retrying with cached data.
-    readFailed: Boolean(query.getSnapshot().error),
     isLoading: active && snapshot.data === undefined && !snapshot.error,
     isSuccess: snapshot.data !== undefined && !snapshot.error,
   };
+};
+const useReleaseQuery = <T>(query: ScopedQuery<T>, active: boolean) => {
+  const snapshot = useCatalogQuery(query, active);
+  // PSX changes independently of local catalog events. Recheck a cached release on each visit.
+  useEffect(() => {
+    if (!active || query.isDisposed()) return;
+    const current = query.getSnapshot();
+    if (current.data !== undefined && !current.fetching) query.invalidate();
+  }, [active, query]);
+  // Connection failures are suppressed for presentation while the SDK retries with cached data.
+  const releaseUnavailable = !active || snapshot.fetching || Boolean(query.getSnapshot().error);
+  return { ...snapshot, releaseUnavailable };
 };
 export const useProjectExtensionMetadata = (projectId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).metadata, Boolean(projectId));
@@ -68,13 +78,13 @@ export const useProjectExtensions = (
 export const useExtensionContributions = (projectId: string | undefined, instanceId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).contributions(instanceId), Boolean(projectId && instanceId));
 export const useExtensionRelease = (projectId: string | undefined, extension: ProjectExtensionInstance) =>
-  useCatalogQuery(
+  useReleaseQuery(
     getProjectExtensionQueries(projectId).release(extension.id, extension.version),
     // Only registry releases have a publication date; folder and Git installs never ask.
     Boolean(projectId && extension.version && extension.visibility === "public"),
   );
 export const useMarketplaceExtensionContributions = (projectId: string | undefined, installName: string | undefined) =>
-  useCatalogQuery(getProjectExtensionQueries(projectId).marketplace(installName), Boolean(projectId && installName));
+  useReleaseQuery(getProjectExtensionQueries(projectId).marketplace(installName), Boolean(projectId && installName));
 export const useProjectExtensionSettings = (target: ExtensionSettingTarget) => {
   const { projectId, instanceId, installName, installedExtensionId } = target;
   const settings = getExtensionSettingOperations();

@@ -92,6 +92,9 @@ test("the info section dates the shown registry version and leaves undated sourc
   const info = dated.match(/<dl\b.*?<\/dl>/s)?.[0];
   expect(info).toContain(">Author</dt>");
   expect(info).toContain(">Enabled for</dt>");
+  expect(info).toContain(">Scope</dt>");
+  expect(info).toContain("This Project");
+  expect(info).toContain("All Projects");
   expect(info).toContain(">Released</dt>");
   expect(info).toContain(`>${day}</time>`);
   expect(render()).not.toContain("extension-released");
