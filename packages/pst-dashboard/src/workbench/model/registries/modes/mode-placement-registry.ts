@@ -192,6 +192,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
         state: current,
         declarations,
         saved: Object.values(saved.regions).flatMap((region) => region.widgets),
+        known: saved.knownPlacements,
         owns: (identity) => identity.kind === "mode" && identity.modeId === context.modeId,
       });
     },

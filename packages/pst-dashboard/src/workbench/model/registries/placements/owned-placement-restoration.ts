@@ -7,6 +7,8 @@ export const restoreOwnedPlacementState = (input: {
   state: OwnedPlacementState;
   declarations: readonly { id: string; item: WorkbenchOwnedPlacementItem }[];
   saved: readonly WorkbenchWidgetPlacement[];
+  /** Placements the saved layout knew. Others keep their declared presence. Omit when it knew them all. */
+  known?: readonly string[];
   owns(identity: PlacementIdentity): boolean;
 }) => {
   const state = {
@@ -20,6 +22,7 @@ export const restoreOwnedPlacementState = (input: {
       return identity && input.owns(identity) && identity.kind !== "page" && identity.placementId === placement.id;
     });
     if (placement.item.kind === "view") {
+      if (!saved.length && input.known && !input.known.includes(placement.id)) continue;
       state.staticOverrides.set(placement.id, saved.length ? "open" : "closed");
       const current = saved[0];
       if (current)
