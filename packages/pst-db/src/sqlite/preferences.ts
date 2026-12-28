@@ -21,7 +21,7 @@ export function createPreferencesTable(db: Database) {
  id INTEGER PRIMARY KEY,
  scope TEXT NOT NULL CHECK(scope IN ('global','user','project','device','workspace','session','resource')),
  scope_id TEXT NOT NULL, extension_id TEXT NOT NULL,project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
- CHECK(scope!='project' OR project_id IS NOT NULL), UNIQUE(scope,scope_id,extension_id)
+ CHECK(scope NOT IN ('project','device') OR project_id IS NOT NULL), UNIQUE(scope,scope_id,extension_id)
  ) STRICT;
  CREATE INDEX preference_projects ON preference_owners(project_id) WHERE project_id IS NOT NULL;
  CREATE TABLE preferences(
@@ -47,8 +47,11 @@ function projectFor(db: Database, input: PreferenceInput) {
       project = instance.projectId;
     } else project = input.scope_id;
   } else if (input.scope === "device") {
-    if (db.query("SELECT 1 FROM projects WHERE id=?").get(input.scope_id)) project = input.scope_id;
+    // This host only supports device values attached to a live project.
+    project = input.scope_id;
   } else if (input.scope !== "user" && input.scope !== "global") throw Error("Unsupported preference scope");
+  if (project !== null && !db.query("SELECT 1 FROM projects WHERE id=? AND deleted_at IS NULL").get(project))
+    throw Error("Missing preference project");
   if (input.project_id !== undefined && input.project_id !== project) throw Error("Preference project mismatch");
   return project;
 }
@@ -58,9 +61,18 @@ export function sqlitePreferences(db: Database) {
   FROM preference_owners JOIN preferences ON owner=id WHERE ${where}`;
   const read = db.query<Row, [string, string, string, string]>(`${select} AND key=?`);
   const list = db.query<Row, [string, string, string]>(`${select} ORDER BY key`);
-  const remove = db.query(
-    `DELETE FROM preferences WHERE owner=(SELECT id FROM preference_owners WHERE ${where}) AND key=?`,
+  const drop = db.query<{ owner: number }, [string, string, string, string]>(
+    `DELETE FROM preferences WHERE owner=(SELECT id FROM preference_owners WHERE ${where}) AND key=? RETURNING owner`,
   );
+  const prune = db.query(
+    "DELETE FROM preference_owners WHERE id=? AND NOT EXISTS (SELECT 1 FROM preferences WHERE owner=?)",
+  );
+  const remove = db.transaction((input: PreferenceKey) => {
+    const row = drop.get(...key(input));
+    if (!row) return false;
+    prune.run(row.owner, row.owner);
+    return true;
+  });
   const find = db.query<{ id: number; project_id: string | null }, [string, string, string]>(
     `SELECT id,project_id FROM preference_owners WHERE ${where}`,
   );
@@ -93,7 +105,7 @@ export function sqlitePreferences(db: Database) {
       return set.immediate(input);
     },
     async remove(input) {
-      return remove.run(...key(input)).changes === 1;
+      return remove.immediate(input);
     },
   } satisfies Preferences;
   const ensure = (name: string, value: string) => {

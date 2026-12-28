@@ -193,3 +193,41 @@ test("instance and device owners use the project lifetime, personal preferences 
   expect(await prefs.get(device)).toBeNull();
   expect((await prefs.get(user))?.value).toBe(1);
 });
+
+test("late device writes after project deletion cannot recreate detached preferences", async () => {
+  using core = openCore(home(), "create");
+  await core.projectsDBService.create({ id: "gone", name: "One" });
+  const input = {
+    scope: "device",
+    scope_id: "gone",
+    extension_id: "ext",
+    key: "test",
+    value: 1,
+    sync: "device",
+  } as const;
+  await core.preferencesDBService.set(input);
+  await core.projectsDBService.hardDelete("gone");
+  await expect(core.preferencesDBService.set(input)).rejects.toThrow();
+  await core.projectsDBService.create({ id: "gone", name: "Two" });
+  expect(await core.preferencesDBService.get(input)).toBeNull();
+});
+
+test("removing the final value removes the owner in the same transaction", async () => {
+  using core = openCore(home(), "create");
+  const prefs = core.preferencesDBService;
+  const input = { scope: "user", scope_id: "me", extension_id: "ext", key: "one", value: 1, sync: "personal" } as const;
+  const other = { ...input, key: "two" };
+  const count = () => core.db.query("SELECT COUNT(*) AS n FROM preference_owners").get();
+  await prefs.set(input);
+  await prefs.set(other);
+  expect(await prefs.remove(input)).toBeTrue();
+  expect(count()).toEqual({ n: 1 });
+  core.db.run(
+    "CREATE TRIGGER refusal BEFORE DELETE ON preference_owners BEGIN SELECT RAISE(ABORT,'owner refusal'); END",
+  );
+  await expect(prefs.remove(other)).rejects.toThrow("owner refusal");
+  expect((await prefs.get(other))?.value).toBe(1);
+  core.db.run("DROP TRIGGER refusal");
+  expect(await prefs.remove(other)).toBeTrue();
+  expect(count()).toEqual({ n: 0 });
+});
