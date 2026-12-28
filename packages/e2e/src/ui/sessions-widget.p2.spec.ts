@@ -127,11 +127,6 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     await page.mouse.wheel(0, 2000);
     await expect(row(0)).toBeInViewport();
     await expect(row(54)).not.toBeAttached();
-    await trigger.click();
-    await expect(widget).toBeHidden();
-    await trigger.click();
-    await expect(row(0)).toBeInViewport();
-    await expect(widget.getByRole("button", { name: "New session", exact: true })).toBeInViewport();
 
     // Reopen while the original keyboard target is outside the virtual window.
     await trigger.click();
@@ -139,6 +134,8 @@ test("the Sessions widget virtualizes history and scrolls into the next page", a
     await trigger.click();
     await expect(widget).toBeFocused();
     await expect(row(0)).toBeInViewport();
+    await expect(widget.getByRole("button", { name: "New session", exact: true })).toBeInViewport();
+
     await page.keyboard.press("ArrowDown");
     await expect(widget.locator('[role="option"]:focus')).toBeInViewport();
     await expect(row(0)).toBeInViewport();
