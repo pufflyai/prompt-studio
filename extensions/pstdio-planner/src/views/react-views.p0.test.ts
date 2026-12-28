@@ -19,14 +19,11 @@ test("one Tickets board keeps its paging, identity and actions, and can clean it
   expect(boards[0]?.content).toContainEqual(
     expect.objectContaining({ kind: "action", command: expect.objectContaining({ id: "cleanup-board" }) }),
   );
-  expect(boards[0]?.body).toMatchObject({
-    kind: "kanban",
-    queryMode: "paged",
-    initialPageSize: 50,
-    supportsFieldsOnly: true,
-    onMove: expect.any(Function),
-    onAttributeChange: expect.any(Function),
-    onRowActivate: expect.any(Function),
-    onColumnAction: expect.any(Function),
-  });
+  const body = boards[0]?.body;
+  if (body?.kind !== "kanban") throw new Error("Tickets board missing");
+  expect(body).toMatchObject({ queryMode: "paged", initialPageSize: 50, supportsFieldsOnly: true });
+  // Bun writes expect.any() matchers into the received object, which other test files share.
+  expect(
+    [body.onMove, body.onAttributeChange, body.onRowActivate, body.onColumnAction].map((run) => typeof run),
+  ).toEqual(Array(4).fill("function"));
 });

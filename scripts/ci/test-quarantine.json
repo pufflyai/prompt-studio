@@ -311,7 +311,7 @@
   {
     "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
-    "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
+    "name": "Notes creates dedicated pages and reclaims Side views as pages",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1218",

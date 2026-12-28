@@ -70,9 +70,9 @@ export const verifyPackagedPreviewSelection = async (page: Page, projectId: stri
       .click();
     logTestPhase("Preview selection workspace opened");
     await expect(isolated).toHaveURL(sourceUrl);
-    const workspace = header.getByRole("tab", { selected: true });
-    await expect(workspace).not.toHaveText(/Selection/);
-    await expect(workspace).toHaveCSS("font-style", "italic");
+    const workspaceTab = header.getByRole("tab", { name: new RegExp(workspace.workspace_shorthand) });
+    await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
+    await expect(workspaceTab).toHaveCSS("font-style", "italic");
     await expect(kept).toBeVisible();
     await expect(kept).toHaveCSS("font-style", "normal");
   } finally {

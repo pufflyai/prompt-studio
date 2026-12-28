@@ -71,7 +71,7 @@ Commands and row activation callbacks request navigation with `ctx.navigation.op
 
 Static presence is `fixed`, `open`, or `closed`. Fixed panels cannot close. Open and closed are initial values; saved user choices win later.
 
-Main shows a page, so it has no tab or close action. Closing a Side or Secondary tab preserves the route. `openOn: "page-resource"` opens a matching binding on page navigation. Closing it keeps it closed until another navigation opens it.
+Main shows a page, so it has no tab or close action. Closing a Side or Secondary tab preserves the route.
 
 A webview declares `placement.close` and calls `host.call("placement.close", {})`. It supplies no placement identity. The host uses the same controller as native tabs and rejects closing fixed content and pages in Main.
 
