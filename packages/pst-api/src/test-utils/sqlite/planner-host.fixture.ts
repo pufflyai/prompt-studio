@@ -157,6 +157,27 @@ function forProject(scope: Scope) {
     throw Error("Unknown owner");
 }
 
+function isTicket(id: string) {
+  try {
+    const key = JSON.parse(id)[3];
+    return typeof key === "string" && key.startsWith("ticket:") && key.length > 7 && namespace(key) === id;
+  } catch {
+    return false;
+  }
+}
+
+const supportedMove = (group: GroupCommit) => {
+  for (const edit of group.edits) {
+    const status = edit.set?.["/statusId"];
+    if (
+      !isTicket(edit.recordId) ||
+      Object.keys(edit).some((key) => !["recordId", "expectedRevision", "set"].includes(key)) ||
+      Object.keys(edit.set ?? {}).length !== 1 ||
+      typeof status !== "string"
+    )
+      throw Error("Unsupported fixture edit");
+  }
+};
 export function openProject(root: string, authority: Authority = "relay") {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
@@ -246,19 +267,6 @@ export function openProject(root: string, authority: Authority = "relay") {
       return {
         scopedRecords(type: string, id: string) {
           if (type !== "project" || id !== projectId) throw Error("Unsupported scope");
-          const save = (group: GroupCommit) => {
-            for (const edit of group.edits) {
-              const status = edit.set?.["/statusId"];
-              if (
-                !edit.recordId.startsWith(namespace("ticket:").slice(0, -2)) ||
-                Object.keys(edit).some((key) => !["recordId", "expectedRevision", "set"].includes(key)) ||
-                Object.keys(edit.set ?? {}).length !== 1 ||
-                typeof status !== "string" ||
-                !db.value(statusAddress(status))
-              )
-                throw Error("Unsupported fixture edit");
-            }
-          };
           return {
             outcome: async (id: string) => {
               check();
@@ -274,7 +282,15 @@ export function openProject(root: string, authority: Authority = "relay") {
             },
             commitIfCurrent: async (group: Parameters<typeof db.commands.commitIfCurrent>[0]) => {
               check();
-              return work.run(projectId, () => db.commands.commitIfCurrent(group, save));
+              supportedMove(group);
+              return work.run(projectId, () =>
+                db.commands.commitIfCurrent(group, (request) => {
+                  for (const edit of request.edits) {
+                    if (!db.value(statusAddress(String(edit.set?.["/statusId"]))))
+                      throw Error("Unsupported fixture edit");
+                  }
+                }),
+              );
             },
           };
         },

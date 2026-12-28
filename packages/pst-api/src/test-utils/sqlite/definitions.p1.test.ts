@@ -50,6 +50,20 @@ test("Planner settings, status queries and moves use the same live records after
       };
       expect((await storage.records.commitIfCurrent(edit))?.state).toBe("saved-locally");
       expect((await page("review")).rows).toHaveLength(1);
+      const stale = {
+        ...edit,
+        operationId: "renumber",
+        edits: [{ recordId, expectedRevision: before.revision, set: { "/shorthand": "P-8" } }],
+      };
+      await expect(storage.records.commitIfCurrent(stale)).rejects.toThrow("Unsupported fixture edit");
+      const missing = storage.records.id("other");
+      const absent = await storage.records.read(missing);
+      await expect(
+        storage.records.commitIfCurrent({
+          operationId: "missing",
+          edits: [{ recordId: missing, expectedRevision: absent.revision, set: { "/statusId": "ready" } }],
+        }),
+      ).rejects.toThrow("Unsupported fixture edit");
       expect(host.pending(10)).toHaveLength(0);
     }
     using host = openProject(root, "local");
