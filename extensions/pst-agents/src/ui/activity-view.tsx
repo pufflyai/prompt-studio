@@ -101,7 +101,7 @@ export function ActivityView(props: ActivityViewProps) {
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
-  const feed = activityFeed(items, props.sessionActions);
+  const feed = activityFeed(items, props.sessionActions, !!queryThread);
   const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
   const sentKey = sent?.sendKey;
   const sentId = sent?.id;

@@ -7,14 +7,15 @@ export type PlannerChange = { id: string; summary: string; createdAt: string; hr
 
 type FeedRow = { turns: ActivityTurn[] } | { actions: PlannerChange[] };
 
-// Thread cards keep the position of their start, so a reply never moves one. A focused thread includes its session's changes.
-export function activityFeed(items: ActivityTurn[], linked: PlannerChange[] = []) {
+// Thread cards keep the position of their start, so a reply never moves one. A focused thread includes its session's
+// changes. It has no order to keep, so changes before its last turn go above it and its replies stay at the end.
+export function activityFeed(items: ActivityTurn[], linked: PlannerChange[] = [], focused = false) {
   const events = new Map([...linked, ...items.flatMap((item) => item.actions)].map((action) => [action.id, action]));
   const pending = [...events.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const rows: FeedRow[] = [];
   let index = 0;
   for (const turns of groupThreads(items)) {
-    const at = Date.parse(turns[0].threadCreatedAt);
+    const at = Date.parse(focused ? turns[turns.length - 1].createdAt : turns[0].threadCreatedAt);
     const start = index;
     while (index < pending.length && Date.parse(pending[index].createdAt) < at) index++;
     if (index > start) rows.push({ actions: pending.slice(start, index) });
