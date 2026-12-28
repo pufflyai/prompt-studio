@@ -47,19 +47,48 @@ export function ticketLookup(
     }
     return seen.get(id);
   };
-  function path(row: Card) {
-    if (row.parentId == null) return row.shorthand;
+  function* lineage(row: Card) {
     const visited = new Set<Json | undefined>();
-    const labels = [];
+
     for (
       let current: Partial<Edge> | undefined = row;
       current && !visited.has(current.id);
       current = read(current.parentId)
     ) {
       visited.add(current.id);
-      labels.push(current.shorthand);
+      yield current;
     }
+  }
+  function path(row: Card) {
+    if (row.parentId == null) return row.shorthand;
+    const labels = Array.from(lineage(row), (edge) => edge.shorthand);
     return labels.reverse().join(schema.hierarchy!.separator);
+  }
+  // A token that cannot touch the separator occurs in a path exactly
+  // when it occurs in a label. Reuse an ancestor's answer for this query
+  // only. Never cache the full breadcrumb or propagate an edit to children.
+  function tokenSearch(input: string) {
+    const token = input.toLowerCase();
+    if ([...schema.hierarchy!.separator].some((c) => token.includes(c))) return;
+    const hits = new Map<string, boolean>();
+    const matches = (edge: Partial<Edge>) => String(edge.shorthand).toLowerCase().includes(token);
+    const find = (row: Card, pending: string[]) => {
+      for (const current of lineage(row)) {
+        const id = String(current.id);
+        const previous = hits.get(id);
+        if (previous !== undefined) return previous;
+        if (seen.has(id)) pending.push(id);
+        if (matches(current)) return true;
+      }
+      return false;
+    };
+    return (row: Card) => {
+      if (row.parentId == null) return matches(row);
+      const pending: string[] = [];
+      const hit = find(row, pending);
+      for (const id of pending) hits.set(id, hit);
+      return hit;
+    };
   }
   function field(row: Card, name: string) {
     if (name === "deadlineId") {
@@ -111,5 +140,5 @@ export function ticketLookup(
     }
   }
   const supports = (name: string) => name === "deadlineId" || projectedFields.has(name) || parentFields.has(name);
-  return { field, parents, supports, dependencyOnly, prepare };
+  return { field, parents, supports, dependencyOnly, prepare, tokenSearch };
 }

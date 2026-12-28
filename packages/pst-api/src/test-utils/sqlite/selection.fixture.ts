@@ -44,6 +44,48 @@ function activeTickets(where?: StoragePredicate): StoragePredicate | undefined {
     return where.exists.where;
 }
 
+type Match = (
+  value: Record<string, Json>,
+  related: Parameters<typeof matchesPredicate>[3],
+  get: Parameters<typeof matchesPredicate>[4],
+) => boolean;
+
+// Plan one shared path search, including when nested in a saved filter.
+// Other conditions keep the SDK evaluator. Bound extra state to one map.
+function predicate(index: StorageRecordIndex, lookup: TicketLookup, where?: StoragePredicate) {
+  let planned = false;
+  const visit = (node?: StoragePredicate): Match => {
+    if (!node) return () => true;
+    if ("all" in node) {
+      const parts = node.all.map(visit);
+      return (v, r, get) => parts.every((test) => test(v, r, get));
+    }
+    if ("any" in node) {
+      const parts = node.any.map(visit);
+      return (v, r, get) => parts.some((test) => test(v, r, get));
+    }
+    if ("not" in node) {
+      const part = visit(node.not);
+      return (v, r, get) => !part(v, r, get);
+    }
+    if (
+      !planned &&
+      "field" in node &&
+      node.field === "breadcrumb" &&
+      (node.op === "textContains" || node.op === "contains") &&
+      typeof node.value === "string"
+    ) {
+      const test = lookup.tokenSearch(node.value);
+      if (test) {
+        planned = true;
+        return test;
+      }
+    }
+    return (v, r, get) => matchesPredicate(index, v, node, r, get);
+  };
+  return visit(where);
+}
+
 // Reuse the contract's predicate, expression and type semantics for projected
 // values. Each callback sees one summary, never an ordered record or file body.
 export function selection(
@@ -56,6 +98,7 @@ export function selection(
     ? activeTickets(index.fields.needsAttention?.cases?.[0]?.when)
     : undefined;
   lookup.prepare(index, where, group, !!active);
+  const test = predicate(index, lookup, where);
   const select = (value: Json, links: Links) => {
     const fields = value as Record<string, Json>;
     const related = (_: StorageRecordIndex, _value: Json, condition: StorageRelatedSelection) =>
@@ -76,7 +119,7 @@ export function selection(
       if (!field.expression) throw Error(`Unsupported field ${name}`);
       return typedFieldValue(value, field, undefined, get);
     };
-    if (!matchesPredicate(index, value, where, related, get)) return null;
+    if (!test(fields, related, get)) return null;
     if (!group) return "null";
     return JSON.stringify(Array.isArray(group) ? group.map((field) => get(field) ?? null) : (get(group) ?? null));
   };
