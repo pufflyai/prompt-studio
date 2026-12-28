@@ -118,22 +118,25 @@ test("project defaults preserve explicit nulls, delete cascades owned preference
 test("foreign WAL recovery cannot run during admission", () => {
   const root = home(),
     path = join(root, "core.sqlite");
-  const child = Bun.spawnSync([
-    process.execPath,
-    "-e",
-    `
- import {Database} from "bun:sqlite";
- const db=new Database(process.argv[1]);
- db.exec("PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE foreign_log(value);INSERT INTO foreign_log VALUES(42)");
- process.exit(0);
- `,
-    path,
-  ]);
-  expect(child.exitCode).toBe(0);
-  const snapshot = () => ["", "-wal", "-shm"].map((s) => readFileSync(path + s));
+  const suffixes = ["", "-wal", "-shm"];
+  const snapshot = () => suffixes.map((s) => readFileSync(path + s));
+  // Process exit may cleanly checkpoint the database on Linux. Capture
+  // a committed, uncheckpointed generation with no active writes.
+  let interrupted: Buffer[];
+  {
+    using db = new Database(path, { create: true });
+    db.exec(
+      "PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0;CREATE TABLE foreign_log(value);INSERT INTO foreign_log VALUES(42)",
+    );
+    interrupted = snapshot();
+  }
+  expect(interrupted[1]!.length).toBeGreaterThan(32);
+  for (const [i, suffix] of suffixes.entries()) writeFileSync(path + suffix, interrupted[i]!);
   const before = snapshot();
   expect(() => openCore(root, "existing")).toThrow("Unknown core format");
   expect(snapshot().every((v, i) => v.equals(before[i]))).toBeTrue();
+  using recovered = new Database(path, { readwrite: true });
+  expect(recovered.query("SELECT value FROM foreign_log").get()).toEqual({ value: 42 });
 });
 
 test("installed projects stay discoverable when a soft delete is attempted", async () => {
