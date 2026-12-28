@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { retarget, sample } from "./board-motion";
 import {
   boardState,
   followCamera,
@@ -69,4 +70,25 @@ test("one person with another view counts once and edge pointers remain visible 
   expect(presenceSummary([{ viewCount: 1 }])).toEqual({ count: 2, views: 2 });
   expect(pointerPosition({ x: 880, y: 180 }, 480, 340)).toMatchObject({ x: 480, y: 180, direction: "→" });
   expect(pointerPosition({ x: 80, y: 50 }, 480, 340)).toMatchObject({ x: 80, y: 50, direction: "↖" });
+});
+
+test("bunched relay updates keep moving through the next long gap and settle after idle", () => {
+  const local = { camera: { x: 0, y: 0, zoom: 1 }, width: 800, height: 600 };
+  let tracks: ReturnType<typeof retarget> = new Map();
+  const receive = (now: number) => {
+    const state = boardState({ ...local, drag: { id: "card", x: now, y: 0 } }, { x: now, y: 0 }, true);
+    tracks = retarget(
+      [{ personId: "member", displayName: "Alex", views: [{ viewId: "v", deviceId: "d", state }] }],
+      tracks,
+      now,
+    );
+    return tracks.get("v")!;
+  };
+  receive(0);
+  receive(170);
+  const burst = receive(200);
+  expect(sample(burst, 350).x!).toBeGreaterThan(sample(burst, 300).x!);
+  expect(sample(burst, 350).left).toBeLessThan(200);
+  expect(sample(burst, 400).left).toBe(200);
+  expect(sample(receive(5000), 5200).x).toBe(5000);
 });
