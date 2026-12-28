@@ -77,6 +77,8 @@ export const composeParts = (component: ContentName, children: ReactNode, view: 
     bar.filter((name) => !controls.some((control) => control.name === name)),
     toolbar,
   );
+  const repeated = bar.find((name) => controls.filter((control) => control.name === name).length > 1);
+  if (repeated) throw new Error(`Use one ${repeated} in ${toolbar}`);
   const position = layout.indexOf("toolbar");
   if (position < 0) throw new Error(`Take ${toolbar} out of its Row or Column in ${place} before you give it controls`);
   const edge = position < layout.findIndex((node) => holds(node, "content")) ? "above" : "below";

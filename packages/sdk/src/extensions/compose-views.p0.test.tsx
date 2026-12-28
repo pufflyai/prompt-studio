@@ -145,6 +145,19 @@ test("a component keeps the order of the parts it lists", () => {
       </>,
     ),
   ).toThrow("Add <Kanban.Views /> to Kanban.Toolbar");
+  expect(() =>
+    parts(
+      <>
+        <Kanban.Toolbar>
+          <Kanban.Filters />
+          <Kanban.Views />
+          <Kanban.Filters />
+        </Kanban.Toolbar>
+        <Kanban.Content />
+        <Kanban.Dialog />
+      </>,
+    ),
+  ).toThrow("Use one Kanban.Filters in Kanban.Toolbar");
   expect(() => parts(<Table.Content />)).toThrow("Table.Content cannot be placed in Kanban");
 });
 
