@@ -192,6 +192,17 @@ runs:
         bun scripts/ci/production-artifacts.ts published-artifacts.json
         bun -e 'await Bun.write("production-published-candidate.json", JSON.stringify({...await Bun.file("production-candidate.json").json(),...await Bun.file("production-build-identity.json").json()}))'
 
+    - uses: docker/setup-docker-action@v5
+      with:
+        daemon-config: '{"features":{"containerd-snapshotter":true}}'
+        set-host: true
+
+    - name: Load the verified service archives before publication
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: bun scripts/ci/load-release-images.ts
+
     - name: Login to GHCR
       uses: docker/login-action@v3
       with:
@@ -211,7 +222,6 @@ runs:
         trap 'rm -rf "$anonymous_config"' EXIT
         image="ghcr.io/$GITHUB_REPOSITORY/psx"
         if ! docker --config "$anonymous_config" manifest inspect "$image:bootstrap" >/dev/null 2>&1; then
-          docker load --input service-images/psx.tar
           docker tag "$image:$VERSION" "$image:bootstrap"
           docker push "$image:bootstrap"
           if ! docker --config "$anonymous_config" manifest inspect "$image:bootstrap" >/dev/null; then
@@ -236,7 +246,6 @@ runs:
       run: |
         set -euo pipefail
         for service in relay account-manager psx; do
-          docker load --input "service-images/$service.tar"
           docker push "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION"
         done
 
@@ -253,6 +262,16 @@ runs:
           if ! docker manifest inspect "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION" > /dev/null; then
             echo "::error::ghcr.io/$GITHUB_REPOSITORY/$service is private. In its package settings, choose Danger Zone > Change visibility > Public, then re-run this job."
             exit 1
+          fi
+          if [[ "$service" != psx ]]; then
+            image="ghcr.io/$GITHUB_REPOSITORY/$service"
+            digest="$(docker image inspect "$image:$VERSION" --format '{{.Id}}')"
+            published="$(docker buildx imagetools inspect --raw "$image:$VERSION" | sha256sum | cut -d' ' -f1)"
+            test "$digest" = "sha256:$published"
+            for arch in amd64 arm64; do
+              docker pull --platform "linux/$arch" "$image@$digest"
+            done
+            echo "$image@$digest" >> "$GITHUB_STEP_SUMMARY"
           fi
         done
 
