@@ -124,5 +124,25 @@ export function selectionReader(db: Database, revision: () => string) {
     );
     for (const row of statement.iterate(...paths)) yield JSON.parse(row.fields) as Json[];
   }
-  return { aggregate, ordered, get, keys, references, triples };
+  // An ordinary saved filter can walk the same position index as the
+  // unfiltered board, stopping as soon as the next page is known to exist.
+  const positioned = (
+    select: Selection["select"],
+    size: number,
+    after?: { position: string; id: string },
+    offset = 0,
+  ) =>
+    usingSelection({ select }, () => {
+      const rows = db
+        .query<{ id: string; position: string; fields: string }, [string, string, number, number]>(
+          "SELECT id,position,fields FROM projection WHERE (position,id)>(?,?) AND selected_bin(fields,0,0) IS NOT NULL ORDER BY position,id LIMIT ? OFFSET ?",
+        )
+        .all(after?.position ?? "", after?.id ?? "", limit(size), pageOffset(offset, after));
+      const last = rows[size - 1];
+      return {
+        next: rows.length > size ? { id: last.id, position: last.position } : undefined,
+        rows: rows.slice(0, size).map(({ fields, id }) => ({ id, fields: JSON.parse(fields) as Json })),
+      };
+    });
+  return { aggregate, ordered, positioned, get, keys, references, triples };
 }

@@ -11,7 +11,7 @@ export const boardScopeWhere = (scope: BoardScope) =>
     scope.extension_id === null ? isNull(board_views.extension_id) : eq(board_views.extension_id, scope.extension_id),
     eq(board_views.board_id, scope.board_id),
   );
-const preferenceKey = (scope: BoardScope) =>
+export const boardPreferenceKey = (scope: BoardScope) =>
   `board-default:${scope.extension_id === null ? "native" : "extension"}:${scope.board_id}`;
 const preferenceWhere = (scope: BoardScope) =>
   and(
@@ -19,7 +19,7 @@ const preferenceWhere = (scope: BoardScope) =>
     eq(preferences.scope_id, scope.project_id),
     eq(preferences.project_id, scope.project_id),
     eq(preferences.extension_id, scope.extension_id ?? ""),
-    eq(preferences.key, preferenceKey(scope)),
+    eq(preferences.key, boardPreferenceKey(scope)),
   );
 const fromView = (row: typeof board_views.$inferSelect): BoardDefault => ({
   project_id: row.project_id,
@@ -103,7 +103,7 @@ export const setBoardDefault = async (
   await db.insert(preferences).values({
     ...owner,
     project_id: scope.project_id,
-    key: preferenceKey(scope),
+    key: boardPreferenceKey(scope),
     sync: "team",
     value: saved ? {} : { builtin_view_id: id },
     updated_at: stamp,

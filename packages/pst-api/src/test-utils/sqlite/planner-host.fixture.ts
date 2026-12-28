@@ -363,6 +363,7 @@ export function openProject(root: string, authority: Authority = "relay") {
   return {
     ...services,
     dependencies: deps,
+    boardViewsService: home.boardViewsDBService,
     delivery: db.delivery,
     revision: db.revision,
     editFile(id: string, signal: AbortSignal) {

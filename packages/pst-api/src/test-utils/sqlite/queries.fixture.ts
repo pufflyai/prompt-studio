@@ -293,14 +293,12 @@ function readPage(
   }
   checkOrder(q, index);
   const group = selected(q.where);
-  if (group === null) throw Error("Unsupported position filter");
   if (after && typeof after.values[0] !== "string") throw Error("Invalid cursor");
-  const { rows, next } = db.page(
-    limit,
-    after ? { position: String(after.values[0]), id: after.recordId, revision, group } : undefined,
-    group,
-    prepared.offset,
-  );
+  const boundary = after ? { position: String(after.values[0]), id: after.recordId } : undefined;
+  const { rows, next } =
+    group === null
+      ? db.selection.positioned(selection(cards, index, q.where).select, limit, boundary, prepared.offset)
+      : db.page(limit, boundary ? { ...boundary, revision, group } : undefined, group, prepared.offset);
   return {
     rows,
     cursor: next ? encodeQueryCursor({ identity, revision, values: [next.position], recordId: next.id }) : null,

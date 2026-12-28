@@ -8,6 +8,7 @@ import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { executeProjectExtensionCommand } from "../../features/extensions/execute-project-extension-command";
 import type { ExtensionStorageIndexService } from "../../features/extensions/extension-storage-indexes";
 import { createProjectExtensionRuntimeCatalog } from "../../features/extensions/project-extension-runtime-catalog";
+import { createBoardViewsRoutes } from "../../features/views/routes";
 import { createTestExtensionProcessOwners } from "../create-test-extension-process-owners";
 import { validateActivity } from "./activity.fixture";
 import { openCommandOwner } from "./command-host.fixture";
@@ -111,6 +112,8 @@ export async function openDispatch(root: string) {
         throw Error("Planner unavailable");
       return { commands: runtime.commands.length, definitions: registration.count() };
     };
+    const runtime = { ...services, extensionRuntimeCatalog: catalog } as unknown as ExtensionsRouteDeps;
+    const views = viewRequests(host, runtime);
     const move = async (id: string, status: string) =>
       host.work.run(projectId, async () => {
         if (!host.work.canRead(projectId)) throw Error("Unavailable project");
@@ -176,10 +179,11 @@ export async function openDispatch(root: string) {
       source: "api" | "dashboard",
       selection?: ReturnType<typeof resource>,
     ) => {
-      const result = await executeProjectExtensionCommand(
-        { ...services, extensionRuntimeCatalog: catalog } as unknown as ExtensionsRouteDeps,
-        { projectId, commandId, body: { source, params, resource: selection } },
-      );
+      const result = await executeProjectExtensionCommand(runtime, {
+        projectId,
+        commandId,
+        body: { source, params, resource: selection },
+      });
       if (!result.outcome.ok) throw Error(result.outcome.reason);
       return result.outcome.value;
     };
@@ -212,6 +216,7 @@ export async function openDispatch(root: string) {
       },
       get: (id: string) => read("pstdio.planner.command.get-ticket", { id }, "api"),
       start,
+      views,
       move,
       page: access.page,
       storage: access.storage,
@@ -227,4 +232,45 @@ export async function openDispatch(root: string) {
     await close();
     throw error;
   }
+}
+
+// Resolving fields can call a worker. Recheck removal at the synchronous
+// SQLite write, including the implicit initialization and cleanup on GET.
+function viewRequests(host: Owner["host"], runtime: ExtensionsRouteDeps) {
+  const db = host.boardViewsService;
+  const check = () => {
+    host.work.assertAvailable(projectId);
+    if (!host.work.canRead(projectId)) throw Error("Unavailable project");
+  };
+  const write =
+    <A extends unknown[], T>(call: (...args: A) => Promise<T>) =>
+    async (...args: A) => {
+      check();
+      return call(...args);
+    };
+  const routes = createBoardViewsRoutes({
+    ...runtime,
+    boardViewsService: {
+      ...db,
+      initialize: write(db.initialize),
+      clean: write(db.clean),
+      create: write(db.create),
+      update: write(db.update),
+      setDefault: write(db.setDefault),
+      reorder: write(db.reorder),
+      remove: write(db.remove),
+      removeOrphaned: write(db.removeOrphaned),
+    },
+  });
+  return (path: string, method = "GET", body?: unknown) =>
+    host.work.run(projectId, async () => {
+      check();
+      const response = await routes.request(`/projects/${projectId}/${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      check();
+      return response;
+    });
 }

@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { closeSync, lstatSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createBoardTable, sqliteBoardViews } from "./board-views";
 import { sqliteExtensionPreferences } from "./extension-preferences";
 import { createPreferencesTable, sqlitePreferences } from "./preferences";
 import { createProjectTable, sqliteProjects } from "./projects";
@@ -9,7 +10,7 @@ import { createProjectTable, sqliteProjects } from "./projects";
 // This format belongs to generated, private homes. There is deliberately no
 // path discovery, fallback creation, legacy migration or production switch.
 const application = 0x50534331;
-const version = 2;
+const version = 3;
 
 function validate(db: Database) {
   if (
@@ -46,6 +47,7 @@ export function openCore(root: string, mode: "existing" | "create") {
       db.transaction(() => {
         createProjectTable(db);
         createPreferencesTable(db);
+        createBoardTable(db);
         db.exec(`CREATE TABLE installed(project TEXT REFERENCES projects(id) ON DELETE RESTRICT,extension TEXT,
          PRIMARY KEY(project,extension)) STRICT, WITHOUT ROWID;
          PRAGMA application_id=${application};PRAGMA user_version=${version}`);
@@ -59,6 +61,7 @@ export function openCore(root: string, mode: "existing" | "create") {
     return {
       db,
       projectsDBService,
+      boardViewsDBService: sqliteBoardViews(db, access),
       ...services,
       ...sqliteExtensionPreferences(db, access),
       [Symbol.dispose]() {

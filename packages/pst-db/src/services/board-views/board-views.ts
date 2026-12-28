@@ -23,13 +23,14 @@ export class LastBoardViewError extends Error {
 }
 
 export const createBoardViewsDBService = (db: DbClient) => {
-  const list = (scope: BoardScope) =>
+  const list = async (scope: BoardScope) =>
     db
       .select()
       .from(board_views)
       .where(scopeWhere(board_views, scope))
       .orderBy(asc(board_views.sort_order), asc(board_views.created_at), asc(board_views.id));
-  const listProject = (projectId: string) => db.select().from(board_views).where(eq(board_views.project_id, projectId));
+  const listProject = async (projectId: string) =>
+    db.select().from(board_views).where(eq(board_views.project_id, projectId));
   const queryOrphaned = async (
     projectId: string,
     input: PageQuery,
@@ -103,7 +104,7 @@ export const createBoardViewsDBService = (db: DbClient) => {
         .set({ ...input, updated_at: new Date().toISOString() })
         .where(viewWhere(projectId, id))
         .returning()
-    )[0] ?? null;
+    ).at(0) ?? null;
   const clean = async (original: typeof board_views.$inferSelect, input: Omit<ViewInput, "title">) =>
     (
       await db
@@ -119,7 +120,7 @@ export const createBoardViewsDBService = (db: DbClient) => {
           ),
         )
         .returning()
-    )[0] ?? null;
+    ).at(0) ?? null;
   const setDefault = (scope: BoardScope, id: string | null) => db.transaction((tx) => setBoardDefault(tx, scope, id));
   const deleteView = async (tx: ViewsTransaction, projectId: string, id: string) => {
     const [view] = await tx.select().from(board_views).where(viewWhere(projectId, id));

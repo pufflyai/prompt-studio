@@ -207,7 +207,34 @@ two pages, moves a ticket, rejects the stale cursor and reopens the ticket
 and board. It also checks a narrower search, restarts at row 50, continues
 using a fresh cursor and reads the last five matches by offset. A counts-only request returns no rows and has no cursor. Keep
 the continuation from the page that returned rows. The test supplies
-the view settings directly. It does not load a user’s saved view.
+the view settings directly.
+
+A separate test creates, edits and selects a view through the board HTTP
+routes. It reopens the isolated home, reads one view, then fetches the
+selected view by ID because it falls outside that page. Planner uses the
+stored filter to return 60 of 180 generated tickets across two pages.
+Moving one ticket invalidates the old cursor and changes the first page.
+
+```text
+Project
+  ├─ Board views by project and view ID → settings, filter, sorts, order
+  └─ Project preferences by extension and board → one selected ID
+                                                    ├─ saved view
+                                                    └─ built-in view
+```
+
+The selection has one owner. SQLite derives the default flag when
+reading a saved view. Deleting the selected view clears its preference
+in the same transaction. This differs from PGlite’s stored flag and
+metadata. A future importer must translate both. The isolated core
+requires format 3 and refuses older trial homes.
+
+The table uses the project and view ID as its primary key. Listing a
+board examines the project’s saved views and sorts matching rows.
+There is no secondary index. Position filters walk the existing ticket
+order until the page and one extra match are known. Selective filters
+can still visit the entire projection. The board test uses one local
+Planner installation and exercises neither synchronization nor the UI.
 
 The study accepts tickets with instant creation dates, parent paths,
 milestone placements and dependency blockers. It cannot answer review
