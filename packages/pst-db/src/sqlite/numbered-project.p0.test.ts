@@ -1,8 +1,9 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { verifyOrderedOperation } from "pst-sync/records";
+import { orderedBody, projectBoundedOrderedOperation, verifyOrderedOperation } from "pst-sync/records";
 import { numberedProject } from "./numbered-project.fixture";
 
 const scope = { accountId: "account", workbenchId: "project", extensionId: "example.cards" };
@@ -47,6 +48,29 @@ test("a core claim, numbered record and two ordered requests survive reopen as o
   const pending = next.pending(10);
   expect(pending.map((entry) => entry.extensionId)).toEqual(["pstdio", scope.extensionId]);
   for (const entry of pending) expect(await verifyOrderedOperation(entry.operation)).toEqual(entry.operation);
+  using file = new Database(f.path, { readonly: true });
+  const stored = file
+    .query<{ core: string; card: string }, []>(
+      "SELECT n.body AS core,c.body AS card FROM cards c JOIN claims n ON c.resource=n.resource",
+    )
+    .get()!;
+  const expected = [
+    {
+      id: input.resourceId,
+      extensionId: scope.extensionId,
+      kind: input.kind,
+      prefix: input.prefix,
+      value: input.number,
+      aliases: [],
+    },
+    input.value,
+  ];
+  for (const [index, body] of [stored.core, stored.card].entries()) {
+    const record = JSON.parse(body);
+    expect(orderedBody(record).value).toEqual(expected[index]!);
+    const fromQueue = await projectBoundedOrderedOperation(new Map(), pending[index]!.operation, new Map());
+    expect(fromQueue).toEqual([record]);
+  }
   expect(pending.map((entry) => entry.operation.edits[0]?.recordId)).toEqual(["resource", "local"]);
   expect(() => numberedProject(f.path, { ...scope, accountId: "other" }, project)).toThrow("owner");
   expect(() => numberedProject(f.path, { ...scope, workbenchId: "other" }, project)).toThrow("owner");
@@ -117,4 +141,11 @@ test("owner queues preserve creation order and isolate competing allocations", a
   expect(first.pending(10)).toHaveLength(4);
   expect(() => first.page(501)).toThrow();
   expect(() => first.pending(0)).toThrow();
+});
+
+test("every owner key must round-trip before a database is created", () => {
+  using f = setup();
+  for (const key of ["accountId", "workbenchId", "extensionId"]) {
+    expect(() => numberedProject(f.path, { ...scope, [key]: "\ud800" }, project)).toThrow("Invalid key");
+  }
 });

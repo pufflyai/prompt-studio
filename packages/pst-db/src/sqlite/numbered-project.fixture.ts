@@ -81,6 +81,8 @@ async function prepare(operationId: string, recordId: string, replace: Json) {
 
 export function numberedProject(path: string, input: Scope, project: (value: Json) => Summary) {
   const scope = scopeSchema.parse(input);
+  key(scope.accountId);
+  key(scope.workbenchId);
   const owner = key(scope.extensionId);
   if (owner === "pstdio") throw Error("Reserved core owner");
   const db = open(path, scope);
