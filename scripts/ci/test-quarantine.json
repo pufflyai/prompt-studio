@@ -8,7 +8,8 @@
     "owner": "PS-1699",
     "evidence": [
       "https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057077",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349663529"
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349663529",
+      "https://github.com/pufflyai/prompt-studio/blob/926f55002c3a63a24f9bb04ce4ca7b9280ce8e0a/documentation/adrs/0101-temporary-flaky-test-quarantine.md#2026-12-28--popover-draft-after-switching-projects"
     ],
     "removalCriteria": "Restore after repairing the disappearing popover and observing first-attempt Apple Silicon Chromium coverage of the original project switches, draft assertions, deadlines and cleanup.",
     "failureMessageIncludes": [
