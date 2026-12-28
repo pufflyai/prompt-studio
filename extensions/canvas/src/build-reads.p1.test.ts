@@ -32,7 +32,9 @@ test("a project without a readable folder shows an empty, explained state instea
     expect(await commands.list.run(ctx, {})).toEqual({ status: "unavailable", canvases: [] });
     expect((await commands["canvas.read"].run(ctx, {})).status).toBe("unavailable");
     expect((await canvasResources.query(ctx, { query: "", limit: 10 } as never)).items).toEqual([]);
-    expect((await tree.body.body(ctx))[0]!.nodes).toEqual([]);
+    expect(
+      (await tree.body.body(ctx, { renderer: { rendererId: "canvases", projectId: ctx.projectId } }))[0]!.nodes,
+    ).toEqual([]);
   }
 });
 

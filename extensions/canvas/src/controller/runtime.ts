@@ -1,7 +1,7 @@
 import { type CanvasZoomChange, zoomCanvas } from "@pstdio/ui/canvas";
 import type { CanvasDefinition } from "../canvas-model";
 import { createFrameStartupQueue } from "../frames/startup-queue";
-import { type FrameTheme, type Layout, type LayoutChange, updateLayout } from "../layout";
+import { type FrameTheme, initialCamera, type Layout, type LayoutChange, updateLayout } from "../layout";
 import { createBoardControls } from "./board-controls";
 import { frameAnchor, type ItemBounds, measureItem } from "./frame-bounds";
 import { createFrameSelection } from "./frame-selection";
@@ -270,7 +270,7 @@ export const createCanvasRuntime = (
       framing = { kind: "all" };
       reframe();
     },
-    reset: () => camera({ x: 24, y: 24, zoom: 1 }),
+    reset: () => camera(initialCamera),
     reveal,
     revealRegion: (rect: { x: number; y: number; width: number; height: number }) => {
       const next = revealCamera(layout.camera, rect, viewport());

@@ -2,6 +2,12 @@ import { expect, test } from "bun:test";
 import { readLayout } from "../layout";
 import { createCanvasRuntime } from "./runtime";
 
+test("a fresh view leaves room above the first move handle without shifting saved cameras", () => {
+  expect(readLayout(null, []).camera.y).toBeGreaterThanOrEqual(40);
+  const camera = { x: 15, y: 12, zoom: 2 };
+  expect(readLayout({ version: 1, camera }, []).camera).toEqual(camera);
+});
+
 test("following and interrupted frame drags never reach the saved layout", () => {
   const original = globalThis.requestAnimationFrame;
   globalThis.requestAnimationFrame = () => 1;

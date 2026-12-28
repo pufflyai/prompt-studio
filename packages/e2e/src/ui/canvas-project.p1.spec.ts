@@ -35,7 +35,7 @@ const installCanvas = async (request: APIRequestContext, projectId: string, root
   const sourcePath = await preparePackagedExtensionSource(
     join(root, ".pstdio", "canvas-fixture"),
     join(repoRoot, "extensions/canvas"),
-    { install: true },
+    { install: true, dependencies: "candidate" },
   );
   const enabled = await request.post(`/v1/projects/${projectId}/extensions/installed/canvas/enable`, {
     data: {
@@ -138,6 +138,18 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     await expect(viewer.getByText(/keep editing/)).toBeVisible();
     await viewer.getByRole("button", { name: "Leave live view" }).click();
     await page.keyboard.press("Escape");
+
+    // A focused move handle must cancel the preview before pointerup can save it.
+    const handle = viewer.getByRole("button", { name: "Move Primary" });
+    await handle.hover();
+    const start = await handle.boundingBox();
+    if (!start) throw new Error("Missing frame handle");
+    await page.mouse.down();
+    await page.mouse.move(start.x + 98, start.y + 84, { steps: 6 });
+    await expect.poll(async () => (await handle.boundingBox())!.x - start.x).toBeGreaterThan(55);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect.poll(async () => (await handle.boundingBox())!.x).toBeCloseTo(start.x, 0);
 
     // A project font must load inside the opaque preview from its own offline build.
     const faces = await frame

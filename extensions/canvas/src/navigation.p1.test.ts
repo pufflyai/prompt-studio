@@ -27,7 +27,7 @@ test("the canvas navigation panel exposes each grouped resource on overview and 
     expect(navigation).toBeDefined();
     const view = extension.views.find((view) => view.ref.id === navigation!.view.id)!;
     if (view.body.kind !== "tree") throw new Error("Canvas selection must use the navigation tree");
-    const sections = await view.body.body(ctx);
+    const sections = await view.body.body(ctx, { renderer: { rendererId: "canvases", projectId: ctx.projectId } });
     expect(sections[0].nodes.map((node) => node.label)).toEqual(["Components", "Design System"]);
     const resources = sections.flatMap((section) => leaves(section.nodes));
     expect(resources.map((node) => node.resource!.id).sort()).toEqual(

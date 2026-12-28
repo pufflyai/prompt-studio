@@ -59,7 +59,7 @@ const devicePreferences = (initial?: unknown) => {
 
 // A view that, like the canvas runtime, ignores incoming views while it has unsaved changes.
 const openView = (device: ReturnType<typeof devicePreferences>) => {
-  const shown = { camera: { x: 24, y: 24, zoom: 1 } as Camera, themes: {} as Record<string, FrameTheme> };
+  const shown = { camera: { x: 24, y: 64, zoom: 1 } as Camera, themes: {} as Record<string, FrameTheme> };
   const applied: DeviceView[] = [];
   let busy = false;
   let error = "";
@@ -162,7 +162,7 @@ test("an earlier save's echo does not undo a later choice, and a failed save is 
   await Promise.all([first, second]);
   device.state.hold = undefined;
   expect(device.writes.at(-1)).toEqual({
-    camera: { x: 24, y: 24, zoom: 1 },
+    camera: { x: 24, y: 64, zoom: 1 },
     themes: { Primary: "pstdio-dark", Ghost: "dracula" },
   });
   device.state.failWrite = true;

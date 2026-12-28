@@ -120,7 +120,7 @@ The viewer reads both original canvas builds and format 2 builds. Format 2 packa
 
 ## Review a shared design
 
-Open the same design in a shared project on both devices. Both devices need a local build with matching canvas and frame IDs. Choose **Join live**, then **Join live view**. This makes your alias, selection, pointer and temporary frame moves visible to other project members viewing that design. Use the people count to hide pointers, stop sending your own or leave. You can keep editing offline.
+Open the same design in a shared project on both devices. Both devices need a local build with matching canvas and frame IDs. Choose **Join live**, then **Join live view**. This makes your alias, selection, pointer and temporary frame moves visible to other project members viewing that design. The people count shows who joined. Two windows signed in as one member show **1 here · 2 views** and label the second window **Your other view**. An arrow at the edge points toward a pointer outside your view. Open the people count to hide pointers, stop sending your own or leave. You can keep editing offline.
 
 Choose **Share my view** to present the visible area. A teammate can open the people list by keyboard and choose **Follow**. Pan, press Escape or choose **Stop following** to explore independently. **Return to my view** restores the earlier position. Sharing stops when the presenter leaves. Following does not save the presenter’s camera or share other panels.
 

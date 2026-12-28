@@ -35,7 +35,7 @@ export async function preparePackagedExtensionSource(
   mkdirSync(root, { recursive: true });
   const source = join(root, "extension-source");
   rmSync(source, { recursive: true, force: true });
-  const declared = options.dependencies === "declared" || pinsSdk(packagePath);
+  const declared = options.dependencies === "declared" || (options.dependencies === undefined && pinsSdk(packagePath));
   // Test unpublished APIs through installed public packages, leaving release dependencies unchanged.
   cpSync(packagePath, source, {
     recursive: true,

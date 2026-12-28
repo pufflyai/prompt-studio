@@ -34,8 +34,11 @@ export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) 
     if (drag?.pointer === event.pointerId) finish(event.type === "pointerup");
   };
   const cancel = () => finish();
+  // The handle tooltip can consume Escape before it bubbles to the viewport.
+  const cancelOnEscape = (event: KeyboardEvent) => {
+    if (drag && event.key === "Escape") finish();
+  };
   const key = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && drag) return finish();
     const handle =
       event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-canvas-handle]") : null;
     if (!handle || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -63,6 +66,7 @@ export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) 
   shell.addEventListener("lostpointercapture", end);
   shell.addEventListener("keydown", key);
   shell.addEventListener("focusin", focus);
+  window.addEventListener("keydown", cancelOnEscape, true);
   window.addEventListener("blur", cancel);
   return () => {
     finish();
@@ -73,6 +77,7 @@ export const installItemMovement = (shell: HTMLElement, runtime: CanvasRuntime) 
     shell.removeEventListener("lostpointercapture", end);
     shell.removeEventListener("keydown", key);
     shell.removeEventListener("focusin", focus);
+    window.removeEventListener("keydown", cancelOnEscape, true);
     window.removeEventListener("blur", cancel);
   };
 };
