@@ -306,41 +306,60 @@ export function mergeActivity(runs: ActivityTurn[], sessions: { turns: ActivityT
 }
 
 export interface PendingMessage {
-  /** The run ID once the request key is chosen. Until then, a temporary ID. */
+  /** Identifies this message across attempts. */
+  key: string;
+  /** The run ID once the request key is chosen. Until then, the same as `key`. */
   id: string;
   threadId?: string;
+  /** What the person typed. Empty for files alone. */
+  draft: string;
   prompt: string;
   files: File[];
   createdAt: number;
+  /** Why the last attempt failed. */
+  error?: string;
 }
 
+/** A saved run whose message has not reached a session. */
+export const isUndelivered = (status: string) => status === "refused" || status === "receipt-unavailable";
+
 // Show messages that are still being sent at the end of their thread, as if they had already arrived.
-export function withPending(items: ActivityTurn[], pending: readonly PendingMessage[], queryThread?: string) {
+export function withPending(saved: ActivityTurn[], pending: readonly PendingMessage[], queryThread?: string) {
+  if (!pending.length) return saved;
+  const byId = new Map(pending.map((message) => [message.id, message]));
+  const items = saved.map((item): ActivityTurn => {
+    const message = byId.get(item.id);
+    if (!message || !isUndelivered(item.status)) return item;
+    const sendKey = message.key;
+    // The run is saved before its session accepts it. That is not a problem to report yet.
+    if (!message.error) return { ...item, sendKey, status: "submitting", needsResolution: false };
+    return { ...item, sendKey, unsent: message.error };
+  });
   const known = new Set(items.map((item) => item.id));
   const threadStarts = new Map(items.map((item) => [item.threadId, item.threadCreatedAt]));
   // The device that saves the message can have a different clock. New threads still belong last.
   let latest = Math.max(0, ...items.map((item) => Date.parse(item.threadCreatedAt)));
-  const turns = pending.flatMap(({ id, threadId, prompt, files, createdAt }): ActivityTurn[] => {
-    if (known.has(id) || (threadId ? !threadStarts.has(threadId) : queryThread)) return [];
+  for (const { key, id, threadId, prompt, files, createdAt, error } of pending) {
+    if (known.has(id) || (threadId ? !threadStarts.has(threadId) : queryThread)) continue;
     latest = Math.max(latest + 1, createdAt);
-    return [
-      {
-        id,
-        threadId: threadId ?? id,
-        threadCreatedAt: (threadId && threadStarts.get(threadId)) || new Date(latest).toISOString(),
-        actor: { name: "You" },
-        createdAt: new Date(createdAt).toISOString(),
-        markdown: prompt,
-        attachments: files,
-        status: "submitting",
-        answer: null,
-        actions: [],
-        startsSession: false,
-        canReply: false,
-        canOpen: false,
-        needsResolution: false,
-      },
-    ];
-  });
-  return turns.length ? [...items, ...turns] : items;
+    items.push({
+      id,
+      sendKey: key,
+      unsent: error,
+      threadId: threadId ?? id,
+      threadCreatedAt: (threadId && threadStarts.get(threadId)) || new Date(latest).toISOString(),
+      actor: { name: "You" },
+      createdAt: new Date(createdAt).toISOString(),
+      markdown: prompt,
+      attachments: files,
+      status: "submitting",
+      answer: null,
+      actions: [],
+      startsSession: false,
+      canReply: false,
+      canOpen: false,
+      needsResolution: false,
+    });
+  }
+  return items;
 }

@@ -39,17 +39,59 @@ test("sent messages show at once, in order and only once, while the field stays 
   await expect(preview.getByRole("status").filter({ hasText: "Starting" })).toHaveCount(0);
 });
 
-test("a reply that cannot be sent returns to its field above newer text", async ({ page }) => {
+test("a reply that cannot be sent stays in its thread while the reader keeps typing, and can be retried", async ({
+  page,
+}) => {
   const preview = await openCanvasPreview(page, canvas);
   const reply = preview.getByRole("textbox", { name: /Leave a reply/ });
   const prompts = preview.locator('[data-activity-part="prompt"]');
+  const problems = preview.getByRole("alert").filter({ hasText: "Not sent. Supervisor is offline." });
   await reply.click();
-  await page.keyboard.type("Please fail");
+  await page.keyboard.type("First fail");
   await page.keyboard.press("Enter");
-  await expect(prompts).toHaveCount(2, { timeout: 500 });
-  await page.keyboard.type("Next question");
-  await expect(preview.getByRole("alert")).toContainText("Supervisor is offline.");
-  await expect(prompts).toHaveCount(1);
-  await expect(reply).toContainText("Please fail");
-  await expect(reply).toContainText("Next question");
+  // The field takes focus back once it has cleared.
+  await expect(reply).toHaveText("");
+  await expect(reply).toBeFocused();
+  await page.keyboard.type("Second fail");
+  await page.keyboard.press("Enter");
+  await expect(prompts).toHaveCount(3, { timeout: 500 });
+  await expect(reply).toHaveText("");
+  await expect(reply).toBeFocused();
+  // The failures arrive while this is typed.
+  const text = "I am still writing the next message while both of those fail to send";
+  await page.keyboard.type(text, { delay: 60 });
+  await expect(problems).toHaveCount(2);
+  await expect(reply).toBeFocused();
+  await expect(reply).toHaveText(text);
+  await expect(prompts.nth(1)).toContainText("First fail");
+  await expect(prompts.nth(2)).toContainText("Second fail");
+
+  // The host accepts a retry only with the original request key.
+  await preview.getByRole("button", { name: "Retry" }).first().click();
+  await expect(problems).toHaveCount(1);
+  await expect(preview.getByText("Supervisor is typing")).toBeVisible();
+  await expect(prompts).toHaveCount(3);
+
+  await preview.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(prompts).toHaveCount(2);
+  await expect(reply).toContainText("Second fail");
+  await expect(reply).toContainText(text);
+});
+
+test("a message that finishes sending leaves the reader where they scrolled", async ({ page }) => {
+  const preview = await openCanvasPreview(page, canvas);
+  const composer = preview.getByRole("textbox", { name: /Message Supervisor/ });
+  await composer.click();
+  for (const name of ["One", "Two", "Three"]) {
+    await expect(composer).toHaveText("");
+    await expect(composer).toBeFocused();
+    await page.keyboard.insertText(`${name}. ${"This message is long enough to fill the list. ".repeat(30)}`);
+    await page.keyboard.press("Enter");
+  }
+  const list = preview.getByLabel("Activity", { exact: true });
+  await expect.poll(() => list.evaluate((node) => node.scrollTop)).toBeGreaterThan(200);
+  await list.evaluate((node) => node.scrollTo({ top: 0 }));
+  // All three messages finish sending within six seconds.
+  await expect(preview.getByText("Supervisor is typing")).toHaveCount(3, { timeout: 8000 });
+  expect(await list.evaluate((node) => node.scrollTop)).toBe(0);
 });

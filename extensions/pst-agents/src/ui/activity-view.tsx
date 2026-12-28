@@ -21,6 +21,10 @@ export interface ActivityTurn {
   markdown: string;
   attachments?: ActivityFile[];
   status: string;
+  /** Set while this device is sending the message. */
+  sendKey?: string;
+  /** Why the message could not be sent. */
+  unsent?: string;
   opening?: RunMessage;
   posts?: RunMessage[];
   answer: { text: string; createdAt?: number; truncated: boolean } | null;
@@ -38,8 +42,11 @@ export interface ActivityViewProps {
   refreshing?: boolean;
   loading?: boolean;
   error?: string;
-  replyError?: { threadId?: string; message: string };
-  sentId?: string;
+  /** The message sent last. Activity scrolls to it when it is at the end of the list. */
+  sentKey?: string;
+  onRetrySend?(sendKey: string): void;
+  /** Returns an unsent message to its field. */
+  onEditSend?(sendKey: string): void;
   name: string;
   drafts: Record<string, string>;
   files: Record<string, File[]>;
@@ -80,7 +87,8 @@ export function ActivityView(props: ActivityViewProps) {
   const focus = useRef(props.focus);
   const threads = groupThreads(items);
   // A reply in an earlier thread stays where it was written. Only the last thread continues at the end of the list.
-  const accepted = threads.at(-1)?.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  const { sentKey } = props;
+  const accepted = threads.at(-1)?.some((item) => item.sendKey === sentKey) ? sentKey : undefined;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;

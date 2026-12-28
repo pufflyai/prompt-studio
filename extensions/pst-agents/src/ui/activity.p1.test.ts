@@ -16,7 +16,9 @@ test("a message being sent shows last in its thread until Activity has the saved
     ({ id, threadId, threadCreatedAt: `2026-01-${day}T00:00:00.000Z` }) as ActivityTurn;
   const items = [saved("a", "a", "01"), saved("b", "b", "02")];
   const message = (id: string, threadId?: string) => ({
+    key: `key-${id}`,
     id,
+    draft: id,
     threadId,
     prompt: id,
     files: [],
@@ -35,6 +37,14 @@ test("a message being sent shows last in its thread until Activity has the saved
   expect(shown([message("b")])).toEqual([["a"], ["b"]]);
   // A thread view shows only replies to that thread.
   expect(shown([message("new"), message("other", "c")], "a")).toEqual([["a"], ["b"]]);
+
+  // The run is saved before its session accepts it, so the saved copy can arrive first or outlive a failure.
+  const unconfirmed = [items[0], { ...items[1], status: "receipt-unavailable", needsResolution: true }];
+  const [, sending] = withPending(unconfirmed, [message("b")]);
+  expect(sending).toMatchObject({ status: "submitting", needsResolution: false, sendKey: "key-b" });
+  const [, failed, ...rest] = withPending(unconfirmed, [{ ...message("b"), error: "Offline" }]);
+  expect(failed).toMatchObject({ unsent: "Offline", sendKey: "key-b" });
+  expect(rest).toEqual([]);
 });
 
 test("active requests identify the agent that is typing", () => {

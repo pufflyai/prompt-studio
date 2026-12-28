@@ -3,16 +3,14 @@ import { Activity, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { useRef } from "react";
 import { Files } from "./activity-files";
 import type { ActivityViewProps } from "./activity-view";
-import { ErrorMessage } from "./shared";
 
 const Paperclip = resolveIconComponent("paperclip");
 
 export function MessageComposer({ view, threadId }: { view: ActivityViewProps; threadId?: string }) {
-  const { t, enabled, busy, drafts, onDraft, onSubmit, replyError, onFiles } = view;
+  const { t, enabled, busy, drafts, onDraft, onSubmit, onFiles } = view;
   const picker = useRef<HTMLInputElement>(null);
   const id = threadId ?? "";
   const files = view.files[id] ?? [];
-  const error = threadId && replyError?.threadId === threadId ? replyError.message : undefined;
   if (!enabled) return null;
   const add = (added: File[]) => {
     if (!busy && added.length) onFiles([...files, ...added], threadId);
@@ -111,11 +109,6 @@ export function MessageComposer({ view, threadId }: { view: ActivityViewProps; t
           />
         </HStack>
       </Box>
-      {error && (
-        <Box px="sm">
-          <ErrorMessage error={error} t={t} />
-        </Box>
-      )}
     </Box>
   );
 }

@@ -120,7 +120,7 @@ export function AgentActivity(props: ScreenProps) {
       ? t("agents.unavailableHistory", "Some session messages could not be loaded.")
       : undefined);
   const failure = [
-    { error: error ?? (messages.error?.threadId ? undefined : messages.error?.message), retry: undefined },
+    { error, retry: undefined },
     { error: query.error, retry: query.retry },
     { error: linkedError, retry: linked.retry },
     { error: currentReplies?.error, retry: query.retry },
@@ -147,8 +147,9 @@ export function AgentActivity(props: ScreenProps) {
       busy={busy || !query.data}
       refreshing={query.loading}
       error={failure?.error}
-      replyError={messages.error?.threadId ? messages.error : undefined}
-      sentId={messages.sentId}
+      sentKey={messages.sentKey}
+      onRetrySend={messages.retry}
+      onEditSend={messages.edit}
       name={query.data?.agent.name ?? "Supervisor"}
       drafts={messages.drafts}
       queryThread={queryThread}
