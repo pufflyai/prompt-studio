@@ -58,6 +58,34 @@ const targetResource = (target: NavigationTarget): ResourceRef | undefined => {
   if (target.kind === "compound") return target.targets.find((step) => step.resource)?.resource;
   return undefined;
 };
+const linkedResource = (
+  context: WorkbenchExtensionCommandContext,
+  record: WorkbenchExtensionCommandPaletteResourceRecord,
+  item: ResourceItem,
+  href: Extract<NavigationTarget, { kind: "href" }> | undefined,
+): ResourceRef | undefined => {
+  const resource = targetResource(item.target);
+  // A URL can be both the resource ID and its external destination. An item can also open a page
+  // about another kind of resource, for example a preview that opens its Cloud workspace.
+  const identifiesKind = href ? item.id === href.href : resource && resource.type !== record.resourceKind;
+  if (record.resourceKind && identifiesKind) {
+    return {
+      type: record.resourceKind,
+      id: item.id,
+      extensionId: record.resourceKindExtensionId ?? record.extensionId,
+      projectId: context.projectId,
+      label: item.label,
+      icon: item.icon,
+    };
+  }
+  return (
+    resource && {
+      ...resource,
+      projectId: resource.projectId ?? context.projectId,
+      extensionId: resource.extensionId ?? record.extensionId,
+    }
+  );
+};
 const toResult = (
   context: WorkbenchExtensionCommandContext,
   record: WorkbenchExtensionCommandPaletteResourceRecord,
@@ -71,27 +99,7 @@ const toResult = (
   return {
     id: `${record.id}:${item.id}`,
     target,
-    resource: (() => {
-      // A URL can be both the resource ID and its external destination.
-      if (target && record.resourceKind && item.id === target.href) {
-        return {
-          type: record.resourceKind,
-          id: item.id,
-          extensionId: record.resourceKindExtensionId ?? record.extensionId,
-          projectId: context.projectId,
-          label: item.label,
-          icon: item.icon,
-        };
-      }
-      const resource = targetResource(item.target);
-      return resource
-        ? {
-            ...resource,
-            projectId: resource.projectId ?? context.projectId,
-            extensionId: resource.extensionId ?? record.extensionId,
-          }
-        : undefined;
-    })(),
+    resource: linkedResource(context, record, item, target),
     label: item.label,
     description: item.description,
     icon: item.icon,

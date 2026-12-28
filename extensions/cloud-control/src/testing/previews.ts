@@ -50,7 +50,7 @@ async function previewTarget(ctx: ExtensionContextBase, record: RunRecord, paren
       id: binding ? cloudMachineResourceId(binding.account, record.environmentId) : record.environmentId,
       label: record.name,
       icon: "bot",
-      metadata: { projectPreview: true },
+      metadata: { projectPreview: true, canStop: true },
     },
     parent,
   };

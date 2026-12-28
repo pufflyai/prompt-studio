@@ -65,7 +65,11 @@ test("linked previews open their Cloud workspace while they run", async () => {
     ["stopped", "Preview stopped", false],
     ["expired", "Preview expired", false],
   ]);
-  const machine = { type: "deployed-machine", id: `cloud.${"a".repeat(43)}.workspace-live` };
+  const machine = {
+    type: "deployed-machine",
+    id: `cloud.${"a".repeat(43)}.workspace-live`,
+    metadata: { projectPreview: true, canStop: true },
+  };
   expect(resolved[0]?.target).toMatchObject({ kind: "page", page: { id: "deployed-machine" }, resource: machine });
   expect(await openPreviewResource.run(context(preview("live")), {})).toMatchObject({ resource: machine });
   expect(await openPreviewResource.run(context(preview("stopped")), {})).toBeNull();

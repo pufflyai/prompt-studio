@@ -10,7 +10,7 @@ const record: WorkbenchExtensionCommandPaletteResourceRecord = {
   id: "lab.slides",
   extensionId: "pstdio.lab",
   title: "Slides",
-  resourceKind: "lab.slide",
+  resourceKind: "slide",
   queryHandlerId: "lab.querySlides",
 };
 
@@ -140,7 +140,7 @@ test("resource queries retain the declared kind and live accessible indicator", 
             target: {
               kind: "page",
               page: { kind: "page", id: "slides" },
-              resource: { type: "lab.slide", extensionId: "owner", projectId: "p1", id: "saved" },
+              resource: { type: "slide", extensionId: "owner", projectId: "p1", id: "saved" },
             },
           },
         ],
@@ -148,7 +148,7 @@ test("resource queries retain the declared kind and live accessible indicator", 
     },
     [record],
   );
-  expect(workbench.commandPaletteResources.listProviders()[0]).toMatchObject({ resourceKind: "lab.slide" });
+  expect(workbench.commandPaletteResources.listProviders()[0]).toMatchObject({ resourceKind: "slide" });
   const groups = await workbench.commandPaletteResources.queryProviders({ query: "", limit: 100 });
   expect(groups[0]?.results[0]).toMatchObject({
     indicator: { icon: "circle-check", color: "fg.success", label: "Completed" },
@@ -255,4 +255,39 @@ test("website results with a declared resource kind keep their identity for the 
   } finally {
     await workbench.dispose();
   }
+});
+
+test("an item that opens a page about another kind keeps its declared identity", async () => {
+  const workbench = createWorkbench();
+  registerWorkbenchExtensionCommandPaletteResources(
+    {
+      projectId: "p1",
+      workbench,
+      executeCommand: () => ({
+        items: [
+          {
+            id: "run",
+            label: "Demo",
+            icon: "monitor",
+            target: {
+              kind: "page",
+              page: { kind: "page", id: "machine" },
+              resource: { type: "machine", id: "cloud.machine", label: "Machine" },
+            },
+          },
+        ],
+      }),
+    },
+    [record],
+  );
+  const groups = await workbench.commandPaletteResources.queryProviders({ query: "", limit: 10 });
+  expect(groups[0]?.results[0]?.resource).toEqual({
+    type: "slide",
+    id: "run",
+    extensionId: "pstdio.lab",
+    projectId: "p1",
+    label: "Demo",
+    icon: "monitor",
+  });
+  await workbench.dispose();
 });
