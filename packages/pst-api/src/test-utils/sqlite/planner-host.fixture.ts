@@ -213,11 +213,9 @@ function validateMove(db: ReturnType<typeof records>, request: GroupCommit) {
     if (!db.value(statusAddress(String(status)))) throw Error("Unsupported fixture edit");
   }
 }
-export function openProject(
-  root: string,
-  authority: Authority = "relay",
-  prepare?: (group: GroupCommit, before: Json | undefined) => Promise<string | undefined>,
-) {
+type Prepare = (group: GroupCommit, before: Json | undefined) => Promise<string | undefined>;
+
+export function openProject(root: string, authority: Authority = "relay") {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
   const home = openCore(root, "existing");
@@ -268,7 +266,7 @@ export function openProject(
   const check = () => {
     if (!work.canRead(projectId)) throw Error("Unavailable owner");
   };
-  const service = {
+  const service = (prepare?: Prepare) => ({
     recordId: address,
     watch: (receive: (change: typeof owner & { recordIds: string[] }) => void) =>
       db.commands.watch((recordIds) => {
@@ -336,7 +334,7 @@ export function openProject(
         },
       };
     },
-  };
+  });
   const deps = {
     // Publication state is unknown in the relay trial.
     accountService: {
@@ -357,7 +355,7 @@ export function openProject(
         return numbers.identity(id);
       },
     },
-    extensionStorageService: service,
+    extensionStorageService: service(),
     extensionService: {
       getProjectExtensionInstance: async (id: string, key: string) =>
         key === instance && installed(id, extensionId) ? { installedSource: { extension_id: extensionId } } : null,
@@ -375,7 +373,7 @@ export function openProject(
   return {
     ...services,
     delivery: db.delivery,
-    connect(id: string, extension: string) {
+    connect(id: string, extension: string, prepare?: Prepare) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
       const settings = (definitions: Parameters<typeof settingsFor>[0]["settings"]) =>
         settingsFor({
@@ -384,7 +382,7 @@ export function openProject(
           extensionInstanceId: instance,
           settings: definitions,
         });
-      const access = board(deps, settings([]));
+      const access = board(prepare ? { ...deps, extensionStorageService: service(prepare) } : deps, settings([]));
       return {
         ...access,
         settings,

@@ -135,3 +135,33 @@ for (const [boundary, file, statement] of [
     }
   });
 }
+
+test("an observer can save independently of the triggering command", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-observe-"));
+  try {
+    await createCommandProject(root, 2);
+    using host = await openCommandProject(root);
+    const { storage } = host;
+    const recordId = storage.records.id("ticket:row-1");
+    const { revision } = await storage.records.read(recordId);
+    let observed: Promise<unknown> | undefined;
+    const stop = storage.observe(
+      () => {
+        observed = Promise.resolve(
+          storage.records.commitIfCurrent({
+            operationId: "independent",
+            edits: [{ recordId, expectedRevision: revision, set: { "/statusId": "done" } }],
+          }),
+        ).catch((error) => error);
+      },
+      { recordIds: [storage.records.id("ticket:row-0")] },
+    );
+    const { activityId } = await host.move("row-0", "In Progress");
+    stop.close();
+    expect(await observed).toMatchObject({ state: "saved-locally" });
+    expect((await storage.records.read(recordId)).value).toMatchObject({ statusId: "done" });
+    expect((await host.change("row-0", activityId!)).changes?.[0]?.beforeLabel).toBe("Todo");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -5,7 +5,7 @@ import type { PublishResourceActivity } from "pst-api-contracts";
 import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import { openCore } from "pst-db/test-fixtures";
 import { openChanges } from "./activity.fixture";
-import { deliverChanges, prepare } from "./delivery.fixture";
+import { deliverChanges } from "./delivery.fixture";
 import { createProject, openProject } from "./planner-host.fixture";
 
 const projectId = "p",
@@ -36,7 +36,7 @@ function changes(root: string) {
 }
 
 export async function openCommandProject(root: string) {
-  const host = openProject(root, "local", prepare);
+  const host = openProject(root, "local");
   try {
     const access = host.connect(projectId, extensionId);
     const entries = changes(root);
@@ -56,10 +56,11 @@ export async function openCommandProject(root: string) {
         check();
         await delivery.recover();
         let activityId: string | undefined;
+        const writer = delivery.writer(id, access);
         const ctx = {
           projectId,
           extensionId,
-          storage: access.storage,
+          storage: writer.storage,
           resources: access.resources,
           settings: access.settings([]),
           activity: {
@@ -72,7 +73,7 @@ export async function openCommandProject(root: string) {
                 input.kind !== "change"
               )
                 throw Error("Invalid change");
-              const entry = await delivery.publish();
+              const entry = await writer.publish();
               activityId = entry.id;
               return entry;
             },
@@ -84,12 +85,10 @@ export async function openCommandProject(root: string) {
             },
           },
         };
-        const ticket = await delivery.run(id, access, async () =>
-          updateTicketCommand.run(ctx as unknown as Parameters<typeof updateTicketCommand.run>[0], {
-            id,
-            status,
-          }),
-        );
+        const ticket = await updateTicketCommand.run(ctx as unknown as Parameters<typeof updateTicketCommand.run>[0], {
+          id,
+          status,
+        });
         return { ticket, activityId };
       });
     return {

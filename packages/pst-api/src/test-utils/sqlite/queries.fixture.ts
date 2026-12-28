@@ -80,18 +80,29 @@ export function boardQueries(
     prepared: Awaited<ReturnType<typeof prepareRecordQuery>>,
     revision: string,
   ) => {
-    const { limit, fields, identity, after } = prepared;
-    const result: StorageQueryPage = { records: [], cursor: null, revision };
-    const prefix = definitionPrefix(q, index, fields, owner.workbenchId);
-    const page = await db.namespacePage(prefix, limit, after?.recordId);
-    if (db.revision() !== revision) throw Error("Stale page");
-    result.records = page.records.map((row) => ({
-      recordId: row.recordId,
-      revision: row.revision,
-      fields: { body: (row.value as { value: Json }).value },
-    }));
-    if (page.next) result.cursor = encodeQueryCursor({ identity, revision, values: [], recordId: page.next });
-    return result;
+    // A storage observer can change an unrelated ticket during the async
+    // read. Restart only a first page. Cursors must keep their snapshot.
+    for (let i = 0; i < 8; i++) {
+      check();
+      const { limit, fields, identity, after } = prepared;
+      const result: StorageQueryPage = { records: [], cursor: null, revision };
+      const prefix = definitionPrefix(q, index, fields, owner.workbenchId);
+      const page = await db.namespacePage(prefix, limit, after?.recordId);
+      if (db.revision() !== revision) {
+        if (q.cursor) throw Error("Stale page");
+        revision = db.revision();
+        prepared = await prepareRecordQuery(owner, index, q, revision, resolve);
+        continue;
+      }
+      result.records = page.records.map((row) => ({
+        recordId: row.recordId,
+        revision: row.revision,
+        fields: { body: (row.value as { value: Json }).value },
+      }));
+      if (page.next) result.cursor = encodeQueryCursor({ identity, revision, values: [], recordId: page.next });
+      return result;
+    }
+    throw Error("Concurrent definition changes");
   };
   return {
     async defineIndexes(indexes: StorageRecordIndex[]) {
