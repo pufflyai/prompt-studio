@@ -69,7 +69,9 @@ const check = async (url: string) => {
   const first = await probe(url);
   if (first === undefined || (typeof first === "number" && !RETRY_STATUSES.has(first))) return first;
   await Bun.sleep(2_000);
-  return probe(url);
+  const retry = await probe(url);
+  // A rate-limited retry cannot rule out the original error.
+  return retry === 429 ? first : retry;
 };
 
 /** Broken links, and links whose site refused a scripted request so they could not be verified. */
