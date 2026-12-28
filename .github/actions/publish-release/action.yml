@@ -192,6 +192,17 @@ runs:
         bun scripts/ci/production-artifacts.ts published-artifacts.json
         bun -e 'await Bun.write("production-published-candidate.json", JSON.stringify({...await Bun.file("production-candidate.json").json(),...await Bun.file("production-build-identity.json").json()}))'
 
+    - uses: docker/setup-docker-action@v5
+      with:
+        daemon-config: '{"features":{"containerd-snapshotter":true}}'
+        set-host: true
+
+    - name: Load the verified service archives before publication
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: bun scripts/ci/load-release-images.ts
+
     - name: Login to GHCR
       uses: docker/login-action@v3
       with:
@@ -211,7 +222,6 @@ runs:
         trap 'rm -rf "$anonymous_config"' EXIT
         image="ghcr.io/$GITHUB_REPOSITORY/psx"
         if ! docker --config "$anonymous_config" manifest inspect "$image:bootstrap" >/dev/null 2>&1; then
-          docker load --input service-images/psx.tar
           docker tag "$image:$VERSION" "$image:bootstrap"
           docker push "$image:bootstrap"
           if ! docker --config "$anonymous_config" manifest inspect "$image:bootstrap" >/dev/null; then
@@ -236,7 +246,6 @@ runs:
       run: |
         set -euo pipefail
         for service in relay account-manager psx; do
-          docker load --input "service-images/$service.tar"
           docker push "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION"
         done
 
@@ -249,10 +258,23 @@ runs:
       run: |
         set -euo pipefail
         docker logout ghcr.io
+        skopeo="quay.io/skopeo/stable@sha256:ad6aa2b49df5d4307fbb1e414cae61b6e4cd11a50ff9dc3e1d30c6461e7b02ca"
         for service in relay account-manager psx; do
           if ! docker manifest inspect "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION" > /dev/null; then
             echo "::error::ghcr.io/$GITHUB_REPOSITORY/$service is private. In its package settings, choose Danger Zone > Change visibility > Public, then re-run this job."
             exit 1
+          fi
+          if [[ "$service" != psx ]]; then
+            image="ghcr.io/$GITHUB_REPOSITORY/$service"
+            digest="$(docker image inspect "$image:$VERSION" --format '{{.Id}}')"
+            published="$(docker buildx imagetools inspect --raw "$image:$VERSION" | sha256sum | cut -d' ' -f1)"
+            test "$digest" = "sha256:$published"
+            for arch in amd64 arm64; do
+              # Each anonymous download starts without the producer's cached layers.
+              docker run --rm "$skopeo" --override-os linux --override-arch "$arch" \
+                copy --src-no-creds "docker://$image@$digest" dir:/tmp/verified
+            done
+            echo "$image@$digest" >> "$GITHUB_STEP_SUMMARY"
           fi
         done
 

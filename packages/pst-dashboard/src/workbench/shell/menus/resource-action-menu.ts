@@ -49,6 +49,7 @@ export const subscribeResourceActionChanges = (workbench: WorkbenchCoreContribut
         listener();
       },
     ),
+    workbench.resources.store.subscribeSelector((state) => state.actions, listener),
     workbench.views.store.subscribeSelector((state) => state.views, listener),
     workbench.commands.store.subscribeSelector((state) => state.commands, listener),
     workbench.context.store.subscribeSelector((state) => state.values, listener),

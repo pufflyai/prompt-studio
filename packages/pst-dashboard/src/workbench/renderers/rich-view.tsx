@@ -152,6 +152,7 @@ type ViewChild = NonNullable<RegisteredWorkbenchView["content"]>["children"][num
 
 interface ControlSources {
   live(key: string): ReactNode;
+  hasPageHeader: boolean;
   /** The page's header takes the actions, so the view's own rows leave them out. */
   actionsInHeader: boolean;
   /** Each authored action is taken out, so the caller can place the ones that remain. */
@@ -166,7 +167,7 @@ const isFloating = (child: ViewChild) =>
 
 /** Sort a view's controls into the rows above and below its body, in the order the view declares them. */
 const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: string, sources: ControlSources) => {
-  const { live, actionsInHeader, actions, panels, renderBarPart } = sources;
+  const { live, hasPageHeader, actionsInHeader, actions, panels, renderBarPart } = sources;
   const strips = { header: [] as ReactNode[], footer: [] as ReactNode[] };
   const toggles = { header: [] as ResolvedViewPanel[], footer: [] as ResolvedViewPanel[] };
   const floating = {
@@ -181,7 +182,8 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
     if (child.kind === "live") strips[edge].push(live(key));
     const target = isFloating(child) ? floating[edge] : { actions: strips[edge], panels: toggles[edge] };
     if (panel) target.panels.push(panel);
-    if (actions.has(key) && !(actionsInHeader && target.actions === strips[edge])) {
+    const inHeader = actionsInHeader || (hasPageHeader && child.kind === "action" && child.placement === "page");
+    if (actions.has(key) && !(inHeader && target.actions === strips[edge])) {
       target.actions.push(actions.get(key));
       actions.delete(key);
     }
@@ -203,6 +205,8 @@ export const RichView = (props: Props) => {
   const primary = !nested && showsResource(input);
   const resource = useViewResource(input);
   const pageHeader = usePageHeader(input, primary);
+  const popoverControls = useControlSlot("popover-controls");
+  const popoverHeader = input.statusBar && !nested && !placesCollectionBar(content) ? popoverControls : undefined;
   const actions = useViewActions(input, viewId, resource, {
     ownerOnly: !primary,
   });
@@ -218,7 +222,8 @@ export const RichView = (props: Props) => {
 
   const { strips, toggles, floating } = arrangeControls(content, viewId, {
     live: (key) => <LiveContent key={key} input={input} viewId={viewId} />,
-    // A view that arranges its own row keeps its actions there.
+    hasPageHeader: Boolean(pageHeader),
+    // A view that arranges its own row keeps its actions there, except the ones it declares for the page.
     actionsInHeader: Boolean(pageHeader) && !placesCollectionBar(content),
     actions,
     panels,
@@ -251,7 +256,7 @@ export const RichView = (props: Props) => {
         onToggle={toggle}
         companions={companions}
       >
-        {strips.header}
+        {popoverHeader ? createPortal(strips.header, popoverHeader) : strips.header}
         {ownMenu && <LegacyViewActions input={input} />}
       </ViewHeader>
       <Flex flex="1" minH="0" minW="0" overflow="hidden" {...layout}>

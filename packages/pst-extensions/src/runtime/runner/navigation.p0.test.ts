@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { defineCommand, type NavigationTarget } from "@pstdio/sdk/extensions";
+import { defineView } from "../../test-utils/host-format";
 import { makeRunner } from "./runner.test-fixture";
 
 const target = (id: string): NavigationTarget => ({ kind: "page", page: { kind: "page", id } });
@@ -191,7 +192,6 @@ test("event hooks do not inherit navigation from the UI that emitted the event",
 test("private interaction callbacks use handler navigation with scoped resources", async () => {
   const { createCommandRunner } = await import("./runner");
   const { buildRuntime, makeStorage, stubEnvironment } = await import("./runner.test-fixture");
-  const { defineView } = await import("@pstdio/sdk/extensions");
   const view = defineView({
     id: "notes",
     title: "Notes",

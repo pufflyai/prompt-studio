@@ -2,11 +2,11 @@ import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { activityFeed, type PlannerChange } from "./activity-feed";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import type { ActivitySource } from "./activity-links";
-import { type RunMessage, Thread } from "./activity-thread";
+import { Events, type RunMessage, Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
-import { groupThreads } from "./model";
 import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
 import { type UpcomingAction, UpcomingActions } from "./upcoming-actions";
 export interface ActivityTurn {
@@ -30,7 +30,7 @@ export interface ActivityTurn {
   opening?: RunMessage;
   posts?: RunMessage[];
   answer: { text: string; createdAt?: number; truncated: boolean } | null;
-  actions: { id: string; summary: string; createdAt: string }[];
+  actions: PlannerChange[];
   startsSession: boolean;
   canReply: boolean;
   canOpen: boolean;
@@ -59,6 +59,7 @@ export interface ActivityViewProps {
   queryThread?: string;
   upcoming: UpcomingAction[];
   items: ActivityTurn[];
+  sessionActions?: PlannerChange[];
   end?: ReactNode;
   onDraft(value: string, threadId?: string): void;
   onSubmit(value: string, threadId?: string): void;
@@ -78,6 +79,17 @@ function remaining(node: HTMLDivElement) {
   return node.scrollHeight - node.clientHeight - node.scrollTop;
 }
 
+/** Scrolls to a sent message unless the reader already sees all of it. */
+function revealSent(node: HTMLDivElement, id: string, footerHeight: number) {
+  const message = node.querySelector(`[data-activity-item="${CSS.escape(id)}"][data-activity-part="prompt"]`);
+  if (!message) return false;
+  const view = node.getBoundingClientRect();
+  const { top, bottom } = message.getBoundingClientRect();
+  if (top >= view.top && bottom <= view.bottom - footerHeight) return false;
+  node.scrollTop += top - view.top - 16;
+  return true;
+}
+
 export function ActivityView(props: ActivityViewProps) {
   const { t, enabled, busy, loading, error, items, queryThread, end, onThread, onToggle, onRetry, upcoming } = props;
   const viewport = useRef<HTMLDivElement>(null);
@@ -89,22 +101,26 @@ export function ActivityView(props: ActivityViewProps) {
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
-  const threads = groupThreads(items);
-  // A reply in an earlier thread stays where it was written. Only the last thread continues at the end of the list.
-  const { sentKey } = props;
-  const accepted = threads.at(-1)?.some((item) => item.sendKey === sentKey) ? sentKey : undefined;
+  const feed = activityFeed(items, props.sessionActions);
+  const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
+  const sentKey = sent?.sendKey;
+  const sentId = sent?.id;
+  const last = feed.at(-1);
+  // A reply can go to an earlier thread, and Planner changes can follow the last one.
+  const endsFeed = !!sent && !!last && "turns" in last && last.turns.includes(sent);
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
       followsTail.current = true;
     }
-    if (accepted && accepted !== lastSeen.current) {
-      lastSeen.current = accepted;
-      followsTail.current = true;
-    }
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
+    if (sentKey && sentId && sentKey !== lastSeen.current) {
+      lastSeen.current = sentKey;
+      if (endsFeed) followsTail.current = true;
+      else if (revealSent(node, sentId, footer.current?.offsetHeight ?? 0)) followsTail.current = false;
+    }
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
@@ -129,7 +145,7 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [queryThread, loading, accepted]);
+  }, [queryThread, loading, sentKey, sentId, endsFeed]);
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
@@ -157,10 +173,22 @@ export function ActivityView(props: ActivityViewProps) {
             {end}
             <Activity.Feed gap="md" aria-busy={loading}>
               {loading && <LoadingIndicator t={t} />}
-              {threads.map((turns) => (
-                <Thread key={turns[0].threadId} turns={turns} view={props} />
-              ))}
-              {!loading && !items.length && !error && (
+              {feed.map((row) =>
+                "turns" in row ? (
+                  <Thread
+                    key={row.turns[0].threadId}
+                    turns={row.turns}
+                    view={props}
+                    onExpand={() => {
+                      // Revealing earlier messages is a request to read in place, even at the end of the feed.
+                      followsTail.current = false;
+                    }}
+                  />
+                ) : (
+                  <Events key={`events-${row.actions[0].id}`} actions={row.actions} view={props} />
+                ),
+              )}
+              {!loading && !feed.length && !error && (
                 <EmptyState
                   title={t("agents.emptyActivity", "No activity yet")}
                   description={

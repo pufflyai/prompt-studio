@@ -1,3 +1,4 @@
+import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { PlacementIdentity, RelatedResourceOpenings, ResourceRef } from "@pstdio/sdk/extensions";
 import type { NavigationTarget } from "../navigation/navigation-registry";
 import { createResourcePreview, observeResourceRemoval } from "./resource-preview";
@@ -111,6 +112,8 @@ export interface ResourceBrowseEntry {
 export interface ResourceListContext {
   primary?: ResourceRef;
 }
+/** What an extension offers in the menus of every resource of one kind. */
+export type ResourceActionContribution = NonNullable<WorkbenchExtensionMetadata["resourceActions"]>[number];
 export interface ResourceProvider {
   id: string;
   kind: string;
@@ -119,6 +122,7 @@ export interface ResourceProvider {
   related?(resource: ResourceRef): readonly ResourceBrowseEntry[];
 }
 export interface ResourceRegistryStoreState {
+  actions: readonly ResourceActionContribution[];
   kinds: Record<string, RegisteredResourceKind>;
   providers: Record<string, ResourceProvider>;
   hierarchyProviders: Record<string, ResolvedResourceHierarchyProvider>;
@@ -135,6 +139,8 @@ export interface ResourceRegistry {
   registerKind(kind: ResourceKindContribution, metadata?: ContributionMetadata): Disposable;
   getKind(kind: string, extensionId?: string): RegisteredResourceKind | undefined;
   listKinds(): RegisteredResourceKind[];
+  registerActions(actions: readonly ResourceActionContribution[]): Disposable;
+  listActions(): readonly ResourceActionContribution[];
   registerProvider(provider: ResourceProvider): Disposable;
   listProviders(): ResourceProvider[];
   listResources(query: string): readonly ResourceBrowseEntry[];
@@ -165,7 +171,7 @@ export const createResourceRegistry = (input: CreateResourceRegistryInput = {}):
   const cycleListeners = new Set<(cycle: ResourceHierarchyCycle) => void>();
   const store = createWorkbenchStore<ResourceRegistryStoreState>({
     name: "workbench.resources",
-    initialState: { kinds: {}, providers: {}, hierarchyProviders: {} },
+    initialState: { actions: [], kinds: {}, providers: {}, hierarchyProviders: {} },
   });
   const preview = input.preview ?? createResourcePreview();
   return {
@@ -216,6 +222,15 @@ export const createResourceRegistry = (input: CreateResourceRegistryInput = {}):
     listKinds() {
       return Object.values(store.getState().kinds).sort(byContributionPriority);
     },
+    registerActions(actions) {
+      const { actions: registered } = store.getState();
+      store.setState({ actions: [...registered, ...actions] }, false, "registerActions");
+      return createDisposable(() => {
+        const { actions: current } = store.getState();
+        store.setState({ actions: current.filter((action) => !actions.includes(action)) }, false, "unregisterActions");
+      });
+    },
+    listActions: () => store.getState().actions,
     registerProvider(provider) {
       const snapshot = store.getState();
       if (snapshot.providers[provider.id]) throw new Error(`Resource provider already registered: ${provider.id}`);

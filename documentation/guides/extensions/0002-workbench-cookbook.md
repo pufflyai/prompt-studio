@@ -41,7 +41,7 @@ Use a page target to change location. Use a panel target to open a panel and pre
 
 [Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its document view](../../../.pstdio/extensions/extension-lab/src/scribble-document-view.tsx) edits Markdown in the native text editor.
 
-For a native editor, choose a view body with `kind: "file"`. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, choose `kind: "controls"`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
+For a document or code editor, use the [`File`](../../references/extensions/0036-composed-views.md#components) component. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, use `Controls`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
 
 The [compiled controls example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/controls.tsx) shows every required text and read-only field. Use `params.text(...)` for command parameters; renderer controls use their serializable control types.
 
@@ -94,7 +94,7 @@ Declare every capability before calling it. `GuestHost.call` checks names, param
 ## Add resource actions to a tree row
 
 Declare the resource represented by a row separately from the page it opens. The host resolves that resource's
-actions from the owning view. A tree can reuse the same ticket or workspace actions.
+actions from its [resource kind](../../references/extensions/0036-composed-views.md#actions-on-a-resource). A tree can reuse the same ticket or workspace actions.
 
 ```ts
 const resource = { type: "ticket", id: ticket.id, label: ticket.title };
@@ -112,17 +112,19 @@ Include the page's declared parent in the target when it requires one.
 For a file displayed inside a ticket page, the destination and action subject differ. Keep the ticket page
 target and supply commands that receive the specific file IDs:
 
-```tsx
-import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
-
+```ts
 const node: TreeNode = {
   id: file.id,
   label: file.name,
   target: ticketDocumentTarget,
-  ...renderTreeRow(
-    <TreeAction id="delete" label="Delete" command={deleteTicketFileCommand.ref}
-      params={{ ticketId: ticket.id, fileId: file.id }} />
-  ),
+  contextMenuActions: [
+    {
+      id: "delete",
+      label: "Delete",
+      command: deleteTicketFileCommand.ref,
+      params: { ticketId: ticket.id, fileId: file.id },
+    },
+  ],
 };
 ```
 
@@ -144,7 +146,7 @@ const node = {
 } satisfies TreeNode;
 ```
 
-Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Render `<Action subject={workbenchResourceKinds.session} command={rename.ref} />` inside the view with `renderView`. The host supplies the row resource as command context and preserves it when collecting parameters.
+Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. To add your own command to the menu of every session, use [`extendResourceKind`](../../references/extensions/0036-composed-views.md#actions-on-a-resource). The command receives the session of the row as `ctx.resource`, also after a form.
 
 ## Share a filtered page
 
@@ -228,4 +230,4 @@ cancel pending work on disposal. Run saves one at a time. If a write
 fails or someone edits during the write, the dot stays visible. When restoring
 a draft in a new editor, report its current state again.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

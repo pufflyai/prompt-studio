@@ -1,5 +1,5 @@
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
-import { agentsChanged } from "../events";
+import { agentsChanged, plannerTicketsChanged } from "../events";
 import { withFreshCursor } from "../query-cursor";
 import type { ActivityTurn } from "./activity-view";
 
@@ -172,6 +172,7 @@ export function subscribeAgentData(
     if (matches.length) refresh(matches.map((item) => item.id));
   };
   if (activity) {
+    stops.push(events.subscribe(plannerTicketsChanged, () => refresh()));
     const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof typeof pending) =>
       events.subscribe(event, (change) => {
         const ids = change?.type === "changed" && change.resourceIds;

@@ -9,7 +9,11 @@ beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 
 test("Microsoft uses the browser code flow and keeps its tenant-scoped account across secret rotation", async () => {
-  const config = { ...authenticationConfig(fixture.databaseUrl), microsoft: fixtureMicrosoftClient };
+  const config = {
+    ...authenticationConfig(fixture.databaseUrl),
+    microsoft: fixtureMicrosoftClient,
+    workspaceApiBaseUrl: "https://workspaces.fixture.test",
+  };
   let auth = implementation.createManagerAuthentication(config);
   const oauth = await createOAuthCodeFixture();
   const manager = fixture.owner();
@@ -81,6 +85,16 @@ test("Microsoft uses the browser code flow and keeps its tenant-scoped account a
       return enrolled;
     };
 
+    const previewLogin = await browserLogin("microsoft");
+    const cookie = previewLogin.headers
+      .getSetCookie()
+      .map((item) => item.split(";")[0])
+      .join("; ");
+    const preview = await fetchManager(
+      new URL(`/v1/preview/${crypto.randomUUID()}/app/1000000000000/${"a".repeat(43)}`, config.origin),
+      { cookie },
+    );
+    expect(await preview.text()).toContain("owner@fixture.test (Microsoft)");
     const google = await deviceLogin("google");
     const microsoft = await deviceLogin("microsoft");
     expect(google.accountId).not.toBe(microsoft.accountId);

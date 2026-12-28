@@ -10,12 +10,15 @@ test("returning from Canvas keeps one Home view before and after its retention e
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(main.getByText("Canvas content", { exact: true })).toBeVisible();
   await expect(draft).toBeHidden();
+  // Navigating away leaves the standalone page open, even beyond the closed-view timeout.
+  await page.clock.fastForward(31 * 60_000);
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(main.locator('[data-workbench-view="home"]')).toHaveCount(1);
   await expect(draft).toHaveValue("Keep my Home state");
   await expect(main.locator("[data-workbench-instance]:visible")).toHaveCount(1);
-  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await page.getByRole("button", { name: "Leave and release Home" }).click();
   await expect(main.getByText("Canvas content", { exact: true })).toBeVisible();
+  await expect(main.locator('[data-workbench-view="home"]')).toHaveCount(1);
   await page.clock.fastForward(31 * 60_000);
   await expect(main.locator('[data-workbench-view="home"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Home", exact: true }).click();

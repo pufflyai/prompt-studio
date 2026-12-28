@@ -10,6 +10,8 @@ The finished page. Everything in the row above the table, and the **Sites** pane
 
 ## What you need
 
+This guide uses a preview SDK, and some names have changed since. For the current ones, read [Composed views](../../references/extensions/0036-composed-views.md) and the [migration table](../../references/extensions/0014-api-versioning.md).
+
 Composed views need extension API 0.7.0. The current stable release, 0.53.0, has API 0.6.7, so it cannot load this example. Until the next stable release, use a [nightly build](../getting-started/0001-install.md#choose-an-update-channel) that is newer than `0.54.0-nightly.20261227030239`.
 
 An older nightly also reports API 0.7.0, but the check in step 5 fails with `expected a declared field in the public contract`. Update it first.
@@ -28,7 +30,7 @@ There are three ways to build with React components. They answer different quest
 
 Start with a native view and `renderView`. Prompt Studio then gives you search, filters, keyboard use and saved views. Use a React view only for the part that needs it. `renderView` works around a React view too.
 
-This guide uses `renderView`. See [Compose native views](../../references/extensions/0036-composed-views.md#compose-native-views) for the second approach and [Compose a custom component](../../references/extensions/0036-composed-views.md#compose-a-custom-component-in-an-isolated-view) for the third.
+This guide uses `renderView`. See [Compose native views](../../references/extensions/0036-composed-views.md#arrange-the-parts-of-a-component) for the second approach and [Compose a custom component](../../references/extensions/0036-composed-views.md#react-in-a-webview) for the third.
 
 ## 1. Create the package
 

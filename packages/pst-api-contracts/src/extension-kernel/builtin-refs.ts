@@ -2,6 +2,7 @@ import type { FeatureFlags } from "../settings";
 import { commandRef } from "./refs";
 import { dockedWorkbenchRegions, type ResourceKindDefinition } from "./types/composition";
 import type { ContributionKind } from "./types/contribution-identity";
+import type { LegacyResourceMenus } from "./types/legacy-menus";
 import type { NavigationTarget } from "./types/navigation-target";
 import type { ResourceRef } from "./types/resources";
 
@@ -22,8 +23,8 @@ export const workbenchModeDefinitions = {
 const hostResourceKind = (
   id: string,
   label: string,
-  menuSlots: ResourceKindDefinition["menuSlots"],
-): ResourceKindDefinition => ({
+  menuSlots: LegacyResourceMenus["menuSlots"],
+): ResourceKindDefinition & LegacyResourceMenus => ({
   id,
   ref: hostRef("resource-kind", id),
   label,

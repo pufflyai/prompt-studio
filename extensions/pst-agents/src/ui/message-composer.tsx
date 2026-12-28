@@ -85,11 +85,12 @@ export function MessageComposer({ view, threadId }: { view: ActivityViewProps; t
         }}
       >
         {attachments}
-        <HStack gap="2xs">
+        <HStack gap="2xs" align="end">
           {attach}
           <Activity.Composer
             variant="compact"
             minRows={1}
+            py="0"
             bg="transparent"
             _focusWithin={{ bg: "transparent" }}
             borderWidth="0"

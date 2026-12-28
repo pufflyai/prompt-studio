@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
+import { plannerTicketsChanged } from "../events";
 import {
   acknowledgeDraft,
   createLoader,
@@ -114,6 +115,10 @@ test("Activity observes host completion/waiting/failure and workspace changes; S
     await Promise.resolve();
     expect(loader.get().data).toBe(next);
   }
+  status = "planner change";
+  handlers.get(plannerTicketsChanged)?.();
+  await Promise.resolve();
+  expect(loader.get().data).toBe(status);
   status = "workspace changed";
   handlers.get(viewDataEvents.workspacesChanged)?.();
   await Promise.resolve();

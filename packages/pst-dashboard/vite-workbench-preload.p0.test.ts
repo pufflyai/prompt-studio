@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, normalizePath } from "vite";
@@ -14,6 +14,8 @@ test("the dashboard preloads the workbench graph once and leaves optional featur
       join(root, "index.html"),
       '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module" src="/src/startup.ts"></script></body></html>',
     );
+    writeFileSync(join(root, "canvas.html"), '<script type="module" src="/src/canvas.ts"></script>');
+    writeFileSync(join(root, "src/canvas.ts"), 'console.log("canvas");');
     writeFileSync(
       join(root, "src/startup.ts"),
       'import "./shared"; void import("./main"); window.extra = () => import("./feature");',
@@ -28,9 +30,18 @@ test("the dashboard preloads the workbench graph once and leaves optional featur
       base: "/nested/",
       logLevel: "silent",
       plugins: [createWorkbenchChunks(), createWorkbenchPreload()],
-      build: { write: false, rolldownOptions: { output: { chunkFileNames: "[name].js" } } },
+      build: {
+        write: false,
+        rolldownOptions: {
+          input: [join(root, "index.html"), join(root, "canvas.html")],
+          output: { chunkFileNames: "[name].js" },
+        },
+      },
     });
     if (!("output" in result)) throw new Error("Missing browser build");
+    const canvas = result.output.find((file) => file.fileName === "canvas.html");
+    if (canvas?.type !== "asset") throw new Error("Missing canvas");
+    expect(String(canvas.source)).not.toContain("/nested/main.js");
     const page = result.output.find((file) => file.fileName === "index.html");
     if (page?.type !== "asset") throw new Error("Missing index");
     const html = String(page.source);
@@ -51,7 +62,8 @@ test("the dashboard preloads the workbench graph once and leaves optional featur
 });
 
 test("the dashboard build rejects a circular static dependency introduced by grouping workbench modules", async () => {
-  const root = mkdtempSync(join(tmpdir(), "workbench-cycle-"));
+  // Match Vite's resolved module IDs even when the temporary directory is a symlink.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "workbench-cycle-")));
   try {
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "index.html"), '<script type="module" src="/src/startup.ts"></script>');
