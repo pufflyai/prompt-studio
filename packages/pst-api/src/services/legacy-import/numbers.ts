@@ -37,19 +37,16 @@ export const prefixRecords = async (source: LegacyRecordSource, projectId: strin
 };
 
 type NumberRow = Awaited<ReturnType<LegacyRecordSource["numbers"]>>[number];
-type Target = { id: string; kind: string; deleted: number };
+type Target = { id: string; kind: string; deleted: number; prefixed: number };
 const resourceKey = (owner: RecordOwner, id: string) => {
   const [scope, project, type, name, key] = parseAddress(id);
-  if (scope !== "project" || project !== owner.projectId) {
-    const prefix = owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && id.startsWith(upgrade.prefix))
-      ?.upgrade.prefix;
-    return prefix === undefined ? id : id.slice(prefix.length);
-  }
-  if (type === "collection") return key;
-  if (type !== "kv" || !name) return;
-  const prefix = owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && name.startsWith(upgrade.prefix))
+  const scoped = scope === "project" && project === owner.projectId;
+  if (scoped && type === "collection") return { key, prefixed: false };
+  if (scoped && (type !== "kv" || !name)) return;
+  const raw = scoped ? name : id;
+  const prefix = owner.mappings.find(({ upgrade }) => upgrade.prefix !== undefined && raw.startsWith(upgrade.prefix))
     ?.upgrade.prefix;
-  return prefix === undefined ? name : name.slice(prefix.length);
+  return { key: prefix === undefined ? raw : raw.slice(prefix.length), prefixed: Boolean(prefix) };
 };
 
 // The released allocator assigned the resource ID before the extension chose its
@@ -57,23 +54,28 @@ const resourceKey = (owner: RecordOwner, id: string) => {
 export const numberTargets = (db: Database) => {
   db.run("DROP TABLE IF EXISTS temp.number_targets");
   db.run(
-    "CREATE TEMP TABLE number_targets(owner TEXT,resource TEXT,id TEXT,kind TEXT,deleted INTEGER,PRIMARY KEY(owner,resource,id)) WITHOUT ROWID",
+    "CREATE TEMP TABLE number_targets(owner TEXT,resource TEXT,id TEXT,kind TEXT,deleted INTEGER,prefixed INTEGER,PRIMARY KEY(owner,resource,id)) WITHOUT ROWID",
   );
-  const insert = db.query("INSERT INTO temp.number_targets VALUES(?,?,?,?,?)");
-  const lookup = db.query<Target, [string, string]>(
-    "SELECT id,kind,deleted FROM temp.number_targets WHERE owner=? AND resource=? ORDER BY deleted LIMIT 2",
+  const insert = db.query("INSERT INTO temp.number_targets VALUES(?,?,?,?,?,?)");
+  const lookup = db.query<Target, [string, string, string]>(
+    "SELECT id,kind,deleted,prefixed FROM temp.number_targets WHERE owner=? AND resource=? ORDER BY deleted, (kind=?) DESC LIMIT 2",
   );
   return {
     index(owner: RecordOwner, row: Pick<RecordState, "id" | "kind" | "vdeleted">) {
       const extension = canonicalExtensionId(owner.extensionId);
       const id = localId(extension, row.id);
-      const key = resourceKey(owner, id);
-      if (key) insert.run(extension, key, id, row.kind.slice(extension.length + 1), Number(row.vdeleted));
+      const target = resourceKey(owner, id);
+      if (!target?.key) return;
+      const kind = row.kind.slice(extension.length + 1);
+      insert.run(extension, target.key, id, kind, Number(row.vdeleted), Number(target.prefixed));
     },
-    resolve(number: Pick<NumberRow, "extensionId" | "id">) {
-      const [one, two] = lookup.all(number.extensionId, number.id);
-      if (one && two && one.deleted === two.deleted) throw new Error("Ambiguous legacy resource address");
-      return one;
+    resolve(number: Pick<NumberRow, "extensionId" | "id" | "kind">) {
+      const [one, two] = lookup.all(number.extensionId, number.id, number.kind);
+      // An auxiliary collection may use the resource ID as its own key.
+      // Only a unique live match with a declared prefix can break a tie.
+      if (!one || !two || one.deleted !== two.deleted) return one;
+      if (!one.deleted && one.prefixed && one.kind === number.kind && two.kind !== number.kind) return one;
+      throw new Error("Ambiguous legacy resource address");
     },
   };
 };

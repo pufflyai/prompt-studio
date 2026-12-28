@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { projectRecordId } from "@pstdio/sdk/data";
+import { projectCollectionItemId, projectRecordId } from "@pstdio/sdk/data";
 import { createDb, createExtensionResourceSequencesDBService, createExtensionStorageDBService } from "pst-db";
 import { createSqliteCoreServices, openSqliteDatabase } from "pst-db/sqlite";
 import { createSyncSpace } from "pst-sync/encryption";
@@ -23,7 +23,11 @@ test("the released allocator, scoped ticket keys, aliases and prefix floor survi
     deviceId: "device",
     projects: [],
     declarations: [
-      { projectId: "p", extensionId: owner.extensionId, kinds: { task: { upgrade: { prefix: "ticket:" } } } },
+      {
+        projectId: "p",
+        extensionId: owner.extensionId,
+        kinds: { task: { upgrade: { prefix: "ticket:" } }, issue: { upgrade: { prefix: "issue:" } }, placements: {} },
+      },
     ],
   };
   try {
@@ -37,6 +41,7 @@ test("the released allocator, scoped ticket keys, aliases and prefix floor survi
       const old = createExtensionResourceSequencesDBService(db.db);
       const { id } = await old.allocate({ ...owner, prefix: "N" });
       const retired = await old.allocate({ ...owner, prefix: "N" });
+      const issue = await old.allocate({ ...owner, kind: "issue", prefix: "I" });
       const storage = createExtensionStorageDBService(db.db);
       const core = await storage.open({ owner: { workbenchId: "p", extensionId: "pstdio" } });
       await core.records.commit({
@@ -53,13 +58,30 @@ test("the released allocator, scoped ticket keys, aliases and prefix floor survi
       const records = ext.scopedRecords("project", "p");
       const key = records.id(`ticket:${id}`);
       await records.commit({ operationId: "create", edits: [{ recordId: key, replace: { id, title: "Test" } }] });
+      const issueKey = records.id(`issue:${issue.id}`);
+      await records.commit({
+        operationId: "place",
+        edits: [
+          { recordId: issueKey, replace: { id: issue.id, title: "Test" } },
+          { recordId: projectCollectionItemId("p", "placements", issue.id), replace: { value: { issueId: issue.id } } },
+        ],
+      });
       await old.flush();
       await storage.flushStatistics();
       const identity = await old.identity({ ...owner, id });
       expect(identity).toEqual({ id, kind: "ticket", shorthand: "N-1", aliases: ["N-11"] });
-      return { id, key, identity, retired };
+      return { id, key, identity, retired, issue, issueKey };
     };
-    const { id, key, identity, retired } = await seed().finally(() => db.close());
+    const { id, key, identity, retired, issue, issueKey } = await seed().finally(() => db.close());
+    // The collection key alone cannot tell us which item owns the number.
+    await expect(
+      stageSqliteRecords({
+        ...input,
+        declarations: [
+          { projectId: "p", extensionId: owner.extensionId, kinds: { unrelated: { upgrade: { prefix: "issue:" } } } },
+        ],
+      }),
+    ).rejects.toThrow("Ambiguous legacy resource address");
     await stageSqliteRecords(input);
     await stageSqliteRecords(input);
     const staged = join(home, "upgrade/staged");
@@ -78,6 +100,11 @@ test("the released allocator, scoped ticket keys, aliases and prefix floor survi
       expect(projectRecordId(owner.projectId, `ticket:${id}`)).toBe(key);
       expect(await api.resourceItem({ ...owner, id })).toEqual({ ownerId: owner.extensionId, kind: "task", id: key });
       expect(await api.identity({ ...owner, id: retired.id })).toBeNull();
+      expect(await api.resourceItem({ ...owner, kind: "issue", id: issue.id })).toEqual({
+        ownerId: owner.extensionId,
+        kind: "issue",
+        id: issueKey,
+      });
       await expect(
         api.allocate({
           ...owner,
