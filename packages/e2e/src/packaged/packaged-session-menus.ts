@@ -257,9 +257,7 @@ export const verifyPackagedSessionMenus = async (
   await openViewActions(page);
   await viewAction(page, "Delete session").click();
   await page.getByRole("button", { name: "Delete session", exact: true }).click();
-  await expect(page).toHaveURL(
-    new RegExp(`/projects/${projectId}/extensions/pstdio.session-browser/conversations/compose$`),
-  );
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/extensions/pstdio.session-browser/conversations$`));
   const deleted = await fetch(`${baseUrl}/v1/sessions/${session.id}`, { headers: authorization });
   expect(deleted.status).toBe(404);
   await verifyExtensionModeSessionRestore(page, projectId);

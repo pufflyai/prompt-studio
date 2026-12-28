@@ -26,6 +26,10 @@ const targetsContent = (target: NavigationTarget | undefined) => {
   const targets = target?.kind === "compound" ? target.targets : [target];
   return targets.some((item) => item?.kind === "page" || item?.kind === "panel");
 };
+const targetsSection = (target: NavigationTarget | undefined) => {
+  const targets = target?.kind === "compound" ? target.targets : [target];
+  return targets.some((item) => item?.kind === "page" && item.tab !== undefined);
+};
 const targetPanel = (target: NavigationTarget | undefined) => {
   if (!target) return undefined;
   const targets = target.kind === "compound" ? target.targets : [target];
@@ -77,7 +81,7 @@ const pageResourceMatches = (
 };
 const targetMatchesPage = (
   target: NavigationTarget | undefined,
-  activePage: PageRef,
+  active: Pick<PageLocation, "page" | "tab">,
   activeResource?: ResourceRef,
   referenceKey: (resource: ResourceRef) => string = resourceKey,
   includeDocuments = false,
@@ -89,7 +93,8 @@ const targetMatchesPage = (
   return targets.some(
     (candidate) =>
       candidate.kind === "page" &&
-      pageRefsEqual(candidate.page, activePage) &&
+      pageRefsEqual(candidate.page, active.page) &&
+      (candidate.tab === undefined || candidate.tab === active.tab) &&
       (candidate.resource
         ? activeResource !== undefined &&
           pageResourceMatches(candidate.resource, activeResource, referenceKey, includeDocuments)
@@ -105,14 +110,12 @@ const resolveActivePageNodeIds = (
   const nodes = listSectionNodes(sections, childrenByNodeId);
   for (let location = activeLocation; location; location = location.parent) {
     for (const includeDocuments of [false, true]) {
-      const matches = activeNodeIds(
-        nodes
-          .filter((node) =>
-            targetMatchesPage(node.target, location.page, location.resource, referenceKey, includeDocuments),
-          )
-          .map((node) => node.id),
+      const matches = nodes.filter((node) =>
+        targetMatchesPage(node.target, location, location.resource, referenceKey, includeDocuments),
       );
-      if (matches) return matches;
+      // A row for the open section says more than a row for its page.
+      const sections = matches.filter((node) => targetsSection(node.target));
+      if (matches.length) return activeNodeIds((sections.length ? sections : matches).map((node) => node.id));
     }
   }
   return undefined;
@@ -133,7 +136,7 @@ export const resolveTreeListSelection = (input: ResolveTreeListSelectionInput) =
         if (nodeResourceKey && activeResourceKeys.includes(nodeResourceKey)) return true;
         if (targetMatchesSlot(node.target, activeSlot)) return true;
         return activeLocation
-          ? targetMatchesPage(node.target, activeLocation.page, activeResource, referenceKey)
+          ? targetMatchesPage(node.target, activeLocation, activeResource, referenceKey)
           : !activeResource && !targetsContent(node.target);
       })
       .map((node) => node.id),
@@ -143,7 +146,7 @@ export const resolveTreeListSelection = (input: ResolveTreeListSelectionInput) =
   const selectedResourceKey = selectedNode ? resolveTreeNodeResourceKey(selectedNode) : undefined;
   if (selectedResourceKey && activeResourceKeys.includes(selectedResourceKey)) return selectedNodeId;
   // Keep the selected document when several nodes target the same page and resource.
-  if (activeLocation && targetMatchesPage(selectedNode?.target, activeLocation.page, activeResource, referenceKey)) {
+  if (activeLocation && targetMatchesPage(selectedNode?.target, activeLocation, activeResource, referenceKey)) {
     return selectedNodeId;
   }
   const activeResourceNodeId = resolveActiveResourceNodeIds(sections, childrenByNodeId, activeResourceKeys);
@@ -171,12 +174,11 @@ export const resolveTreeSelectionIntent = (input: ResolveTreeListSelectionInput)
   if (targetMatchesSlot(node.target, input.activeSlot)) return node.id;
   if (
     input.activeLocation &&
-    targetMatchesPage(node.target, input.activeLocation.page, input.activeResource, input.resourceReferenceKey, true)
+    targetMatchesPage(node.target, input.activeLocation, input.activeResource, input.resourceReferenceKey, true)
   )
     return node.id;
   for (let location = input.activeLocation?.parent; location; location = location.parent) {
-    if (targetMatchesPage(node.target, location.page, location.resource, input.resourceReferenceKey, true))
-      return node.id;
+    if (targetMatchesPage(node.target, location, location.resource, input.resourceReferenceKey, true)) return node.id;
   }
   return undefined;
 };

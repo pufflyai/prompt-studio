@@ -204,7 +204,7 @@ test("legacy switch and rename collect the actual provider's missing parameters"
   }
 });
 
-test("legacy saved panel and page use the installed provider's title and New/Switch actions", async () => {
+test("legacy saved panel and page use the installed provider's title, and its view offers New and Switch", async () => {
   const { metadata, runtime } = await productionProvider();
   const { registerWorkbenchExtensionContributions } = await import("@/workbench/public/extensions");
   const { createMemoryStorage, makeCommandContext } = await import("@pstdio/sdk/testing");
@@ -254,10 +254,14 @@ test("legacy saved panel and page use the installed provider's title and New/Swi
       // The provider's handler answers from its extension worker, which may need to start first.
       for (let attempt = 0; !tab!.getSnapshot(instance).label && attempt < 200; attempt++) await Bun.sleep(25);
       for (const presentation of [tab, main?.kind === "view" ? main.tab : undefined]) {
-        const snapshot = presentation!.getSnapshot(instance);
-        expect(snapshot).toMatchObject({ label: "Saved" });
-        expect(snapshot.menu?.[0]?.rows.map((row) => row.id)).toEqual(["new-session", "switch-session"]);
+        expect(presentation!.getSnapshot(instance)).toMatchObject({ label: "Saved" });
       }
+      const live = wb.views.getView("pstdio.session-browser.view.conversation")?.content?.live;
+      expect(live).toBeDefined();
+      subscriptions.push(live!.subscribe?.(() => {}));
+      const buttons = () => live!.getSnapshot(instance).content?.flatMap((group) => group.rows.map((row) => row.id));
+      for (let attempt = 0; !buttons()?.length && attempt < 200; attempt++) await Bun.sleep(25);
+      expect(buttons()).toEqual(["new-session", "switch-session"]);
     } finally {
       for (const subscription of subscriptions) {
         if (typeof subscription === "function") subscription();

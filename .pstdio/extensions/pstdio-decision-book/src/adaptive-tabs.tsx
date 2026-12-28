@@ -49,7 +49,6 @@ export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
         {hidden.length > 0 && (
           <Box w="10" maxW="full" flexShrink="0">
             <SearchableMenu
-              lazyMount
               showSearch={false}
               searchPlaceholder="Find a tab"
               emptyState="No tabs"

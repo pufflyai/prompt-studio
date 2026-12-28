@@ -1,7 +1,23 @@
+import type { PageLocation } from "@pstdio/sdk/extensions";
 import { useEffect, useRef } from "react";
 import { getWorkbenchRenderers, getWorkbenchSelectionResourceKeys, type WorkbenchCore } from "../../model";
+import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 import { resolveTreeListSelection, resolveTreeSelectionIntent } from "./tree-list-selection";
 import { treeSelectionAncestors } from "./tree-selection-ancestors";
+
+/** The section that the open page shows. Its address leaves out the default one. */
+const useOpenSection = (workbench: WorkbenchCore, location: PageLocation | undefined) => {
+  const viewId = useWorkbenchStore(workbench.pages.store, ({ pages }) => {
+    const page = Object.values(pages).find(
+      ({ ref }) => ref.id === location?.page.id && ref.extensionId === location.page.extensionId,
+    );
+    return page?.main.kind === "view" ? page.main.view.id : undefined;
+  });
+  const body = useWorkbenchStore(workbench.views.store, ({ views }) => views[viewId ?? ""]?.body);
+  if (body?.kind !== "tabs") return location?.tab;
+  const { tabs } = body;
+  return (tabs.find(({ id }) => id === location?.tab) ?? tabs.find(({ id }) => id === body.default) ?? tabs[0])?.id;
+};
 
 export const useTreeSelection = (
   workbench: WorkbenchCore,
@@ -9,7 +25,12 @@ export const useTreeSelection = (
   input: Parameters<typeof resolveTreeListSelection>[0] & { resourceNavigation?: boolean },
   stateScope?: string,
 ) => {
-  input = { ...input, resourceReferenceKey: (resource) => workbench.pages.resourceReferenceKey(resource) };
+  const tab = useOpenSection(workbench, input.activeLocation);
+  input = {
+    ...input,
+    activeLocation: input.activeLocation && { ...input.activeLocation, tab },
+    resourceReferenceKey: (resource) => workbench.pages.resourceReferenceKey(resource),
+  };
   const { sections, childrenByNodeId, resourceNavigation } = input;
   const selectedNodeIds = resolveTreeListSelection(input);
   const ids = typeof selectedNodeIds === "string" ? [selectedNodeIds] : (selectedNodeIds ?? []);

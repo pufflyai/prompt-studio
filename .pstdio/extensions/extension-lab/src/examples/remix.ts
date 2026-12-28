@@ -1,11 +1,4 @@
-import {
-  defineExtension,
-  defineMode,
-  defineNavigationItem,
-  definePage,
-  l10n,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineMode, defineNavigationItem, definePage, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { remixCommands } from "../remix/commands";
 import { remixNavigationView } from "../remix/navigation";
 import { remixPanels, remixViews } from "../remix/pages";
@@ -29,8 +22,7 @@ const overview = definePage({
   icon: "blend",
   path: "remix",
   mode: mode.ref,
-  main: { kind: "view", view: remixViews.overview.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: remixViews.overview.ref,
 });
 const board = definePage({
   id: remixPages.board.id,
@@ -39,8 +31,7 @@ const board = definePage({
   path: "remix/board",
   mode: mode.ref,
   parent: overview.ref,
-  main: { kind: "view", view: remixViews.board.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: remixViews.board.ref,
 });
 const plan = definePage({
   id: remixPages.plan.id,
@@ -49,8 +40,7 @@ const plan = definePage({
   path: "remix/plan",
   mode: mode.ref,
   parent: overview.ref,
-  main: { kind: "view", view: remixViews.plan.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: remixViews.plan.ref,
 });
 const brief = definePage({
   id: remixPages.brief.id,
@@ -59,8 +49,7 @@ const brief = definePage({
   path: "remix/brief",
   mode: mode.ref,
   parent: overview.ref,
-  main: { kind: "view", view: remixViews.brief.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: remixViews.brief.ref,
 });
 const issue = definePage({
   id: remixPages.issue.id,
@@ -72,11 +61,10 @@ const issue = definePage({
   resource: { kinds: [issueKind] },
   // Only the page that owns an issue's document shows its Activity, so Zipline's board stays a board.
   document: { metadataKey: "document" },
-  main: { kind: "view", view: remixViews.issue.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: remixViews.issue.ref,
 });
 
-export default defineExtension({
+export default {
   commands: Object.values(remixCommands),
   views: [remixNavigationView, ...Object.values(remixViews), ...remixPanels],
   modes: [mode],
@@ -92,4 +80,4 @@ export default defineExtension({
       action: { kind: "page", page: overview.ref },
     }),
   ],
-});
+};

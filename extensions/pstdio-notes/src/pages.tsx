@@ -1,0 +1,159 @@
+import {
+  artifactChanged,
+  definePage,
+  definePlacement,
+  defineView,
+  type ExtensionContextBase,
+  l10n,
+  type ResourceRef,
+  viewDataEvents,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
+import { Action, File } from "@pstdio/sdk/extensions/components";
+import { notesChanged } from "./events";
+import { notesFileAccess } from "./file-access";
+import { documents } from "./mounts";
+import { note } from "./resource-kinds";
+import { noteText } from "./text-source";
+
+export { notesChanged } from "./events";
+export { note } from "./resource-kinds";
+
+import { noteExists, readExistingNoteTitle, readNoteSource } from "./notes";
+
+/** Notes belong to the default project workspace through the host artifact mount. */
+export const notesMount = (ctx: ExtensionContextBase) => ctx.artifacts.mount(documents.id);
+
+export const editor = defineView({
+  id: "note-editor",
+  title: l10n("views.noteEditor", "Note"),
+  icon: "file-text",
+  body: {
+    kind: "composed",
+    render: () => (
+      <>
+        <File
+          // The public text session owns live content. Title changes refresh the tab
+          // and navigation below without reloading the open document. Direct file edits
+          // reload it so the editor shows what an agent wrote on disk.
+          refreshEvents={[artifactChanged(documents), viewDataEvents.workspacesChanged]}
+          load={async (ctx, { renderer }) => {
+            const id = renderer.resource?.id;
+            const { readable, writable } = await notesFileAccess(ctx);
+            if (!readable)
+              return {
+                emptyState: {
+                  title: "Notes unavailable",
+                  description: "Open a ready local project folder to read notes.",
+                },
+              };
+            if (!id) {
+              return {
+                emptyState: {
+                  title: "No note open",
+                  description: "Pick a note in the sidebar or create a new one.",
+                },
+              };
+            }
+
+            const mount = notesMount(ctx);
+            let content: string;
+            try {
+              content = await readNoteSource(mount, id);
+            } catch (error) {
+              if (await noteExists(mount, id)) throw error;
+              return { emptyState: { title: "Note not found", description: "This note was deleted." } };
+            }
+            return {
+              fileName: `${id}.md`,
+              mimeType: "text/markdown",
+              content,
+              textDocument: { sourceId: noteText.id, params: { noteId: id } },
+              editable: writable,
+              placeholder: "Write your notes here...",
+            };
+          }}
+        />
+        <Action
+          subject="view"
+          label={l10n("commands.create", "New note")}
+          icon="plus"
+          command={{ kind: "command", id: "notes.create" }}
+        />
+      </>
+    ),
+  },
+});
+
+const noteTab = {
+  refreshEvents: [notesChanged, artifactChanged(documents), viewDataEvents.workspacesChanged],
+  query: async (ctx: ExtensionContextBase, { renderer }: { renderer: { resource?: ResourceRef } }) => {
+    const id = renderer.resource?.id;
+    const { readable } = await notesFileAccess(ctx);
+    if (!readable || !id) return {};
+    const label = await readExistingNoteTitle(notesMount(ctx), id);
+    return label === undefined ? {} : { label };
+  },
+};
+export const notesPage = definePage({
+  id: "notes",
+  title: l10n("pages.notes", "Notes"),
+  path: "notes",
+  icon: "notebook-pen",
+  mode: workbenchModes.project,
+  view: editor.ref,
+  tab: { query: () => ({}) },
+});
+export const notesViewer = definePlacement({
+  id: "note",
+  mode: workbenchModes.project,
+  region: "side",
+  mountStrategy: "keep-mounted",
+  tab: noteTab,
+  replaces: [{ kind: "page-slot", page: notesPage.ref, id: "note" }],
+  item: {
+    kind: "binding",
+    binding: {
+      kinds: [note.ref],
+      view: editor.ref,
+      add: { kind: "command", target: { command: { kind: "command", id: "notes.create" } } },
+    },
+  },
+});
+export const notePage = definePage({
+  id: "note",
+  title: l10n("views.noteEditor", "Note"),
+  path: "notes/note",
+  icon: "file-text",
+  mode: workbenchModes.project,
+  parent: notesPage.ref,
+  resource: { kinds: [note.ref] },
+  view: editor.ref,
+  tab: noteTab,
+});
+
+export const noteResource = (
+  id: string,
+  label: string,
+  context?: Pick<ExtensionContextBase, "extensionId" | "projectId">,
+  writable?: boolean,
+) =>
+  ({
+    type: note.id,
+    id,
+    label,
+    extensionId: context?.extensionId,
+    projectId: context?.projectId,
+    ...(writable === undefined ? {} : { metadata: { writable } }),
+  }) satisfies ResourceRef;
+
+export const noteTarget = (
+  id: string,
+  label: string,
+  context?: Pick<ExtensionContextBase, "extensionId" | "projectId">,
+  writable?: boolean,
+) => ({
+  kind: "page" as const,
+  page: notePage.ref,
+  resource: noteResource(id, label, context, writable),
+});

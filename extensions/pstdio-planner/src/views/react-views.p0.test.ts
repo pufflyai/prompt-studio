@@ -6,23 +6,19 @@ test("the four React entries retain their original identities, files and capabil
     body.kind === "webview" ? [[id, body.entry.path, body.capabilities]] : [],
   );
   expect(actual).toEqual([
-    ["ticket-status-settings", "./src/views/status-settings-panel.tsx", ["commands.execute", "editing.session"]],
-    ["ticket-tags-settings", "./src/views/tags-settings-panel.tsx", ["commands.execute", "editing.session"]],
-    ["ticket-requests", "./src/views/ticket-review-requests.tsx", ["commands.execute", "commands.query"]],
-    ["timeline-settings", "./src/views/milestones-settings-panel.tsx", ["commands.execute", "commands.query"]],
+    ["ticket-status-settings", "./views/status-settings-panel.tsx", ["commands.execute", "editing.session"]],
+    ["ticket-tags-settings", "./views/tags-settings-panel.tsx", ["commands.execute", "editing.session"]],
+    ["ticket-requests", "./views/ticket-review-requests.tsx", ["commands.execute", "commands.query"]],
+    ["timeline-settings", "./views/milestones-settings-panel.tsx", ["commands.execute", "commands.query"]],
   ]);
 });
 
-test("one Tickets board composes its parts without changing its paging, identity or actions", () => {
+test("one Tickets board keeps its paging, identity and actions, and can clean itself up", () => {
   const boards = extension.views.filter((view) => view.id === "tickets");
   expect(boards).toHaveLength(1);
-  expect(boards[0]).toMatchObject({
-    presentation: {
-      kind: "kanban",
-      layout: ["toolbar", "content", "dialog"],
-      card: ["heading", "title", "properties"],
-    },
-  });
+  expect(boards[0]?.content).toContainEqual(
+    expect.objectContaining({ kind: "action", command: expect.objectContaining({ id: "cleanup-board" }) }),
+  );
   expect(boards[0]?.body).toMatchObject({
     kind: "kanban",
     queryMode: "paged",

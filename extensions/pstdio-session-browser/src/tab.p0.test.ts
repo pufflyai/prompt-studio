@@ -28,13 +28,22 @@ test("New session in an existing viewer starts a draft immediately with its work
   });
   const snapshot = await conversationTab.query(ctx, { renderer: { rendererId: "conversation", resource } });
   expect(snapshot.tooltip).toBe(await copySessionNickname.run(ctx, { sessionId: resource.id }));
-  const action = snapshot.menu?.flatMap((group) => group.rows).find((row) => row.id === "new-session")?.action;
-  if (action?.kind !== "command") throw new Error("New session must use the public command contract.");
-  const command = extension.commands?.find((command) => command.id === action.target.command.id);
+  const buttons = async (current?: { type: string; id: string }) => {
+    const live = extension.views
+      .find((view) => view.id === "conversation")
+      ?.content?.find((item) => item.kind === "live");
+    if (live?.kind !== "live" || !live.query) throw new Error("The conversation must declare its live actions.");
+    const { content } = await live.query(ctx, { renderer: { rendererId: "conversation", resource: current } });
+    return content.flatMap((group) => group.rows.map((row) => row.id));
+  };
+  expect(await buttons(resource)).toEqual(["new-session", "switch-session"]);
+  // A composer shows no buttons, so its header takes no height.
+  expect(await buttons()).toEqual([]);
+  expect(await buttons({ type: "session-draft", id: "draft" })).toEqual([]);
+  const command = extension.commands?.find((command) => command.id === newInViewer.id);
   if (!command) throw new Error("The provider must declare its New session action.");
-  // The tab action needs no form; workspace/device come from its captured resource.
+  // The view action needs no form; workspace/device come from its captured resource.
   expect(Object.values(command.params ?? {}).filter((param) => param.resolvedFrom !== "resource")).toHaveLength(0);
-  expect(action.target.command).toEqual(newInViewer.ref);
   await newInViewer.run(ctx, {});
   expect(opened).toEqual([
     expect.objectContaining({

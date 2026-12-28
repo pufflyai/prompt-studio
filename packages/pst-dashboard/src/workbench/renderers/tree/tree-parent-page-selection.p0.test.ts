@@ -169,3 +169,21 @@ test("Files stays selected when the workspace opens a document", () => {
     }),
   ).toBe("workspaces");
 });
+
+test("only the row for the open section is selected", () => {
+  const page = { kind: "page", extensionId: "example.parcels", id: "depot" } as const;
+  const row = (id: string, tab?: string) => ({ id, label: id, target: { kind: "page" as const, page, tab } });
+  const selection = (tab: string | undefined, nodes: ReturnType<typeof row>[], selectedNodeId?: string) =>
+    resolveTreeListSelection({
+      sections: [{ id: "pages", nodes }],
+      childrenByNodeId: {},
+      selectedNodeId,
+      activeLocation: { page, tab },
+    });
+  const sections = [row("parcels", "parcels"), row("routes", "routes")];
+  expect(selection("routes", sections)).toBe("routes");
+  // The tabs of the page can change the section after a row was chosen.
+  expect(selection("parcels", sections, "routes")).toBe("parcels");
+  expect(selection("routes", [row("depot"), ...sections])).toBe("routes");
+  expect(selection("map", [row("depot"), ...sections])).toBe("depot");
+});

@@ -1,36 +1,29 @@
 # Compose a view
 
-Put buttons, a side panel and live content around a view with a few lines of JSX, using a small reading list as the example.
+Build a page from Prompt Studio's own components with a few lines of JSX, using a small reading list as the example.
 
-You start with a plain table. Then you add a button, an action for each row, a side panel, and a link that follows your data. At the end you see how to move older menu declarations to this style.
+You start with a plain table. Then you add a button, a side panel, a link that follows your data, and an action for each article.
 
-![Reading list table with search and filters on the left of its toolbar, Read next and Add article on the right, and a Sites panel beside the table.](../../images/compose-a-view.png)
+![Reading list table with search and filters in the row above it, Read next and Add article at the end, and a Sites panel beside the table.](../../images/compose-a-view.png)
 
-The finished page. Everything in the row above the table, and the **Sites** panel beside it, comes from one JSX template.
+The finished page. You declare what belongs on it, and Prompt Studio puts the controls in one row.
 
 ## What you need
 
-This guide uses a preview SDK, and some names have changed since. For the current ones, read [Composed views](../../references/extensions/0036-composed-views.md) and the [migration table](../../references/extensions/0014-api-versioning.md).
-
-Composed views need extension API 0.7.0. The current stable release, 0.53.0, has API 0.6.7, so it cannot load this example. Until the next stable release, use a [nightly build](../getting-started/0001-install.md#choose-an-update-channel) that is newer than `0.54.0-nightly.20261227030239`.
-
-An older nightly also reports API 0.7.0, but the check in step 5 fails with `expected a declared field in the public contract`. Update it first.
+Composed views need extension API 0.7.0. The current stable release, 0.53.0, has API 0.6.7, so it cannot load this example. Until 0.54.0 is out, use the latest [nightly build](../getting-started/0001-install.md#choose-an-update-channel).
 
 If you have not built an extension before, start with [Write an extension](0001-authoring.md). It explains the project folder, commands and storage.
 
-## Choose an approach
+## Composed view or webview
 
-There are three ways to build with React components. They answer different questions, and you can combine them.
+Every view has one of two kinds.
 
-| You want to | Use | Where your code runs |
-| --- | --- | --- |
-| Add buttons, panels or live links around a view | `renderView` | Once, when the extension loads. `Live` runs again when its data changes. |
-| Move the built-in parts of a table, board or other native view, such as its toolbar | `composeView` with `defineComponentView` | Once, when the extension loads. |
-| Draw something that no native view can draw | `defineReactView` with `createReactView` | In an isolated frame, as a normal React app with hooks and events. |
+| Kind | Use it for |
+| --- | --- |
+| `composed` | Tables, boards, lists, trees, forms, documents, chats and terminals. Prompt Studio draws them and adds search, filters, keyboard use and saved views. |
+| `webview` | Something that no built-in component can show, such as a chart. It runs in an isolated frame as a normal web page. |
 
-Start with a native view and `renderView`. Prompt Studio then gives you search, filters, keyboard use and saved views. Use a React view only for the part that needs it. `renderView` works around a React view too.
-
-This guide uses `renderView`. See [Compose native views](../../references/extensions/0036-composed-views.md#arrange-the-parts-of-a-component) for the second approach and [Compose a custom component](../../references/extensions/0036-composed-views.md#react-in-a-webview) for the third.
+Start with a composed view. This guide uses only that kind. See [Webviews](../../references/extensions/0036-composed-views.md#webviews) for the other one, and for how to put buttons around it.
 
 ## 1. Create the package
 
@@ -92,40 +85,22 @@ Run `bun install` in the folder.
 
 ## 2. Write the data and commands
 
-These files know nothing about buttons or panels. That is the main idea: a command says what happens, and the view decides where people find it.
+These files know nothing about buttons or panels. A command says what happens, and the view decides where people find it.
 
 Create `src/articles.ts` to describe an article and read the saved list.
 
 ```ts file=src/articles.ts
-import {
-  defineResourceKind,
-  type ExtensionContextBase,
-  type ExtensionStorageApi,
-  eventRef,
-} from "@pstdio/sdk/extensions";
+import { type ExtensionStorageApi, eventRef } from "@pstdio/sdk/extensions";
 
 export type Article = { id: string; title: string; url: string; read: boolean };
 
 export const articlesChanged = eventRef<{ ids: string[] }>({ extensionId: "acme.reading-list", id: "changed" });
-export const articleKind = defineResourceKind({ id: "article", label: "Article" });
 
 export async function readArticles(storage: ExtensionStorageApi) {
   const records = await storage.records.list();
   return records.map((record) => record.value as Article);
 }
-
-// Actions check this metadata, so they can follow the article without a query of their own.
-export const articleResource = (article: Article, ctx: Pick<ExtensionContextBase, "extensionId" | "projectId">) => ({
-  type: articleKind.id,
-  id: article.id,
-  label: article.title,
-  extensionId: ctx.extensionId,
-  projectId: ctx.projectId,
-  metadata: { read: article.read },
-});
 ```
-
-`articleKind` tells Prompt Studio that an article is a thing people can act on. `articleResource` describes one article. Its `metadata` holds the facts that an action may need to check.
 
 Create `src/commands.ts` to add articles and mark them as read.
 
@@ -178,61 +153,185 @@ export const markRead = defineCommand({
 });
 ```
 
-When someone chooses **Mark as read**, `resolvedFrom: "resource"` fills in `articleId` from the selected row. Prompt Studio checks for a matching metadata value first. This example has no `articleId` in its metadata, so the name `articleId` picks up the ID of the `article` resource. On the command line, pass `--article-id`.
+When someone chooses **Mark as read**, `resolvedFrom: "resource"` fills in `articleId` from the article whose menu was used. On the command line, pass `--article-id`.
 
-## 3. Declare the views
+## 3. Compose the page
 
-The example has two tables. The second one becomes the panel.
+The view grows in five small steps. Read them first, then copy the complete file at the end. The pictures use sample articles.
 
-Create `src/views.ts` to define both tables and the page that opens the reading list.
+### Start with a table
 
-```ts file=src/views.ts
-import { defineNavigationItem, definePage, defineView, workbenchModes } from "@pstdio/sdk/extensions";
-import { articleResource, articlesChanged, readArticles } from "./articles";
+`render` returns the content of the view. The smallest one is a table:
 
-export const articleTable = defineView({
+```tsx
+export const readingList = defineView({
   id: "articles",
   title: "Reading list",
   body: {
-    kind: "dataTable",
-    refreshEvents: [articlesChanged],
-    columns: [
-      { id: "title", label: "Title" },
-      { id: "url", label: "URL" },
-      { id: "read", label: "Read", type: "boolean" },
-    ],
-    async query(ctx) {
-      const articles = await readArticles(ctx.storage);
-      return {
-        rows: articles.map((article) => ({
-          id: article.id,
-          values: { title: article.title, url: article.url, read: article.read },
-          resource: articleResource(article, ctx),
-        })),
-      };
-    },
+    kind: "composed",
+    render: () => <Table columns={columns} query={queryArticles} refreshEvents={[articlesChanged]} />,
   },
 });
+```
 
-export const siteTable = defineView({
-  id: "sites",
-  title: "Sites",
-  icon: "globe",
+`query` returns the rows. It runs again when an event in `refreshEvents` arrives. The table comes with search, filters and display settings.
+
+### Add a button
+
+Write an `Action` beside the table:
+
+```tsx
+<>
+  <Table columns={columns} query={queryArticles} refreshEvents={[articlesChanged]} />
+  <Action subject="view" variant="primary" command={addArticle.ref} icon="plus" />
+</>
+```
+
+`subject="view"` means that the action belongs to the whole view. The button's label is the command's title, and it opens a form for the command's parameters. It joins the row that already holds search and filters, so it takes no extra space.
+
+![Add article button at the end of the row that holds search and filters.](../../images/compose-a-view-toolbar.png)
+
+### Put a panel beside the table
+
+```tsx
+<Panel id="sites" title="Sites" icon="globe" side="right" defaultOpen size={{ defaultPx: 260, minPx: 180 }}>
+  <Table columns={siteColumns} query={querySites} refreshEvents={[articlesChanged]} />
+</Panel>
+```
+
+A `Panel` holds the same components as a view, and adds a button that opens and closes it. `defaultOpen` opens it the first time. People can close it and change its width, and Prompt Studio remembers their choice.
+
+![Sites table open in a panel to the right of the reading list, with its button in the row above.](../../images/compose-a-view-panel.png)
+
+### Follow the data
+
+```tsx
+<Live refreshEvents={[articlesChanged]}>
+  {async (ctx) => {
+    const next = (await readArticles(ctx.storage)).find((article) => !article.read);
+    if (!next) return null;
+    return (
+      <Action
+        id="open-next"
+        label={`Read next: ${next.title}`}
+        icon="arrow-up-right"
+        open={{ kind: "href", href: next.url }}
+      />
+    );
+  }}
+</Live>
+```
+
+Use `Live` for buttons that depend on your data. It runs again when an event in `refreshEvents` arrives. Returning `null` shows nothing.
+
+![Read next link with the title of the first unread article, beside Add article.](../../images/compose-a-view-live.png)
+
+### Give each article an action
+
+An action on an article belongs to the article, not to this table. Declare it on the resource kind:
+
+```tsx
+export const articleKind = defineResourceKind({
+  id: "article",
+  label: "Article",
+  actions: [{ command: markRead.ref, icon: "check", when: { metadata: { read: false } } }],
+});
+```
+
+The command then appears in the menu of every article, wherever your extension shows one. `when` compares the article's `metadata`, so **Mark as read** shows only for unread articles.
+
+A row needs a `resource`, or Prompt Studio does not know that it is an article. The query in the complete file sets it.
+
+![Menu on the Bun SQLite row with the Mark as read action.](../../images/compose-a-view-row-action.png)
+
+### The complete file
+
+Create `src/views.tsx` with the resource kind, the view, its page and a sidebar entry.
+
+```tsx file=src/views.tsx
+import {
+  defineNavigationItem,
+  definePage,
+  defineResourceKind,
+  defineView,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
+import { Action, Live, Panel, Table } from "@pstdio/sdk/extensions/components";
+import { articlesChanged, readArticles } from "./articles";
+import { addArticle, markRead } from "./commands";
+
+export const articleKind = defineResourceKind({
+  id: "article",
+  label: "Article",
+  actions: [{ command: markRead.ref, icon: "check", when: { metadata: { read: false } } }],
+});
+
+export const readingList = defineView({
+  id: "articles",
+  title: "Reading list",
   body: {
-    kind: "dataTable",
-    refreshEvents: [articlesChanged],
-    columns: [
-      { id: "site", label: "Site" },
-      { id: "count", label: "Articles", type: "number" },
-    ],
-    async query(ctx) {
-      const counts = new Map<string, number>();
-      for (const { url } of await readArticles(ctx.storage)) {
-        const site = new URL(url).hostname;
-        counts.set(site, (counts.get(site) ?? 0) + 1);
-      }
-      return { rows: [...counts].map(([site, count]) => ({ id: site, values: { site, count } })) };
-    },
+    kind: "composed",
+    render: () => (
+      <>
+        <Table
+          refreshEvents={[articlesChanged]}
+          columns={[
+            { id: "title", label: "Title" },
+            { id: "url", label: "URL" },
+            { id: "read", label: "Read", type: "boolean" },
+          ]}
+          query={async (ctx) => {
+            const articles = await readArticles(ctx.storage);
+            return {
+              rows: articles.map(({ id, title, url, read }) => ({
+                id,
+                values: { title, url, read },
+                resource: {
+                  type: articleKind.id,
+                  id,
+                  label: title,
+                  extensionId: ctx.extensionId,
+                  projectId: ctx.projectId,
+                  metadata: { read },
+                },
+              })),
+            };
+          }}
+        />
+        <Live refreshEvents={[articlesChanged]}>
+          {async (ctx) => {
+            const next = (await readArticles(ctx.storage)).find((article) => !article.read);
+            if (!next) return null;
+            return (
+              <Action
+                id="open-next"
+                label={`Read next: ${next.title}`}
+                icon="arrow-up-right"
+                open={{ kind: "href", href: next.url }}
+              />
+            );
+          }}
+        </Live>
+        <Action subject="view" variant="primary" command={addArticle.ref} icon="plus" />
+        <Panel id="sites" title="Sites" icon="globe" side="right" defaultOpen size={{ defaultPx: 260, minPx: 180 }}>
+          <Table
+            refreshEvents={[articlesChanged]}
+            columns={[
+              { id: "site", label: "Site" },
+              { id: "count", label: "Articles", type: "number" },
+            ]}
+            query={async (ctx) => {
+              const counts = new Map<string, number>();
+              for (const { url } of await readArticles(ctx.storage)) {
+                const site = new URL(url).hostname;
+                counts.set(site, (counts.get(site) ?? 0) + 1);
+              }
+              return { rows: [...counts].map(([site, count]) => ({ id: site, values: { site, count } })) };
+            }}
+          />
+        </Panel>
+      </>
+    ),
   },
 });
 
@@ -242,8 +341,7 @@ export const readingPage = definePage({
   path: "reading-list",
   icon: "book-open",
   mode: workbenchModes.project,
-  main: { kind: "view", view: articleTable.ref, cardinality: "one" },
-  slots: [],
+  view: readingList.ref,
 });
 
 export const readingNavigation = defineNavigationItem({
@@ -255,172 +353,25 @@ export const readingNavigation = defineNavigationItem({
 });
 ```
 
-Each row in `articleTable` has a `resource`. Without it, Prompt Studio does not know that the row is an article, and the row gets no actions.
+The page names the view it shows. The navigation item adds **Reading list** to the project sidebar.
 
-## 4. Compose the page
-
-The template grows in five small steps. Read them first, then copy the complete file at the end. The pictures use sample articles.
-
-### Add a button
-
-The smallest template adds one button above the table:
-
-```tsx
-export const readingList = renderView(articleTable, (body) => (
-  <>
-    <Action subject="view" variant="primary" command={addArticle.ref} icon="plus" />
-    {body}
-  </>
-));
-```
-
-`body` is the table. Include it exactly once. `subject="view"` means the action belongs to the whole view, not to one row. The button's label is the command's title, and it opens a form for the command's parameters.
-
-![Add article button in its own row above the reading list table.](../../images/compose-a-view-one-button.png)
-
-### Share one row with the filters
-
-Now the button has a row of its own, and search and filters sit in a second row. Bring them together:
-
-```tsx
-<Filters />
-<Spacer />
-<Action subject="view" variant="primary" command={addArticle.ref} icon="plus" />
-{body}
-```
-
-`Filters` moves search, filters and display settings into the row. `Spacer` pushes everything after it to the right.
-
-![Search, filter and display buttons on the left of the row, Add article on the right.](../../images/compose-a-view-toolbar.png)
-
-### Add an action to each article
-
-Use the resource kind as the subject:
-
-```tsx
-<Action
-  subject={articleKind.ref}
-  command={markRead.ref}
-  icon="check"
-  when={{ metadata: { read: false } }}
-/>
-```
-
-The command appears in the menu of every article. `when` compares the article's `metadata`, so **Mark as read** shows only for unread articles.
-
-The action belongs to the article, not to this table. Other views in your extension that show articles get it too, so declare it once.
-
-![Menu on the Bun SQLite row with the Mark as read action.](../../images/compose-a-view-row-action.png)
-
-### Put a panel beside the table
-
-```tsx
-<Panel
-  id="sites"
-  view={siteTable.ref}
-  side="right"
-  defaultOpen
-  size={{ defaultPx: 260, minPx: 180 }}
-/>
-```
-
-`Panel` shows another view beside the body and adds a button to open and close it. `defaultOpen` opens it the first time. People can close it and change its width, and Prompt Studio remembers their choice.
-
-![Sites table open in a panel to the right of the reading list, with its highlighted button in the row above.](../../images/compose-a-view-panel.png)
-
-### Follow the data
-
-```tsx
-<Live refreshEvents={[articlesChanged]}>
-  {async (ctx) => {
-    const next = (await readArticles(ctx.storage)).find((article) => !article.read);
-    if (!next) return null;
-    return (
-      <Section id="next">
-        <NavigationAction
-          id="open-next"
-          label={`Read next: ${next.title}`}
-          icon="arrow-up-right"
-          action={{ kind: "href", href: next.url }}
-        />
-      </Section>
-    );
-  }}
-</Live>
-```
-
-`Live` runs again when an event in `refreshEvents` arrives. Use it for content that depends on your data. It returns `Section` elements with `NavigationAction` elements inside. Returning `null` shows nothing.
-
-![Read next link with the title of the first unread article, beside Add article.](../../images/compose-a-view-live.png)
-
-### The complete file
-
-Create `src/presentation.tsx` with all five parts.
-
-```tsx file=src/presentation.tsx
-import {
-  Action,
-  Filters,
-  Live,
-  NavigationAction,
-  Panel,
-  renderView,
-  Section,
-  Spacer,
-} from "@pstdio/sdk/extensions/components";
-import { articleKind, articlesChanged, readArticles } from "./articles";
-import { addArticle, markRead } from "./commands";
-import { articleTable, siteTable } from "./views";
-
-export const readingList = renderView(articleTable, (body) => (
-  <>
-    <Filters />
-    <Spacer />
-    <Live refreshEvents={[articlesChanged]}>
-      {async (ctx) => {
-        const next = (await readArticles(ctx.storage)).find((article) => !article.read);
-        if (!next) return null;
-        return (
-          <Section id="next">
-            <NavigationAction
-              id="open-next"
-              label={`Read next: ${next.title}`}
-              icon="arrow-up-right"
-              action={{ kind: "href", href: next.url }}
-            />
-          </Section>
-        );
-      }}
-    </Live>
-    <Action subject="view" variant="primary" command={addArticle.ref} icon="plus" />
-    <Action subject={articleKind.ref} command={markRead.ref} icon="check" when={{ metadata: { read: false } }} />
-    <Panel id="sites" view={siteTable.ref} side="right" defaultOpen size={{ defaultPx: 260, minPx: 180 }} />
-    {body}
-  </>
-));
-```
-
-Put controls and panels before `{body}`. Elements after it go below the body, so a panel's button moves to a bar at the bottom.
-
-Create `extension.ts` in `~/reading-list` to register the composed view. Use `readingList` in `views` instead of `articleTable`. The page still points to `articleTable.ref`, because composing a view keeps its ID.
+Create `extension.ts` in `~/reading-list`. It lists everything the extension adds.
 
 ```ts file=extension.ts
 import { defineExtension } from "@pstdio/sdk/extensions";
-import { articleKind } from "./src/articles";
 import { addArticle, markRead } from "./src/commands";
-import { readingList } from "./src/presentation";
-import { readingNavigation, readingPage, siteTable } from "./src/views";
+import { articleKind, readingList, readingNavigation, readingPage } from "./src/views";
 
 export default defineExtension({
   resourceKinds: [articleKind],
   commands: [addArticle, markRead],
-  views: [readingList, siteTable],
+  views: [readingList],
   pages: [readingPage],
   navigationItems: [readingNavigation],
 });
 ```
 
-## 5. Check and install it
+## 4. Check and install it
 
 ```sh
 cd ~/reading-list
@@ -446,81 +397,22 @@ Open the project in the dashboard and choose **Reading list**:
 
 ## Rules that are easy to miss
 
-A template looks like a React component, but Prompt Studio reads it once and keeps only the resulting layout. That explains most surprises:
+`render` looks like a React component, but Prompt Studio runs it once, when the extension loads, and keeps the resulting layout. That explains most surprises:
 
-- Hooks such as `useState` do not work in a template. Use `Live` for changing data, or a React view for interaction.
-- HTML elements such as `<div>` are refused. The error names the element and lists what is allowed.
-- Your own wrapper components are not rendered. Call them as functions: `{articleActions()}`, not `<ArticleActions />`.
-- A view can have one `Live`. Put several `Section` elements inside it.
-- An `Action` can use resource kinds from your own extension, and Prompt Studio's sessions and workspaces. For projects and other extensions' resources, keep `menus` on the command.
+- Hooks such as `useState` do not work in it. Use `Live` for changing data, or a webview for custom interaction.
+- HTML elements such as `<div>` are refused. The error names the element.
+- Your own components are not rendered. Call them as functions: `{articleActions()}`, not `<ArticleActions />`.
+- A view can have one `Live`. It can return several actions.
+- Do not build a header or a toolbar for one or two buttons. Tabs, search, filters and actions share one row.
 
 Hiding an action is not a permission check. People and agents can still run the command with `pst`, so check permissions in the command itself.
 
-To use the same frame on several pages, write a function that takes a view and returns `renderView(view, ...)`. [Extension Lab's Observatory](../../../.pstdio/extensions/extension-lab/src/observatory/content.tsx) wraps a board, a table and a React view with one function.
-
-## Move an older extension
-
-Before API 0.7.0, commands and resource kinds listed the menus where they appeared, and side panels were separate declarations. That still works, but it is deprecated.
-
-Before, one button and one panel needed three declarations in different places:
-
-```ts
-const article = defineResourceKind({
-  id: "article",
-  menuSlots: [{ id: "row", placement: "context-menu", access: "owner" }],
-});
-
-const markRead = defineCommand({
-  id: "mark-read",
-  title: "Mark as read",
-  menus: [{ slot: resourceMenuSlotRef(article.ref, "row"), icon: "check" }],
-  run: markArticleRead,
-});
-
-export default defineExtension({
-  resourceKinds: [article],
-  commands: [markRead],
-  views: [articleTable, siteTable],
-  viewMenus: [defineViewMenu({ id: "sites", owner: articleTable.ref, view: siteTable.ref, side: "right" })],
-});
-```
-
-After, the command and the resource kind only describe themselves, and the view holds the layout:
-
-```tsx
-const article = defineResourceKind({ id: "article" });
-const markRead = defineCommand({ id: "mark-read", title: "Mark as read", run: markArticleRead });
-
-const readingList = renderView(articleTable, (body) => (
-  <>
-    <Action subject={article.ref} command={markRead.ref} icon="check" />
-    <Panel id="sites" view={siteTable.ref} side="right" />
-    {body}
-  </>
-));
-
-export default defineExtension({
-  resourceKinds: [article],
-  commands: [markRead],
-  views: [readingList, siteTable],
-});
-```
-
-Move one view at a time:
-
-1. Change `engines.pstdio` to `^0.7.0`, and update `@pstdio/sdk` to a version with API 0.7.0. Add `react` and the `jsx` setting if you do not have them.
-2. Wrap the view in `renderView`. Keep its ID, so saved views and links keep working.
-3. Replace each `viewMenus` entry of that view with a `Panel`.
-4. Replace each `menus` entry with an `Action`, and move its `when` along.
-5. Remove the old entry in the same change, so each control is declared in one place.
-6. Remove a `menuSlots` entry when nothing uses it. Keep a public slot while other extensions add commands to it.
-
-Keep `menus` for commands on projects or on another extension's resources. `Action` does not accept those.
-
 ## Next steps
 
-- Look up every element and property in [Compose actions and panels](../../references/extensions/0036-composed-views.md#compose-actions-and-panels).
+- Look up every component in [Composed views](../../references/extensions/0036-composed-views.md).
+- Split a page into sections with [`Tabs`](../../references/extensions/0036-composed-views.md#tabs).
+- Move the parts of a component, such as its toolbar, with [its parts](../../references/extensions/0036-composed-views.md#arrange-the-parts-of-a-component).
 - Show comments under a document with [`Activity`](../../references/extensions/0036-composed-views.md#activity-under-a-document).
 - See more layouts in the [workbench cookbook](0002-workbench-cookbook.md).
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

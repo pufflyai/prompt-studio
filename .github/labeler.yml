@@ -105,15 +105,12 @@ visual-change:
           - .pstdio/extensions/{extension-lab,font-editor,pstdio-decision-book,pstdio-dev,shape-art,social-radar}/extension.ts
           - extensions/{canvas,cloud-control,github,harness-claude-code,harness-codex,harness-open-code,pst-agents,pst-channels}/extension.ts
           - extensions/pstdio-{agent-quotas,artifacts,base-themes,cloud,home,notes,onboarding,performance,planner,session-browser,skill-browser,terminal,workspaces}/extension.ts
-          - .pstdio/extensions/extension-lab/src/{apps/marmalade/marmalade-action-bar,definition,examples/scribble,examples/zipline,scribble-tree}.ts
-          - .pstdio/extensions/pstdio-decision-book/src/{navigation,resources}.ts
+          - .pstdio/extensions/extension-lab/src/{definition,examples/*}.ts
+          - .pstdio/extensions/pstdio-decision-book/src/resources.ts
           - extensions/canvas/src/{controller/runtime,frame-themes,frames/assets,navigation,navigation-tree}.ts
-          - extensions/cloud-control/src/{deployed-directory,deployed-machine,deployed-workbench,lab-navigation,native-tables,workbench}.ts
-          - extensions/pst-agents/src/{agent-directory,editors,run-review}.ts
+          - extensions/cloud-control/src/{deployed-directory,lab-navigation}.ts
           - extensions/pst-channels/src/settings.ts
-          - extensions/pstdio-notes/src/tree.ts
           - extensions/pstdio-planner/src/ui-contributions.ts
           - extensions/pstdio-planner/src/commands/ticket-{files,sessions,sub-tickets,workspaces}-tree.ts
           - extensions/pstdio-skill-browser/src/{browser,skill-navigation}.ts
-          - extensions/pstdio-terminal/src/terminal.ts
-          - extensions/pstdio-workspaces/src/{files,related-resources,sidebar,workspace-sessions}.ts
+          - extensions/pstdio-workspaces/src/files.ts
