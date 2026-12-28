@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +12,7 @@ test("the Planner update-ticket command resolves a display name and persists bot
     await createCommandProject(root, 1000);
     let key: string;
     {
-      using host = openCommandProject(root);
+      using host = await openCommandProject(root);
       const events: unknown[] = [];
       host.eventBus.subscribe((e) => {
         events.push(e.data);
@@ -38,7 +39,7 @@ test("the Planner update-ticket command resolves a display name and persists bot
       host.work.freeze("p");
       await expect(host.move("row-979", "Done")).rejects.toThrow();
     }
-    using next = openCommandProject(root);
+    using next = await openCommandProject(root);
     const entry = await next.change("row-979", key);
     expect(entry.changes).toEqual([
       {
@@ -81,9 +82,56 @@ test("replaying a change preserves evidence and a different journal cannot silen
       await expect(first.append(ref, { ...input, body: "different" }, author)).rejects.toThrow("reused");
     }
     copyFileSync(join(other, "activity.sqlite"), join(root, "activity.sqlite"));
-    expect(() => openCommandProject(root)).toThrow("Mismatched Activity");
+    await expect(openCommandProject(root)).rejects.toThrow("Mismatched Activity");
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(other, { recursive: true, force: true });
   }
 });
+
+for (const [boundary, file, statement] of [
+  ["enqueue", "records", "INSERT ON deliveries"],
+  ["append", "activity", "INSERT ON operations"],
+  ["acknowledge", "records", "DELETE ON deliveries"],
+] as const) {
+  test(`an interruption at ${boundary} leaves either no move or one recoverable change`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "ps-interrupt-"));
+    try {
+      await createCommandProject(root, 1);
+      const connect = (name: string) => new Database(join(root, `${name}.sqlite`), { readwrite: true });
+      {
+        using affected = connect(file);
+        affected.exec(`CREATE TRIGGER interrupt BEFORE ${statement} BEGIN SELECT RAISE(ABORT,'Interrupted');END`);
+        using host = await openCommandProject(root);
+        await expect(host.move("row-0", "In Progress")).rejects.toThrow("Interrupted");
+        expect(host.eventBus.seq).toBe(0);
+      }
+      const saved = boundary !== "enqueue";
+      if (saved) await expect(openCommandProject(root)).rejects.toThrow("Interrupted");
+      using records = connect("records");
+      using activity = connect("activity");
+      const outstanding = () => records.query("SELECT COUNT(*) AS n FROM deliveries").get();
+      const published = () => activity.query("SELECT COUNT(*) AS n FROM operations").get();
+      expect(outstanding()).toEqual({ n: Number(saved) });
+      expect(published()).toEqual({ n: Number(boundary === "acknowledge") });
+      (file === "records" ? records : activity).exec("DROP TRIGGER interrupt");
+      for (let attempt = 0; attempt < 2; attempt++) {
+        using recovered = await openCommandProject(root);
+        const id = recovered.storage.records.id("ticket:row-0");
+        expect((await recovered.storage.records.read(id)).value).toMatchObject({
+          statusId: saved ? "in-progress" : "ready",
+        });
+        expect(outstanding()).toEqual({ n: 0 });
+        expect(published()).toEqual({ n: Number(saved) });
+        if (saved) {
+          const entry = activity.query<{ id: string }, []>("SELECT id FROM records").get()!;
+          expect((await recovered.change("row-0", entry.id.slice("entry/".length))).changes).toMatchObject([
+            { field: "statusId", beforeLabel: "Todo", afterLabel: "In Progress" },
+          ]);
+        }
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}

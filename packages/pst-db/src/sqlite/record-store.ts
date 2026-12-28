@@ -6,10 +6,8 @@ import {
   type GroupCommit,
   type OrderedOperation,
   type OrderedRecord,
-  observeOrderedRecord,
   operationDependencies,
   orderedBody,
-  orderedProjection,
   projectBoundedOrderedOperation,
 } from "pst-sync/records";
 import {
@@ -21,12 +19,13 @@ import {
   type StorageCurrentGroup,
   type StorageSaveOutcome,
 } from "pst-sync-contracts";
+import { deliveries } from "./delivery";
 import { legacyRecords } from "./legacy-records";
 import { notifications } from "./notifications";
 import { dependencies, orderedStream } from "./ordered-sync";
 import { checkGroups, openOwner } from "./owner";
 import { assetsFor, decision, track } from "./pending";
-import { key, readers } from "./record-pages";
+import { key, reader, readers } from "./record-pages";
 import { selectionReader } from "./selection";
 
 interface Slice {
@@ -111,6 +110,17 @@ async function applySave(
   return { records, local: { decision, admission, skipped } };
 }
 
+function ownerRevision(db: Database, layout: string) {
+  const generation = db.query<{ revision: string; layout: string }, []>(
+    "SELECT incarnation||':'||revision AS revision,layout FROM owner WHERE singleton=1",
+  );
+  return () => {
+    const owner = generation.get();
+    if (owner?.layout !== layout) throw Error("Stale projection layout");
+    return owner.revision;
+  };
+}
+
 // Internal disk trial for structured records. It never opens the application's PGlite home.
 export function openRecordStore({
   path,
@@ -126,20 +136,14 @@ export function openRecordStore({
     .query<{ incarnation: string }, []>("SELECT incarnation FROM owner WHERE singleton=1")
     .get()!.incarnation;
   const localEpoch = authority === "local" ? `local:${incarnation}` : undefined;
-  const generation = db.query<{ revision: string; layout: string }, []>(
-    "SELECT incarnation||':'||revision AS revision,layout FROM owner WHERE singleton=1",
-  );
-  const revision = () => {
-    const owner = generation.get();
-    if (owner?.layout !== layout) throw Error("Stale projection layout");
-    return owner.revision;
-  };
+  const revision = ownerRevision(db, layout);
   const lookup = db.query<{ body: string }, [string]>("SELECT body FROM records WHERE id=?");
   const get = (id: string) => {
     const row = lookup.get(key(id));
     return row ? (JSON.parse(row.body) as OrderedRecord) : undefined;
   };
   const read = reader(get);
+  const delivery = deliveries(db);
   const seen = db.query<{ request: string; envelope: string | null }, [string]>(
     "SELECT request,envelope FROM operations WHERE id=?",
   );
@@ -185,6 +189,7 @@ export function openRecordStore({
       operation: OrderedOperation,
       { records, local }: Awaited<ReturnType<typeof applySave>>,
       requireRevision: boolean,
+      message?: string,
     ) => {
       if (requireRevision && snapshot.at !== revision()) return false;
       if (changed(snapshot, operation.operationId)) return false;
@@ -197,6 +202,7 @@ export function openRecordStore({
           local.skipped.length ? JSON.stringify(local.skipped) : null,
         ]);
       else if (records.length) track(db, operation);
+      delivery.save(operation.operationId, message, local?.decision.state, records.length);
       for (const record of records) replace(record.recordId, record);
       finish();
       return true;
@@ -210,7 +216,11 @@ export function openRecordStore({
   };
   const race = new Error("Owner changed while comparing revisions");
   const { watch, notify } = notifications();
-  const saveGroup = async (input: GroupCommit, expectedOwner?: string, validate?: () => void) => {
+  const saveGroup = async (
+    input: GroupCommit,
+    expectedOwner?: string,
+    validate?: () => undefined | Promise<string | undefined>,
+  ) => {
     const group = copyStructured(input);
     const request = await fingerprint(jsonSchema.parse(group));
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -218,14 +228,14 @@ export function openRecordStore({
       if (expectedOwner !== undefined && expectedOwner !== snapshot.at) throw race;
       const { prior, current } = snapshot;
       if (prior || snapshot.settled) return previousResult(snapshot, request);
-      validate?.();
+      const message = await validate?.();
       const operation = await compileOrderedGroup(group, current);
       checkCreation(operation, current);
       const saved = await applySave(db, current, operation, localEpoch);
       const { records } = saved;
       const assets = assetsFor(records, operation);
       if (assets.length) await verifyComplete(assets);
-      if (persist.immediate(snapshot, request, operation, saved, expectedOwner !== undefined)) {
+      if (persist.immediate(snapshot, request, operation, saved, expectedOwner !== undefined, message)) {
         notify(records);
         return saved.local ? { state: saved.local.decision.state } : outcome(records.length > 0);
       }
@@ -277,7 +287,10 @@ export function openRecordStore({
     commit: async (group: GroupCommit) => result(group.operationId, await commit(group)),
     // Recheck the read snapshot before publishing. SQLite takes the writer
     // lock only after asynchronous comparison and compilation have finished.
-    commitIfCurrent: async (input: StorageCurrentGroup, validate?: (input: GroupCommit) => void) => {
+    commitIfCurrent: async (
+      input: StorageCurrentGroup,
+      validate?: (input: GroupCommit) => undefined | Promise<string | undefined>,
+    ) => {
       const captured = structuredClone(input);
       const guard = validate ? () => validate(captured) : undefined;
       for (let i = 0; i < 8; i++) {
@@ -328,25 +341,10 @@ export function openRecordStore({
     incarnation,
     appendAtRevision,
     lastPosition,
+    delivery,
     hasPosition: (position: string) =>
       !!db.query("SELECT 1 FROM projection WHERE position=? LIMIT 1").get(key(position)),
     value,
     [Symbol.dispose]: close,
-  };
-}
-
-function reader(get: (id: string) => OrderedRecord | undefined) {
-  return async (id: string) => {
-    const record = get(id);
-    if (record) return orderedProjection(record);
-    return {
-      recordId: id,
-      exists: false,
-      deleted: false,
-      value: null,
-      asset: null,
-      shared: null,
-      revision: await observeOrderedRecord(undefined),
-    };
   };
 }

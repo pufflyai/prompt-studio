@@ -150,6 +150,17 @@ function forProject(scope: Scope) {
     throw Error("Unknown owner");
 }
 
+function isTicketProbe(id: string) {
+  const [type, scope, area, name, key, ...rest] = JSON.parse(id);
+  return (
+    type === "project" &&
+    scope === projectId &&
+    name === "tickets" &&
+    !rest.length &&
+    ((area === "collection" && typeof key === "string" && key) || (area === "collection-moved" && key === undefined))
+  );
+}
+
 function isTicket(id: string) {
   try {
     const key = JSON.parse(id)[3];
@@ -202,7 +213,11 @@ function validateMove(db: ReturnType<typeof records>, request: GroupCommit) {
     if (!db.value(statusAddress(String(status)))) throw Error("Unsupported fixture edit");
   }
 }
-export function openProject(root: string, authority: Authority = "relay") {
+export function openProject(
+  root: string,
+  authority: Authority = "relay",
+  prepare?: (group: GroupCommit, before: Json | undefined) => Promise<string | undefined>,
+) {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
   const home = openCore(root, "existing");
@@ -265,18 +280,7 @@ export function openProject(root: string, authority: Authority = "relay") {
         forProject(scope);
       },
       validate(id, deleting) {
-        if (deleting === undefined) {
-          const [type, scope, area, name, key, ...rest] = JSON.parse(id);
-          if (
-            type === "project" &&
-            scope === projectId &&
-            name === "tickets" &&
-            !rest.length &&
-            ((area === "collection" && typeof key === "string" && key) ||
-              (area === "collection-moved" && key === undefined))
-          )
-            return;
-        }
+        if (deleting === undefined && isTicketProbe(id)) return;
         checkMetadata(id);
         if (deleting && db.page(1).groups.some((row) => statusAddress(row.group) === id))
           throw Error("Status is in use");
@@ -324,6 +328,7 @@ export function openProject(root: string, authority: Authority = "relay") {
               return work.run(projectId, () =>
                 db.commands.commitIfCurrent(group, (request) => {
                   validateMove(db, request);
+                  return prepare?.(request, db.value(request.edits[0]!.recordId));
                 }),
               );
             },
@@ -369,6 +374,7 @@ export function openProject(root: string, authority: Authority = "relay") {
   attachPreferences(deps.extensionService);
   return {
     ...services,
+    delivery: db.delivery,
     connect(id: string, extension: string) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
       const settings = (definitions: Parameters<typeof settingsFor>[0]["settings"]) =>

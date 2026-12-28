@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { type OrderedOperation, type OrderedRecord, orderedProjection } from "pst-sync/records";
+import { type OrderedOperation, type OrderedRecord, observeOrderedRecord, orderedProjection } from "pst-sync/records";
 import { type Json, storageLimits } from "pst-sync-contracts";
 
 interface Cursor {
@@ -64,4 +64,20 @@ export function readers(db: Database, revision: () => string) {
     return { records, next: rows.length > limit ? records.at(-1)!.recordId : undefined };
   };
   return { page, pending, namespacePage };
+}
+
+export function reader(get: (id: string) => OrderedRecord | undefined) {
+  return async (id: string) => {
+    const record = get(id);
+    if (record) return orderedProjection(record);
+    return {
+      recordId: id,
+      exists: false,
+      deleted: false,
+      value: null,
+      asset: null,
+      shared: null,
+      revision: await observeOrderedRecord(undefined),
+    };
+  };
 }

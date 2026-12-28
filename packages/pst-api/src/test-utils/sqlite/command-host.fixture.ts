@@ -5,6 +5,7 @@ import type { PublishResourceActivity } from "pst-api-contracts";
 import type { ResourceRef } from "pst-api-contracts/extension-kernel";
 import { openCore } from "pst-db/test-fixtures";
 import { openChanges } from "./activity.fixture";
+import { deliverChanges, prepare } from "./delivery.fixture";
 import { createProject, openProject } from "./planner-host.fixture";
 
 const projectId = "p",
@@ -14,6 +15,8 @@ export async function createCommandProject(root: string, count: number, seed?: P
   await createProject(root, count, "local", seed);
   using core = openCore(root, "existing");
   using entries = openChanges(root);
+  using host = openProject(root, "local");
+  host.delivery.initialize();
   core.db.run("CREATE TABLE activity_owner(singleton INTEGER PRIMARY KEY CHECK(singleton=1),identity TEXT NOT NULL)");
   core.db.run("INSERT INTO activity_owner VALUES(1,?)", [entries.incarnation]);
 }
@@ -32,11 +35,18 @@ function changes(root: string) {
   return entries;
 }
 
-export function openCommandProject(root: string) {
-  const host = openProject(root, "local");
+export async function openCommandProject(root: string) {
+  const host = openProject(root, "local", prepare);
   try {
     const access = host.connect(projectId, extensionId);
     const entries = changes(root);
+    const delivery = deliverChanges(host, entries);
+    try {
+      await delivery.recover();
+    } catch (error) {
+      entries[Symbol.dispose]();
+      throw error;
+    }
     const resource = (id: string) => ({ projectId, extensionId, type: "ticket", id });
     const check = () => {
       if (!host.work.canRead(projectId)) throw Error("Unavailable owner");
@@ -44,6 +54,7 @@ export function openCommandProject(root: string) {
     const move = async (id: string, status: string) =>
       host.work.run(projectId, async () => {
         check();
+        await delivery.recover();
         let activityId: string | undefined;
         const ctx = {
           projectId,
@@ -61,12 +72,7 @@ export function openCommandProject(root: string) {
                 input.kind !== "change"
               )
                 throw Error("Invalid change");
-              const entry = await entries.append(ref, input, {
-                type: "system",
-                id: extensionId,
-                name: extensionId,
-                extensionId,
-              });
+              const entry = await delivery.publish();
               activityId = entry.id;
               return entry;
             },
@@ -78,10 +84,12 @@ export function openCommandProject(root: string) {
             },
           },
         };
-        const ticket = await updateTicketCommand.run(ctx as unknown as Parameters<typeof updateTicketCommand.run>[0], {
-          id,
-          status,
-        });
+        const ticket = await delivery.run(id, access, async () =>
+          updateTicketCommand.run(ctx as unknown as Parameters<typeof updateTicketCommand.run>[0], {
+            id,
+            status,
+          }),
+        );
         return { ticket, activityId };
       });
     return {

@@ -128,8 +128,12 @@ same owner revision before committing.
 A separate local Activity journal uses the existing append and replay rules.
 It stores the resource and retry key together in its existing ordering index.
 The command returns after writing Activity and emitting a local event.
-These are separate saves. A failure after the ticket commit can leave a
-changed ticket without its Activity entry. There is no automatic repair.
+The ticket transaction also saves the pending Activity request. The host
+removes it only after the journal accepts it. Opening the command host or
+starting another move retries pending requests with their original keys and
+labels. A failed retry blocks the command host until the journal works again.
+Readers may see a changed ticket before its Activity appears. Recovery records
+the delivery time and does not replay the local event.
 The test does not dispatch through the installed command runtime, enforce
 account permissions or support attachments.
 
