@@ -29,7 +29,10 @@ function bindings({ host, entries }: Owner) {
     validate?.();
     definitions = next;
   };
-  const storage = (base: Owner["access"]["extensionStorageService"]) => ({
+  const storage = (
+    base: Owner["access"]["extensionStorageService"],
+    writer?: ReturnType<Owner["delivery"]["writer"]>,
+  ) => ({
     ...base,
     installIndexes,
     async open(input: Parameters<typeof entries.open>[0]) {
@@ -39,7 +42,9 @@ function bindings({ host, entries }: Owner) {
       return {
         scopedRecords(type: string, id: string) {
           if (!definitions) throw Error("Missing Planner definitions");
-          return store.scopedRecords(type, id, definitions);
+          const records = store.scopedRecords(type, id, definitions);
+          const query = async (q: Parameters<typeof records.query>[0]) => writer?.statusPage(q) ?? records.query(q);
+          return { ...records, query };
         },
       };
     },
@@ -74,7 +79,9 @@ export async function openDispatch(root: string) {
     return [enabled];
   };
   const processes = createTestExtensionProcessOwners(listEnabledSourcesForProject);
+  let release: (() => void) | undefined;
   const close = async () => {
+    release?.();
     try {
       await processes.dispose();
     } finally {
@@ -96,6 +103,7 @@ export async function openDispatch(root: string) {
     const catalog = createProjectExtensionRuntimeCatalog(
       services as unknown as Parameters<typeof createProjectExtensionRuntimeCatalog>[0],
     );
+    release = () => catalog.invalidate({ projectId, reason: "project_deleted" });
     const start = async () => {
       const { runtime } = await catalog.get(projectId);
       if (!runtime.commands.some((c) => c.id === "pstdio.planner.command.update-ticket"))
@@ -110,7 +118,7 @@ export async function openDispatch(root: string) {
         const deps = {
           ...services,
           extensionRuntimeCatalog: catalog,
-          extensionStorageService: registration.storage(writer.extensionStorageService),
+          extensionStorageService: registration.storage(writer.extensionStorageService, writer),
         };
         const result = await executeProjectExtensionCommand(deps as unknown as ExtensionsRouteDeps, {
           projectId,
