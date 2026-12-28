@@ -283,6 +283,15 @@ test("readers see the previous snapshot while a second projection is being writt
   ).toEqual([{ name: "new" }, { name: "new" }]);
 });
 
+function restoreEarlierIndex(path: string, overflow = false) {
+  const legacy = new Database(path);
+  legacy.exec(
+    "DROP TRIGGER added; DROP TRIGGER removed; DROP TRIGGER moved; DROP TABLE counts; CREATE INDEX counts ON projection(category); PRAGMA user_version=1",
+  );
+  if (overflow) legacy.run("UPDATE projection SET category=id");
+  legacy.close();
+}
+
 test("overflowing the group limit rolls back edits and layout upgrades", async () => {
   using fixture = setup();
   const { db, options } = fixture;
@@ -308,6 +317,16 @@ test("overflowing the group limit rolls back edits and layout upgrades", async (
   ).toThrow("group limit");
   expect(db.page(1)).toEqual(before);
   expect(db.pending(10)).toHaveLength(1);
+  db.close();
+  restoreEarlierIndex(options.path, true);
+  expect(fixture.open).toThrow("group limit");
+  using corrected = openRecordStore({
+    ...options,
+    layout: "cards/2",
+    upgradeFrom: "cards/1",
+    project: (value) => ({ ...project(value), group: "all" }),
+  });
+  expect(corrected.page(1).groups).toEqual([{ group: "all", count: 501 }]);
 });
 
 test("upgrading the earlier status index builds totals for existing records once", async () => {
@@ -316,11 +335,7 @@ test("upgrading the earlier status index builds totals for existing records once
   await db.commit(create);
   const before = db.page(3);
   db.close();
-  const legacy = new Database(path);
-  legacy.exec(
-    "DROP TRIGGER added; DROP TRIGGER removed; DROP TRIGGER moved; DROP TABLE counts; CREATE INDEX counts ON projection(category); PRAGMA user_version=1",
-  );
-  legacy.close();
+  restoreEarlierIndex(path);
   using reader = fixture.open();
   expect(reader.page(3)).toEqual(before);
   await reader.commit({ operationId: "remove", edits: [{ recordId: "b", deleted: true }] });

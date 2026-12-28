@@ -40,7 +40,6 @@ const schema = `
   seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, request TEXT NOT NULL, envelope TEXT
  );
  PRAGMA application_id = ${applicationId};
-
 `;
 
 export function openOwner(
@@ -72,7 +71,7 @@ export function openOwner(
       if (version === 1) {
         db.exec(`DROP INDEX counts; ${totals}
           INSERT INTO counts SELECT category,count(*) FROM projection GROUP BY category;`);
-        checkGroups(db);
+        if (saved.layout === layout) checkGroups(db);
       }
       if (saved.layout === layout) return;
       if (saved.layout !== upgradeFrom) throw Error("Unexpected projection layout");
