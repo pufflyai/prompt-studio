@@ -244,9 +244,13 @@ or conversion entry point.
    retry in a fresh directory. A partial destination is never a backup.
    An abrupt process exit can leave a private `.backup-*` staging directory.
    Keep it offline until its ownership and an intact backup are confirmed.
-4. Open only the disposable restored copy. After a successful legacy upgrade,
+4. Only start the packaged host on the generated history fixture with no
+   absolute file references. The released upgrader can open original paths
+   before inventory runs and can generate a second file under the restored
+   root. Mixed roots and legacy file relocation remain unsupported. Never
+   launch a restored real home in this experiment. For the generated fixture,
    check the database inventory and verify referenced asset bytes through
-   the storage owner. Compare rows, keys, constraints, indexes and sequence
+   the storage owner. Compare rows, keys, constraints, defaults, indexes and sequence
    positions. Check relocated core files against their sizes and hashes.
    Reject missing hashes and paths outside the offline copy. The inventory
    covers explicit record assets, retained bases and pending asset edits.

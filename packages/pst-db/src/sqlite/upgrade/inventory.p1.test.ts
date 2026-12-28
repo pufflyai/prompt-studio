@@ -46,6 +46,9 @@ test("the inventory detects equal-size changes to owners, numbers, sync state, p
     await pg.exec("ALTER TABLE records DROP CONSTRAINT records_owner_id_owners_id_fk");
     const dropped = await inventoryHome(pg, verify);
     expect(() => compareInventory(reset, dropped)).toThrow("constraint");
+    await pg.exec("ALTER TABLE operations ALTER COLUMN local_sequence DROP DEFAULT");
+    const noDefault = await inventoryHome(pg, verify);
+    expect(() => compareInventory(dropped, noDefault)).toThrow("constraint");
     for (const [table, change] of [
       ["operations", "delivered=true"],
       ["resource_numbers", "value=43"],

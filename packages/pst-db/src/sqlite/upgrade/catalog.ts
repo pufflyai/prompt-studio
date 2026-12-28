@@ -6,8 +6,10 @@ export async function catalogState(tx: Transaction) {
  SELECT conrelid::regclass::text AS relation,conname AS name,pg_get_constraintdef(oid) AS definition
  FROM pg_constraint WHERE connamespace='public'::regnamespace
  UNION ALL SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='public'
- UNION ALL SELECT t.relname, a.attname, format_type(a.atttypid,a.atttypmod) || CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END
+ UNION ALL SELECT t.relname, a.attname, jsonb_build_array(
+    format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid))::text
  FROM pg_class t JOIN pg_attribute a ON a.attrelid=t.oid
+ LEFT JOIN pg_attrdef d ON d.adrelid=t.oid AND d.adnum=a.attnum
  WHERE t.relnamespace='public'::regnamespace AND t.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped
  ORDER BY 1,2,3`);
   const constraints = createHash("sha256").update(JSON.stringify(definitions.rows)).digest("hex");
